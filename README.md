@@ -90,7 +90,7 @@ noms de colonnes ci-dessous (insensible aux accents/majuscules) — voir
 | Tâche | ✅ | Nom de la tâche. |
 | Date Début | ✅ | Date de début (format date Sheets). |
 | Date Fin | ✅ | Date de fin. |
-| Groupe | — | Phase / catégorie (affichée en libellé de ligne). |
+| Groupe | — | Phase (regroupe les tâches, panneau repliable). Sous-phases imbriquées via `>` (ex: `Construction > Fondations`). |
 | Avancement | — | Pourcentage d'avancement (0-100). |
 | Dépendances | — | Liste d'IDs séparés par des virgules (ex: `T1,T2`). |
 | Ressource | — | Personne assignée. |

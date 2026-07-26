@@ -35,6 +35,9 @@
 var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
 var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 var PHASE_GROUP_PREFIX = 'phase::';
+// Séparateur utilisé dans la colonne Phase/Groupe pour exprimer des
+// sous-phases arbitrairement imbriquées (ex: "Construction > Foundations").
+var PHASE_PATH_DELIMITER = '>';
 
 // Initialisés dans initTimeline_(), une fois vérifié que les librairies
 // externes (vis-timeline, Arrow) sont bien chargées — voir plus bas.
@@ -378,32 +381,80 @@ function applyFilters_() {
  * plutôt que sur une DataView filtrée (voir la note sur collapsedPhases
  * plus haut).
  */
-function setPhaseCollapsed_(phase, collapsed) {
-  collapsedPhases[phase] = collapsed;
-  var phaseGroup = groups.get(phaseGroupId_(phase));
-  if (!phaseGroup) return;
-
-  groups.update({ id: phaseGroup.id, showNested: !collapsed });
-
-  // C'est bien la propriété "visible" des groupes ENFANTS (pas seulement
-  // showNested sur le parent) que vis-timeline utilise en interne pour
-  // décider quels groupes/items rendre (elle filtre sur `visible !== false`
-  // en interne — voir le code de toggleGroupShowNested dans sa source).
-  var childUpdates = (phaseGroup.nestedGroups || []).map(function (childId) {
-    return { id: childId, visible: !collapsed };
-  });
-  if (childUpdates.length) groups.update(childUpdates);
+/**
+ * Replie ou déplie une phase (à n'importe quel niveau de la hiérarchie) :
+ * c'est le mécanisme utilisé par le filtre "📁 Phases" pour masquer/
+ * afficher les tâches d'une phase, en s'appuyant sur le support natif des
+ * groupes imbriqués de vis-timeline (showNested / visible) plutôt que sur
+ * une DataView filtrée (voir la note sur collapsedPhases plus haut).
+ * @param {string} pathKey Chemin complet de la phase (ex: "Construction>Foundations").
+ */
+function setPhaseCollapsed_(pathKey, collapsed) {
+  collapsedPhases[pathKey] = collapsed;
+  if (groups.get(PHASE_GROUP_PREFIX + pathKey)) {
+    groups.update({ id: PHASE_GROUP_PREFIX + pathKey, showNested: !collapsed });
+  }
+  refreshPhaseVisibility_();
 }
 
-function phaseGroupId_(phaseName) { return PHASE_GROUP_PREFIX + phaseName; }
+/**
+ * Réapplique la visibilité de tout l'arbre des phases à partir des
+ * racines, en cascade : un nœud n'est visible que si TOUS ses ancêtres
+ * sont dépliés, et ses propres enfants ne sont proposés que s'il est
+ * lui-même déplié (showNested !== false). Nécessaire car vis-timeline ne
+ * recalcule cette cascade tout seul que lors d'un clic natif sur le
+ * triangle d'un groupe (voir toggleGroupShowNested dans sa source) ; nos
+ * propres actions (case à cocher du filtre, ajout de tâche...) doivent la
+ * redéclencher manuellement.
+ */
+function refreshPhaseVisibility_() {
+  groups.get().filter(function (g) { return isPhaseGroupId_(g.id) && phaseDepthFromKey_(phaseNameFromGroupId_(g.id)) === 0; })
+    .forEach(function (rootGroup) { propagatePhaseVisibility_(rootGroup.id, true); });
+}
+
+function propagatePhaseVisibility_(groupId, visibleHere) {
+  var g = groups.get(groupId);
+  if (!g) return;
+
+  if (isPhaseGroupId_(groupId)) {
+    groups.updateOnly({ id: groupId, visible: visibleHere });
+    var childrenVisible = visibleHere && g.showNested !== false;
+    (g.nestedGroups || []).forEach(function (childId) {
+      propagatePhaseVisibility_(childId, childrenVisible);
+    });
+  } else {
+    groups.updateOnly({ id: groupId, visible: visibleHere });
+  }
+}
+
+function phaseDepthFromKey_(pathKey) { return pathKey.split(PHASE_PATH_DELIMITER).length - 1; }
+function phaseGroupIdForPath_(segments) { return PHASE_GROUP_PREFIX + segments.join(PHASE_PATH_DELIMITER); }
 function isPhaseGroupId_(id) { return typeof id === 'string' && id.indexOf(PHASE_GROUP_PREFIX) === 0; }
 function phaseNameFromGroupId_(id) { return id.substring(PHASE_GROUP_PREFIX.length); }
 
 /**
- * (Re)construit les groupes "en-tête de phase" (un par valeur distincte de
- * la colonne Groupe/Phase), avec leurs enfants listés via `nestedGroups` —
- * le mécanisme natif de vis-timeline pour un panneau replié/déplié par
- * phase. Appelée après toute création/modification/suppression de tâche.
+ * Découpe la valeur de la colonne Phase/Groupe en segments hiérarchiques,
+ * séparés par ">" (ex: "Construction > Foundations" -> ["Construction",
+ * "Foundations"]), pour permettre des sous-phases arbitrairement imbriquées
+ * sans changer le modèle de données (toujours une simple colonne texte).
+ */
+function splitPhasePath_(phase) {
+  var parts = String(phase || '').split(PHASE_PATH_DELIMITER)
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s !== ''; });
+  return parts.length ? parts : ['No group'];
+}
+
+// Cache du dernier arbre de phases construit par rebuildPhaseGroups_,
+// réutilisé par updatePhaseFilterList_ pour lister toutes les (sous-)phases.
+var phaseTreeNodes = {};
+
+/**
+ * (Re)construit les groupes "en-tête de phase" à partir du chemin
+ * hiérarchique de chaque tâche, avec leurs enfants (sous-phases et/ou
+ * tâches) listés via `nestedGroups` — le mécanisme natif de vis-timeline
+ * pour un panneau replié/déplié à plusieurs niveaux. Appelée après toute
+ * création/modification/suppression de tâche.
  */
 function rebuildPhaseGroups_() {
   var oldPhaseIds = groups.getIds().filter(isPhaseGroupId_);
@@ -411,29 +462,43 @@ function rebuildPhaseGroups_() {
   var taskGroups = groups.get().filter(function (g) { return !isPhaseGroupId_(g.id); });
   taskGroups.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
 
-  var phaseOrder = [];
-  var phaseChildren = {};
-  var seenPhase = {};
+  // nodes: pathKey -> { key, segments, name, children:[{kind:'phase'|'task', id}], taskCount }
+  var nodes = {};
+
+  function getOrCreateNode(segments) {
+    var key = segments.join(PHASE_PATH_DELIMITER);
+    if (!nodes[key]) {
+      nodes[key] = { key: key, segments: segments, name: segments[segments.length - 1], children: [], taskCount: 0 };
+      if (segments.length > 1) {
+        getOrCreateNode(segments.slice(0, -1)).children.push({ kind: 'phase', key: key });
+      }
+    }
+    return nodes[key];
+  }
 
   taskGroups.forEach(function (g) {
     var task = currentTasksById[g.id];
     if (!task) return;
-    var phase = task.group || 'No group';
-    if (!seenPhase[phase]) {
-      seenPhase[phase] = true;
-      phaseOrder.push(phase);
-      phaseChildren[phase] = [];
+    var segments = splitPhasePath_(task.group);
+    getOrCreateNode(segments).children.push({ kind: 'task', id: g.id });
+    for (var i = segments.length; i >= 1; i--) {
+      nodes[segments.slice(0, i).join(PHASE_PATH_DELIMITER)].taskCount++;
     }
-    phaseChildren[phase].push(g.id);
   });
 
-  var newPhaseGroups = phaseOrder.map(function (phase, idx) {
+  phaseTreeNodes = nodes;
+
+  var newPhaseGroups = Object.keys(nodes).map(function (key) {
+    var node = nodes[key];
+    var nestedIds = node.children.map(function (c) {
+      return c.kind === 'phase' ? phaseGroupIdForPath_(nodes[c.key].segments) : c.id;
+    });
     return {
-      id: phaseGroupId_(phase),
-      content: buildPhaseHeaderContent_(phase, phaseChildren[phase].length),
-      order: idx,
-      nestedGroups: phaseChildren[phase],
-      showNested: !collapsedPhases[phase],
+      id: PHASE_GROUP_PREFIX + node.key,
+      content: buildPhaseHeaderContent_(node.name, node.taskCount),
+      order: 0, // fixé juste après, relativement aux frères et sœurs
+      nestedGroups: nestedIds,
+      showNested: !collapsedPhases[node.key],
       className: 'gantt-phase-header'
     };
   });
@@ -441,23 +506,23 @@ function rebuildPhaseGroups_() {
   groups.remove(oldPhaseIds);
   groups.add(newPhaseGroups);
 
-  // Réordonne chaque tâche relativement aux autres tâches de sa propre
-  // phase (0, 1, 2…) : vis-timeline place les enfants d'un même groupe
-  // imbriqué selon cet ordre relatif, indépendamment des autres phases.
-  // On réapplique aussi "visible" selon l'état de repli courant de la
-  // phase, pour qu'une tâche nouvellement créée/déplacée dans une phase
-  // déjà repliée reste bien masquée (voir setPhaseCollapsed_).
-  phaseOrder.forEach(function (phase) {
-    var visible = !collapsedPhases[phase];
-    phaseChildren[phase].forEach(function (taskId, i) {
-      groups.updateOnly({ id: taskId, order: i, visible: visible });
+  // Attribue à chaque enfant (sous-phase ou tâche) un "order" relatif à
+  // ses propres frères et sœurs, dans l'ordre naturel des tâches.
+  Object.keys(nodes).forEach(function (key) {
+    nodes[key].children.forEach(function (child, i) {
+      var childGroupId = child.kind === 'phase' ? phaseGroupIdForPath_(nodes[child.key].segments) : child.id;
+      groups.updateOnly({ id: childGroupId, order: i });
     });
   });
+
+  // Réapplique la cascade de visibilité (une tâche ajoutée/déplacée dans
+  // une (sous-)phase déjà repliée doit rester masquée).
+  refreshPhaseVisibility_();
 }
 
-function buildPhaseHeaderContent_(phase, count) {
+function buildPhaseHeaderContent_(name, count) {
   return '<div class="gantt-phase-header">' +
-           '<span>' + escapeHtml_(phase) + '</span>' +
+           '<span>' + escapeHtml_(name) + '</span>' +
            '<span class="gantt-phase-count">(' + count + ')</span>' +
          '</div>';
 }
@@ -554,18 +619,32 @@ function wireSearchAndPhaseFilter_() {
   });
 }
 
+/**
+ * Liste, sous forme d'arborescence indentée, toutes les (sous-)phases
+ * connues (à partir du cache construit par rebuildPhaseGroups_), chacune
+ * avec sa propre case à cocher : décocher une phase la replie (et donc
+ * masque ses tâches), à n'importe quel niveau de la hiérarchie.
+ */
 function updatePhaseFilterList_() {
   var panel = document.getElementById('phaseFilterPanel');
-  var seen = {};
-  var phases = [];
-  Object.keys(currentTasksById).forEach(function (id) {
-    var phase = currentTasksById[id].group || 'No group';
-    if (!seen[phase]) { seen[phase] = true; phases.push(phase); }
-  });
+  var rootKeys = Object.keys(phaseTreeNodes).filter(function (k) { return phaseTreeNodes[k].segments.length === 1; });
 
-  var optionsHtml = phases.map(function (phase) {
-    var checked = collapsedPhases[phase] ? '' : ' checked';
-    return '<label class="phase-option"><input type="checkbox" class="phase-checkbox" data-phase="' + attr_(phase) + '"' + checked + '> ' + escapeHtml_(phase) + '</label>';
+  var rows = [];
+  function walk(key, depth) {
+    var node = phaseTreeNodes[key];
+    if (!node) return;
+    rows.push({ key: key, name: node.name, depth: depth });
+    node.children
+      .filter(function (c) { return c.kind === 'phase'; })
+      .forEach(function (c) { walk(c.key, depth + 1); });
+  }
+  rootKeys.forEach(function (k) { walk(k, 0); });
+
+  var optionsHtml = rows.map(function (row) {
+    var checked = collapsedPhases[row.key] ? '' : ' checked';
+    return '<label class="phase-option" style="padding-left:' + (row.depth * 16) + 'px;">' +
+             '<input type="checkbox" class="phase-checkbox" data-phase="' + attr_(row.key) + '"' + checked + '> ' + escapeHtml_(row.name) +
+           '</label>';
   }).join('');
 
   panel.innerHTML =
@@ -583,11 +662,11 @@ function updatePhaseFilterList_() {
   var btnAll = document.getElementById('btnPhaseAll');
   var btnNone = document.getElementById('btnPhaseNone');
   if (btnAll) btnAll.addEventListener('click', function () {
-    phases.forEach(function (p) { setPhaseCollapsed_(p, false); });
+    rows.forEach(function (row) { setPhaseCollapsed_(row.key, false); });
     panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = true; });
   });
   if (btnNone) btnNone.addEventListener('click', function () {
-    phases.forEach(function (p) { setPhaseCollapsed_(p, true); });
+    rows.forEach(function (row) { setPhaseCollapsed_(row.key, true); });
     panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = false; });
   });
 }
@@ -777,7 +856,7 @@ function buildFormFieldsHtml_(schema, t) {
   html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
 
   if (schema.map.group) {
-    html += field_('Phase', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList">');
+    html += field_('Phase', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList" placeholder="e.g. Construction &gt; Foundations">');
   }
 
   html += '<div class="form-row">' +
