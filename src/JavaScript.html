@@ -5,10 +5,13 @@
  * Logique front-end de l'application. S'appuie sur :
  *   - vis-timeline (global `vis`) pour l'affichage du diagramme de Gantt.
  *     Chaque tâche est à la fois un "item" (la barre) et son propre
- *     "group" (la ligne à gauche), ce qui reproduit la présentation
- *     "une tâche = une ligne" de type MS Project.
+ *     "group" (la ligne à gauche), imbriqué sous un groupe "phase"
+ *     (colonne Groupe/Phase de la feuille) via les nested groups natifs
+ *     de vis-timeline.
  *   - timeline-arrows (global `Arrow`) pour dessiner les flèches de
  *     dépendances entre tâches.
+ *   - vis.DataView pour filtrer l'affichage (recherche par nom, filtre
+ *     par phase) sans toucher aux DataSets sources.
  *
  * Stratégie de performance / cache côté client :
  *   - "Stale-while-revalidate" : au chargement, on affiche immédiatement
@@ -19,6 +22,10 @@
  *     puis persiste en arrière-plan via google.script.run. En cas
  *     d'échec, l'action est annulée visuellement et un message d'erreur
  *     s'affiche. Cela masque la latence réseau vers Google Sheets.
+ *   - Les recalculs automatiques de planning (auto-scheduling, voir
+ *     DataService.gs/cascadeSchedule_) ne sont eux pas optimistes : ils
+ *     ne sont connus qu'une fois la réponse serveur reçue (champ
+ *     `cascaded` de la réponse), puis appliqués aux barres concernées.
  * -----------------------------------------------------------------------
  */
 
@@ -27,11 +34,14 @@
 // ----------------------------------------------------------------------
 var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
 var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
+var PHASE_GROUP_PREFIX = 'phase::';
 
 // Initialisés dans initTimeline_(), une fois vérifié que les librairies
 // externes (vis-timeline, Arrow) sont bien chargées — voir plus bas.
-var items = null;
-var groups = null;
+var items = null;   // DataSet source (vérité) des items
+var groups = null;  // DataSet source (vérité) des groupes (tâches + en-têtes de phase)
+var itemsView = null;  // DataView filtrée (recherche/phase), donnée au Timeline
+var groupsView = null; // idem pour les groupes
 var timeline = null;
 var arrowsInstance = null;
 
@@ -40,9 +50,19 @@ var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 
 var linkMode = false;
 var linkFromId = null;
+var arrowsVisible = true;
+
+var searchQuery = '';       // recherche par nom de tâche (minuscules)
+var hiddenPhases = {};      // phaseName -> true si masquée via le filtre
+var collapsedPhases = {};   // phaseName -> true si repliée manuellement par l'utilisateur
 
 // Projet actif (= la Google Sheet source courante). Voir "mode admin" ci-dessous.
 var currentProjectInfo = null;
+
+// Palette de couleurs proposée dans le sélecteur de couleur, et utilisée
+// par défaut (déduite du nom de phase) quand une tâche n'a pas de
+// couleur explicite dans la colonne "Couleur".
+var COLOR_PRESETS = ['#4f8cff', '#f5a623', '#7ed321', '#d0021b', '#9013fe', '#50e3c2', '#b8860b', '#417505', '#bd10e0', '#4a90d9'];
 
 // ----------------------------------------------------------------------
 // Initialisation
@@ -69,22 +89,39 @@ function reportFatalError_(e) {
   overlay.classList.add('visible');
   overlay.innerHTML =
     '<div style="max-width:420px;text-align:center;padding:0 20px;">' +
-      '<strong>⚠ Erreur au chargement de l\'application</strong><br><br>' +
+      '<strong>⚠ Error loading the application</strong><br><br>' +
       escapeHtml_(e && e.message ? e.message : String(e)) +
-      '<br><br><span style="font-size:12px;">Ouvrez la console du navigateur (F12) pour plus de détails.</span>' +
+      '<br><br><span style="font-size:12px;">Open the browser console (F12) for more details.</span>' +
     '</div>';
 }
 
 function initTimeline_() {
   if (typeof vis === 'undefined') {
-    throw new Error('La librairie vis-timeline n\'a pas pu être chargée (connexion réseau ou bloqueur de scripts ?).');
+    throw new Error('The vis-timeline library failed to load (network issue or script blocker?).');
   }
   if (typeof Arrow === 'undefined') {
-    throw new Error('Le module de flèches de dépendances (ArrowLib) n\'a pas pu être chargé.');
+    throw new Error('The dependency-arrows module (ArrowLib) failed to load.');
   }
 
   items = new vis.DataSet([]);
   groups = new vis.DataSet([]);
+  itemsView = new vis.DataView(items, { filter: itemPassesFilters_ });
+  groupsView = new vis.DataView(groups, { filter: groupPassesFilters_ });
+
+  // Mémorise l'état replié/déplié d'une phase quand l'utilisateur clique
+  // sur le triangle d'un groupe imbriqué (vis-timeline modifie alors
+  // directement showNested sur ce groupe), pour ne pas l'écraser lors
+  // d'un prochain rebuildPhaseGroups_().
+  groups.on('update', function (event, props) {
+    (props.items || []).forEach(function (id) {
+      if (isPhaseGroupId_(id)) {
+        var g = groups.get(id);
+        if (g && typeof g.showNested === 'boolean') {
+          collapsedPhases[phaseNameFromGroupId_(id)] = !g.showNested;
+        }
+      }
+    });
+  });
 
   var container = document.getElementById('timeline');
 
@@ -92,8 +129,8 @@ function initTimeline_() {
     stack: false,
     showCurrentTime: true,
     orientation: 'top',
-    zoomMin: 1000 * 60 * 60 * 24,              // 1 jour
-    zoomMax: 1000 * 60 * 60 * 24 * 365 * 5,     // 5 ans
+    zoomMin: 1000 * 60 * 60 * 24,              // 1 day
+    zoomMax: 1000 * 60 * 60 * 24 * 365 * 5,     // 5 years
     margin: { item: { horizontal: 0, vertical: 8 }, axis: 10 },
     groupOrder: 'order',
     moveable: true,
@@ -109,7 +146,7 @@ function initTimeline_() {
     onMove: handleItemMove_
   };
 
-  timeline = new vis.Timeline(container, items, groups, options);
+  timeline = new vis.Timeline(container, itemsView, groupsView, options);
   arrowsInstance = new Arrow(timeline, [], {});
 
   timeline.on('doubleClick', function (props) {
@@ -140,7 +177,7 @@ function bootstrapProject_() {
       }
     })
     .withFailureHandler(function (err) {
-      showToast_('Erreur : ' + errorMessage_(err), 'error');
+      showToast_('Error: ' + errorMessage_(err), 'error');
       showConfigScreen_(false);
     })
     .getActiveProjectInfo();
@@ -163,6 +200,10 @@ function onProjectReady_(info) {
   items.clear();
   groups.clear();
   currentTasksById = {};
+  hiddenPhases = {};
+  collapsedPhases = {};
+  searchQuery = '';
+  document.getElementById('searchInput').value = '';
 
   initFromCacheThenLoad_();
 }
@@ -206,13 +247,13 @@ function loadProjectData_(forceRefresh) {
     })
     .withFailureHandler(function (err) {
       setLoading_(false);
-      showToast_('Erreur de chargement : ' + errorMessage_(err), 'error');
+      showToast_('Load error: ' + errorMessage_(err), 'error');
     })
     .getProjectData(!!forceRefresh);
 }
 
 // ----------------------------------------------------------------------
-// Écran de configuration ("mode admin") : connexion à une Google Sheet
+// Configuration screen ("admin mode"): connecting to a Google Sheet
 // ----------------------------------------------------------------------
 function wireConfigEvents_() {
   document.getElementById('btnSwitchProject').addEventListener('click', function () {
@@ -243,15 +284,15 @@ function handleConfigConnect_() {
   var statusEl = document.getElementById('configStatus');
   if (!url) return;
 
-  statusEl.innerHTML = '<em>Connexion en cours…</em>';
+  statusEl.innerHTML = '<em>Connecting…</em>';
 
   google.script.run
     .withSuccessHandler(function (info) {
       statusEl.innerHTML =
-        '<div class="config-success">✅ Connecté à « ' + escapeHtml_(info.name) + ' ».</div>' +
+        '<div class="config-success">✅ Connected to “' + escapeHtml_(info.name) + '”.</div>' +
         '<div class="config-buttons">' +
-          '<button type="button" class="btn btn-primary" id="btnConfigLoad">📊 Charger le planning</button>' +
-          '<button type="button" class="btn" id="btnConfigSeed">➕ Créer un exemple ici</button>' +
+          '<button type="button" class="btn btn-primary" id="btnConfigLoad">📊 Load Plan</button>' +
+          '<button type="button" class="btn" id="btnConfigSeed">➕ Create sample here</button>' +
         '</div>';
 
       document.getElementById('btnConfigLoad').addEventListener('click', function () {
@@ -272,7 +313,7 @@ function seedThenLoad_(info, overwrite) {
   google.script.run
     .withSuccessHandler(function (result) {
       if (result.alreadyExisted && !overwrite) {
-        if (confirm('Une feuille "Tasks" existe déjà dans cette Google Sheet. La remplacer par l\'exemple ?')) {
+        if (confirm('A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?')) {
           seedThenLoad_(info, true);
         }
         return;
@@ -306,20 +347,114 @@ function renderProject_(data) {
   groups.add(groupArr);
   items.add(itemArr);
 
+  rebuildPhaseGroups_();
   rebuildArrows_();
+  updatePhaseFilterList_();
   updateGroupDatalist_();
 }
 
+/** true si l'item passe les filtres actifs (recherche, phases masquées). */
+function itemPassesFilters_(it) {
+  var task = currentTasksById[it.id];
+  if (!task) return true;
+  if (hiddenPhases[task.group]) return false;
+  if (searchQuery && task.name.toLowerCase().indexOf(searchQuery) === -1) return false;
+  return true;
+}
+
+/** true si le groupe (tâche ou en-tête de phase) passe les filtres actifs. */
+function groupPassesFilters_(g) {
+  if (isPhaseGroupId_(g.id)) {
+    return !hiddenPhases[phaseNameFromGroupId_(g.id)];
+  }
+  var task = currentTasksById[g.id];
+  if (!task) return true;
+  if (hiddenPhases[task.group]) return false;
+  if (searchQuery && task.name.toLowerCase().indexOf(searchQuery) === -1) return false;
+  return true;
+}
+
+/** Recalcule les filtres actifs sur les vues déjà construites (sans tout reconstruire). */
+function applyFilters_() {
+  itemsView.refresh();
+  groupsView.refresh();
+}
+
+function phaseGroupId_(phaseName) { return PHASE_GROUP_PREFIX + phaseName; }
+function isPhaseGroupId_(id) { return typeof id === 'string' && id.indexOf(PHASE_GROUP_PREFIX) === 0; }
+function phaseNameFromGroupId_(id) { return id.substring(PHASE_GROUP_PREFIX.length); }
+
+/**
+ * (Re)construit les groupes "en-tête de phase" (un par valeur distincte de
+ * la colonne Groupe/Phase), avec leurs enfants listés via `nestedGroups` —
+ * le mécanisme natif de vis-timeline pour un panneau replié/déplié par
+ * phase. Appelée après toute création/modification/suppression de tâche.
+ */
+function rebuildPhaseGroups_() {
+  var oldPhaseIds = groups.getIds().filter(isPhaseGroupId_);
+
+  var taskGroups = groups.get().filter(function (g) { return !isPhaseGroupId_(g.id); });
+  taskGroups.sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+
+  var phaseOrder = [];
+  var phaseChildren = {};
+  var seenPhase = {};
+
+  taskGroups.forEach(function (g) {
+    var task = currentTasksById[g.id];
+    if (!task) return;
+    var phase = task.group || 'No group';
+    if (!seenPhase[phase]) {
+      seenPhase[phase] = true;
+      phaseOrder.push(phase);
+      phaseChildren[phase] = [];
+    }
+    phaseChildren[phase].push(g.id);
+  });
+
+  var newPhaseGroups = phaseOrder.map(function (phase, idx) {
+    return {
+      id: phaseGroupId_(phase),
+      content: buildPhaseHeaderContent_(phase, phaseChildren[phase].length),
+      order: idx,
+      nestedGroups: phaseChildren[phase],
+      showNested: !collapsedPhases[phase],
+      className: 'gantt-phase-header'
+    };
+  });
+
+  groups.remove(oldPhaseIds);
+  groups.add(newPhaseGroups);
+
+  // Réordonne chaque tâche relativement aux autres tâches de sa propre
+  // phase (0, 1, 2…) : vis-timeline place les enfants d'un même groupe
+  // imbriqué selon cet ordre relatif, indépendamment des autres phases.
+  phaseOrder.forEach(function (phase) {
+    phaseChildren[phase].forEach(function (taskId, i) {
+      groups.updateOnly({ id: taskId, order: i });
+    });
+  });
+}
+
+function buildPhaseHeaderContent_(phase, count) {
+  return '<div class="gantt-phase-header">' +
+           '<span>' + escapeHtml_(phase) + '</span>' +
+           '<span class="gantt-phase-count">(' + count + ')</span>' +
+         '</div>';
+}
+
+/** Construit un item vis-timeline ; les tâches à durée nulle sont rendues comme un jalon en losange. */
 function buildItem_(task) {
+  var isMilestone = task.start === task.end;
   return {
     id: task.id,
     group: task.id,
     start: task.start,
     end: task.end,
     type: 'range',
-    className: 'gantt-bar',
-    style: styleForTask_(task),
-    content: buildItemContent_(task)
+    className: isMilestone ? 'gantt-milestone' : 'gantt-bar',
+    style: isMilestone ? '' : styleForTask_(task),
+    content: isMilestone ? buildMilestoneContent_(task) : buildItemContent_(task)
   };
 }
 
@@ -331,6 +466,12 @@ function buildItemContent_(task) {
          '</div>';
 }
 
+function buildMilestoneContent_(task) {
+  var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForGroup_(task.group);
+  return '<div class="gantt-milestone-diamond" title="' + attr_(task.name) + '" style="background:' + attr_(color) + ';border-color:' + attr_(shadeColor_(color, -25)) + ';"></div>' +
+         '<span class="gantt-milestone-label">' + escapeHtml_(task.name) + '</span>';
+}
+
 function buildGroupContent_(task) {
   return '<div class="gantt-group-label">' +
            '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
@@ -340,6 +481,7 @@ function buildGroupContent_(task) {
 
 function rebuildArrows_() {
   arrowsInstance.getIdArrows().forEach(function (id) { arrowsInstance.removeArrow(id); });
+  if (!arrowsVisible) return;
 
   Object.keys(currentTasksById).forEach(function (id) {
     var task = currentTasksById[id];
@@ -351,6 +493,12 @@ function rebuildArrows_() {
       }
     });
   });
+}
+
+function toggleArrowsVisible_() {
+  arrowsVisible = !arrowsVisible;
+  document.getElementById('btnToggleArrows').classList.toggle('active', arrowsVisible);
+  rebuildArrows_();
 }
 
 function updateGroupDatalist_() {
@@ -365,6 +513,70 @@ function updateGroupDatalist_() {
 }
 
 // ----------------------------------------------------------------------
+// Recherche par nom de tâche + filtre par phase
+// ----------------------------------------------------------------------
+function wireSearchAndPhaseFilter_() {
+  document.getElementById('searchInput').addEventListener('input', function (e) {
+    searchQuery = e.target.value.trim().toLowerCase();
+    applyFilters_();
+  });
+
+  var btnPhaseFilter = document.getElementById('btnPhaseFilter');
+  var panel = document.getElementById('phaseFilterPanel');
+
+  btnPhaseFilter.addEventListener('click', function (e) {
+    e.stopPropagation();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btnPhaseFilter) {
+      panel.classList.remove('open');
+    }
+  });
+}
+
+function updatePhaseFilterList_() {
+  var panel = document.getElementById('phaseFilterPanel');
+  var seen = {};
+  var phases = [];
+  Object.keys(currentTasksById).forEach(function (id) {
+    var phase = currentTasksById[id].group || 'No group';
+    if (!seen[phase]) { seen[phase] = true; phases.push(phase); }
+  });
+
+  var optionsHtml = phases.map(function (phase) {
+    var checked = hiddenPhases[phase] ? '' : ' checked';
+    return '<label class="phase-option"><input type="checkbox" class="phase-checkbox" data-phase="' + attr_(phase) + '"' + checked + '> ' + escapeHtml_(phase) + '</label>';
+  }).join('');
+
+  panel.innerHTML =
+    (optionsHtml || '<em>No phase yet</em>') +
+    '<div class="phase-actions">' +
+      '<button type="button" id="btnPhaseAll">Show all</button>' +
+      '<button type="button" id="btnPhaseNone">Hide all</button>' +
+    '</div>';
+
+  panel.querySelectorAll('.phase-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      hiddenPhases[cb.dataset.phase] = !cb.checked;
+      applyFilters_();
+    });
+  });
+  var btnAll = document.getElementById('btnPhaseAll');
+  var btnNone = document.getElementById('btnPhaseNone');
+  if (btnAll) btnAll.addEventListener('click', function () {
+    hiddenPhases = {};
+    panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = true; });
+    applyFilters_();
+  });
+  if (btnNone) btnNone.addEventListener('click', function () {
+    phases.forEach(function (p) { hiddenPhases[p] = true; });
+    panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = false; });
+    applyFilters_();
+  });
+}
+
+// ----------------------------------------------------------------------
 // Déplacement / redimensionnement d'une barre (glisser-déposer)
 // ----------------------------------------------------------------------
 function handleItemMove_(item, callback) {
@@ -375,7 +587,7 @@ function handleItemMove_(item, callback) {
   var newEnd = toIsoDate_(item.end);
 
   if (newEnd < newStart) {
-    showToast_('La date de fin doit être postérieure ou égale à la date de début.', 'error');
+    showToast_('The end date must be on or after the start date.', 'error');
     callback(null);
     return;
   }
@@ -389,15 +601,30 @@ function handleItemMove_(item, callback) {
   setSaveStatus_('saving');
 
   google.script.run
-    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withSuccessHandler(function (res) {
+      applyCascadedUpdates_(res && res.cascaded);
+      setSaveStatus_('saved');
+    })
     .withFailureHandler(function (err) {
       task.start = prevStart;
       task.end = prevEnd;
       items.update({ id: item.id, start: prevStart, end: prevEnd });
       setSaveStatus_('error');
-      showToast_('Échec de la sauvegarde : ' + errorMessage_(err), 'error');
+      showToast_('Save failed: ' + errorMessage_(err), 'error');
     })
     .updateTaskSchedule(item.id, newStart, newEnd);
+}
+
+/** Applique les recalculs automatiques de planning (auto-scheduling) renvoyés par le serveur. */
+function applyCascadedUpdates_(cascaded) {
+  if (!cascaded || !cascaded.length) return;
+  cascaded.forEach(function (c) {
+    var t = currentTasksById[c.id];
+    if (!t) return;
+    t.start = c.start;
+    t.end = c.end;
+    updateOnTimeline_(t);
+  });
 }
 
 // ----------------------------------------------------------------------
@@ -410,8 +637,8 @@ function toggleLinkMode_() {
   document.getElementById('timeline').classList.toggle('link-mode', linkMode);
   showToast_(
     linkMode
-      ? 'Mode liaison activé : cliquez la tâche précédente puis la suivante (recliquez sur une paire déjà liée pour la délier).'
-      : 'Mode liaison désactivé.',
+      ? 'Link mode on: click the predecessor task, then the successor (click an already-linked pair again to unlink).'
+      : 'Link mode off.',
     'info'
   );
 }
@@ -420,7 +647,7 @@ function handleLinkModeClick_(itemId) {
   if (!linkFromId) {
     linkFromId = itemId;
     var t = currentTasksById[itemId];
-    showToast_('Tâche source : "' + (t ? t.name : itemId) + '". Cliquez maintenant sur la tâche cible.', 'info');
+    showToast_('Source task: "' + (t ? t.name : itemId) + '". Now click the target task.', 'info');
     return;
   }
 
@@ -446,19 +673,20 @@ function createDependencyOptimistic_(fromId, toId) {
   var target = currentTasksById[toId];
   target.dependencies.push(fromId);
   var arrowId = fromId + '__' + toId;
-  arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
+  if (arrowsVisible) arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
   setSaveStatus_('saving');
 
   google.script.run
     .withSuccessHandler(function (res) {
       target.dependencies = res.dependencies;
+      applyCascadedUpdates_(res.cascaded);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
       target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
       arrowsInstance.removeArrow(arrowId);
       setSaveStatus_('error');
-      showToast_('Impossible de créer la dépendance : ' + errorMessage_(err), 'error');
+      showToast_('Could not create dependency: ' + errorMessage_(err), 'error');
     })
     .addDependency(fromId, toId);
 }
@@ -477,9 +705,9 @@ function removeDependencyOptimistic_(fromId, toId) {
     })
     .withFailureHandler(function (err) {
       target.dependencies.push(fromId);
-      arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
+      if (arrowsVisible) arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
       setSaveStatus_('error');
-      showToast_('Impossible de supprimer la dépendance : ' + errorMessage_(err), 'error');
+      showToast_('Could not remove dependency: ' + errorMessage_(err), 'error');
     })
     .removeDependency(fromId, toId);
 }
@@ -506,11 +734,12 @@ function openTaskModal_(task) {
         progress: 0, dependencies: [], resource: '', color: '', extra: {}
       };
 
-  document.getElementById('modalTitle').textContent = isNew ? 'Nouvelle tâche' : 'Modifier la tâche';
+  document.getElementById('modalTitle').textContent = isNew ? 'New Task' : 'Edit Task';
   var form = document.getElementById('taskForm');
   form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
   form.dataset.taskId = t.id;
   document.getElementById('btnDeleteTask').style.display = isNew ? 'none' : 'inline-flex';
+  wireColorPicker_(form);
 
   document.getElementById('modalOverlay').classList.add('open');
   document.getElementById('inputName').focus();
@@ -529,25 +758,25 @@ function closeTaskModal_() {
 function buildFormFieldsHtml_(schema, t) {
   var html = '';
 
-  html += field_('Nom *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
+  html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
 
   if (schema.map.group) {
-    html += field_('Groupe', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList">');
+    html += field_('Phase', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList">');
   }
 
   html += '<div class="form-row">' +
-            field_('Date début *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required>', true) +
-            field_('Date fin *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required>', true) +
+            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required>', true) +
+            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required>', true) +
           '</div>';
 
   if (schema.map.progress) {
-    html += field_('Avancement (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '">');
+    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '">');
   }
   if (schema.map.resource) {
-    html += field_('Ressource', '<input type="text" id="inputResource" name="resource" value="' + attr_(t.resource) + '">');
+    html += field_('Resource', '<input type="text" id="inputResource" name="resource" value="' + attr_(t.resource) + '">');
   }
   if (schema.map.color) {
-    html += field_('Couleur', '<input type="color" id="inputColor" name="color" value="' + attr_(t.color || '#4f8cff') + '">');
+    html += field_('Color', buildColorPickerHtml_(t.color));
   }
 
   if (schema.map.dependencies) {
@@ -562,8 +791,8 @@ function buildFormFieldsHtml_(schema, t) {
     }).join('');
 
     html += field_(
-      'Dépendances (tâches précédentes)',
-      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>Aucune autre tâche</em>') + '</div>'
+      'Dependencies (predecessor tasks)',
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>'
     );
   }
 
@@ -580,6 +809,55 @@ function buildFormFieldsHtml_(schema, t) {
 
 function field_(label, inputHtml, half) {
   return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
+}
+
+/** Palette de couleurs prédéfinies + option personnalisée (voir wireColorPicker_). */
+function buildColorPickerHtml_(currentColor) {
+  var isPreset = COLOR_PRESETS.indexOf(currentColor) !== -1;
+  var swatches = COLOR_PRESETS.map(function (c) {
+    var selected = currentColor === c ? ' selected' : '';
+    return '<button type="button" class="color-swatch' + selected + '" data-color="' + c + '" style="background:' + c + ';" title="' + c + '"></button>';
+  }).join('');
+
+  var customIsSelected = !!currentColor && !isPreset;
+  var customStyle = customIsSelected ? ' style="background:' + attr_(currentColor) + ';"' : '';
+
+  return '<div class="color-picker" id="colorPicker">' +
+           swatches +
+           '<button type="button" class="color-swatch color-swatch-custom' + (customIsSelected ? ' selected' : '') + '" id="colorCustomSwatch" title="Custom color"' + customStyle + '>' +
+             (customIsSelected ? '' : '+') +
+           '</button>' +
+           '<input type="color" id="colorCustomInput" class="color-custom-input" tabindex="-1" value="' + attr_(currentColor || '#4f8cff') + '">' +
+         '</div>' +
+         '<input type="hidden" id="inputColor" value="' + attr_(currentColor || '') + '">';
+}
+
+/** Câble les interactions du sélecteur de couleur inséré par buildColorPickerHtml_. */
+function wireColorPicker_(form) {
+  var picker = form.querySelector('#colorPicker');
+  if (!picker) return;
+  var hidden = form.querySelector('#inputColor');
+  var customInput = form.querySelector('#colorCustomInput');
+  var customBtn = form.querySelector('#colorCustomSwatch');
+
+  picker.querySelectorAll('.color-swatch:not(.color-swatch-custom)').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+      hidden.value = btn.dataset.color;
+      customBtn.style.background = '';
+      customBtn.textContent = '+';
+    });
+  });
+
+  customBtn.addEventListener('click', function () { customInput.click(); });
+  customInput.addEventListener('input', function () {
+    picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+    customBtn.classList.add('selected');
+    customBtn.style.background = customInput.value;
+    customBtn.textContent = '';
+    hidden.value = customInput.value;
+  });
 }
 
 function handleFormSubmit_(e) {
@@ -610,7 +888,7 @@ function handleFormSubmit_(e) {
   };
 
   if (payload.end < payload.start) {
-    showToast_('La date de fin doit être postérieure ou égale à la date de début.', 'error');
+    showToast_('The end date must be on or after the start date.', 'error');
     return;
   }
 
@@ -627,6 +905,7 @@ function saveTaskOptimistic_(payload, isNew) {
     currentTasksById[tempId] = optimisticTask;
     groups.add({ id: tempId, content: buildGroupContent_(optimisticTask), order: groups.length });
     items.add(buildItem_(optimisticTask));
+    rebuildPhaseGroups_();
 
     google.script.run
       .withSuccessHandler(function (created) {
@@ -635,15 +914,19 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[created.id] = created;
         groups.add({ id: created.id, content: buildGroupContent_(created), order: groups.length });
         items.add(buildItem_(created));
+        rebuildPhaseGroups_();
         rebuildArrows_();
+        applyCascadedUpdates_(created.cascaded);
+        updatePhaseFilterList_();
         updateGroupDatalist_();
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
         removeFromTimeline_(tempId);
         delete currentTasksById[tempId];
+        rebuildPhaseGroups_();
         setSaveStatus_('error');
-        showToast_('Échec de la création : ' + errorMessage_(err), 'error');
+        showToast_('Create failed: ' + errorMessage_(err), 'error');
       })
       .createTask(payload);
   } else {
@@ -651,22 +934,27 @@ function saveTaskOptimistic_(payload, isNew) {
     var optimistic = Object.assign({}, previous, payload);
     currentTasksById[payload.id] = optimistic;
     updateOnTimeline_(optimistic);
+    rebuildPhaseGroups_();
     rebuildArrows_();
 
     google.script.run
       .withSuccessHandler(function (updated) {
         currentTasksById[updated.id] = updated;
         updateOnTimeline_(updated);
+        rebuildPhaseGroups_();
         rebuildArrows_();
+        applyCascadedUpdates_(updated.cascaded);
+        updatePhaseFilterList_();
         updateGroupDatalist_();
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
         currentTasksById[previous.id] = previous;
         updateOnTimeline_(previous);
+        rebuildPhaseGroups_();
         rebuildArrows_();
         setSaveStatus_('error');
-        showToast_('Échec de la mise à jour : ' + errorMessage_(err), 'error');
+        showToast_('Update failed: ' + errorMessage_(err), 'error');
       })
       .updateTask(payload);
   }
@@ -676,24 +964,29 @@ function handleDeleteClick_() {
   var form = document.getElementById('taskForm');
   var id = form.dataset.taskId;
   if (!id) return;
-  if (!confirm('Supprimer définitivement cette tâche ? Les dépendances qui pointent vers elle seront également nettoyées.')) return;
+  if (!confirm('Permanently delete this task? Dependencies pointing to it will also be cleaned up.')) return;
 
   closeTaskModal_();
   var backup = currentTasksById[id];
   removeFromTimeline_(id);
   delete currentTasksById[id];
+  rebuildPhaseGroups_();
   rebuildArrows_();
   setSaveStatus_('saving');
 
   google.script.run
-    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withSuccessHandler(function () {
+      updatePhaseFilterList_();
+      setSaveStatus_('saved');
+    })
     .withFailureHandler(function (err) {
       currentTasksById[id] = backup;
       groups.add({ id: backup.id, content: buildGroupContent_(backup), order: groups.length });
       items.add(buildItem_(backup));
+      rebuildPhaseGroups_();
       rebuildArrows_();
       setSaveStatus_('error');
-      showToast_('Échec de la suppression : ' + errorMessage_(err), 'error');
+      showToast_('Delete failed: ' + errorMessage_(err), 'error');
     })
     .deleteTask(id);
 }
@@ -714,10 +1007,12 @@ function removeFromTimeline_(id) {
 function wireToolbarEvents_() {
   document.getElementById('btnNewTask').addEventListener('click', function () { openTaskModal_(null); });
   document.getElementById('btnLinkMode').addEventListener('click', toggleLinkMode_);
+  document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { timeline.zoomIn(0.3); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { timeline.zoomOut(0.3); });
   document.getElementById('btnToday').addEventListener('click', function () { timeline.moveTo(new Date()); });
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
+  wireSearchAndPhaseFilter_();
 }
 
 // ----------------------------------------------------------------------
@@ -731,14 +1026,14 @@ function setSaveStatus_(state) {
   clearTimeout(saveStatusResetTimer);
 
   if (state === 'saving') {
-    pill.textContent = 'Enregistrement…';
+    pill.textContent = 'Saving…';
     pill.classList.add('saving');
   } else if (state === 'saved') {
-    pill.textContent = '✓ Enregistré';
+    pill.textContent = '✓ Saved';
     pill.classList.add('saved');
-    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Prêt'; pill.classList.remove('saved'); }, 2500);
+    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Ready'; pill.classList.remove('saved'); }, 2500);
   } else if (state === 'error') {
-    pill.textContent = '⚠ Erreur de sauvegarde';
+    pill.textContent = '⚠ Save failed';
     pill.classList.add('error');
   }
 }
@@ -801,16 +1096,14 @@ function escapeHtml_(str) {
 function attr_(v) { return escapeHtml_(v); }
 
 function errorMessage_(err) {
-  if (!err) return 'Erreur inconnue.';
+  if (!err) return 'Unknown error.';
   return err.message || String(err);
 }
 
 // ----------------------------------------------------------------------
-// Palette de couleurs par groupe (utilisée quand la tâche n'a pas de
-// couleur explicite dans la colonne "Couleur").
+// Couleur par défaut déduite de la phase (utilisée quand la tâche n'a pas
+// de couleur explicite dans la colonne "Couleur").
 // ----------------------------------------------------------------------
-var GROUP_COLOR_PALETTE = ['#4f8cff', '#f5a623', '#7ed321', '#d0021b', '#9013fe', '#50e3c2', '#b8860b', '#417505', '#bd10e0', '#4a90d9'];
-
 function styleForTask_(task) {
   var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForGroup_(task.group);
   return 'background-color:' + color + ';border-color:' + shadeColor_(color, -25) + ';';
@@ -820,7 +1113,7 @@ function colorForGroup_(group) {
   var str = String(group || '');
   var hash = 0;
   for (var i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  return GROUP_COLOR_PALETTE[hash % GROUP_COLOR_PALETTE.length];
+  return COLOR_PRESETS[hash % COLOR_PRESETS.length];
 }
 
 function shadeColor_(hex, percent) {

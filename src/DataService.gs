@@ -70,9 +70,20 @@ function createTask(taskFormData) {
     task.row = nextRow;
 
     tasks.push(task);
-    cacheSet_(CACHE_KEYS.TASKS, tasks);
     patchIdRowMap_(task.id, nextRow);
 
+    // Si la tâche est créée avec des dépendances déjà choisies dans le
+    // formulaire, on aligne immédiatement sa date de début sur celles-ci
+    // (en conservant la durée saisie), plutôt que de garder les dates
+    // par défaut du formulaire.
+    var cascaded = cascadeSchedule_(tasks, schema, sheet, task.id, true);
+    if (cascaded.length && cascaded[0].id === task.id) {
+      task.start = cascaded[0].start;
+      task.end = cascaded[0].end;
+    }
+    cacheSet_(CACHE_KEYS.TASKS, tasks);
+
+    task.cascaded = cascaded;
     return task;
   } finally {
     lock.releaseLock();
@@ -87,7 +98,7 @@ function createTask(taskFormData) {
  */
 function updateTask(taskFormData) {
   if (!taskFormData || !taskFormData.id) {
-    throw new Error('ID de tâche manquant pour la mise à jour.');
+    throw new Error('Missing task ID for update.');
   }
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -108,10 +119,10 @@ function updateTask(taskFormData) {
     // qui dépend déjà, directement ou indirectement, de A).
     task.dependencies.forEach(function (depId) {
       if (depId === task.id) {
-        throw new Error('Une tâche ne peut pas dépendre d\'elle-même.');
+        throw new Error('A task cannot depend on itself.');
       }
       if (taskDependsOn_(tasks, depId, task.id)) {
-        throw new Error('La dépendance vers "' + depId + '" créerait une boucle circulaire.');
+        throw new Error('Dependency on "' + depId + '" would create a circular loop.');
       }
     });
 
@@ -123,8 +134,14 @@ function updateTask(taskFormData) {
     var idx = -1;
     for (var i = 0; i < tasks.length; i++) if (tasks[i].id === task.id) { idx = i; break; }
     if (idx >= 0) tasks[idx] = task; else tasks.push(task);
+
+    // Répercute le changement sur les tâches en aval qui dépendent de
+    // celle-ci (auto-scheduling), sans jamais toucher à la tâche éditée
+    // elle-même (l'utilisateur vient de la positionner volontairement).
+    var cascaded = cascadeSchedule_(tasks, schema, sheet, task.id, false);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
+    task.cascaded = cascaded;
     return task;
   } finally {
     lock.releaseLock();
@@ -137,15 +154,15 @@ function updateTask(taskFormData) {
  * N'écrit que 2 cellules pour rester rapide même sur de gros plannings.
  */
 function updateTaskSchedule(id, startISO, endISO) {
-  if (!id || !startISO || !endISO) throw new Error('Paramètres de date invalides.');
-  if (String(endISO) < String(startISO)) throw new Error('La date de fin doit être postérieure ou égale à la date de début.');
+  if (!id || !startISO || !endISO) throw new Error('Invalid date parameters.');
+  if (String(endISO) < String(startISO)) throw new Error('The end date must be on or after the start date.');
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     var schema = getSchema_(false);
     if (!schema.map.start || !schema.map.end) {
-      throw new Error('Colonnes de dates introuvables dans la feuille.');
+      throw new Error('Date columns not found in the sheet.');
     }
     var sheet = getTasksSheet_();
     var row = resolveRow_(id, schema);
@@ -154,16 +171,15 @@ function updateTaskSchedule(id, startISO, endISO) {
     sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet_(endISO));
 
     var tasks = cacheGet_(CACHE_KEYS.TASKS);
-    if (tasks) {
-      var t = tasks.filter(function (x) { return x.id === id; })[0];
-      if (t) {
-        t.start = startISO;
-        t.end = endISO;
-        cacheSet_(CACHE_KEYS.TASKS, tasks);
-      }
-    }
+    if (!tasks) tasks = readAllTasksFromSheet_(schema);
+    var t = tasks.filter(function (x) { return x.id === id; })[0];
+    if (t) { t.start = startISO; t.end = endISO; }
 
-    return { id: id, start: startISO, end: endISO };
+    // Auto-scheduling : répercute le déplacement sur les tâches en aval.
+    var cascaded = cascadeSchedule_(tasks, schema, sheet, id, false);
+    cacheSet_(CACHE_KEYS.TASKS, tasks);
+
+    return { id: id, start: startISO, end: endISO, cascaded: cascaded };
   } finally {
     lock.releaseLock();
   }
@@ -216,28 +232,58 @@ function deleteTask(id) {
  * "lier deux tâches" du diagramme.
  */
 function addDependency(fromId, toId) {
-  if (fromId === toId) throw new Error('Une tâche ne peut pas dépendre d\'elle-même.');
+  if (fromId === toId) throw new Error('A task cannot depend on itself.');
 
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     var schema = getSchema_(false);
-    if (!schema.map.dependencies) throw new Error('Aucune colonne "Dépendances" trouvée dans la feuille.');
+    if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
     var tasks = cacheGet_(CACHE_KEYS.TASKS);
     if (!tasks) tasks = readAllTasksFromSheet_(schema);
 
     var target = tasks.filter(function (t) { return t.id === toId; })[0];
     var source = tasks.filter(function (t) { return t.id === fromId; })[0];
-    if (!target || !source) throw new Error('Tâche source ou cible introuvable.');
+    if (!target || !source) throw new Error('Source or target task not found.');
 
     if (taskDependsOn_(tasks, fromId, toId)) {
-      throw new Error('Cette dépendance créerait une boucle circulaire entre les tâches.');
+      throw new Error('This dependency would create a circular loop between tasks.');
     }
 
     if (target.dependencies.indexOf(fromId) === -1) {
       target.dependencies.push(fromId);
     }
+
+    var sheet = getTasksSheet_();
+    var row = resolveRow_(toId, schema);
+    sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies_(target.dependencies));
+
+    // Auto-scheduling : la tâche cible vient de gagner une contrainte,
+    // elle est donc elle-même candidate au recalcul, puis ses successeurs.
+    var cascaded = cascadeSchedule_(tasks, schema, sheet, toId, true);
+    cacheSet_(CACHE_KEYS.TASKS, tasks);
+
+    return { id: toId, dependencies: target.dependencies, cascaded: cascaded };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Retire une dépendance précédemment créée par addDependency. */
+function removeDependency(fromId, toId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var schema = getSchema_(false);
+    if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
+
+    var tasks = cacheGet_(CACHE_KEYS.TASKS);
+    if (!tasks) tasks = readAllTasksFromSheet_(schema);
+
+    var target = tasks.filter(function (t) { return t.id === toId; })[0];
+    if (!target) throw new Error('Target task not found.');
+    target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
 
     var sheet = getTasksSheet_();
     var row = resolveRow_(toId, schema);
@@ -250,30 +296,111 @@ function addDependency(fromId, toId) {
   }
 }
 
-/** Retire une dépendance précédemment créée par addDependency. */
-function removeDependency(fromId, toId) {
-  var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
-  try {
-    var schema = getSchema_(false);
-    if (!schema.map.dependencies) throw new Error('Aucune colonne "Dépendances" trouvée dans la feuille.');
+/**
+ * Recalcule automatiquement les dates des tâches en aval (successeurs,
+ * directs ou indirects) d'une ou plusieurs tâches modifiées, en suivant
+ * la règle "fin -> début" classique des enchaînements de type Gantt : la
+ * date de début d'une tâche dépendante devient la plus tardive des dates
+ * de fin de ses dépendances, sa durée d'origine étant conservée. Les
+ * tâches sans dépendance ne sont jamais déplacées automatiquement (elles
+ * servent d'ancres du planning).
+ *
+ * @param {Array} tasks Liste des tâches en mémoire (déjà à jour avec le
+ *   changement qui déclenche la cascade).
+ * @param {Object} schema Schéma courant (colonnes Date Début/Date Fin).
+ * @param {Sheet} sheet Feuille de calcul cible.
+ * @param {string|Array<string>} seedIds Tâche(s) à l'origine du recalcul.
+ * @param {boolean} includeSeedItself Si true, la tâche seed elle-même est
+ *   recalculée (cas d'une nouvelle dépendance ajoutée) ; sinon seuls ses
+ *   successeurs le sont (cas d'une tâche que l'utilisateur vient de
+ *   positionner manuellement, dont on ne veut pas écraser la date).
+ * @return {Array<{id:string, start:string, end:string}>} tâches déplacées.
+ */
+function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
+  if (!schema.map.start || !schema.map.end) return [];
+  seedIds = Array.isArray(seedIds) ? seedIds : [seedIds];
+  if (!seedIds.length) return [];
 
-    var tasks = cacheGet_(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet_(schema);
+  var byId = {};
+  tasks.forEach(function (t) { byId[t.id] = t; });
 
-    var target = tasks.filter(function (t) { return t.id === toId; })[0];
-    if (!target) throw new Error('Tâche cible introuvable.');
-    target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+  // Index inverse : pour chaque tâche, qui en dépend (ses successeurs directs).
+  var dependents = {};
+  tasks.forEach(function (t) {
+    (t.dependencies || []).forEach(function (depId) {
+      if (!dependents[depId]) dependents[depId] = [];
+      dependents[depId].push(t.id);
+    });
+  });
 
-    var sheet = getTasksSheet_();
-    var row = resolveRow_(toId, schema);
-    sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies_(target.dependencies));
-
-    cacheSet_(CACHE_KEYS.TASKS, tasks);
-    return { id: toId, dependencies: target.dependencies };
-  } finally {
-    lock.releaseLock();
+  // Parcours en largeur pour trouver toutes les tâches potentiellement affectées.
+  var affected = {};
+  var queue = includeSeedItself ? seedIds.slice() : [];
+  if (!includeSeedItself) {
+    seedIds.forEach(function (id) {
+      (dependents[id] || []).forEach(function (d) { queue.push(d); });
+    });
   }
+  while (queue.length) {
+    var current = queue.shift();
+    if (affected[current]) continue;
+    affected[current] = true;
+    (dependents[current] || []).forEach(function (d) { queue.push(d); });
+  }
+
+  var affectedIds = Object.keys(affected);
+  if (!affectedIds.length) return [];
+
+  // Tri topologique (Kahn) du sous-graphe affecté : une tâche n'est
+  // recalculée qu'une fois que toutes ses dépendances (elles-mêmes
+  // affectées) l'ont déjà été.
+  var indegree = {};
+  affectedIds.forEach(function (id) { indegree[id] = 0; });
+  affectedIds.forEach(function (id) {
+    (byId[id].dependencies || []).forEach(function (depId) {
+      if (affected[depId]) indegree[id]++;
+    });
+  });
+  var ready = affectedIds.filter(function (id) { return indegree[id] === 0; });
+  var order = [];
+  while (ready.length) {
+    var id = ready.shift();
+    order.push(id);
+    (dependents[id] || []).forEach(function (nextId) {
+      if (affected[nextId]) {
+        indegree[nextId]--;
+        if (indegree[nextId] === 0) ready.push(nextId);
+      }
+    });
+  }
+
+  var updated = [];
+  order.forEach(function (id) {
+    var t = byId[id];
+    if (!t) return;
+    var deps = (t.dependencies || []).map(function (d) { return byId[d]; }).filter(Boolean);
+    if (!deps.length) return; // pas de dépendance connue : reste une ancre manuelle
+
+    var maxEnd = null;
+    deps.forEach(function (d) { if (!maxEnd || d.end > maxEnd) maxEnd = d.end; });
+    if (!maxEnd || maxEnd === t.start) return; // déjà correctement enchaînée
+
+    var durationDays = daysBetweenIso_(t.start, t.end);
+    var newStart = maxEnd;
+    var newEnd = addDaysIso_(newStart, durationDays);
+    if (newStart === t.start && newEnd === t.end) return;
+
+    t.start = newStart;
+    t.end = newEnd;
+
+    var row = resolveRow_(t.id, schema);
+    sheet.getRange(row, schema.map.start.index + 1).setValue(formatDateForSheet_(newStart));
+    sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet_(newEnd));
+
+    updated.push({ id: t.id, start: newStart, end: newEnd });
+  });
+
+  return updated;
 }
 
 // -------------------------------------------------------------------
@@ -305,7 +432,7 @@ function rowToTask_(row, schema, rowNumber) {
   var task = {
     id: String(get('id')),
     name: String(get('name') || ''),
-    group: schema.map.group ? String(get('group') || 'Sans groupe') : 'Sans groupe',
+    group: schema.map.group ? String(get('group') || 'No group') : 'No group',
     start: formatDateForClient_(get('start')),
     end: formatDateForClient_(get('end')),
     progress: schema.map.progress ? clamp_(Number(get('progress')) || 0, 0, 100) : 0,
@@ -347,10 +474,10 @@ function taskToRowArray_(task, schema) {
 
 /** Valide les champs obligatoires envoyés par le formulaire client. */
 function validateTaskInput_(data) {
-  if (!data || typeof data !== 'object') throw new Error('Données de tâche invalides.');
-  if (!data.name || !String(data.name).trim()) throw new Error('Le nom de la tâche est requis.');
-  if (!data.start || !data.end) throw new Error('Les dates de début et de fin sont requises.');
-  if (String(data.end) < String(data.start)) throw new Error('La date de fin doit être postérieure ou égale à la date de début.');
+  if (!data || typeof data !== 'object') throw new Error('Invalid task data.');
+  if (!data.name || !String(data.name).trim()) throw new Error('Task name is required.');
+  if (!data.start || !data.end) throw new Error('Start and end dates are required.');
+  if (String(data.end) < String(data.start)) throw new Error('The end date must be on or after the start date.');
 }
 
 /** Nettoie/normalise les données brutes reçues du formulaire client. */
@@ -358,7 +485,7 @@ function normalizeIncomingTask_(data) {
   return {
     id: data.id || '',
     name: String(data.name).trim(),
-    group: data.group ? String(data.group).trim() : 'Sans groupe',
+    group: data.group ? String(data.group).trim() : 'No group',
     start: data.start,
     end: data.end,
     progress: clamp_(Number(data.progress) || 0, 0, 100),
@@ -410,7 +537,7 @@ function resolveRow_(id, schema) {
   map = rebuildIdRowMap_(schema);
   row = map[id];
   if (!row) {
-    throw new Error('Tâche introuvable (ID: ' + id + '). Elle a peut-être été supprimée par un autre utilisateur. Cliquez sur "Actualiser".');
+    throw new Error('Task not found (ID: ' + id + '). It may have been deleted by another user. Click "Refresh".');
   }
   return row;
 }

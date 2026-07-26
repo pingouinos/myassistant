@@ -9,61 +9,71 @@
 <body>
 
   <header class="toolbar">
-    <h1>📅 Planning</h1>
+    <h1>📅 Project Planner</h1>
     <span id="activeProjectLabel" class="project-label" style="display:none;"></span>
 
-    <button id="btnNewTask" class="btn btn-primary" title="Créer une nouvelle tâche">➕ Nouvelle tâche</button>
-    <button id="btnLinkMode" class="btn" title="Lier deux tâches par une dépendance">🔗 Lier des tâches</button>
+    <button id="btnNewTask" class="btn btn-primary" title="Create a new task">➕ New Task</button>
+    <button id="btnLinkMode" class="btn" title="Link two tasks with a dependency">🔗 Link Tasks</button>
+    <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links">👁️ Links</button>
 
     <div class="toolbar-sep"></div>
 
-    <button id="btnZoomOut" class="btn btn-icon" title="Zoom arrière">➖</button>
-    <button id="btnZoomIn" class="btn btn-icon" title="Zoom avant">➕</button>
-    <button id="btnToday" class="btn" title="Centrer sur aujourd'hui">🎯 Aujourd'hui</button>
+    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
+
+    <div class="dropdown">
+      <button id="btnPhaseFilter" class="btn" title="Filter by phase">📁 Phases</button>
+      <div id="phaseFilterPanel" class="dropdown-panel"></div>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <button id="btnZoomOut" class="btn btn-icon" title="Zoom out">➖</button>
+    <button id="btnZoomIn" class="btn btn-icon" title="Zoom in">➕</button>
+    <button id="btnToday" class="btn" title="Center on today">🎯 Today</button>
 
     <div class="toolbar-spacer"></div>
 
-    <span id="statusPill" class="status-pill">Prêt</span>
-    <button id="btnRefresh" class="btn btn-icon" title="Recharger depuis la feuille (ignore le cache)">🔄</button>
-    <button id="btnSwitchProject" class="btn btn-icon" title="Changer de feuille source" style="display:none;">⚙️</button>
+    <span id="statusPill" class="status-pill">Ready</span>
+    <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)">🔄</button>
+    <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;">⚙️</button>
   </header>
 
   <main>
     <div id="loadingOverlay" class="loading-overlay visible">
       <div class="spinner"></div>
-      <span>Chargement du planning…</span>
+      <span>Loading plan…</span>
     </div>
     <div id="timeline"></div>
   </main>
 
-  <!-- Modale de création / édition de tâche -->
+  <!-- Task creation / edit modal -->
   <div id="modalOverlay" class="modal-overlay">
     <div class="modal">
       <div class="modal-header">
-        <h2 id="modalTitle">Tâche</h2>
-        <button id="modalClose" class="icon-btn" type="button" aria-label="Fermer">✕</button>
+        <h2 id="modalTitle">Task</h2>
+        <button id="modalClose" class="icon-btn" type="button" aria-label="Close">✕</button>
       </div>
       <form id="taskForm" class="modal-body"></form>
       <div class="modal-footer">
-        <button id="btnDeleteTask" type="button" class="btn btn-danger">🗑 Supprimer</button>
+        <button id="btnDeleteTask" type="button" class="btn btn-danger">🗑 Delete</button>
         <div class="modal-footer-right">
-          <button id="modalCancel" type="button" class="btn btn-ghost">Annuler</button>
-          <button type="submit" form="taskForm" class="btn btn-primary">💾 Enregistrer</button>
+          <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
+          <button type="submit" form="taskForm" class="btn btn-primary">💾 Save</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Écran de configuration / "mode admin" : choix de la Google Sheet source -->
+  <!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
   <div id="configOverlay" class="config-overlay">
     <div class="config-box">
-      <h2>🔧 Connexion à une Google Sheet</h2>
-      <p>Collez l'URL (ou l'identifiant) de la Google Sheet à utiliser comme source de données pour ce planning.
-         Vous pourrez changer de feuille à tout moment via le bouton ⚙️.</p>
+      <h2>🔧 Connect to a Google Sheet</h2>
+      <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
+         You can switch sheets at any time via the ⚙️ button.</p>
       <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
       <div class="config-actions">
-        <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Annuler</button>
-        <button id="btnConfigConnect" class="btn btn-primary" type="button">Se connecter</button>
+        <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
+        <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
       </div>
       <div id="configStatus" class="config-status"></div>
     </div>
@@ -72,11 +82,11 @@
   <datalist id="groupList"></datalist>
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Librairie "vis" : affichage du Gantt (chargée depuis le CDN, fournit un global `vis`) -->
+  <!-- "vis" library: Gantt display (loaded from CDN, exposes a `vis` global) -->
   <script src="https://cdn.jsdelivr.net/npm/vis-timeline@7/standalone/umd/vis-timeline-graph2d.min.js"></script>
 
-  <!-- Flèches de dépendances : code source embarqué (voir ArrowLib.html), car cette
-       librairie n'existe qu'en module ES et ne peut pas être chargée via <script src>. -->
+  <!-- Dependency arrows: source embedded (see ArrowLib.html), because this
+       library only ships as an ES module and cannot be loaded via <script src>. -->
   <?!= include('ArrowLib'); ?>
 
   <?!= include('JavaScript'); ?>

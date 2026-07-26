@@ -9,7 +9,7 @@
 function doGet(e) {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('Planning de projet')
+    .setTitle('Project Planner')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 

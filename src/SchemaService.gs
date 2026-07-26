@@ -30,7 +30,7 @@ function getSchema_(forceRefresh) {
   var sheet = getTasksSheet_();
   var lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
-    throw new Error('La feuille "' + SHEET_NAME + '" est vide : ajoutez au moins une ligne d\'en-têtes en première ligne.');
+    throw new Error('Sheet "' + SHEET_NAME + '" is empty: add at least a header row on row 1.');
   }
 
   var rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -60,8 +60,8 @@ function getSchema_(forceRefresh) {
   var missing = REQUIRED_FIELDS.filter(function (f) { return !map[f]; });
   if (missing.length > 0) {
     throw new Error(
-      'Colonnes requises introuvables dans la feuille "' + SHEET_NAME + '" : ' + missing.join(', ') +
-      '. Vérifiez les en-têtes de la ligne 1 (ex: ID, Tâche, Date Début, Date Fin).'
+      'Required column(s) not found in sheet "' + SHEET_NAME + '": ' + missing.join(', ') +
+      '. Check the header row (e.g. ID, Task, Start Date, End Date).'
     );
   }
 
@@ -80,21 +80,21 @@ function getSchema_(forceRefresh) {
 function getTasksSheet_() {
   var id = getActiveSpreadsheetId_();
   if (!id) {
-    throw new Error('Aucune Google Sheet source configurée. Utilisez le bouton "⚙️" pour en sélectionner une.');
+    throw new Error('No source Google Sheet configured. Use the "⚙️" button to select one.');
   }
 
   var ss;
   try {
     ss = SpreadsheetApp.openById(id);
   } catch (e) {
-    throw new Error('Impossible d\'ouvrir la Google Sheet configurée. Vérifiez vos droits d\'accès ou changez de feuille source.');
+    throw new Error('Could not open the configured Google Sheet. Check your access rights or switch to a different sheet.');
   }
 
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     throw new Error(
-      'Feuille "' + SHEET_NAME + '" introuvable dans "' + ss.getName() + '". ' +
-      'Utilisez le bouton "➕ Créer un exemple" dans l\'écran de configuration pour la générer automatiquement.'
+      'Sheet "' + SHEET_NAME + '" not found in "' + ss.getName() + '". ' +
+      'Use the "➕ Create sample" button on the configuration screen to generate it automatically.'
     );
   }
   return sheet;

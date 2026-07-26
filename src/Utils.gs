@@ -95,3 +95,25 @@ function generateTaskId_(existingIds) {
   });
   return 'T' + (max + 1);
 }
+
+/** Convertit une chaîne 'YYYY-MM-DD' en objet Date (fuseau local du script). */
+function isoToDate_(iso) {
+  var parts = String(iso).split('-');
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+/** Nombre de jours (entier, peut être négatif) entre deux dates 'YYYY-MM-DD'. */
+function daysBetweenIso_(startIso, endIso) {
+  var msPerDay = 24 * 60 * 60 * 1000;
+  return Math.round((isoToDate_(endIso).getTime() - isoToDate_(startIso).getTime()) / msPerDay);
+}
+
+/** Ajoute (ou retranche) un nombre de jours à une date 'YYYY-MM-DD', retourne une chaîne 'YYYY-MM-DD'. */
+function addDaysIso_(iso, days) {
+  var d = isoToDate_(iso);
+  d.setDate(d.getDate() + days);
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}

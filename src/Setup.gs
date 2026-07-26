@@ -17,7 +17,7 @@
  */
 function setupSampleSheet(overwrite) {
   var id = getActiveSpreadsheetId_();
-  if (!id) throw new Error('Aucune Google Sheet source configurée.');
+  if (!id) throw new Error('No source Google Sheet configured.');
 
   var ss = SpreadsheetApp.openById(id);
   var sheet = ss.getSheetByName(SHEET_NAME);
@@ -33,7 +33,7 @@ function setupSampleSheet(overwrite) {
     sheet = ss.insertSheet(SHEET_NAME);
   }
 
-  var headers = ['ID', 'Tâche', 'Groupe', 'Date Début', 'Date Fin', 'Avancement', 'Dépendances', 'Ressource', 'Couleur', 'Notes'];
+  var headers = ['ID', 'Task', 'Group', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes'];
 
   var today = new Date();
   function d(offsetDays) {
@@ -42,15 +42,18 @@ function setupSampleSheet(overwrite) {
     return dt;
   }
 
+  // Dates enchaînées de façon cohérente avec la règle d'auto-scheduling
+  // (le début d'une tâche = la fin la plus tardive de ses dépendances),
+  // pour que l'exemple n'auto-décale rien au premier chargement.
   var rows = [
-    ['T1', 'Cadrage du projet', 'Phase 1 - Préparation', d(0), d(2), 100, '', 'Alice', '#4f8cff', ''],
-    ['T2', 'Rédaction du cahier des charges', 'Phase 1 - Préparation', d(2), d(5), 60, 'T1', 'Alice', '#4f8cff', ''],
-    ['T3', 'Validation client', 'Phase 1 - Préparation', d(5), d(6), 0, 'T2', 'Bob', '#4f8cff', ''],
-    ['T4', 'Maquettes UI', 'Phase 2 - Conception', d(6), d(10), 0, 'T3', 'Chloé', '#f5a623', ''],
-    ['T5', 'Architecture technique', 'Phase 2 - Conception', d(6), d(9), 0, 'T3', 'David', '#f5a623', ''],
-    ['T6', 'Développement', 'Phase 3 - Réalisation', d(10), d(20), 0, 'T4,T5', 'David', '#7ed321', ''],
-    ['T7', 'Tests & recette', 'Phase 3 - Réalisation', d(20), d(24), 0, 'T6', 'Bob', '#7ed321', ''],
-    ['T8', 'Mise en production', 'Phase 4 - Livraison', d(24), d(25), 0, 'T7', 'Alice', '#d0021b', '']
+    ['T1', 'Project scoping', 'Phase 1 - Preparation', d(0), d(2), 100, '', 'Alice', '#4f8cff', ''],
+    ['T2', 'Requirements document', 'Phase 1 - Preparation', d(2), d(5), 60, 'T1', 'Alice', '#4f8cff', ''],
+    ['T3', 'Client sign-off', 'Phase 1 - Preparation', d(5), d(5), 0, 'T2', 'Bob', '#4f8cff', ''], // jalon (durée nulle)
+    ['T4', 'UI mockups', 'Phase 2 - Design', d(5), d(9), 0, 'T3', 'Chloe', '#f5a623', ''],
+    ['T5', 'Technical architecture', 'Phase 2 - Design', d(5), d(8), 0, 'T3', 'David', '#f5a623', ''],
+    ['T6', 'Development', 'Phase 3 - Build', d(9), d(19), 0, 'T4,T5', 'David', '#7ed321', ''],
+    ['T7', 'Testing & QA', 'Phase 3 - Build', d(19), d(23), 0, 'T6', 'Bob', '#7ed321', ''],
+    ['T8', 'Go live', 'Phase 4 - Launch', d(23), d(23), 0, 'T7', 'Alice', '#d0021b', ''] // jalon (durée nulle)
   ];
 
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold').setBackground('#f1f3f4');

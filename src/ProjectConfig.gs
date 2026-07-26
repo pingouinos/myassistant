@@ -41,8 +41,8 @@ function extractSpreadsheetId_(urlOrId) {
   if (match) return match[1];
   if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
   throw new Error(
-    'URL ou identifiant de Google Sheet invalide. Collez l\'URL complète de la feuille ' +
-    '(ex: https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).'
+    'Invalid Google Sheet URL or ID. Paste the full sheet URL ' +
+    '(e.g. https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).'
   );
 }
 
@@ -60,7 +60,7 @@ function setActiveSpreadsheet(urlOrId) {
   try {
     ss = SpreadsheetApp.openById(id);
   } catch (e) {
-    throw new Error('Impossible d\'ouvrir cette Google Sheet. Vérifiez l\'URL et que vous y avez bien accès.');
+    throw new Error('Could not open this Google Sheet. Check the URL and that you have access to it.');
   }
 
   PropertiesService.getScriptProperties().setProperty(ACTIVE_SHEET_PROPERTY, id);
@@ -78,7 +78,7 @@ function setActiveSpreadsheet(urlOrId) {
  */
 function setSpreadsheetId(urlOrId) {
   var info = setActiveSpreadsheet(urlOrId);
-  Logger.log('Feuille active : "' + info.name + '" (' + info.id + ')');
+  Logger.log('Active sheet: "' + info.name + '" (' + info.id + ')');
 }
 
 /**
