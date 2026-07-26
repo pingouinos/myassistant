@@ -144,6 +144,13 @@ function initTimeline_() {
     groupOrder: 'order',
     moveable: true,
     zoomable: true,
+    // Sans hauteur bornée, vis-timeline grandit pour afficher tous les
+    // groupes d'un coup ; comme la page elle-même ne défile pas (barre
+    // d'outils fixe), le surplus devenait inaccessible dès qu'il y avait
+    // plus de tâches que de place à l'écran. On borne la hauteur au
+    // conteneur (rempli via flexbox) et on active le défilement interne.
+    height: '100%',
+    verticalScroll: true,
     tooltip: { followMouse: true },
     editable: {
       add: false,
@@ -585,12 +592,25 @@ function toggleArrowsVisible_() {
   rebuildArrows_();
 }
 
+/**
+ * Alimente l'auto-complétion du champ Phase avec, pour chaque tâche,
+ * non seulement son chemin complet mais aussi CHAQUE préfixe de ce
+ * chemin (ex: pour "Construction > Foundations", suggère aussi
+ * "Construction" seul) : cela permet de découvrir/réutiliser une phase
+ * existante avant d'y ajouter "> Nouvelle sous-phase", sans avoir à
+ * connaître la syntaxe à l'avance.
+ */
 function updateGroupDatalist_() {
   var seen = {};
   var names = [];
   Object.keys(currentTasksById).forEach(function (id) {
     var g = currentTasksById[id].group;
-    if (g && !seen[g]) { seen[g] = true; names.push(g); }
+    if (!g) return;
+    var segments = splitPhasePath_(g);
+    for (var i = 1; i <= segments.length; i++) {
+      var prefix = segments.slice(0, i).join(' ' + PHASE_PATH_DELIMITER + ' ');
+      if (!seen[prefix]) { seen[prefix] = true; names.push(prefix); }
+    }
   });
   var datalist = document.getElementById('groupList');
   datalist.innerHTML = names.map(function (n) { return '<option value="' + attr_(n) + '">'; }).join('');
@@ -856,7 +876,10 @@ function buildFormFieldsHtml_(schema, t) {
   html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
 
   if (schema.map.group) {
-    html += field_('Phase', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList" placeholder="e.g. Construction &gt; Foundations">');
+    html += field_('Phase',
+      '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList" placeholder="e.g. Construction &gt; Foundations">' +
+      '<div class="field-hint">Use "&gt;" to nest sub-phases, e.g. Construction &gt; Foundations</div>'
+    );
   }
 
   html += '<div class="form-row">' +
