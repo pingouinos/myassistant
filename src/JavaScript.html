@@ -39,9 +39,9 @@ var PHASE_GROUP_PREFIX = 'phase::';
 // Initialisés dans initTimeline_(), une fois vérifié que les librairies
 // externes (vis-timeline, Arrow) sont bien chargées — voir plus bas.
 var items = null;   // DataSet source (vérité) des items
-var groups = null;  // DataSet source (vérité) des groupes (tâches + en-têtes de phase)
-var itemsView = null;  // DataView filtrée (recherche/phase), donnée au Timeline
-var groupsView = null; // idem pour les groupes
+var groups = null;  // DataSet source (vérité) des groupes (tâches + en-têtes de phase),
+                     // passé directement au Timeline (PAS de DataView : voir note plus bas).
+var itemsView = null;  // DataView filtrée (recherche), donnée au Timeline pour les items
 var timeline = null;
 var arrowsInstance = null;
 
@@ -53,8 +53,15 @@ var linkFromId = null;
 var arrowsVisible = true;
 
 var searchQuery = '';       // recherche par nom de tâche (minuscules)
-var hiddenPhases = {};      // phaseName -> true si masquée via le filtre
-var collapsedPhases = {};   // phaseName -> true si repliée manuellement par l'utilisateur
+
+// phaseName -> true si la phase est repliée (via clic sur le triangle natif
+// OU via la case à cocher du filtre "📁 Phases", qui pilote le même état).
+// Le "filtre par phase" est volontairement implémenté avec le mécanisme
+// natif de repli/dépli des groupes imbriqués de vis-timeline (showNested)
+// plutôt qu'avec une DataView filtrée sur les groupes : cette dernière
+// combinaison (DataView + nestedGroups) s'est révélée peu fiable (toutes
+// les tâches disparaissaient dès qu'une phase était filtrée).
+var collapsedPhases = {};
 
 // Projet actif (= la Google Sheet source courante). Voir "mode admin" ci-dessous.
 var currentProjectInfo = null;
@@ -106,7 +113,6 @@ function initTimeline_() {
   items = new vis.DataSet([]);
   groups = new vis.DataSet([]);
   itemsView = new vis.DataView(items, { filter: itemPassesFilters_ });
-  groupsView = new vis.DataView(groups, { filter: groupPassesFilters_ });
 
   // Mémorise l'état replié/déplié d'une phase quand l'utilisateur clique
   // sur le triangle d'un groupe imbriqué (vis-timeline modifie alors
@@ -146,7 +152,7 @@ function initTimeline_() {
     onMove: handleItemMove_
   };
 
-  timeline = new vis.Timeline(container, itemsView, groupsView, options);
+  timeline = new vis.Timeline(container, itemsView, groups, options);
   arrowsInstance = new Arrow(timeline, [], {});
 
   timeline.on('doubleClick', function (props) {
@@ -200,7 +206,6 @@ function onProjectReady_(info) {
   items.clear();
   groups.clear();
   currentTasksById = {};
-  hiddenPhases = {};
   collapsedPhases = {};
   searchQuery = '';
   document.getElementById('searchInput').value = '';
@@ -353,31 +358,31 @@ function renderProject_(data) {
   updateGroupDatalist_();
 }
 
-/** true si l'item passe les filtres actifs (recherche, phases masquées). */
+/** true si l'item passe le filtre de recherche actif (le filtre par phase est géré via le repli natif des groupes, pas ici). */
 function itemPassesFilters_(it) {
   var task = currentTasksById[it.id];
   if (!task) return true;
-  if (hiddenPhases[task.group]) return false;
   if (searchQuery && task.name.toLowerCase().indexOf(searchQuery) === -1) return false;
   return true;
 }
 
-/** true si le groupe (tâche ou en-tête de phase) passe les filtres actifs. */
-function groupPassesFilters_(g) {
-  if (isPhaseGroupId_(g.id)) {
-    return !hiddenPhases[phaseNameFromGroupId_(g.id)];
-  }
-  var task = currentTasksById[g.id];
-  if (!task) return true;
-  if (hiddenPhases[task.group]) return false;
-  if (searchQuery && task.name.toLowerCase().indexOf(searchQuery) === -1) return false;
-  return true;
-}
-
-/** Recalcule les filtres actifs sur les vues déjà construites (sans tout reconstruire). */
+/** Recalcule le filtre de recherche sur la vue des items déjà construite. */
 function applyFilters_() {
   itemsView.refresh();
-  groupsView.refresh();
+}
+
+/**
+ * Replie ou déplie une phase : c'est le mécanisme utilisé par le filtre
+ * "📁 Phases" pour masquer/afficher les tâches d'une phase, en s'appuyant
+ * sur le support natif des groupes imbriqués de vis-timeline (showNested)
+ * plutôt que sur une DataView filtrée (voir la note sur collapsedPhases
+ * plus haut).
+ */
+function setPhaseCollapsed_(phase, collapsed) {
+  collapsedPhases[phase] = collapsed;
+  if (groups.get(phaseGroupId_(phase))) {
+    groups.update({ id: phaseGroupId_(phase), showNested: !collapsed });
+  }
 }
 
 function phaseGroupId_(phaseName) { return PHASE_GROUP_PREFIX + phaseName; }
@@ -545,34 +550,31 @@ function updatePhaseFilterList_() {
   });
 
   var optionsHtml = phases.map(function (phase) {
-    var checked = hiddenPhases[phase] ? '' : ' checked';
+    var checked = collapsedPhases[phase] ? '' : ' checked';
     return '<label class="phase-option"><input type="checkbox" class="phase-checkbox" data-phase="' + attr_(phase) + '"' + checked + '> ' + escapeHtml_(phase) + '</label>';
   }).join('');
 
   panel.innerHTML =
     (optionsHtml || '<em>No phase yet</em>') +
     '<div class="phase-actions">' +
-      '<button type="button" id="btnPhaseAll">Show all</button>' +
-      '<button type="button" id="btnPhaseNone">Hide all</button>' +
+      '<button type="button" id="btnPhaseAll">Expand all</button>' +
+      '<button type="button" id="btnPhaseNone">Collapse all</button>' +
     '</div>';
 
   panel.querySelectorAll('.phase-checkbox').forEach(function (cb) {
     cb.addEventListener('change', function () {
-      hiddenPhases[cb.dataset.phase] = !cb.checked;
-      applyFilters_();
+      setPhaseCollapsed_(cb.dataset.phase, !cb.checked);
     });
   });
   var btnAll = document.getElementById('btnPhaseAll');
   var btnNone = document.getElementById('btnPhaseNone');
   if (btnAll) btnAll.addEventListener('click', function () {
-    hiddenPhases = {};
+    phases.forEach(function (p) { setPhaseCollapsed_(p, false); });
     panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = true; });
-    applyFilters_();
   });
   if (btnNone) btnNone.addEventListener('click', function () {
-    phases.forEach(function (p) { hiddenPhases[p] = true; });
+    phases.forEach(function (p) { setPhaseCollapsed_(p, true); });
     panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = false; });
-    applyFilters_();
   });
 }
 
