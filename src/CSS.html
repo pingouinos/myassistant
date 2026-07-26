@@ -264,12 +264,24 @@
     padding-left: 8px;
   }
 
-  /* Réduit l'indentation par défaut de vis-timeline pour les groupes
-     imbriqués (15px/niveau), jugée excessive dès la première sous-phase. */
-  .vis-label.vis-nested-group.vis-group-level-1 .vis-inner { padding-left: 8px !important; }
-  .vis-label.vis-nested-group.vis-group-level-2 .vis-inner { padding-left: 16px !important; }
-  .vis-label.vis-nested-group.vis-group-level-3 .vis-inner { padding-left: 24px !important; }
-  .vis-label.vis-nested-group.vis-group-level-4 .vis-inner { padding-left: 32px !important; }
+  /* L'indentation automatique de vis-timeline pour les groupes imbriqués
+     (15px/niveau, potentiellement cumulée à d'autres règles internes à la
+     librairie) s'est révélée trop importante et difficile à ajuster de
+     façon fiable via une simple surcharge CSS. On la neutralise donc
+     entièrement ici, et l'indentation est gérée nous-mêmes, avec un
+     retrait exact appliqué en style inline directement dans le contenu
+     HTML de chaque ligne (voir buildGroupContent_ / buildPhaseHeaderContent_
+     dans JavaScript.html) — un contrôle total, indépendant de la
+     structure/spécificité CSS interne de la librairie. */
+  .vis-label.vis-nested-group .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-0 .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-1 .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-2 .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-3 .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-4 .vis-inner,
+  .vis-label.vis-nested-group.vis-group-level-5 .vis-inner {
+    padding-left: 0 !important;
+  }
 
   /* ---------- Glisser-déposer pour réordonner les tâches ---------- */
   .gantt-group-label[draggable="true"] { cursor: grab; }

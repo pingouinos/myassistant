@@ -652,7 +652,7 @@ function rebuildPhaseGroups_() {
     });
     return {
       id: PHASE_GROUP_PREFIX + node.key,
-      content: buildPhaseHeaderContent_(node.name, node.taskCount),
+      content: buildPhaseHeaderContent_(node.name, node.taskCount, node.segments.length - 1),
       order: 0, // fixé juste après, relativement aux frères et sœurs
       nestedGroups: nestedIds,
       showNested: !collapsedPhases[node.key],
@@ -677,8 +677,10 @@ function rebuildPhaseGroups_() {
   refreshPhaseVisibility_();
 }
 
-function buildPhaseHeaderContent_(name, count) {
-  return '<div class="gantt-phase-header">' +
+function buildPhaseHeaderContent_(name, count, depth) {
+  // Même logique d'indentation manuelle que buildGroupContent_ (0 = phase racine).
+  var paddingLeft = 6 + (depth || 0) * 10;
+  return '<div class="gantt-phase-header" style="padding-left:' + paddingLeft + 'px;">' +
            '<span>' + escapeHtml_(name) + '</span>' +
            '<span class="gantt-phase-count">(' + count + ')</span>' +
          '</div>';
@@ -714,7 +716,11 @@ function buildMilestoneContent_(task) {
 }
 
 function buildGroupContent_(task) {
-  return '<div class="gantt-group-label" draggable="true" data-task-id="' + attr_(task.id) + '">' +
+  // Indentation gérée nous-mêmes (voir la note dans CSS.html) : 0 niveau
+  // = tâche directement sous une phase racine (pas de sous-phase).
+  var level = splitPhasePath_(task.group).length - 1;
+  var paddingLeft = 6 + level * 10;
+  return '<div class="gantt-group-label" draggable="true" data-task-id="' + attr_(task.id) + '" style="padding-left:' + paddingLeft + 'px;">' +
            '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
            (task.resource ? '<span class="gantt-group-resource">' + escapeHtml_(task.resource) + '</span>' : '') +
          '</div>';
