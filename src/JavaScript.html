@@ -711,8 +711,10 @@ function buildItemContent_(task) {
 
 function buildMilestoneContent_(task) {
   var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForGroup_(task.group);
-  return '<div class="gantt-milestone-diamond" title="' + attr_(task.name) + '" style="background:' + attr_(color) + ';border-color:' + attr_(shadeColor_(color, -25)) + ';"></div>' +
-         '<span class="gantt-milestone-label">' + escapeHtml_(task.name) + '</span>';
+  return '<div class="gantt-milestone-content" title="' + attr_(task.name) + '">' +
+           '<span class="gantt-milestone-diamond" style="background:' + attr_(color) + ';border-color:' + attr_(shadeColor_(color, -25)) + ';"></span>' +
+           '<span class="gantt-milestone-label">' + escapeHtml_(task.name) + '</span>' +
+         '</div>';
 }
 
 function buildGroupContent_(task) {
@@ -722,7 +724,7 @@ function buildGroupContent_(task) {
   var paddingLeft = 6 + level * 10;
   return '<div class="gantt-group-label" draggable="true" data-task-id="' + attr_(task.id) + '" style="padding-left:' + paddingLeft + 'px;">' +
            '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
-           (task.resource ? '<span class="gantt-group-resource">' + escapeHtml_(task.resource) + '</span>' : '') +
+           (task.resource ? '<span class="gantt-group-resource">@' + escapeHtml_(task.resource) + '</span>' : '') +
          '</div>';
 }
 
