@@ -4,9 +4,10 @@ Application de planning façon Microsoft Project (diagramme de Gantt,
 dépendances entre tâches, glisser-déposer) construite en **Google Apps
 Script autonome** (standalone, non lié à une feuille), avec une **Google
 Sheet comme base de données** et
-[**vis-timeline**](https://visjs.github.io/vis-timeline/docs/timeline/)
-(+ le plugin [**timeline-arrows**](https://github.com/javdome/timeline-arrows))
-pour l'affichage.
+[**DHTMLX Gantt (édition Community, MIT)**](https://github.com/DHTMLX/gantt)
+pour l'affichage — une librairie de Gantt dédiée, pas une timeline générique
+détournée : dépendances, jalons et hiérarchie de phases repliable y sont
+natifs, sans code de rendu personnalisé à maintenir.
 
 Le code est géré indépendamment de vos Google Sheets (versionné ici, sur
 GitHub) : le projet Apps Script se contente de pointer vers la feuille de
@@ -17,13 +18,14 @@ l'application (le "mode admin").
 ## Fonctionnalités
 
 - Diagramme de Gantt interactif : glisser-déposer pour déplacer/redimensionner une tâche.
-- Dépendances entre tâches, affichées sous forme de flèches, avec détection des cycles.
-- Mode "🔗 Lier des tâches" : clic sur deux barres pour créer/supprimer une dépendance.
+- Dépendances entre tâches : glissez depuis le bord d'une barre vers une autre pour créer
+  un lien, avec détection des cycles côté serveur.
+- Réordonnancement des tâches par glisser-déposer, au sein d'une même phase.
 - Formulaire de tâche **généré dynamiquement à partir des en-têtes de la feuille** :
   ajoutez une colonne dans la Google Sheet (ex: "Budget"), elle apparaît automatiquement
   comme champ dans le formulaire — sans toucher au code.
 - **Multi-projets** : un seul déploiement peut servir plusieurs de vos Google Sheets ;
-  changez de feuille source à tout moment via le bouton **⚙️** de la barre d'outils.
+  changez de feuille source à tout moment via le bouton des paramètres de la barre d'outils.
 - Cache serveur (`CacheService`, isolé par feuille) pour limiter les allers-retours
   vers la feuille, et cache client (`sessionStorage`, style *stale-while-revalidate*)
   + mises à jour optimistes pour masquer la latence réseau.
@@ -70,13 +72,14 @@ l'application (le "mode admin").
      utilisant ce déploiement (voir "Sécurité" ci-dessous), mieux vaut donc restreindre
      l'accès tant que vous ne partagez pas volontairement l'outil.
 4. Ouvrez l'URL de la web app fournie après déploiement.
-5. Au premier lancement, l'écran **🔧 Connexion à une Google Sheet** s'affiche : collez
+5. Au premier lancement, l'écran **Connexion à une Google Sheet** s'affiche : collez
    l'URL de la Google Sheet à utiliser comme source de données (elle peut être
-   totalement vide), cliquez sur **Se connecter**, puis **➕ Créer un exemple ici**
+   totalement vide), cliquez sur **Se connecter**, puis **Créer un exemple ici**
    pour générer la feuille `Tasks` avec un exemple de planning sur 4 phases / 8 tâches
-   (ou **📊 Charger le planning** si vous avez déjà préparé vos propres colonnes).
+   (ou **Charger le planning** si vous avez déjà préparé vos propres colonnes).
 6. Pour changer de projet plus tard (une autre Google Sheet), utilisez le bouton
-   **⚙️** dans la barre d'outils : cela rouvre le même écran de configuration.
+   des **paramètres** (icône engrenage) dans la barre d'outils : cela rouvre le
+   même écran de configuration.
 
 ## Structure attendue de la feuille "Tasks"
 
@@ -108,7 +111,7 @@ sert de liste de référence : s'il existe, le champ "Resource" du formulaire de
 tâche devient une liste à cocher (une à plusieurs ressources par tâche) au lieu
 d'un champ texte libre. Sans cet onglet, la colonne "Ressource" reste éditable
 en texte libre (toujours avec la convention "valeurs séparées par des
-virgules" pour en assigner plusieurs). Le menu **➕ Créer un exemple** de
+virgules" pour en assigner plusieurs). Le menu **Créer un exemple** de
 l'écran de configuration crée cet onglet automatiquement s'il n'existe pas
 encore ; sinon, créez-le vous-même — vous pouvez par exemple y ajouter une
 validation de données Google Sheets ("Liste à partir d'une plage") pointant
@@ -116,7 +119,7 @@ vers cet onglet pour éditer la colonne "Ressource" directement depuis la
 feuille, en plus du sélecteur intégré à l'application.
 
 Après avoir ajouté/renommé/réordonné des colonnes directement dans la feuille,
-cliquez sur **🔄 Actualiser** dans la barre d'outils pour forcer la relecture du
+cliquez sur **Actualiser** dans la barre d'outils pour forcer la relecture du
 schéma — il expire de toute façon automatiquement au bout de 5 minutes.
 
 ## Multi-projets : comment ça marche
@@ -124,7 +127,7 @@ schéma — il expire de toute façon automatiquement au bout de 5 minutes.
 L'ID de la Google Sheet active n'est **jamais codé en dur** : il est stocké dans
 une propriété de script (`PropertiesService.getScriptProperties()`, clé
 `ACTIVE_SPREADSHEET_ID`, voir `ProjectConfig.gs`), modifiable :
-- depuis l'application, via le bouton **⚙️** (appelle `setActiveSpreadsheet(url)`) ;
+- depuis l'application, via le bouton des paramètres (appelle `setActiveSpreadsheet(url)`) ;
 - ou manuellement depuis l'éditeur Apps Script, en exécutant une fois la fonction
   `setSpreadsheetId("URL_OU_ID_DE_LA_FEUILLE")`.
 
@@ -134,14 +137,25 @@ la feuille active, pour qu'il n'y ait jamais de mélange entre deux projets.
 ⚠️ **Sécurité** : ce réglage est **global au déploiement**, pas par visiteur — tant
 que vous êtes seul·e à utiliser l'URL de la web app (accès `Uniquement moi`), pas de
 souci. Si vous partagez cette web app avec d'autres personnes, gardez à l'esprit
-qu'elles pourraient changer la feuille source pour tout le monde via le bouton ⚙️ ;
+qu'elles pourraient changer la feuille source pour tout le monde via le bouton des paramètres ;
 dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet.
 
 ## Notes de conception
 
-- **Une tâche = une ligne** : chaque tâche est à la fois un "item" (la barre) et
-  son propre "groupe" vis-timeline, ce qui reproduit la présentation en tableau
-  de MS Project sans code de rendu personnalisé complexe.
+- **DHTMLX Gantt plutôt que vis-timeline** : le projet utilisait initialement
+  vis-timeline (une librairie de timeline générique) avec un rendu de flèches et
+  une hiérarchie de phases entièrement faits maison. Après plusieurs bugs
+  récurrents à l'interface entre notre code et le CSS/DOM interne de
+  vis-timeline, le projet est passé à DHTMLX Gantt (Community Edition, MIT),
+  une librairie conçue nativement pour ce cas d'usage. `currentTasksById` reste
+  la source de vérité côté client (voir `JavaScript.html`) ; la vue DHTMLX n'est
+  qu'une **projection** reconstruite à partir de cet état
+  (`renderGanttFromState_` / `buildGanttPayload_`), jamais l'inverse.
+- **Phases = tâches "project" synthétiques** : la colonne Phase/Groupe (avec sa
+  syntaxe `>` pour les sous-phases) est toujours un simple champ texte de la
+  feuille ; côté client, elle est transformée en tâches DHTMLX de type
+  `"project"` (identifiants préfixés `phase::`) servant de parents aux tâches
+  réelles — la hiérarchie repliable de DHTMLX fait le reste nativement.
 - **Détection de cycles** : toute tentative de créer une dépendance qui formerait
   une boucle (A dépend de B qui dépend de A) est refusée côté serveur.
 - **Résilience concurrentielle** : les écritures utilisent `LockService`, et la

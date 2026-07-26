@@ -4,38 +4,42 @@
   <base target="_top">
   <meta charset="utf-8">
   <?!= include('CSS'); ?>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vis-timeline@7/styles/vis-timeline-graph2d.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css">
 </head>
 <body>
 
   <header class="toolbar">
-    <h1>📅 Project Planner</h1>
-    <span id="activeProjectLabel" class="project-label" style="display:none;"></span>
+    <h1><span data-icon="calendar"></span> Project Planner</h1>
+    <span id="activeProjectLabel" class="project-label" style="display:none;">
+      <span data-icon="fileText"></span><span class="project-label-text"></span>
+    </span>
 
-    <button id="btnNewTask" class="btn btn-primary" title="Create a new task">➕ New Task</button>
-    <button id="btnLinkMode" class="btn" title="Link two tasks with a dependency">🔗 Link Tasks</button>
-    <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links">👁️ Links</button>
+    <button id="btnNewTask" class="btn btn-primary" title="Create a new task"><span data-icon="plus"></span> New Task</button>
+    <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links"><span data-icon="eye"></span> Links</button>
 
     <div class="toolbar-sep"></div>
 
-    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
+    <div class="search-wrap">
+      <span data-icon="search"></span>
+      <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
+    </div>
 
     <div class="dropdown">
-      <button id="btnPhaseFilter" class="btn" title="Filter by phase">📁 Phases</button>
+      <button id="btnPhaseFilter" class="btn" title="Collapse/expand phases"><span data-icon="folder"></span> Phases</button>
       <div id="phaseFilterPanel" class="dropdown-panel"></div>
     </div>
 
     <div class="toolbar-sep"></div>
 
-    <button id="btnZoomOut" class="btn btn-icon" title="Zoom out">➖</button>
-    <button id="btnZoomIn" class="btn btn-icon" title="Zoom in">➕</button>
-    <button id="btnToday" class="btn" title="Center on today">🎯 Today</button>
+    <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
+    <button id="btnZoomIn" class="btn btn-icon" title="Zoom in"><span data-icon="plus"></span></button>
+    <button id="btnToday" class="btn" title="Center on today"><span data-icon="target"></span> Today</button>
 
     <div class="toolbar-spacer"></div>
 
     <span id="statusPill" class="status-pill">Ready</span>
-    <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)">🔄</button>
-    <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;">⚙️</button>
+    <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
+    <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
   </header>
 
   <main>
@@ -51,14 +55,14 @@
     <div class="modal">
       <div class="modal-header">
         <h2 id="modalTitle">Task</h2>
-        <button id="modalClose" class="icon-btn" type="button" aria-label="Close">✕</button>
+        <button id="modalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
       </div>
       <form id="taskForm" class="modal-body"></form>
       <div class="modal-footer">
-        <button id="btnDeleteTask" type="button" class="btn btn-danger">🗑 Delete</button>
+        <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
         <div class="modal-footer-right">
           <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
-          <button type="submit" form="taskForm" class="btn btn-primary">💾 Save</button>
+          <button type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
         </div>
       </div>
     </div>
@@ -67,9 +71,9 @@
   <!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
   <div id="configOverlay" class="config-overlay">
     <div class="config-box">
-      <h2>🔧 Connect to a Google Sheet</h2>
+      <h2><span data-icon="link2"></span> Connect to a Google Sheet</h2>
       <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
-         You can switch sheets at any time via the ⚙️ button.</p>
+         You can switch sheets at any time via the settings button in the toolbar.</p>
       <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
       <div class="config-actions">
         <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
@@ -82,12 +86,10 @@
   <datalist id="groupList"></datalist>
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- "vis" library: Gantt display (loaded from CDN, exposes a `vis` global) -->
-  <script src="https://cdn.jsdelivr.net/npm/vis-timeline@7/standalone/umd/vis-timeline-graph2d.min.js"></script>
-
-  <!-- Dependency arrows: source embedded (see ArrowLib.html), because this
-       library only ships as an ES module and cannot be loaded via <script src>. -->
-  <?!= include('ArrowLib'); ?>
+  <!-- DHTMLX Gantt: purpose-built Gantt engine (replaces vis-timeline + our
+       custom ArrowLib.html — dependencies, milestones and collapsible
+       phases are all native here, not hand-built workarounds). -->
+  <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
 
   <?!= include('JavaScript'); ?>
 </body>
