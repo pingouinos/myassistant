@@ -55,6 +55,12 @@ var linkMode = false;
 var linkFromId = null;
 var arrowsVisible = true;
 
+// État du glisser-déposer de réordonnancement (voir wireRowDragAndDrop_).
+// Étape 1 : uniquement au sein d'une même phase (pas de changement de
+// phase par glisser-déposer pour l'instant).
+var draggedTaskId = null;
+var dragOverEl = null;
+
 var searchQuery = '';       // recherche par nom de tâche (minuscules)
 
 // phaseName -> true si la phase est repliée (via clic sur le triangle natif
@@ -175,6 +181,126 @@ function initTimeline_() {
     if (!linkMode || !props.item) return;
     handleLinkModeClick_(props.item);
   });
+
+  wireRowDragAndDrop_(container);
+}
+
+// ----------------------------------------------------------------------
+// Glisser-déposer pour réordonner les tâches (étape 1 : au sein d'une
+// même phase uniquement). vis-timeline n'offre aucun support natif pour
+// réordonner son panneau de groupes ; on implémente donc le drag & drop
+// HTML5 nous-mêmes, par délégation d'événements sur le conteneur du
+// Timeline (stable across les re-rendus, contrairement aux libellés de
+// groupe qui sont recréés à chaque mise à jour des données).
+// ----------------------------------------------------------------------
+function wireRowDragAndDrop_(container) {
+  container.addEventListener('dragstart', handleRowDragStart_);
+  container.addEventListener('dragover', handleRowDragOver_);
+  container.addEventListener('drop', handleRowDrop_);
+  container.addEventListener('dragend', handleRowDragEnd_);
+}
+
+function findTaskLabelEl_(target) {
+  return target && target.closest ? target.closest('.gantt-group-label') : null;
+}
+
+function handleRowDragStart_(e) {
+  var el = findTaskLabelEl_(e.target);
+  if (!el) return;
+  draggedTaskId = el.dataset.taskId;
+  e.dataTransfer.effectAllowed = 'move';
+  // Nécessaire sur certains navigateurs pour que le drag démarre réellement.
+  e.dataTransfer.setData('text/plain', draggedTaskId);
+  el.classList.add('dragging');
+}
+
+function handleRowDragOver_(e) {
+  if (!draggedTaskId) return;
+  var el = findTaskLabelEl_(e.target);
+  clearDragOverHighlight_();
+
+  if (!el || el.dataset.taskId === draggedTaskId) return;
+
+  var draggedTask = currentTasksById[draggedTaskId];
+  var targetTask = currentTasksById[el.dataset.taskId];
+  if (!draggedTask || !targetTask || draggedTask.group !== targetTask.group) {
+    // Étape 1 : le changement de phase par glisser-déposer n'est pas
+    // encore supporté (voir backlog) ; on refuse visuellement le dépôt.
+    e.dataTransfer.dropEffect = 'none';
+    return;
+  }
+
+  e.preventDefault(); // requis par l'API HTML5 pour autoriser le drop
+  e.dataTransfer.dropEffect = 'move';
+
+  var rect = el.getBoundingClientRect();
+  var before = (e.clientY - rect.top) < rect.height / 2;
+  el.classList.add(before ? 'drag-over-before' : 'drag-over-after');
+  dragOverEl = el;
+}
+
+function clearDragOverHighlight_() {
+  if (dragOverEl) {
+    dragOverEl.classList.remove('drag-over-before', 'drag-over-after');
+    dragOverEl = null;
+  }
+}
+
+function handleRowDrop_(e) {
+  var el = findTaskLabelEl_(e.target);
+  var insertBefore = !!el && el.classList.contains('drag-over-before');
+  clearDragOverHighlight_();
+  if (!el || !draggedTaskId || el.dataset.taskId === draggedTaskId) return;
+  e.preventDefault();
+
+  reorderTaskOptimistic_(draggedTaskId, el.dataset.taskId, insertBefore);
+}
+
+function handleRowDragEnd_(e) {
+  var el = findTaskLabelEl_(e.target);
+  if (el) el.classList.remove('dragging');
+  clearDragOverHighlight_();
+  draggedTaskId = null;
+}
+
+/**
+ * Réordonne une tâche parmi les autres tâches de sa phase, en réutilisant
+ * l'ordre actuellement affiché (champ `order` des groupes). Mise à jour
+ * optimiste immédiate, avec retour en arrière si la persistance échoue.
+ */
+function reorderTaskOptimistic_(draggedId, targetId, insertBefore) {
+  var phase = currentTasksById[draggedId].group;
+
+  var phaseTaskIds = groups.get()
+    .filter(function (g) { return !isPhaseGroupId_(g.id) && currentTasksById[g.id] && currentTasksById[g.id].group === phase; })
+    .sort(function (a, b) { return (a.order || 0) - (b.order || 0); })
+    .map(function (g) { return g.id; });
+
+  var fromIdx = phaseTaskIds.indexOf(draggedId);
+  var targetIdx = phaseTaskIds.indexOf(targetId);
+  if (fromIdx === -1 || targetIdx === -1) return;
+
+  phaseTaskIds.splice(fromIdx, 1);
+  targetIdx = phaseTaskIds.indexOf(targetId); // recalculée après le retrait
+  phaseTaskIds.splice(insertBefore ? targetIdx : targetIdx + 1, 0, draggedId);
+
+  var previousOrders = {};
+  phaseTaskIds.forEach(function (id, i) {
+    previousOrders[id] = groups.get(id).order;
+    groups.updateOnly({ id: id, order: i });
+  });
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withFailureHandler(function (err) {
+      Object.keys(previousOrders).forEach(function (id) {
+        groups.updateOnly({ id: id, order: previousOrders[id] });
+      });
+      setSaveStatus_('error');
+      showToast_('Could not reorder tasks: ' + errorMessage_(err), 'error');
+    })
+    .reorderTask(draggedId, targetId, insertBefore);
 }
 
 // ----------------------------------------------------------------------
@@ -350,17 +476,39 @@ function renderProject_(data) {
 
   var groupArr = [];
   var itemArr = [];
+  var skippedTaskNames = [];
 
   data.tasks.forEach(function (task, idx) {
     currentTasksById[task.id] = task;
+    // Le groupe (ligne + rattachement à sa phase) est toujours ajouté,
+    // même si la tâche a une date invalide : une seule tâche mal
+    // formée ne doit jamais empêcher l'affichage/imbrication des phases
+    // pour toutes les autres tâches (voir le try/catch autour de items.add
+    // ci-dessous, deuxième filet de sécurité).
     groupArr.push({ id: task.id, content: buildGroupContent_(task), order: idx });
-    itemArr.push(buildItem_(task));
+    if (task.start && task.end) {
+      itemArr.push(buildItem_(task));
+    } else {
+      skippedTaskNames.push(task.name || task.id);
+    }
   });
 
   items.clear();
   groups.clear();
   groups.add(groupArr);
-  items.add(itemArr);
+  try {
+    items.add(itemArr);
+  } catch (e) {
+    if (window.console) console.error('Error while adding items to the timeline:', e);
+    showToast_('Some tasks could not be displayed on the timeline (see console for details).', 'error');
+  }
+
+  if (skippedTaskNames.length) {
+    showToast_(
+      'Missing/invalid start or end date, not shown on the timeline: ' + skippedTaskNames.join(', '),
+      'error'
+    );
+  }
 
   rebuildPhaseGroups_();
   rebuildArrows_();
@@ -564,7 +712,7 @@ function buildMilestoneContent_(task) {
 }
 
 function buildGroupContent_(task) {
-  return '<div class="gantt-group-label">' +
+  return '<div class="gantt-group-label" draggable="true" data-task-id="' + attr_(task.id) + '">' +
            '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
            (task.resource ? '<span class="gantt-group-resource">' + escapeHtml_(task.resource) + '</span>' : '') +
          '</div>';

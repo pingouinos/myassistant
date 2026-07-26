@@ -35,6 +35,23 @@ function formatDateForClient_(cellValue) {
   if (!str) return null;
   // Déjà au format ISO ?
   if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+
+  // Texte au format JJ/MM/AAAA ou JJ-MM-AAAA (convention européenne) :
+  // interprété explicitement plutôt que via new Date(), qui suppose le
+  // format américain MM/JJ/AAAA et produit des dates fausses ou invalides
+  // (ex: "23/09/2025" est le 23 septembre en JJ/MM/AAAA, mais un mois 23
+  // inexistant si on le lit à tort en MM/JJ/AAAA).
+  var eu = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(str);
+  if (eu) {
+    var day = parseInt(eu[1], 10);
+    var month = parseInt(eu[2], 10);
+    var year = parseInt(eu[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      var euDate = new Date(year, month - 1, day);
+      if (!isNaN(euDate.getTime())) return Utilities.formatDate(euDate, tz, 'yyyy-MM-dd');
+    }
+  }
+
   var parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
     return Utilities.formatDate(parsed, tz, 'yyyy-MM-dd');

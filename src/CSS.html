@@ -241,6 +241,12 @@
   .gantt-group-name { font-size: 13px; font-weight: 500; }
   .gantt-group-resource { font-size: 11px; color: var(--color-text-muted); }
 
+  /* ---------- Glisser-déposer pour réordonner les tâches ---------- */
+  .gantt-group-label[draggable="true"] { cursor: grab; }
+  .gantt-group-label.dragging { opacity: 0.4; }
+  .gantt-group-label.drag-over-before { box-shadow: inset 0 2px 0 0 var(--color-primary); }
+  .gantt-group-label.drag-over-after { box-shadow: inset 0 -2px 0 0 var(--color-primary); }
+
   /* ---------- En-tête de phase (groupe imbriqué vis-timeline) ---------- */
   .vis-nesting-group.vis-group-level-0 { background: #f7f8fa; }
   .gantt-phase-header {

@@ -297,6 +297,69 @@ function removeDependency(fromId, toId) {
 }
 
 /**
+ * Réordonne une tâche par glisser-déposer, en la déplaçant physiquement
+ * juste avant/après une autre tâche DE LA MÊME PHASE dans la feuille.
+ * L'ordre d'affichage est entièrement dérivé de l'ordre des lignes de la
+ * feuille (il n'existe pas de colonne "Ordre" dédiée) : on déplace donc
+ * réellement la ligne, plutôt que de s'appuyer sur `Sheet.moveRows` (dont
+ * le comportement exact insertion/écrasement n'est pas assez documenté
+ * pour l'utiliser sans risque sur les données) — on lit la ligne source,
+ * on la supprime, puis on insère une ligne vide à la position cible et on
+ * y réécrit les valeurs : chaque étape est sans ambiguïté.
+ *
+ * Étape 1 : ne gère que le réordonnancement au sein d'une même phase ; le
+ * changement de phase par glisser-déposer sera géré séparément.
+ *
+ * @param {string} draggedId Tâche déplacée.
+ * @param {string} targetId Tâche de référence (doit être dans la même phase).
+ * @param {boolean} insertBefore Si true, insère avant targetId, sinon après.
+ * @return {{moved:boolean}}
+ */
+function reorderTask(draggedId, targetId, insertBefore) {
+  if (draggedId === targetId) return { moved: false };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var schema = getSchema_(false);
+    var sheet = getTasksSheet_();
+
+    var tasks = cacheGet_(CACHE_KEYS.TASKS);
+    if (!tasks) tasks = readAllTasksFromSheet_(schema);
+
+    var dragged = tasks.filter(function (t) { return t.id === draggedId; })[0];
+    var target = tasks.filter(function (t) { return t.id === targetId; })[0];
+    if (!dragged || !target) throw new Error('Task not found.');
+    if (dragged.group !== target.group) {
+      throw new Error('Tasks must belong to the same phase to be reordered this way.');
+    }
+
+    var sourceRow = resolveRow_(draggedId, schema);
+    var rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
+
+    sheet.deleteRow(sourceRow);
+    rebuildIdRowMap_(schema); // les lignes ont décalé : resynchronise avant de localiser la cible
+
+    var targetRow = resolveRow_(targetId, schema);
+    var destinationRow = insertBefore ? targetRow : targetRow + 1;
+
+    sheet.insertRowBefore(destinationRow);
+    sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
+
+    rebuildIdRowMap_(schema); // nouvelle insertion : resynchronise à nouveau
+
+    // L'ordre affiché dépend de la position des lignes : on invalide le
+    // cache des tâches plutôt que de tenter un correctif partiel, pour
+    // qu'une prochaine lecture complète reflète le nouvel ordre physique.
+    cacheRemove_(CACHE_KEYS.TASKS);
+
+    return { moved: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * Recalcule automatiquement les dates des tâches en aval (successeurs,
  * directs ou indirects) d'une ou plusieurs tâches modifiées, en suivant
  * la règle "fin -> début" classique des enchaînements de type Gantt : la
