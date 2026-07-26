@@ -1,0 +1,65 @@
+/**
+ * Config.gs
+ * -----------------------------------------------------------------------
+ * Constantes globales de l'application. C'est le seul fichier à modifier
+ * si vous voulez renommer la feuille de données, ajouter des synonymes de
+ * colonnes, ou ajuster la stratégie de cache.
+ * -----------------------------------------------------------------------
+ */
+
+// Nom de la feuille Google Sheet utilisée comme base de données des tâches.
+var SHEET_NAME = 'Tasks';
+
+// Champs "logiques" indispensables au fonctionnement du planning.
+// Si une de ces colonnes n'est pas trouvée dans la feuille, l'application
+// refuse de démarrer et affiche un message explicite.
+var REQUIRED_FIELDS = ['id', 'name', 'start', 'end'];
+
+/**
+ * Table de correspondance "champ logique" -> "noms de colonnes reconnus".
+ * Les en-têtes de la feuille sont normalisés (minuscules, sans accents,
+ * sans espaces/ponctuation) puis comparés à cette liste : c'est ce qui
+ * permet à l'application de reconnaître automatiquement vos colonnes,
+ * même si vous les renommez légèrement ou changez leur ordre.
+ *
+ * Toute colonne présente dans la feuille mais absente de cette liste est
+ * automatiquement traitée comme un champ "personnalisé" (voir
+ * SchemaService.gs) : elle apparaît dans le formulaire sans nécessiter
+ * de modification du code. C'est ce qui rend la gestion des colonnes
+ * dynamique.
+ */
+var FIELD_SYNONYMS = {
+  id: ['id', 'identifiant', 'code'],
+  name: ['tache', 'nom', 'name', 'task', 'titre', 'libelle'],
+  group: ['groupe', 'group', 'phase', 'categorie', 'category', 'section'],
+  start: ['datedebut', 'debut', 'startdate', 'start', 'ddebut'],
+  end: ['datefin', 'fin', 'enddate', 'end', 'dfin'],
+  progress: ['avancement', 'progress', 'pourcentage', 'percent', 'avancementpourcent'],
+  dependencies: ['dependances', 'dependencies', 'deps', 'predecesseurs', 'predecessors'],
+  resource: ['ressource', 'resource', 'assigne', 'responsable', 'owner', 'assignee'],
+  color: ['couleur', 'color', 'couleurhex', 'hexcolor']
+};
+
+// Clés utilisées dans CacheService (préfixées pour éviter toute collision
+// si d'autres scripts partagent le même cache de script).
+var CACHE_KEYS = {
+  SCHEMA: 'planner_schema_v1',
+  TASKS: 'planner_tasks_v1',
+  IDROWMAP: 'planner_idrowmap_v1'
+};
+
+// Durée de vie du cache des tâches : 21600s (6h) est le maximum autorisé
+// par CacheService. Comme on invalide/réécrit le cache à chaque écriture,
+// la fraîcheur réelle des données ne dépend pas de cette valeur.
+var CACHE_TTL_SECONDS = 21600;
+
+// Le schéma (mapping des colonnes) change rarement, mais une TTL plus
+// courte limite le risque d'écrire dans la mauvaise colonne si quelqu'un
+// réorganise les colonnes de la feuille sans cliquer sur "Actualiser".
+var SCHEMA_CACHE_TTL_SECONDS = 300;
+
+// Taille des morceaux (en caractères) utilisés pour découper les grosses
+// valeurs JSON avant de les stocker dans CacheService (limite : 100 Ko par
+// clé). On reste prudent car les caractères accentués (UTF-8) peuvent
+// peser jusqu'à 2-3 octets chacun.
+var CACHE_CHUNK_SIZE = 40000;

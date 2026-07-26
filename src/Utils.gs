@@ -1,0 +1,97 @@
+/**
+ * Utils.gs
+ * -----------------------------------------------------------------------
+ * Fonctions utilitaires pures (dates, chaînes, identifiants) partagées
+ * par les autres fichiers serveur.
+ * -----------------------------------------------------------------------
+ */
+
+/**
+ * Normalise une chaîne pour la comparaison d'en-têtes de colonnes :
+ * minuscules, sans accents, sans espaces ni ponctuation.
+ * Ex: "Date Début" -> "datedebut", "Ressource(s)" -> "ressources"
+ */
+function normalizeKey_(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '') // retire les diacritiques (accents), ex: "é" -> "e"
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Convertit la valeur brute d'une cellule "date" en chaîne 'YYYY-MM-DD'
+ * exploitable côté client. Gère à la fois les cellules formatées comme
+ * dates par Sheets (objet Date) et les cellules texte.
+ */
+function formatDateForClient_(cellValue) {
+  if (!cellValue) return null;
+  var tz = Session.getScriptTimeZone();
+  if (Object.prototype.toString.call(cellValue) === '[object Date]') {
+    if (isNaN(cellValue.getTime())) return null;
+    return Utilities.formatDate(cellValue, tz, 'yyyy-MM-dd');
+  }
+  var str = String(cellValue).trim();
+  if (!str) return null;
+  // Déjà au format ISO ?
+  if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+  var parsed = new Date(str);
+  if (!isNaN(parsed.getTime())) {
+    return Utilities.formatDate(parsed, tz, 'yyyy-MM-dd');
+  }
+  return null;
+}
+
+/**
+ * Convertit une chaîne 'YYYY-MM-DD' (envoyée par le client) en objet Date
+ * au fuseau horaire du script, pour écriture dans une cellule Sheets.
+ */
+function formatDateForSheet_(isoDateString) {
+  if (!isoDateString) return '';
+  var parts = String(isoDateString).split('-');
+  if (parts.length !== 3) return '';
+  var y = parseInt(parts[0], 10);
+  var m = parseInt(parts[1], 10);
+  var d = parseInt(parts[2], 10);
+  if (!y || !m || !d) return '';
+  return new Date(y, m - 1, d);
+}
+
+/** Découpe la cellule "Dépendances" ("T1, T2") en tableau ['T1','T2']. */
+function parseDependencies_(cellValue) {
+  var str = String(cellValue || '').trim();
+  if (!str) return [];
+  return str.split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s !== ''; });
+}
+
+/** Assemble un tableau d'identifiants en chaîne "T1,T2" pour la cellule. */
+function joinDependencies_(depsArray) {
+  if (!depsArray || !depsArray.length) return '';
+  return depsArray.join(',');
+}
+
+/** Borne une valeur numérique entre min et max. */
+function clamp_(num, min, max) {
+  if (isNaN(num)) return min;
+  return Math.max(min, Math.min(max, num));
+}
+
+/**
+ * Génère le prochain identifiant de tâche disponible sous la forme "T<n>",
+ * en se basant sur le plus grand suffixe numérique déjà utilisé. Reste
+ * robuste même si des identifiants ne suivent pas ce format (ils sont
+ * simplement ignorés dans le calcul du maximum).
+ */
+function generateTaskId_(existingIds) {
+  var max = 0;
+  (existingIds || []).forEach(function (id) {
+    var match = /^T(\d+)$/.exec(String(id).trim());
+    if (match) {
+      var n = parseInt(match[1], 10);
+      if (n > max) max = n;
+    }
+  });
+  return 'T' + (max + 1);
+}

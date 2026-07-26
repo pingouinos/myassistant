@@ -1,0 +1,676 @@
+<script>
+/**
+ * JavaScript.html
+ * -----------------------------------------------------------------------
+ * Logique front-end de l'application. S'appuie sur :
+ *   - vis-timeline (global `vis`) pour l'affichage du diagramme de Gantt.
+ *     Chaque tâche est à la fois un "item" (la barre) et son propre
+ *     "group" (la ligne à gauche), ce qui reproduit la présentation
+ *     "une tâche = une ligne" de type MS Project.
+ *   - timeline-arrows (global `Arrow`) pour dessiner les flèches de
+ *     dépendances entre tâches.
+ *
+ * Stratégie de performance / cache côté client :
+ *   - "Stale-while-revalidate" : au chargement, on affiche immédiatement
+ *     les dernières données connues (sessionStorage) pendant qu'une
+ *     requête serveur va chercher les données à jour en arrière-plan.
+ *   - "Mises à jour optimistes" : toute action (créer/modifier/déplacer/
+ *     supprimer/lier une tâche) met à jour l'affichage immédiatement,
+ *     puis persiste en arrière-plan via google.script.run. En cas
+ *     d'échec, l'action est annulée visuellement et un message d'erreur
+ *     s'affiche. Cela masque la latence réseau vers Google Sheets.
+ * -----------------------------------------------------------------------
+ */
+
+// ----------------------------------------------------------------------
+// État global
+// ----------------------------------------------------------------------
+var SESSION_CACHE_KEY = 'ganttPlannerCache_v1';
+var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
+
+var items = new vis.DataSet([]);
+var groups = new vis.DataSet([]);
+var timeline = null;
+var arrowsInstance = null;
+
+var currentSchema = null;
+var currentTasksById = {}; // id -> tâche (source de vérité côté client)
+
+var linkMode = false;
+var linkFromId = null;
+
+// ----------------------------------------------------------------------
+// Initialisation
+// ----------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', function () {
+  initTimeline_();
+  wireToolbarEvents_();
+  wireModalEvents_();
+  initFromCacheThenLoad_();
+});
+
+function initTimeline_() {
+  var container = document.getElementById('timeline');
+
+  var options = {
+    stack: false,
+    showCurrentTime: true,
+    orientation: 'top',
+    zoomMin: 1000 * 60 * 60 * 24,              // 1 jour
+    zoomMax: 1000 * 60 * 60 * 24 * 365 * 5,     // 5 ans
+    margin: { item: { horizontal: 0, vertical: 8 }, axis: 10 },
+    groupOrder: 'order',
+    moveable: true,
+    zoomable: true,
+    tooltip: { followMouse: true },
+    editable: {
+      add: false,
+      updateTime: true,
+      updateGroup: false,
+      remove: false,
+      overrideItems: false
+    },
+    onMove: handleItemMove_
+  };
+
+  timeline = new vis.Timeline(container, items, groups, options);
+  arrowsInstance = new Arrow(timeline, [], {});
+
+  timeline.on('doubleClick', function (props) {
+    if (linkMode || !props.item) return;
+    var task = currentTasksById[props.item];
+    if (task) openTaskModal_(task);
+  });
+
+  timeline.on('click', function (props) {
+    if (!linkMode || !props.item) return;
+    handleLinkModeClick_(props.item);
+  });
+}
+
+// ----------------------------------------------------------------------
+// Chargement des données (cache client + appel serveur)
+// ----------------------------------------------------------------------
+function initFromCacheThenLoad_() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(SESSION_CACHE_KEY); } catch (e) { /* stockage indisponible, ignoré */ }
+
+  if (raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.data && (Date.now() - parsed.ts) < SESSION_CACHE_MAX_AGE_MS) {
+        renderProject_(parsed.data);
+        setLoading_(false);
+      }
+    } catch (e) { /* cache local corrompu, ignoré */ }
+  }
+
+  // On revalide toujours auprès du serveur, même si un affichage
+  // instantané a déjà eu lieu depuis le cache local.
+  loadProjectData_(false);
+}
+
+function loadProjectData_(forceRefresh) {
+  setLoading_(true);
+  google.script.run
+    .withSuccessHandler(function (data) {
+      renderProject_(data);
+      try {
+        sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ data: data, ts: Date.now() }));
+      } catch (e) { /* stockage indisponible, ignoré */ }
+      setLoading_(false);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      setLoading_(false);
+      showToast_('Erreur de chargement : ' + errorMessage_(err), 'error');
+    })
+    .getProjectData(!!forceRefresh);
+}
+
+// ----------------------------------------------------------------------
+// Rendu du planning (DataSets vis-timeline)
+// ----------------------------------------------------------------------
+function renderProject_(data) {
+  currentSchema = data.schema;
+  currentTasksById = {};
+
+  var groupArr = [];
+  var itemArr = [];
+
+  data.tasks.forEach(function (task, idx) {
+    currentTasksById[task.id] = task;
+    groupArr.push({ id: task.id, content: buildGroupContent_(task), order: idx });
+    itemArr.push(buildItem_(task));
+  });
+
+  items.clear();
+  groups.clear();
+  groups.add(groupArr);
+  items.add(itemArr);
+
+  rebuildArrows_();
+  updateGroupDatalist_();
+}
+
+function buildItem_(task) {
+  return {
+    id: task.id,
+    group: task.id,
+    start: task.start,
+    end: task.end,
+    type: 'range',
+    className: 'gantt-bar',
+    style: styleForTask_(task),
+    content: buildItemContent_(task)
+  };
+}
+
+function buildItemContent_(task) {
+  var pct = clampNumber_(task.progress, 0, 100);
+  return '<div class="gantt-item" title="' + attr_(task.name) + ' (' + pct + '%)">' +
+           '<div class="gantt-item-progress" style="width:' + pct + '%"></div>' +
+           '<span class="gantt-item-label">' + escapeHtml_(task.name) + '</span>' +
+         '</div>';
+}
+
+function buildGroupContent_(task) {
+  return '<div class="gantt-group-label">' +
+           '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
+           (task.resource ? '<span class="gantt-group-resource">' + escapeHtml_(task.resource) + '</span>' : '') +
+         '</div>';
+}
+
+function rebuildArrows_() {
+  arrowsInstance.getIdArrows().forEach(function (id) { arrowsInstance.removeArrow(id); });
+
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    (task.dependencies || []).forEach(function (depId) {
+      // On ignore les dépendances pointant vers une tâche inexistante
+      // (ex: supprimée entre-temps) pour éviter une erreur d'affichage.
+      if (currentTasksById[depId]) {
+        arrowsInstance.addArrow({ id: depId + '__' + id, id_item_1: depId, id_item_2: id, direction: 1 });
+      }
+    });
+  });
+}
+
+function updateGroupDatalist_() {
+  var seen = {};
+  var names = [];
+  Object.keys(currentTasksById).forEach(function (id) {
+    var g = currentTasksById[id].group;
+    if (g && !seen[g]) { seen[g] = true; names.push(g); }
+  });
+  var datalist = document.getElementById('groupList');
+  datalist.innerHTML = names.map(function (n) { return '<option value="' + attr_(n) + '">'; }).join('');
+}
+
+// ----------------------------------------------------------------------
+// Déplacement / redimensionnement d'une barre (glisser-déposer)
+// ----------------------------------------------------------------------
+function handleItemMove_(item, callback) {
+  var task = currentTasksById[item.id];
+  if (!task) { callback(null); return; }
+
+  var newStart = toIsoDate_(item.start);
+  var newEnd = toIsoDate_(item.end);
+
+  if (newEnd < newStart) {
+    showToast_('La date de fin doit être postérieure ou égale à la date de début.', 'error');
+    callback(null);
+    return;
+  }
+
+  var prevStart = task.start;
+  var prevEnd = task.end;
+  task.start = newStart;
+  task.end = newEnd;
+
+  callback(item); // mise à jour optimiste : l'affichage bouge immédiatement
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withFailureHandler(function (err) {
+      task.start = prevStart;
+      task.end = prevEnd;
+      items.update({ id: item.id, start: prevStart, end: prevEnd });
+      setSaveStatus_('error');
+      showToast_('Échec de la sauvegarde : ' + errorMessage_(err), 'error');
+    })
+    .updateTaskSchedule(item.id, newStart, newEnd);
+}
+
+// ----------------------------------------------------------------------
+// Mode "lier des tâches" (création rapide de dépendances sur le Gantt)
+// ----------------------------------------------------------------------
+function toggleLinkMode_() {
+  linkMode = !linkMode;
+  linkFromId = null;
+  document.getElementById('btnLinkMode').classList.toggle('active', linkMode);
+  document.getElementById('timeline').classList.toggle('link-mode', linkMode);
+  showToast_(
+    linkMode
+      ? 'Mode liaison activé : cliquez la tâche précédente puis la suivante (recliquez sur une paire déjà liée pour la délier).'
+      : 'Mode liaison désactivé.',
+    'info'
+  );
+}
+
+function handleLinkModeClick_(itemId) {
+  if (!linkFromId) {
+    linkFromId = itemId;
+    var t = currentTasksById[itemId];
+    showToast_('Tâche source : "' + (t ? t.name : itemId) + '". Cliquez maintenant sur la tâche cible.', 'info');
+    return;
+  }
+
+  var fromId = linkFromId;
+  var toId = itemId;
+  linkFromId = null;
+  if (fromId === toId) return;
+
+  var target = currentTasksById[toId];
+  if (!target) return;
+
+  // Un second clic sur une paire déjà liée supprime la dépendance
+  // (bascule), ce qui permet de corriger une liaison sans ouvrir la
+  // fiche de la tâche.
+  if (target.dependencies.indexOf(fromId) !== -1) {
+    removeDependencyOptimistic_(fromId, toId);
+  } else {
+    createDependencyOptimistic_(fromId, toId);
+  }
+}
+
+function createDependencyOptimistic_(fromId, toId) {
+  var target = currentTasksById[toId];
+  target.dependencies.push(fromId);
+  var arrowId = fromId + '__' + toId;
+  arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+      arrowsInstance.removeArrow(arrowId);
+      setSaveStatus_('error');
+      showToast_('Impossible de créer la dépendance : ' + errorMessage_(err), 'error');
+    })
+    .addDependency(fromId, toId);
+}
+
+function removeDependencyOptimistic_(fromId, toId) {
+  var target = currentTasksById[toId];
+  var arrowId = fromId + '__' + toId;
+  target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+  arrowsInstance.removeArrow(arrowId);
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      target.dependencies.push(fromId);
+      arrowsInstance.addArrow({ id: arrowId, id_item_1: fromId, id_item_2: toId, direction: 1 });
+      setSaveStatus_('error');
+      showToast_('Impossible de supprimer la dépendance : ' + errorMessage_(err), 'error');
+    })
+    .removeDependency(fromId, toId);
+}
+
+// ----------------------------------------------------------------------
+// Modale de création / édition de tâche
+// ----------------------------------------------------------------------
+function wireModalEvents_() {
+  document.getElementById('modalClose').addEventListener('click', closeTaskModal_);
+  document.getElementById('modalCancel').addEventListener('click', closeTaskModal_);
+  document.getElementById('modalOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeTaskModal_();
+  });
+  document.getElementById('taskForm').addEventListener('submit', handleFormSubmit_);
+  document.getElementById('btnDeleteTask').addEventListener('click', handleDeleteClick_);
+}
+
+function openTaskModal_(task) {
+  var isNew = !task;
+  var t = task
+    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
+    : {
+        id: '', name: '', group: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
+        progress: 0, dependencies: [], resource: '', color: '', extra: {}
+      };
+
+  document.getElementById('modalTitle').textContent = isNew ? 'Nouvelle tâche' : 'Modifier la tâche';
+  var form = document.getElementById('taskForm');
+  form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
+  form.dataset.taskId = t.id;
+  document.getElementById('btnDeleteTask').style.display = isNew ? 'none' : 'inline-flex';
+
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('inputName').focus();
+}
+
+function closeTaskModal_() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+/**
+ * Construit dynamiquement les champs du formulaire à partir du schéma
+ * détecté côté serveur : seuls les champs correspondant à une colonne
+ * réellement présente dans la feuille sont affichés, et toute colonne
+ * "personnalisée" (extra) génère automatiquement un champ texte.
+ */
+function buildFormFieldsHtml_(schema, t) {
+  var html = '';
+
+  html += field_('Nom *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
+
+  if (schema.map.group) {
+    html += field_('Groupe', '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList">');
+  }
+
+  html += '<div class="form-row">' +
+            field_('Date début *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required>', true) +
+            field_('Date fin *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required>', true) +
+          '</div>';
+
+  if (schema.map.progress) {
+    html += field_('Avancement (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '">');
+  }
+  if (schema.map.resource) {
+    html += field_('Ressource', '<input type="text" id="inputResource" name="resource" value="' + attr_(t.resource) + '">');
+  }
+  if (schema.map.color) {
+    html += field_('Couleur', '<input type="color" id="inputColor" name="color" value="' + attr_(t.color || '#4f8cff') + '">');
+  }
+
+  if (schema.map.dependencies) {
+    var others = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id; });
+
+    var options = others.map(function (o) {
+      var checked = t.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
+      return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + '> ' +
+             escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</label>';
+    }).join('');
+
+    html += field_(
+      'Dépendances (tâches précédentes)',
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>Aucune autre tâche</em>') + '</div>'
+    );
+  }
+
+  (schema.extra || []).forEach(function (col) {
+    var val = t.extra && t.extra[col.header] !== undefined ? t.extra[col.header] : '';
+    html += field_(
+      escapeHtml_(col.header),
+      '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">'
+    );
+  });
+
+  return html;
+}
+
+function field_(label, inputHtml, half) {
+  return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
+}
+
+function handleFormSubmit_(e) {
+  e.preventDefault();
+  var form = e.target;
+  var id = form.dataset.taskId || '';
+
+  var extra = {};
+  form.querySelectorAll('.extra-field').forEach(function (el) { extra[el.dataset.header] = el.value; });
+
+  var dependencies = [];
+  form.querySelectorAll('#dependenciesBox input[type="checkbox"]:checked').forEach(function (el) {
+    dependencies.push(el.value);
+  });
+
+  var byId = function (elId) { return document.getElementById(elId); };
+  var payload = {
+    id: id,
+    name: byId('inputName').value,
+    group: byId('inputGroup') ? byId('inputGroup').value : '',
+    start: byId('inputStart').value,
+    end: byId('inputEnd').value,
+    progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
+    resource: byId('inputResource') ? byId('inputResource').value : '',
+    color: byId('inputColor') ? byId('inputColor').value : '',
+    dependencies: dependencies,
+    extra: extra
+  };
+
+  if (payload.end < payload.start) {
+    showToast_('La date de fin doit être postérieure ou égale à la date de début.', 'error');
+    return;
+  }
+
+  saveTaskOptimistic_(payload, !id);
+}
+
+function saveTaskOptimistic_(payload, isNew) {
+  closeTaskModal_();
+  setSaveStatus_('saving');
+
+  if (isNew) {
+    var tempId = '__temp_' + Date.now();
+    var optimisticTask = Object.assign({}, payload, { id: tempId });
+    currentTasksById[tempId] = optimisticTask;
+    groups.add({ id: tempId, content: buildGroupContent_(optimisticTask), order: groups.length });
+    items.add(buildItem_(optimisticTask));
+
+    google.script.run
+      .withSuccessHandler(function (created) {
+        removeFromTimeline_(tempId);
+        delete currentTasksById[tempId];
+        currentTasksById[created.id] = created;
+        groups.add({ id: created.id, content: buildGroupContent_(created), order: groups.length });
+        items.add(buildItem_(created));
+        rebuildArrows_();
+        updateGroupDatalist_();
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        removeFromTimeline_(tempId);
+        delete currentTasksById[tempId];
+        setSaveStatus_('error');
+        showToast_('Échec de la création : ' + errorMessage_(err), 'error');
+      })
+      .createTask(payload);
+  } else {
+    var previous = Object.assign({}, currentTasksById[payload.id]);
+    var optimistic = Object.assign({}, previous, payload);
+    currentTasksById[payload.id] = optimistic;
+    updateOnTimeline_(optimistic);
+    rebuildArrows_();
+
+    google.script.run
+      .withSuccessHandler(function (updated) {
+        currentTasksById[updated.id] = updated;
+        updateOnTimeline_(updated);
+        rebuildArrows_();
+        updateGroupDatalist_();
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        currentTasksById[previous.id] = previous;
+        updateOnTimeline_(previous);
+        rebuildArrows_();
+        setSaveStatus_('error');
+        showToast_('Échec de la mise à jour : ' + errorMessage_(err), 'error');
+      })
+      .updateTask(payload);
+  }
+}
+
+function handleDeleteClick_() {
+  var form = document.getElementById('taskForm');
+  var id = form.dataset.taskId;
+  if (!id) return;
+  if (!confirm('Supprimer définitivement cette tâche ? Les dépendances qui pointent vers elle seront également nettoyées.')) return;
+
+  closeTaskModal_();
+  var backup = currentTasksById[id];
+  removeFromTimeline_(id);
+  delete currentTasksById[id];
+  rebuildArrows_();
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withFailureHandler(function (err) {
+      currentTasksById[id] = backup;
+      groups.add({ id: backup.id, content: buildGroupContent_(backup), order: groups.length });
+      items.add(buildItem_(backup));
+      rebuildArrows_();
+      setSaveStatus_('error');
+      showToast_('Échec de la suppression : ' + errorMessage_(err), 'error');
+    })
+    .deleteTask(id);
+}
+
+function updateOnTimeline_(task) {
+  groups.update({ id: task.id, content: buildGroupContent_(task) });
+  items.update(buildItem_(task));
+}
+
+function removeFromTimeline_(id) {
+  items.remove(id);
+  groups.remove(id);
+}
+
+// ----------------------------------------------------------------------
+// Barre d'outils
+// ----------------------------------------------------------------------
+function wireToolbarEvents_() {
+  document.getElementById('btnNewTask').addEventListener('click', function () { openTaskModal_(null); });
+  document.getElementById('btnLinkMode').addEventListener('click', toggleLinkMode_);
+  document.getElementById('btnZoomIn').addEventListener('click', function () { timeline.zoomIn(0.3); });
+  document.getElementById('btnZoomOut').addEventListener('click', function () { timeline.zoomOut(0.3); });
+  document.getElementById('btnToday').addEventListener('click', function () { timeline.moveTo(new Date()); });
+  document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
+}
+
+// ----------------------------------------------------------------------
+// Petites aides UI (statut, toasts, chargement)
+// ----------------------------------------------------------------------
+var saveStatusResetTimer = null;
+
+function setSaveStatus_(state) {
+  var pill = document.getElementById('statusPill');
+  pill.classList.remove('saving', 'saved', 'error');
+  clearTimeout(saveStatusResetTimer);
+
+  if (state === 'saving') {
+    pill.textContent = 'Enregistrement…';
+    pill.classList.add('saving');
+  } else if (state === 'saved') {
+    pill.textContent = '✓ Enregistré';
+    pill.classList.add('saved');
+    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Prêt'; pill.classList.remove('saved'); }, 2500);
+  } else if (state === 'error') {
+    pill.textContent = '⚠ Erreur de sauvegarde';
+    pill.classList.add('error');
+  }
+}
+
+function setLoading_(isLoading) {
+  var overlay = document.getElementById('loadingOverlay');
+  // On n'affiche l'écran de chargement que si rien n'est encore rendu,
+  // pour ne pas masquer un planning déjà visible lors d'un rafraîchissement.
+  if (isLoading && items.length === 0) {
+    overlay.classList.add('visible');
+  } else {
+    overlay.classList.remove('visible');
+  }
+}
+
+function showToast_(message, type) {
+  var container = document.getElementById('toastContainer');
+  var toast = document.createElement('div');
+  toast.className = 'toast' + (type ? ' ' + type : '');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(function () {
+    toast.remove();
+  }, 4500);
+}
+
+// ----------------------------------------------------------------------
+// Fonctions utilitaires génériques
+// ----------------------------------------------------------------------
+function toIsoDate_(d) {
+  var dt = (d instanceof Date) ? d : new Date(d);
+  var y = dt.getFullYear();
+  var m = String(dt.getMonth() + 1).padStart(2, '0');
+  var day = String(dt.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function addDays_(date, n) {
+  var d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+function clampNumber_(num, min, max) {
+  num = Number(num);
+  if (isNaN(num)) return min;
+  return Math.max(min, Math.min(max, num));
+}
+
+function escapeHtml_(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Alias sémantique : échappement destiné à un attribut HTML (value="...").
+function attr_(v) { return escapeHtml_(v); }
+
+function errorMessage_(err) {
+  if (!err) return 'Erreur inconnue.';
+  return err.message || String(err);
+}
+
+// ----------------------------------------------------------------------
+// Palette de couleurs par groupe (utilisée quand la tâche n'a pas de
+// couleur explicite dans la colonne "Couleur").
+// ----------------------------------------------------------------------
+var GROUP_COLOR_PALETTE = ['#4f8cff', '#f5a623', '#7ed321', '#d0021b', '#9013fe', '#50e3c2', '#b8860b', '#417505', '#bd10e0', '#4a90d9'];
+
+function styleForTask_(task) {
+  var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForGroup_(task.group);
+  return 'background-color:' + color + ';border-color:' + shadeColor_(color, -25) + ';';
+}
+
+function colorForGroup_(group) {
+  var str = String(group || '');
+  var hash = 0;
+  for (var i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  return GROUP_COLOR_PALETTE[hash % GROUP_COLOR_PALETTE.length];
+}
+
+function shadeColor_(hex, percent) {
+  var num = parseInt(hex.replace('#', ''), 16);
+  var r = clampNumber_((num >> 16) + percent, 0, 255);
+  var g = clampNumber_(((num >> 8) & 0x00ff) + percent, 0, 255);
+  var b = clampNumber_((num & 0x0000ff) + percent, 0, 255);
+  return '#' + (0x1000000 + r * 0x10000 + g * 0x100 + b).toString(16).slice(1);
+}
+</script>
