@@ -66,6 +66,18 @@
 
   .toolbar-spacer { flex: 1; }
 
+  .project-label {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    background: #eef1f5;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .btn {
     display: inline-flex;
     align-items: center;
@@ -276,6 +288,46 @@
     border-top: 1px solid var(--color-border);
   }
   .modal-footer-right { display: flex; gap: 8px; }
+
+  /* ---------- Écran de configuration ("mode admin") ---------- */
+  .config-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 22, 30, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 150;
+  }
+  .config-overlay.open { display: flex; }
+
+  .config-box {
+    background: var(--color-panel);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 480px;
+    padding: 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .config-box h2 { margin: 0 0 8px; font-size: 17px; }
+  .config-box p { margin: 0 0 16px; font-size: 13px; color: var(--color-text-muted); line-height: 1.5; }
+  .config-box input[type="text"] {
+    width: 100%;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .config-box input[type="text"]:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+
+  .config-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .config-status { margin-top: 16px; font-size: 13px; }
+  .config-status .config-success { color: var(--color-success); margin-bottom: 10px; }
+  .config-status .config-error { color: var(--color-danger); margin-bottom: 10px; }
+  .config-status .config-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 
   /* ---------- Toasts ---------- */
   .toast-container {

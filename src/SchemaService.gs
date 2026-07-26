@@ -70,14 +70,31 @@ function getSchema_(forceRefresh) {
   return schema;
 }
 
-/** Raccourci utilitaire pour récupérer l'objet Sheet des tâches. */
+/**
+ * Raccourci utilitaire pour récupérer l'objet Sheet des tâches, dans la
+ * Google Sheet actuellement configurée comme projet actif (voir
+ * ProjectConfig.gs). Contrairement à un script lié à une feuille, ce
+ * script est autonome : la feuille cible n'est jamais déduite du
+ * contexte d'exécution, toujours résolue explicitement par ID.
+ */
 function getTasksSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var id = getActiveSpreadsheetId_();
+  if (!id) {
+    throw new Error('Aucune Google Sheet source configurée. Utilisez le bouton "⚙️" pour en sélectionner une.');
+  }
+
+  var ss;
+  try {
+    ss = SpreadsheetApp.openById(id);
+  } catch (e) {
+    throw new Error('Impossible d\'ouvrir la Google Sheet configurée. Vérifiez vos droits d\'accès ou changez de feuille source.');
+  }
+
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
     throw new Error(
-      'Feuille "' + SHEET_NAME + '" introuvable. Utilisez le menu "📅 Planning > Initialiser la feuille Tasks" ' +
-      'dans Google Sheets pour la créer automatiquement.'
+      'Feuille "' + SHEET_NAME + '" introuvable dans "' + ss.getName() + '". ' +
+      'Utilisez le bouton "➕ Créer un exemple" dans l\'écran de configuration pour la générer automatiquement.'
     );
   }
   return sheet;

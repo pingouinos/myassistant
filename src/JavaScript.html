@@ -25,7 +25,7 @@
 // ----------------------------------------------------------------------
 // État global
 // ----------------------------------------------------------------------
-var SESSION_CACHE_KEY = 'ganttPlannerCache_v1';
+var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
 var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
 var items = new vis.DataSet([]);
@@ -39,6 +39,9 @@ var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 var linkMode = false;
 var linkFromId = null;
 
+// Projet actif (= la Google Sheet source courante). Voir "mode admin" ci-dessous.
+var currentProjectInfo = null;
+
 // ----------------------------------------------------------------------
 // Initialisation
 // ----------------------------------------------------------------------
@@ -46,7 +49,8 @@ document.addEventListener('DOMContentLoaded', function () {
   initTimeline_();
   wireToolbarEvents_();
   wireModalEvents_();
-  initFromCacheThenLoad_();
+  wireConfigEvents_();
+  bootstrapProject_();
 });
 
 function initTimeline_() {
@@ -89,11 +93,58 @@ function initTimeline_() {
 }
 
 // ----------------------------------------------------------------------
+// Sélection du projet actif ("mode admin") : ce déploiement unique peut
+// servir plusieurs Google Sheets. Au chargement, on vérifie qu'une
+// feuille source est configurée ; sinon on affiche l'écran de
+// configuration avant tout chargement de planning.
+// ----------------------------------------------------------------------
+function bootstrapProject_() {
+  google.script.run
+    .withSuccessHandler(function (info) {
+      if (info.configured) {
+        onProjectReady_(info);
+      } else {
+        showConfigScreen_(false);
+      }
+    })
+    .withFailureHandler(function (err) {
+      showToast_('Erreur : ' + errorMessage_(err), 'error');
+      showConfigScreen_(false);
+    })
+    .getActiveProjectInfo();
+}
+
+/** Appelée une fois qu'un projet (Google Sheet) est confirmé actif : bascule sur le planning. */
+function onProjectReady_(info) {
+  currentProjectInfo = info;
+
+  var label = document.getElementById('activeProjectLabel');
+  label.textContent = '📄 ' + info.name;
+  label.title = info.url;
+  label.style.display = '';
+  document.getElementById('btnSwitchProject').style.display = '';
+
+  hideConfigScreen_();
+
+  // On repart d'un planning vide : évite d'afficher un instant les
+  // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
+  items.clear();
+  groups.clear();
+  currentTasksById = {};
+
+  initFromCacheThenLoad_();
+}
+
+function sessionCacheKey_() {
+  return SESSION_CACHE_PREFIX + ':' + (currentProjectInfo ? currentProjectInfo.id : 'none');
+}
+
+// ----------------------------------------------------------------------
 // Chargement des données (cache client + appel serveur)
 // ----------------------------------------------------------------------
 function initFromCacheThenLoad_() {
   var raw = null;
-  try { raw = sessionStorage.getItem(SESSION_CACHE_KEY); } catch (e) { /* stockage indisponible, ignoré */ }
+  try { raw = sessionStorage.getItem(sessionCacheKey_()); } catch (e) { /* stockage indisponible, ignoré */ }
 
   if (raw) {
     try {
@@ -116,7 +167,7 @@ function loadProjectData_(forceRefresh) {
     .withSuccessHandler(function (data) {
       renderProject_(data);
       try {
-        sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ data: data, ts: Date.now() }));
+        sessionStorage.setItem(sessionCacheKey_(), JSON.stringify({ data: data, ts: Date.now() }));
       } catch (e) { /* stockage indisponible, ignoré */ }
       setLoading_(false);
       setSaveStatus_('saved');
@@ -126,6 +177,79 @@ function loadProjectData_(forceRefresh) {
       showToast_('Erreur de chargement : ' + errorMessage_(err), 'error');
     })
     .getProjectData(!!forceRefresh);
+}
+
+// ----------------------------------------------------------------------
+// Écran de configuration ("mode admin") : connexion à une Google Sheet
+// ----------------------------------------------------------------------
+function wireConfigEvents_() {
+  document.getElementById('btnSwitchProject').addEventListener('click', function () {
+    document.getElementById('configSheetUrl').value = currentProjectInfo ? currentProjectInfo.url : '';
+    document.getElementById('configStatus').innerHTML = '';
+    showConfigScreen_(true);
+  });
+  document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
+  document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
+  document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
+  });
+}
+
+function showConfigScreen_(cancelable) {
+  document.getElementById('configOverlay').classList.add('open');
+  document.getElementById('btnConfigCancel').style.display = cancelable ? '' : 'none';
+  document.getElementById('configSheetUrl').focus();
+}
+
+function hideConfigScreen_() {
+  document.getElementById('configOverlay').classList.remove('open');
+}
+
+function handleConfigConnect_() {
+  var url = document.getElementById('configSheetUrl').value.trim();
+  var statusEl = document.getElementById('configStatus');
+  if (!url) return;
+
+  statusEl.innerHTML = '<em>Connexion en cours…</em>';
+
+  google.script.run
+    .withSuccessHandler(function (info) {
+      statusEl.innerHTML =
+        '<div class="config-success">✅ Connecté à « ' + escapeHtml_(info.name) + ' ».</div>' +
+        '<div class="config-buttons">' +
+          '<button type="button" class="btn btn-primary" id="btnConfigLoad">📊 Charger le planning</button>' +
+          '<button type="button" class="btn" id="btnConfigSeed">➕ Créer un exemple ici</button>' +
+        '</div>';
+
+      document.getElementById('btnConfigLoad').addEventListener('click', function () {
+        onProjectReady_(info);
+      });
+      document.getElementById('btnConfigSeed').addEventListener('click', function () {
+        seedThenLoad_(info, false);
+      });
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">⚠ ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setActiveSpreadsheet(url);
+}
+
+function seedThenLoad_(info, overwrite) {
+  var statusEl = document.getElementById('configStatus');
+  google.script.run
+    .withSuccessHandler(function (result) {
+      if (result.alreadyExisted && !overwrite) {
+        if (confirm('Une feuille "Tasks" existe déjà dans cette Google Sheet. La remplacer par l\'exemple ?')) {
+          seedThenLoad_(info, true);
+        }
+        return;
+      }
+      onProjectReady_(info);
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML += '<div class="config-error">⚠ ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setupSampleSheet(overwrite);
 }
 
 // ----------------------------------------------------------------------

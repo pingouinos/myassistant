@@ -11,8 +11,19 @@
  * lecture depuis la Google Sheet passe par ce cache pour éviter de
  * refaire des appels SpreadsheetApp coûteux (et lents) à chaque requête
  * du front-end.
+ *
+ * CacheService est partagé par TOUTES les exécutions du script, tous
+ * projets/utilisateurs confondus (voir ProjectConfig.gs) : chaque clé est
+ * donc automatiquement préfixée par l'ID de la feuille active, pour que
+ * les données d'un projet ne puissent jamais "fuiter" vers un autre.
  * -----------------------------------------------------------------------
  */
+
+/** Préfixe une clé de cache avec l'ID du projet actif pour isoler les données entre projets. */
+function namespacedCacheKey_(key) {
+  var id = getActiveSpreadsheetId_();
+  return id ? (key + ':' + id) : key;
+}
 
 /**
  * Écrit un objet dans le cache de script, en le découpant si nécessaire.
@@ -21,6 +32,7 @@
  * @param {number=} ttlSeconds Durée de vie en secondes (défaut: CACHE_TTL_SECONDS).
  */
 function cacheSet_(key, value, ttlSeconds) {
+  key = namespacedCacheKey_(key);
   var cache = CacheService.getScriptCache();
   var json = JSON.stringify(value);
   var chunkCount = Math.ceil(json.length / CACHE_CHUNK_SIZE) || 1;
@@ -39,6 +51,7 @@ function cacheSet_(key, value, ttlSeconds) {
  * @return {*} La valeur désérialisée, ou null si absente/expirée/corrompue.
  */
 function cacheGet_(key) {
+  key = namespacedCacheKey_(key);
   var cache = CacheService.getScriptCache();
   var metaStr = cache.get(key + '__meta');
   if (metaStr === null) return null;
@@ -66,6 +79,7 @@ function cacheGet_(key) {
 
 /** Supprime une entrée (et tous ses morceaux) du cache. */
 function cacheRemove_(key) {
+  key = namespacedCacheKey_(key);
   var cache = CacheService.getScriptCache();
   var metaStr = cache.get(key + '__meta');
   var keysToRemove = [key + '__meta'];

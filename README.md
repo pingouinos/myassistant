@@ -2,10 +2,17 @@
 
 Application de planning façon Microsoft Project (diagramme de Gantt,
 dépendances entre tâches, glisser-déposer) construite en **Google Apps
-Script**, avec une **Google Sheet comme base de données** et
+Script autonome** (standalone, non lié à une feuille), avec une **Google
+Sheet comme base de données** et
 [**vis-timeline**](https://visjs.github.io/vis-timeline/docs/timeline/)
 (+ le plugin [**timeline-arrows**](https://github.com/javdome/timeline-arrows))
 pour l'affichage.
+
+Le code est géré indépendamment de vos Google Sheets (versionné ici, sur
+GitHub) : le projet Apps Script se contente de pointer vers la feuille de
+calcul à utiliser, et peut **basculer d'une Google Sheet à une autre**
+sans rien redéployer, depuis un écran de configuration intégré à
+l'application (le "mode admin").
 
 ## Fonctionnalités
 
@@ -15,9 +22,11 @@ pour l'affichage.
 - Formulaire de tâche **généré dynamiquement à partir des en-têtes de la feuille** :
   ajoutez une colonne dans la Google Sheet (ex: "Budget"), elle apparaît automatiquement
   comme champ dans le formulaire — sans toucher au code.
-- Cache serveur (`CacheService`) pour limiter les allers-retours vers la feuille, et
-  cache client (`sessionStorage`, style *stale-while-revalidate*) + mises à jour
-  optimistes pour masquer la latence réseau.
+- **Multi-projets** : un seul déploiement peut servir plusieurs de vos Google Sheets ;
+  changez de feuille source à tout moment via le bouton **⚙️** de la barre d'outils.
+- Cache serveur (`CacheService`, isolé par feuille) pour limiter les allers-retours
+  vers la feuille, et cache client (`sessionStorage`, style *stale-while-revalidate*)
+  + mises à jour optimistes pour masquer la latence réseau.
 - Verrouillage (`LockService`) pour éviter les collisions entre utilisateurs simultanés.
 
 ## Structure des fichiers (dossier `src/`)
@@ -26,45 +35,48 @@ pour l'affichage.
 |---|---|
 | `appsscript.json` | Manifeste du projet Apps Script (fuseau horaire, mode d'exécution web app). |
 | `Config.gs` | Constantes globales : nom de la feuille, synonymes de colonnes, clés/TTL de cache. |
+| `ProjectConfig.gs` | Gère la Google Sheet **active** (ID stocké en propriété de script) : c'est ce qui permet de réutiliser ce même code sur plusieurs projets. |
 | `Utils.gs` | Fonctions utilitaires (dates, normalisation de texte, génération d'ID). |
-| `CacheStore.gs` | Wrapper au-dessus de `CacheService` avec découpage automatique des grosses valeurs. |
+| `CacheStore.gs` | Wrapper au-dessus de `CacheService`, avec découpage automatique des grosses valeurs et isolation du cache par projet actif. |
 | `SchemaService.gs` | Détection dynamique des colonnes de la feuille à partir des en-têtes. |
 | `DataService.gs` | CRUD des tâches (lecture, création, mise à jour, suppression, dépendances). |
-| `Setup.gs` | Menu Google Sheets et création d'une feuille d'exemple. |
+| `Setup.gs` | Création d'une feuille "Tasks" d'exemple dans le projet actif. |
 | `Code.gs` | Point d'entrée `doGet()` de la web app. |
-| `Index.html` | Structure HTML de la page. |
+| `Index.html` | Structure HTML de la page, y compris l'écran de configuration. |
 | `CSS.html` | Feuille de style. |
-| `JavaScript.html` | Logique front-end (rendu du Gantt, formulaire dynamique, appels serveur). |
+| `JavaScript.html` | Logique front-end (rendu du Gantt, formulaire dynamique, sélection du projet actif, appels serveur). |
 
 ## Installation
 
-1. **Créez une Google Sheet** (vide) qui servira de base de données, par exemple
-   "Planning de projet".
-2. Ouvrez **Extensions > Apps Script**.
-3. Dans l'éditeur Apps Script, supprimez le fichier `Code.gs` par défaut (vide) et
-   créez un fichier pour chacun des fichiers du dossier `src/` de ce dépôt, avec
-   exactement le même nom (par ex. créez un fichier script `DataService`, un fichier
-   HTML `Index`, etc.), puis copiez-collez le contenu correspondant.
-   - Remplacez aussi le contenu de `appsscript.json` (visible via **Paramètres du
-     projet > Afficher le fichier manifeste "appsscript.json"**).
-4. Enregistrez, puis **revenez sur la Google Sheet** et rafraîchissez la page :
-   un menu **📅 Planning** apparaît.
-5. Cliquez sur **📅 Planning > Initialiser la feuille "Tasks"** : cela crée la
-   feuille `Tasks` avec les en-têtes attendus et un exemple de planning sur
-   4 phases / 8 tâches.
-6. Dans l'éditeur Apps Script : **Déployer > Nouveau déploiement > Type : Application Web**.
-   - *Exécuter en tant que* : `Utilisateur qui déploie l'application` (par défaut dans
-     `appsscript.json`) — seul le compte qui déploie a besoin d'un accès à la Sheet ;
-     tous les autres utilisateurs de l'appli passeront par lui. Pour une attribution
-     "par utilisateur" (chacun doit alors avoir accès à la Sheet), changez cette
-     valeur pour `Utilisateur accédant à l'application`.
-   - *Qui a accès* : `Tout le monde` par défaut (nécessite un compte Google connecté) ;
-     restreignez à `Uniquement moi` ou `Utilisateurs de [votre domaine]` si besoin.
-7. Ouvrez l'URL de la web app fournie après déploiement : le planning s'affiche.
-
-> Astuce : pour tester rapidement sans déployer, utilisez le menu
-> **📅 Planning > Ouvrir l'application (aperçu)**, qui ouvre l'app dans une boîte
-> de dialogue directement depuis Google Sheets.
+1. Sur [script.google.com](https://script.google.com), créez un **nouveau projet
+   autonome** (Nouveau projet — ne partez pas d'une Google Sheet).
+2. Supprimez le fichier `Code.gs` vide créé par défaut, puis recréez un fichier par
+   fichier du dossier `src/` de ce dépôt, avec exactement le même nom (créez un
+   fichier script `ProjectConfig`, un fichier HTML `Index`, etc.), et copiez-collez
+   le contenu correspondant.
+   - Remplacez aussi le contenu de `appsscript.json` (**Paramètres du projet >
+     cocher "Afficher le fichier manifeste appsscript.json"**, puis l'éditer).
+   - *(Alternative recommandée si vous êtes à l'aise en ligne de commande :
+     utilisez [`clasp`](https://github.com/google/clasp) — `clasp create --type standalone
+     --rootDir src --title "Planning de projet"` puis `clasp push` depuis ce dépôt.
+     C'est le workflow le plus adapté pour garder le code versionné sur GitHub tout
+     en le synchronisant avec Apps Script.)*
+3. **Déployer > Nouveau déploiement > Type : Application Web**.
+   - *Exécuter en tant que* : `Utilisateur qui déploie l'application` (par défaut) —
+     seul votre compte a besoin d'un accès aux Google Sheets utilisées ; les autres
+     visiteurs de l'appli passeront par vos droits.
+   - *Qui a accès* : `Uniquement moi` par défaut dans `appsscript.json`, **à dessein** :
+     l'écran de configuration permet de changer la feuille source pour tout le monde
+     utilisant ce déploiement (voir "Sécurité" ci-dessous), mieux vaut donc restreindre
+     l'accès tant que vous ne partagez pas volontairement l'outil.
+4. Ouvrez l'URL de la web app fournie après déploiement.
+5. Au premier lancement, l'écran **🔧 Connexion à une Google Sheet** s'affiche : collez
+   l'URL de la Google Sheet à utiliser comme source de données (elle peut être
+   totalement vide), cliquez sur **Se connecter**, puis **➕ Créer un exemple ici**
+   pour générer la feuille `Tasks` avec un exemple de planning sur 4 phases / 8 tâches
+   (ou **📊 Charger le planning** si vous avez déjà préparé vos propres colonnes).
+6. Pour changer de projet plus tard (une autre Google Sheet), utilisez le bouton
+   **⚙️** dans la barre d'outils : cela rouvre le même écran de configuration.
 
 ## Structure attendue de la feuille "Tasks"
 
@@ -90,9 +102,26 @@ et est lue/écrite sans aucune modification de code. C'est ce qui rend la gestio
 des colonnes dynamique.
 
 Après avoir ajouté/renommé/réordonné des colonnes directement dans la feuille,
-cliquez sur **🔄 Actualiser** dans la barre d'outils de l'application (ou
-**📅 Planning > Vider le cache serveur**) pour forcer la relecture du schéma —
-le cache du schéma expire de toute façon automatiquement au bout de 5 minutes.
+cliquez sur **🔄 Actualiser** dans la barre d'outils pour forcer la relecture du
+schéma — il expire de toute façon automatiquement au bout de 5 minutes.
+
+## Multi-projets : comment ça marche
+
+L'ID de la Google Sheet active n'est **jamais codé en dur** : il est stocké dans
+une propriété de script (`PropertiesService.getScriptProperties()`, clé
+`ACTIVE_SPREADSHEET_ID`, voir `ProjectConfig.gs`), modifiable :
+- depuis l'application, via le bouton **⚙️** (appelle `setActiveSpreadsheet(url)`) ;
+- ou manuellement depuis l'éditeur Apps Script, en exécutant une fois la fonction
+  `setSpreadsheetId("URL_OU_ID_DE_LA_FEUILLE")`.
+
+Le cache serveur (`CacheStore.gs`) préfixe automatiquement chaque clé avec l'ID de
+la feuille active, pour qu'il n'y ait jamais de mélange entre deux projets.
+
+⚠️ **Sécurité** : ce réglage est **global au déploiement**, pas par visiteur — tant
+que vous êtes seul·e à utiliser l'URL de la web app (accès `Uniquement moi`), pas de
+souci. Si vous partagez cette web app avec d'autres personnes, gardez à l'esprit
+qu'elles pourraient changer la feuille source pour tout le monde via le bouton ⚙️ ;
+dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet.
 
 ## Notes de conception
 

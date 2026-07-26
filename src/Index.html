@@ -10,6 +10,7 @@
 
   <header class="toolbar">
     <h1>📅 Planning</h1>
+    <span id="activeProjectLabel" class="project-label" style="display:none;"></span>
 
     <button id="btnNewTask" class="btn btn-primary" title="Créer une nouvelle tâche">➕ Nouvelle tâche</button>
     <button id="btnLinkMode" class="btn" title="Lier deux tâches par une dépendance">🔗 Lier des tâches</button>
@@ -24,6 +25,7 @@
 
     <span id="statusPill" class="status-pill">Prêt</span>
     <button id="btnRefresh" class="btn btn-icon" title="Recharger depuis la feuille (ignore le cache)">🔄</button>
+    <button id="btnSwitchProject" class="btn btn-icon" title="Changer de feuille source" style="display:none;">⚙️</button>
   </header>
 
   <main>
@@ -49,6 +51,21 @@
           <button type="submit" form="taskForm" class="btn btn-primary">💾 Enregistrer</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Écran de configuration / "mode admin" : choix de la Google Sheet source -->
+  <div id="configOverlay" class="config-overlay">
+    <div class="config-box">
+      <h2>🔧 Connexion à une Google Sheet</h2>
+      <p>Collez l'URL (ou l'identifiant) de la Google Sheet à utiliser comme source de données pour ce planning.
+         Vous pourrez changer de feuille à tout moment via le bouton ⚙️.</p>
+      <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
+      <div class="config-actions">
+        <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Annuler</button>
+        <button id="btnConfigConnect" class="btn btn-primary" type="button">Se connecter</button>
+      </div>
+      <div id="configStatus" class="config-status"></div>
     </div>
   </div>
 

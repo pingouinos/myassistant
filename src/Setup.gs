@@ -1,40 +1,33 @@
 /**
  * Setup.gs
  * -----------------------------------------------------------------------
- * Menu personnalisé dans Google Sheets pour initialiser la feuille de
- * données et faciliter la prise en main de l'application.
+ * Initialisation des données de démonstration dans la feuille "Tasks"
+ * du projet actuellement actif (voir ProjectConfig.gs). Appelée depuis
+ * l'écran de configuration de l'application ("➕ Créer un exemple").
  * -----------------------------------------------------------------------
  */
 
-/** Ajoute le menu "📅 Planning" à l'ouverture de la feuille de calcul. */
-function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu('📅 Planning')
-    .addItem('Initialiser la feuille "Tasks"', 'setupSampleSheet')
-    .addItem('Ouvrir l\'application (aperçu)', 'showAppDialog_')
-    .addSeparator()
-    .addItem('Vider le cache serveur', 'clearAllCaches_')
-    .addToUi();
-}
-
 /**
- * Crée (ou réinitialise) la feuille "Tasks" avec des en-têtes standard et
- * un exemple de planning sur 4 phases. Point de départ recommandé pour
- * découvrir l'application : les colonnes utilisées ici correspondent aux
- * synonymes déclarés dans FIELD_SYNONYMS (Config.gs).
+ * Crée la feuille "Tasks" avec des en-têtes standard et un exemple de
+ * planning sur 4 phases, dans le projet actif. Si la feuille existe déjà
+ * et que `overwrite` n'est pas true, ne fait rien et le signale (pour
+ * laisser le client demander confirmation avant d'écraser des données).
+ * @param {boolean=} overwrite Si true, efface une feuille "Tasks" existante.
+ * @return {{created:boolean, alreadyExisted:boolean}}
  */
-function setupSampleSheet() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var ui = SpreadsheetApp.getUi();
+function setupSampleSheet(overwrite) {
+  var id = getActiveSpreadsheetId_();
+  if (!id) throw new Error('Aucune Google Sheet source configurée.');
+
+  var ss = SpreadsheetApp.openById(id);
   var sheet = ss.getSheetByName(SHEET_NAME);
+  var alreadyExisted = !!sheet;
+
+  if (alreadyExisted && !overwrite) {
+    return { created: false, alreadyExisted: true };
+  }
 
   if (sheet) {
-    var response = ui.alert(
-      'La feuille "' + SHEET_NAME + '" existe déjà',
-      'Voulez-vous la remplacer par un jeu de données d\'exemple ? Son contenu actuel sera effacé.',
-      ui.ButtonSet.YES_NO
-    );
-    if (response !== ui.Button.YES) return;
     sheet.clear();
   } else {
     sheet = ss.insertSheet(SHEET_NAME);
@@ -67,18 +60,12 @@ function setupSampleSheet() {
   sheet.autoResizeColumns(1, headers.length);
 
   clearAllCaches_();
-  ui.alert('La feuille "' + SHEET_NAME + '" est prête avec un exemple de planning. Vous pouvez maintenant déployer/ouvrir l\'application web.');
+  return { created: true, alreadyExisted: alreadyExisted };
 }
 
-/** Vide tous les caches serveur de l'application (utile après une modification manuelle de la feuille). */
+/** Vide tous les caches serveur du projet actif (utile après une modification manuelle de la feuille). */
 function clearAllCaches_() {
   cacheRemove_(CACHE_KEYS.SCHEMA);
   cacheRemove_(CACHE_KEYS.TASKS);
   cacheRemove_(CACHE_KEYS.IDROWMAP);
-}
-
-/** Ouvre l'application dans une boîte de dialogue modale, pratique pour tester sans déployer de web app. */
-function showAppDialog_() {
-  var html = HtmlService.createTemplateFromFile('Index').evaluate().setWidth(1300).setHeight(820);
-  SpreadsheetApp.getUi().showModalDialog(html, 'Planning de projet');
 }
