@@ -93,13 +93,27 @@ noms de colonnes ci-dessous (insensible aux accents/majuscules) — voir
 | Groupe | — | Phase (regroupe les tâches, panneau repliable). Sous-phases imbriquées via `>` (ex: `Construction > Fondations`). |
 | Avancement | — | Pourcentage d'avancement (0-100). |
 | Dépendances | — | Liste d'IDs séparés par des virgules (ex: `T1,T2`). |
-| Ressource | — | Personne assignée. |
+| Ressource | — | Personne(s) assignée(s), séparées par des virgules (ex: `Alice, Bob`). |
 | Couleur | — | Couleur hexadécimale de la barre (ex: `#4f8cff`), sinon une couleur est déduite du groupe. |
 
 **Toute autre colonne** (ex: "Notes", "Budget", "Client"...) est automatiquement
 traitée comme un champ personnalisé : elle s'affiche dans le formulaire d'édition
 et est lue/écrite sans aucune modification de code. C'est ce qui rend la gestion
 des colonnes dynamique.
+
+### Onglet "Resources" (facultatif)
+
+Un onglet nommé `Resources` (une ressource par ligne, en dessous de l'en-tête)
+sert de liste de référence : s'il existe, le champ "Resource" du formulaire de
+tâche devient une liste à cocher (une à plusieurs ressources par tâche) au lieu
+d'un champ texte libre. Sans cet onglet, la colonne "Ressource" reste éditable
+en texte libre (toujours avec la convention "valeurs séparées par des
+virgules" pour en assigner plusieurs). Le menu **➕ Créer un exemple** de
+l'écran de configuration crée cet onglet automatiquement s'il n'existe pas
+encore ; sinon, créez-le vous-même — vous pouvez par exemple y ajouter une
+validation de données Google Sheets ("Liste à partir d'une plage") pointant
+vers cet onglet pour éditer la colonne "Ressource" directement depuis la
+feuille, en plus du sélecteur intégré à l'application.
 
 Après avoir ajouté/renommé/réordonné des colonnes directement dans la feuille,
 cliquez sur **🔄 Actualiser** dans la barre d'outils pour forcer la relecture du

@@ -52,7 +52,7 @@ function setupSampleSheet(overwrite) {
     ['T4', 'UI mockups', 'Phase 2 - Design', d(5), d(9), 0, 'T3', 'Chloe', '#f5a623', ''],
     ['T5', 'Technical architecture', 'Phase 2 - Design', d(5), d(8), 0, 'T3', 'David', '#f5a623', ''],
     ['T6', 'Development', 'Phase 3 - Build', d(9), d(19), 0, 'T4,T5', 'David', '#7ed321', ''],
-    ['T7', 'Testing & QA', 'Phase 3 - Build', d(19), d(23), 0, 'T6', 'Bob', '#7ed321', ''],
+    ['T7', 'Testing & QA', 'Phase 3 - Build', d(19), d(23), 0, 'T6', 'Bob, Chloe', '#7ed321', ''], // plusieurs ressources
     ['T8', 'Go live', 'Phase 4 - Launch', d(23), d(23), 0, 'T7', 'Alice', '#d0021b', ''] // jalon (durée nulle)
   ];
 
@@ -61,6 +61,18 @@ function setupSampleSheet(overwrite) {
   sheet.getRange(2, 4, rows.length, 2).setNumberFormat('yyyy-mm-dd');
   sheet.setFrozenRows(1);
   sheet.autoResizeColumns(1, headers.length);
+
+  // Onglet de référence "Resources" (facultatif), créé seulement s'il
+  // n'existe pas déjà — on ne l'écrase jamais automatiquement, même en
+  // mode `overwrite`, pour ne pas perdre une liste que l'utilisateur
+  // aurait déjà personnalisée.
+  if (!ss.getSheetByName(RESOURCES_SHEET_NAME)) {
+    var resourcesSheet = ss.insertSheet(RESOURCES_SHEET_NAME);
+    resourcesSheet.getRange(1, 1, 1, 1).setValues([['Name']]).setFontWeight('bold').setBackground('#f1f3f4');
+    resourcesSheet.getRange(2, 1, 4, 1).setValues([['Alice'], ['Bob'], ['Chloe'], ['David']]);
+    resourcesSheet.setFrozenRows(1);
+    resourcesSheet.autoResizeColumns(1, 1);
+  }
 
   clearAllCaches_();
   return { created: true, alreadyExisted: alreadyExisted };
@@ -71,4 +83,5 @@ function clearAllCaches_() {
   cacheRemove_(CACHE_KEYS.SCHEMA);
   cacheRemove_(CACHE_KEYS.TASKS);
   cacheRemove_(CACHE_KEYS.IDROWMAP);
+  cacheRemove_(CACHE_KEYS.RESOURCES);
 }

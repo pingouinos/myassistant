@@ -33,6 +33,7 @@
 function getProjectData(forceRefresh) {
   forceRefresh = !!forceRefresh;
   var schema = getSchema_(forceRefresh);
+  var resources = getResourcesList_(forceRefresh);
 
   var tasks = forceRefresh ? null : cacheGet_(CACHE_KEYS.TASKS);
   if (!tasks) {
@@ -41,7 +42,43 @@ function getProjectData(forceRefresh) {
     rebuildIdRowMap_(schema);
   }
 
-  return { schema: schema, tasks: tasks, generatedAt: new Date().toISOString() };
+  return { schema: schema, tasks: tasks, resources: resources, generatedAt: new Date().toISOString() };
+}
+
+/**
+ * Lit la liste de référence des ressources depuis l'onglet "Resources"
+ * (une ressource par ligne, première colonne, ligne d'en-tête ignorée).
+ * Cet onglet est facultatif : s'il n'existe pas, retourne une liste vide
+ * plutôt que d'échouer — la colonne "Resource" des tâches reste alors
+ * éditable en texte libre côté client.
+ * @param {boolean} forceRefresh Si true, ignore le cache et relit l'onglet.
+ * @return {string[]}
+ */
+function getResourcesList_(forceRefresh) {
+  if (!forceRefresh) {
+    var cached = cacheGet_(CACHE_KEYS.RESOURCES);
+    if (cached) return cached;
+  }
+
+  var id = getActiveSpreadsheetId_();
+  if (!id) return [];
+
+  var ss = SpreadsheetApp.openById(id);
+  var sheet = ss.getSheetByName(RESOURCES_SHEET_NAME);
+  if (!sheet) return [];
+
+  var lastRow = sheet.getLastRow();
+  var names = [];
+  if (lastRow >= 2) {
+    var seen = {};
+    sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach(function (row) {
+      var name = String(row[0] || '').trim();
+      if (name && !seen[name]) { seen[name] = true; names.push(name); }
+    });
+  }
+
+  cacheSet_(CACHE_KEYS.RESOURCES, names, SCHEMA_CACHE_TTL_SECONDS);
+  return names;
 }
 
 /**

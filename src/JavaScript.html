@@ -49,6 +49,7 @@ var timeline = null;
 var arrowsInstance = null;
 
 var currentSchema = null;
+var currentResourcesList = []; // liste de référence lue depuis l'onglet "Resources" (facultatif)
 var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 
 var linkMode = false;
@@ -472,6 +473,7 @@ function seedThenLoad_(info, overwrite) {
 // ----------------------------------------------------------------------
 function renderProject_(data) {
   currentSchema = data.schema;
+  currentResourcesList = data.resources || [];
   currentTasksById = {};
 
   var groupArr = [];
@@ -1003,6 +1005,7 @@ function openTaskModal_(task) {
   form.dataset.taskId = t.id;
   document.getElementById('btnDeleteTask').style.display = isNew ? 'none' : 'inline-flex';
   wireColorPicker_(form);
+  wireResourcePicker_(form);
 
   document.getElementById('modalOverlay').classList.add('open');
   document.getElementById('inputName').focus();
@@ -1039,7 +1042,7 @@ function buildFormFieldsHtml_(schema, t) {
     html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '">');
   }
   if (schema.map.resource) {
-    html += field_('Resource', '<input type="text" id="inputResource" name="resource" value="' + attr_(t.resource) + '">');
+    html += field_('Resource', buildResourcePickerHtml_(t.resource));
   }
   if (schema.map.color) {
     html += field_('Color', buildColorPickerHtml_(t.color));
@@ -1075,6 +1078,49 @@ function buildFormFieldsHtml_(schema, t) {
 
 function field_(label, inputHtml, half) {
   return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
+}
+
+/** Découpe la valeur de la colonne Resource ("Alice, Bob") en tableau ['Alice','Bob']. */
+function splitResourceList_(str) {
+  return String(str || '').split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s !== ''; });
+}
+
+/**
+ * Sélecteur de ressource(s) assignée(s) à la tâche : une case à cocher
+ * par ressource connue (lue depuis l'onglet "Resources", voir
+ * getResourcesList_ côté serveur), pour permettre 1 à n ressources par
+ * tâche. Si aucun onglet "Resources" n'a été trouvé, retombe sur un
+ * simple champ texte libre plutôt que d'imposer une liste vide.
+ */
+function buildResourcePickerHtml_(currentValue) {
+  if (!currentResourcesList.length) {
+    return '<input type="text" id="inputResource" name="resource" value="' + attr_(currentValue) + '">';
+  }
+
+  var selected = splitResourceList_(currentValue);
+  var options = currentResourcesList.map(function (name) {
+    var checked = selected.indexOf(name) !== -1 ? ' checked' : '';
+    return '<label class="dep-option"><input type="checkbox" class="resource-checkbox" value="' + attr_(name) + '"' + checked + '> ' + escapeHtml_(name) + '</label>';
+  }).join('');
+
+  return '<div class="dep-box">' + options + '</div>' +
+         '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/** Câble les cases à cocher du sélecteur de ressources pour synchroniser le champ caché #inputResource. */
+function wireResourcePicker_(form) {
+  var hidden = form.querySelector('#inputResource');
+  var checkboxes = form.querySelectorAll('.resource-checkbox');
+  if (!hidden || !checkboxes.length) return; // pas de liste "Resources" : champ texte libre, rien à câbler
+
+  function sync() {
+    var values = [];
+    checkboxes.forEach(function (cb) { if (cb.checked) values.push(cb.value); });
+    hidden.value = values.join(', ');
+  }
+  checkboxes.forEach(function (cb) { cb.addEventListener('change', sync); });
 }
 
 /** Palette de couleurs prédéfinies + option personnalisée (voir wireColorPicker_). */

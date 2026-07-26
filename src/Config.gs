@@ -10,6 +10,12 @@
 // Nom de la feuille Google Sheet utilisée comme base de données des tâches.
 var SHEET_NAME = 'Tasks';
 
+// Nom de l'onglet de référence listant les ressources assignables aux
+// tâches (colonne "Resource"). Facultatif : s'il n'existe pas,
+// l'application fonctionne quand même (la colonne Resource reste alors
+// un simple champ texte libre plutôt qu'une liste à cocher).
+var RESOURCES_SHEET_NAME = 'Resources';
+
 // Champs "logiques" indispensables au fonctionnement du planning.
 // Si une de ces colonnes n'est pas trouvée dans la feuille, l'application
 // refuse de démarrer et affiche un message explicite.
@@ -45,7 +51,8 @@ var FIELD_SYNONYMS = {
 var CACHE_KEYS = {
   SCHEMA: 'planner_schema_v1',
   TASKS: 'planner_tasks_v1',
-  IDROWMAP: 'planner_idrowmap_v1'
+  IDROWMAP: 'planner_idrowmap_v1',
+  RESOURCES: 'planner_resources_v1'
 };
 
 // Durée de vie du cache des tâches : 21600s (6h) est le maximum autorisé
