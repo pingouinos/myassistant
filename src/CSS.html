@@ -306,10 +306,22 @@
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    width: 18px !important;
-    overflow: visible !important;
-    transform: translateX(-9px);
     z-index: 2;
+  }
+  /* vis-timeline insère un conteneur interne .vis-item-overflow qui masque
+     tout ce qui dépasse de la boîte de l'item (overflow:hidden codé en dur
+     dans sa propre feuille de style) : c'est LUI qui rognait le losange
+     et le libellé, pas .vis-item lui-même. On ne force plus non plus la
+     largeur/position de l'item via CSS (ni de transform pour le
+     recentrer) : timeline-arrows calcule la position d'accroche des
+     flèches à partir de la position "layout" réelle de vis-timeline, que
+     ces transformations CSS ne modifiaient pas — d'où le décalage des
+     flèches. En laissant l'item à sa largeur naturelle (quasi nulle pour
+     une durée de zéro jour) et en centrant le losange via left:50%
+     dedans, il se positionne correctement sans aucun de ces effets de
+     bord. */
+  .vis-item.gantt-milestone .vis-item-overflow {
+    overflow: visible !important;
   }
   .gantt-milestone-diamond {
     position: absolute;
