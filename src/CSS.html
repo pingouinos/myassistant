@@ -243,6 +243,12 @@
      toucher aux données (juste un habillage visuel). */
   .gantt-links-hidden .gantt_task_link { display: none !important; }
 
+  /* Cliquer-glisser pour naviguer dans le planning (voir wireGanttNavigation_
+     dans JavaScript.html) : curseur "main" sur la zone vide, comme une carte. */
+  .gantt_task { cursor: grab; }
+  .gantt_task.gantt-panning { cursor: grabbing; }
+  .gantt_task_line { cursor: pointer; }
+
   /* ---------- Sélecteur de couleur (palette + option personnalisée) ---------- */
   .color-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .color-swatch {

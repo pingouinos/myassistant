@@ -173,6 +173,48 @@ function initGantt_() {
   setupGanttEvents_();
 
   gantt.init('timeline');
+  wireGanttNavigation_();
+}
+
+/**
+ * Navigation façon "carte" sur le planning, comme l'ancienne vis-timeline
+ * (molette = zoom, cliquer-glisser = déplacement) : DHTMLX Gantt ne fournit
+ * nativement que des boutons de zoom et des barres de défilement.
+ */
+function wireGanttNavigation_() {
+  var chartEl = document.querySelector('#timeline .gantt_task');
+  if (!chartEl) return;
+
+  var lastWheelZoom = 0;
+  chartEl.addEventListener('wheel', function (e) {
+    if (e.target.closest('.gantt_hor_scroll, .gantt_ver_scroll')) return;
+    e.preventDefault();
+    var now = Date.now();
+    if (now - lastWheelZoom < 220) return; // un "cran" de molette = un niveau de zoom
+    lastWheelZoom = now;
+    changeZoom_(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  var panState = null;
+  chartEl.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('.gantt_task_line, .gantt_link_arrow, .gantt_hor_scroll, .gantt_ver_scroll')) return;
+    var scroll = gantt.getScrollState();
+    panState = { x: e.clientX, y: e.clientY, scrollX: scroll.x, scrollY: scroll.y };
+    chartEl.classList.add('gantt-panning');
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!panState) return;
+    gantt.scrollTo(panState.scrollX + (panState.x - e.clientX), panState.scrollY + (panState.y - e.clientY));
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!panState) return;
+    panState = null;
+    chartEl.classList.remove('gantt-panning');
+  });
 }
 
 /**
@@ -617,8 +659,36 @@ function renderProject_(data) {
  */
 function renderGanttFromState_() {
   var payload = buildGanttPayload_();
+  applyGanttDateRange_();
   gantt.clearAll();
   gantt.parse(payload);
+}
+
+/**
+ * Sans configuration explicite, DHTMLX borne l'échelle du planning stricte-
+ * ment aux dates des tâches chargées : si "aujourd'hui" tombe en dehors de
+ * cette plage, il n'y a tout simplement aucune colonne à faire défiler
+ * jusqu'à elle (le bouton "Today" et le glisser-déposer semblent alors ne
+ * rien faire). On étend donc toujours la plage visible pour inclure
+ * aujourd'hui, avec une marge de chaque côté pour permettre de naviguer
+ * librement au-delà des tâches existantes.
+ */
+function applyGanttDateRange_() {
+  var PADDING_DAYS = 30;
+  var today = new Date();
+  var minStart = today;
+  var maxEnd = today;
+
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    var s = isoToDateObj_(task.start);
+    var e = isoToDateObj_(task.end || task.start);
+    if (s < minStart) minStart = s;
+    if (e > maxEnd) maxEnd = e;
+  });
+
+  gantt.config.start_date = addDays_(minStart, -PADDING_DAYS);
+  gantt.config.end_date = addDays_(maxEnd, PADDING_DAYS);
 }
 
 /**
