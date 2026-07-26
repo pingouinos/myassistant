@@ -234,12 +234,42 @@
 
   .gantt-group-label {
     display: flex;
-    flex-direction: column;
-    padding: 2px 4px;
-    line-height: 1.25;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+    min-width: 0;
   }
-  .gantt-group-name { font-size: 13px; font-weight: 500; }
-  .gantt-group-resource { font-size: 11px; color: var(--color-text-muted); }
+  .gantt-group-name {
+    font-size: 13px;
+    font-weight: 500;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Affichée comme une "colonne" séparée (séparateur + alignement à
+     droite) plutôt qu'accolée au nom de la tâche, pour rester lisible
+     même avec l'indentation des sous-phases. */
+  .gantt-group-resource {
+    font-size: 11px;
+    color: var(--color-text-muted);
+    flex: 0 0 auto;
+    max-width: 90px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+    border-left: 1px solid var(--color-border);
+    padding-left: 8px;
+  }
+
+  /* Réduit l'indentation par défaut de vis-timeline pour les groupes
+     imbriqués (15px/niveau), jugée excessive dès la première sous-phase. */
+  .vis-label.vis-nested-group.vis-group-level-1 .vis-inner { padding-left: 8px !important; }
+  .vis-label.vis-nested-group.vis-group-level-2 .vis-inner { padding-left: 16px !important; }
+  .vis-label.vis-nested-group.vis-group-level-3 .vis-inner { padding-left: 24px !important; }
+  .vis-label.vis-nested-group.vis-group-level-4 .vis-inner { padding-left: 32px !important; }
 
   /* ---------- Glisser-déposer pour réordonner les tâches ---------- */
   .gantt-group-label[draggable="true"] { cursor: grab; }
