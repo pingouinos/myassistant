@@ -76,10 +76,20 @@ var collapsedPhases = {};
 // Projet actif (= la Google Sheet source courante). Voir "mode admin" ci-dessous.
 var currentProjectInfo = null;
 
-// Palette de couleurs proposée dans le sélecteur de couleur, et utilisée
-// par défaut (déduite du nom de phase) quand une tâche n'a pas de
-// couleur explicite dans la colonne "Couleur".
-var COLOR_PRESETS = ['#4f8cff', '#f5a623', '#7ed321', '#d0021b', '#9013fe', '#50e3c2', '#b8860b', '#417505', '#bd10e0', '#4a90d9'];
+// Palette catégorielle validée (contraste + distinction daltonisme,
+// ΔE OKLab ≥ 8 sur les paires adjacentes) : proposée dans le sélecteur de
+// couleur, et utilisée par défaut (déduite du nom de phase, en ORDRE FIXE
+// plutôt que par hachage — voir colorForGroup_) quand une tâche n'a pas
+// de couleur explicite dans la colonne "Couleur".
+var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
+
+// Assignation phase racine -> couleur, dans l'ordre de première rencontre
+// (jamais par hachage) : c'est ce qui garantit que deux phases voisines
+// reçoivent des teintes suffisamment distinctes (la validation ΔE porte
+// sur des paires adjacentes dans cet ordre précis). Réinitialisée à
+// chaque changement de projet (voir onProjectReady_).
+var phaseColorAssignment = {};
+var nextPaletteIndex = 0;
 
 // ----------------------------------------------------------------------
 // Initialisation
@@ -344,6 +354,8 @@ function onProjectReady_(info) {
   groups.clear();
   currentTasksById = {};
   collapsedPhases = {};
+  phaseColorAssignment = {};
+  nextPaletteIndex = 0;
   searchQuery = '';
   document.getElementById('searchInput').value = '';
 
@@ -652,7 +664,7 @@ function rebuildPhaseGroups_() {
     });
     return {
       id: PHASE_GROUP_PREFIX + node.key,
-      content: buildPhaseHeaderContent_(node.name, node.taskCount, node.segments.length - 1),
+      content: buildPhaseHeaderContent_(node.name, node.taskCount, node.segments.length - 1, node.segments[0]),
       order: 0, // fixé juste après, relativement aux frères et sœurs
       nestedGroups: nestedIds,
       showNested: !collapsedPhases[node.key],
@@ -677,10 +689,13 @@ function rebuildPhaseGroups_() {
   refreshPhaseVisibility_();
 }
 
-function buildPhaseHeaderContent_(name, count, depth) {
+function buildPhaseHeaderContent_(name, count, depth, rootPhase) {
   // Même logique d'indentation manuelle que buildGroupContent_ (0 = phase racine).
   var paddingLeft = 6 + (depth || 0) * 10;
-  return '<div class="gantt-phase-header" style="padding-left:' + paddingLeft + 'px;">' +
+  // Bordure d'accent à la couleur catégorielle de la phase racine, pour
+  // relier visuellement l'en-tête aux barres colorées de ses tâches.
+  var accentColor = colorForGroup_(rootPhase);
+  return '<div class="gantt-phase-header" style="padding-left:' + paddingLeft + 'px;border-left:3px solid ' + attr_(accentColor) + ';">' +
            '<span>' + escapeHtml_(name) + '</span>' +
            '<span class="gantt-phase-count">(' + count + ')</span>' +
          '</div>';
@@ -724,7 +739,7 @@ function buildGroupContent_(task) {
   var paddingLeft = 6 + level * 10;
   return '<div class="gantt-group-label" draggable="true" data-task-id="' + attr_(task.id) + '" style="padding-left:' + paddingLeft + 'px;">' +
            '<span class="gantt-group-name">' + escapeHtml_(task.name) + '</span>' +
-           (task.resource ? '<span class="gantt-group-resource">@' + escapeHtml_(task.resource) + '</span>' : '') +
+           (task.resource ? '<span class="gantt-group-resource">&nbsp;@' + escapeHtml_(task.resource) + '</span>' : '') +
          '</div>';
 }
 
@@ -1346,7 +1361,10 @@ function setSaveStatus_(state) {
   clearTimeout(saveStatusResetTimer);
 
   if (state === 'saving') {
-    pill.textContent = 'Saving…';
+    // Icône + libellé plutôt que la couleur seule : le jaune "warning" de
+    // la palette de statut n'a volontairement pas un contraste suffisant
+    // pour porter le sens à lui seul sur fond clair (voir dataviz skill).
+    pill.textContent = '⏳ Saving…';
     pill.classList.add('saving');
   } else if (state === 'saved') {
     pill.textContent = '✓ Saved';
@@ -1429,11 +1447,20 @@ function styleForTask_(task) {
   return 'background-color:' + color + ';border-color:' + shadeColor_(color, -25) + ';';
 }
 
+/**
+ * Couleur déduite de la phase RACINE (premier segment avant ">"), assignée
+ * en ordre fixe de première rencontre plutôt que par hachage : la palette
+ * catégorielle n'est validée (distinction daltonisme) que dans cet ordre
+ * précis, un hachage pourrait très bien placer deux teintes trop proches
+ * l'une de l'autre sur deux phases voisines.
+ */
 function colorForGroup_(group) {
-  var str = String(group || '');
-  var hash = 0;
-  for (var i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  return COLOR_PRESETS[hash % COLOR_PRESETS.length];
+  var root = splitPhasePath_(group)[0];
+  if (!phaseColorAssignment[root]) {
+    phaseColorAssignment[root] = COLOR_PRESETS[nextPaletteIndex % COLOR_PRESETS.length];
+    nextPaletteIndex++;
+  }
+  return phaseColorAssignment[root];
 }
 
 function shadeColor_(hex, percent) {
