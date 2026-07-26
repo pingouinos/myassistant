@@ -380,9 +380,19 @@ function applyFilters_() {
  */
 function setPhaseCollapsed_(phase, collapsed) {
   collapsedPhases[phase] = collapsed;
-  if (groups.get(phaseGroupId_(phase))) {
-    groups.update({ id: phaseGroupId_(phase), showNested: !collapsed });
-  }
+  var phaseGroup = groups.get(phaseGroupId_(phase));
+  if (!phaseGroup) return;
+
+  groups.update({ id: phaseGroup.id, showNested: !collapsed });
+
+  // C'est bien la propriété "visible" des groupes ENFANTS (pas seulement
+  // showNested sur le parent) que vis-timeline utilise en interne pour
+  // décider quels groupes/items rendre (elle filtre sur `visible !== false`
+  // en interne — voir le code de toggleGroupShowNested dans sa source).
+  var childUpdates = (phaseGroup.nestedGroups || []).map(function (childId) {
+    return { id: childId, visible: !collapsed };
+  });
+  if (childUpdates.length) groups.update(childUpdates);
 }
 
 function phaseGroupId_(phaseName) { return PHASE_GROUP_PREFIX + phaseName; }
@@ -434,9 +444,13 @@ function rebuildPhaseGroups_() {
   // Réordonne chaque tâche relativement aux autres tâches de sa propre
   // phase (0, 1, 2…) : vis-timeline place les enfants d'un même groupe
   // imbriqué selon cet ordre relatif, indépendamment des autres phases.
+  // On réapplique aussi "visible" selon l'état de repli courant de la
+  // phase, pour qu'une tâche nouvellement créée/déplacée dans une phase
+  // déjà repliée reste bien masquée (voir setPhaseCollapsed_).
   phaseOrder.forEach(function (phase) {
+    var visible = !collapsedPhases[phase];
     phaseChildren[phase].forEach(function (taskId, i) {
-      groups.updateOnly({ id: taskId, order: i });
+      groups.updateOnly({ id: taskId, order: i, visible: visible });
     });
   });
 }
