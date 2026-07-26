@@ -72,9 +72,12 @@
   <datalist id="groupList"></datalist>
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Librairies "vis" : timeline (affichage du Gantt) + arrows (flèches de dépendances) -->
+  <!-- Librairie "vis" : affichage du Gantt (chargée depuis le CDN, fournit un global `vis`) -->
   <script src="https://cdn.jsdelivr.net/npm/vis-timeline@7/standalone/umd/vis-timeline-graph2d.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/timeline-arrows@4/arrow.min.js"></script>
+
+  <!-- Flèches de dépendances : code source embarqué (voir ArrowLib.html), car cette
+       librairie n'existe qu'en module ES et ne peut pas être chargée via <script src>. -->
+  <?!= include('ArrowLib'); ?>
 
   <?!= include('JavaScript'); ?>
 </body>

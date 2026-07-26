@@ -28,8 +28,10 @@
 var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
 var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
-var items = new vis.DataSet([]);
-var groups = new vis.DataSet([]);
+// Initialisés dans initTimeline_(), une fois vérifié que les librairies
+// externes (vis-timeline, Arrow) sont bien chargées — voir plus bas.
+var items = null;
+var groups = null;
 var timeline = null;
 var arrowsInstance = null;
 
@@ -46,14 +48,44 @@ var currentProjectInfo = null;
 // Initialisation
 // ----------------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', function () {
-  initTimeline_();
-  wireToolbarEvents_();
-  wireModalEvents_();
-  wireConfigEvents_();
-  bootstrapProject_();
+  // Toute erreur ici (ex: une librairie externe qui n'a pas pu se charger)
+  // est affichée explicitement au lieu de laisser l'écran de chargement
+  // tourner indéfiniment sans explication.
+  try {
+    initTimeline_();
+    wireToolbarEvents_();
+    wireModalEvents_();
+    wireConfigEvents_();
+    bootstrapProject_();
+  } catch (e) {
+    reportFatalError_(e);
+  }
 });
 
+/** Affiche une erreur bloquante de façon visible, à la place de l'écran de chargement. */
+function reportFatalError_(e) {
+  if (window.console) console.error(e);
+  var overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('visible');
+  overlay.innerHTML =
+    '<div style="max-width:420px;text-align:center;padding:0 20px;">' +
+      '<strong>⚠ Erreur au chargement de l\'application</strong><br><br>' +
+      escapeHtml_(e && e.message ? e.message : String(e)) +
+      '<br><br><span style="font-size:12px;">Ouvrez la console du navigateur (F12) pour plus de détails.</span>' +
+    '</div>';
+}
+
 function initTimeline_() {
+  if (typeof vis === 'undefined') {
+    throw new Error('La librairie vis-timeline n\'a pas pu être chargée (connexion réseau ou bloqueur de scripts ?).');
+  }
+  if (typeof Arrow === 'undefined') {
+    throw new Error('Le module de flèches de dépendances (ArrowLib) n\'a pas pu être chargé.');
+  }
+
+  items = new vis.DataSet([]);
+  groups = new vis.DataSet([]);
+
   var container = document.getElementById('timeline');
 
   var options = {
@@ -196,6 +228,7 @@ function wireConfigEvents_() {
 }
 
 function showConfigScreen_(cancelable) {
+  document.getElementById('loadingOverlay').classList.remove('visible');
   document.getElementById('configOverlay').classList.add('open');
   document.getElementById('btnConfigCancel').style.display = cancelable ? '' : 'none';
   document.getElementById('configSheetUrl').focus();
