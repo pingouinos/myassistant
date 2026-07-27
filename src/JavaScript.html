@@ -152,8 +152,6 @@ function initGantt_() {
     throw new Error('The DHTMLX Gantt library failed to load (network issue or script blocker?).');
   }
 
-  gantt.plugins({ marker: true }); // trait vertical "Today" (voir refreshTodayMarker_)
-
   gantt.config.date_format = '%Y-%m-%d';
   gantt.config.row_height = 32;
   gantt.config.scale_height = 50;
@@ -175,26 +173,46 @@ function initGantt_() {
   setupGanttEvents_();
 
   gantt.init('timeline');
+  gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste aligné après un zoom/rendu
   wireGanttNavigation_();
   refreshTodayMarker_();
 }
 
 /**
- * Trait vertical marquant la date du jour sur le planning (extension native
- * "marker" de DHTMLX). Rappelé après chaque reconstruction du planning
- * (renderGanttFromState_) et au clic sur "Today", pour rester à jour même
- * si la page reste ouverte au-delà de minuit.
+ * Trait vertical marquant la date du jour sur le planning. Recréé à la main
+ * (au lieu du plugin natif "marker") : la version 10 de DHTMLX Gantt en a
+ * retiré le JS de son édition gratuite MIT/Community, alors que le
+ * redimensionnement de colonnes (voir gantt.config.columns plus haut) n'est
+ * lui disponible qu'à partir de cette même version 10 — il fallait choisir.
+ * Le CSS du plugin (classes gantt_marker / gantt_marker_area) est en
+ * revanche toujours livré avec la lib, donc réutilisé tel quel ici.
+ * Rappelé via l'event onGanttRender (zoom, reconstruction du planning) et
+ * au clic sur "Today", pour rester à jour même si la page reste ouverte
+ * au-delà de minuit.
  */
-var todayMarkerId = null;
 function refreshTodayMarker_() {
-  if (todayMarkerId !== null) gantt.deleteMarker(todayMarkerId);
+  if (!gantt.$task_data) return;
+
+  var area = gantt.$task_data.querySelector('.gantt_marker_area');
+  if (!area) {
+    area = document.createElement('div');
+    area.className = 'gantt_marker_area';
+    gantt.$task_data.appendChild(area);
+  }
+
+  var marker = area.querySelector('.today-marker');
+  if (!marker) {
+    marker = document.createElement('div');
+    marker.className = 'gantt_marker today-marker';
+    marker.innerHTML = '<div class="gantt_marker_content">Today</div>';
+    area.appendChild(marker);
+  }
+
   var today = new Date();
-  todayMarkerId = gantt.addMarker({
-    start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-    css: 'today-marker',
-    text: 'Today',
-    title: 'Today: ' + toIsoDate_(today)
-  });
+  var startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  marker.title = 'Today: ' + toIsoDate_(today);
+  marker.style.left = gantt.posFromDate(startOfDay) + 'px';
+  marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
 }
 
 /**
