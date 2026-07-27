@@ -249,6 +249,20 @@
   .gantt_task.gantt-panning { cursor: grabbing; }
   .gantt_task_line { cursor: pointer; }
 
+  /* Trait vertical "Today" (voir refreshTodayMarker_) : couleur de statut
+     réservée (jamais réutilisée pour une phase/tâche), pour ne jamais être
+     confondu avec une couleur de série. */
+  .gantt_marker.today-marker { background-color: var(--color-danger); width: 2px; }
+  .gantt_marker.today-marker .gantt_marker_content {
+    background-color: var(--color-danger);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
   /* ---------- Sélecteur de couleur (palette + option personnalisée) ---------- */
   .color-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .color-swatch {

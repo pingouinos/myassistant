@@ -152,6 +152,8 @@ function initGantt_() {
     throw new Error('The DHTMLX Gantt library failed to load (network issue or script blocker?).');
   }
 
+  gantt.plugins({ marker: true }); // trait vertical "Today" (voir refreshTodayMarker_)
+
   gantt.config.date_format = '%Y-%m-%d';
   gantt.config.row_height = 32;
   gantt.config.scale_height = 50;
@@ -174,6 +176,25 @@ function initGantt_() {
 
   gantt.init('timeline');
   wireGanttNavigation_();
+  refreshTodayMarker_();
+}
+
+/**
+ * Trait vertical marquant la date du jour sur le planning (extension native
+ * "marker" de DHTMLX). Rappelé après chaque reconstruction du planning
+ * (renderGanttFromState_) et au clic sur "Today", pour rester à jour même
+ * si la page reste ouverte au-delà de minuit.
+ */
+var todayMarkerId = null;
+function refreshTodayMarker_() {
+  if (todayMarkerId !== null) gantt.deleteMarker(todayMarkerId);
+  var today = new Date();
+  todayMarkerId = gantt.addMarker({
+    start_date: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
+    css: 'today-marker',
+    text: 'Today',
+    title: 'Today: ' + toIsoDate_(today)
+  });
 }
 
 /**
@@ -662,6 +683,7 @@ function renderGanttFromState_() {
   applyGanttDateRange_();
   gantt.clearAll();
   gantt.parse(payload);
+  refreshTodayMarker_();
 }
 
 /**
@@ -1219,7 +1241,10 @@ function wireToolbarEvents_() {
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
-  document.getElementById('btnToday').addEventListener('click', function () { gantt.showDate(new Date()); });
+  document.getElementById('btnToday').addEventListener('click', function () {
+    refreshTodayMarker_();
+    gantt.showDate(new Date());
+  });
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
   wireSearchAndPhaseFilter_();
 }
