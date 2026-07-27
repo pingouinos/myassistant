@@ -165,9 +165,9 @@ function initGantt_() {
 
   gantt.config.columns = [
     { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
-    { name: 'resource', label: 'Resource', width: 130, align: 'center',
+    { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
-    { name: 'start_date', label: 'Start', align: 'center', width: 90 },
+    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true },
     { name: 'duration', label: 'Days', align: 'center', width: 55 }
   ];
 
