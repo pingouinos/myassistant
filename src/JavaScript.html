@@ -169,6 +169,17 @@ function initGantt_() {
     { name: 'duration', label: 'Days', align: 'center', width: 55 }
   ];
 
+  // Comme MS Project : le nom de la tâche reste centré dans la barre s'il y
+  // tient, sinon il est basculé à droite de la barre plutôt que d'être
+  // coupé/débordant en silence (utile pour les tâches courtes/jalons à fort
+  // zoom). Un seul des deux templates doit rendre le texte à la fois.
+  gantt.templates.task_text = function (start, end, task) {
+    return taskLabelFitsInsideBar_(start, end, task) ? task.text : '';
+  };
+  gantt.templates.rightside_text = function (start, end, task) {
+    return taskLabelFitsInsideBar_(start, end, task) ? '' : task.text;
+  };
+
   applyZoom_();
   setupGanttEvents_();
 
@@ -176,6 +187,23 @@ function initGantt_() {
   gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste aligné après un zoom/rendu
   wireGanttNavigation_();
   refreshTodayMarker_();
+}
+
+/**
+ * Mesure (via un canvas hors-écran, mis en cache) si le nom de la tâche
+ * tient dans la largeur affichée de sa barre, pour décider si task_text
+ * (dans la barre) ou rightside_text (à droite) doit l'afficher.
+ */
+var _taskTextMeasureCtx_ = null;
+function taskLabelFitsInsideBar_(start, end, task) {
+  if (!task.text) return true;
+  if (!_taskTextMeasureCtx_) {
+    _taskTextMeasureCtx_ = document.createElement('canvas').getContext('2d');
+    _taskTextMeasureCtx_.font = '13px Arial, sans-serif'; // approx. de --dhx-gantt-task-font-size
+  }
+  var barWidth = gantt.posFromDate(end) - gantt.posFromDate(start);
+  var textWidth = _taskTextMeasureCtx_.measureText(task.text).width;
+  return textWidth + 12 <= barWidth; // marge intérieure de la barre
 }
 
 /**
