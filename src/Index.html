@@ -4,9 +4,13 @@
   <base target="_top">
   <meta charset="utf-8">
   <?!= include('CSS'); ?>
-  <!-- Repli sur unpkg si jsDelivr est bloqué (bloqueur de script, réseau restrictif...). -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
-        onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
+  <!-- Épinglé sur la branche 9.x : la 10.0.0 (11/06/2026) a fait passer la
+       lib en édition "MIT/Community" plus restreinte, qui a retiré le plugin
+       marker (gantt.addMarker, utilisé pour le trait "Today") de l'édition
+       gratuite. Repli sur unpkg si jsDelivr est bloqué (bloqueur de script,
+       réseau restrictif...). -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@9/codebase/dhtmlxgantt.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@9/codebase/dhtmlxgantt.min.css';">
 </head>
 <body>
 
@@ -91,13 +95,13 @@
   <!-- DHTMLX Gantt: purpose-built Gantt engine (replaces vis-timeline + our
        custom ArrowLib.html — dependencies, milestones and collapsible
        phases are all native here, not hand-built workarounds). -->
-  <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@9/codebase/dhtmlxgantt.min.js"></script>
   <script>
     // Si jsDelivr a échoué (réseau, bloqueur de script...), on retente
     // immédiatement via unpkg avant d'abandonner (voir initGantt_ dans
     // JavaScript.html pour le message d'erreur final si les deux échouent).
     if (typeof gantt === 'undefined') {
-      document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
+      document.write('<script src="https://unpkg.com/dhtmlx-gantt@9/codebase/dhtmlxgantt.min.js"><\/script>');
     }
   </script>
 
