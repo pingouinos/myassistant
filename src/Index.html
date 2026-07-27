@@ -4,7 +4,9 @@
   <base target="_top">
   <meta charset="utf-8">
   <?!= include('CSS'); ?>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css">
+  <!-- Repli sur unpkg si jsDelivr est bloqué (bloqueur de script, réseau restrictif...). -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
+        onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
 </head>
 <body>
 
@@ -90,6 +92,14 @@
        custom ArrowLib.html — dependencies, milestones and collapsible
        phases are all native here, not hand-built workarounds). -->
   <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
+  <script>
+    // Si jsDelivr a échoué (réseau, bloqueur de script...), on retente
+    // immédiatement via unpkg avant d'abandonner (voir initGantt_ dans
+    // JavaScript.html pour le message d'erreur final si les deux échouent).
+    if (typeof gantt === 'undefined') {
+      document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
+    }
+  </script>
 
   <?!= include('JavaScript'); ?>
 </body>
