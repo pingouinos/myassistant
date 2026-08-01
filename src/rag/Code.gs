@@ -346,7 +346,18 @@
     let eventsText = '';
     let count = 0;
 
-    let keywords = projetNameClean.replace(/-/g, ' ').toLowerCase().split(' ').filter(w => w.length > 2);
+    // Si le projet est référencé (Registry.gs), on enrichit le matching avec
+    // ses alias plutôt que de se limiter aux mots du nom brut.
+    let resolvedProject;
+    try {
+      resolvedProject = resolveProject_(projetNameClean);
+    } catch (e) {
+      resolvedProject = null; // référentiel non configuré
+    }
+
+    let keywords = resolvedProject
+      ? [resolvedProject.nom].concat(resolvedProject.alias).join(' ').replace(/-/g, ' ').toLowerCase().split(' ').filter(w => w.length > 2)
+      : projetNameClean.replace(/-/g, ' ').toLowerCase().split(' ').filter(w => w.length > 2);
     let isProjectActive = true;
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -401,6 +412,25 @@
   // 4. GÉNÉRATION DES FICHIERS MARKDOWN
   // ============================================================================
 
+  /**
+   * Résout un nom de projet en texte libre vers {key, label} : key = code
+   * référentiel stable (utilisé pour regrouper les lignes et nommer le
+   * fichier .md, insensible aux variantes d'orthographe), label = nom
+   * affiché (utilisé dans les titres et pour le matching Agenda). Sans
+   * référentiel configuré ou sans correspondance, key = label = le nom
+   * brut (comportement historique).
+   */
+  function resolveProjectGroup_(rawProjet) {
+    const raw = (rawProjet || '').toString().trim() || 'Projet_Non_Defini';
+    let match;
+    try {
+      match = resolveProject_(raw);
+    } catch (e) {
+      match = null; // référentiel non configuré
+    }
+    return match ? { key: match.code, label: match.nom } : { key: raw, label: raw };
+  }
+
   function generateMarkdownFileUI() {
     generateMarkdownFile(false);
   }
@@ -419,12 +449,11 @@
         .getValues();
 
       dataDocs.forEach(row => {
-        let projet = (colProjet !== undefined && row[colProjet])
-          ? row[colProjet].toString().trim()
-          : 'Projet_Non_Defini';
-        let safeProjetName = projet.replace(/[^a-zA-Z0-9À-ÿ]/g, '_');
+        const rawProjet = (colProjet !== undefined && row[colProjet]) ? row[colProjet].toString().trim() : '';
+        const { key, label } = resolveProjectGroup_(rawProjet);
+        const safeProjetName = key.replace(/[^a-zA-Z0-9À-ÿ]/g, '_');
         if (!projetsMap[safeProjetName]) {
-          projetsMap[safeProjetName] = { docs: [], emails: [], headersDocs: headersDocs };
+          projetsMap[safeProjetName] = { docs: [], emails: [], label: label, headersDocs: headersDocs };
         }
         if (!projetsMap[safeProjetName].headersDocs) {
           projetsMap[safeProjetName].headersDocs = headersDocs;
@@ -441,12 +470,14 @@
         .getValues();
 
       dataEmails.forEach(row => {
-        let projet = (colProjet !== undefined && row[colProjet])
-          ? row[colProjet].toString().trim()
-          : 'Projet_Non_Defini';
-        let safeProjetName = projet.replace(/[^a-zA-Z0-9À-ÿ]/g, '_');
+        const rawProjet = (colProjet !== undefined && row[colProjet]) ? row[colProjet].toString().trim() : '';
+        const { key, label } = resolveProjectGroup_(rawProjet);
+        const safeProjetName = key.replace(/[^a-zA-Z0-9À-ÿ]/g, '_');
         if (!projetsMap[safeProjetName]) {
-          projetsMap[safeProjetName] = { docs: [], emails: [], headersEmails: headersEmails };
+          projetsMap[safeProjetName] = { docs: [], emails: [], label: label, headersEmails: headersEmails };
+        }
+        if (!projetsMap[safeProjetName].label) {
+          projetsMap[safeProjetName].label = label;
         }
         if (!projetsMap[safeProjetName].headersEmails) {
           projetsMap[safeProjetName].headersEmails = headersEmails;
@@ -459,7 +490,8 @@
     let globalTokenCount = 0;
 
     for (const [nomProjet, contenus] of Object.entries(projetsMap)) {
-      let mdContent = `# 🧠 Base de Connaissances PMO - Projet : ${nomProjet.replace(/_/g, ' ')}\n\n`;
+      const displayLabel = contenus.label || nomProjet.replace(/_/g, ' ');
+      let mdContent = `# 🧠 Base de Connaissances PMO - Projet : ${displayLabel}\n\n`;
       mdContent += `*Dernière synchro : ${new Date().toLocaleString('fr-FR')}*\n\n`;
       mdContent += `*{TOKEN_PLACEHOLDER}*\n\n`;
       mdContent += `---\n\n`;
@@ -467,7 +499,7 @@
       let itemCount = 0;
 
       // 1. Agenda
-      const calendarData = fetchUpcomingEventsForProject(nomProjet);
+      const calendarData = fetchUpcomingEventsForProject(displayLabel);
       if (calendarData.count > 0) {
         mdContent += `## 📅 ANTICIPATION : Réunions prévues (J+${CONFIG.DAYS_AHEAD_CALENDAR})\n\n`;
         mdContent += calendarData.text;

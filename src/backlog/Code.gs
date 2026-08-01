@@ -191,6 +191,25 @@ function updateActionStatus(id, newStatus) {
   return { success: true, id: id, newStatus: newStatus };
 }
 
+/**
+ * Résout un nom de projet texte libre vers son libellé canonique dans le
+ * référentiel (Registry.gs), s'il y en a un de configuré et qu'une entrée
+ * correspond (par code, nom affiché ou alias). Sinon, retourne la valeur
+ * brute telle que saisie plutôt que de bloquer la création/mise à jour —
+ * la gouvernance stricte (rejeter les projets non référencés) n'est pas
+ * encore décidée.
+ */
+function resolveProjectDisplayName_(rawProjet) {
+  const raw = String(rawProjet || '').trim();
+  if (!raw) return raw;
+  try {
+    const match = resolveProject_(raw);
+    return match ? match.nom : raw;
+  } catch (e) {
+    return raw; // référentiel non configuré
+  }
+}
+
 function updateAction(actionData) {
   const sheet = getTargetSheet();
   const mapping = getColumnMapping(sheet);
@@ -215,7 +234,9 @@ function updateAction(actionData) {
     throw new Error("Ligne d'action introuvable : " + actionData.id);
   }
 
-  if (mapping.projet !== -1) sheet.getRange(rowNum, mapping.projet + 1).setValue(actionData.projet);
+  const resolvedProjet = resolveProjectDisplayName_(actionData.projet);
+
+  if (mapping.projet !== -1) sheet.getRange(rowNum, mapping.projet + 1).setValue(resolvedProjet);
   if (mapping.description !== -1) sheet.getRange(rowNum, mapping.description + 1).setValue(actionData.description);
   if (mapping.porteur !== -1) sheet.getRange(rowNum, mapping.porteur + 1).setValue(actionData.porteur);
   if (mapping.statut !== -1) sheet.getRange(rowNum, mapping.statut + 1).setValue(actionData.statut);
@@ -230,7 +251,7 @@ function updateAction(actionData) {
   return {
     rowIndex: rowNum,
     id: actionData.id,
-    projet: actionData.projet,
+    projet: resolvedProjet,
     description: actionData.description,
     porteur: actionData.porteur,
     dateEcheance: actionData.dateEcheance,
@@ -248,8 +269,9 @@ function createAction(actionData) {
   const mapping = getColumnMapping(sheet);
 
   const newRow = new Array(lastCol).fill('');
+  const resolvedProjet = resolveProjectDisplayName_(actionData.projet);
 
-  if (mapping.projet !== -1) newRow[mapping.projet] = actionData.projet;
+  if (mapping.projet !== -1) newRow[mapping.projet] = resolvedProjet;
   if (mapping.description !== -1) newRow[mapping.description] = actionData.description;
   if (mapping.porteur !== -1) newRow[mapping.porteur] = actionData.porteur;
   if (mapping.statut !== -1) newRow[mapping.statut] = actionData.statut;
@@ -267,7 +289,7 @@ function createAction(actionData) {
   return {
     rowIndex: createdRowIndex,
     id: 'ACT-' + createdRowIndex,
-    projet: actionData.projet,
+    projet: resolvedProjet,
     description: actionData.description,
     porteur: actionData.porteur,
     dateEcheance: actionData.dateEcheance,
@@ -277,6 +299,33 @@ function createAction(actionData) {
     nature: actionData.nature || '',
     commentaires: actionData.commentaires || ''
   };
+}
+
+/**
+ * Devine le projet d'un compte-rendu à partir de son titre, en le
+ * comparant au nom affiché / code / alias des projets du référentiel
+ * (Registry.gs) plutôt qu'à une liste de mots-clés codée en dur. Retourne
+ * 'Non classé' si le référentiel n'est pas configuré ou si rien ne
+ * correspond.
+ */
+function guessProjectFromTitle_(docTitle) {
+  const title = registryNormalize_(docTitle);
+  let projects;
+  try {
+    projects = getProjectsRegistry_();
+  } catch (e) {
+    return 'Non classé'; // référentiel non configuré
+  }
+
+  for (let i = 0; i < projects.length; i++) {
+    const p = projects[i];
+    const candidates = [p.nom, p.code].concat(p.alias);
+    for (let j = 0; j < candidates.length; j++) {
+      const needle = registryNormalize_(candidates[j]);
+      if (needle && title.includes(needle)) return p.nom;
+    }
+  }
+  return 'Non classé';
 }
 
 /**
@@ -292,12 +341,8 @@ function extractGoogleMeetingNotesActions(documentUrlOrId) {
   const doc = DocumentApp.openById(docId);
   const body = doc.getBody();
 
-  let projectName = 'ESI'; // Projet par défaut
   const docTitle = doc.getName();
-
-  // Essaye de deviner le projet depuis le nom du doc ou l'en-tête
-  if (docTitle.toUpperCase().includes('LEAN PLM')) projectName = 'Lean PLM';
-  else if (docTitle.toUpperCase().includes('ESI')) projectName = 'ESI Transfo Step 2';
+  const projectName = guessProjectFromTitle_(docTitle);
 
   const createdActions = [];
   const numChildren = body.getNumChildren();

@@ -57,12 +57,13 @@ optimiste (glisser-déposer entre colonnes Kanban), formulaire de création/
   d'IA** malgré l'intitulé — c'est un parseur structurel du Google Doc (repère
   une section "Tâches"/"Action items"/"Next steps", puis les puces qui
   suivent, et devine le porteur via un motif `[Nom]` ou "par/avec Nom") qui
-  crée directement les actions via `createAction()`.
+  crée directement les actions via `createAction()`. Le projet associé n'est
+  plus deviné via des noms codés en dur : voir `Registry.gs` et la section
+  "Référentiel de projets" ci-dessous.
 
-**Prochaines étapes possibles** : aligner la gestion de la feuille source sur
-le pattern `ProjectConfig.gs` de `planner` (ID en propriété de script plutôt
-qu'en dur) si ce module doit un jour servir plusieurs Sheets, et ajouter le
-`appsscript.json` manquant.
+**Reste à faire** : ajouter le `appsscript.json` manquant, et éventuellement
+un écran de configuration comme celui de `planner` (voir "À faire pour
+harmoniser la suite").
 
 ### `rag` — Base de connaissance / recherche augmentée
 Contrairement à `planner`, ce module est un **script lié à une Google Sheet**
@@ -82,12 +83,15 @@ onglets pilotent le pipeline :
   avec le contenu des 3 derniers messages des 10 threads les plus récents.
 - **`Agenda`** : liste des projets actifs/inactifs, utilisée pour filtrer les
   événements Google Calendar à venir (fenêtre de `DAYS_AHEAD_CALENDAR` jours)
-  par mots-clés tirés du nom du projet.
+  par mots-clés tirés du nom du projet — enrichis par les alias du
+  référentiel quand le projet y est référencé (`Registry.gs`).
 
-`generateMarkdownFile()` regroupe ensuite tout ce contenu par projet (agenda +
-documents traités + flux Gmail) dans un fichier `Connaissances_<Projet>.md`
-sur Drive, avec une estimation du nombre de tokens et du pourcentage de la
-limite d'1 million de tokens. **Le script ne fait aucun appel API à un
+`generateMarkdownFile()` regroupe ensuite tout ce contenu par **code projet**
+(agenda + documents traités + flux Gmail) dans un fichier
+`Connaissances_<code>.md` sur Drive, avec une estimation du nombre de tokens
+et du pourcentage de la limite d'1 million de tokens — regrouper par code
+plutôt que par nom brut assaini évite que deux variantes d'orthographe du
+même projet produisent deux fichiers séparés. **Le script ne fait aucun appel API à un
 modèle d'IA** — c'est volontaire : l'usage prévu est de charger ce `.md`
 comme contexte dans un **Gem** (Gemini personnalisé), faute d'accès à
 Vertex AI dans le contexte professionnel actuel. Un déclencheur temporel
@@ -134,15 +138,23 @@ déploiement — `backlog` et `rag` n'ont pas encore de manifeste
 (`enabledAdvancedServices`) utilisé pour la conversion PDF → texte
 (`Drive.Files.create` dans `parseFileContent`).
 
-## Référentiel de projets (conçu, pas encore implémenté)
+`backlog` et `rag` partagent aussi désormais `Registry.gs` (voir section
+suivante), dupliqué à l'identique dans les deux modules plutôt que factorisé
+en **Apps Script Library** — ces trois projets étant indépendants, Apps
+Script ne permet pas de partager du code entre eux sans passer par une
+Library (étape de publication manuelle dans l'éditeur). La duplication est
+le choix le plus simple pour l'instant ; en cas de modification de
+`Registry.gs`, reporter le changement dans les deux copies.
 
-Aujourd'hui, "Projet" est un champ texte libre à trois endroits différents et
+## Référentiel de projets
+
+Avant : "Projet" était un champ texte libre à trois endroits différents et
 sans vocabulaire partagé : le nom de la Sheet dans `planner`, une colonne
 `projet` dans `backlog` (onglet `ACTIONS`), une colonne `projet` (+ `thème`/
 `sous-thème`) dans `rag` (onglets `Documents`/`Emails`/`Agenda`) — et des noms
 de projets carrément codés en dur dans `extractGoogleMeetingNotesActions`
 (`backlog/Code.gs`) et dans le matching par mots-clés de `rag`
-(`fetchUpcomingEventsForProject`). Deux variantes d'orthographe suffisent à
+(`fetchUpcomingEventsForProject`). Deux variantes d'orthographe suffisaient à
 fragmenter les données et à casser tout enrichissement croisé.
 
 **Décision de granularité retenue** : on part sur **1 projet = 1 code stable
@@ -152,10 +164,10 @@ vide pour l'instant permettra plus tard de regrouper plusieurs codes projet
 sous un même chapeau — façon "master project" dans MS Project — sans revoir
 le schéma.
 
-Le référentiel vivrait dans une Google Sheet dédiée (son propre ID, résolu
-via un `ProjectConfig.gs` comme dans les autres modules), avec deux onglets
-séparés — l'identité d'un projet et la taxonomie de contenu n'ont pas la
-même durée de vie ni le même propriétaire :
+Le référentiel vit dans une Google Sheet dédiée (son propre ID, résolu via
+un mécanisme équivalent à `ProjectConfig.gs`), avec deux onglets séparés —
+l'identité d'un projet et la taxonomie de contenu n'ont pas la même durée de
+vie ni le même propriétaire :
 
 **Onglet `Projets`**
 
@@ -175,12 +187,52 @@ même durée de vie ni le même propriétaire :
 | Thème | valeur de premier niveau |
 | Sous-thème | rattaché à un thème parent |
 
-`backlog` et `rag` référenceraient le **code projet** (pas le nom affiché)
-dans leurs lignes, et résoudraient le libellé à l'affichage via ce
-référentiel — un renommage de projet n'impliquerait alors plus de retoucher
-trois Sheets à la main.
+### Implémentation (`Registry.gs`)
 
-Points encore ouverts avant l'implémentation :
+`Registry.gs` existe désormais à l'identique dans `backlog/` et `rag/`
+(dupliqué, pas une Library Apps Script — voir "Socle technique commun"
+ci-dessus pour le compromis). Il expose :
+
+- `createRegistrySpreadsheet(name)` — à exécuter **une seule fois**, depuis
+  l'éditeur Apps Script de n'importe lequel des deux modules : crée une
+  nouvelle Google Sheet avec les onglets `Projets` et `Themes` (en-têtes
+  posés), et la configure comme référentiel actif du module où on l'a
+  lancée.
+- `setRegistrySpreadsheetId('URL_OU_ID')` — à exécuter dans **l'autre**
+  module pour qu'il pointe vers le même référentiel (l'ID n'est jamais codé
+  en dur, même principe que `ProjectConfig.gs`).
+- `resolveProject_(rawNameOrCode)` — résout un texte libre (code, nom
+  affiché, ou alias) vers l'entrée canonique `{code, nom, programme,
+  sheetIdPlanner, alias, actif}`, avec cache (`CacheService`, 5 min).
+  Retourne `null` (jamais une erreur) si le référentiel n'est pas configuré
+  ou si rien ne correspond — la résolution est **souple** partout pour
+  l'instant : une valeur non référencée est conservée telle quelle plutôt
+  que rejetée, la gouvernance stricte reste un point ouvert (voir
+  ci-dessous).
+
+Branché à deux endroits concrets :
+- **`backlog`** : `createAction()`/`updateAction()` résolvent
+  `actionData.projet` vers son nom canonique avant écriture
+  (`resolveProjectDisplayName_`). `extractGoogleMeetingNotesActions()` ne
+  devine plus le projet via des noms codés en dur ('Lean PLM', 'ESI...') :
+  `guessProjectFromTitle_()` compare le titre du compte-rendu au nom/code/
+  alias de chaque projet du référentiel, et retombe sur `'Non classé'`
+  (au lieu de l'ancien défaut fixe `'ESI'`) si rien ne correspond.
+- **`rag`** : `fetchUpcomingEventsForProject()` enrichit les mots-clés de
+  matching Calendar avec les alias du projet résolu (au lieu de découper
+  seulement le nom brut). `generateMarkdownFile()` regroupe désormais les
+  documents/emails par **code projet** (stable) plutôt que par nom brut
+  assaini, et utilise le nom affiché canonique pour le titre du `.md` et
+  l'appel à `fetchUpcomingEventsForProject` — deux variantes d'orthographe
+  du même projet convergent donc vers un seul fichier `Connaissances_*.md`.
+
+Pas encore branché : `planner` (qui n'a pas de champ "Projet" en texte libre
+à résoudre — un projet y est une Sheet entière) et aucune liste déroulante
+Google Sheets pointant vers l'onglet `Themes` (validation de données à poser
+manuellement une fois le référentiel créé, sur le même principe que
+l'onglet `Resources` optionnel de `planner`).
+
+Points encore ouverts :
 - `Thème`/`Sous-thème` mono-valué ou multi-valué par document (un document
   peut couvrir plusieurs thèmes — si oui, valeurs séparées par virgule, même
   convention que les dépendances dans `planner`).
@@ -191,9 +243,10 @@ Points encore ouverts avant l'implémentation :
 - Portée du référentiel : un seul référentiel global (adapté à un usage
   solo), ou un référentiel par portefeuille si ces outils sont partagés à
   plusieurs un jour ?
-- Gouvernance : liste fermée sur `Projet` (rejet d'une valeur non
-  référencée, pour éviter que `rag` mélange des variantes), vs. plus souple
-  sur `Thème`/`Sous-thème` le temps de stabiliser le vocabulaire ?
+- Gouvernance : la résolution est souple partout aujourd'hui ; passer à une
+  liste fermée sur `Projet` (rejet d'une valeur non référencée) reste à
+  décider si les variantes orthographiques deviennent un problème réel en
+  pratique.
 
 ## À faire pour harmoniser la suite
 
@@ -212,13 +265,17 @@ Points encore ouverts avant l'implémentation :
    pour suivre cette limite. `extractGoogleMeetingNotesActions` dans
    `backlog` reste lui un parseur structurel (pas d'appel IA), à améliorer
    éventuellement via le même Gem si besoin d'une extraction plus robuste.
-4. Implémenter le référentiel de projets/thèmes décrit ci-dessus (créer la
-   Sheet, ses deux onglets, et une fonction de résolution partagée entre
-   modules) une fois les points encore ouverts tranchés.
-5. Revoir `getColumnMapping()` dans `backlog` (détection de colonnes par
+4. Créer concrètement la Sheet référentiel (`createRegistrySpreadsheet()`
+   depuis l'un des deux modules, puis `setRegistrySpreadsheetId(...)` dans
+   l'autre) et la peupler ; sans ça, `resolveProject_` retourne toujours
+   `null` et tout retombe sur l'ancien comportement (texte brut).
+5. Poser une validation de données Google Sheets sur les colonnes
+   `Projet`/`Thème`/`Sous-thème` des Sheets `backlog`/`rag`, pointant vers
+   les onglets du référentiel, pour limiter les fautes de frappe à la
+   saisie plutôt que de compter uniquement sur la résolution côté script.
+6. Revoir `getColumnMapping()` dans `backlog` (détection de colonnes par
    sous-chaîne) si des en-têtes réels génèrent des faux positifs (ex: un
    en-tête contenant "id" comme fragment).
-6. Ajouter `backlog/` et `rag/` au dépôt Git (actuellement non suivis).
 
 ## Installation
 
