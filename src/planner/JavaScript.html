@@ -64,6 +64,12 @@ var NOTES_HEADER_SYNONYMS = ['notes', 'note', 'commentaire', 'commentaires', 're
 // chaque changement, qui sans ça réafficherait tout en déplié).
 var collapsedTasks_ = {};
 
+// ID de tâche racine (sans parent) -> true si masquée entièrement (elle et
+// toute sa descendance) via le panneau "Phases" — utile pour préparer des
+// exports "scénario" ne montrant que certaines phases (voir
+// wirePhaseVisibilityEvents_/onBeforeTaskDisplay).
+var hiddenRootIds_ = {};
+
 // Palette catégorielle validée (contraste + distinction daltonisme,
 // ΔE OKLab ≥ 8 sur les paires adjacentes) : utilisée par défaut (déduite
 // de la tâche racine — la "phase" au sommet de la hiérarchie —, en ORDRE
@@ -397,11 +403,15 @@ function setupGanttEvents_() {
   gantt.attachEvent('onTaskOpened', function (id) { rememberTaskCollapse_(id, false); });
 
   gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
+    var t = currentTasksById[id];
+    // Phase masquée via le panneau "Phases" (voir wirePhaseVisibilityEvents_) :
+    // elle et toute sa descendance disparaissent entièrement de l'affichage
+    // (et donc aussi de l'export PNG, qui capture ce qui est affiché).
+    if (t && hiddenRootIds_[rootAncestorId_(t)]) return false;
     // Une tâche sommaire reste toujours visible (pour que ses enfants
     // restent atteignables), même si son propre nom ne correspond pas à
     // la recherche — seules les tâches "feuilles" sont filtrées.
     if (!searchQuery || taskHasChildren_(id)) return true;
-    var t = currentTasksById[id];
     return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
   });
 }
@@ -694,6 +704,7 @@ function onProjectReady_(info) {
   // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
   currentTasksById = {};
   collapsedTasks_ = {};
+  hiddenRootIds_ = {};
   rootColorAssignment_ = {};
   nextPaletteIndex = 0;
   searchQuery = '';
@@ -870,6 +881,13 @@ function renderGanttFromState_() {
     isRebuildingGantt_ = false;
   }
   refreshTodayMarker_();
+  updatePhaseVisibilityButtonState_();
+}
+
+/** N'affiche le bouton "Phases" (masquage de phases entières) que s'il y a au moins 2 tâches de premier niveau à filtrer — avec une seule, la case à cocher ne servirait à rien. */
+function updatePhaseVisibilityButtonState_() {
+  var rootCount = Object.keys(currentTasksById).filter(function (id) { return !currentTasksById[id].parent; }).length;
+  document.getElementById('btnPhaseVisibility').parentElement.style.display = rootCount > 1 ? '' : 'none';
 }
 
 /**
@@ -996,6 +1014,46 @@ function wireSearchInput_() {
   });
 }
 
+/**
+ * Panneau "Phases" : liste à cocher des seules tâches de premier niveau
+ * (sans parent) pour masquer/afficher entièrement une phase et toute sa
+ * descendance — pratique pour préparer un export PNG "scénario" ne
+ * montrant qu'une partie du planning (voir onBeforeTaskDisplay).
+ */
+function wirePhaseVisibilityEvents_() {
+  var btn = document.getElementById('btnPhaseVisibility');
+  var panel = document.getElementById('phaseVisibilityPanel');
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderPhaseVisibilityPanel_();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
+  });
+}
+
+function renderPhaseVisibilityPanel_() {
+  var panel = document.getElementById('phaseVisibilityPanel');
+  var roots = Object.keys(currentTasksById)
+    .map(function (id) { return currentTasksById[id]; })
+    .filter(function (t) { return !t.parent; })
+    .sort(function (a, b) { return (a._order || 0) - (b._order || 0); });
+
+  panel.innerHTML = roots.length ? roots.map(function (t) {
+    var checked = hiddenRootIds_[t.id] ? '' : ' checked';
+    return '<label class="dep-option"><input type="checkbox" class="phase-visibility-checkbox" value="' + attr_(t.id) + '"' + checked + '> ' + escapeHtml_(t.name) + '</label>';
+  }).join('') : '<em>No top-level task yet</em>';
+
+  panel.querySelectorAll('.phase-visibility-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      hiddenRootIds_[cb.value] = !cb.checked;
+      gantt.render();
+    });
+  });
+}
+
 function toggleArrowsVisible_() {
   linksVisible = !linksVisible;
   document.getElementById('btnToggleArrows').classList.toggle('active', linksVisible);
@@ -1114,15 +1172,22 @@ function buildFormFieldsHtml_(schema, t) {
       .map(function (id) { return currentTasksById[id]; })
       .filter(function (o) { return o.id !== t.id; });
 
+    // Une tâche sommaire ne peut pas dépendre directement d'une autre tâche
+    // (voir addDependency/updateTask dans DataService.gs) : ses dates sont
+    // exclusivement dérivées de ses enfants. On désactive les cases plutôt
+    // que de laisser l'utilisateur cocher quelque chose qui échouera au
+    // Save — les cases déjà cochées (données antérieures) restent visibles.
+    var depsDisabledAttr = isSummary ? ' disabled' : '';
     var options = others.map(function (o) {
       var checked = t.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
-      return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + '> ' +
+      return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + depsDisabledAttr + '> ' +
              escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</label>';
     }).join('');
 
     html += field_(
       'Dependencies (predecessor tasks)',
-      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>'
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>' +
+      (isSummary ? '<div class="field-hint">This task has sub-tasks: its schedule is derived from them, so it can\'t depend on another task directly. Link the dependency to the relevant sub-task(s) instead.</div>' : '')
     );
   }
 
@@ -1434,6 +1499,7 @@ function wireToolbarEvents_() {
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
   document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
   wireSearchInput_();
+  wirePhaseVisibilityEvents_();
   wireExportModalEvents_();
 }
 
@@ -1457,11 +1523,12 @@ function wireExportModalEvents_() {
   document.getElementById('btnExportConfirm').addEventListener('click', handleExportConfirm_);
 }
 
-/** Ouvre la modale d'export, pré-remplie avec la plage couvrant toutes les tâches actuelles. */
+/** Ouvre la modale d'export, pré-remplie avec la plage couvrant les tâches actuellement visibles (hors phases masquées, voir hiddenRootIds_). */
 function openExportModal_() {
   var minStart = null, maxEnd = null;
   Object.keys(currentTasksById).forEach(function (id) {
     var task = currentTasksById[id];
+    if (hiddenRootIds_[rootAncestorId_(task)]) return;
     if (!minStart || task.start < minStart) minStart = task.start;
     if (!maxEnd || task.end > maxEnd) maxEnd = task.end;
   });

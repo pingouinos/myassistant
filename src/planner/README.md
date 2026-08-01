@@ -45,6 +45,10 @@ l'application (le "mode admin").
   coller le planning dans une présentation (Google Slides...). Capture 100% côté
   navigateur (`html2canvas`) : aucune donnée n'est envoyée à un service tiers,
   contrairement à l'API d'export cloud native de DHTMLX (`export.dhtmlx.com`).
+- **Masquage de phases** (bouton "Phases" de la barre d'outils, visible dès qu'il y a
+  au moins 2 tâches de premier niveau) : décochez une phase pour la masquer entièrement,
+  elle et toute sa descendance, aussi bien à l'écran qu'à l'export PNG — pratique pour
+  préparer des exports "scénario" ne montrant qu'une partie du planning.
 - Cache serveur (`CacheService`, isolé par feuille) pour limiter les allers-retours
   vers la feuille, et cache client (`sessionStorage`, style *stale-while-revalidate*)
   + mises à jour optimistes pour masquer la latence réseau.
@@ -112,13 +116,15 @@ noms de colonnes ci-dessous (insensible aux accents/majuscules) — voir
 |---|---|---|
 | ID | ✅ | Identifiant unique de la tâche (généré automatiquement à la création). |
 | Tâche | ✅ | Nom de la tâche. |
+| Parent | — | ID d'une autre tâche : fait de la ligne courante une sous-tâche, et **seul mécanisme de hiérarchie** de l'application (il n'y a pas de colonne "Phase/Groupe" séparée — une phase est simplement une tâche sans parent). Voir "Sous-tâches et rollup" ci-dessous. |
 | Date Début | ✅ | Date de début (format date Sheets). |
 | Date Fin | ✅ | Date de fin. |
 | Avancement | — | Pourcentage d'avancement (0-100). |
 | Dépendances | — | Liste d'IDs séparés par des virgules (ex: `T1,T2`). |
 | Ressource | — | Personne(s) assignée(s), séparées par des virgules (ex: `Alice, Bob`). |
 | Couleur | — | Couleur hexadécimale de la barre (ex: `#4f8cff`), sinon une couleur est déduite de la tâche racine. |
-| Parent | — | ID d'une autre tâche : fait de la ligne courante une sous-tâche, et **seul mécanisme de hiérarchie** de l'application (il n'y a pas de colonne "Phase/Groupe" séparée — une phase est simplement une tâche sans parent). Voir "Sous-tâches et rollup" ci-dessous. |
+
+*(Ordre indicatif : celui généré par **Créer un exemple ici**. L'application ne se base que sur les noms d'en-têtes, jamais sur leur position — vous pouvez réordonner/renommer légèrement vos colonnes librement.)*
 
 **Toute autre colonne** (ex: "Notes", "Budget", "Client"...) est automatiquement
 traitée comme un champ personnalisé : elle s'affiche dans le formulaire d'édition
@@ -180,7 +186,10 @@ au moins une sous-tâche, elle devient elle-même une tâche **sommaire**
   recalcul) — le formulaire les affiche en lecture seule avec une note
   explicative plutôt que de les cacher.
 - Elle ne peut pas être déplacée/redimensionnée directement sur le
-  diagramme (ses dates suivent ses enfants, pas l'inverse).
+  diagramme (ses dates suivent ses enfants, pas l'inverse), et ne peut pas
+  non plus **dépendre** directement d'une autre tâche (la case correspondante
+  est désactivée dans le formulaire) : liez plutôt la dépendance à la ou aux
+  sous-tâches concernées.
 - **Supprimer une tâche supprime toute sa descendance** (sous-tâches,
   sous-sous-tâches...), comportement volontaire aligné sur celui de DHTMLX
   Gantt — la boîte de confirmation indique le nombre de sous-tâches

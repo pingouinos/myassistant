@@ -171,6 +171,17 @@ function updateTask(taskFormData) {
       throw new Error('This parent assignment would create a circular hierarchy.');
     }
 
+    // Une tâche sommaire ne peut pas dépendre directement d'une autre tâche
+    // (voir addDependency) : on ne bloque que l'AJOUT d'une nouvelle
+    // dépendance, pas la resauvegarde d'une tâche qui en avait déjà une
+    // avant de devenir sommaire (autrement, tout autre champ deviendrait
+    // impossible à modifier sans avoir d'abord nettoyé ses dépendances).
+    var previousDeps = existing ? existing.dependencies : [];
+    var newlyAddedDeps = task.dependencies.filter(function (d) { return previousDeps.indexOf(d) === -1; });
+    if (newlyAddedDeps.length && tasks.some(function (t) { return t.parent === task.id; })) {
+      throw new Error('Cannot add a dependency on "' + task.name + '": it has sub-tasks, so its schedule is derived from them. Link the dependency to the relevant sub-task(s) instead.');
+    }
+
     var row = resolveRow_(task.id, schema);
     var rowArray = taskToRowArray_(task, schema);
     sheet.getRange(row, 1, 1, schema.columnCount).setValues([rowArray]);
@@ -327,6 +338,15 @@ function addDependency(fromId, toId) {
     var target = tasks.filter(function (t) { return t.id === toId; })[0];
     var source = tasks.filter(function (t) { return t.id === fromId; })[0];
     if (!target || !source) throw new Error('Source or target task not found.');
+
+    // Une tâche sommaire (qui a des sous-tâches) ne peut pas dépendre
+    // directement d'une autre tâche : ses dates sont exclusivement dérivées
+    // de ses enfants (voir cascadeSchedule_), donc un tel lien n'aurait
+    // silencieusement aucun effet. On préfère refuser explicitement plutôt
+    // que de laisser l'utilisateur croire que la contrainte est respectée.
+    if (tasks.some(function (t) { return t.parent === toId; })) {
+      throw new Error('Cannot add a dependency on "' + target.name + '": it has sub-tasks, so its schedule is derived from them. Link the dependency to the relevant sub-task(s) instead.');
+    }
 
     if (taskDependsOn_(tasks, fromId, toId)) {
       throw new Error('This dependency would create a circular loop between tasks.');
