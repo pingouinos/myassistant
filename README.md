@@ -16,8 +16,8 @@ README détaillé dans son dossier.
 | Module | Rôle | État |
 |---|---|---|
 | [`planner/`](src/planner/) | Diagramme de Gantt interactif (DHTMLX Gantt) : phases, dépendances, ressources, glisser-déposer. | ✅ Fonctionnel et documenté — voir [`src/planner/README.md`](src/planner/README.md). |
-| [`backlog/`](src/backlog/) | Backlog d'actions PMO en vue Kanban ou tableau (statut, priorité, porteur, échéance), avec import automatique des actions depuis un compte-rendu de réunion (Google Doc). | 🟢 Front-end + backend implémentés — voir détail ci-dessous. Pas encore de manifeste `appsscript.json`. |
-| [`rag/`](src/rag/) | Base de connaissance : indexation de documents référencés par URL dans une Google Sheet, classés par projet/thème/sous-thème via des métadonnées saisies manuellement ; ingestion de l'agenda (Calendar) et des mails (Gmail) comme sources complémentaires. | 🟢 `Code.gs` implémenté (script lié à une Google Sheet) — voir détail ci-dessous. Pas encore de manifeste `appsscript.json`. |
+| [`backlog/`](src/backlog/) | Backlog d'actions PMO en vue Kanban ou tableau (statut, priorité, porteur, échéance), avec import automatique des actions depuis un compte-rendu de réunion (Google Doc). | 🟢 Front-end + backend + `appsscript.json` — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
+| [`rag/`](src/rag/) | Base de connaissance : indexation de documents référencés par URL dans une Google Sheet, classés par projet/thème/sous-thème via des métadonnées saisies manuellement ; ingestion de l'agenda (Calendar) et des mails (Gmail) comme sources complémentaires. | 🟢 `Code.gs` + `appsscript.json` (script lié à une Google Sheet) — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
 
 ## Où en est chaque module
 
@@ -141,10 +141,11 @@ attaché. Pas de bascule multi-projets ici : une feuille = un espace de
 classement.
 
 Chaque module reste un **projet Apps Script séparé** avec son propre
-déploiement — `backlog` et `rag` n'ont pas encore de manifeste
-`appsscript.json`. Pour `rag`, il devra déclarer le service Drive avancé
-(`enabledAdvancedServices`) utilisé pour la conversion PDF → texte
-(`Drive.Files.create` dans `parseFileContent`).
+déploiement. `backlog` a désormais un `appsscript.json` identique à celui de
+`planner` (web app, `access: MYSELF`) ; `rag`, en script lié (pas de bloc
+`webapp`), déclare le service Drive avancé (`enabledAdvancedServices`)
+nécessaire à la conversion PDF → texte (`Drive.Files.create` dans
+`parseFileContent`).
 
 `backlog` et `rag` partagent aussi désormais `Registry.gs` (voir section
 suivante), dupliqué à l'identique dans les deux modules plutôt que factorisé
@@ -265,12 +266,13 @@ Points encore ouverts :
 
 ## À faire pour harmoniser la suite
 
-1. Ajouter les manifestes `appsscript.json` manquants pour `backlog` (web
-   app) et `rag` (script lié, avec le service Drive avancé activé pour la
-   conversion PDF), et créer les onglets `Documents`/`Emails`/`Agenda`
-   attendus par `rag` dans une Google Sheet dédiée (`Emails` : Thread ID,
-   Projet, Dernier message, Expéditeur, Objet, Contenu, Lien, Statut — plus
-   de colonne de requête, elle vient désormais du référentiel).
+1. ~~Ajouter les manifestes `appsscript.json` manquants pour `backlog`
+   (web app) et `rag` (script lié, avec le service Drive avancé activé pour
+   la conversion PDF)~~ — fait. Reste à créer les onglets
+   `Documents`/`Emails`/`Agenda` attendus par `rag` dans une Google Sheet
+   dédiée (`Emails` : Thread ID, Projet, Dernier message, Expéditeur,
+   Objet, Contenu, Lien, Statut — plus de colonne de requête, elle vient
+   désormais du référentiel).
 2. Éventuellement ajouter à `backlog` un écran de configuration comme celui
    de `planner` (actuellement, connecter une Google Sheet ne se fait qu'en
    exécutant `setSpreadsheetId(...)` depuis l'éditeur Apps Script).
