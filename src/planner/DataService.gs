@@ -190,6 +190,7 @@ function updateTask(taskFormData) {
     // formulaire, on ne veut jamais laisser une valeur saisie à la main
     // "coller" sur une tâche sommaire (voir applyCascadeAndRollup_).
     var extraParentSeeds = [];
+    if (task.parent) extraParentSeeds.push(task.parent);
     if (oldParent && oldParent !== task.parent) extraParentSeeds.push(oldParent);
     if (tasks.some(function (x) { return x.parent === task.id; })) extraParentSeeds.push(task.id);
 
@@ -231,8 +232,9 @@ function updateTaskSchedule(id, startISO, endISO) {
     if (t) { t.start = startISO; t.end = endISO; }
 
     // Auto-scheduling : répercute le déplacement sur les tâches en aval,
-    // et le rollup sur la/les tâche(s) parente(s) concernée(s).
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, id, false);
+    // et le rollup sur sa tâche parente (voir applyCascadeAndRollup_).
+    var extraParentSeeds = t && t.parent ? [t.parent] : [];
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, id, false, extraParentSeeds);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
     return { id: id, start: startISO, end: endISO, cascaded: updates };
@@ -468,6 +470,14 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
   var byId = {};
   tasks.forEach(function (t) { byId[t.id] = t; });
 
+  // Tâches "sommaires" (qui ont au moins un enfant, voir colonne "Parent") :
+  // leurs dates ne sont jamais déplacées par la cascade, exactement comme le
+  // formulaire les refuse en édition manuelle — elles restent à 100% dérivées
+  // de leurs enfants (recomputeParentRollups_), sinon une dépendance ciblant
+  // une tâche sommaire écrirait une date incohérente avec ses propres enfants.
+  var hasChildrenIds = {};
+  tasks.forEach(function (t) { if (t.parent) hasChildrenIds[t.parent] = true; });
+
   // Index inverse : pour chaque tâche, qui en dépend (ses successeurs directs).
   var dependents = {};
   tasks.forEach(function (t) {
@@ -522,6 +532,7 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
   order.forEach(function (id) {
     var t = byId[id];
     if (!t) return;
+    if (hasChildrenIds[t.id]) return; // tâche sommaire : dates dérivées de ses enfants, jamais de la cascade
     var deps = (t.dependencies || []).map(function (d) { return byId[d]; }).filter(Boolean);
     if (!deps.length) return; // pas de dépendance connue : reste une ancre manuelle
 
