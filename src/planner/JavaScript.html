@@ -245,8 +245,9 @@ function refreshTodayMarker_() {
 
 /**
  * Navigation façon "carte" sur le planning, comme l'ancienne vis-timeline
- * (molette = zoom, cliquer-glisser = déplacement) : DHTMLX Gantt ne fournit
- * nativement que des boutons de zoom et des barres de défilement.
+ * (Ctrl/Cmd + molette = zoom, molette seule = défilement natif,
+ * cliquer-glisser = déplacement) : DHTMLX Gantt ne fournit nativement que
+ * des boutons de zoom et des barres de défilement.
  */
 function wireGanttNavigation_() {
   var chartEl = document.querySelector('#timeline .gantt_task');
@@ -255,6 +256,10 @@ function wireGanttNavigation_() {
   var lastWheelZoom = 0;
   chartEl.addEventListener('wheel', function (e) {
     if (e.target.closest('.gantt_hor_scroll, .gantt_ver_scroll')) return;
+    // Molette seule : défilement natif (géré par le navigateur/DHTMLX).
+    // Ctrl/Cmd + molette (aussi ce que le navigateur signale pour un
+    // pincement sur trackpad) : zoom, comme les cartes ou éditeurs de code.
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     var now = Date.now();
     if (now - lastWheelZoom < 220) return; // un "cran" de molette = un niveau de zoom
