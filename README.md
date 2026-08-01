@@ -134,6 +134,67 @@ déploiement — `backlog` et `rag` n'ont pas encore de manifeste
 (`enabledAdvancedServices`) utilisé pour la conversion PDF → texte
 (`Drive.Files.create` dans `parseFileContent`).
 
+## Référentiel de projets (conçu, pas encore implémenté)
+
+Aujourd'hui, "Projet" est un champ texte libre à trois endroits différents et
+sans vocabulaire partagé : le nom de la Sheet dans `planner`, une colonne
+`projet` dans `backlog` (onglet `ACTIONS`), une colonne `projet` (+ `thème`/
+`sous-thème`) dans `rag` (onglets `Documents`/`Emails`/`Agenda`) — et des noms
+de projets carrément codés en dur dans `extractGoogleMeetingNotesActions`
+(`backlog/Code.gs`) et dans le matching par mots-clés de `rag`
+(`fetchUpcomingEventsForProject`). Deux variantes d'orthographe suffisent à
+fragmenter les données et à casser tout enrichissement croisé.
+
+**Décision de granularité retenue** : on part sur **1 projet = 1 code stable
+= 1 Google Sheet `planner`** (le mapping le plus simple, qui correspond à
+l'usage actuel). Ce n'est pas un plafond : une colonne `Programme` laissée
+vide pour l'instant permettra plus tard de regrouper plusieurs codes projet
+sous un même chapeau — façon "master project" dans MS Project — sans revoir
+le schéma.
+
+Le référentiel vivrait dans une Google Sheet dédiée (son propre ID, résolu
+via un `ProjectConfig.gs` comme dans les autres modules), avec deux onglets
+séparés — l'identité d'un projet et la taxonomie de contenu n'ont pas la
+même durée de vie ni le même propriétaire :
+
+**Onglet `Projets`**
+
+| Colonne | Rôle |
+|---|---|
+| Code projet | clé stable, ex: `ESI-T2` — jamais affichée, jamais renommée |
+| Nom affiché | libellé courant, modifiable sans casser les jointures |
+| Programme | optionnel, vide aujourd'hui — point d'ancrage pour l'agrégation multi-projets future |
+| Sheet ID planner | ID de la Google Sheet Gantt associée (relation 1:1) |
+| Alias / mots-clés | remplace le matching approximatif codé en dur dans `rag` (Calendar, Gmail) |
+| Actif | remplace la colonne "Active" de l'onglet `Agenda` de `rag` |
+
+**Onglet `Themes`**
+
+| Colonne | Rôle |
+|---|---|
+| Thème | valeur de premier niveau |
+| Sous-thème | rattaché à un thème parent |
+
+`backlog` et `rag` référenceraient le **code projet** (pas le nom affiché)
+dans leurs lignes, et résoudraient le libellé à l'affichage via ce
+référentiel — un renommage de projet n'impliquerait alors plus de retoucher
+trois Sheets à la main.
+
+Points encore ouverts avant l'implémentation :
+- `Thème`/`Sous-thème` mono-valué ou multi-valué par document (un document
+  peut couvrir plusieurs thèmes — si oui, valeurs séparées par virgule, même
+  convention que les dépendances dans `planner`).
+- `Nature` (`backlog`, ex: Technique/Risque/Gouvernance) reste-t-elle une
+  taxonomie séparée de `Thème`/`Sous-thème` (probable, ce sont deux
+  dimensions différentes : type d'action PMO vs domaine documentaire), ou
+  faut-il les aligner dans un même vocabulaire ?
+- Portée du référentiel : un seul référentiel global (adapté à un usage
+  solo), ou un référentiel par portefeuille si ces outils sont partagés à
+  plusieurs un jour ?
+- Gouvernance : liste fermée sur `Projet` (rejet d'une valeur non
+  référencée, pour éviter que `rag` mélange des variantes), vs. plus souple
+  sur `Thème`/`Sous-thème` le temps de stabiliser le vocabulaire ?
+
 ## À faire pour harmoniser la suite
 
 1. Ajouter les manifestes `appsscript.json` manquants pour `backlog` (web
@@ -151,11 +212,9 @@ déploiement — `backlog` et `rag` n'ont pas encore de manifeste
    pour suivre cette limite. `extractGoogleMeetingNotesActions` dans
    `backlog` reste lui un parseur structurel (pas d'appel IA), à améliorer
    éventuellement via le même Gem si besoin d'une extraction plus robuste.
-4. Définir comment les modules se relient entre eux (ex: le champ "Projet"
-   du backlog, le "Groupe/Phase" du planner et le nom de projet des onglets
-   `rag` désignent-ils la même chose ? `rag` doit-il connaître les
-   identifiants de tâches/actions des deux autres modules pour donner du
-   contexte ciblé ?).
+4. Implémenter le référentiel de projets/thèmes décrit ci-dessus (créer la
+   Sheet, ses deux onglets, et une fonction de résolution partagée entre
+   modules) une fois les points encore ouverts tranchés.
 5. Revoir `getColumnMapping()` dans `backlog` (détection de colonnes par
    sous-chaîne) si des en-têtes réels génèrent des faux positifs (ex: un
    en-tête contenant "id" comme fragment).
