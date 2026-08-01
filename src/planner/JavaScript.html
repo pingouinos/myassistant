@@ -100,7 +100,8 @@ var ICON_PATHS = {
   clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
   fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
   search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
-  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>'
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
 };
 
 /** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
@@ -1431,7 +1432,123 @@ function wireToolbarEvents_() {
     gantt.showDate(new Date());
   });
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
+  document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
   wireSearchInput_();
+  wireExportModalEvents_();
+}
+
+// ----------------------------------------------------------------------
+// Export du planning en image PNG (voir btnExportPng) : capture 100% côté
+// navigateur (html2canvas), rien n'est envoyé à un service tiers — à la
+// différence de l'API d'export cloud native de DHTMLX. L'utilisateur choisit
+// une plage de dates indépendante du zoom/défilement courant à l'écran (le
+// niveau de zoom affiché n'est pas forcément celui qu'on veut pour l'export) :
+// on bascule temporairement gantt.config.start_date/end_date sur cette plage,
+// on agrandit #timeline pour qu'elle tienne entière sans aucun défilement
+// (DHTMLX redimensionne alors tout seul son rendu interne pour remplir ce nouvel
+// espace, via son propre ResizeObserver), on capture, puis on restaure tout.
+// ----------------------------------------------------------------------
+function wireExportModalEvents_() {
+  document.getElementById('exportModalClose').addEventListener('click', closeExportModal_);
+  document.getElementById('exportModalCancel').addEventListener('click', closeExportModal_);
+  document.getElementById('exportOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeExportModal_();
+  });
+  document.getElementById('btnExportConfirm').addEventListener('click', handleExportConfirm_);
+}
+
+/** Ouvre la modale d'export, pré-remplie avec la plage couvrant toutes les tâches actuelles. */
+function openExportModal_() {
+  var minStart = null, maxEnd = null;
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    if (!minStart || task.start < minStart) minStart = task.start;
+    if (!maxEnd || task.end > maxEnd) maxEnd = task.end;
+  });
+  document.getElementById('exportFrom').value = minStart || toIsoDate_(new Date());
+  document.getElementById('exportTo').value = maxEnd || toIsoDate_(addDays_(new Date(), 30));
+  document.getElementById('exportOverlay').classList.add('open');
+}
+
+function closeExportModal_() {
+  document.getElementById('exportOverlay').classList.remove('open');
+}
+
+function handleExportConfirm_() {
+  var from = document.getElementById('exportFrom').value;
+  var to = document.getElementById('exportTo').value;
+  if (!from || !to || to < from) {
+    showToast_('Please choose a valid date range (To must be on or after From).', 'error');
+    return;
+  }
+  closeExportModal_();
+  exportChartAsPng_(from, to);
+}
+
+/** Génère et télécharge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/défilement affiché à l'écran. */
+function exportChartAsPng_(fromIso, toIso) {
+  if (typeof html2canvas === 'undefined') {
+    showToast_('Could not export: the html2canvas library failed to load.', 'error');
+    return;
+  }
+
+  var timeline = document.getElementById('timeline');
+  var prevStart = gantt.config.start_date;
+  var prevEnd = gantt.config.end_date;
+  var prevBodyOverflow = document.body.style.overflow;
+  var prevWidth = timeline.style.width;
+  var prevHeight = timeline.style.height;
+
+  showToast_('Generating image…', 'info');
+
+  gantt.config.start_date = isoToDateObj_(fromIso);
+  gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive côté DHTMLX
+  gantt.render();
+
+  var chartWidth = gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date);
+  var totalWidth = (gantt.config.grid_width || 0) + chartWidth + 20;
+  var totalHeight = gantt.config.scale_height + gantt.getRowTop(gantt.getVisibleTaskCount()) + gantt.config.row_height;
+
+  document.body.style.overflow = 'visible'; // évite que le body (overflow:hidden) ne rogne #timeline agrandi
+  timeline.style.width = totalWidth + 'px';
+  timeline.style.height = totalHeight + 'px';
+  gantt.render();
+
+  // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
+  // asynchrone) avant de capturer, sinon la capture peut arriver trop tôt.
+  setTimeout(function () {
+    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
+      .then(function (canvas) {
+        downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
+      })
+      .catch(function (err) {
+        showToast_('Export failed: ' + errorMessage_(err), 'error');
+      })
+      .finally(function () {
+        document.body.style.overflow = prevBodyOverflow;
+        timeline.style.width = prevWidth;
+        timeline.style.height = prevHeight;
+        gantt.config.start_date = prevStart;
+        gantt.config.end_date = prevEnd;
+        gantt.render();
+        refreshTodayMarker_();
+      });
+  }, 80);
+}
+
+/** Déclenche le téléchargement d'un <canvas> en PNG. */
+function downloadCanvasAsPng_(canvas, filename) {
+  canvas.toBlob(function (blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast_('Image exported.', 'info');
+  }, 'image/png');
 }
 
 // ----------------------------------------------------------------------

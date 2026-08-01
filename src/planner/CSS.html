@@ -328,13 +328,15 @@
   .field-hint { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
   .form-field input[type="text"],
   .form-field input[type="date"],
-  .form-field input[type="number"] {
+  .form-field input[type="number"],
+  .form-field select {
     border: 1px solid var(--color-border);
     border-radius: 6px;
     padding: 8px 10px;
     font-size: 13px;
     color: var(--color-text);
     width: 100%;
+    background: #fff;
   }
   .form-field input[type="color"] {
     width: 56px;
@@ -343,7 +345,7 @@
     border-radius: 6px;
     padding: 2px;
   }
-  .form-field input:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+  .form-field input:focus, .form-field select:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
 
   .dep-box {
     max-height: 140px;

@@ -42,6 +42,7 @@
     <div class="toolbar-spacer"></div>
 
     <span id="statusPill" class="status-pill">Ready</span>
+    <button id="btnExportPng" class="btn btn-icon" title="Export a date range of the chart as a PNG image (e.g. to paste into Slides)"><span data-icon="download"></span></button>
     <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
     <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
   </header>
@@ -87,6 +88,37 @@
     </div>
   </div>
 
+  <!-- Export as PNG: pick a date range independent from the current zoom/scroll
+       (see openExportModal_ / exportChartAsPng_ in JavaScript.html). -->
+  <div id="exportOverlay" class="modal-overlay">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2><span data-icon="download"></span> Export as PNG</h2>
+        <button id="exportModalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <div class="form-field half">
+            <label>From</label>
+            <input type="date" id="exportFrom">
+          </div>
+          <div class="form-field half">
+            <label>To</label>
+            <input type="date" id="exportTo">
+          </div>
+        </div>
+        <div class="field-hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
+      </div>
+      <div class="modal-footer">
+        <div></div>
+        <div class="modal-footer-right">
+          <button id="exportModalCancel" type="button" class="btn btn-ghost">Cancel</button>
+          <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> Export</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- DHTMLX Gantt: purpose-built Gantt engine (replaces vis-timeline + our
@@ -99,6 +131,17 @@
     // JavaScript.html pour le message d'erreur final si les deux échouent).
     if (typeof gantt === 'undefined') {
       document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
+    }
+  </script>
+
+  <!-- html2canvas : capture 100% côté navigateur (voir btnExportPng /
+       exportChartAsPng_ dans JavaScript.html) — aucune donnée du planning
+       n'est envoyée à un service tiers, contrairement à l'API d'export
+       cloud native de DHTMLX (export.dhtmlx.com). -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"></script>
+  <script>
+    if (typeof html2canvas === 'undefined') {
+      document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\/script>');
     }
   </script>
 

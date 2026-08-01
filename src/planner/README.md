@@ -40,6 +40,11 @@ l'application (le "mode admin").
   comme champ dans le formulaire — sans toucher au code.
 - **Multi-projets** : un seul déploiement peut servir plusieurs de vos Google Sheets ;
   changez de feuille source à tout moment via le bouton des paramètres de la barre d'outils.
+- **Export en PNG** (bouton téléchargement de la barre d'outils) : choisissez une plage de
+  dates à exporter, indépendante du zoom/défilement affiché à l'écran — pratique pour
+  coller le planning dans une présentation (Google Slides...). Capture 100% côté
+  navigateur (`html2canvas`) : aucune donnée n'est envoyée à un service tiers,
+  contrairement à l'API d'export cloud native de DHTMLX (`export.dhtmlx.com`).
 - Cache serveur (`CacheService`, isolé par feuille) pour limiter les allers-retours
   vers la feuille, et cache client (`sessionStorage`, style *stale-while-revalidate*)
   + mises à jour optimistes pour masquer la latence réseau.
