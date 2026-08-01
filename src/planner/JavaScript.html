@@ -987,6 +987,7 @@ function openTaskModal_(task) {
   document.getElementById('btnDeleteTask').style.display = isNew ? 'none' : 'inline-flex';
   wireColorPicker_(form);
   wireResourcePicker_(form);
+  wireDurationSync_(form);
 
   document.getElementById('modalOverlay').classList.add('open');
   document.getElementById('inputName').focus();
@@ -1017,6 +1018,7 @@ function buildFormFieldsHtml_(schema, t) {
   html += '<div class="form-row">' +
             field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required>', true) +
             field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required>', true) +
+            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '">', true) +
           '</div>';
 
   if (schema.map.progress) {
@@ -1088,6 +1090,42 @@ function buildResourcePickerHtml_(currentValue) {
 
   return '<div class="dep-box">' + options + '</div>' +
          '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/**
+ * Synchronise Start/End/Duration dans le formulaire : modifier l'un des
+ * trois recalcule automatiquement un des deux autres. La durée n'est
+ * qu'un champ de confort côté client — elle n'est jamais envoyée au
+ * serveur (voir handleFormSubmit_) ; "end - start" reste la seule source
+ * de vérité, comme partout ailleurs dans l'app (cascadeSchedule_ côté
+ * serveur calcule et préserve la durée de la même façon).
+ */
+function wireDurationSync_(form) {
+  var start = form.querySelector('#inputStart');
+  var end = form.querySelector('#inputEnd');
+  var duration = form.querySelector('#inputDuration');
+  if (!start || !end || !duration) return;
+
+  start.addEventListener('change', function () {
+    if (!start.value) return;
+    if (duration.value !== '') {
+      end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), Number(duration.value) || 0));
+    } else if (end.value) {
+      duration.value = Math.max(0, daysBetween_(start.value, end.value));
+    }
+  });
+
+  end.addEventListener('change', function () {
+    if (!start.value || !end.value) return;
+    duration.value = Math.max(0, daysBetween_(start.value, end.value));
+  });
+
+  duration.addEventListener('change', function () {
+    if (!start.value || duration.value === '') return;
+    var days = Math.max(0, Number(duration.value) || 0);
+    duration.value = days;
+    end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), days));
+  });
 }
 
 /** Câble les cases à cocher du sélecteur de ressources pour synchroniser le champ caché #inputResource. */
@@ -1397,6 +1435,12 @@ function addDays_(date, n) {
   var d = new Date(date);
   d.setDate(d.getDate() + n);
   return d;
+}
+
+/** Nombre de jours entre deux dates 'YYYY-MM-DD' (équivalent client de daysBetweenIso_ dans Utils.gs). */
+function daysBetween_(startIso, endIso) {
+  var ms = isoToDateObj_(endIso).getTime() - isoToDateObj_(startIso).getTime();
+  return Math.round(ms / (24 * 60 * 60 * 1000));
 }
 
 function clampNumber_(num, min, max) {
