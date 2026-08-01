@@ -48,6 +48,13 @@ var currentProjectInfo = null; // projet actif (= la Google Sheet source courant
 
 var searchQuery = ''; // recherche par nom de tâche (minuscules)
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
+var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
+var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+
+// En-têtes reconnus comme "la colonne Notes" parmi les champs personnalisés
+// (schema.extra) : comme pour FIELD_SYNONYMS côté serveur (Config.gs), la
+// colonne n'a pas besoin de s'appeler exactement "Notes".
+var NOTES_HEADER_SYNONYMS = ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques'];
 
 // phaseName -> true si la phase est repliée (piloté par le clic natif sur
 // le triangle OU par la case à cocher du filtre "Phases", même état).
@@ -91,7 +98,8 @@ var ICON_PATHS = {
   check: '<polyline points="20 6 9 17 4 12"></polyline>',
   clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
   fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
-  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>'
+  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>'
 };
 
 /** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
@@ -160,6 +168,7 @@ function initGantt_() {
   gantt.config.order_branch_free = false; // ...mais seulement au sein de la même phase (étape 1)
   gantt.config.details_on_dblclick = false; // on utilise notre propre modale, pas la lightbox native
   gantt.config.show_progress = true;
+  gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
 
   gantt.config.columns = [
     { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
@@ -169,15 +178,18 @@ function initGantt_() {
     { name: 'duration', label: 'Days', align: 'center', width: 55 }
   ];
 
-  // Comme MS Project : le nom de la tâche reste centré dans la barre s'il y
-  // tient, sinon il est basculé à droite de la barre plutôt que d'être
-  // coupé/débordant en silence (utile pour les tâches courtes/jalons à fort
-  // zoom). Un seul des deux templates doit rendre le texte à la fois.
+  // Comme MS Project : le libellé (nom, + note si affichée — voir bouton
+  // "Notes") reste centré dans la barre s'il y tient, sinon il est basculé
+  // à droite de la barre plutôt que d'être coupé/débordant en silence
+  // (utile pour les tâches courtes/jalons à fort zoom). Un seul des deux
+  // templates doit rendre le texte à la fois.
   gantt.templates.task_text = function (start, end, task) {
-    return taskLabelFitsInsideBar_(start, end, task) ? task.text : '';
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? label : '';
   };
   gantt.templates.rightside_text = function (start, end, task) {
-    return taskLabelFitsInsideBar_(start, end, task) ? '' : task.text;
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? '' : label;
   };
 
   applyZoom_();
@@ -189,20 +201,25 @@ function initGantt_() {
   refreshTodayMarker_();
 }
 
+/** Nom de la tâche, éventuellement suivi de sa note si le bouton "Notes" est actif (voir buildGanttPayload_ pour task.note). */
+function buildTaskLabel_(task) {
+  return (notesVisible && task.note) ? (task.text + ' — ' + task.note) : task.text;
+}
+
 /**
- * Mesure (via un canvas hors-écran, mis en cache) si le nom de la tâche
- * tient dans la largeur affichée de sa barre, pour décider si task_text
+ * Mesure (via un canvas hors-écran, mis en cache) si un libellé donné
+ * tient dans la largeur affichée de la barre, pour décider si task_text
  * (dans la barre) ou rightside_text (à droite) doit l'afficher.
  */
 var _taskTextMeasureCtx_ = null;
-function taskLabelFitsInsideBar_(start, end, task) {
-  if (!task.text) return true;
+function taskLabelFitsInsideBar_(start, end, label) {
+  if (!label) return true;
   if (!_taskTextMeasureCtx_) {
     _taskTextMeasureCtx_ = document.createElement('canvas').getContext('2d');
     _taskTextMeasureCtx_.font = '13px Arial, sans-serif'; // approx. de --dhx-gantt-task-font-size
   }
   var barWidth = gantt.posFromDate(end) - gantt.posFromDate(start);
-  var textWidth = _taskTextMeasureCtx_.measureText(task.text).width;
+  var textWidth = _taskTextMeasureCtx_.measureText(label).width;
   return textWidth + 12 <= barWidth; // marge intérieure de la barre
 }
 
@@ -829,7 +846,8 @@ function buildGanttPayload_() {
       progress: clampNumber_(task.progress, 0, 100) / 100,
       parent: phase.id,
       color: color,
-      resource: task.resource || ''
+      resource: task.resource || '',
+      note: getTaskNoteValue_(task)
     };
     if (!isMilestone) ganttTask.end_date = isoToDateObj_(task.end);
     data.push(ganttTask);
@@ -847,6 +865,29 @@ function buildGanttPayload_() {
 
   phaseTreeNodes = nodes;
   return { data: data, links: links };
+}
+
+/**
+ * Retrouve, parmi les champs personnalisés du schéma (schema.extra), celui
+ * qui correspond à "Notes" (voir NOTES_HEADER_SYNONYMS) — l'en-tête exact
+ * de la colonne dans la feuille, insensible aux accents/majuscules/espaces.
+ * Retourne null si la feuille n'a pas de colonne de ce type.
+ */
+function findNotesHeader_(schema) {
+  if (!schema || !schema.extra) return null;
+  for (var i = 0; i < schema.extra.length; i++) {
+    var header = schema.extra[i].header;
+    var norm = String(header || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+    if (NOTES_HEADER_SYNONYMS.indexOf(norm) !== -1) return header;
+  }
+  return null;
+}
+
+/** Valeur de la colonne "Notes" pour une tâche (via task.extra), ou '' si absente/non configurée. */
+function getTaskNoteValue_(task) {
+  var header = findNotesHeader_(currentSchema);
+  if (!header || !task.extra) return '';
+  return task.extra[header] || '';
 }
 
 /** Découpe la valeur de la colonne Phase/Groupe en segments hiérarchiques ("A > B" -> ["A","B"]). */
@@ -938,6 +979,31 @@ function toggleArrowsVisible_() {
   linksVisible = !linksVisible;
   document.getElementById('btnToggleArrows').classList.toggle('active', linksVisible);
   document.getElementById('timeline').classList.toggle('gantt-links-hidden', !linksVisible);
+}
+
+/**
+ * Affiche/masque le contenu de la colonne "Notes" à côté du nom de chaque
+ * tâche sur le planning (voir buildTaskLabel_ / getTaskNoteValue_). Contrai-
+ * rement aux liens (masqués en CSS), le texte des barres est régénéré par
+ * les templates DHTMLX : un gantt.render() est nécessaire pour les rappeler.
+ */
+function toggleNotesVisible_() {
+  notesVisible = !notesVisible;
+  document.getElementById('btnToggleNotes').classList.toggle('active', notesVisible);
+  gantt.render();
+}
+
+/**
+ * Affiche/masque tout le panneau de gauche (colonnes Task/Resource/Start/
+ * Days définies dans gantt.config.columns) pour libérer toute la largeur
+ * au profit du planning — option native DHTMLX (config.show_grid), pas
+ * besoin de reconstruire un panneau maison.
+ */
+function toggleGridVisible_() {
+  gridVisible = !gridVisible;
+  document.getElementById('btnToggleGrid').classList.toggle('active', gridVisible);
+  gantt.config.show_grid = gridVisible;
+  gantt.render();
 }
 
 /**
@@ -1328,6 +1394,8 @@ function handleDeleteClick_() {
 function wireToolbarEvents_() {
   document.getElementById('btnNewTask').addEventListener('click', function () { openTaskModal_(null); });
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
+  document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
+  document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
   document.getElementById('btnToday').addEventListener('click', function () {
