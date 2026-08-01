@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>PMO Backlog Actions</title>
+  <style>
+    /* RESET & VARS */
+    :root {
+      --bg-primary: #f4f6f9;
+      --panel-bg: #ffffff;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+      --border-color: #d1d5db;
+      --primary-color: #2563eb;
+      --primary-hover: #1d4ed8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* HEADER FIXE */
+    header {
+      background: var(--panel-bg);
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .logo-area h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .filters-area {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      flex-grow: 1;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      position: relative;
+    }
+
+    .filter-group label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    input,
+    button {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      font-size: 0.825rem;
+      outline: none;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--primary-color);
+    }
+
+    /* DROPDOWN CUSTOM À CHECKBOXES */
+    .custom-dropdown-btn {
+      background: white;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.825rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 130px;
+      height: 34px;
+      user-select: none;
+    }
+
+    .custom-dropdown-btn:hover {
+      border-color: #9ca3af;
+    }
+
+    .custom-dropdown-btn::after {
+      content: "▼";
+      font-size: 0.6rem;
+      color: var(--text-muted);
+    }
+
+    .custom-dropdown-menu {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      margin-top: 4px;
+      background: white;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+      z-index: 999;
+      min-width: 180px;
+      max-height: 250px;
+      overflow-y: auto;
+      padding: 6px;
+    }
+
+    .custom-dropdown-menu.show {
+      display: block !important;
+    }
+
+    .dropdown-item {
+      display: flex !important;
+      align-items: center !important;
+      gap: 8px !important;
+      padding: 5px 8px;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-main);
+    }
+
+    .dropdown-item:hover {
+      background: #f3f4f6;
+    }
+
+    .dropdown-item input[type="checkbox"] {
+      cursor: pointer;
+      accent-color: var(--primary-color);
+      width: 14px;
+      height: 14px;
+    }
+
+    /* BUTTONS & TOGGLES */
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      height: 34px;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .view-toggle {
+      display: flex;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      overflow: hidden;
+      height: 34px;
+    }
+
+    .view-toggle button {
+      border: none;
+      border-radius: 0;
+      background: white;
+      cursor: pointer;
+      padding: 6px 12px;
+      color: var(--text-muted);
+      height: 100%;
+    }
+
+    .view-toggle button.active {
+      background: #e0e7ff;
+      color: var(--primary-color);
+      font-weight: 600;
+    }
+
+    /* MAIN CONTAINER - CADRAGE À L'ÉCRAN */
+    main {
+      flex: 1;
+      padding: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 58px);
+    }
+
+    /* KANBAN BOARD */
+    .kanban-board {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(250px, 1fr));
+      gap: 14px;
+      height: 100%;
+      align-items: stretch;
+      overflow-x: auto;
+    }
+
+    .kanban-col {
+      background: #ebedf0;
+      border-radius: 8px;
+      padding: 10px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.2s;
+      overflow: hidden;
+    }
+
+    .kanban-col.drag-over {
+      background: #dbeafe;
+      border: 2px dashed #2563eb;
+    }
+
+    .kanban-col-header {
+      font-weight: 700;
+      font-size: 0.875rem;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #374151;
+      flex-shrink: 0;
+    }
+
+    .kanban-col-count {
+      background: #d1d5db;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+    }
+
+    .kanban-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      flex: 1;
+      padding-right: 4px;
+    }
+
+    /* KANBAN CARD */
+    .card {
+      position: relative;
+      background: white;
+      border-radius: 6px;
+      padding: 10px 12px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      cursor: move;
+      transition: transform 0.15s, box-shadow 0.15s;
+      border-left: 4px solid #3b82f6;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .card.dragging {
+      opacity: 0.3;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      padding-right: 20px;
+    }
+
+    .card-title {
+      font-weight: 500;
+      font-size: 0.85rem;
+      margin: 6px 0;
+      line-height: 1.35;
+      color: #1f2937;
+      word-break: break-word;
+    }
+
+    .card-tags {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .tag {
+      font-size: 0.68rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: #f3f4f6;
+      color: #4b5563;
+      font-weight: 500;
+    }
+
+    .tag-freq {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .tag-nature {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      border-top: 1px solid #f3f4f6;
+      padding-top: 6px;
+      margin-top: 4px;
+    }
+
+    .btn-edit-card {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      opacity: 0.4;
+      transition: opacity 0.2s;
+      padding: 2px;
+    }
+
+    .card:hover .btn-edit-card {
+      opacity: 1;
+    }
+
+    /* TOOLTIP HOVER */
+    .tooltip-icon {
+      display: inline-block;
+      margin-left: 4px;
+      cursor: help;
+      font-size: 0.8rem;
+    }
+
+    [data-tooltip] {
+      position: relative;
+    }
+
+    [data-tooltip]:hover::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #1f2937;
+      color: #ffffff;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 400;
+      white-space: pre-wrap;
+      max-width: 240px;
+      width: max-content;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+      z-index: 100;
+      pointer-events: none;
+      margin-bottom: 6px;
+    }
+
+    /* PRIORITÉ COULEURS */
+    .prio-Haute,
+    .prio-High,
+    .prio-P1 {
+      border-left-color: #ef4444;
+    }
+
+    .prio-Moyenne,
+    .prio-Medium,
+    .prio-P2 {
+      border-left-color: #f59e0b;
+    }
+
+    .prio-Basse,
+    .prio-Low,
+    .prio-P3 {
+      border-left-color: #10b981;
+    }
+
+    /* VUE TABLEAU */
+    .table-container {
+      background: white;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      overflow: auto;
+      height: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    th,
+    td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    th {
+      background: #f9fafb;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+
+    tbody tr:hover {
+      background: #f9fafb;
+    }
+
+    /* MODAL */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 550px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    /* TOAST */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #1f2937;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      display: none;
+      z-index: 2000;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-area">
+      <h1>PMO Backlog Actions</h1>
+    </div>
+
+    <div class="filters-area">
+      <!-- FILTRE PROJET -->
+      <div class="filter-group">
+        <label>Projets</label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('projetMenu', event)">
+          <span id="projetBtnLabel">Tous</span>
+        </div>
+        <div class="custom-dropdown-menu" id="projetMenu"></div>
+      </div>
+
+      <!-- FILTRE STATUT -->
+      <div class="filter-group">
+        <label>Statuts</label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('statutMenu', event)">
+          <span id="statutBtnLabel">Tous</span>
+        </div>
+        <div class="custom-dropdown-menu" id="statutMenu"></div>
+      </div>
+
+      <!-- FILTRE FREQUENCY -->
+      <div class="filter-group">
+        <label>Fréquence</label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
+          <span id="frequencyBtnLabel">Toutes</span>
+        </div>
+        <div class="custom-dropdown-menu" id="frequencyMenu"></div>
+      </div>
+
+      <!-- FILTRE NATURE -->
+      <div class="filter-group">
+        <label>Nature</label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('natureMenu', event)">
+          <span id="natureBtnLabel">Toutes</span>
+        </div>
+        <div class="custom-dropdown-menu" id="natureMenu"></div>
+      </div>
+
+      <!-- RECHERCHE -->
+      <div class="filter-group">
+        <label>Recherche</label>
+        <input type="text" id="filterSearch" placeholder="Mot-clé / Porteur..." oninput="applyFilters()" style="height:34px; width:150px;">
+      </div>
+
+      <div class="view-toggle">
+        <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
+        <button id="btnTableView" onclick="switchView('table')">Tableau</button>
+      </div>
+
+      <button class="btn-primary" onclick="openModalForCreate()">+ Nouvelle Action</button>
+    </div>
+  </header>
+
+  <!-- CONTENT -->
+  <main>
+    <div id="kanbanView" class="kanban-board"></div>
+
+    <div id="tableView" class="table-container" style="display: none;">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Projet</th>
+            <th>Description</th>
+            <th>Porteur</th>
+            <th>Fréquence</th>
+            <th>Nature</th>
+            <th>Échéance</th>
+            <th>Priorité</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- MODAL -->
+  <div class="modal-overlay" id="actionModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Nouvelle Action PMO</h3>
+        <button onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      </div>
+      <form id="actionForm" onsubmit="handleFormSubmit(event)">
+        <input type="hidden" id="editActionId" value="">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Projet</label>
+            <input type="text" id="inputProjet" required placeholder="ex: FST Transfo Step 2">
+          </div>
+          <div class="form-group">
+            <label>Porteur</label>
+            <input type="text" id="inputPorteur" required placeholder="Nom / Initiales">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <textarea id="inputDescription" rows="3" required placeholder="Description détaillée de l'action..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Fréquence</label>
+            <input type="text" id="inputFrequency" placeholder="ex: Récurrente, Hebdo, Ponctuelle">
+          </div>
+          <div class="form-group">
+            <label>Nature</label>
+            <input type="text" id="inputNature" placeholder="ex: Technique, Risque, Gouvernance">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Date Échéance</label>
+            <input type="text" id="inputDateEcheance" placeholder="ex: 2026-08-15 ou 15/08/2026">
+          </div>
+          <div class="form-group">
+            <label>Priorité</label>
+            <select id="inputPriorite" style="height:34px; padding:6px;">
+              <option value="Haute">Haute</option>
+              <option value="Moyenne" selected>Moyenne</option>
+              <option value="Basse">Basse</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Statut</label>
+          <select id="inputStatut" style="height:34px; padding:6px;">
+            <option value="Non commencé">Non commencé</option>
+            <option value="En cours">En cours</option>
+            <option value="En attente">En attente</option>
+            <option value="Bloqué">Bloqué</option>
+            <option value="Terminé">Terminé</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Notes / Commentaires</label>
+          <textarea id="inputCommentaires" rows="2" placeholder="Notes additionnelles ou détails techniques..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" onclick="closeModal()">Annuler</button>
+          <button type="submit" class="btn-primary" id="btnSubmitForm">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const STATUTS = ['Non commencé', 'En cours', 'En attente', 'Bloqué', 'Terminé'];
+    let rawActionsData = [];
+    let filteredActionsData = [];
+    let currentView = 'kanban';
+    let draggedActionId = null;
+
+    let selectedProjects = [];
+    let selectedStatuts = [];
+    let selectedFrequencies = [];
+    let selectedNatures = [];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      localStorage.clear();
+      initStatutDropdown();
+      fetchServerData();
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.filter-group')) {
+          document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
+        }
+      });
+    });
+
+    function toggleDropdown(id, event) {
+      if (event) event.stopPropagation();
+      const menu = document.getElementById(id);
+      const isShow = menu.classList.contains('show');
+      document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
+      if (!isShow) menu.classList.add('show');
+    }
+
+    function initStatutDropdown() {
+      const container = document.getElementById('statutMenu');
+      container.innerHTML = '';
+      STATUTS.forEach(s => {
+        const item = document.createElement('label');
+        item.className = 'dropdown-item';
+        item.innerHTML = `<input type="checkbox" value="${s}"> <span>${s}</span>`;
+        item.querySelector('input').addEventListener('change', onStatutCheckChange);
+        container.appendChild(item);
+      });
+    }
+
+    function populateDynamicDropdowns() {
+      // Projets
+      const projContainer = document.getElementById('projetMenu');
+      projContainer.innerHTML = '';
+      const projets = [...new Set(rawActionsData.map(a => a.projet).filter(Boolean))].sort();
+      projets.forEach(p => {
+        const item = document.createElement('label');
+        item.className = 'dropdown-item';
+        item.innerHTML = `<input type="checkbox" value="${escapeHtml(p)}"> <span>${escapeHtml(p)}</span>`;
+        item.querySelector('input').addEventListener('change', onProjetCheckChange);
+        projContainer.appendChild(item);
+      });
+
+      // Fréquences
+      // Lignes originales 431 à 436 absentes des photos : bloc reconstitué
+      // sur le même modèle que les filtres Projet et Nature.
+      const freqContainer = document.getElementById('frequencyMenu');
+      freqContainer.innerHTML = '';
+      const frequencies = [...new Set(rawActionsData.map(a => a.frequency).filter(Boolean))].sort();
+      frequencies.forEach(f => {
+        const item = document.createElement('label');
+        item.className = 'dropdown-item';
+        item.innerHTML = `<input type="checkbox" value="${escapeHtml(f)}"> <span>${escapeHtml(f)}</span>`;
+        item.querySelector('input').addEventListener('change', onFrequencyCheckChange);
+        freqContainer.appendChild(item);
+      });
+
+      // Nature
+      const natContainer = document.getElementById('natureMenu');
+      natContainer.innerHTML = '';
+      const natures = [...new Set(rawActionsData.map(a => a.nature).filter(Boolean))].sort();
+      natures.forEach(n => {
+        const item = document.createElement('label');
+        item.className = 'dropdown-item';
+        item.innerHTML = `<input type="checkbox" value="${escapeHtml(n)}"> <span>${escapeHtml(n)}</span>`;
+        item.querySelector('input').addEventListener('change', onNatureCheckChange);
+        natContainer.appendChild(item);
+      });
+    }
+
+    function onProjetCheckChange() {
+      const checkboxes = document.querySelectorAll('#projetMenu input[type="checkbox"]:checked');
+      selectedProjects = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+      updateLabel('projetBtnLabel', selectedProjects, checkboxes, 'Tous');
+      applyFilters();
+    }
+
+    function onStatutCheckChange() {
+      const checkboxes = document.querySelectorAll('#statutMenu input[type="checkbox"]:checked');
+      selectedStatuts = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+      updateLabel('statutBtnLabel', selectedStatuts, checkboxes, 'Tous');
+      applyFilters();
+    }
+
+    function onFrequencyCheckChange() {
+      const checkboxes = document.querySelectorAll('#frequencyMenu input[type="checkbox"]:checked');
+      selectedFrequencies = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+      updateLabel('frequencyBtnLabel', selectedFrequencies, checkboxes, 'Toutes');
+      applyFilters();
+    }
+
+    function onNatureCheckChange() {
+      const checkboxes = document.querySelectorAll('#natureMenu input[type="checkbox"]:checked');
+      selectedNatures = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+      updateLabel('natureBtnLabel', selectedNatures, checkboxes, 'Toutes');
+      applyFilters();
+    }
+
+    function updateLabel(elementId, selectedArray, checkboxes, defaultText) {
+      const label = document.getElementById(elementId);
+      if (selectedArray.length === 0) label.textContent = defaultText;
+      else if (selectedArray.length === 1) label.textContent = checkboxes[0].value;
+      else label.textContent = `${selectedArray.length} sél.`;
+    }
+
+    function fetchServerData() {
+      showToast('Chargement des données...');
+      google.script.run
+        .withSuccessHandler(data => {
+          rawActionsData = data;
+          localStorage.setItem('PMO_LOCAL_ACTIONS', JSON.stringify(data));
+          populateDynamicDropdowns();
+          applyFilters();
+          showToast('Données à jour');
+        })
+        .withFailureHandler(err => showToast('Erreur de chargement: ' + err.message, true))
+        .getActionsData();
+    }
+
+    function applyFilters() {
+      const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
+
+      filteredActionsData = rawActionsData.filter(item => {
+        const matchProjet = selectedProjects.length === 0 ||
+          (item.projet && selectedProjects.includes(item.projet.toLowerCase()));
+        const matchStatut = selectedStatuts.length === 0 ||
+          (item.statut && selectedStatuts.includes(item.statut.toLowerCase()));
+        const matchFrequency = selectedFrequencies.length === 0 ||
+          (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
+        const matchNature = selectedNatures.length === 0 ||
+          (item.nature && selectedNatures.includes(item.nature.toLowerCase()));
+
+        const matchSearch = !searchFilter ||
+          (item.description && item.description.toLowerCase().includes(searchFilter)) ||
+          (item.porteur && item.porteur.toLowerCase().includes(searchFilter)) ||
+          (item.id && item.id.toLowerCase().includes(searchFilter)) ||
+          (item.commentaires && item.commentaires.toLowerCase().includes(searchFilter));
+
+        return matchProjet && matchStatut && matchFrequency && matchNature && matchSearch;
+      });
+
+      render();
+    }
+
+    function render() {
+      if (currentView === 'kanban') renderKanban();
+      else renderTable();
+    }
+
+    function renderKanban() {
+      const board = document.getElementById('kanbanView');
+      board.innerHTML = '';
+
+      STATUTS.forEach(statut => {
+        const actionsForStatut = filteredActionsData.filter(a => a.statut === statut);
+
+        const col = document.createElement('div');
+        col.className = 'kanban-col';
+        col.dataset.statut = statut;
+
+        col.innerHTML = `
+          <div class="kanban-col-header">
+            <span>${statut}</span>
+            <span class="kanban-col-count">${actionsForStatut.length}</span>
+          </div>
+          <div class="kanban-cards"></div>
+        `;
+
+        col.addEventListener('dragover', e => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          col.classList.add('drag-over');
+        });
+
+        col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+
+        col.addEventListener('drop', e => {
+          e.preventDefault();
+          col.classList.remove('drag-over');
+          if (draggedActionId) {
+            updateStatusOptimistic(draggedActionId, statut);
+            draggedActionId = null;
+          }
+        });
+
+        const cardsContainer = col.querySelector('.kanban-cards');
+
+        actionsForStatut.forEach(action => {
+          const card = document.createElement('div');
+          card.className = `card prio-${action.priorite}`;
+          card.setAttribute('draggable', 'true');
+
+          if (action.commentaires && action.commentaires.trim() !== '') {
+            card.setAttribute('data-tooltip', '📝 Note: ' + action.commentaires);
+          }
+
+          card.innerHTML = `
+            <button class="btn-edit-card" title="Éditer l'action">🖊️</button>
+            <div class="card-header">
+              <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">${escapeHtml(action.projet)}</span>
+              <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">${escapeHtml(action.id)}</span>
+            </div>
+            <div class="card-title">
+              ${escapeHtml(action.description)}
+              ${action.commentaires ? '<span class="tooltip-icon" title="Contient des notes">📝</span>' : ''}
+            </div>
+            <div class="card-tags">
+              ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
+              ${action.nature ? `<span class="tag tag-nature">🏷️ ${escapeHtml(action.nature)}</span>` : ''}
+            </div>
+            <div class="card-meta">
+              <span>👤 ${escapeHtml(action.porteur)}</span>
+              <span>📅 ${action.dateEcheance || 'N/C'}</span>
+            </div>
+          `;
+
+          const editBtn = card.querySelector('.btn-edit-card');
+          editBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            openModalForEdit(action.id);
+          });
+
+          card.addEventListener('dragstart', e => {
+            draggedActionId = action.id;
+            e.dataTransfer.setData('text/plain', action.id);
+            e.dataTransfer.effectAllowed = 'move';
+            card.classList.add('dragging');
+          });
+
+          card.addEventListener('dragend', () => card.classList.remove('dragging'));
+
+          cardsContainer.appendChild(card);
+        });
+
+        board.appendChild(col);
+      });
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      filteredActionsData.forEach(action => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(action.id)}</strong></td>
+          <td>${escapeHtml(action.projet)}</td>
+          <td>
+            ${escapeHtml(action.description)}
+            ${action.commentaires ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.commentaires)}">📝</span>` : ''}
+          </td>
+          <td>${escapeHtml(action.porteur)}</td>
+          <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
+          <td><span class="tag tag-nature">${escapeHtml(action.nature || '-')}</span></td>
+          <td>${action.dateEcheance}</td>
+          <td><span class="badge" style="background:#f3f4f6;">${action.priorite}</span></td>
+          <td>
+            <select class="status-select" style="padding:4px 8px;">
+              ${STATUTS.map(s => `<option value="${s}" ${s === action.statut ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </td>
+          <td>
+            <button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">🖊️</button>
+          </td>
+        `;
+
+        tr.querySelector('.status-select').addEventListener(
+          'change',
+          e => updateStatusOptimistic(action.id, e.target.value)
+        );
+        tr.querySelector('.btn-edit-row').addEventListener('click', () => openModalForEdit(action.id));
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function switchView(view) {
+      currentView = view;
+      document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
+      document.getElementById('btnTableView').classList.toggle('active', view === 'table');
+      document.getElementById('kanbanView').style.display = view === 'kanban' ? 'grid' : 'none';
+      document.getElementById('tableView').style.display = view === 'table' ? 'block' : 'none';
+      render();
+    }
+
+    function updateStatusOptimistic(id, newStatut) {
+      const targetAction = rawActionsData.find(a => String(a.id) === String(id));
+      if (!targetAction || targetAction.statut === newStatut) return;
+
+      const oldStatut = targetAction.statut;
+      targetAction.statut = newStatut;
+      localStorage.setItem('PMO_LOCAL_ACTIONS', JSON.stringify(rawActionsData));
+
+      applyFilters();
+      showToast(`Action ${id} modifiée : ${newStatut}`);
+
+      google.script.run
+        .withFailureHandler(err => {
+          targetAction.statut = oldStatut;
+          localStorage.setItem('PMO_LOCAL_ACTIONS', JSON.stringify(rawActionsData));
+          applyFilters();
+          showToast('Erreur de synchronisation !', true);
+        })
+        .updateActionStatus(id, newStatut);
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const editId = document.getElementById('editActionId').value;
+      const formData = {
+        id: editId,
+        projet: document.getElementById('inputProjet').value,
+        description: document.getElementById('inputDescription').value,
+        porteur: document.getElementById('inputPorteur').value,
+        frequency: document.getElementById('inputFrequency').value,
+        nature: document.getElementById('inputNature').value,
+        dateEcheance: document.getElementById('inputDateEcheance').value,
+        priorite: document.getElementById('inputPriorite').value,
+        statut: document.getElementById('inputStatut').value,
+        commentaires: document.getElementById('inputCommentaires').value
+      };
+
+      closeModal();
+
+      if (editId) {
+        const index = rawActionsData.findIndex(a => String(a.id) === String(editId));
+        if (index !== -1) {
+          rawActionsData[index] = { ...rawActionsData[index], ...formData };
+          applyFilters();
+        }
+        showToast("Mise à jour de l'action...");
+
+        google.script.run
+          .withSuccessHandler(updatedAction => {
+            fetchServerData();
+            showToast(`Action ${updatedAction.id} mise à jour !`);
+          })
+          .withFailureHandler(err => showToast('Erreur de modification : ' + err.message, true))
+          .updateAction(formData);
+      } else {
+        showToast("Création de l'action...");
+        google.script.run
+          .withSuccessHandler(createdAction => {
+            rawActionsData.push(createdAction);
+            localStorage.setItem('PMO_LOCAL_ACTIONS', JSON.stringify(rawActionsData));
+            populateDynamicDropdowns();
+            applyFilters();
+            showToast(`Action ${createdAction.id} créée avec succès.`);
+          })
+          .withFailureHandler(err => showToast('Erreur de création : ' + err.message, true))
+          .createAction(formData);
+      }
+    }
+
+    function openModalForCreate() {
+      document.getElementById('actionForm').reset();
+      document.getElementById('editActionId').value = '';
+      document.getElementById('modalTitle').textContent = 'Nouvelle Action PMO';
+      document.getElementById('btnSubmitForm').textContent = "Créer l'action";
+      document.getElementById('actionModal').classList.add('active');
+    }
+
+    function openModalForEdit(id) {
+      const action = rawActionsData.find(a => String(a.id) === String(id));
+      if (!action) return;
+
+      document.getElementById('editActionId').value = action.id;
+      document.getElementById('inputProjet').value = action.projet || '';
+      document.getElementById('inputPorteur').value = action.porteur || '';
+      document.getElementById('inputDescription').value = action.description || '';
+      document.getElementById('inputFrequency').value = action.frequency || '';
+      document.getElementById('inputNature').value = action.nature || '';
+      document.getElementById('inputDateEcheance').value = action.dateEcheance || '';
+      document.getElementById('inputPriorite').value = action.priorite || 'Moyenne';
+      document.getElementById('inputStatut').value = action.statut || 'Non commencé';
+      document.getElementById('inputCommentaires').value = action.commentaires || '';
+
+      document.getElementById('modalTitle').textContent = `Éditer l'action ${action.id}`;
+      document.getElementById('btnSubmitForm').textContent = 'Mettre à jour';
+      document.getElementById('actionModal').classList.add('active');
+    }
+
+    function closeModal() {
+      document.getElementById('actionModal').classList.remove('active');
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.style.background = isError ? '#dc2626' : '#1f2937';
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function processDocImport() {
+      const docUrl = document.getElementById('inputDocUrl').value.trim();
+      if (!docUrl) {
+        showToast("Veuillez coller le lien d'un Google Doc de réunion", true);
+        return;
+      }
+
+      closeImportDocModal();
+      showToast('Analyse des Tâches du Compte-Rendu...');
+
+      google.script.run
+        .withSuccessHandler(actions => {
+          fetchServerData(); // Recharge et affiche instantanément les nouvelles cartes
+          showToast(`${actions.length} action(s) extraite(s) avec succès !`);
+        })
+        .withFailureHandler(err => {
+          showToast("Erreur d'import : " + err.message, true);
+        })
+        .extractGoogleMeetingNotesActions(docUrl); // Appel de la fonction optimisée
+    }
+  </script>
+</body>
+</html>
