@@ -5,8 +5,10 @@
  * Logique front-end de l'application. S'appuie sur DHTMLX Gantt (global
  * `gantt`), une librairie de Gantt dédiée (remplace vis-timeline +
  * ArrowLib.html + tout le code maison de mise en page/dépendances/jalons
- * qui allait avec) : dépendances, jalons, hiérarchie de phases repliable
- * et réordonnancement par glisser-déposer sont natifs à la librairie.
+ * qui allait avec) : dépendances, jalons, hiérarchie de tâches repliable
+ * (à profondeur libre — une "phase" n'est qu'une tâche sans parent, comme
+ * dans MS Project) et réordonnancement par glisser-déposer sont natifs à
+ * la librairie.
  *
  * Stratégie de performance / cache côté client :
  *   - "Stale-while-revalidate" : au chargement, on affiche immédiatement
@@ -34,13 +36,6 @@
 var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
 var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
-// Séparateur utilisé dans la colonne Phase/Groupe pour exprimer des
-// sous-phases arbitrairement imbriquées (ex: "Construction > Foundations").
-var PHASE_PATH_DELIMITER = '>';
-// Préfixe des identifiants de tâches "phase" synthétiques (type "project"
-// chez DHTMLX), pour ne jamais entrer en collision avec un ID de tâche réel.
-var PHASE_PREFIX = 'phase::';
-
 var currentSchema = null;
 var currentResourcesList = []; // liste de référence lue depuis l'onglet "Resources" (facultatif)
 var currentTasksById = {}; // id -> tâche (source de vérité côté client)
@@ -51,25 +46,31 @@ var linksVisible = true; // affichage des flèches de dépendances (bouton "Link
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
 
+// true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
+// les événements onAfterTaskMove/onAfterTaskDrag déclenchés pendant cette
+// fenêtre sont des effets de bord du rendu, pas des actions de
+// l'utilisateur, et doivent être ignorés pour éviter qu'un rendu en
+// déclenche un autre en cascade (voir handleTaskReorder_).
+var isRebuildingGantt_ = false;
+
 // En-têtes reconnus comme "la colonne Notes" parmi les champs personnalisés
 // (schema.extra) : comme pour FIELD_SYNONYMS côté serveur (Config.gs), la
 // colonne n'a pas besoin de s'appeler exactement "Notes".
 var NOTES_HEADER_SYNONYMS = ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques'];
 
-// phaseName -> true si la phase est repliée (piloté par le clic natif sur
-// le triangle OU par la case à cocher du filtre "Phases", même état).
-var collapsedPhases = {};
-
-// Cache du dernier arbre de phases construit par buildGanttPayload_,
-// réutilisé par updatePhaseFilterList_ pour lister toutes les (sous-)phases.
-var phaseTreeNodes = {};
+// taskId -> true si la tâche (sommaire, ayant des enfants) est repliée sur
+// le planning — piloté par le clic natif sur le triangle DHTMLX. Persiste
+// entre les reconstructions (renderGanttFromState_ appelle gantt.parse() à
+// chaque changement, qui sans ça réafficherait tout en déplié).
+var collapsedTasks_ = {};
 
 // Palette catégorielle validée (contraste + distinction daltonisme,
 // ΔE OKLab ≥ 8 sur les paires adjacentes) : utilisée par défaut (déduite
-// de la phase racine, en ORDRE FIXE plutôt que par hachage) quand une
-// tâche n'a pas de couleur explicite dans la colonne "Couleur".
+// de la tâche racine — la "phase" au sommet de la hiérarchie —, en ORDRE
+// FIXE plutôt que par hachage) quand une tâche n'a pas de couleur explicite
+// dans la colonne "Couleur".
 var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
-var phaseColorAssignment = {}; // phase racine -> couleur, assignée en ordre de première rencontre
+var rootColorAssignment_ = {}; // ID de tâche racine -> couleur, assignée en ordre de première rencontre
 var nextPaletteIndex = 0;
 
 // ----------------------------------------------------------------------
@@ -151,9 +152,10 @@ function reportFatalError_(e) {
 
 /**
  * Configure et initialise DHTMLX Gantt. Dépendances (glisser depuis le
- * bord d'une barre), réordonnancement par glisser-déposer au sein d'une
- * même phase, jalons et hiérarchie de phases repliable sont tous natifs
- * — voir setupGanttEvents_ pour la persistance vers le serveur.
+ * bord d'une barre), réordonnancement par glisser-déposer au sein d'un
+ * même parent, jalons et hiérarchie repliable (à profondeur libre — une
+ * "phase" n'est qu'une tâche sans parent, comme dans MS Project) sont
+ * tous natifs — voir setupGanttEvents_ pour la persistance vers le serveur.
  */
 function initGantt_() {
   if (typeof gantt === 'undefined') {
@@ -166,12 +168,24 @@ function initGantt_() {
   gantt.config.drag_links = true;       // créer une dépendance en glissant depuis le bord d'une barre
   gantt.config.order_branch = true;     // réordonner les tâches par glisser-déposer
   gantt.config.order_branch_free = false; // ...mais seulement au sein de la même phase (étape 1)
-  gantt.config.details_on_dblclick = false; // on utilise notre propre modale, pas la lightbox native
+  gantt.config.details_on_dblclick = false; // désactive le déclencheur "double-clic" de la lightbox native...
+  gantt.showLightbox = function () {}; // ...et on désactive la méthode elle-même par sécurité (d'autres
+                                        // chemins internes à DHTMLX peuvent l'invoquer sans respecter ce
+                                        // réglage). On utilise exclusivement notre propre modale (openTaskModal_)
+                                        // partout, y compris pour la création (voir wireQuickAddButton_).
   gantt.config.show_progress = true;
   gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
 
   gantt.config.columns = [
     { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
+    // Colonne "+" faite maison (pas la colonne spéciale native `{name:"add"}`
+    // de DHTMLX : son bouton crée réellement une tâche côté client — nom par
+    // défaut "New task" — sans passer de façon fiable par onBeforeTaskAdd,
+    // donc impossible à intercepter proprement pour ouvrir notre modale à la
+    // place). Le clic est câblé une fois pour toutes dans wireQuickAddButton_.
+    { name: 'quickAdd', label: '', width: 44, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="Add a task/sub-task here">+</span>';
+      } },
     { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true },
@@ -198,7 +212,31 @@ function initGantt_() {
   gantt.init('timeline');
   gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste aligné après un zoom/rendu
   wireGanttNavigation_();
+  wireQuickAddButton_();
   refreshTodayMarker_();
+}
+
+/**
+ * Câble le bouton "+" fait maison (colonne "quickAdd", voir
+ * gantt.config.columns) sur un seul écouteur délégué à `#timeline` — plus
+ * fiable qu'un écouteur posé sur `.gantt_grid` ou par ligne : DHTMLX recrée
+ * le DOM des lignes à chaque rendu (zoom, filtre, création/suppression...),
+ * et peut même recréer `.gantt_grid` lui-même si on masque puis réaffiche
+ * le panneau de gauche (bouton "Task List") ; `#timeline` seul est garanti
+ * stable, posé une fois dans Index.html et jamais recréé par la librairie.
+ */
+function wireQuickAddButton_() {
+  var timeline = document.getElementById('timeline');
+  if (!timeline) return;
+
+  timeline.addEventListener('click', function (e) {
+    var btn = e.target.closest('.quick-add-btn');
+    if (!btn) return;
+    e.stopPropagation();
+
+    var clickedId = btn.dataset.taskId;
+    openTaskModal_(null, currentTasksById[clickedId] ? { parent: clickedId } : {});
+  });
 }
 
 /** Nom de la tâche, éventuellement suivi de sa note si le bouton "Notes" est actif (voir buildGanttPayload_ pour task.note). */
@@ -315,27 +353,31 @@ function wireGanttNavigation_() {
  */
 function setupGanttEvents_() {
   gantt.attachEvent('onAfterTaskDrag', function (id, mode) {
-    if (isPhaseId_(id)) return;
+    // isRebuildingGantt_ : ignore tout événement déclenché par notre propre
+    // gantt.parse() (voir renderGanttFromState_), pas par une action réelle
+    // de l'utilisateur — sinon un rendu programmatique peut en cascader
+    // d'autres et inonder le serveur d'appels concurrents (voir
+    // handleTaskReorder_ pour le même souci côté réordonnancement).
+    if (isRebuildingGantt_ || taskHasChildren_(id)) return; // tâche sommaire : dates dérivées, non déplaçable directement
     handleTaskDrag_(id, mode);
   });
 
   gantt.attachEvent('onBeforeTaskMove', function (id, parent) {
-    if (isPhaseId_(id)) return false; // les en-têtes de phase ne se déplacent pas individuellement
+    if (taskHasChildren_(id)) return false;
     var task = currentTasksById[id];
     if (!task) return true;
-    return parent === phaseIdForSegments_(splitPhasePath_(task.group));
+    return parent === resolveGanttParentId_(task);
   });
 
   gantt.attachEvent('onAfterTaskMove', function (id) {
-    if (isPhaseId_(id)) return;
+    if (isRebuildingGantt_) return;
     handleTaskReorder_(id);
   });
 
-  gantt.attachEvent('onBeforeTaskAdd', function () { return false; }); // création via notre bouton "+ New Task" uniquement
+  gantt.attachEvent('onBeforeTaskAdd', function () { return false; }); // création via notre bouton "+" (voir wireQuickAddButton_) uniquement
   gantt.attachEvent('onBeforeTaskDelete', function () { return false; }); // suppression via notre modale uniquement
 
   gantt.attachEvent('onTaskDblClick', function (id) {
-    if (isPhaseId_(id)) return false;
     var task = currentTasksById[id];
     if (task) openTaskModal_(task);
     return false; // empêche la lightbox native de s'ouvrir aussi
@@ -350,27 +392,75 @@ function setupGanttEvents_() {
     removeDependencyOptimistic_(link.source, link.target);
   });
 
-  gantt.attachEvent('onTaskClosed', function (id) { rememberPhaseCollapse_(id, true); });
-  gantt.attachEvent('onTaskOpened', function (id) { rememberPhaseCollapse_(id, false); });
+  gantt.attachEvent('onTaskClosed', function (id) { rememberTaskCollapse_(id, true); });
+  gantt.attachEvent('onTaskOpened', function (id) { rememberTaskCollapse_(id, false); });
 
   gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
-    if (!searchQuery || isPhaseId_(id)) return true;
+    // Une tâche sommaire reste toujours visible (pour que ses enfants
+    // restent atteignables), même si son propre nom ne correspond pas à
+    // la recherche — seules les tâches "feuilles" sont filtrées.
+    if (!searchQuery || taskHasChildren_(id)) return true;
     var t = currentTasksById[id];
     return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
   });
 }
 
-function isPhaseId_(id) { return String(id).indexOf(PHASE_PREFIX) === 0; }
-function phaseIdForSegments_(segments) { return PHASE_PREFIX + segments.join(PHASE_PATH_DELIMITER); }
+/** Vrai si au moins une tâche a `id` comme parent (voir colonne "Parent") — une tâche sommaire dont les dates sont dérivées. */
+function taskHasChildren_(id) {
+  return Object.keys(currentTasksById).some(function (k) { return currentTasksById[k].parent === id; });
+}
 
-function rememberPhaseCollapse_(id, collapsed) {
-  if (!isPhaseId_(id)) return;
-  collapsedPhases[String(id).substring(PHASE_PREFIX.length)] = collapsed;
+/** ID du parent DHTMLX actuel d'une tâche : sa tâche parente si elle est valide, sinon la racine (0). */
+function resolveGanttParentId_(task) {
+  return (task.parent && task.parent !== task.id && currentTasksById[task.parent])
+    ? task.parent
+    : 0;
+}
+
+/**
+ * Vrai si candidateId est un descendant (direct ou indirect) de
+ * ancestorId — sert à exclure ces tâches de la liste "Parent Task" du
+ * formulaire (les proposer créerait un cycle). Même logique que
+ * wouldCreateParentCycle_ côté serveur (DataService.gs).
+ */
+function isDescendantOfTask_(candidateId, ancestorId) {
+  var current = currentTasksById[candidateId];
+  var visited = {};
+  while (current && current.parent) {
+    if (current.parent === ancestorId) return true;
+    if (visited[current.id]) break;
+    visited[current.id] = true;
+    current = currentTasksById[current.parent];
+  }
+  return false;
+}
+
+/** IDs de id et de toute sa descendance (sous-tâches, récursivement) — même logique que collectDescendantIds_ (DataService.gs). */
+function collectDescendantIdsClient_(id) {
+  var childrenOf = {};
+  Object.keys(currentTasksById).forEach(function (tid) {
+    var p = currentTasksById[tid].parent;
+    if (p) {
+      if (!childrenOf[p]) childrenOf[p] = [];
+      childrenOf[p].push(tid);
+    }
+  });
+  var result = [id];
+  var queue = [id];
+  while (queue.length) {
+    var current = queue.shift();
+    (childrenOf[current] || []).forEach(function (cid) { result.push(cid); queue.push(cid); });
+  }
+  return result;
+}
+
+function rememberTaskCollapse_(id, collapsed) {
+  collapsedTasks_[id] = collapsed;
 }
 
 // ----------------------------------------------------------------------
 // Glisser-déposer : dates (déplacer/redimensionner/avancement) et
-// réordonnancement (au sein d'une même phase, natif via order_branch).
+// réordonnancement (au sein d'une même tâche parente, natif via order_branch).
 // ----------------------------------------------------------------------
 function handleTaskDrag_(id, mode) {
   var task = currentTasksById[id];
@@ -416,7 +506,7 @@ function persistTaskFieldUpdate_(task, changes) {
   Object.assign(task, changes);
 
   var payload = {
-    id: task.id, name: task.name, group: task.group, start: task.start, end: task.end,
+    id: task.id, name: task.name, start: task.start, end: task.end,
     progress: task.progress, resource: task.resource, color: task.color,
     dependencies: task.dependencies, extra: task.extra
   };
@@ -439,16 +529,30 @@ function persistTaskFieldUpdate_(task, changes) {
 }
 
 /**
- * Réordonnancement au sein d'une même phase : DHTMLX a déjà déplacé la
- * ligne visuellement (order_branch), on retrouve simplement sa nouvelle
- * position parmi ses frères et sœurs pour retomber sur l'API de
- * réordonnancement déjà exposée côté serveur (reorderTask).
+ * Réordonnancement au sein d'une même phase (ou d'une même tâche parente) :
+ * DHTMLX a déjà déplacé la ligne visuellement (order_branch), on retrouve
+ * simplement sa nouvelle position parmi ses frères et sœurs pour retomber
+ * sur l'API de réordonnancement déjà exposée côté serveur (reorderTask).
  */
 function handleTaskReorder_(id) {
   var task = currentTasksById[id];
   if (!task) return;
-  var parentId = phaseIdForSegments_(splitPhasePath_(task.group));
-  var siblings = gantt.getChildren(parentId).filter(function (cid) { return !isPhaseId_(cid); });
+  var parentId = resolveGanttParentId_(task);
+
+  // Garde-fou : si le parent DHTMLX réel de la tâche ne correspond plus à
+  // son parent connu (tentative de la déplacer vers une autre tâche/phase,
+  // pas un simple réordonnancement de frères et sœurs), onBeforeTaskMove
+  // était censé refuser le déplacement — mais DHTMLX ne respecte pas
+  // toujours cette annulation de façon fiable. On resynchronise alors
+  // l'affichage SANS jamais appeler le serveur avec des données
+  // incohérentes (ce qui, sinon, peut cascader en rafale d'appels
+  // concurrents et saturer le verrou côté serveur).
+  if (gantt.getParent(id) !== parentId) {
+    renderGanttFromState_();
+    return;
+  }
+
+  var siblings = gantt.getChildren(parentId);
   var idx = siblings.indexOf(String(id));
   if (idx === -1) idx = siblings.indexOf(id);
   if (idx === -1 || siblings.length < 2) return;
@@ -517,7 +621,13 @@ function removeDependencyOptimistic_(fromId, toId) {
     .removeDependency(fromId, toId);
 }
 
-/** Applique les recalculs automatiques de planning (auto-scheduling) renvoyés par le serveur. */
+/**
+ * Applique les recalculs automatiques de planning renvoyés par le serveur :
+ * auto-scheduling par dépendances (start/end) et rollup des tâches parentes
+ * (start/end/progress, voir recomputeParentRollups_ dans DataService.gs).
+ * Une tâche sommaire (qui a des enfants) garde son type "project" — ses
+ * dates/avancement sont dérivés, jamais requalifiés en tâche/jalon ici.
+ */
 function applyCascadedUpdates_(cascaded) {
   if (!cascaded || !cascaded.length) return;
   cascaded.forEach(function (c) {
@@ -525,17 +635,21 @@ function applyCascadedUpdates_(cascaded) {
     if (!t) return;
     t.start = c.start;
     t.end = c.end;
+    if (c.progress !== undefined) t.progress = c.progress;
     if (!gantt.isTaskExists(c.id)) return;
+
     var gt = gantt.getTask(c.id);
+    var isSummary = gt.type === gantt.config.types.project;
     gt.start_date = isoToDateObj_(c.start);
-    if (c.start === c.end) {
+    if (!isSummary && c.start === c.end) {
       gt.type = gantt.config.types.milestone;
       gt.end_date = undefined;
       gt.duration = 0;
     } else {
-      gt.type = gantt.config.types.task;
+      if (!isSummary) gt.type = gantt.config.types.task;
       gt.end_date = isoToDateObj_(c.end);
     }
+    if (c.progress !== undefined) gt.progress = clampNumber_(c.progress, 0, 100) / 100;
     gantt.updateTask(c.id);
   });
 }
@@ -578,8 +692,8 @@ function onProjectReady_(info) {
   // On repart d'un planning vide : évite d'afficher un instant les
   // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
   currentTasksById = {};
-  collapsedPhases = {};
-  phaseColorAssignment = {};
+  collapsedTasks_ = {};
+  rootColorAssignment_ = {};
   nextPaletteIndex = 0;
   searchQuery = '';
   document.getElementById('searchInput').value = '';
@@ -734,8 +848,6 @@ function renderProject_(data) {
   }
 
   renderGanttFromState_();
-  updatePhaseFilterList_();
-  updateGroupDatalist_();
 }
 
 /**
@@ -749,8 +861,13 @@ function renderProject_(data) {
 function renderGanttFromState_() {
   var payload = buildGanttPayload_();
   applyGanttDateRange_();
-  gantt.clearAll();
-  gantt.parse(payload);
+  isRebuildingGantt_ = true;
+  try {
+    gantt.clearAll();
+    gantt.parse(payload);
+  } finally {
+    isRebuildingGantt_ = false;
+  }
   refreshTodayMarker_();
 }
 
@@ -782,73 +899,52 @@ function applyGanttDateRange_() {
 }
 
 /**
- * Construit la hiérarchie de phases (tâches synthétiques de type
- * "project") à partir du chemin ">"-séparé de chaque tâche, et projette
- * currentTasksById vers le format de données attendu par DHTMLX Gantt
- * (voir gantt.parse). Alimente aussi phaseTreeNodes, réutilisé par
- * updatePhaseFilterList_.
+ * Projette currentTasksById vers le format de données attendu par DHTMLX
+ * Gantt (voir gantt.parse). Une "phase" n'est ici qu'une tâche sans parent
+ * comme une autre : la hiérarchie affichée découle entièrement de la
+ * colonne "Parent" (task.parent), sans arbre synthétique.
  */
 function buildGanttPayload_() {
   var data = [];
-  var nodes = {};
-
-  function getOrCreatePhase(segments) {
-    var key = segments.join(PHASE_PATH_DELIMITER);
-    if (!nodes[key]) {
-      var parentId = 0;
-      if (segments.length > 1) {
-        var parentSegments = segments.slice(0, -1);
-        parentId = getOrCreatePhase(parentSegments).id;
-        nodes[parentSegments.join(PHASE_PATH_DELIMITER)].children.push({ kind: 'phase', key: key });
-      }
-      var node = {
-        id: phaseIdForSegments_(segments),
-        key: key,
-        segments: segments,
-        name: segments[segments.length - 1],
-        children: [],
-        taskCount: 0
-      };
-      nodes[key] = node;
-      data.push({
-        id: node.id,
-        text: node.name,
-        type: gantt.config.types.project,
-        parent: parentId,
-        open: !collapsedPhases[key],
-        color: colorForGroup_(segments[0])
-      });
-    }
-    return nodes[key];
-  }
 
   var taskIds = Object.keys(currentTasksById).sort(function (a, b) {
     return (currentTasksById[a]._order || 0) - (currentTasksById[b]._order || 0);
   });
 
+  // Tâches ayant au moins une sous-tâche (voir colonne "Parent") : elles
+  // deviennent des tâches "sommaires" (type project), dont les dates et
+  // l'avancement sont recalculés côté serveur à partir de leurs enfants
+  // (recomputeParentRollups_ dans DataService.gs) — jamais dragables
+  // directement, voir handleTaskDrag_/onBeforeTaskMove.
+  var childTaskIds = {};
+  taskIds.forEach(function (id) {
+    var p = currentTasksById[id].parent;
+    if (p && p !== id && currentTasksById[p]) {
+      if (!childTaskIds[p]) childTaskIds[p] = [];
+      childTaskIds[p].push(id);
+    }
+  });
+
   taskIds.forEach(function (id) {
     var task = currentTasksById[id];
-    var segments = splitPhasePath_(task.group);
-    var phase = getOrCreatePhase(segments);
-    phase.children.push({ kind: 'task', id: task.id });
-    for (var i = segments.length; i >= 1; i--) {
-      nodes[segments.slice(0, i).join(PHASE_PATH_DELIMITER)].taskCount++;
-    }
-
-    var isMilestone = task.start === task.end;
-    var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForGroup_(segments[0]);
+    var hasChildren = !!(childTaskIds[id] && childTaskIds[id].length);
+    var isMilestone = !hasChildren && task.start === task.end;
+    var rootId = rootAncestorId_(task);
+    var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForRootAncestor_(rootId);
+    var validParentTaskId = (task.parent && task.parent !== id && currentTasksById[task.parent]) ? task.parent : null;
 
     var ganttTask = {
       id: task.id,
       text: task.name,
-      type: isMilestone ? gantt.config.types.milestone : gantt.config.types.task,
+      type: hasChildren ? gantt.config.types.project : (isMilestone ? gantt.config.types.milestone : gantt.config.types.task),
       start_date: isoToDateObj_(task.start),
       progress: clampNumber_(task.progress, 0, 100) / 100,
-      parent: phase.id,
+      parent: validParentTaskId || 0,
       color: color,
       resource: task.resource || '',
       note: getTaskNoteValue_(task)
     };
+    if (hasChildren) ganttTask.open = !collapsedTasks_[id];
     if (!isMilestone) ganttTask.end_date = isoToDateObj_(task.end);
     data.push(ganttTask);
   });
@@ -863,7 +959,6 @@ function buildGanttPayload_() {
     });
   });
 
-  phaseTreeNodes = nodes;
   return { data: data, links: links };
 }
 
@@ -890,88 +985,13 @@ function getTaskNoteValue_(task) {
   return task.extra[header] || '';
 }
 
-/** Découpe la valeur de la colonne Phase/Groupe en segments hiérarchiques ("A > B" -> ["A","B"]). */
-function splitPhasePath_(phase) {
-  var parts = String(phase || '').split(PHASE_PATH_DELIMITER)
-    .map(function (s) { return s.trim(); })
-    .filter(function (s) { return s !== ''; });
-  return parts.length ? parts : ['No group'];
-}
-
 // ----------------------------------------------------------------------
-// Filtre par phase : réplique l'arbre construit par
-// buildGanttPayload_ en liste à cocher indentée, pilotant gantt.open/close.
+// Recherche par nom de tâche
 // ----------------------------------------------------------------------
-function updatePhaseFilterList_() {
-  var panel = document.getElementById('phaseFilterPanel');
-  var rootKeys = Object.keys(phaseTreeNodes).filter(function (k) { return phaseTreeNodes[k].segments.length === 1; });
-
-  var rows = [];
-  function walk(key, depth) {
-    var node = phaseTreeNodes[key];
-    if (!node) return;
-    rows.push({ key: key, name: node.name, depth: depth });
-    node.children.filter(function (c) { return c.kind === 'phase'; }).forEach(function (c) { walk(c.key, depth + 1); });
-  }
-  rootKeys.forEach(function (k) { walk(k, 0); });
-
-  var optionsHtml = rows.map(function (row) {
-    var checked = collapsedPhases[row.key] ? '' : ' checked';
-    return '<label class="phase-option" style="padding-left:' + (row.depth * 16) + 'px;">' +
-             '<input type="checkbox" class="phase-checkbox" data-phase="' + attr_(row.key) + '"' + checked + '> ' + escapeHtml_(row.name) +
-           '</label>';
-  }).join('');
-
-  panel.innerHTML =
-    (optionsHtml || '<em>No phase yet</em>') +
-    '<div class="phase-actions">' +
-      '<button type="button" id="btnPhaseAll">Expand all</button>' +
-      '<button type="button" id="btnPhaseNone">Collapse all</button>' +
-    '</div>';
-
-  panel.querySelectorAll('.phase-checkbox').forEach(function (cb) {
-    cb.addEventListener('change', function () { setPhaseCollapsed_(cb.dataset.phase, !cb.checked); });
-  });
-  var btnAll = document.getElementById('btnPhaseAll');
-  var btnNone = document.getElementById('btnPhaseNone');
-  if (btnAll) btnAll.addEventListener('click', function () {
-    rows.forEach(function (row) { setPhaseCollapsed_(row.key, false); });
-    panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = true; });
-  });
-  if (btnNone) btnNone.addEventListener('click', function () {
-    rows.forEach(function (row) { setPhaseCollapsed_(row.key, true); });
-    panel.querySelectorAll('.phase-checkbox').forEach(function (cb) { cb.checked = false; });
-  });
-}
-
-function setPhaseCollapsed_(pathKey, collapsed) {
-  collapsedPhases[pathKey] = collapsed;
-  var id = PHASE_PREFIX + pathKey;
-  if (gantt.isTaskExists(id)) {
-    if (collapsed) gantt.close(id); else gantt.open(id);
-  }
-}
-
-// ----------------------------------------------------------------------
-// Recherche par nom de tâche + affichage/masquage des liaisons
-// ----------------------------------------------------------------------
-function wireSearchAndPhaseFilter_() {
+function wireSearchInput_() {
   document.getElementById('searchInput').addEventListener('input', function (e) {
     searchQuery = e.target.value.trim().toLowerCase();
     gantt.render();
-  });
-
-  var btnPhaseFilter = document.getElementById('btnPhaseFilter');
-  var panel = document.getElementById('phaseFilterPanel');
-
-  btnPhaseFilter.addEventListener('click', function (e) {
-    e.stopPropagation();
-    panel.classList.toggle('open');
-  });
-  document.addEventListener('click', function (e) {
-    if (!panel.contains(e.target) && e.target !== btnPhaseFilter) {
-      panel.classList.remove('open');
-    }
   });
 }
 
@@ -1006,29 +1026,6 @@ function toggleGridVisible_() {
   gantt.render();
 }
 
-/**
- * Alimente l'auto-complétion du champ Phase avec, pour chaque tâche, non
- * seulement son chemin complet mais aussi CHAQUE préfixe de ce chemin
- * (ex: pour "Construction > Foundations", suggère aussi "Construction"
- * seul) : permet de découvrir/réutiliser une phase existante avant d'y
- * ajouter "> Nouvelle sous-phase", sans connaître la syntaxe à l'avance.
- */
-function updateGroupDatalist_() {
-  var seen = {};
-  var names = [];
-  Object.keys(currentTasksById).forEach(function (id) {
-    var g = currentTasksById[id].group;
-    if (!g) return;
-    var segments = splitPhasePath_(g);
-    for (var i = 1; i <= segments.length; i++) {
-      var prefix = segments.slice(0, i).join(' ' + PHASE_PATH_DELIMITER + ' ');
-      if (!seen[prefix]) { seen[prefix] = true; names.push(prefix); }
-    }
-  });
-  var datalist = document.getElementById('groupList');
-  datalist.innerHTML = names.map(function (n) { return '<option value="' + attr_(n) + '">'; }).join('');
-}
-
 // ----------------------------------------------------------------------
 // Modale de création / édition de tâche
 // ----------------------------------------------------------------------
@@ -1042,14 +1039,20 @@ function wireModalEvents_() {
   document.getElementById('btnDeleteTask').addEventListener('click', handleDeleteClick_);
 }
 
-function openTaskModal_(task) {
+/**
+ * @param {Object=} task Tâche à éditer, ou omis pour une création.
+ * @param {Object=} presetDefaults Valeurs pré-remplies pour une création
+ *   (ex: { parent } depuis le "+" de la colonne quickAdd — voir
+ *   wireQuickAddButton_). Ignoré si `task` est fourni.
+ */
+function openTaskModal_(task, presetDefaults) {
   var isNew = !task;
   var t = task
     ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
-    : {
-        id: '', name: '', group: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
-        progress: 0, dependencies: [], resource: '', color: '', extra: {}
-      };
+    : Object.assign({
+        id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
+        progress: 0, dependencies: [], resource: '', color: '', parent: '', extra: {}
+      }, presetDefaults || {});
 
   document.getElementById('modalTitle').textContent = isNew ? 'New Task' : 'Edit Task';
   var form = document.getElementById('taskForm');
@@ -1079,21 +1082,24 @@ function buildFormFieldsHtml_(schema, t) {
 
   html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
 
-  if (schema.map.group) {
-    html += field_('Phase',
-      '<input type="text" id="inputGroup" name="group" value="' + attr_(t.group) + '" list="groupList" placeholder="e.g. Construction &gt; Foundations">' +
-      '<div class="field-hint">Use "&gt;" to nest sub-phases, e.g. Construction &gt; Foundations</div>'
-    );
-  }
+  // Une tâche ayant déjà des sous-tâches est "sommaire" : ses dates et son
+  // avancement sont dérivés de ses enfants (voir recomputeParentRollups_
+  // côté serveur) et seraient de toute façon écrasés à l'enregistrement —
+  // les champs restent visibles pour information, mais non éditables.
+  var isSummary = !!(t.id && taskHasChildren_(t.id));
+  var lockedAttr = isSummary ? ' disabled title="Computed from this task\'s own sub-tasks"' : '';
 
   html += '<div class="form-row">' +
-            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required>', true) +
-            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required>', true) +
-            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '">', true) +
+            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required' + lockedAttr + '>', true) +
+            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required' + lockedAttr + '>', true) +
+            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '"' + lockedAttr + '>', true) +
           '</div>';
+  if (isSummary) {
+    html += '<div class="field-hint">This task has sub-tasks: its dates and progress are computed automatically and can\'t be edited directly.</div>';
+  }
 
   if (schema.map.progress) {
-    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '">');
+    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '"' + lockedAttr + '>');
   }
   if (schema.map.resource) {
     html += field_('Resource', buildResourcePickerHtml_(t.resource));
@@ -1116,6 +1122,23 @@ function buildFormFieldsHtml_(schema, t) {
     html += field_(
       'Dependencies (predecessor tasks)',
       '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>'
+    );
+  }
+
+  if (schema.map.parent) {
+    var parentCandidates = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id && !isDescendantOfTask_(o.id, t.id); });
+
+    var parentOptionsHtml = '<option value="">— None —</option>' + parentCandidates.map(function (o) {
+      var selected = t.parent === o.id ? ' selected' : '';
+      return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</option>';
+    }).join('');
+
+    html += field_(
+      'Parent Task',
+      '<select id="inputParent">' + parentOptionsHtml + '</select>' +
+      '<div class="field-hint">Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent\'s dates/progress will then be computed from its children.</div>'
     );
   }
 
@@ -1279,12 +1302,12 @@ function handleFormSubmit_(e) {
   var payload = {
     id: id,
     name: byId('inputName').value,
-    group: byId('inputGroup') ? byId('inputGroup').value : '',
     start: byId('inputStart').value,
     end: byId('inputEnd').value,
     progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
     resource: byId('inputResource') ? byId('inputResource').value : '',
     color: byId('inputColor') ? byId('inputColor').value : '',
+    parent: byId('inputParent') ? byId('inputParent').value : '',
     dependencies: dependencies,
     extra: extra
   };
@@ -1301,9 +1324,9 @@ function handleFormSubmit_(e) {
  * Créer/modifier passent par notre modale (pas d'interaction directe sur
  * le Gantt) : on peut se permettre une reconstruction complète de la vue
  * après chaque changement (renderGanttFromState_), plus simple et plus
- * sûre qu'un correctif incrémental — la hiérarchie de phases peut changer
- * (une tâche déplacée vers une nouvelle phase), ce qui se gère
- * naturellement lors d'une reconstruction complète.
+ * sûre qu'un correctif incrémental — la hiérarchie peut changer (une
+ * tâche déplacée vers un nouveau parent), ce qui se gère naturellement
+ * lors d'une reconstruction complète.
  */
 function saveTaskOptimistic_(payload, isNew) {
   closeTaskModal_();
@@ -1322,7 +1345,6 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[created.id] = created;
         renderGanttFromState_();
         applyCascadedUpdates_(created.cascaded);
-        refreshResourcesAndPhaseUi_();
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
@@ -1344,7 +1366,6 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[updated.id] = updated;
         renderGanttFromState_();
         applyCascadedUpdates_(updated.cascaded);
-        refreshResourcesAndPhaseUi_();
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
@@ -1357,30 +1378,37 @@ function saveTaskOptimistic_(payload, isNew) {
   }
 }
 
-function refreshResourcesAndPhaseUi_() {
-  updatePhaseFilterList_();
-  updateGroupDatalist_();
-}
-
 function handleDeleteClick_() {
   var form = document.getElementById('taskForm');
   var id = form.dataset.taskId;
   if (!id) return;
-  if (!confirm('Permanently delete this task? Dependencies pointing to it will also be cleaned up.')) return;
+
+  // La suppression est en cascade côté serveur (sous-tâches, récursivement
+  // — voir deleteTask dans DataService.gs) : on prévient l'utilisateur et
+  // on retire tout de suite tout le sous-arbre optimiste, pas seulement
+  // la tâche cliquée.
+  var idsToDelete = collectDescendantIdsClient_(id);
+  var message = idsToDelete.length > 1
+    ? 'Permanently delete this task AND its ' + (idsToDelete.length - 1) + ' sub-task(s)? Dependencies pointing to any of them will also be cleaned up.'
+    : 'Permanently delete this task? Dependencies pointing to it will also be cleaned up.';
+  if (!confirm(message)) return;
 
   closeTaskModal_();
-  var backup = currentTasksById[id];
-  delete currentTasksById[id];
+  var backup = {};
+  idsToDelete.forEach(function (deleteId) {
+    backup[deleteId] = currentTasksById[deleteId];
+    delete currentTasksById[deleteId];
+  });
   renderGanttFromState_();
   setSaveStatus_('saving');
 
   google.script.run
-    .withSuccessHandler(function () {
-      refreshResourcesAndPhaseUi_();
+    .withSuccessHandler(function (result) {
+      applyCascadedUpdates_(result && result.cascaded); // rollup de l'ancien parent, s'il y en avait un
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
-      currentTasksById[id] = backup;
+      Object.keys(backup).forEach(function (deleteId) { currentTasksById[deleteId] = backup[deleteId]; });
       renderGanttFromState_();
       setSaveStatus_('error');
       showToast_('Delete failed: ' + errorMessage_(err), 'error');
@@ -1403,7 +1431,7 @@ function wireToolbarEvents_() {
     gantt.showDate(new Date());
   });
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
-  wireSearchAndPhaseFilter_();
+  wireSearchInput_();
 }
 
 // ----------------------------------------------------------------------
@@ -1539,18 +1567,29 @@ function errorMessage_(err) {
   return err.message || String(err);
 }
 
+/** Remonte la chaîne des tâches parentes jusqu'à la racine (tâche sans parent, ou parent invalide/cyclique) et retourne son ID. */
+function rootAncestorId_(task) {
+  var current = task;
+  var visited = {};
+  while (current && current.parent && current.parent !== current.id && currentTasksById[current.parent] && !visited[current.id]) {
+    visited[current.id] = true;
+    current = currentTasksById[current.parent];
+  }
+  return current.id;
+}
+
 // ----------------------------------------------------------------------
-// Couleur par défaut déduite de la phase racine (utilisée quand une
-// tâche/phase n'a pas de couleur explicite dans la colonne "Couleur").
+// Couleur par défaut déduite de la tâche racine (utilisée quand une
+// tâche n'a pas de couleur explicite dans la colonne "Couleur").
 // Assignée en ORDRE FIXE de première rencontre (jamais par hachage) :
 // la palette catégorielle n'est validée (distinction daltonisme) que
 // dans cet ordre précis.
 // ----------------------------------------------------------------------
-function colorForGroup_(rootPhase) {
-  if (!phaseColorAssignment[rootPhase]) {
-    phaseColorAssignment[rootPhase] = COLOR_PRESETS[nextPaletteIndex % COLOR_PRESETS.length];
+function colorForRootAncestor_(rootId) {
+  if (!rootColorAssignment_[rootId]) {
+    rootColorAssignment_[rootId] = COLOR_PRESETS[nextPaletteIndex % COLOR_PRESETS.length];
     nextPaletteIndex++;
   }
-  return phaseColorAssignment[rootPhase];
+  return rootColorAssignment_[rootId];
 }
 </script>

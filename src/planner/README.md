@@ -6,8 +6,11 @@ Script autonome** (standalone, non lié à une feuille), avec une **Google
 Sheet comme base de données** et
 [**DHTMLX Gantt (édition Community, MIT)**](https://github.com/DHTMLX/gantt)
 pour l'affichage — une librairie de Gantt dédiée, pas une timeline générique
-détournée : dépendances, jalons et hiérarchie de phases repliable y sont
-natifs, sans code de rendu personnalisé à maintenir.
+détournée : dépendances, jalons et hiérarchie de tâches repliable y sont
+natifs, sans code de rendu personnalisé à maintenir. Comme dans Microsoft
+Project, il n'existe **qu'un seul mécanisme de hiérarchie** : une "phase"
+n'est rien de plus qu'une tâche sans parent (voir "Sous-tâches et rollup"
+ci-dessous).
 
 Le code est géré indépendamment de vos Google Sheets (versionné ici, sur
 GitHub) : le projet Apps Script se contente de pointer vers la feuille de
@@ -20,7 +23,18 @@ l'application (le "mode admin").
 - Diagramme de Gantt interactif : glisser-déposer pour déplacer/redimensionner une tâche.
 - Dépendances entre tâches : glissez depuis le bord d'une barre vers une autre pour créer
   un lien, avec détection des cycles côté serveur.
-- Réordonnancement des tâches par glisser-déposer, au sein d'une même phase.
+- Réordonnancement des tâches par glisser-déposer, au sein d'une même tâche parente.
+- Sous-tâches : un bouton "+" (colonne dédiée dans le panneau de gauche — fait
+  maison, pas la colonne `{name:"add"}` native de DHTMLX, qui crée réellement
+  une tâche côté client sans passer de façon fiable par un événement
+  interceptable) crée une sous-tâche de la tâche cliquée (le bouton "New Task"
+  de la barre d'outils sert lui à créer une tâche de premier niveau, sans
+  parent — une "phase"). Une tâche ayant des sous-tâches devient une
+  tâche "sommaire" :
+  ses dates et son avancement sont recalculés automatiquement à partir de ses
+  enfants (min/max des dates, moyenne pondérée par la durée pour l'avancement),
+  aussi bien à l'affichage qu'à l'enregistrement — voir "Sous-tâches et rollup"
+  ci-dessous. Supprimer une tâche supprime aussi toute sa descendance.
 - Formulaire de tâche **généré dynamiquement à partir des en-têtes de la feuille** :
   ajoutez une colonne dans la Google Sheet (ex: "Budget"), elle apparaît automatiquement
   comme champ dans le formulaire — sans toucher au code.
@@ -75,7 +89,9 @@ l'application (le "mode admin").
 5. Au premier lancement, l'écran **Connexion à une Google Sheet** s'affiche : collez
    l'URL de la Google Sheet à utiliser comme source de données (elle peut être
    totalement vide), cliquez sur **Se connecter**, puis **Créer un exemple ici**
-   pour générer la feuille `Tasks` avec un exemple de planning sur 4 phases / 8 tâches
+   pour générer la feuille `Tasks` avec un exemple de planning sur 4 phases (14
+   tâches au total, dont une sous-tâche imbriquée sur 2 niveaux pour illustrer
+   que la profondeur de hiérarchie est libre)
    (ou **Charger le planning** si vous avez déjà préparé vos propres colonnes).
 6. Pour changer de projet plus tard (une autre Google Sheet), utilisez le bouton
    des **paramètres** (icône engrenage) dans la barre d'outils : cela rouvre le
@@ -93,11 +109,11 @@ noms de colonnes ci-dessous (insensible aux accents/majuscules) — voir
 | Tâche | ✅ | Nom de la tâche. |
 | Date Début | ✅ | Date de début (format date Sheets). |
 | Date Fin | ✅ | Date de fin. |
-| Groupe | — | Phase (regroupe les tâches, panneau repliable). Sous-phases imbriquées via `>` (ex: `Construction > Fondations`). |
 | Avancement | — | Pourcentage d'avancement (0-100). |
 | Dépendances | — | Liste d'IDs séparés par des virgules (ex: `T1,T2`). |
 | Ressource | — | Personne(s) assignée(s), séparées par des virgules (ex: `Alice, Bob`). |
-| Couleur | — | Couleur hexadécimale de la barre (ex: `#4f8cff`), sinon une couleur est déduite du groupe. |
+| Couleur | — | Couleur hexadécimale de la barre (ex: `#4f8cff`), sinon une couleur est déduite de la tâche racine. |
+| Parent | — | ID d'une autre tâche : fait de la ligne courante une sous-tâche, et **seul mécanisme de hiérarchie** de l'application (il n'y a pas de colonne "Phase/Groupe" séparée — une phase est simplement une tâche sans parent). Voir "Sous-tâches et rollup" ci-dessous. |
 
 **Toute autre colonne** (ex: "Notes", "Budget", "Client"...) est automatiquement
 traitée comme un champ personnalisé : elle s'affiche dans le formulaire d'édition
@@ -140,6 +156,39 @@ souci. Si vous partagez cette web app avec d'autres personnes, gardez à l'espri
 qu'elles pourraient changer la feuille source pour tout le monde via le bouton des paramètres ;
 dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet.
 
+## Sous-tâches et rollup
+
+Une tâche peut avoir une autre tâche comme parent (colonne "Parent", voir
+tableau ci-dessus) : elle devient alors sa **sous-tâche**. Dès qu'une tâche a
+au moins une sous-tâche, elle devient elle-même une tâche **sommaire**
+("summary task", même principe qu'un projet dans MS Project) :
+
+- Ses dates (début = la plus précoce de ses enfants, fin = la plus tardive)
+  et son avancement (moyenne pondérée par la durée de chaque enfant, un jalon
+  comptant pour 1 jour) sont **recalculés automatiquement côté serveur**
+  (`recomputeParentRollups_` dans `DataService.gs`) à chaque création,
+  modification, déplacement ou suppression touchant l'un de ses enfants —
+  et propagés vers le haut si elle est elle-même la sous-tâche d'une autre
+  (hiérarchie sur plusieurs niveaux).
+- Ses propres champs Date/Durée/Avancement deviennent **non éditables** dans
+  le formulaire (toute valeur saisie serait immédiatement écrasée par le
+  recalcul) — le formulaire les affiche en lecture seule avec une note
+  explicative plutôt que de les cacher.
+- Elle ne peut pas être déplacée/redimensionnée directement sur le
+  diagramme (ses dates suivent ses enfants, pas l'inverse).
+- **Supprimer une tâche supprime toute sa descendance** (sous-tâches,
+  sous-sous-tâches...), comportement volontaire aligné sur celui de DHTMLX
+  Gantt — la boîte de confirmation indique le nombre de sous-tâches
+  concernées.
+
+Pour créer une sous-tâche : cliquez sur le "+" qui apparaît au survol d'une
+ligne de tâche dans le panneau de gauche (colonne dédiée à côté de "Task") —
+la modale s'ouvre avec le Parent déjà pré-rempli. Le champ "Parent Task" du
+formulaire permet aussi de rattacher/détacher une tâche existante (ou de la
+laisser vide pour en faire une tâche de premier niveau, une "phase") ; toute
+affectation qui créerait un cycle (une tâche devenant sa propre ancêtre) est
+refusée côté serveur.
+
 ## Notes de conception
 
 - **DHTMLX Gantt plutôt que vis-timeline** : le projet utilisait initialement
@@ -151,13 +200,26 @@ dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet.
   la source de vérité côté client (voir `JavaScript.html`) ; la vue DHTMLX n'est
   qu'une **projection** reconstruite à partir de cet état
   (`renderGanttFromState_` / `buildGanttPayload_`), jamais l'inverse.
-- **Phases = tâches "project" synthétiques** : la colonne Phase/Groupe (avec sa
-  syntaxe `>` pour les sous-phases) est toujours un simple champ texte de la
-  feuille ; côté client, elle est transformée en tâches DHTMLX de type
-  `"project"` (identifiants préfixés `phase::`) servant de parents aux tâches
-  réelles — la hiérarchie repliable de DHTMLX fait le reste nativement.
-- **Détection de cycles** : toute tentative de créer une dépendance qui formerait
-  une boucle (A dépend de B qui dépend de A) est refusée côté serveur.
+- **Hiérarchie unifiée (pas de colonne Phase/Groupe séparée)** : le projet a
+  démarré avec deux mécanismes de hiérarchie distincts — une colonne
+  "Groupe/Phase" en texte libre (avec syntaxe `>` pour les sous-phases,
+  projetée côté client en tâches DHTMLX synthétiques de type `"project"`) et
+  la colonne "Parent" pour les sous-tâches. Comme dans MS Project, une phase
+  n'étant conceptuellement qu'une tâche récapitulative de plus haut niveau,
+  les deux mécanismes ont été fusionnés en un seul : la colonne "Parent" est
+  désormais l'unique source de vérité de la hiérarchie, à profondeur libre
+  (`buildGanttPayload_` dans `JavaScript.html` n'a donc plus besoin de
+  synthétiser un arbre de phases séparé). Côté serveur, `applyCascadeAndRollup_`
+  (`DataService.gs`) boucle sur l'auto-scheduling par dépendances et le rollup
+  des tâches parentes jusqu'à stabilisation, pour rester correct même quand
+  une tâche dépend d'une tâche sommaire (un cas nouveau une fois les phases
+  unifiées avec les tâches). Cette simplification a aussi permis de retirer
+  le panneau de filtre "Phases" dédié : les triangles de repli natifs de
+  DHTMLX (dont l'état est mémorisé pour toute tâche ayant des enfants, pas
+  seulement les anciennes phases) couvrent le même besoin plus simplement.
+- **Détection de cycles** : toute tentative de créer une dépendance — ou une
+  relation parent/sous-tâche — qui formerait une boucle est refusée côté
+  serveur (`taskDependsOn_` / `wouldCreateParentCycle_` dans `DataService.gs`).
 - **Résilience concurrentielle** : les écritures utilisent `LockService`, et la
   résolution ID → ligne de la feuille est vérifiée avant chaque écriture (avec
   reconstruction automatique de l'index en cas d'incohérence), pour rester

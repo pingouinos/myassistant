@@ -33,11 +33,6 @@
       <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
     </div>
 
-    <div class="dropdown">
-      <button id="btnPhaseFilter" class="btn" title="Collapse/expand phases"><span data-icon="folder"></span> Phases</button>
-      <div id="phaseFilterPanel" class="dropdown-panel"></div>
-    </div>
-
     <div class="toolbar-sep"></div>
 
     <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
@@ -92,12 +87,11 @@
     </div>
   </div>
 
-  <datalist id="groupList"></datalist>
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- DHTMLX Gantt: purpose-built Gantt engine (replaces vis-timeline + our
-       custom ArrowLib.html — dependencies, milestones and collapsible
-       phases are all native here, not hand-built workarounds). -->
+       custom ArrowLib.html — dependencies, milestones and a collapsible
+       task hierarchy are all native here, not hand-built workarounds). -->
   <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
   <script>
     // Si jsDelivr a échoué (réseau, bloqueur de script...), on retente

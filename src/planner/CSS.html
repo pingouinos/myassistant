@@ -86,45 +86,6 @@
   }
   .search-input:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
 
-  .dropdown { position: relative; }
-  .dropdown-panel {
-    display: none;
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    min-width: 220px;
-    max-height: 320px;
-    overflow-y: auto;
-    background: var(--color-panel);
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.15);
-    padding: 10px;
-    z-index: 40;
-  }
-  .dropdown-panel.open { display: block; }
-  .dropdown-panel .phase-option {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 4px;
-    font-size: 13px;
-    cursor: pointer;
-    border-radius: 4px;
-  }
-  .dropdown-panel .phase-option:hover { background: #f0f2f5; }
-  .dropdown-panel .phase-actions {
-    display: flex;
-    justify-content: space-between;
-    padding-top: 8px;
-    margin-top: 6px;
-    border-top: 1px solid var(--color-border);
-  }
-  .dropdown-panel .phase-actions button {
-    background: none; border: none; color: var(--color-primary);
-    font-size: 12px; cursor: pointer; padding: 4px;
-  }
-
   .project-label {
     display: inline-flex;
     align-items: center;
@@ -333,6 +294,24 @@
     border-radius: 6px;
   }
   .icon-btn:hover { background: #f0f2f5; }
+
+  /* Bouton "+" fait maison de la colonne "quickAdd" (voir JavaScript.html,
+     wireQuickAddButton_) : créer une tâche/sous-tâche depuis une ligne du
+     panneau de gauche, sans passer par la lightbox native de DHTMLX. */
+  .quick-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    color: var(--color-text-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+  }
+  .quick-add-btn:hover { background: var(--color-primary); color: #fff; }
 
   .modal-body {
     padding: 18px 20px;

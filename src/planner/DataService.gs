@@ -109,18 +109,19 @@ function createTask(taskFormData) {
     tasks.push(task);
     patchIdRowMap_(task.id, nextRow);
 
-    // Si la tâche est créée avec des dépendances déjà choisies dans le
-    // formulaire, on aligne immédiatement sa date de début sur celles-ci
-    // (en conservant la durée saisie), plutôt que de garder les dates
-    // par défaut du formulaire.
-    var cascaded = cascadeSchedule_(tasks, schema, sheet, task.id, true);
-    if (cascaded.length && cascaded[0].id === task.id) {
-      task.start = cascaded[0].start;
-      task.end = cascaded[0].end;
+    // Si la tâche est créée avec des dépendances et/ou un parent déjà
+    // choisis dans le formulaire, on aligne immédiatement sa date de début
+    // sur ses dépendances (en conservant la durée saisie), et on recalcule
+    // le rollup de sa tâche parente le cas échéant (voir applyCascadeAndRollup_).
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, true);
+    var selfUpdate = updates.filter(function (u) { return u.id === task.id; })[0];
+    if (selfUpdate) {
+      task.start = selfUpdate.start;
+      task.end = selfUpdate.end;
     }
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    task.cascaded = cascaded;
+    task.cascaded = updates;
     return task;
   } finally {
     lock.releaseLock();
@@ -151,6 +152,7 @@ function updateTask(taskFormData) {
     var task = normalizeIncomingTask_(taskFormData);
     task.id = taskFormData.id;
     if (!task.dependencies) task.dependencies = existing ? existing.dependencies : [];
+    var oldParent = existing ? existing.parent : '';
 
     // Empêche la création de dépendances circulaires (ex: A dépend de B
     // qui dépend déjà, directement ou indirectement, de A).
@@ -162,6 +164,12 @@ function updateTask(taskFormData) {
         throw new Error('Dependency on "' + depId + '" would create a circular loop.');
       }
     });
+
+    // Même logique pour la hiérarchie parent/sous-tâche : une tâche ne peut
+    // pas devenir sa propre ancêtre.
+    if (task.parent && wouldCreateParentCycle_(tasks, task.id, task.parent)) {
+      throw new Error('This parent assignment would create a circular hierarchy.');
+    }
 
     var row = resolveRow_(task.id, schema);
     var rowArray = taskToRowArray_(task, schema);
@@ -175,10 +183,20 @@ function updateTask(taskFormData) {
     // Répercute le changement sur les tâches en aval qui dépendent de
     // celle-ci (auto-scheduling), sans jamais toucher à la tâche éditée
     // elle-même (l'utilisateur vient de la positionner volontairement).
-    var cascaded = cascadeSchedule_(tasks, schema, sheet, task.id, false);
+    // Recalcule aussi le rollup de son (nouveau) parent, de l'ancien parent
+    // s'il vient de perdre cette tâche comme enfant, et — si la tâche
+    // éditée a elle-même des enfants — le sien propre : ses dates/avancement
+    // viennent d'être écrits (rowArray ci-dessus) avec ce que contenait le
+    // formulaire, on ne veut jamais laisser une valeur saisie à la main
+    // "coller" sur une tâche sommaire (voir applyCascadeAndRollup_).
+    var extraParentSeeds = [];
+    if (oldParent && oldParent !== task.parent) extraParentSeeds.push(oldParent);
+    if (tasks.some(function (x) { return x.parent === task.id; })) extraParentSeeds.push(task.id);
+
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, false, extraParentSeeds);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    task.cascaded = cascaded;
+    task.cascaded = updates;
     return task;
   } finally {
     lock.releaseLock();
@@ -212,20 +230,25 @@ function updateTaskSchedule(id, startISO, endISO) {
     var t = tasks.filter(function (x) { return x.id === id; })[0];
     if (t) { t.start = startISO; t.end = endISO; }
 
-    // Auto-scheduling : répercute le déplacement sur les tâches en aval.
-    var cascaded = cascadeSchedule_(tasks, schema, sheet, id, false);
+    // Auto-scheduling : répercute le déplacement sur les tâches en aval,
+    // et le rollup sur la/les tâche(s) parente(s) concernée(s).
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, id, false);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    return { id: id, start: startISO, end: endISO, cascaded: cascaded };
+    return { id: id, start: startISO, end: endISO, cascaded: updates };
   } finally {
     lock.releaseLock();
   }
 }
 
 /**
- * Supprime une tâche et nettoie les dépendances des autres tâches qui
- * pointaient vers elle (sinon le diagramme tenterait de dessiner des
- * flèches vers un élément qui n'existe plus).
+ * Supprime une tâche, TOUTE sa descendance (sous-tâches, récursivement —
+ * comportement volontaire, aligné sur celui de la librairie DHTMLX), et
+ * nettoie les dépendances des autres tâches qui pointaient vers l'une des
+ * tâches supprimées (sinon le diagramme tenterait de dessiner des flèches
+ * vers des éléments qui n'existent plus). Si la tâche supprimée avait
+ * elle-même un parent, son rollup est recalculé (elle vient de perdre un
+ * enfant).
  */
 function deleteTask(id) {
   var lock = LockService.getScriptLock();
@@ -233,22 +256,32 @@ function deleteTask(id) {
   try {
     var schema = getSchema_(false);
     var sheet = getTasksSheet_();
-    var row = resolveRow_(id, schema);
-
-    sheet.deleteRow(row);
-    // La suppression décale toutes les lignes suivantes : on reconstruit
-    // l'index {id -> ligne} plutôt que de tenter un correctif partiel.
-    rebuildIdRowMap_(schema);
 
     var tasks = cacheGet_(CACHE_KEYS.TASKS);
     if (!tasks) tasks = readAllTasksFromSheet_(schema);
-    tasks = tasks.filter(function (t) { return t.id !== id; });
+
+    var deletedTask = tasks.filter(function (t) { return t.id === id; })[0];
+    var formerParent = deletedTask ? deletedTask.parent : '';
+
+    var idsToDelete = schema.map.parent ? collectDescendantIds_(tasks, id) : [id];
+
+    // Chaque suppression décale les lignes suivantes : on reconstruit
+    // l'index {id -> ligne} après chacune plutôt que de tenter un
+    // correctif partiel.
+    idsToDelete.forEach(function (deleteId) {
+      var row = resolveRow_(deleteId, schema);
+      sheet.deleteRow(row);
+      rebuildIdRowMap_(schema);
+    });
+
+    tasks = tasks.filter(function (t) { return idsToDelete.indexOf(t.id) === -1; });
 
     var affectedIds = [];
     if (schema.map.dependencies) {
       tasks.forEach(function (t) {
-        if (t.dependencies.indexOf(id) !== -1) {
-          t.dependencies = t.dependencies.filter(function (d) { return d !== id; });
+        var remaining = t.dependencies.filter(function (d) { return idsToDelete.indexOf(d) === -1; });
+        if (remaining.length !== t.dependencies.length) {
+          t.dependencies = remaining;
           affectedIds.push(t.id);
           var r = resolveRow_(t.id, schema);
           sheet.getRange(r, schema.map.dependencies.index + 1).setValue(joinDependencies_(t.dependencies));
@@ -256,8 +289,17 @@ function deleteTask(id) {
       });
     }
 
+    // La suppression ne déplace rien directement (pas de seed de cascade),
+    // mais si l'ancien parent perd son dernier enfant restant, son rollup
+    // change — ce qui peut à son tour affecter d'éventuels successeurs
+    // (une autre tâche dépendant de ce parent) : applyCascadeAndRollup_
+    // gère cet enchaînement.
+    var updates = formerParent
+      ? applyCascadeAndRollup_(tasks, schema, sheet, [], false, [formerParent])
+      : [];
+
     cacheSet_(CACHE_KEYS.TASKS, tasks);
-    return { id: id, affected: affectedIds };
+    return { id: id, deletedIds: idsToDelete, affected: affectedIds, cascaded: updates };
   } finally {
     lock.releaseLock();
   }
@@ -297,11 +339,12 @@ function addDependency(fromId, toId) {
     sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies_(target.dependencies));
 
     // Auto-scheduling : la tâche cible vient de gagner une contrainte,
-    // elle est donc elle-même candidate au recalcul, puis ses successeurs.
-    var cascaded = cascadeSchedule_(tasks, schema, sheet, toId, true);
+    // elle est donc elle-même candidate au recalcul, puis ses successeurs
+    // et le rollup de la/les tâche(s) parente(s) concernée(s).
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, toId, true);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    return { id: toId, dependencies: target.dependencies, cascaded: cascaded };
+    return { id: toId, dependencies: target.dependencies, cascaded: updates };
   } finally {
     lock.releaseLock();
   }
@@ -335,7 +378,8 @@ function removeDependency(fromId, toId) {
 
 /**
  * Réordonne une tâche par glisser-déposer, en la déplaçant physiquement
- * juste avant/après une autre tâche DE LA MÊME PHASE dans la feuille.
+ * juste avant/après une autre tâche AYANT LE MÊME PARENT dans la feuille
+ * (deux tâches racines - sans parent - comptent comme "même parent").
  * L'ordre d'affichage est entièrement dérivé de l'ordre des lignes de la
  * feuille (il n'existe pas de colonne "Ordre" dédiée) : on déplace donc
  * réellement la ligne, plutôt que de s'appuyer sur `Sheet.moveRows` (dont
@@ -344,11 +388,11 @@ function removeDependency(fromId, toId) {
  * on la supprime, puis on insère une ligne vide à la position cible et on
  * y réécrit les valeurs : chaque étape est sans ambiguïté.
  *
- * Étape 1 : ne gère que le réordonnancement au sein d'une même phase ; le
- * changement de phase par glisser-déposer sera géré séparément.
+ * Étape 1 : ne gère que le réordonnancement au sein d'un même parent ; le
+ * changement de parent par glisser-déposer sera géré séparément.
  *
  * @param {string} draggedId Tâche déplacée.
- * @param {string} targetId Tâche de référence (doit être dans la même phase).
+ * @param {string} targetId Tâche de référence (doit avoir le même parent).
  * @param {boolean} insertBefore Si true, insère avant targetId, sinon après.
  * @return {{moved:boolean}}
  */
@@ -367,8 +411,8 @@ function reorderTask(draggedId, targetId, insertBefore) {
     var dragged = tasks.filter(function (t) { return t.id === draggedId; })[0];
     var target = tasks.filter(function (t) { return t.id === targetId; })[0];
     if (!dragged || !target) throw new Error('Task not found.');
-    if (dragged.group !== target.group) {
-      throw new Error('Tasks must belong to the same phase to be reordered this way.');
+    if ((dragged.parent || '') !== (target.parent || '')) {
+      throw new Error('Tasks must have the same parent to be reordered this way.');
     }
 
     var sourceRow = resolveRow_(draggedId, schema);
@@ -503,6 +547,55 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
   return updated;
 }
 
+/**
+ * Enchaîne cascadeSchedule_ (auto-scheduling par dépendances) et
+ * recomputeParentRollups_ (rollup des tâches parentes) jusqu'à stabilité :
+ * comme une tâche parente peut elle-même avoir des dépendants (une autre
+ * tâche dépendant explicitement d'une phase, par exemple), un rollup peut
+ * à son tour déclencher un nouveau tour de cascade, qui peut lui-même
+ * affecter un autre parent, etc. Le plafond de 10 tours n'est qu'un
+ * garde-fou (la détection de cycles empêche déjà toute boucle infinie
+ * réelle) — en pratique, la hiérarchie/les dépendances d'un planning ne
+ * sont jamais assez profondes pour l'atteindre.
+ *
+ * @param {Array} tasks Liste des tâches en mémoire, à jour.
+ * @param {Object} schema Schéma courant.
+ * @param {Sheet} sheet Feuille cible.
+ * @param {string|Array<string>} seedIds Tâche(s) à l'origine du recalcul
+ *   (transmis à cascadeSchedule_ ; peut être un tableau vide si seul un
+ *   rollup direct est nécessaire, voir deleteTask).
+ * @param {boolean} includeSeedItself Voir cascadeSchedule_.
+ * @param {Array<string>=} extraParentSeeds Tâches parentes à recalculer dès
+ *   le premier tour, en plus de celles déduites de seedIds (ex: un ancien
+ *   parent qui vient de perdre un enfant).
+ * @return {Array<{id:string, start:string, end:string, progress:number=}>}
+ */
+function applyCascadeAndRollup_(tasks, schema, sheet, seedIds, includeSeedItself, extraParentSeeds) {
+  var allUpdates = [];
+  var currentSeeds = seedIds ? (Array.isArray(seedIds) ? seedIds.slice() : [seedIds]) : [];
+  var currentIncludeSeed = includeSeedItself;
+  var pendingExtraSeeds = extraParentSeeds || [];
+
+  for (var pass = 0; pass < 10; pass++) {
+    var cascaded = currentSeeds.length ? cascadeSchedule_(tasks, schema, sheet, currentSeeds, currentIncludeSeed) : [];
+    var changedIds = (currentIncludeSeed ? currentSeeds : []).concat(cascaded.map(function (c) { return c.id; }));
+    var parentSeeds = collectParentSeeds_(tasks, changedIds).concat(pendingExtraSeeds);
+    pendingExtraSeeds = []; // uniquement au premier tour
+
+    var rollup = recomputeParentRollups_(tasks, schema, sheet, parentSeeds);
+    allUpdates = allUpdates.concat(cascaded, rollup);
+
+    if (!rollup.length) break; // plus rien à propager
+
+    // Les tâches parentes qui viennent de changer via rollup peuvent avoir
+    // elles-mêmes des dépendants : nouveau tour de cascade à partir d'elles.
+    currentSeeds = rollup.map(function (r) { return r.id; });
+    currentIncludeSeed = true;
+  }
+
+  return allUpdates;
+}
+
 // -------------------------------------------------------------------
 // Fonctions internes
 // -------------------------------------------------------------------
@@ -532,13 +625,13 @@ function rowToTask_(row, schema, rowNumber) {
   var task = {
     id: String(get('id')),
     name: String(get('name') || ''),
-    group: schema.map.group ? String(get('group') || 'No group') : 'No group',
     start: formatDateForClient_(get('start')),
     end: formatDateForClient_(get('end')),
     progress: schema.map.progress ? clamp_(Number(get('progress')) || 0, 0, 100) : 0,
     dependencies: schema.map.dependencies ? parseDependencies_(get('dependencies')) : [],
     resource: schema.map.resource ? String(get('resource') || '') : '',
     color: schema.map.color ? String(get('color') || '') : '',
+    parent: schema.map.parent ? String(get('parent') || '') : '',
     extra: {},
     row: rowNumber
   };
@@ -556,13 +649,13 @@ function taskToRowArray_(task, schema) {
 
   if (schema.map.id) row[schema.map.id.index] = task.id;
   if (schema.map.name) row[schema.map.name.index] = task.name || '';
-  if (schema.map.group) row[schema.map.group.index] = task.group || '';
   if (schema.map.start) row[schema.map.start.index] = formatDateForSheet_(task.start);
   if (schema.map.end) row[schema.map.end.index] = formatDateForSheet_(task.end);
   if (schema.map.progress) row[schema.map.progress.index] = clamp_(Number(task.progress) || 0, 0, 100);
   if (schema.map.dependencies) row[schema.map.dependencies.index] = joinDependencies_(task.dependencies || []);
   if (schema.map.resource) row[schema.map.resource.index] = task.resource || '';
   if (schema.map.color) row[schema.map.color.index] = task.color || '';
+  if (schema.map.parent) row[schema.map.parent.index] = task.parent || '';
 
   schema.extra.forEach(function (col) {
     var hasValue = task.extra && Object.prototype.hasOwnProperty.call(task.extra, col.header);
@@ -585,7 +678,6 @@ function normalizeIncomingTask_(data) {
   return {
     id: data.id || '',
     name: String(data.name).trim(),
-    group: data.group ? String(data.group).trim() : 'No group',
     start: data.start,
     end: data.end,
     progress: clamp_(Number(data.progress) || 0, 0, 100),
@@ -594,6 +686,7 @@ function normalizeIncomingTask_(data) {
       : undefined,
     resource: data.resource ? String(data.resource).trim() : '',
     color: data.color ? String(data.color).trim() : '',
+    parent: data.parent ? String(data.parent).trim() : '',
     extra: data.extra && typeof data.extra === 'object' ? data.extra : {}
   };
 }
@@ -614,6 +707,146 @@ function taskDependsOn_(tasks, startId, targetId, visited) {
   return t.dependencies.some(function (depId) {
     return taskDependsOn_(tasks, depId, targetId, visited);
   });
+}
+
+/**
+ * Indique si assigner `newParentId` comme parent de `taskId` créerait un
+ * cycle, c-à-d si `newParentId` est déjà (directement ou indirectement)
+ * un descendant de `taskId` — dans ce cas, taskId deviendrait son propre
+ * ancêtre. Remonte la chaîne des parents à partir de newParentId.
+ */
+function wouldCreateParentCycle_(tasks, taskId, newParentId) {
+  if (!newParentId) return false;
+  if (newParentId === taskId) return true;
+
+  var byId = {};
+  tasks.forEach(function (t) { byId[t.id] = t; });
+
+  var current = byId[newParentId];
+  var visited = {};
+  while (current && current.parent) {
+    if (current.parent === taskId) return true;
+    if (visited[current.id]) break; // cycle préexistant ailleurs : pas notre souci ici
+    visited[current.id] = true;
+    current = byId[current.parent];
+  }
+  return false;
+}
+
+/** IDs des tâches parentes (directes) des tâches listées — alimente recomputeParentRollups_. */
+function collectParentSeeds_(tasks, ids) {
+  var byId = {};
+  tasks.forEach(function (t) { byId[t.id] = t; });
+  var seeds = [];
+  ids.forEach(function (id) {
+    var t = byId[id];
+    if (t && t.parent) seeds.push(t.parent);
+  });
+  return seeds;
+}
+
+/** IDs de rootId et de toute sa descendance (sous-tâches, récursivement) — utilisé par deleteTask pour la suppression en cascade. */
+function collectDescendantIds_(tasks, rootId) {
+  var childrenOf = {};
+  tasks.forEach(function (t) {
+    if (t.parent) {
+      if (!childrenOf[t.parent]) childrenOf[t.parent] = [];
+      childrenOf[t.parent].push(t.id);
+    }
+  });
+
+  var result = [rootId];
+  var queue = [rootId];
+  while (queue.length) {
+    var current = queue.shift();
+    (childrenOf[current] || []).forEach(function (childId) {
+      result.push(childId);
+      queue.push(childId);
+    });
+  }
+  return result;
+}
+
+/**
+ * Recalcule et persiste les dates (min/max des enfants) et l'avancement
+ * (moyenne pondérée par la durée) des tâches "parentes" (tâches sommaires),
+ * en remontant la hiérarchie aussi loin que nécessaire — une tâche parente
+ * peut elle-même être l'enfant d'une autre. `seedParentIds` liste les
+ * tâches parentes potentiellement affectées (typiquement : le parent
+ * direct d'une tâche qui vient de changer, plus son ancien parent en cas
+ * de ré-affectation) ; leurs propres ancêtres sont déduits automatiquement.
+ * Une tâche parente qui n'a (plus) aucun enfant garde ses dernières
+ * valeurs connues plutôt que d'être réinitialisée.
+ * @return {Array<{id:string, start:string, end:string, progress:number}>}
+ */
+function recomputeParentRollups_(tasks, schema, sheet, seedParentIds) {
+  if (!schema.map.parent || !seedParentIds || !seedParentIds.length) return [];
+
+  var byId = {};
+  tasks.forEach(function (t) { byId[t.id] = t; });
+
+  var childrenOf = {};
+  tasks.forEach(function (t) {
+    if (t.parent && byId[t.parent]) {
+      if (!childrenOf[t.parent]) childrenOf[t.parent] = [];
+      childrenOf[t.parent].push(t.id);
+    }
+  });
+
+  var toRecompute = {};
+  var queue = seedParentIds.filter(function (id) { return byId[id]; });
+  while (queue.length) {
+    var pid = queue.shift();
+    if (toRecompute[pid]) continue;
+    toRecompute[pid] = true;
+    var grandparent = byId[pid].parent;
+    if (grandparent && byId[grandparent]) queue.push(grandparent);
+  }
+
+  var depthCache = {};
+  function depthOf(id) {
+    if (depthCache[id] !== undefined) return depthCache[id];
+    var t = byId[id];
+    var d = (t && t.parent && byId[t.parent]) ? depthOf(t.parent) + 1 : 0;
+    depthCache[id] = d;
+    return d;
+  }
+  // Du plus profond au moins profond : un niveau doit lire ses propres
+  // enfants (déjà recalculés s'il s'agit eux-mêmes de tâches parentes)
+  // avant que son propre parent ne soit à son tour recalculé.
+  var ordered = Object.keys(toRecompute).sort(function (a, b) { return depthOf(b) - depthOf(a); });
+
+  var updated = [];
+  ordered.forEach(function (id) {
+    var t = byId[id];
+    var children = (childrenOf[id] || []).map(function (cid) { return byId[cid]; }).filter(Boolean);
+    if (!children.length) return; // plus aucun enfant : on laisse ses dernières valeurs connues
+
+    var minStart = null, maxEnd = null, weightedSum = 0, weightTotal = 0;
+    children.forEach(function (c) {
+      if (!minStart || c.start < minStart) minStart = c.start;
+      if (!maxEnd || c.end > maxEnd) maxEnd = c.end;
+      var weight = Math.max(daysBetweenIso_(c.start, c.end), 1); // jalon (durée 0) pondéré comme 1 jour
+      weightedSum += weight * clamp_(Number(c.progress) || 0, 0, 100);
+      weightTotal += weight;
+    });
+    var newProgress = weightTotal > 0 ? Math.round(weightedSum / weightTotal) : 0;
+
+    if (t.start === minStart && t.end === maxEnd && t.progress === newProgress) return;
+
+    t.start = minStart;
+    t.end = maxEnd;
+    t.progress = newProgress;
+
+    var row = resolveRow_(t.id, schema);
+    if (schema.map.start) sheet.getRange(row, schema.map.start.index + 1).setValue(formatDateForSheet_(minStart));
+    if (schema.map.end) sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet_(maxEnd));
+    if (schema.map.progress) sheet.getRange(row, schema.map.progress.index + 1).setValue(newProgress);
+
+    updated.push({ id: t.id, start: minStart, end: maxEnd, progress: newProgress });
+  });
+
+  return updated;
 }
 
 /**

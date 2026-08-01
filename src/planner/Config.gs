@@ -37,13 +37,21 @@ var REQUIRED_FIELDS = ['id', 'name', 'start', 'end'];
 var FIELD_SYNONYMS = {
   id: ['id', 'identifiant', 'code'],
   name: ['tache', 'nom', 'name', 'task', 'titre', 'libelle'],
-  group: ['groupe', 'group', 'phase', 'categorie', 'category', 'section'],
   start: ['datedebut', 'debut', 'startdate', 'start', 'ddebut'],
   end: ['datefin', 'fin', 'enddate', 'end', 'dfin'],
   progress: ['avancement', 'progress', 'pourcentage', 'percent', 'avancementpourcent'],
   dependencies: ['dependances', 'dependencies', 'deps', 'predecesseurs', 'predecessors'],
   resource: ['ressource', 'resource', 'assigne', 'responsable', 'owner', 'assignee'],
-  color: ['couleur', 'color', 'couleurhex', 'hexcolor']
+  color: ['couleur', 'color', 'couleurhex', 'hexcolor'],
+  // Tâche parente : seul mécanisme de hiérarchie de l'application (il n'y a
+  // plus de colonne "Phase/Groupe" séparée — une phase est simplement une
+  // tâche sans parent, comme dans MS Project). Distinct des "Dépendances",
+  // qui expriment un ordre d'exécution, pas une hiérarchie. Une tâche ayant
+  // des enfants devient une tâche "sommaire" dont les dates/l'avancement
+  // sont recalculés automatiquement à partir de ses enfants (voir
+  // recomputeParentRollups_ dans DataService.gs) — sa propre valeur dans
+  // ces colonnes est alors écrasée.
+  parent: ['parent', 'tacheparent', 'tacheparente', 'parenttask', 'soustachede', 'phaseparente']
 };
 
 // Clés utilisées dans CacheService (préfixées pour éviter toute collision
