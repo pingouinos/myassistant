@@ -78,9 +78,17 @@ onglets pilotent le pipeline :
   tronqué à 49 000 caractères). L'extraction gère Google Docs, Sheets,
   Slides, et les PDF (converti en Google Doc via l'API Drive avancée pour
   en extraire le texte, OCR).
-- **`Emails`** : une requête Gmail par ligne (label/from/subject libre, ou
-  simple nom de projet traduit en `label:"Projet"`), remplie automatiquement
-  avec le contenu des 3 derniers messages des 10 threads les plus récents.
+- **`Emails`** : **une ligne par thread Gmail** (pas par requête) — Thread ID,
+  Projet, Dernier message, Expéditeur, Objet, Contenu (3 derniers messages de
+  *ce* thread), Lien Gmail, Statut. `processEmails()` ne lit plus de requête
+  Gmail définie à la main dans cet onglet : elle cherche `label:"<label>"`
+  pour chaque label listé dans la colonne `Labels Gmail` de chaque projet
+  actif du référentiel (`Registry.gs`), et n'écrit/mets à jour une ligne que
+  si le thread est nouveau ou a reçu un message depuis le dernier passage
+  (anti-doublon par Thread ID, même logique que `processDocuments()` pour
+  les fichiers Drive). Objectif : un thread identifiable individuellement,
+  pour pouvoir un jour le relier à une action du backlog — pas encore fait
+  (voir "À faire").
 - **`Agenda`** : liste des projets actifs/inactifs, utilisée pour filtrer les
   événements Google Calendar à venir (fenêtre de `DAYS_AHEAD_CALENDAR` jours)
   par mots-clés tirés du nom du projet — enrichis par les alias du
@@ -177,8 +185,9 @@ vie ni le même propriétaire :
 | Nom affiché | libellé courant, modifiable sans casser les jointures |
 | Programme | optionnel, vide aujourd'hui — point d'ancrage pour l'agrégation multi-projets future |
 | Sheet ID planner | ID de la Google Sheet Gantt associée (relation 1:1) |
-| Alias / mots-clés | remplace le matching approximatif codé en dur dans `rag` (Calendar, Gmail) |
-| Actif | remplace la colonne "Active" de l'onglet `Agenda` de `rag` |
+| Alias / mots-clés | enrichit le matching Calendar dans `rag` (`fetchUpcomingEventsForProject`) |
+| Labels Gmail | liste de labels Gmail (séparés par virgule) que `rag` interroge pour ce projet — remplace la requête libre codée à la main dans l'ancien onglet `Emails` |
+| Actif | remplace la colonne "Active" de l'onglet `Agenda` de `rag` ; contrôle aussi si `rag` cherche les emails de ce projet |
 
 **Onglet `Themes`**
 
@@ -203,14 +212,17 @@ ci-dessus pour le compromis). Il expose :
   en dur, même principe que `ProjectConfig.gs`).
 - `resolveProject_(rawNameOrCode)` — résout un texte libre (code, nom
   affiché, ou alias) vers l'entrée canonique `{code, nom, programme,
-  sheetIdPlanner, alias, actif}`, avec cache (`CacheService`, 5 min).
-  Retourne `null` (jamais une erreur) si le référentiel n'est pas configuré
-  ou si rien ne correspond — la résolution est **souple** partout pour
-  l'instant : une valeur non référencée est conservée telle quelle plutôt
-  que rejetée, la gouvernance stricte reste un point ouvert (voir
+  sheetIdPlanner, alias, labelsGmail, actif}`, avec cache (`CacheService`,
+  5 min). Retourne `null` (jamais une erreur) si le référentiel n'est pas
+  configuré ou si rien ne correspond — la résolution est **souple** partout
+  pour l'instant : une valeur non référencée est conservée telle quelle
+  plutôt que rejetée, la gouvernance stricte reste un point ouvert (voir
   ci-dessous).
+- `getProjectsRegistry_()` — liste tous les projets (avec cache) ; utilisé
+  directement par `rag` pour itérer sur les projets actifs ayant des
+  `labelsGmail` configurés (voir `processEmails()` ci-dessous).
 
-Branché à deux endroits concrets :
+Branché à plusieurs endroits concrets :
 - **`backlog`** : `createAction()`/`updateAction()` résolvent
   `actionData.projet` vers son nom canonique avant écriture
   (`resolveProjectDisplayName_`). `extractGoogleMeetingNotesActions()` ne
@@ -220,11 +232,14 @@ Branché à deux endroits concrets :
   (au lieu de l'ancien défaut fixe `'ESI'`) si rien ne correspond.
 - **`rag`** : `fetchUpcomingEventsForProject()` enrichit les mots-clés de
   matching Calendar avec les alias du projet résolu (au lieu de découper
-  seulement le nom brut). `generateMarkdownFile()` regroupe désormais les
-  documents/emails par **code projet** (stable) plutôt que par nom brut
-  assaini, et utilise le nom affiché canonique pour le titre du `.md` et
-  l'appel à `fetchUpcomingEventsForProject` — deux variantes d'orthographe
-  du même projet convergent donc vers un seul fichier `Connaissances_*.md`.
+  seulement le nom brut). `processEmails()` construit ses recherches Gmail
+  directement à partir de la colonne `Labels Gmail` de chaque projet actif
+  (plus aucune requête définie à la main dans une Sheet de `rag`).
+  `generateMarkdownFile()` regroupe désormais les documents/emails par
+  **code projet** (stable) plutôt que par nom brut assaini, et utilise le
+  nom affiché canonique pour le titre du `.md` et l'appel à
+  `fetchUpcomingEventsForProject` — deux variantes d'orthographe du même
+  projet convergent donc vers un seul fichier `Connaissances_*.md`.
 
 Pas encore branché : `planner` (qui n'a pas de champ "Projet" en texte libre
 à résoudre — un projet y est une Sheet entière) et aucune liste déroulante
@@ -253,7 +268,9 @@ Points encore ouverts :
 1. Ajouter les manifestes `appsscript.json` manquants pour `backlog` (web
    app) et `rag` (script lié, avec le service Drive avancé activé pour la
    conversion PDF), et créer les onglets `Documents`/`Emails`/`Agenda`
-   attendus par `rag` dans une Google Sheet dédiée.
+   attendus par `rag` dans une Google Sheet dédiée (`Emails` : Thread ID,
+   Projet, Dernier message, Expéditeur, Objet, Contenu, Lien, Statut — plus
+   de colonne de requête, elle vient désormais du référentiel).
 2. Éventuellement ajouter à `backlog` un écran de configuration comme celui
    de `planner` (actuellement, connecter une Google Sheet ne se fait qu'en
    exécutant `setSpreadsheetId(...)` depuis l'éditeur Apps Script).
@@ -276,6 +293,18 @@ Points encore ouverts :
 6. Revoir `getColumnMapping()` dans `backlog` (détection de colonnes par
    sous-chaîne) si des en-têtes réels génèrent des faux positifs (ex: un
    en-tête contenant "id" comme fragment).
+7. Relier un thread email (`Emails` de `rag`) à une action du backlog —
+   reporté volontairement : détecter une action dans du texte libre d'email
+   sans IA est peu fiable, et le dédoublonnage avec les actions existantes
+   l'est encore moins. Piste envisagée : passer par le Gem plutôt que du
+   code de détection fait main, plutôt qu'un lien 100% automatique.
+8. Webapp d'administration dédiée, en 4ᵉ module rattaché à la Sheet
+   référentiel : édition confortable de `Projets`/`Themes`, et à terme les
+   réglages opérationnels de `rag` (labels Gmail, fréquence de récupération,
+   volume de tokens estimé, ID de Sheet). Nécessite d'abord de rendre ces
+   réglages pilotables par la donnée côté `rag` (la fréquence du cron et les
+   stats de tokens ne sont aujourd'hui ni configurables ni persistées) —
+   chantier à part, séquencé après les points ci-dessus.
 
 ## Installation
 

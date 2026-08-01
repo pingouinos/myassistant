@@ -87,7 +87,7 @@ function createRegistrySpreadsheet(name) {
   var ss = SpreadsheetApp.create(name || 'Référentiel Projets — MyAssistant');
 
   var projets = ss.getSheets()[0].setName(REGISTRY_PROJECTS_TAB);
-  var projetsHeaders = ['Code projet', 'Nom affiché', 'Programme', 'Sheet ID planner', 'Alias', 'Actif'];
+  var projetsHeaders = ['Code projet', 'Nom affiché', 'Programme', 'Sheet ID planner', 'Alias', 'Labels Gmail', 'Actif'];
   projets.getRange(1, 1, 1, projetsHeaders.length).setValues([projetsHeaders]).setFontWeight('bold').setBackground('#f1f3f4');
   projets.setFrozenRows(1);
   projets.autoResizeColumns(1, projetsHeaders.length);
@@ -116,7 +116,7 @@ function registryNormalize_(str) {
 
 /**
  * Lit l'onglet "Projets" du référentiel (avec cache).
- * @return {Array<{code:string, nom:string, programme:string, sheetIdPlanner:string, alias:string[], actif:boolean}>}
+ * @return {Array<{code:string, nom:string, programme:string, sheetIdPlanner:string, alias:string[], labelsGmail:string[], actif:boolean}>}
  */
 function getProjectsRegistry_(forceRefresh) {
   var cacheKey = 'registry_projects_v1';
@@ -133,7 +133,7 @@ function getProjectsRegistry_(forceRefresh) {
   if (!sheet) throw new Error("Onglet '" + REGISTRY_PROJECTS_TAB + "' introuvable dans le référentiel.");
 
   var lastRow = sheet.getLastRow();
-  var projects = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 6).getValues()
+  var projects = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 7).getValues()
     .filter(function (row) { return String(row[0] || '').trim() !== ''; })
     .map(function (row) {
       return {
@@ -142,7 +142,8 @@ function getProjectsRegistry_(forceRefresh) {
         programme: String(row[2] || '').trim(),
         sheetIdPlanner: String(row[3] || '').trim(),
         alias: String(row[4] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
-        actif: ['non', 'false', '0'].indexOf(String(row[5] || '').trim().toLowerCase()) === -1
+        labelsGmail: String(row[5] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+        actif: ['non', 'false', '0'].indexOf(String(row[6] || '').trim().toLowerCase()) === -1
       };
     });
 

@@ -242,90 +242,127 @@
     return 'OK';
   }
 
+  /**
+   * Construit le contenu texte d'un thread Gmail à partir de ses 3 derniers
+   * messages (un seul thread à la fois — c'est ce qui permet de garder un
+   * email/fil identifiable plutôt que de tout fondre dans un seul bloc).
+   */
+  function buildThreadSummary_(thread) {
+    const messages = thread.getMessages();
+    const recentMessages = messages.slice(-3);
+    let fullText = '';
+
+    recentMessages.forEach(msg => {
+      const date = msg.getDate().toISOString().slice(0, 10);
+      const from = msg.getFrom().replace(/<.*>/, '').trim();
+      const subject = msg.getSubject();
+      let body = msg.getPlainBody();
+
+      body = body.split(/On .* wrote:|Le .* a écrit :|De : .*<.*@.*>/)[0];
+      body = cleanExtractedText(body);
+
+      if (body.length > 0) {
+        fullText += `📌 [${date}] De : ${from} | Objet : ${subject}\n${body}\n\n`;
+      }
+    });
+
+    const lastMessage = messages[messages.length - 1];
+    return {
+      content: fullText.length > 0 ? fullText.substring(0, 49000) : 'Aucun contenu.',
+      lastMessageDate: lastMessage.getDate(),
+      from: lastMessage.getFrom().replace(/<.*>/, '').trim(),
+      subject: lastMessage.getSubject()
+    };
+  }
+
+  /**
+   * Recherche, pour chaque projet actif du référentiel (Registry.gs) ayant
+   * des "Labels Gmail" configurés, les threads correspondants, et écrit
+   * une ligne PAR THREAD dans l'onglet Emails (au lieu de concaténer tous
+   * les threads d'un label dans une seule cellule) — c'est ce qui permet
+   * ensuite de relier un email précis à une action du backlog. Les threads
+   * déjà connus (par Thread ID) ne sont réécrits que si un nouveau message
+   * est arrivé depuis le dernier passage.
+   */
   function processEmails(startTime, isBackground = false) {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.ONGLET_EMAILS);
     if (!sheet) return 'OK';
 
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) return 'OK';
-
     const headers = getHeaderMap(sheet);
+    const colThreadId = headers['thread id'] ?? headers['id thread'] ?? headers['threadid'];
     const colProjet = headers['project name'] ?? headers['project'] ?? headers['projet'];
-    const colRequete = headers['query'] ?? headers['gmail query'] ?? headers['requete'] ?? headers['requête'] ?? headers['requête gmail'] ?? headers['search'];
+    const colDate = headers['dernier message'] ?? headers['date dernier message'] ?? headers['date'];
+    const colFrom = headers['expediteur'] ?? headers['expéditeur'] ?? headers['from'] ?? headers['de'];
+    const colSubject = headers['objet'] ?? headers['subject'] ?? headers['sujet'];
     const colContenu = headers['content'] ?? headers['extracted content'] ?? headers['contenu'] ?? headers['contenu extrait'];
+    const colLien = headers['lien'] ?? headers['lien gmail'] ?? headers['url'] ?? headers['link'];
     const colStatut = headers['status'] ?? headers['statut'];
 
-    if (colStatut === undefined || colContenu === undefined) return 'OK';
+    if (colThreadId === undefined || colContenu === undefined || colStatut === undefined) return 'OK';
 
-    const data = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+    const lastCol = sheet.getLastColumn();
+    const lastRow = sheet.getLastRow();
 
-    for (let i = 0; i < data.length; i++) {
+    // Index des threads déjà présents dans la feuille : Thread ID -> {row, lastMessageDate}.
+    const knownThreads = {};
+    if (lastRow >= 2) {
+      sheet.getRange(2, 1, lastRow - 1, lastCol).getValues().forEach((row, index) => {
+        const threadId = String(row[colThreadId] || '').trim();
+        if (!threadId) return;
+        const storedDate = colDate !== undefined ? new Date(row[colDate]) : null;
+        knownThreads[threadId] = {
+          row: index + 2,
+          lastMessageDate: storedDate && !isNaN(storedDate.getTime()) ? storedDate.getTime() : 0
+        };
+      });
+    }
+
+    let projects;
+    try {
+      projects = getProjectsRegistry_().filter(p => p.actif && p.labelsGmail.length > 0);
+    } catch (e) {
+      return 'OK'; // référentiel non configuré : rien à chercher
+    }
+
+    for (let p = 0; p < projects.length; p++) {
       if (Date.now() - startTime > CONFIG.MAX_EXECUTION_TIME) {
-        sheet.getRange(2 + i, colStatut + 1).setValue('En pause (limite de temps)...');
         if (!isBackground) setupTrigger();
         return 'TIMEOUT';
       }
 
-      const row = data[i];
-      const currentRowNumber = 2 + i;
-      const projetName = (colProjet !== undefined && row[colProjet])
-        ? row[colProjet].toString().trim()
-        : '';
-      const customQuery = (colRequete !== undefined && row[colRequete])
-        ? row[colRequete].toString().trim()
-        : '';
-
-      // Construction intelligente de la requête Gmail
-      let query = '';
-      if (
-        customQuery.toLowerCase().includes('label:') ||
-        customQuery.toLowerCase().includes('from:') ||
-        customQuery.toLowerCase().includes('subject:')
-      ) {
-        query = customQuery;
-      } else if (projetName !== '') {
-        query = `label:"${projetName}" ${customQuery}`.trim();
-      } else {
-        query = customQuery;
-      }
-
-      if (query === '') continue;
+      const project = projects[p];
+      const query = project.labelsGmail.map(label => `label:"${label}"`).join(' OR ');
 
       try {
-        sheet.getRange(currentRowNumber, colStatut + 1).setValue('Recherche Gmail...');
-        SpreadsheetApp.flush();
-
         const threads = GmailApp.search(query, 0, 10);
-        let fullText = '';
 
         threads.forEach(thread => {
-          const messages = thread.getMessages();
-          const recentMessages = messages.slice(-3);
+          const threadId = thread.getId();
+          const lastMessageDate = thread.getLastMessageDate();
+          const known = knownThreads[threadId];
 
-          recentMessages.forEach(msg => {
-            const date = msg.getDate().toISOString().slice(0, 10);
-            const from = msg.getFrom().replace(/<.*>/, '').trim();
-            const subject = msg.getSubject();
-            let body = msg.getPlainBody();
+          if (known && known.lastMessageDate >= lastMessageDate.getTime()) return; // rien de neuf sur ce thread
 
-            body = body.split(/On .* wrote:|Le .* a écrit :|De : .*<.*@.*>/)[0];
-            body = cleanExtractedText(body);
+          const summary = buildThreadSummary_(thread);
+          const fullRow = new Array(lastCol).fill('');
+          fullRow[colThreadId] = threadId;
+          if (colProjet !== undefined) fullRow[colProjet] = project.nom;
+          if (colDate !== undefined) fullRow[colDate] = lastMessageDate;
+          if (colFrom !== undefined) fullRow[colFrom] = summary.from;
+          if (colSubject !== undefined) fullRow[colSubject] = summary.subject;
+          fullRow[colContenu] = summary.content;
+          if (colLien !== undefined) fullRow[colLien] = 'https://mail.google.com/mail/u/0/#all/' + threadId;
+          fullRow[colStatut] = 'Traité le ' + new Date().toISOString();
 
-            if (body.length > 0) {
-              fullText += `📌 [${date}] De : ${from} | Objet : ${subject}\n${body}\n\n`;
-            }
-          });
+          if (known) {
+            sheet.getRange(known.row, 1, 1, lastCol).setValues([fullRow]);
+          } else {
+            sheet.appendRow(fullRow);
+            knownThreads[threadId] = { row: sheet.getLastRow(), lastMessageDate: lastMessageDate.getTime() };
+          }
         });
-
-        const safeText = fullText.length > 0
-          ? fullText.substring(0, 49000)
-          : 'Aucun email récent trouvé pour cette recherche.';
-        sheet.getRange(currentRowNumber, colContenu + 1).setValue(safeText);
-        sheet.getRange(currentRowNumber, colStatut + 1).setValue(
-          'Traité le ' + new Date().toISOString()
-        );
       } catch (error) {
-        sheet.getRange(currentRowNumber, colStatut + 1).setValue('Erreur Gmail : ' + error.message);
+        Logger.log('Erreur Gmail pour le projet "' + project.nom + '" (' + query + ') : ' + error.message);
       }
     }
     return 'OK';
@@ -548,27 +585,28 @@
         mdContent += `---\n\n`;
       }
 
-      // 3. Emails
+      // 3. Emails (une entrée par thread, voir processEmails)
       if (contenus.emails.length > 0) {
         const h = contenus.headersEmails;
-        const colRequete = h['query'] ?? h['gmail query'] ?? h['requete'] ?? h['requête gmail'];
+        const colSubject = h['objet'] ?? h['subject'] ?? h['sujet'];
+        const colFrom = h['expediteur'] ?? h['expéditeur'] ?? h['from'] ?? h['de'];
+        const colLien = h['lien'] ?? h['lien gmail'] ?? h['url'] ?? h['link'];
         const colContenu = h['content'] ?? h['extracted content'] ?? h['contenu'] ?? h['contenu extrait'];
         const colStatut = h['status'] ?? h['statut'];
 
         mdContent += `## 🔵 Contexte Opérationnel (Flux Gmail)\n\n`;
         contenus.emails.forEach(row => {
-          const requete = (colRequete !== undefined && row[colRequete]) ? row[colRequete] : '';
+          const subject = (colSubject !== undefined && row[colSubject]) ? row[colSubject] : 'Sans objet';
+          const from = (colFrom !== undefined && row[colFrom]) ? row[colFrom] : '';
+          const lien = (colLien !== undefined && row[colLien]) ? row[colLien] : '';
           const contenu = (colContenu !== undefined && row[colContenu]) ? row[colContenu] : '';
           const statut = (colStatut !== undefined && row[colStatut]) ? row[colStatut] : '';
 
-          if (
-            statut &&
-            statut.toString().includes('Traité') &&
-            contenu &&
-            !contenu.toString().includes('Aucun email')
-          ) {
-            mdContent += `### 🔎 Flux (Requête: ${requete})\n\n`;
-            mdContent += `${contenu.toString()}\n\n`;
+          if (statut && statut.toString().includes('Traité') && contenu) {
+            mdContent += `### 🔎 ${subject}\n`;
+            const meta = [from ? `De : ${from}` : '', lien ? `[Ouvrir le fil](${lien})` : ''].filter(Boolean).join(' — ');
+            if (meta) mdContent += `*${meta}*\n`;
+            mdContent += `\n${contenu.toString()}\n\n`;
             itemCount++;
           }
         });
