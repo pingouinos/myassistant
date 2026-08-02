@@ -347,15 +347,18 @@
   .form-field input[type="text"],
   .form-field input[type="date"],
   .form-field input[type="number"],
-  .form-field select {
+  .form-field select,
+  .form-field textarea {
     border: 1px solid var(--color-border);
     border-radius: 6px;
     padding: 8px 10px;
     font-size: 13px;
+    font-family: inherit;
     color: var(--color-text);
     width: 100%;
     background: #fff;
   }
+  .form-field textarea { resize: vertical; min-height: 70px; }
   .form-field input[type="color"] {
     width: 56px;
     height: 34px;
@@ -363,7 +366,7 @@
     border-radius: 6px;
     padding: 2px;
   }
-  .form-field input:focus, .form-field select:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
 
   .dep-box {
     max-height: 140px;

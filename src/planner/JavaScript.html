@@ -1214,12 +1214,16 @@ function buildFormFieldsHtml_(schema, t) {
     );
   }
 
+  var notesHeader = findNotesHeader_(schema);
   (schema.extra || []).forEach(function (col) {
     var val = t.extra && t.extra[col.header] !== undefined ? t.extra[col.header] : '';
-    html += field_(
-      escapeHtml_(col.header),
-      '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">'
-    );
+    // La colonne "Notes" (voir NOTES_HEADER_SYNONYMS) reçoit un textarea plus
+    // spacieux plutôt qu'un simple champ texte : c'est le seul champ
+    // personnalisé destiné à du texte libre potentiellement long.
+    var inputHtml = col.header === notesHeader
+      ? '<textarea class="extra-field" data-header="' + attr_(col.header) + '" rows="4">' + escapeHtml_(val) + '</textarea>'
+      : '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">';
+    html += field_(escapeHtml_(col.header), inputHtml);
   });
 
   return html;
