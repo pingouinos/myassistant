@@ -192,20 +192,27 @@ function updateTask(taskFormData) {
     if (idx >= 0) tasks[idx] = task; else tasks.push(task);
 
     // Répercute le changement sur les tâches en aval qui dépendent de
-    // celle-ci (auto-scheduling), sans jamais toucher à la tâche éditée
-    // elle-même (l'utilisateur vient de la positionner volontairement).
-    // Recalcule aussi le rollup de son (nouveau) parent, de l'ancien parent
-    // s'il vient de perdre cette tâche comme enfant, et — si la tâche
-    // éditée a elle-même des enfants — le sien propre : ses dates/avancement
-    // viennent d'être écrits (rowArray ci-dessus) avec ce que contenait le
-    // formulaire, on ne veut jamais laisser une valeur saisie à la main
-    // "coller" sur une tâche sommaire (voir applyCascadeAndRollup_).
+    // celle-ci (auto-scheduling). Par défaut, on ne touche jamais à la
+    // tâche éditée elle-même (l'utilisateur vient de la positionner
+    // volontairement) — SAUF si une nouvelle dépendance vient d'être
+    // cochée dans le formulaire : dans ce cas précis, la contrainte doit
+    // être appliquée immédiatement à la tâche elle-même (includeSeedItself),
+    // sinon cocher une dépendance n'aurait silencieusement aucun effet sur
+    // son propre planning tant qu'aucune autre modification ne redéclenche
+    // le recalcul (voir addDependency, qui fait déjà ça pour les liens
+    // créés par glisser-déposer). Recalcule aussi le rollup de son
+    // (nouveau) parent, de l'ancien parent s'il vient de perdre cette
+    // tâche comme enfant, et — si la tâche éditée a elle-même des enfants
+    // — le sien propre : ses dates/avancement viennent d'être écrits
+    // (rowArray ci-dessus) avec ce que contenait le formulaire, on ne veut
+    // jamais laisser une valeur saisie à la main "coller" sur une tâche
+    // sommaire (voir applyCascadeAndRollup_).
     var extraParentSeeds = [];
     if (task.parent) extraParentSeeds.push(task.parent);
     if (oldParent && oldParent !== task.parent) extraParentSeeds.push(oldParent);
     if (tasks.some(function (x) { return x.parent === task.id; })) extraParentSeeds.push(task.id);
 
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, false, extraParentSeeds);
+    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, newlyAddedDeps.length > 0, extraParentSeeds);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
     task.cascaded = updates;
@@ -573,7 +580,11 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
 
     var maxEnd = null;
     deps.forEach(function (d) { if (!maxEnd || d.end > maxEnd) maxEnd = d.end; });
-    if (!maxEnd || maxEnd === t.start) return; // déjà correctement enchaînée
+    // maxEnd <= t.start : la tâche démarre déjà à temps (éventuellement avec
+    // de la marge) — ne surtout pas la faire reculer pour coller exactement
+    // à la fin de sa dépendance. Seul maxEnd > t.start est une vraie
+    // violation de la contrainte, à corriger en avançant la tâche.
+    if (!maxEnd || maxEnd <= t.start) return;
 
     var durationDays = daysBetweenIso_(t.start, t.end);
     var newStart = maxEnd;
