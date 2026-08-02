@@ -88,7 +88,7 @@ function getResourcesList_(forceRefresh) {
  */
 function createTask(taskFormData) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     validateTaskInput_(taskFormData);
@@ -139,7 +139,7 @@ function updateTask(taskFormData) {
     throw new Error('Missing task ID for update.');
   }
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     validateTaskInput_(taskFormData);
@@ -225,7 +225,7 @@ function updateTaskSchedule(id, startISO, endISO) {
   if (String(endISO) < String(startISO)) throw new Error('The end date must be on or after the start date.');
 
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     if (!schema.map.start || !schema.map.end) {
@@ -265,7 +265,7 @@ function updateTaskSchedule(id, startISO, endISO) {
  */
 function deleteTask(id) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     var sheet = getTasksSheet_();
@@ -327,7 +327,7 @@ function addDependency(fromId, toId) {
   if (fromId === toId) throw new Error('A task cannot depend on itself.');
 
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
@@ -375,7 +375,7 @@ function addDependency(fromId, toId) {
 /** Retire une dépendance précédemment créée par addDependency. */
 function removeDependency(fromId, toId) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
@@ -422,7 +422,7 @@ function reorderTask(draggedId, targetId, insertBefore) {
   if (draggedId === targetId) return { moved: false };
 
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(20000);
   try {
     var schema = getSchema_(false);
     var sheet = getTasksSheet_();
@@ -441,7 +441,19 @@ function reorderTask(draggedId, targetId, insertBefore) {
     var rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
 
     sheet.deleteRow(sourceRow);
-    rebuildIdRowMap_(schema); // les lignes ont décalé : resynchronise avant de localiser la cible
+
+    // Décale la copie en mémoire de l'index {id -> ligne} plutôt que de la
+    // reconstruire entièrement (un scan complet de la colonne ID) : sur un
+    // planning avec beaucoup de tâches, ce scan à répétition allongeait
+    // sensiblement la durée pendant laquelle le verrou est retenu, ce qui
+    // provoquait des "Expiration de la demande de verrouillage" en cas
+    // d'usage intensif (plusieurs réordonnancements rapprochés). resolveRow_
+    // valide quand même la cible contre la cellule réelle et reconstruit
+    // l'index si elle est incohérente (édition manuelle concurrente).
+    var map = cacheGet_(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap_(schema);
+    delete map[draggedId];
+    Object.keys(map).forEach(function (id) { if (map[id] > sourceRow) map[id]--; });
+    cacheSet_(CACHE_KEYS.IDROWMAP, map);
 
     var targetRow = resolveRow_(targetId, schema);
     var destinationRow = insertBefore ? targetRow : targetRow + 1;
@@ -449,7 +461,10 @@ function reorderTask(draggedId, targetId, insertBefore) {
     sheet.insertRowBefore(destinationRow);
     sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
 
-    rebuildIdRowMap_(schema); // nouvelle insertion : resynchronise à nouveau
+    map = cacheGet_(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap_(schema); // resolveRow_ peut l'avoir reconstruit ci-dessus
+    Object.keys(map).forEach(function (id) { if (map[id] >= destinationRow) map[id]++; });
+    map[draggedId] = destinationRow;
+    cacheSet_(CACHE_KEYS.IDROWMAP, map);
 
     // L'ordre affiché dépend de la position des lignes : on invalide le
     // cache des tâches plutôt que de tenter un correctif partiel, pour
