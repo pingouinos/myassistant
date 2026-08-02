@@ -1097,9 +1097,9 @@ function toggleGridVisible_() {
 function wireModalEvents_() {
   document.getElementById('modalClose').addEventListener('click', closeTaskModal_);
   document.getElementById('modalCancel').addEventListener('click', closeTaskModal_);
-  document.getElementById('modalOverlay').addEventListener('click', function (e) {
-    if (e.target === this) closeTaskModal_();
-  });
+  // Volontairement PAS de fermeture au clic sur l'overlay : un clic
+  // accidentel en dehors de la modale fermait toute la saisie en cours
+  // sans confirmation. On ne ferme plus que via "Annuler"/"X"/Enregistrer.
   document.getElementById('taskForm').addEventListener('submit', handleFormSubmit_);
   document.getElementById('btnDeleteTask').addEventListener('click', handleDeleteClick_);
 }
