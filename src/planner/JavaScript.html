@@ -184,6 +184,7 @@ function initGantt_() {
   gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
 
   gantt.config.columns = [
+    { name: 'id', label: 'ID', align: 'center', width: 46, resize: true },
     { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
     // Colonne "+" faite maison (pas la colonne spéciale native `{name:"add"}`
     // de DHTMLX : son bouton crée réellement une tâche côté client — nom par
@@ -195,7 +196,12 @@ function initGantt_() {
       } },
     { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
-    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true },
+    // sort: true active le tri au clic sur l'en-tête — DHTMLX trie les
+    // frères et sœurs à chaque niveau de la hiérarchie (sans la casser),
+    // c'est un tri d'affichage uniquement : l'ordre des lignes de la
+    // feuille (utilisé par reorderTask) ne change pas tant qu'on ne
+    // glisse-dépose pas une tâche après avoir trié.
+    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true, sort: true },
     { name: 'duration', label: 'Days', align: 'center', width: 55 }
   ];
 
