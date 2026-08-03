@@ -72,7 +72,7 @@
         <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
         <div class="modal-footer-right">
           <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
-          <button type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
+          <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
         </div>
       </div>
     </div>
@@ -90,6 +90,17 @@
         <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
       </div>
       <div id="configStatus" class="config-status"></div>
+
+      <div id="adminsSection" class="admins-section">
+        <h2><span data-icon="settings"></span> Project Admins</h2>
+        <p>Only these Google accounts can edit this project (create/move/delete tasks,
+           switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
+        <textarea id="adminsInput" class="admins-textarea" rows="4" placeholder="alice@example.com&#10;bob@example.com"></textarea>
+        <div class="config-actions">
+          <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
+        </div>
+        <div id="adminsStatus" class="config-status"></div>
+      </div>
     </div>
   </div>
 

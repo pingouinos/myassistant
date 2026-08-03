@@ -16,6 +16,13 @@ var SHEET_NAME = 'Tasks';
 // un simple champ texte libre plutôt qu'une liste à cocher).
 var RESOURCES_SHEET_NAME = 'Resources';
 
+// Nom de l'onglet de référence listant les administrateurs du projet
+// actif (une adresse e-mail par ligne) — voir ProjectConfig.gs. Facultatif
+// et vide par défaut : tant qu'il n'existe pas ou est vide, tout le monde
+// est traité comme administrateur (pas de restriction), pour ne jamais
+// verrouiller le premier réglage d'un nouveau projet.
+var ADMINS_SHEET_NAME = 'Admins';
+
 // Champs "logiques" indispensables au fonctionnement du planning.
 // Si une de ces colonnes n'est pas trouvée dans la feuille, l'application
 // refuse de démarrer et affiche un message explicite.
@@ -51,7 +58,15 @@ var FIELD_SYNONYMS = {
   // sont recalculés automatiquement à partir de ses enfants (voir
   // recomputeParentRollups_ dans DataService.gs) — sa propre valeur dans
   // ces colonnes est alors écrasée.
-  parent: ['parent', 'tacheparent', 'tacheparente', 'parenttask', 'soustachede', 'phaseparente']
+  parent: ['parent', 'tacheparent', 'tacheparente', 'parenttask', 'soustachede', 'phaseparente'],
+  // Tâche verrouillée : jamais déplacée automatiquement par la cascade de
+  // dépendances (voir cascadeSchedule_ dans DataService.gs), même si une de
+  // ses dépendances finit après sa date de début — utile pour une échéance
+  // externe fixe (contractuelle, réglementaire...) qu'on ne veut jamais voir
+  // bouger silencieusement. Seule une édition manuelle change alors sa date.
+  // Si une dépendance viole quand même cette date, un conflit est signalé
+  // (voir computeLockConflicts_) plutôt qu'ignoré en silence.
+  locked: ['locked', 'verrouille', 'verrouillee', 'verrou', 'lock', 'fige', 'figee']
 };
 
 // Clés utilisées dans CacheService (préfixées pour éviter toute collision
@@ -60,7 +75,8 @@ var CACHE_KEYS = {
   SCHEMA: 'planner_schema_v1',
   TASKS: 'planner_tasks_v1',
   IDROWMAP: 'planner_idrowmap_v1',
-  RESOURCES: 'planner_resources_v1'
+  RESOURCES: 'planner_resources_v1',
+  ADMINS: 'planner_admins_v1'
 };
 
 // Durée de vie du cache des tâches : 21600s (6h) est le maximum autorisé

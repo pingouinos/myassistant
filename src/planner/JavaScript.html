@@ -41,6 +41,16 @@ var currentResourcesList = []; // liste de référence lue depuis l'onglet "Reso
 var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
 
+// Mode lecture seule : vrai si l'utilisateur courant n'est pas administrateur
+// du projet actif (voir isAdmin dans la réponse de getActiveProjectInfo/
+// setActiveSpreadsheet, et isCurrentUserAdmin_ côté serveur). Déterminé une
+// fois pour toutes par bootstrapProject_ avant l'initialisation du Gantt.
+// Cette valeur pilote l'interface (masque/désactive les contrôles
+// d'édition) ; l'application réelle de la restriction se fait côté serveur
+// (assertIsAdmin_ dans DataService.gs, voir aussi ProjectConfig.gs).
+var isReadOnly_ = false;
+var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilisé par handleSaveAdmins_
+
 var searchQuery = ''; // recherche par nom de tâche (minuscules)
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
@@ -134,10 +144,13 @@ document.addEventListener('DOMContentLoaded', function () {
   // tourner indéfiniment sans explication.
   try {
     applyStaticIcons_();
-    initGantt_();
-    wireToolbarEvents_();
     wireModalEvents_();
     wireConfigEvents_();
+    wireEscapeKey_();
+    // initGantt_/wireToolbarEvents_ sont différés jusqu'à ce qu'on connaisse
+    // le statut administrateur de l'utilisateur courant (voir isReadOnly_
+    // et bootstrapProject_), pour construire directement la bonne interface
+    // (colonnes/mode lecture seule) sans avoir à la corriger après coup.
     bootstrapProject_();
   } catch (e) {
     reportFatalError_(e);
@@ -182,6 +195,7 @@ function initGantt_() {
                                         // partout, y compris pour la création (voir wireQuickAddButton_).
   gantt.config.show_progress = true;
   gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
+  gantt.config.readonly = isReadOnly_; // désactive nativement glisser-déposer/lightbox/add-delete (voir isReadOnly_)
 
   gantt.config.columns = [
     { name: 'id', label: 'ID', align: 'center', width: 46, resize: true },
@@ -191,7 +205,8 @@ function initGantt_() {
     // défaut "New task" — sans passer de façon fiable par onBeforeTaskAdd,
     // donc impossible à intercepter proprement pour ouvrir notre modale à la
     // place). Le clic est câblé une fois pour toutes dans wireQuickAddButton_.
-    { name: 'quickAdd', label: '', width: 44, template: function (task) {
+    // Masquée en mode lecture seule (voir isReadOnly_).
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
         return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="Add a task/sub-task here">+</span>';
       } },
     { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
@@ -203,7 +218,7 @@ function initGantt_() {
     // glisse-dépose pas une tâche après avoir trié.
     { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true, sort: true },
     { name: 'duration', label: 'Days', align: 'center', width: 55 }
-  ];
+  ].filter(Boolean);
 
   // Comme MS Project : le libellé (nom, + note si affichée — voir bouton
   // "Notes") reste centré dans la barre s'il y tient, sinon il est basculé
@@ -217,6 +232,12 @@ function initGantt_() {
   gantt.templates.rightside_text = function (start, end, task) {
     var label = buildTaskLabel_(task);
     return taskLabelFitsInsideBar_(start, end, label) ? '' : label;
+  };
+  // Contour pointillé rouge sur une tâche verrouillée en conflit (voir
+  // computeLockConflicts_ côté serveur, task.conflict côté client, et le
+  // ⚠️ ajouté dans le libellé par buildTaskLabel_).
+  gantt.templates.task_class = function (start, end, task) {
+    return task.conflict ? 'gantt-conflict' : '';
   };
 
   applyZoom_();
@@ -252,9 +273,10 @@ function wireQuickAddButton_() {
   });
 }
 
-/** Nom de la tâche, éventuellement suivi de sa note si le bouton "Notes" est actif (voir buildGanttPayload_ pour task.note). */
+/** Nom de la tâche, éventuellement suivi de sa note si le bouton "Notes" est actif (voir buildGanttPayload_ pour task.note), précédé de ⚠️ en cas de conflit de verrouillage (voir task.conflict). */
 function buildTaskLabel_(task) {
-  return (notesVisible && task.note) ? (task.text + ' — ' + task.note) : task.text;
+  var label = (notesVisible && task.note) ? (task.text + ' — ' + task.note) : task.text;
+  return task.conflict ? ('⚠️ ' + label) : label;
 }
 
 /**
@@ -503,6 +525,7 @@ function handleTaskDrag_(id, mode) {
   google.script.run
     .withSuccessHandler(function (res) {
       applyCascadedUpdates_(res && res.cascaded);
+      applyConflictUpdates_(res && res.conflicts);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
@@ -522,9 +545,14 @@ function persistTaskFieldUpdate_(task, changes) {
   var previous = Object.assign({}, task);
   Object.assign(task, changes);
 
+  // Envoie explicitement parent/locked malgré qu'ils ne changent pas ici :
+  // updateTask (côté serveur) les remet à '' / false si absents du
+  // payload, ce qui aurait silencieusement dé-parenté ou déverrouillé la
+  // tâche à chaque glissé d'avancement.
   var payload = {
     id: task.id, name: task.name, start: task.start, end: task.end,
     progress: task.progress, resource: task.resource, color: task.color,
+    parent: task.parent, locked: task.locked,
     dependencies: task.dependencies, extra: task.extra
   };
 
@@ -533,6 +561,7 @@ function persistTaskFieldUpdate_(task, changes) {
     .withSuccessHandler(function (updated) {
       currentTasksById[updated.id] = updated;
       applyCascadedUpdates_(updated.cascaded);
+      applyConflictUpdates_(updated.conflicts);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
@@ -604,6 +633,7 @@ function createDependencyOptimistic_(fromId, toId, linkId) {
     .withSuccessHandler(function (res) {
       target.dependencies = res.dependencies;
       applyCascadedUpdates_(res.cascaded);
+      applyConflictUpdates_(res.conflicts);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
@@ -625,6 +655,7 @@ function removeDependencyOptimistic_(fromId, toId) {
   google.script.run
     .withSuccessHandler(function (res) {
       target.dependencies = res.dependencies;
+      applyConflictUpdates_(res.conflicts);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
@@ -671,6 +702,25 @@ function applyCascadedUpdates_(cascaded) {
   });
 }
 
+/**
+ * Met à jour l'indicateur visuel de conflit (⚠️ + contour, voir
+ * buildTaskLabel_/gantt.templates.task_class) des tâches verrouillées
+ * concernées, sans toucher à leurs dates — voir computeLockConflicts_
+ * côté serveur, renvoyé dans le champ `conflicts` de chaque réponse
+ * d'écriture (createTask, updateTask, etc.).
+ */
+function applyConflictUpdates_(conflicts) {
+  if (!conflicts || !conflicts.length) return;
+  conflicts.forEach(function (c) {
+    var t = currentTasksById[c.id];
+    if (t) t.conflict = !!c.conflict;
+    if (!gantt.isTaskExists(c.id)) return;
+    var gt = gantt.getTask(c.id);
+    gt.conflict = !!c.conflict;
+    gantt.updateTask(c.id);
+  });
+}
+
 // ----------------------------------------------------------------------
 // Sélection du projet actif ("mode admin") : ce déploiement unique peut
 // servir plusieurs Google Sheets. Au chargement, on vérifie qu'une
@@ -680,6 +730,10 @@ function applyCascadedUpdates_(cascaded) {
 function bootstrapProject_() {
   google.script.run
     .withSuccessHandler(function (info) {
+      isReadOnly_ = info.configured && info.isAdmin === false;
+      currentUserEmail_ = info.currentUserEmail || '';
+      initGantt_();
+      wireToolbarEvents_();
       if (info.configured) {
         onProjectReady_(info);
       } else {
@@ -687,6 +741,8 @@ function bootstrapProject_() {
       }
     })
     .withFailureHandler(function (err) {
+      initGantt_();
+      wireToolbarEvents_();
       showToast_('Error: ' + errorMessage_(err), 'error');
       showConfigScreen_(false);
     })
@@ -697,12 +753,23 @@ function bootstrapProject_() {
 function onProjectReady_(info) {
   currentProjectInfo = info;
 
+  // info.isAdmin peut différer de l'ancien projet actif (basculement vers
+  // une feuille où l'utilisateur courant n'est pas administrateur, ou
+  // inversement) — voir applyReadOnlyMode_. Note : la colonne "+" (quickAdd)
+  // n'est elle décidée qu'au tout premier chargement du Gantt (initGantt_)
+  // et ne se remet pas à jour ici ; un rechargement complet de la page
+  // suffit si besoin après un changement de projet.
+  if (typeof info.isAdmin === 'boolean') {
+    isReadOnly_ = !info.isAdmin;
+    currentUserEmail_ = info.currentUserEmail || currentUserEmail_;
+    applyReadOnlyMode_();
+  }
+
   var label = document.getElementById('activeProjectLabel');
   var labelText = label.querySelector('.project-label-text');
   if (labelText) labelText.textContent = info.name;
   label.title = info.url;
   label.style.display = '';
-  document.getElementById('btnSwitchProject').style.display = '';
 
   hideConfigScreen_();
 
@@ -772,12 +839,64 @@ function wireConfigEvents_() {
     document.getElementById('configSheetUrl').value = currentProjectInfo ? currentProjectInfo.url : '';
     document.getElementById('configStatus').innerHTML = '';
     showConfigScreen_(true);
+    renderAdminsSection_();
   });
   document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
   document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
+  document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+}
+
+/**
+ * Affiche/masque et alimente la section "Project Admins" de l'écran de
+ * configuration : uniquement visible pour un administrateur courant et
+ * un projet déjà actif (pas de sens tant qu'aucune feuille n'est
+ * configurée — il n'y a pas encore d'onglet "Admins" possible).
+ */
+function renderAdminsSection_() {
+  var section = document.getElementById('adminsSection');
+  if (isReadOnly_ || !currentProjectInfo) {
+    section.classList.remove('visible');
+    return;
+  }
+  section.classList.add('visible');
+  document.getElementById('adminsStatus').innerHTML = '<em>Loading…</em>';
+  document.getElementById('adminsInput').value = '';
+
+  google.script.run
+    .withSuccessHandler(function (emails) {
+      document.getElementById('adminsInput').value = emails.join('\n');
+      document.getElementById('adminsStatus').innerHTML = '';
+    })
+    .withFailureHandler(function (err) {
+      document.getElementById('adminsStatus').innerHTML =
+        '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getProjectAdmins();
+}
+
+/** Enregistre la liste d'administrateurs saisie (une adresse par ligne, virgules tolérées) ; voir setProjectAdmins côté serveur. */
+function handleSaveAdmins_() {
+  var raw = document.getElementById('adminsInput').value;
+  var emails = raw.split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var statusEl = document.getElementById('adminsStatus');
+  statusEl.innerHTML = '<em>Saving…</em>';
+
+  google.script.run
+    .withSuccessHandler(function (saved) {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Admin list saved (' + saved.length + ').</div>';
+      // Si la sauvegarde vient de retirer (ou d'ajouter) l'utilisateur
+      // courant de la liste, son propre statut change immédiatement.
+      isReadOnly_ = saved.length > 0 && saved.indexOf(currentUserEmail_) === -1;
+      applyReadOnlyMode_();
+      if (isReadOnly_) renderAdminsSection_(); // se masque d'elle-même si on vient de se retirer soi-même
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setProjectAdmins(emails);
 }
 
 function showConfigScreen_(cancelable) {
@@ -967,7 +1086,8 @@ function buildGanttPayload_() {
       parent: validParentTaskId || 0,
       color: color,
       resource: task.resource || '',
-      note: getTaskNoteValue_(task)
+      note: getTaskNoteValue_(task),
+      conflict: !!task.conflict
     };
     if (hasChildren) ganttTask.open = !collapsedTasks_[id];
     if (!isMilestone) ganttTask.end_date = isoToDateObj_(task.end);
@@ -1105,28 +1225,58 @@ function wireModalEvents_() {
 }
 
 /**
+ * Échap ferme la modale/l'écran actuellement ouvert — utile notamment sur
+ * l'écran de configuration, dont la boîte peut dépasser la hauteur de
+ * l'écran (voir .config-box, overflow-y) et rendre le bouton "Annuler"
+ * moins immédiatement visible. Ne ferme pas l'écran de configuration s'il
+ * n'est pas annulable (premier réglage obligatoire d'un projet).
+ */
+function wireEscapeKey_() {
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('modalOverlay').classList.contains('open')) {
+      closeTaskModal_();
+    } else if (document.getElementById('exportOverlay').classList.contains('open')) {
+      closeExportModal_();
+    } else if (document.getElementById('configOverlay').classList.contains('open') &&
+               document.getElementById('btnConfigCancel').style.display !== 'none') {
+      hideConfigScreen_();
+    }
+  });
+}
+
+/**
  * @param {Object=} task Tâche à éditer, ou omis pour une création.
  * @param {Object=} presetDefaults Valeurs pré-remplies pour une création
  *   (ex: { parent } depuis le "+" de la colonne quickAdd — voir
  *   wireQuickAddButton_). Ignoré si `task` est fourni.
  */
 function openTaskModal_(task, presetDefaults) {
+  if (isReadOnly_ && !task) return; // pas de création en lecture seule (le bouton est déjà masqué, garde-fou)
   var isNew = !task;
   var t = task
     ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
     : Object.assign({
         id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
-        progress: 0, dependencies: [], resource: '', color: '', parent: '', extra: {}
+        progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
       }, presetDefaults || {});
 
-  document.getElementById('modalTitle').textContent = isNew ? 'New Task' : 'Edit Task';
+  document.getElementById('modalTitle').textContent = isReadOnly_ ? 'Task Details' : (isNew ? 'New Task' : 'Edit Task');
   var form = document.getElementById('taskForm');
   form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
   form.dataset.taskId = t.id;
-  document.getElementById('btnDeleteTask').style.display = isNew ? 'none' : 'inline-flex';
+  document.getElementById('btnDeleteTask').style.display = (isNew || isReadOnly_) ? 'none' : 'inline-flex';
+  document.getElementById('btnSaveTask').style.display = isReadOnly_ ? 'none' : '';
   wireColorPicker_(form);
   wireResourcePicker_(form);
   wireDurationSync_(form);
+
+  // Lecture seule : verrouille tout le formulaire d'un coup plutôt que de
+  // propager un flag à chaque champ un par un — plus simple, et couvre
+  // aussi les champs personnalisés générés dynamiquement.
+  if (isReadOnly_) {
+    form.querySelectorAll('input, select, textarea, button').forEach(function (el) { el.disabled = true; });
+  }
 
   document.getElementById('modalOverlay').classList.add('open');
   document.getElementById('inputName').focus();
@@ -1161,6 +1311,19 @@ function buildFormFieldsHtml_(schema, t) {
           '</div>';
   if (isSummary) {
     html += '<div class="field-hint">This task has sub-tasks: its dates and progress are computed automatically and can\'t be edited directly.</div>';
+  }
+
+  if (schema.map.locked) {
+    // Une tâche verrouillée n'est jamais déplacée par la cascade de
+    // dépendances (voir cascadeSchedule_ côté serveur) — utile pour une
+    // échéance externe fixe. Si une dépendance la viole malgré tout, le
+    // conflit est signalé ici plutôt qu'ignoré en silence (voir
+    // computeLockConflicts_/t.conflict).
+    html += field_(
+      'Locked',
+      '<label class="dep-option"><input type="checkbox" id="inputLocked" name="locked"' + (t.locked ? ' checked' : '') + (isSummary ? ' disabled' : '') + '> Never move this task automatically (manual dates only)</label>' +
+      (t.conflict ? '<div class="field-hint field-hint-warning">' + iconSvg_('alertTriangle') + ' Conflict: a dependency now ends after this task\'s locked start date. Update the dependency, or edit/unlock this task manually.</div>' : '')
+    );
   }
 
   if (schema.map.progress) {
@@ -1363,6 +1526,7 @@ function wireColorPicker_(form) {
 
 function handleFormSubmit_(e) {
   e.preventDefault();
+  if (isReadOnly_) return; // garde-fou : le bouton Save est déjà masqué/désactivé en lecture seule
   var form = e.target;
   var id = form.dataset.taskId || '';
 
@@ -1384,6 +1548,7 @@ function handleFormSubmit_(e) {
     resource: byId('inputResource') ? byId('inputResource').value : '',
     color: byId('inputColor') ? byId('inputColor').value : '',
     parent: byId('inputParent') ? byId('inputParent').value : '',
+    locked: byId('inputLocked') ? byId('inputLocked').checked : false,
     dependencies: dependencies,
     extra: extra
   };
@@ -1421,6 +1586,7 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[created.id] = created;
         renderGanttFromState_();
         applyCascadedUpdates_(created.cascaded);
+        applyConflictUpdates_(created.conflicts);
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
@@ -1442,6 +1608,7 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[updated.id] = updated;
         renderGanttFromState_();
         applyCascadedUpdates_(updated.cascaded);
+        applyConflictUpdates_(updated.conflicts);
         setSaveStatus_('saved');
       })
       .withFailureHandler(function (err) {
@@ -1455,6 +1622,7 @@ function saveTaskOptimistic_(payload, isNew) {
 }
 
 function handleDeleteClick_() {
+  if (isReadOnly_) return; // garde-fou : le bouton Delete est déjà masqué en lecture seule
   var form = document.getElementById('taskForm');
   var id = form.dataset.taskId;
   if (!id) return;
@@ -1481,6 +1649,7 @@ function handleDeleteClick_() {
   google.script.run
     .withSuccessHandler(function (result) {
       applyCascadedUpdates_(result && result.cascaded); // rollup de l'ancien parent, s'il y en avait un
+      applyConflictUpdates_(result && result.conflicts);
       setSaveStatus_('saved');
     })
     .withFailureHandler(function (err) {
@@ -1496,7 +1665,16 @@ function handleDeleteClick_() {
 // Barre d'outils
 // ----------------------------------------------------------------------
 function wireToolbarEvents_() {
-  document.getElementById('btnNewTask').addEventListener('click', function () { openTaskModal_(null); });
+  // Mode lecture seule : pas de création de tâche, pas de changement de
+  // feuille source (action "admin" qui affecterait tout le monde) — le
+  // reste (recherche, zoom, notes, export, phases...) reste utilisable,
+  // ce sont de pures vues, sans écriture. isReadOnly_ est relu au clic
+  // (pas seulement ici, au câblage) car son statut peut changer après un
+  // changement de projet (voir applyReadOnlyMode_/onProjectReady_).
+  document.getElementById('btnNewTask').addEventListener('click', function () {
+    if (!isReadOnly_) openTaskModal_(null);
+  });
+  applyReadOnlyMode_();
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
   document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
@@ -1511,6 +1689,21 @@ function wireToolbarEvents_() {
   wireSearchInput_();
   wirePhaseVisibilityEvents_();
   wireExportModalEvents_();
+}
+
+/**
+ * Applique l'état courant de isReadOnly_ à l'interface : bouton "New Task",
+ * bouton des paramètres (changement de feuille source), et mode natif
+ * DHTMLX (bloque glisser-déposer/lightbox/add-delete). Appelée au premier
+ * câblage de la barre d'outils, et à nouveau après un changement de projet
+ * si le statut administrateur diffère de l'ancien projet (voir
+ * onProjectReady_) — le statut peut donc changer en cours de session.
+ */
+function applyReadOnlyMode_() {
+  gantt.config.readonly = isReadOnly_;
+  document.getElementById('btnNewTask').style.display = isReadOnly_ ? 'none' : '';
+  document.getElementById('btnSwitchProject').style.display = (isReadOnly_ || !currentProjectInfo) ? 'none' : '';
+  gantt.render();
 }
 
 // ----------------------------------------------------------------------

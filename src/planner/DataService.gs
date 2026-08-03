@@ -41,6 +41,7 @@ function getProjectData(forceRefresh) {
     cacheSet_(CACHE_KEYS.TASKS, tasks);
     rebuildIdRowMap_(schema);
   }
+  computeLockConflicts_(tasks); // toujours recalculé, même en cache (coût négligeable, pas d'appel Sheets)
 
   return { schema: schema, tasks: tasks, resources: resources, generatedAt: new Date().toISOString() };
 }
@@ -90,6 +91,7 @@ function createTask(taskFormData) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     validateTaskInput_(taskFormData);
 
@@ -113,15 +115,16 @@ function createTask(taskFormData) {
     // choisis dans le formulaire, on aligne immédiatement sa date de début
     // sur ses dépendances (en conservant la durée saisie), et on recalcule
     // le rollup de sa tâche parente le cas échéant (voir applyCascadeAndRollup_).
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, true);
-    var selfUpdate = updates.filter(function (u) { return u.id === task.id; })[0];
+    var result = applyCascadeAndRollup_(tasks, schema, sheet, task.id, true);
+    var selfUpdate = result.updates.filter(function (u) { return u.id === task.id; })[0];
     if (selfUpdate) {
       task.start = selfUpdate.start;
       task.end = selfUpdate.end;
     }
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    task.cascaded = updates;
+    task.cascaded = result.updates;
+    task.conflicts = result.conflicts;
     return task;
   } finally {
     lock.releaseLock();
@@ -141,6 +144,7 @@ function updateTask(taskFormData) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     validateTaskInput_(taskFormData);
 
@@ -212,10 +216,11 @@ function updateTask(taskFormData) {
     if (oldParent && oldParent !== task.parent) extraParentSeeds.push(oldParent);
     if (tasks.some(function (x) { return x.parent === task.id; })) extraParentSeeds.push(task.id);
 
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, task.id, newlyAddedDeps.length > 0, extraParentSeeds);
+    var result = applyCascadeAndRollup_(tasks, schema, sheet, task.id, newlyAddedDeps.length > 0, extraParentSeeds);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    task.cascaded = updates;
+    task.cascaded = result.updates;
+    task.conflicts = result.conflicts;
     return task;
   } finally {
     lock.releaseLock();
@@ -234,6 +239,7 @@ function updateTaskSchedule(id, startISO, endISO) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     if (!schema.map.start || !schema.map.end) {
       throw new Error('Date columns not found in the sheet.');
@@ -252,10 +258,10 @@ function updateTaskSchedule(id, startISO, endISO) {
     // Auto-scheduling : répercute le déplacement sur les tâches en aval,
     // et le rollup sur sa tâche parente (voir applyCascadeAndRollup_).
     var extraParentSeeds = t && t.parent ? [t.parent] : [];
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, id, false, extraParentSeeds);
+    var result = applyCascadeAndRollup_(tasks, schema, sheet, id, false, extraParentSeeds);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    return { id: id, start: startISO, end: endISO, cascaded: updates };
+    return { id: id, start: startISO, end: endISO, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
     lock.releaseLock();
   }
@@ -274,6 +280,7 @@ function deleteTask(id) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     var sheet = getTasksSheet_();
 
@@ -314,12 +321,12 @@ function deleteTask(id) {
     // change — ce qui peut à son tour affecter d'éventuels successeurs
     // (une autre tâche dépendant de ce parent) : applyCascadeAndRollup_
     // gère cet enchaînement.
-    var updates = formerParent
+    var result = formerParent
       ? applyCascadeAndRollup_(tasks, schema, sheet, [], false, [formerParent])
-      : [];
+      : { updates: [], conflicts: computeLockConflicts_(tasks) }; // les dépendances des survivants ont pu changer ci-dessus
 
     cacheSet_(CACHE_KEYS.TASKS, tasks);
-    return { id: id, deletedIds: idsToDelete, affected: affectedIds, cascaded: updates };
+    return { id: id, deletedIds: idsToDelete, affected: affectedIds, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
     lock.releaseLock();
   }
@@ -336,6 +343,7 @@ function addDependency(fromId, toId) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
@@ -370,10 +378,10 @@ function addDependency(fromId, toId) {
     // Auto-scheduling : la tâche cible vient de gagner une contrainte,
     // elle est donc elle-même candidate au recalcul, puis ses successeurs
     // et le rollup de la/les tâche(s) parente(s) concernée(s).
-    var updates = applyCascadeAndRollup_(tasks, schema, sheet, toId, true);
+    var result = applyCascadeAndRollup_(tasks, schema, sheet, toId, true);
     cacheSet_(CACHE_KEYS.TASKS, tasks);
 
-    return { id: toId, dependencies: target.dependencies, cascaded: updates };
+    return { id: toId, dependencies: target.dependencies, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
     lock.releaseLock();
   }
@@ -384,6 +392,7 @@ function removeDependency(fromId, toId) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
@@ -398,8 +407,13 @@ function removeDependency(fromId, toId) {
     var row = resolveRow_(toId, schema);
     sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies_(target.dependencies));
 
+    // Retirer une dépendance ne déplace jamais rien, mais peut résoudre un
+    // conflit de verrouillage (voir computeLockConflicts_) si `target` (ou
+    // un de ses dépendants) était verrouillée et bloquée par ce lien.
+    var conflicts = computeLockConflicts_(tasks);
+
     cacheSet_(CACHE_KEYS.TASKS, tasks);
-    return { id: toId, dependencies: target.dependencies };
+    return { id: toId, dependencies: target.dependencies, conflicts: conflicts };
   } finally {
     lock.releaseLock();
   }
@@ -431,6 +445,7 @@ function reorderTask(draggedId, targetId, insertBefore) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    assertIsAdmin_();
     var schema = getSchema_(false);
     var sheet = getTasksSheet_();
 
@@ -575,6 +590,7 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
     var t = byId[id];
     if (!t) return;
     if (hasChildrenIds[t.id]) return; // tâche sommaire : dates dérivées de ses enfants, jamais de la cascade
+    if (t.locked) return; // tâche verrouillée : jamais déplacée automatiquement, voir computeLockConflicts_
     var deps = (t.dependencies || []).map(function (d) { return byId[d]; }).filter(Boolean);
     if (!deps.length) return; // pas de dépendance connue : reste une ancre manuelle
 
@@ -605,6 +621,42 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
 }
 
 /**
+ * Vrai si `t` (verrouillée) est en conflit avec ses dépendances, c-à-d si
+ * l'une d'elles finit après son propre début — puisqu'une tâche verrouillée
+ * n'est jamais déplacée automatiquement (voir cascadeSchedule_), une telle
+ * situation ne se résorbe jamais seule et doit être signalée plutôt
+ * qu'ignorée en silence.
+ */
+function computeTaskConflict_(t, byId) {
+  if (!t.locked) return false;
+  var maxEnd = null;
+  (t.dependencies || []).forEach(function (depId) {
+    var d = byId[depId];
+    if (d && (!maxEnd || d.end > maxEnd)) maxEnd = d.end;
+  });
+  return !!maxEnd && maxEnd > t.start;
+}
+
+/**
+ * Recalcule `task.conflict` pour toutes les tâches verrouillées (propriété
+ * dérivée, jamais persistée dans la feuille — voir rowToTask_). Appelée
+ * après chaque lecture/écriture pour toujours refléter l'état courant des
+ * dépendances, même quand rien n'a directement bougé (ex: on vient tout
+ * juste de cocher "Locked").
+ * @return {Array<{id:string, conflict:boolean}>} Uniquement les tâches verrouillées.
+ */
+function computeLockConflicts_(tasks) {
+  var byId = {};
+  tasks.forEach(function (t) { byId[t.id] = t; });
+  var lockedStatus = [];
+  tasks.forEach(function (t) {
+    t.conflict = computeTaskConflict_(t, byId);
+    if (t.locked) lockedStatus.push({ id: t.id, conflict: t.conflict });
+  });
+  return lockedStatus;
+}
+
+/**
  * Enchaîne cascadeSchedule_ (auto-scheduling par dépendances) et
  * recomputeParentRollups_ (rollup des tâches parentes) jusqu'à stabilité :
  * comme une tâche parente peut elle-même avoir des dépendants (une autre
@@ -625,7 +677,7 @@ function cascadeSchedule_(tasks, schema, sheet, seedIds, includeSeedItself) {
  * @param {Array<string>=} extraParentSeeds Tâches parentes à recalculer dès
  *   le premier tour, en plus de celles déduites de seedIds (ex: un ancien
  *   parent qui vient de perdre un enfant).
- * @return {Array<{id:string, start:string, end:string, progress:number=}>}
+ * @return {{updates:Array<{id:string, start:string, end:string, progress:number=}>, conflicts:Array<{id:string, conflict:boolean}>}}
  */
 function applyCascadeAndRollup_(tasks, schema, sheet, seedIds, includeSeedItself, extraParentSeeds) {
   var allUpdates = [];
@@ -650,7 +702,14 @@ function applyCascadeAndRollup_(tasks, schema, sheet, seedIds, includeSeedItself
     currentIncludeSeed = true;
   }
 
-  return allUpdates;
+  // Recalcule aussi les conflits de verrouillage (voir computeLockConflicts_)
+  // sur l'ensemble des tâches : pas seulement celles déplacées ci-dessus,
+  // car verrouiller/déverrouiller une tâche ou changer ses dépendances ne
+  // déclenche pas forcément de déplacement, mais peut quand même changer
+  // son statut de conflit.
+  var conflicts = computeLockConflicts_(tasks);
+
+  return { updates: allUpdates, conflicts: conflicts };
 }
 
 // -------------------------------------------------------------------
@@ -689,6 +748,8 @@ function rowToTask_(row, schema, rowNumber) {
     resource: schema.map.resource ? String(get('resource') || '') : '',
     color: schema.map.color ? String(get('color') || '') : '',
     parent: schema.map.parent ? String(get('parent') || '') : '',
+    locked: schema.map.locked ? parseBoolean_(get('locked')) : false,
+    conflict: false, // dérivé, jamais stocké — voir computeLockConflicts_
     extra: {},
     row: rowNumber
   };
@@ -713,6 +774,7 @@ function taskToRowArray_(task, schema) {
   if (schema.map.resource) row[schema.map.resource.index] = task.resource || '';
   if (schema.map.color) row[schema.map.color.index] = task.color || '';
   if (schema.map.parent) row[schema.map.parent.index] = task.parent || '';
+  if (schema.map.locked) row[schema.map.locked.index] = !!task.locked;
 
   schema.extra.forEach(function (col) {
     var hasValue = task.extra && Object.prototype.hasOwnProperty.call(task.extra, col.header);
@@ -744,6 +806,7 @@ function normalizeIncomingTask_(data) {
     resource: data.resource ? String(data.resource).trim() : '',
     color: data.color ? String(data.color).trim() : '',
     parent: data.parent ? String(data.parent).trim() : '',
+    locked: !!data.locked,
     extra: data.extra && typeof data.extra === 'object' ? data.extra : {}
   };
 }

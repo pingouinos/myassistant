@@ -89,6 +89,17 @@ function joinDependencies_(depsArray) {
   return depsArray.join(',');
 }
 
+/**
+ * Interprète une cellule "booléenne" (ex: colonne "Locked") de façon
+ * tolérante : vraie case à cocher Sheets (booléen natif), ou texte
+ * TRUE/yes/x/1/oui — insensible à la casse.
+ */
+function parseBoolean_(cellValue) {
+  if (typeof cellValue === 'boolean') return cellValue;
+  var s = String(cellValue || '').trim().toLowerCase();
+  return s === 'true' || s === 'x' || s === 'yes' || s === 'oui' || s === '1';
+}
+
 /** Borne une valeur numérique entre min et max. */
 function clamp_(num, min, max) {
   if (isNaN(num)) return min;

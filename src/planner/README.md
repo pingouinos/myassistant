@@ -49,6 +49,10 @@ l'application (le "mode admin").
   au moins 2 tâches de premier niveau) : décochez une phase pour la masquer entièrement,
   elle et toute sa descendance, aussi bien à l'écran qu'à l'export PNG — pratique pour
   préparer des exports "scénario" ne montrant qu'une partie du planning.
+- **Administrateurs / lecture seule** : restreignez l'édition à une liste
+  d'adresses e-mail (onglet "Admins", gérable depuis les paramètres) — les
+  autres visiteurs voient le planning en lecture seule, restriction appliquée
+  aussi bien côté interface que côté serveur. Voir "Contrôle d'accès" ci-dessous.
 - Cache serveur (`CacheService`, isolé par feuille) pour limiter les allers-retours
   vers la feuille, et cache client (`sessionStorage`, style *stale-while-revalidate*)
   + mises à jour optimistes pour masquer la latence réseau.
@@ -93,7 +97,11 @@ l'application (le "mode admin").
    - *Qui a accès* : `Uniquement moi` par défaut dans `appsscript.json`, **à dessein** :
      l'écran de configuration permet de changer la feuille source pour tout le monde
      utilisant ce déploiement (voir "Sécurité" ci-dessous), mieux vaut donc restreindre
-     l'accès tant que vous ne partagez pas volontairement l'outil.
+     l'accès tant que vous ne partagez pas volontairement l'outil. ⚠️ **Ne choisissez
+     jamais "Anyone, even anonymous"** si vous comptez utiliser la gestion
+     d'administrateurs (voir "Contrôle d'accès" ci-dessous) : Apps Script ne peut
+     identifier personne en accès anonyme, la restriction ne fonctionnerait pas.
+     Préférez "Uniquement moi"/des comptes précis, ou "Anyone with a Google account".
 4. Ouvrez l'URL de la web app fournie après déploiement.
 5. Au premier lancement, l'écran **Connexion à une Google Sheet** s'affiche : collez
    l'URL de la Google Sheet à utiliser comme source de données (elle peut être
@@ -123,6 +131,7 @@ noms de colonnes ci-dessous (insensible aux accents/majuscules) — voir
 | Dépendances | — | Liste d'IDs séparés par des virgules (ex: `T1,T2`). |
 | Ressource | — | Personne(s) assignée(s), séparées par des virgules (ex: `Alice, Bob`). |
 | Couleur | — | Couleur hexadécimale de la barre (ex: `#4f8cff`), sinon une couleur est déduite de la tâche racine. |
+| Locked | — | Case à cocher : si cochée, la tâche n'est **jamais déplacée automatiquement** par la cascade de dépendances (utile pour une échéance externe fixe — contractuelle, réglementaire). Si une dépendance la viole malgré tout, un conflit est signalé (⚠️ sur la barre + dans la modale) plutôt qu'ignoré en silence. |
 
 *(Ordre indicatif : celui généré par **Créer un exemple ici**. L'application ne se base que sur les noms d'en-têtes, jamais sur leur position — vous pouvez réordonner/renommer légèrement vos colonnes librement.)*
 
@@ -163,9 +172,39 @@ la feuille active, pour qu'il n'y ait jamais de mélange entre deux projets.
 
 ⚠️ **Sécurité** : ce réglage est **global au déploiement**, pas par visiteur — tant
 que vous êtes seul·e à utiliser l'URL de la web app (accès `Uniquement moi`), pas de
-souci. Si vous partagez cette web app avec d'autres personnes, gardez à l'esprit
-qu'elles pourraient changer la feuille source pour tout le monde via le bouton des paramètres ;
-dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet.
+souci. Si vous partagez cette web app avec d'autres personnes **sans configurer de
+liste d'administrateurs** (voir section suivante), gardez à l'esprit qu'elles
+pourraient changer la feuille source pour tout le monde via le bouton des
+paramètres ; dans ce cas, envisagez plutôt un déploiement séparé par équipe/projet,
+ou configurez une liste d'administrateurs pour empêcher ça.
+
+## Contrôle d'accès : lecture seule / administrateurs
+
+Par défaut, **tout visiteur ayant accès à la web app peut tout modifier**. Pour
+partager le planning en lecture seule (utile pour communiquer, sans risquer de
+casser quelque chose) :
+
+1. Ouvrez le bouton des **paramètres** (icône engrenage) dans la barre d'outils :
+   une section **Project Admins** apparaît en bas de l'écran de configuration.
+2. Listez-y les adresses e-mail (une par ligne) des personnes autorisées à
+   éditer le projet, puis cliquez **Save Admins**. Cela crée/met à jour un onglet
+   `Admins` dans votre Google Sheet (une adresse par ligne), comme l'onglet
+   `Resources` facultatif.
+3. Une fois cette liste non vide, **tous les autres visiteurs passent automatiquement
+   en lecture seule** : contrôles d'édition masqués/désactivés (pas de création,
+   pas de glisser-déposer, formulaire de détail en lecture seule), et — c'est
+   le point important — **la restriction est aussi appliquée côté serveur**
+   (`assertIsAdmin_` dans `DataService.gs`, appelé par chaque fonction d'écriture) :
+   un visiteur en lecture seule ne peut pas non plus contourner l'interface en
+   appelant directement les fonctions serveur.
+4. Laisser la liste **vide** désactive toute restriction (comportement par défaut,
+   pour ne jamais se retrouver bloqué·e dehors dès la création d'un nouveau projet).
+
+⚠️ **Prérequis** : ça repose sur `Session.getActiveUser().getEmail()` pour
+identifier qui accède à l'appli, qui ne fonctionne **que** si le déploiement n'est
+pas en accès "Anyone, even anonymous" (voir étape 3 de l'installation ci-dessus).
+En accès totalement anonyme, personne n'est identifiable et la liste
+d'administrateurs n'aurait aucun effet.
 
 ## Sous-tâches et rollup
 
@@ -202,6 +241,30 @@ formulaire permet aussi de rattacher/détacher une tâche existante (ou de la
 laisser vide pour en faire une tâche de premier niveau, une "phase") ; toute
 affectation qui créerait un cycle (une tâche devenant sa propre ancêtre) est
 refusée côté serveur.
+
+## Verrouillage de tâches (échéances fixes)
+
+Par défaut, l'auto-scheduling par dépendances (cascade "fin → début") s'applique
+à *toutes* les tâches, jalons compris — exactement comme dans MS Project, où un
+jalon est planifié "Dès que possible" et bouge librement avec ses prédécesseurs.
+Ce n'est pas toujours souhaitable : un jalon peut aussi représenter un
+**engagement externe fixe** (échéance contractuelle, réglementaire...) qu'on ne
+veut jamais voir se décaler silencieusement au fil des glissements amont.
+
+La case **"Locked"** (colonne facultative, voir tableau ci-dessus) répond à ce
+besoin — applicable à n'importe quelle tâche, pas seulement aux jalons :
+
+- Une tâche verrouillée n'est **jamais déplacée automatiquement** par la
+  cascade de dépendances ; seule une modification manuelle (formulaire ou
+  glisser-déposer direct sur le diagramme) change sa date.
+- Elle continue de fonctionner normalement comme **prédécesseur** d'autres
+  tâches (rien ne change pour celles qui dépendent d'elle).
+- Si une de ses dépendances finit malgré tout après sa date de début — la
+  contrainte est violée puisqu'elle ne peut pas bouger pour s'y adapter —
+  un **conflit** est signalé plutôt qu'ignoré en silence : icône ⚠️ devant
+  son nom sur le diagramme, contour pointillé rouge sur sa barre, et message
+  d'avertissement dans sa modale d'édition (voir `computeLockConflicts_`
+  dans `DataService.gs`, recalculé à chaque lecture/écriture).
 
 ## Notes de conception
 

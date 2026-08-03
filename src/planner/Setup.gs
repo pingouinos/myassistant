@@ -24,6 +24,7 @@
 function setupSampleSheet(overwrite) {
   var id = getActiveSpreadsheetId_();
   if (!id) throw new Error('No source Google Sheet configured.');
+  assertIsAdmin_(); // écrase potentiellement des données existantes (voir `overwrite`) : réservé aux administrateurs
 
   var ss = SpreadsheetApp.openById(id);
   var sheet = ss.getSheetByName(SHEET_NAME);
@@ -108,4 +109,5 @@ function clearAllCaches_() {
   cacheRemove_(CACHE_KEYS.TASKS);
   cacheRemove_(CACHE_KEYS.IDROWMAP);
   cacheRemove_(CACHE_KEYS.RESOURCES);
+  cacheRemove_(CACHE_KEYS.ADMINS);
 }
