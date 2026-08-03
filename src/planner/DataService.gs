@@ -244,15 +244,22 @@ function updateTaskSchedule(id, startISO, endISO) {
     if (!schema.map.start || !schema.map.end) {
       throw new Error('Date columns not found in the sheet.');
     }
+    var tasks = cacheGet_(CACHE_KEYS.TASKS);
+    if (!tasks) tasks = readAllTasksFromSheet_(schema);
+    var t = tasks.filter(function (x) { return x.id === id; })[0];
+    // Le client empêche déjà ce glisser-déposer (voir onBeforeTaskDrag dans
+    // JavaScript.html) ; ce garde-fou serveur couvre le cas d'un appel
+    // direct contournant l'interface (même logique que assertIsAdmin_).
+    if (t && t.locked) {
+      throw new Error('This task is locked: edit its dates manually via the task form instead of dragging it.');
+    }
+
     var sheet = getTasksSheet_();
     var row = resolveRow_(id, schema);
 
     sheet.getRange(row, schema.map.start.index + 1).setValue(formatDateForSheet_(startISO));
     sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet_(endISO));
 
-    var tasks = cacheGet_(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet_(schema);
-    var t = tasks.filter(function (x) { return x.id === id; })[0];
     if (t) { t.start = startISO; t.end = endISO; }
 
     // Auto-scheduling : répercute le déplacement sur les tâches en aval,

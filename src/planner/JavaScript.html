@@ -387,6 +387,17 @@ function wireGanttNavigation_() {
  * d'échec, de défaire ce que l'utilisateur vient de faire).
  */
 function setupGanttEvents_() {
+  gantt.attachEvent('onBeforeTaskDrag', function (id, mode) {
+    // Une tâche verrouillée ne bouge jamais par glisser-déposer (move/
+    // resize) — seule une édition manuelle du formulaire peut changer sa
+    // date (voir cascadeSchedule_ côté serveur, qui applique la même
+    // règle pour la cascade automatique). L'avancement (mode "progress")
+    // reste libre : le verrouillage protège la date, pas le % complété.
+    if (mode === 'progress') return true;
+    var task = currentTasksById[id];
+    return !(task && task.locked);
+  });
+
   gantt.attachEvent('onAfterTaskDrag', function (id, mode) {
     // isRebuildingGantt_ : ignore tout événement déclenché par notre propre
     // gantt.parse() (voir renderGanttFromState_), pas par une action réelle
