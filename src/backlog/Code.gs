@@ -331,6 +331,7 @@ function guessProjectFromTitle_(docTitle) {
 /**
  * Extrait les tâches natives depuis un Google Doc de Note de Réunion
  * @param {string} documentUrlOrId - Lien ou ID du Google Doc
+ * @return {{created:Array<Object>, skipped:Array<{projet:string, description:string, porteur:string}>}}
  */
 function extractGoogleMeetingNotesActions(documentUrlOrId) {
   let docId = documentUrlOrId;
@@ -344,7 +345,19 @@ function extractGoogleMeetingNotesActions(documentUrlOrId) {
   const docTitle = doc.getName();
   const projectName = guessProjectFromTitle_(docTitle);
 
+  // Index (projet + description normalisés — accents/casse/ponctuation
+  // ignorés, voir registryNormalize_) des actions déjà connues, pour ne
+  // jamais recréer une action déjà recensée (relance de l'extraction sur
+  // le même CR, ou action déjà saisie à la main). Mis à jour au fil de
+  // cette exécution aussi, pour ignorer les doublons internes au document
+  // (deux puces identiques dans le même CR).
+  const existingKeys = {};
+  getActionsData().forEach(function (a) {
+    existingKeys[registryNormalize_(a.projet) + '|' + registryNormalize_(a.description)] = true;
+  });
+
   const createdActions = [];
+  const skippedDuplicates = [];
   const numChildren = body.getNumChildren();
   let inTasksSection = false;
 
@@ -395,6 +408,13 @@ function extractGoogleMeetingNotesActions(documentUrlOrId) {
           owner = cleanDescription.split(/avec /i)[1].split(':')[0].split('(')[0].trim();
         }
 
+        const dedupKey = registryNormalize_(projectName) + '|' + registryNormalize_(cleanDescription);
+        if (existingKeys[dedupKey]) {
+          skippedDuplicates.push({ projet: projectName, description: cleanDescription, porteur: owner });
+          continue;
+        }
+        existingKeys[dedupKey] = true;
+
         // Création de l'action dans le GSheet via la fonction existante
         const newAction = createAction({
           projet: projectName,
@@ -413,9 +433,9 @@ function extractGoogleMeetingNotesActions(documentUrlOrId) {
     }
   }
 
-  if (createdActions.length === 0) {
+  if (createdActions.length === 0 && skippedDuplicates.length === 0) {
     throw new Error("Aucune tâche trouvée sous la section 'Tâches' de ce document.");
   }
 
-  return createdActions;
+  return { created: createdActions, skipped: skippedDuplicates };
 }

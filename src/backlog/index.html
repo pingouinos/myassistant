@@ -1119,9 +1119,15 @@
       showToast('Analyse des Tâches du Compte-Rendu...');
 
       google.script.run
-        .withSuccessHandler(actions => {
+        .withSuccessHandler(result => {
           fetchServerData(); // Recharge et affiche instantanément les nouvelles cartes
-          showToast(`${actions.length} action(s) extraite(s) avec succès !`);
+          const createdCount = result.created.length;
+          const skippedCount = result.skipped.length;
+          let message = `${createdCount} action(s) extraite(s) avec succès !`;
+          if (skippedCount > 0) {
+            message += ` (${skippedCount} déjà présente(s), ignorée(s))`;
+          }
+          showToast(message);
         })
         .withFailureHandler(err => {
           showToast("Erreur d'import : " + err.message, true);
