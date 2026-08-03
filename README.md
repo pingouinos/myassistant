@@ -61,9 +61,9 @@ optimiste (glisser-déposer entre colonnes Kanban), formulaire de création/
   plus deviné via des noms codés en dur : voir `Registry.gs` et la section
   "Référentiel de projets" ci-dessous.
 
-**Reste à faire** : ajouter le `appsscript.json` manquant, et éventuellement
-un écran de configuration comme celui de `planner` (voir "À faire pour
-harmoniser la suite").
+**Reste à faire** : un écran de configuration comme celui de `planner` (voir
+le [GitHub Project](https://github.com/users/pingouinos/projects/3) du dépôt
+pour le détail et le suivi).
 
 ### `rag` — Base de connaissance / recherche augmentée
 Contrairement à `planner`, ce module est un **script lié à une Google Sheet**
@@ -88,7 +88,7 @@ onglets pilotent le pipeline :
   (anti-doublon par Thread ID, même logique que `processDocuments()` pour
   les fichiers Drive). Objectif : un thread identifiable individuellement,
   pour pouvoir un jour le relier à une action du backlog — pas encore fait
-  (voir "À faire").
+  (voir le GitHub Project du dépôt).
 - **`Agenda`** : liste des projets actifs/inactifs, utilisée pour filtrer les
   événements Google Calendar à venir (fenêtre de `DAYS_AHEAD_CALENDAR` jours)
   par mots-clés tirés du nom du projet — enrichis par les alias du
@@ -248,65 +248,11 @@ Google Sheets pointant vers l'onglet `Themes` (validation de données à poser
 manuellement une fois le référentiel créé, sur le même principe que
 l'onglet `Resources` optionnel de `planner`).
 
-Points encore ouverts :
-- `Thème`/`Sous-thème` mono-valué ou multi-valué par document (un document
-  peut couvrir plusieurs thèmes — si oui, valeurs séparées par virgule, même
-  convention que les dépendances dans `planner`).
-- `Nature` (`backlog`, ex: Technique/Risque/Gouvernance) reste-t-elle une
-  taxonomie séparée de `Thème`/`Sous-thème` (probable, ce sont deux
-  dimensions différentes : type d'action PMO vs domaine documentaire), ou
-  faut-il les aligner dans un même vocabulaire ?
-- Portée du référentiel : un seul référentiel global (adapté à un usage
-  solo), ou un référentiel par portefeuille si ces outils sont partagés à
-  plusieurs un jour ?
-- Gouvernance : la résolution est souple partout aujourd'hui ; passer à une
-  liste fermée sur `Projet` (rejet d'une valeur non référencée) reste à
-  décider si les variantes orthographiques deviennent un problème réel en
-  pratique.
-
-## À faire pour harmoniser la suite
-
-1. ~~Ajouter les manifestes `appsscript.json` manquants pour `backlog`
-   (web app) et `rag` (script lié, avec le service Drive avancé activé pour
-   la conversion PDF)~~ — fait. Reste à créer les onglets
-   `Documents`/`Emails`/`Agenda` attendus par `rag` dans une Google Sheet
-   dédiée (`Emails` : Thread ID, Projet, Dernier message, Expéditeur,
-   Objet, Contenu, Lien, Statut — plus de colonne de requête, elle vient
-   désormais du référentiel).
-2. Éventuellement ajouter à `backlog` un écran de configuration comme celui
-   de `planner` (actuellement, connecter une Google Sheet ne se fait qu'en
-   exécutant `setSpreadsheetId(...)` depuis l'éditeur Apps Script).
-3. Le chaînon IA manquant n'est pas un accès Vertex AI (indisponible dans le
-   contexte pro actuel) : `rag` est justement conçu pour produire des
-   fichiers `.md` par projet, pensés pour être chargés comme contexte dans
-   un **Gem** (Gemini personnalisé, limite ~1M tokens) plutôt que d'appeler
-   une API — `generateMarkdownFile()` calcule déjà le volume de tokens estimé
-   pour suivre cette limite. `extractGoogleMeetingNotesActions` dans
-   `backlog` reste lui un parseur structurel (pas d'appel IA), à améliorer
-   éventuellement via le même Gem si besoin d'une extraction plus robuste.
-4. Créer concrètement la Sheet référentiel (`createRegistrySpreadsheet()`
-   depuis l'un des deux modules, puis `setRegistrySpreadsheetId(...)` dans
-   l'autre) et la peupler ; sans ça, `resolveProject_` retourne toujours
-   `null` et tout retombe sur l'ancien comportement (texte brut).
-5. Poser une validation de données Google Sheets sur les colonnes
-   `Projet`/`Thème`/`Sous-thème` des Sheets `backlog`/`rag`, pointant vers
-   les onglets du référentiel, pour limiter les fautes de frappe à la
-   saisie plutôt que de compter uniquement sur la résolution côté script.
-6. Revoir `getColumnMapping()` dans `backlog` (détection de colonnes par
-   sous-chaîne) si des en-têtes réels génèrent des faux positifs (ex: un
-   en-tête contenant "id" comme fragment).
-7. Relier un thread email (`Emails` de `rag`) à une action du backlog —
-   reporté volontairement : détecter une action dans du texte libre d'email
-   sans IA est peu fiable, et le dédoublonnage avec les actions existantes
-   l'est encore moins. Piste envisagée : passer par le Gem plutôt que du
-   code de détection fait main, plutôt qu'un lien 100% automatique.
-8. Webapp d'administration dédiée, en 4ᵉ module rattaché à la Sheet
-   référentiel : édition confortable de `Projets`/`Themes`, et à terme les
-   réglages opérationnels de `rag` (labels Gmail, fréquence de récupération,
-   volume de tokens estimé, ID de Sheet). Nécessite d'abord de rendre ces
-   réglages pilotables par la donnée côté `rag` (la fréquence du cron et les
-   stats de tokens ne sont aujourd'hui ni configurables ni persistées) —
-   chantier à part, séquencé après les points ci-dessus.
+Points encore ouverts et tâches restantes : voir le
+[GitHub Project "MyAssistant"](https://github.com/users/pingouinos/projects/3)
+du dépôt (issues étiquetées `question` pour les décisions de conception,
+`enhancement` pour le reste) — c'est la source de vérité pour l'état
+d'avancement, ce README ne duplique plus cette liste.
 
 ## Installation
 
