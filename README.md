@@ -261,7 +261,9 @@ d'installation détaillée d'un module **standalone** (création d'un projet
 Apps Script autonome, déploiement en web app, connexion à une Google Sheet)
 — applicable à `backlog` une fois son backend écrit. `rag` s'installe
 différemment puisqu'il est **lié à une Google Sheet** : depuis cette feuille,
-**Extensions > Apps Script**, y coller `Code.gs`, ajouter le service Drive
-avancé (**Services > Drive API**), créer les onglets `Documents`/`Emails`/
-`Agenda` attendus, puis recharger la feuille pour voir apparaître le menu
-"🤖 Parsing PMO".
+**Extensions > Apps Script**, y coller `Code.gs` et `Setup.gs`, ajouter le
+service Drive avancé (**Services > Drive API**), recharger la feuille pour
+voir apparaître le menu "🤖 Parsing PMO", puis utiliser son entrée
+**"🗂️ Créer les onglets manquants"** pour générer `Documents`/`Emails`/
+`Agenda` avec les bons en-têtes (`setupRagSheets()` dans `Setup.gs` — ne
+touche jamais un onglet déjà présent).

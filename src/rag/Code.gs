@@ -66,6 +66,8 @@
       .addSeparator()
       .addItem('⏱️ Activer la mise à jour auto (Toutes les 15 min)', 'setup15MinCron')
       .addItem('🚫 Désactiver la mise à jour auto', 'stopCron')
+      .addSeparator()
+      .addItem('🗂️ Créer les onglets manquants (Documents/Emails/Agenda)', 'setupRagSheetsUI')
       .addToUi();
   }
 
