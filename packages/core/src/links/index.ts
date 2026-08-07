@@ -1,0 +1,82 @@
+/**
+ * Le graphe inter-entités (ARCHITECTURE.md §4.5) — feuille `LIENS` du
+ * référentiel partagé. C'est la pièce qui casse les silos : une action
+ * pointe vers le fil de mail qui l'a produite, une tâche de planning vers
+ * la note qui justifie un report.
+ *
+ * Écrit par les trois modules (seule exception à la règle d'or #7 "un type
+ * d'entité, un seul module écrivain") — voir core/ids pour pourquoi ça ne
+ * collisionne jamais : l'identifiant est dérivé du triplet, pas une
+ * séquence.
+ */
+
+import { Ids } from '../ids';
+import { SheetRepository, Entity, Schema } from '../data';
+
+export type Relation = 'derive_de' | 'traite' | 'bloque' | 'documente' | 'remplace' | 'mentionne';
+
+export interface Lien extends Entity {
+  sourceId: string;
+  targetId: string;
+  relation: Relation;
+  createdBy: string;
+}
+
+export interface LinkedEntity {
+  id: string;
+  relation: Relation;
+}
+
+export const LIENS_SHEET_NAME = 'LIENS';
+
+export const LIENS_SCHEMA: Schema<Lien> = {
+  id: { column: 'id', type: 'string' },
+  sourceId: { column: 'sourceId', type: 'string' },
+  targetId: { column: 'targetId', type: 'string' },
+  relation: { column: 'relation', type: 'string' },
+  createdBy: { column: 'createdBy', type: 'string' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+export class LinkGraph {
+  private static repo(referentielSpreadsheetId: string): SheetRepository<Lien> {
+    return new SheetRepository<Lien>(referentielSpreadsheetId, LIENS_SHEET_NAME, LIENS_SCHEMA);
+  }
+
+  /**
+   * Idempotent : la même arête (source, relation, cible) ne crée jamais de
+   * doublon, l'ID étant dérivé du contenu — un second passage du
+   * connecteur qui relie deux fois les mêmes entités est donc un no-op.
+   */
+  static link(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation, createdBy = ''): Lien {
+    const repo = LinkGraph.repo(referentielSpreadsheetId);
+    const id = Ids.linkId(sourceId, relation, targetId);
+    const existing = repo.findById(id);
+    if (existing) return existing;
+    return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: 'active' });
+  }
+
+  /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
+  static neighbors(referentielSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
+    return LinkGraph.repo(referentielSpreadsheetId)
+      .findAll()
+      .filter(l => l.sourceId === id && (!relation || l.relation === relation))
+      .map(l => ({ id: l.targetId, relation: l.relation }));
+  }
+
+  /** Entités qui référencent `id` (arêtes entrantes), optionnellement filtrées par relation. */
+  static backlinks(referentielSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
+    return LinkGraph.repo(referentielSpreadsheetId)
+      .findAll()
+      .filter(l => l.targetId === id && (!relation || l.relation === relation))
+      .map(l => ({ id: l.sourceId, relation: l.relation }));
+  }
+
+  static unlink(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation): void {
+    const repo = LinkGraph.repo(referentielSpreadsheetId);
+    const id = Ids.linkId(sourceId, relation, targetId);
+    if (repo.findById(id)) repo.softDelete(id);
+  }
+}

@@ -1,0 +1,32 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
+
+      - name: Commit les bundles
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f packages/*/dist/*.gs
+          git diff --staged --quiet || git commit -m "build: bundles [skip ci]"
+          git push

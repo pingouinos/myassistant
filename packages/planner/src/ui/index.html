@@ -1,0 +1,152 @@
+<base target="_top">
+<!-- v10 : redimensionnement de colonnes natif (absent de la branche 9.x).
+     En contrepartie, l'édition "MIT/Community" de la 10.0.0 a retiré le
+     plugin marker gratuit — le trait "Today" est donc recréé à la main
+     (voir refreshTodayMarker_ dans client.js) plutôt que via gantt.addMarker.
+     Repli sur unpkg si jsDelivr est bloqué (bloqueur de script, réseau
+     restrictif...). DHTMLX reste chargé depuis un CDN, jamais bundlé (§4.9). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
+      onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
+<style>/*__CSS__*/</style>
+
+<header class="toolbar">
+  <h1><span data-icon="calendar"></span> Project Planner</h1>
+  <span id="activeProjectLabel" class="project-label" style="display:none;">
+    <span data-icon="fileText"></span><span class="project-label-text"></span>
+  </span>
+
+  <button id="btnNewTask" class="btn btn-primary" title="Create a new task"><span data-icon="plus"></span> New Task</button>
+  <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links"><span data-icon="eye"></span> Links</button>
+  <button id="btnToggleNotes" class="btn" title="Show/hide task notes on the chart"><span data-icon="fileText"></span> Notes</button>
+  <button id="btnToggleGrid" class="btn active" title="Show/hide the task list panel (Task, Resource, Start, Days)"><span data-icon="sidebar"></span> Task List</button>
+
+  <div class="toolbar-sep"></div>
+
+  <div class="search-wrap">
+    <span data-icon="search"></span>
+    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
+  </div>
+
+  <div class="dropdown">
+    <button id="btnPhaseVisibility" class="btn" title="Show/hide top-level phases (useful to prepare scenario exports)"><span data-icon="folder"></span> Phases</button>
+    <div id="phaseVisibilityPanel" class="dropdown-panel"></div>
+  </div>
+
+  <div class="toolbar-sep"></div>
+
+  <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
+  <button id="btnZoomIn" class="btn btn-icon" title="Zoom in"><span data-icon="plus"></span></button>
+  <button id="btnToday" class="btn" title="Center on today"><span data-icon="target"></span> Today</button>
+
+  <div class="toolbar-spacer"></div>
+
+  <span id="statusPill" class="status-pill">Ready</span>
+  <button id="btnExportPng" class="btn btn-icon" title="Export a date range of the chart as a PNG image (e.g. to paste into Slides)"><span data-icon="download"></span></button>
+  <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
+  <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
+</header>
+
+<main>
+  <div id="loadingOverlay" class="loading-overlay visible">
+    <div class="spinner"></div>
+    <span>Loading plan…</span>
+  </div>
+  <div id="timeline"></div>
+</main>
+
+<!-- Task creation / edit modal -->
+<div id="modalOverlay" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Task</h2>
+      <button id="modalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <form id="taskForm" class="modal-body"></form>
+    <div class="modal-footer">
+      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
+      <div class="modal-footer-right">
+        <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
+<div id="configOverlay" class="config-overlay">
+  <div class="config-box">
+    <h2><span data-icon="link2"></span> Connect to a Google Sheet</h2>
+    <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
+       You can switch sheets at any time via the settings button in the toolbar.</p>
+    <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
+    <div class="config-actions">
+      <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
+      <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
+    </div>
+    <div id="configStatus" class="config-status"></div>
+
+    <div id="adminsSection" class="admins-section">
+      <h2><span data-icon="settings"></span> Project Admins</h2>
+      <p>Only these Google accounts can edit this project (create/move/delete tasks,
+         switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
+      <textarea id="adminsInput" class="admins-textarea" rows="4" placeholder="alice@example.com&#10;bob@example.com"></textarea>
+      <div class="config-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
+      </div>
+      <div id="adminsStatus" class="config-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Export as PNG: pick a date range independent from the current zoom/scroll
+     (see openExportModal_ / exportChartAsPng_ in client.js). -->
+<div id="exportOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h2><span data-icon="download"></span> Export as PNG</h2>
+      <button id="exportModalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-field half">
+          <label>From</label>
+          <input type="date" id="exportFrom">
+        </div>
+        <div class="form-field half">
+          <label>To</label>
+          <input type="date" id="exportTo">
+        </div>
+      </div>
+      <div class="field-hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
+    </div>
+    <div class="modal-footer">
+      <div></div>
+      <div class="modal-footer-right">
+        <button id="exportModalCancel" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> Export</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- DHTMLX Gantt: purpose-built Gantt engine. -->
+<script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
+<script>
+  if (typeof gantt === 'undefined') {
+    document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
+  }
+</script>
+
+<!-- html2canvas : capture 100% côté navigateur (voir btnExportPng /
+     exportChartAsPng_ dans client.js) — aucune donnée du planning n'est
+     envoyée à un service tiers. -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"></script>
+<script>
+  if (typeof html2canvas === 'undefined') {
+    document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\/script>');
+  }
+</script>
+
+<script>/*__JS__*/</script>

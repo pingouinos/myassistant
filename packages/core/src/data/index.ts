@@ -1,0 +1,259 @@
+/**
+ * Accès Sheets générique (ARCHITECTURE.md §4.2). Règle d'or #2 : aucun
+ * accès direct à `SpreadsheetApp` hors de ce fichier — toute lecture/
+ * écriture métier passe par un `SheetRepository`.
+ *
+ * Mapping par nom d'en-tête, jamais par index (une colonne réordonnée ne
+ * doit jamais silencieusement mélanger deux champs). `updateMany` calcule
+ * la plage minimale englobante des lignes touchées et n'effectue qu'un
+ * seul `setValues()`, même pour un lot de correctifs dispersés.
+ */
+
+import { SchemaError } from '../errors';
+
+export interface Entity {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  status?: 'active' | 'deleted';
+}
+
+export type FieldType = 'string' | 'number' | 'boolean' | 'date' | 'stringArray' | 'json';
+
+export interface FieldSchema {
+  /** En-tête exact de la colonne dans la feuille. */
+  column: string;
+  type: FieldType;
+}
+
+export type Schema<T> = { [K in keyof T]: FieldSchema };
+
+interface MappedColumn {
+  column: string;
+  index: number;
+  type: FieldType;
+}
+
+type ColumnMap = Record<string, MappedColumn>;
+
+function serializeValue(value: unknown, type: FieldType): string | number | boolean {
+  if (value === undefined || value === null) return '';
+  switch (type) {
+    case 'stringArray':
+      return Array.isArray(value) ? value.join(', ') : String(value);
+    case 'json':
+      return JSON.stringify(value);
+    case 'boolean':
+      return !!value;
+    case 'number':
+      return Number(value);
+    case 'date':
+    case 'string':
+    default:
+      return String(value);
+  }
+}
+
+function deserializeValue(raw: unknown, type: FieldType): unknown {
+  switch (type) {
+    case 'stringArray':
+      return String(raw ?? '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+    case 'json':
+      try {
+        return raw ? JSON.parse(String(raw)) : null;
+      } catch {
+        return null;
+      }
+    case 'boolean':
+      return raw === true || String(raw).trim().toLowerCase() === 'true';
+    case 'number':
+      return raw === '' || raw === null || raw === undefined ? null : Number(raw);
+    case 'date':
+    case 'string':
+    default:
+      return raw === null || raw === undefined ? '' : String(raw);
+  }
+}
+
+export class SheetRepository<T extends Entity> {
+  private columnMapCache: ColumnMap | null = null;
+
+  constructor(
+    private readonly spreadsheetId: string,
+    private readonly sheetName: string,
+    private readonly schema: Schema<T>,
+    private readonly idGenerator?: () => string
+  ) {}
+
+  private getSheet(): GoogleAppsScript.Spreadsheet.Sheet {
+    const ss = SpreadsheetApp.openById(this.spreadsheetId);
+    const sheet = ss.getSheetByName(this.sheetName);
+    if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in spreadsheet ${this.spreadsheetId}.`);
+    return sheet;
+  }
+
+  private getColumnMap(sheet: GoogleAppsScript.Spreadsheet.Sheet): ColumnMap {
+    if (this.columnMapCache) return this.columnMapCache;
+    const lastCol = sheet.getLastColumn();
+    if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+
+    const map: ColumnMap = {};
+    (Object.keys(this.schema) as Array<keyof T & string>).forEach(field => {
+      const fieldSchema = this.schema[field as keyof T] as FieldSchema;
+      const index = headers.indexOf(fieldSchema.column);
+      if (index === -1) {
+        throw new SchemaError(
+          `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(', ')}`
+        );
+      }
+      map[field] = { column: fieldSchema.column, index, type: fieldSchema.type };
+    });
+    this.columnMapCache = map;
+    return map;
+  }
+
+  private rowToEntity(row: unknown[], map: ColumnMap): T {
+    const entity: Record<string, unknown> = {};
+    for (const field in map) {
+      entity[field] = deserializeValue(row[map[field].index], map[field].type);
+    }
+    return entity as T;
+  }
+
+  private entityToRow(entity: Record<string, unknown>, map: ColumnMap, columnCount: number, existingRow?: unknown[]): unknown[] {
+    const row = existingRow ? existingRow.slice() : new Array(columnCount).fill('');
+    for (const field in map) {
+      if (Object.prototype.hasOwnProperty.call(entity, field)) {
+        row[map[field].index] = serializeValue(entity[field], map[field].type);
+      }
+    }
+    return row;
+  }
+
+  /** Un seul getValues(). Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
+  findAll(includeDeleted = false): T[] {
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return [];
+
+    const idIndex = map['id']?.index ?? 0;
+    const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+    const entities = values.filter(row => row[idIndex] !== '' && row[idIndex] !== null).map(row => this.rowToEntity(row, map));
+
+    if (includeDeleted) return entities;
+    return entities.filter(e => (e as Entity).status !== 'deleted');
+  }
+
+  findById(id: string): T | null {
+    return this.findAll(true).find(e => e.id === id) || null;
+  }
+
+  findBy(predicate: (row: T) => boolean): T[] {
+    return this.findAll().filter(predicate);
+  }
+
+  insert(entity: Omit<T, 'id' | 'createdAt' | 'updatedAt'>): T {
+    return this.insertMany([entity])[0];
+  }
+
+  /**
+   * Insertion à identifiant déjà connu (ex: `LNK-{hash}` dérivé du contenu,
+   * voir core/links) — n'appelle jamais l'idGenerator. Toujours mappé par
+   * en-tête comme le reste de la classe, jamais par ordre de colonnes.
+   */
+  insertWithId(entity: Omit<T, 'createdAt' | 'updatedAt'>): T {
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const columnCount = sheet.getLastColumn();
+    const now = new Date().toISOString();
+
+    const fullEntity = { ...(entity as Record<string, unknown>), createdAt: now, updatedAt: now, status: 'active' } as unknown as T;
+    const row = this.entityToRow(fullEntity as unknown as Record<string, unknown>, map, columnCount);
+    sheet.getRange(sheet.getLastRow() + 1, 1, 1, columnCount).setValues([row]);
+    return fullEntity;
+  }
+
+  /** Une seule écriture (bloc de lignes en fin de feuille) même pour plusieurs entités. */
+  insertMany(entities: Array<Omit<T, 'id' | 'createdAt' | 'updatedAt'>>): T[] {
+    if (entities.length === 0) return [];
+    if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const columnCount = sheet.getLastColumn();
+    const now = new Date().toISOString();
+
+    const fullEntities: T[] = entities.map(
+      e =>
+        ({
+          ...(e as Record<string, unknown>),
+          id: this.idGenerator!(),
+          createdAt: now,
+          updatedAt: now,
+          status: 'active'
+        } as unknown as T)
+    );
+
+    const rows = fullEntities.map(e => this.entityToRow(e as unknown as Record<string, unknown>, map, columnCount));
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+    return fullEntities;
+  }
+
+  update(id: string, patch: Partial<T>): T {
+    this.updateMany([{ id, ...patch } as { id: string } & Partial<T>]);
+    const updated = this.findById(id);
+    if (!updated) throw new SchemaError(`Entity "${id}" not found after update in sheet "${this.sheetName}".`);
+    return updated;
+  }
+
+  /** Calcule la plage minimale englobante des lignes touchées, une seule lecture + une seule écriture. */
+  updateMany(patches: Array<{ id: string } & Partial<T>>): void {
+    if (patches.length === 0) return;
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const columnCount = sheet.getLastColumn();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) throw new SchemaError(`Sheet "${this.sheetName}" has no data rows to update.`);
+
+    const idIndex = map['id']?.index;
+    if (idIndex === undefined) throw new SchemaError(`Schema for "${this.sheetName}" has no "id" field mapped.`);
+
+    const allValues = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+    const localIndexById: Record<string, number> = {};
+    allValues.forEach((row, i) => {
+      localIndexById[String(row[idIndex])] = i;
+    });
+
+    const now = new Date().toISOString();
+    let minRow = Infinity;
+    let maxRow = -Infinity;
+
+    patches.forEach(patch => {
+      const localIndex = localIndexById[patch.id];
+      if (localIndex === undefined) throw new SchemaError(`Entity "${patch.id}" not found in sheet "${this.sheetName}".`);
+      const patchWithTimestamp = { ...patch, updatedAt: now } as Record<string, unknown>;
+      allValues[localIndex] = this.entityToRow(patchWithTimestamp, map, columnCount, allValues[localIndex]);
+      minRow = Math.min(minRow, localIndex);
+      maxRow = Math.max(maxRow, localIndex);
+    });
+
+    const slice = allValues.slice(minRow, maxRow + 1);
+    sheet.getRange(2 + minRow, 1, slice.length, columnCount).setValues(slice);
+  }
+
+  /** Suppression logique uniquement — jamais de suppression physique (règle d'or #13). */
+  softDelete(id: string): void {
+    this.updateMany([{ id, status: 'deleted' } as unknown as { id: string } & Partial<T>]);
+  }
+
+  /** À appeler si le schéma de colonnes a pu changer sous nos pieds (réordonnancement manuel de la feuille). */
+  invalidateColumnMap(): void {
+    this.columnMapCache = null;
+  }
+}

@@ -1,0 +1,36 @@
+import { build } from 'esbuild';
+import { execSync } from 'node:child_process';
+
+const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
+const buildDate = new Date().toISOString();
+
+const footerFunctions = [
+  'function doGet(e) { return App.doGet(e); }',
+  'function onSyncMeetingNotes() { return App.onSyncMeetingNotes(); }',
+  'function api_getActionsData() { return App.api.getActionsData(); }',
+  'function api_createAction(p) { return App.api.createAction(p); }',
+  'function api_updateAction(p) { return App.api.updateAction(p); }',
+  'function api_updateActionStatus(id, statut) { return App.api.updateActionStatus(id, statut); }',
+  'function version() { return BUILD_INFO; }'
+];
+
+await build({
+  entryPoints: ['src/main.ts'],
+  outfile: 'dist/backlog.gs',
+  bundle: true,
+  format: 'iife',
+  globalName: 'App',
+  target: 'es2019',
+  loader: { '.html': 'text', '.css': 'text', '.js': 'text' },
+  banner: {
+    js: `/**
+ * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
+ * Source : github.com/pingouinos/myassistant (packages/backlog)
+ * Build   : ${gitSha} — ${buildDate}
+ */
+var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
+  },
+  footer: { js: footerFunctions.join('\n') }
+});
+
+console.log(`Built dist/backlog.gs (${gitSha})`);

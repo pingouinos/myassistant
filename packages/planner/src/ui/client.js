@@ -1,0 +1,1793 @@
+/**
+ * client.js — logique front-end de l'application (§4.9). Le mapping
+ * TaskEntity <-> DhtmlxTask (buildGanttPayload_/applyCascadedUpdates_/
+ * applyConflictUpdates_...) vit dans gantt-adapter.js, concaténé au même
+ * <script> à la compilation (voir main.ts) — les deux partagent donc le
+ * même scope global, function hoisting garantissant que l'ordre de
+ * concaténation ne compte pas pour les appels croisés.
+ *
+ * S'appuie sur DHTMLX Gantt (global `gantt`), une librairie de Gantt
+ * dédiée (remplace vis-timeline + tout le code maison de mise en page/
+ * dépendances/jalons qui allait avec) : dépendances, jalons, hiérarchie de
+ * tâches repliable (à profondeur libre — une "phase" n'est qu'une tâche
+ * sans parent, comme dans MS Project) et réordonnancement par
+ * glisser-déposer sont natifs à la librairie.
+ *
+ * Stratégie de performance / cache côté client :
+ *   - "Stale-while-revalidate" : au chargement, on affiche immédiatement
+ *     les dernières données connues (sessionStorage) pendant qu'une
+ *     requête serveur va chercher les données à jour en arrière-plan.
+ *   - "Mises à jour optimistes" : toute action (créer/modifier/déplacer/
+ *     supprimer/lier une tâche) met à jour l'affichage immédiatement,
+ *     puis persiste en arrière-plan via google.script.run. En cas
+ *     d'échec, l'action est annulée visuellement et un message d'erreur
+ *     s'affiche. Cela masque la latence réseau vers Google Sheets.
+ *   - Les recalculs automatiques de planning (auto-scheduling, voir
+ *     packages/planner/src/scheduling) ne sont eux pas optimistes : ils
+ *     ne sont connus qu'une fois la réponse serveur reçue (champ
+ *     `cascaded` de la réponse), puis appliqués aux barres concernées.
+ *
+ * `currentTasksById` reste la source de vérité côté client : la vue
+ * DHTMLX Gantt n'est qu'une PROJECTION reconstruite à partir de cet état
+ * (voir renderGanttFromState_ / buildGanttPayload_ dans gantt-adapter.js),
+ * jamais l'inverse.
+ */
+
+// ----------------------------------------------------------------------
+// État global
+// ----------------------------------------------------------------------
+var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
+var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
+
+var currentSchema = null;
+var currentResourcesList = []; // liste de référence lue depuis l'onglet "Resources" (facultatif)
+var currentTasksById = {}; // id -> tâche (source de vérité côté client)
+var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
+
+// Mode lecture seule : vrai si l'utilisateur courant n'est pas administrateur
+// du projet actif (voir isAdmin dans la réponse de getActiveProjectInfo/
+// setActiveSpreadsheet, et isCurrentUserAdmin_ côté serveur). Déterminé une
+// fois pour toutes par bootstrapProject_ avant l'initialisation du Gantt.
+// Cette valeur pilote l'interface (masque/désactive les contrôles
+// d'édition) ; l'application réelle de la restriction se fait côté serveur
+// (assertIsAdmin_ dans DataService.gs, voir aussi ProjectConfig.gs).
+var isReadOnly_ = false;
+var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilisé par handleSaveAdmins_
+
+var searchQuery = ''; // recherche par nom de tâche (minuscules)
+var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
+var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
+var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+
+// true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
+// les événements onAfterTaskMove/onAfterTaskDrag déclenchés pendant cette
+// fenêtre sont des effets de bord du rendu, pas des actions de
+// l'utilisateur, et doivent être ignorés pour éviter qu'un rendu en
+// déclenche un autre en cascade (voir handleTaskReorder_).
+var isRebuildingGantt_ = false;
+
+// taskId -> true si la tâche (sommaire, ayant des enfants) est repliée sur
+// le planning — piloté par le clic natif sur le triangle DHTMLX. Persiste
+// entre les reconstructions (renderGanttFromState_ appelle gantt.parse() à
+// chaque changement, qui sans ça réafficherait tout en déplié).
+var collapsedTasks_ = {};
+
+// ID de tâche racine (sans parent) -> true si masquée entièrement (elle et
+// toute sa descendance) via le panneau "Phases" — utile pour préparer des
+// exports "scénario" ne montrant que certaines phases (voir
+// wirePhaseVisibilityEvents_/onBeforeTaskDisplay).
+var hiddenRootIds_ = {};
+
+// ----------------------------------------------------------------------
+// Icônes (Feather Icons, MIT — https://feathericons.com), embarquées en
+// SVG inline plutôt que chargées depuis un CDN d'icônes ou une police
+// d'icônes : rendu monochrome cohérent partout (contrairement aux emoji,
+// dont l'apparence varie selon l'OS/la police), pas de dépendance réseau
+// supplémentaire ni de risque de chargement (cf. les déboires avec des
+// librairies tierces plus haut dans ce projet).
+// ----------------------------------------------------------------------
+var ICON_PATHS = {
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+  minus: '<line x1="5" y1="12" x2="19" y2="12"></line>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>',
+  target: '<circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle>',
+  refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  link2: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+  check: '<polyline points="20 6 9 17 4 12"></polyline>',
+  clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
+  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
+};
+
+/** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
+function iconSvg_(name) {
+  var inner = ICON_PATHS[name];
+  if (!inner) return '';
+  return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+}
+
+/** Injecte les icônes dans tous les emplacements statiques `data-icon="nom"` d'Index.html. */
+function applyStaticIcons_() {
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.insertAdjacentHTML('afterbegin', iconSvg_(el.dataset.icon));
+  });
+}
+
+// ----------------------------------------------------------------------
+// Initialisation
+// ----------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', function () {
+  // Toute erreur ici (ex: une librairie externe qui n'a pas pu se charger)
+  // est affichée explicitement au lieu de laisser l'écran de chargement
+  // tourner indéfiniment sans explication.
+  try {
+    applyStaticIcons_();
+    wireModalEvents_();
+    wireConfigEvents_();
+    wireEscapeKey_();
+    // initGantt_/wireToolbarEvents_ sont différés jusqu'à ce qu'on connaisse
+    // le statut administrateur de l'utilisateur courant (voir isReadOnly_
+    // et bootstrapProject_), pour construire directement la bonne interface
+    // (colonnes/mode lecture seule) sans avoir à la corriger après coup.
+    bootstrapProject_();
+  } catch (e) {
+    reportFatalError_(e);
+  }
+});
+
+/** Affiche une erreur bloquante de façon visible, à la place de l'écran de chargement. */
+function reportFatalError_(e) {
+  if (window.console) console.error(e);
+  var overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('visible');
+  overlay.innerHTML =
+    '<div style="max-width:420px;text-align:center;padding:0 20px;">' +
+      '<strong>' + iconSvg_('alertTriangle') + ' Error loading the application</strong><br><br>' +
+      escapeHtml_(e && e.message ? e.message : String(e)) +
+      '<br><br><span style="font-size:12px;">Open the browser console (F12) for more details.</span>' +
+    '</div>';
+}
+
+/**
+ * Configure et initialise DHTMLX Gantt. Dépendances (glisser depuis le
+ * bord d'une barre), réordonnancement par glisser-déposer au sein d'un
+ * même parent, jalons et hiérarchie repliable (à profondeur libre — une
+ * "phase" n'est qu'une tâche sans parent, comme dans MS Project) sont
+ * tous natifs — voir setupGanttEvents_ pour la persistance vers le serveur.
+ */
+function initGantt_() {
+  if (typeof gantt === 'undefined') {
+    throw new Error('The DHTMLX Gantt library failed to load (network issue or script blocker?).');
+  }
+
+  gantt.config.date_format = '%Y-%m-%d';
+  gantt.config.row_height = 32;
+  gantt.config.scale_height = 50;
+  gantt.config.drag_links = true;       // créer une dépendance en glissant depuis le bord d'une barre
+  gantt.config.order_branch = true;     // réordonner les tâches par glisser-déposer
+  gantt.config.order_branch_free = false; // ...mais seulement au sein de la même phase (étape 1)
+  gantt.config.details_on_dblclick = false; // désactive le déclencheur "double-clic" de la lightbox native...
+  gantt.showLightbox = function () {}; // ...et on désactive la méthode elle-même par sécurité (d'autres
+                                        // chemins internes à DHTMLX peuvent l'invoquer sans respecter ce
+                                        // réglage). On utilise exclusivement notre propre modale (openTaskModal_)
+                                        // partout, y compris pour la création (voir wireQuickAddButton_).
+  gantt.config.show_progress = true;
+  gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
+  gantt.config.readonly = isReadOnly_; // désactive nativement glisser-déposer/lightbox/add-delete (voir isReadOnly_)
+
+  gantt.config.columns = [
+    { name: 'id', label: 'ID', align: 'center', width: 46, resize: true },
+    { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
+    // Colonne "+" faite maison (pas la colonne spéciale native `{name:"add"}`
+    // de DHTMLX : son bouton crée réellement une tâche côté client — nom par
+    // défaut "New task" — sans passer de façon fiable par onBeforeTaskAdd,
+    // donc impossible à intercepter proprement pour ouvrir notre modale à la
+    // place). Le clic est câblé une fois pour toutes dans wireQuickAddButton_.
+    // Masquée en mode lecture seule (voir isReadOnly_).
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="Add a task/sub-task here">+</span>';
+      } },
+    { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
+      template: function (task) { return task.resource ? '@' + task.resource : ''; } },
+    // sort: true active le tri au clic sur l'en-tête — DHTMLX trie les
+    // frères et sœurs à chaque niveau de la hiérarchie (sans la casser),
+    // c'est un tri d'affichage uniquement : l'ordre des lignes de la
+    // feuille (utilisé par reorderTask) ne change pas tant qu'on ne
+    // glisse-dépose pas une tâche après avoir trié.
+    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true, sort: true },
+    { name: 'duration', label: 'Days', align: 'center', width: 55 }
+  ].filter(Boolean);
+
+  // Comme MS Project : le libellé (nom, + note si affichée — voir bouton
+  // "Notes") reste centré dans la barre s'il y tient, sinon il est basculé
+  // à droite de la barre plutôt que d'être coupé/débordant en silence
+  // (utile pour les tâches courtes/jalons à fort zoom). Un seul des deux
+  // templates doit rendre le texte à la fois.
+  gantt.templates.task_text = function (start, end, task) {
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? label : '';
+  };
+  gantt.templates.rightside_text = function (start, end, task) {
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? '' : label;
+  };
+  // Contour pointillé rouge sur une tâche verrouillée en conflit (voir
+  // computeLockConflicts_ côté serveur, task.conflict côté client, et le
+  // ⚠️ ajouté dans le libellé par buildTaskLabel_).
+  gantt.templates.task_class = function (start, end, task) {
+    return task.conflict ? 'gantt-conflict' : '';
+  };
+
+  applyZoom_();
+  setupGanttEvents_();
+
+  gantt.init('timeline');
+  gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste aligné après un zoom/rendu
+  wireGanttNavigation_();
+  wireQuickAddButton_();
+  refreshTodayMarker_();
+}
+
+/**
+ * Câble le bouton "+" fait maison (colonne "quickAdd", voir
+ * gantt.config.columns) sur un seul écouteur délégué à `#timeline` — plus
+ * fiable qu'un écouteur posé sur `.gantt_grid` ou par ligne : DHTMLX recrée
+ * le DOM des lignes à chaque rendu (zoom, filtre, création/suppression...),
+ * et peut même recréer `.gantt_grid` lui-même si on masque puis réaffiche
+ * le panneau de gauche (bouton "Task List") ; `#timeline` seul est garanti
+ * stable, posé une fois dans Index.html et jamais recréé par la librairie.
+ */
+function wireQuickAddButton_() {
+  var timeline = document.getElementById('timeline');
+  if (!timeline) return;
+
+  timeline.addEventListener('click', function (e) {
+    var btn = e.target.closest('.quick-add-btn');
+    if (!btn) return;
+    e.stopPropagation();
+
+    var clickedId = btn.dataset.taskId;
+    openTaskModal_(null, currentTasksById[clickedId] ? { parent: clickedId } : {});
+  });
+}
+
+/**
+ * Trait vertical marquant la date du jour sur le planning. Recréé à la main
+ * (au lieu du plugin natif "marker") : la version 10 de DHTMLX Gantt en a
+ * retiré le JS de son édition gratuite MIT/Community, alors que le
+ * redimensionnement de colonnes (voir gantt.config.columns plus haut) n'est
+ * lui disponible qu'à partir de cette même version 10 — il fallait choisir.
+ * Le CSS du plugin (classes gantt_marker / gantt_marker_area) est en
+ * revanche toujours livré avec la lib, donc réutilisé tel quel ici.
+ * Rappelé via l'event onGanttRender (zoom, reconstruction du planning) et
+ * au clic sur "Today", pour rester à jour même si la page reste ouverte
+ * au-delà de minuit.
+ */
+function refreshTodayMarker_() {
+  if (!gantt.$task_data) return;
+
+  var area = gantt.$task_data.querySelector('.gantt_marker_area');
+  if (!area) {
+    area = document.createElement('div');
+    area.className = 'gantt_marker_area';
+    gantt.$task_data.appendChild(area);
+  }
+
+  var marker = area.querySelector('.today-marker');
+  if (!marker) {
+    marker = document.createElement('div');
+    marker.className = 'gantt_marker today-marker';
+    marker.innerHTML = '<div class="gantt_marker_content">Today</div>';
+    area.appendChild(marker);
+  }
+
+  var today = new Date();
+  var startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  marker.title = 'Today: ' + toIsoDate_(today);
+  marker.style.left = gantt.posFromDate(startOfDay) + 'px';
+  marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
+}
+
+/**
+ * Navigation façon "carte" sur le planning, comme l'ancienne vis-timeline
+ * (Ctrl/Cmd + molette = zoom, molette seule = défilement natif,
+ * cliquer-glisser = déplacement) : DHTMLX Gantt ne fournit nativement que
+ * des boutons de zoom et des barres de défilement.
+ */
+function wireGanttNavigation_() {
+  var chartEl = document.querySelector('#timeline .gantt_task');
+  if (!chartEl) return;
+
+  var lastWheelZoom = 0;
+  chartEl.addEventListener('wheel', function (e) {
+    if (e.target.closest('.gantt_hor_scroll, .gantt_ver_scroll')) return;
+    // Molette seule : défilement natif (géré par le navigateur/DHTMLX).
+    // Ctrl/Cmd + molette (aussi ce que le navigateur signale pour un
+    // pincement sur trackpad) : zoom, comme les cartes ou éditeurs de code.
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    var now = Date.now();
+    if (now - lastWheelZoom < 220) return; // un "cran" de molette = un niveau de zoom
+    lastWheelZoom = now;
+    changeZoom_(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  var panState = null;
+  chartEl.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('.gantt_task_line, .gantt_link_arrow, .gantt_hor_scroll, .gantt_ver_scroll')) return;
+    var scroll = gantt.getScrollState();
+    panState = { x: e.clientX, y: e.clientY, scrollX: scroll.x, scrollY: scroll.y };
+    chartEl.classList.add('gantt-panning');
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!panState) return;
+    gantt.scrollTo(panState.scrollX + (panState.x - e.clientX), panState.scrollY + (panState.y - e.clientY));
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!panState) return;
+    panState = null;
+    chartEl.classList.remove('gantt-panning');
+  });
+}
+
+/**
+ * Câble les événements DHTMLX vers nos actions serveur. La plupart des
+ * interactions (glisser une barre, créer un lien, réordonner) sont déjà
+ * appliquées visuellement par DHTMLX lui-même avant que notre handler ne
+ * s'exécute : notre rôle est uniquement de persister (et, en cas
+ * d'échec, de défaire ce que l'utilisateur vient de faire).
+ */
+function setupGanttEvents_() {
+  gantt.attachEvent('onBeforeTaskDrag', function (id, mode) {
+    // Une tâche verrouillée ne bouge jamais par glisser-déposer (move/
+    // resize) — seule une édition manuelle du formulaire peut changer sa
+    // date (voir cascadeSchedule_ côté serveur, qui applique la même
+    // règle pour la cascade automatique). L'avancement (mode "progress")
+    // reste libre : le verrouillage protège la date, pas le % complété.
+    if (mode === 'progress') return true;
+    var task = currentTasksById[id];
+    return !(task && task.locked);
+  });
+
+  gantt.attachEvent('onAfterTaskDrag', function (id, mode) {
+    // isRebuildingGantt_ : ignore tout événement déclenché par notre propre
+    // gantt.parse() (voir renderGanttFromState_), pas par une action réelle
+    // de l'utilisateur — sinon un rendu programmatique peut en cascader
+    // d'autres et inonder le serveur d'appels concurrents (voir
+    // handleTaskReorder_ pour le même souci côté réordonnancement).
+    if (isRebuildingGantt_ || taskHasChildren_(id)) return; // tâche sommaire : dates dérivées, non déplaçable directement
+    handleTaskDrag_(id, mode);
+  });
+
+  gantt.attachEvent('onBeforeTaskMove', function (id, parent) {
+    if (taskHasChildren_(id)) return false;
+    var task = currentTasksById[id];
+    if (!task) return true;
+    return parent === resolveGanttParentId_(task);
+  });
+
+  gantt.attachEvent('onAfterTaskMove', function (id) {
+    if (isRebuildingGantt_) return;
+    handleTaskReorder_(id);
+  });
+
+  gantt.attachEvent('onBeforeTaskAdd', function () { return false; }); // création via notre bouton "+" (voir wireQuickAddButton_) uniquement
+  gantt.attachEvent('onBeforeTaskDelete', function () { return false; }); // suppression via notre modale uniquement
+
+  gantt.attachEvent('onTaskDblClick', function (id) {
+    var task = currentTasksById[id];
+    if (task) openTaskModal_(task);
+    return false; // empêche la lightbox native de s'ouvrir aussi
+  });
+
+  gantt.attachEvent('onAfterLinkAdd', function (id, link) {
+    if (!currentTasksById[link.source] || !currentTasksById[link.target]) return;
+    createDependencyOptimistic_(link.source, link.target, id);
+  });
+
+  gantt.attachEvent('onAfterLinkDelete', function (id, link) {
+    removeDependencyOptimistic_(link.source, link.target);
+  });
+
+  gantt.attachEvent('onTaskClosed', function (id) { rememberTaskCollapse_(id, true); });
+  gantt.attachEvent('onTaskOpened', function (id) { rememberTaskCollapse_(id, false); });
+
+  gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
+    var t = currentTasksById[id];
+    // Phase masquée via le panneau "Phases" (voir wirePhaseVisibilityEvents_) :
+    // elle et toute sa descendance disparaissent entièrement de l'affichage
+    // (et donc aussi de l'export PNG, qui capture ce qui est affiché).
+    if (t && hiddenRootIds_[rootAncestorId_(t)]) return false;
+    // Une tâche sommaire reste toujours visible (pour que ses enfants
+    // restent atteignables), même si son propre nom ne correspond pas à
+    // la recherche — seules les tâches "feuilles" sont filtrées.
+    if (!searchQuery || taskHasChildren_(id)) return true;
+    return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
+  });
+}
+
+/** Vrai si au moins une tâche a `id` comme parent (voir colonne "Parent") — une tâche sommaire dont les dates sont dérivées. */
+function taskHasChildren_(id) {
+  return Object.keys(currentTasksById).some(function (k) { return currentTasksById[k].parent === id; });
+}
+
+/** ID du parent DHTMLX actuel d'une tâche : sa tâche parente si elle est valide, sinon la racine (0). */
+function resolveGanttParentId_(task) {
+  return (task.parent && task.parent !== task.id && currentTasksById[task.parent])
+    ? task.parent
+    : 0;
+}
+
+/**
+ * Vrai si candidateId est un descendant (direct ou indirect) de
+ * ancestorId — sert à exclure ces tâches de la liste "Parent Task" du
+ * formulaire (les proposer créerait un cycle). Même logique que
+ * wouldCreateParentCycle_ côté serveur (DataService.gs).
+ */
+function isDescendantOfTask_(candidateId, ancestorId) {
+  var current = currentTasksById[candidateId];
+  var visited = {};
+  while (current && current.parent) {
+    if (current.parent === ancestorId) return true;
+    if (visited[current.id]) break;
+    visited[current.id] = true;
+    current = currentTasksById[current.parent];
+  }
+  return false;
+}
+
+/** IDs de id et de toute sa descendance (sous-tâches, récursivement) — même logique que collectDescendantIds_ (DataService.gs). */
+function collectDescendantIdsClient_(id) {
+  var childrenOf = {};
+  Object.keys(currentTasksById).forEach(function (tid) {
+    var p = currentTasksById[tid].parent;
+    if (p) {
+      if (!childrenOf[p]) childrenOf[p] = [];
+      childrenOf[p].push(tid);
+    }
+  });
+  var result = [id];
+  var queue = [id];
+  while (queue.length) {
+    var current = queue.shift();
+    (childrenOf[current] || []).forEach(function (cid) { result.push(cid); queue.push(cid); });
+  }
+  return result;
+}
+
+function rememberTaskCollapse_(id, collapsed) {
+  collapsedTasks_[id] = collapsed;
+}
+
+// ----------------------------------------------------------------------
+// Glisser-déposer : dates (déplacer/redimensionner/avancement) et
+// réordonnancement (au sein d'une même tâche parente, natif via order_branch).
+// ----------------------------------------------------------------------
+function handleTaskDrag_(id, mode) {
+  var task = currentTasksById[id];
+  var gt = gantt.getTask(id);
+  if (!task || !gt) return;
+
+  if (mode === 'progress') {
+    var newProgress = Math.round((gt.progress || 0) * 100);
+    persistTaskFieldUpdate_(task, { progress: newProgress });
+    return;
+  }
+
+  var newStart = toIsoDate_(gt.start_date);
+  var newEnd = (task.start === task.end) ? newStart : toIsoDate_(gt.end_date);
+  if (newEnd < newStart) newEnd = newStart;
+
+  var prevStart = task.start;
+  var prevEnd = task.end;
+  task.start = newStart;
+  task.end = newEnd;
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      applyCascadedUpdates_(res && res.cascaded);
+      applyConflictUpdates_(res && res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      task.start = prevStart;
+      task.end = prevEnd;
+      gt.start_date = isoToDateObj_(prevStart);
+      gt.end_date = isoToDateObj_(prevEnd);
+      gantt.updateTask(id);
+      setSaveStatus_('error');
+      showToast_('Save failed: ' + errorMessage_(err), 'error');
+    })
+    .updateTaskSchedule(id, newStart, newEnd);
+}
+
+/** Persiste un changement ponctuel de champ (ex: avancement glissé) via updateTask. */
+function persistTaskFieldUpdate_(task, changes) {
+  var previous = Object.assign({}, task);
+  Object.assign(task, changes);
+
+  // Envoie explicitement parent/locked malgré qu'ils ne changent pas ici :
+  // updateTask (côté serveur) les remet à '' / false si absents du
+  // payload, ce qui aurait silencieusement dé-parenté ou déverrouillé la
+  // tâche à chaque glissé d'avancement.
+  var payload = {
+    id: task.id, name: task.name, start: task.start, end: task.end,
+    progress: task.progress, resource: task.resource, color: task.color,
+    parent: task.parent, locked: task.locked,
+    dependencies: task.dependencies, extra: task.extra
+  };
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (updated) {
+      currentTasksById[updated.id] = updated;
+      applyCascadedUpdates_(updated.cascaded);
+      applyConflictUpdates_(updated.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      currentTasksById[previous.id] = previous;
+      var gt = gantt.getTask(task.id);
+      if (gt) { gt.progress = clampNumber_(previous.progress, 0, 100) / 100; gantt.updateTask(task.id); }
+      setSaveStatus_('error');
+      showToast_('Update failed: ' + errorMessage_(err), 'error');
+    })
+    .updateTask(payload);
+}
+
+/**
+ * Réordonnancement au sein d'une même phase (ou d'une même tâche parente) :
+ * DHTMLX a déjà déplacé la ligne visuellement (order_branch), on retrouve
+ * simplement sa nouvelle position parmi ses frères et sœurs pour retomber
+ * sur l'API de réordonnancement déjà exposée côté serveur (reorderTask).
+ */
+function handleTaskReorder_(id) {
+  var task = currentTasksById[id];
+  if (!task) return;
+  var parentId = resolveGanttParentId_(task);
+
+  // Garde-fou : si le parent DHTMLX réel de la tâche ne correspond plus à
+  // son parent connu (tentative de la déplacer vers une autre tâche/phase,
+  // pas un simple réordonnancement de frères et sœurs), onBeforeTaskMove
+  // était censé refuser le déplacement — mais DHTMLX ne respecte pas
+  // toujours cette annulation de façon fiable. On resynchronise alors
+  // l'affichage SANS jamais appeler le serveur avec des données
+  // incohérentes (ce qui, sinon, peut cascader en rafale d'appels
+  // concurrents et saturer le verrou côté serveur).
+  if (gantt.getParent(id) !== parentId) {
+    renderGanttFromState_();
+    return;
+  }
+
+  var siblings = gantt.getChildren(parentId);
+  var idx = siblings.indexOf(String(id));
+  if (idx === -1) idx = siblings.indexOf(id);
+  if (idx === -1 || siblings.length < 2) return;
+
+  var targetId, insertBefore;
+  if (idx > 0) { targetId = siblings[idx - 1]; insertBefore = false; }
+  else { targetId = siblings[1]; insertBefore = true; }
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withFailureHandler(function (err) {
+      setSaveStatus_('error');
+      showToast_('Could not reorder tasks: ' + errorMessage_(err), 'error');
+      renderGanttFromState_(); // resynchronise l'affichage avec l'ordre connu du serveur
+    })
+    .reorderTask(id, targetId, insertBefore);
+}
+
+// ----------------------------------------------------------------------
+// Dépendances : créées/supprimées nativement (glisser depuis le bord
+// d'une barre, ou sélectionner puis supprimer une flèche) ; on se
+// contente de persister, et de défaire en cas d'échec.
+// ----------------------------------------------------------------------
+function createDependencyOptimistic_(fromId, toId, linkId) {
+  var target = currentTasksById[toId];
+  if (!target) return;
+  if (target.dependencies.indexOf(fromId) === -1) target.dependencies.push(fromId);
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      applyCascadedUpdates_(res.cascaded);
+      applyConflictUpdates_(res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+      if (gantt.isLinkExists(linkId)) gantt.deleteLink(linkId);
+      setSaveStatus_('error');
+      showToast_('Could not create dependency: ' + errorMessage_(err), 'error');
+    })
+    .addDependency(fromId, toId);
+}
+
+function removeDependencyOptimistic_(fromId, toId) {
+  var target = currentTasksById[toId];
+  if (!target) return;
+  var hadIt = target.dependencies.indexOf(fromId) !== -1;
+  target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      applyConflictUpdates_(res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      if (hadIt) target.dependencies.push(fromId);
+      if (!gantt.isLinkExists(fromId + '__' + toId)) {
+        gantt.addLink({ id: fromId + '__' + toId, source: fromId, target: toId, type: '0' });
+      }
+      setSaveStatus_('error');
+      showToast_('Could not remove dependency: ' + errorMessage_(err), 'error');
+    })
+    .removeDependency(fromId, toId);
+}
+
+// ----------------------------------------------------------------------
+// Sélection du projet actif ("mode admin") : ce déploiement unique peut
+// servir plusieurs Google Sheets. Au chargement, on vérifie qu'une
+// feuille source est configurée ; sinon on affiche l'écran de
+// configuration avant tout chargement de planning.
+// ----------------------------------------------------------------------
+function bootstrapProject_() {
+  google.script.run
+    .withSuccessHandler(function (info) {
+      isReadOnly_ = info.configured && info.isAdmin === false;
+      currentUserEmail_ = info.currentUserEmail || '';
+      initGantt_();
+      wireToolbarEvents_();
+      if (info.configured) {
+        onProjectReady_(info);
+      } else {
+        showConfigScreen_(false);
+      }
+    })
+    .withFailureHandler(function (err) {
+      initGantt_();
+      wireToolbarEvents_();
+      showToast_('Error: ' + errorMessage_(err), 'error');
+      showConfigScreen_(false);
+    })
+    .getActiveProjectInfo();
+}
+
+/** Appelée une fois qu'un projet (Google Sheet) est confirmé actif : bascule sur le planning. */
+function onProjectReady_(info) {
+  currentProjectInfo = info;
+
+  // info.isAdmin peut différer de l'ancien projet actif (basculement vers
+  // une feuille où l'utilisateur courant n'est pas administrateur, ou
+  // inversement) — voir applyReadOnlyMode_. Note : la colonne "+" (quickAdd)
+  // n'est elle décidée qu'au tout premier chargement du Gantt (initGantt_)
+  // et ne se remet pas à jour ici ; un rechargement complet de la page
+  // suffit si besoin après un changement de projet.
+  if (typeof info.isAdmin === 'boolean') {
+    isReadOnly_ = !info.isAdmin;
+    currentUserEmail_ = info.currentUserEmail || currentUserEmail_;
+    applyReadOnlyMode_();
+  }
+
+  var label = document.getElementById('activeProjectLabel');
+  var labelText = label.querySelector('.project-label-text');
+  if (labelText) labelText.textContent = info.name;
+  label.title = info.url;
+  label.style.display = '';
+
+  hideConfigScreen_();
+
+  // On repart d'un planning vide : évite d'afficher un instant les
+  // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
+  currentTasksById = {};
+  collapsedTasks_ = {};
+  hiddenRootIds_ = {};
+  rootColorAssignment_ = {};
+  nextPaletteIndex = 0;
+  searchQuery = '';
+  document.getElementById('searchInput').value = '';
+  gantt.clearAll();
+
+  initFromCacheThenLoad_();
+}
+
+function sessionCacheKey_() {
+  return SESSION_CACHE_PREFIX + ':' + (currentProjectInfo ? currentProjectInfo.id : 'none');
+}
+
+// ----------------------------------------------------------------------
+// Chargement des données (cache client + appel serveur)
+// ----------------------------------------------------------------------
+function initFromCacheThenLoad_() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(sessionCacheKey_()); } catch (e) { /* stockage indisponible, ignoré */ }
+
+  if (raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.data && (Date.now() - parsed.ts) < SESSION_CACHE_MAX_AGE_MS) {
+        renderProject_(parsed.data);
+        setLoading_(false);
+      }
+    } catch (e) { /* cache local corrompu, ignoré */ }
+  }
+
+  // On revalide toujours auprès du serveur, même si un affichage
+  // instantané a déjà eu lieu depuis le cache local.
+  loadProjectData_(false);
+}
+
+function loadProjectData_(forceRefresh) {
+  setLoading_(true);
+  google.script.run
+    .withSuccessHandler(function (data) {
+      renderProject_(data);
+      try {
+        sessionStorage.setItem(sessionCacheKey_(), JSON.stringify({ data: data, ts: Date.now() }));
+      } catch (e) { /* stockage indisponible, ignoré */ }
+      setLoading_(false);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      setLoading_(false);
+      showToast_('Load error: ' + errorMessage_(err), 'error');
+    })
+    .getProjectData(!!forceRefresh);
+}
+
+// ----------------------------------------------------------------------
+// Configuration screen ("admin mode"): connecting to a Google Sheet
+// ----------------------------------------------------------------------
+function wireConfigEvents_() {
+  document.getElementById('btnSwitchProject').addEventListener('click', function () {
+    document.getElementById('configSheetUrl').value = currentProjectInfo ? currentProjectInfo.url : '';
+    document.getElementById('configStatus').innerHTML = '';
+    showConfigScreen_(true);
+    renderAdminsSection_();
+  });
+  document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
+  document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
+  document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
+  });
+  document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+}
+
+/**
+ * Affiche/masque et alimente la section "Project Admins" de l'écran de
+ * configuration : uniquement visible pour un administrateur courant et
+ * un projet déjà actif (pas de sens tant qu'aucune feuille n'est
+ * configurée — il n'y a pas encore d'onglet "Admins" possible).
+ */
+function renderAdminsSection_() {
+  var section = document.getElementById('adminsSection');
+  if (isReadOnly_ || !currentProjectInfo) {
+    section.classList.remove('visible');
+    return;
+  }
+  section.classList.add('visible');
+  document.getElementById('adminsStatus').innerHTML = '<em>Loading…</em>';
+  document.getElementById('adminsInput').value = '';
+
+  google.script.run
+    .withSuccessHandler(function (emails) {
+      document.getElementById('adminsInput').value = emails.join('\n');
+      document.getElementById('adminsStatus').innerHTML = '';
+    })
+    .withFailureHandler(function (err) {
+      document.getElementById('adminsStatus').innerHTML =
+        '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getProjectAdmins();
+}
+
+/** Enregistre la liste d'administrateurs saisie (une adresse par ligne, virgules tolérées) ; voir setProjectAdmins côté serveur. */
+function handleSaveAdmins_() {
+  var raw = document.getElementById('adminsInput').value;
+  var emails = raw.split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var statusEl = document.getElementById('adminsStatus');
+  statusEl.innerHTML = '<em>Saving…</em>';
+
+  google.script.run
+    .withSuccessHandler(function (saved) {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Admin list saved (' + saved.length + ').</div>';
+      // Si la sauvegarde vient de retirer (ou d'ajouter) l'utilisateur
+      // courant de la liste, son propre statut change immédiatement.
+      isReadOnly_ = saved.length > 0 && saved.indexOf(currentUserEmail_) === -1;
+      applyReadOnlyMode_();
+      if (isReadOnly_) renderAdminsSection_(); // se masque d'elle-même si on vient de se retirer soi-même
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setProjectAdmins(emails);
+}
+
+function showConfigScreen_(cancelable) {
+  document.getElementById('loadingOverlay').classList.remove('visible');
+  document.getElementById('configOverlay').classList.add('open');
+  document.getElementById('btnConfigCancel').style.display = cancelable ? '' : 'none';
+  document.getElementById('configSheetUrl').focus();
+}
+
+function hideConfigScreen_() {
+  document.getElementById('configOverlay').classList.remove('open');
+}
+
+function handleConfigConnect_() {
+  var url = document.getElementById('configSheetUrl').value.trim();
+  var statusEl = document.getElementById('configStatus');
+  if (!url) return;
+
+  statusEl.innerHTML = '<em>Connecting…</em>';
+
+  google.script.run
+    .withSuccessHandler(function (info) {
+      statusEl.innerHTML =
+        '<div class="config-success">' + iconSvg_('checkCircle') + ' Connected to “' + escapeHtml_(info.name) + '”.</div>' +
+        '<div class="config-buttons">' +
+          '<button type="button" class="btn btn-primary" id="btnConfigLoad">' + iconSvg_('fileText') + ' Load Plan</button>' +
+          '<button type="button" class="btn" id="btnConfigSeed">' + iconSvg_('plus') + ' Create sample here</button>' +
+        '</div>';
+
+      document.getElementById('btnConfigLoad').addEventListener('click', function () {
+        onProjectReady_(info);
+      });
+      document.getElementById('btnConfigSeed').addEventListener('click', function () {
+        seedThenLoad_(info, false);
+      });
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setActiveSpreadsheet(url);
+}
+
+function seedThenLoad_(info, overwrite) {
+  var statusEl = document.getElementById('configStatus');
+  google.script.run
+    .withSuccessHandler(function (result) {
+      if (result.alreadyExisted && !overwrite) {
+        if (confirm('A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?')) {
+          seedThenLoad_(info, true);
+        }
+        return;
+      }
+      onProjectReady_(info);
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML += '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setupSampleSheet(overwrite);
+}
+
+// ----------------------------------------------------------------------
+// Rendu du planning
+// ----------------------------------------------------------------------
+
+/** Reçoit les données serveur, alimente currentTasksById, puis délègue le rendu. */
+function renderProject_(data) {
+  currentSchema = data.schema;
+  currentResourcesList = data.resources || [];
+  currentTasksById = {};
+  var skippedTaskNames = [];
+
+  data.tasks.forEach(function (task, idx) {
+    task._order = idx;
+    if (task.start && task.end) {
+      currentTasksById[task.id] = task;
+    } else {
+      skippedTaskNames.push(task.name || task.id);
+    }
+  });
+
+  if (skippedTaskNames.length) {
+    showToast_(
+      'Missing/invalid start or end date, not shown on the timeline: ' + skippedTaskNames.join(', '),
+      'error'
+    );
+  }
+
+  renderGanttFromState_();
+}
+
+/**
+ * (Re)construit entièrement la vue DHTMLX Gantt à partir de
+ * currentTasksById (la source de vérité). Appelée au chargement initial
+ * et après toute opération CRUD passée par notre modale (créer/modifier/
+ * supprimer) — les interactions directes de glisser-déposer (dates,
+ * réordonnancement, dépendances) s'appliquent elles de façon plus légère,
+ * sans reconstruction complète, pour rester fluides (voir plus haut).
+ */
+function renderGanttFromState_() {
+  var payload = buildGanttPayload_();
+  applyGanttDateRange_();
+  isRebuildingGantt_ = true;
+  try {
+    gantt.clearAll();
+    gantt.parse(payload);
+  } finally {
+    isRebuildingGantt_ = false;
+  }
+  refreshTodayMarker_();
+  updatePhaseVisibilityButtonState_();
+}
+
+/** N'affiche le bouton "Phases" (masquage de phases entières) que s'il y a au moins 2 tâches de premier niveau à filtrer — avec une seule, la case à cocher ne servirait à rien. */
+function updatePhaseVisibilityButtonState_() {
+  var rootCount = Object.keys(currentTasksById).filter(function (id) { return !currentTasksById[id].parent; }).length;
+  document.getElementById('btnPhaseVisibility').parentElement.style.display = rootCount > 1 ? '' : 'none';
+}
+
+/**
+ * Sans configuration explicite, DHTMLX borne l'échelle du planning stricte-
+ * ment aux dates des tâches chargées : si "aujourd'hui" tombe en dehors de
+ * cette plage, il n'y a tout simplement aucune colonne à faire défiler
+ * jusqu'à elle (le bouton "Today" et le glisser-déposer semblent alors ne
+ * rien faire). On étend donc toujours la plage visible pour inclure
+ * aujourd'hui, avec une marge de chaque côté pour permettre de naviguer
+ * librement au-delà des tâches existantes.
+ */
+function applyGanttDateRange_() {
+  var PADDING_DAYS = 30;
+  var today = new Date();
+  var minStart = today;
+  var maxEnd = today;
+
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    var s = isoToDateObj_(task.start);
+    var e = isoToDateObj_(task.end || task.start);
+    if (s < minStart) minStart = s;
+    if (e > maxEnd) maxEnd = e;
+  });
+
+  gantt.config.start_date = addDays_(minStart, -PADDING_DAYS);
+  gantt.config.end_date = addDays_(maxEnd, PADDING_DAYS);
+}
+
+// ----------------------------------------------------------------------
+// Recherche par nom de tâche
+// ----------------------------------------------------------------------
+function wireSearchInput_() {
+  document.getElementById('searchInput').addEventListener('input', function (e) {
+    searchQuery = e.target.value.trim().toLowerCase();
+    gantt.render();
+  });
+}
+
+/**
+ * Panneau "Phases" : liste à cocher des seules tâches de premier niveau
+ * (sans parent) pour masquer/afficher entièrement une phase et toute sa
+ * descendance — pratique pour préparer un export PNG "scénario" ne
+ * montrant qu'une partie du planning (voir onBeforeTaskDisplay).
+ */
+function wirePhaseVisibilityEvents_() {
+  var btn = document.getElementById('btnPhaseVisibility');
+  var panel = document.getElementById('phaseVisibilityPanel');
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderPhaseVisibilityPanel_();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
+  });
+}
+
+function renderPhaseVisibilityPanel_() {
+  var panel = document.getElementById('phaseVisibilityPanel');
+  var roots = Object.keys(currentTasksById)
+    .map(function (id) { return currentTasksById[id]; })
+    .filter(function (t) { return !t.parent; })
+    .sort(function (a, b) { return (a._order || 0) - (b._order || 0); });
+
+  panel.innerHTML = roots.length ? roots.map(function (t) {
+    var checked = hiddenRootIds_[t.id] ? '' : ' checked';
+    return '<label class="dep-option"><input type="checkbox" class="phase-visibility-checkbox" value="' + attr_(t.id) + '"' + checked + '> ' + escapeHtml_(t.name) + '</label>';
+  }).join('') : '<em>No top-level task yet</em>';
+
+  panel.querySelectorAll('.phase-visibility-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      hiddenRootIds_[cb.value] = !cb.checked;
+      gantt.render();
+    });
+  });
+}
+
+function toggleArrowsVisible_() {
+  linksVisible = !linksVisible;
+  document.getElementById('btnToggleArrows').classList.toggle('active', linksVisible);
+  document.getElementById('timeline').classList.toggle('gantt-links-hidden', !linksVisible);
+}
+
+/**
+ * Affiche/masque le contenu de la colonne "Notes" à côté du nom de chaque
+ * tâche sur le planning (voir buildTaskLabel_ / getTaskNoteValue_). Contrai-
+ * rement aux liens (masqués en CSS), le texte des barres est régénéré par
+ * les templates DHTMLX : un gantt.render() est nécessaire pour les rappeler.
+ */
+function toggleNotesVisible_() {
+  notesVisible = !notesVisible;
+  document.getElementById('btnToggleNotes').classList.toggle('active', notesVisible);
+  gantt.render();
+}
+
+/**
+ * Affiche/masque tout le panneau de gauche (colonnes Task/Resource/Start/
+ * Days définies dans gantt.config.columns) pour libérer toute la largeur
+ * au profit du planning — option native DHTMLX (config.show_grid), pas
+ * besoin de reconstruire un panneau maison.
+ */
+function toggleGridVisible_() {
+  gridVisible = !gridVisible;
+  document.getElementById('btnToggleGrid').classList.toggle('active', gridVisible);
+  gantt.config.show_grid = gridVisible;
+  gantt.render();
+}
+
+// ----------------------------------------------------------------------
+// Modale de création / édition de tâche
+// ----------------------------------------------------------------------
+function wireModalEvents_() {
+  document.getElementById('modalClose').addEventListener('click', closeTaskModal_);
+  document.getElementById('modalCancel').addEventListener('click', closeTaskModal_);
+  // Volontairement PAS de fermeture au clic sur l'overlay : un clic
+  // accidentel en dehors de la modale fermait toute la saisie en cours
+  // sans confirmation. On ne ferme plus que via "Annuler"/"X"/Enregistrer.
+  document.getElementById('taskForm').addEventListener('submit', handleFormSubmit_);
+  document.getElementById('btnDeleteTask').addEventListener('click', handleDeleteClick_);
+}
+
+/**
+ * Échap ferme la modale/l'écran actuellement ouvert — utile notamment sur
+ * l'écran de configuration, dont la boîte peut dépasser la hauteur de
+ * l'écran (voir .config-box, overflow-y) et rendre le bouton "Annuler"
+ * moins immédiatement visible. Ne ferme pas l'écran de configuration s'il
+ * n'est pas annulable (premier réglage obligatoire d'un projet).
+ */
+function wireEscapeKey_() {
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('modalOverlay').classList.contains('open')) {
+      closeTaskModal_();
+    } else if (document.getElementById('exportOverlay').classList.contains('open')) {
+      closeExportModal_();
+    } else if (document.getElementById('configOverlay').classList.contains('open') &&
+               document.getElementById('btnConfigCancel').style.display !== 'none') {
+      hideConfigScreen_();
+    }
+  });
+}
+
+/**
+ * @param {Object=} task Tâche à éditer, ou omis pour une création.
+ * @param {Object=} presetDefaults Valeurs pré-remplies pour une création
+ *   (ex: { parent } depuis le "+" de la colonne quickAdd — voir
+ *   wireQuickAddButton_). Ignoré si `task` est fourni.
+ */
+function openTaskModal_(task, presetDefaults) {
+  if (isReadOnly_ && !task) return; // pas de création en lecture seule (le bouton est déjà masqué, garde-fou)
+  var isNew = !task;
+  var t = task
+    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
+    : Object.assign({
+        id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
+        progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
+      }, presetDefaults || {});
+
+  document.getElementById('modalTitle').textContent = isReadOnly_ ? 'Task Details' : (isNew ? 'New Task' : 'Edit Task');
+  var form = document.getElementById('taskForm');
+  form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
+  form.dataset.taskId = t.id;
+  document.getElementById('btnDeleteTask').style.display = (isNew || isReadOnly_) ? 'none' : 'inline-flex';
+  document.getElementById('btnSaveTask').style.display = isReadOnly_ ? 'none' : '';
+  wireColorPicker_(form);
+  wireResourcePicker_(form);
+  wireDurationSync_(form);
+
+  // Lecture seule : verrouille tout le formulaire d'un coup plutôt que de
+  // propager un flag à chaque champ un par un — plus simple, et couvre
+  // aussi les champs personnalisés générés dynamiquement.
+  if (isReadOnly_) {
+    form.querySelectorAll('input, select, textarea, button').forEach(function (el) { el.disabled = true; });
+  }
+
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('inputName').focus();
+}
+
+function closeTaskModal_() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+/**
+ * Construit dynamiquement les champs du formulaire à partir du schéma
+ * détecté côté serveur : seuls les champs correspondant à une colonne
+ * réellement présente dans la feuille sont affichés, et toute colonne
+ * "personnalisée" (extra) génère automatiquement un champ texte.
+ */
+function buildFormFieldsHtml_(schema, t) {
+  var html = '';
+
+  html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
+
+  // Une tâche ayant déjà des sous-tâches est "sommaire" : ses dates et son
+  // avancement sont dérivés de ses enfants (voir recomputeParentRollups_
+  // côté serveur) et seraient de toute façon écrasés à l'enregistrement —
+  // les champs restent visibles pour information, mais non éditables.
+  var isSummary = !!(t.id && taskHasChildren_(t.id));
+  var lockedAttr = isSummary ? ' disabled title="Computed from this task\'s own sub-tasks"' : '';
+
+  html += '<div class="form-row">' +
+            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required' + lockedAttr + '>', true) +
+            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required' + lockedAttr + '>', true) +
+            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '"' + lockedAttr + '>', true) +
+          '</div>';
+  if (isSummary) {
+    html += '<div class="field-hint">This task has sub-tasks: its dates and progress are computed automatically and can\'t be edited directly.</div>';
+  }
+
+  if (schema.map.locked) {
+    // Une tâche verrouillée n'est jamais déplacée par la cascade de
+    // dépendances (voir cascadeSchedule_ côté serveur) — utile pour une
+    // échéance externe fixe. Si une dépendance la viole malgré tout, le
+    // conflit est signalé ici plutôt qu'ignoré en silence (voir
+    // computeLockConflicts_/t.conflict).
+    html += field_(
+      'Locked',
+      '<label class="dep-option"><input type="checkbox" id="inputLocked" name="locked"' + (t.locked ? ' checked' : '') + (isSummary ? ' disabled' : '') + '> Never move this task automatically (manual dates only)</label>' +
+      (t.conflict ? '<div class="field-hint field-hint-warning">' + iconSvg_('alertTriangle') + ' Conflict: a dependency now ends after this task\'s locked start date. Update the dependency, or edit/unlock this task manually.</div>' : '')
+    );
+  }
+
+  if (schema.map.progress) {
+    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '"' + lockedAttr + '>');
+  }
+  if (schema.map.resource) {
+    html += field_('Resource', buildResourcePickerHtml_(t.resource));
+  }
+  if (schema.map.color) {
+    html += field_('Color', buildColorPickerHtml_(t.color));
+  }
+
+  if (schema.map.dependencies) {
+    var others = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id; });
+
+    // Une tâche sommaire ne peut pas dépendre directement d'une autre tâche
+    // (voir addDependency/updateTask dans DataService.gs) : ses dates sont
+    // exclusivement dérivées de ses enfants. On désactive les cases plutôt
+    // que de laisser l'utilisateur cocher quelque chose qui échouera au
+    // Save — les cases déjà cochées (données antérieures) restent visibles.
+    var depsDisabledAttr = isSummary ? ' disabled' : '';
+    var options = others.map(function (o) {
+      var checked = t.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
+      return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + depsDisabledAttr + '> ' +
+             escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</label>';
+    }).join('');
+
+    html += field_(
+      'Dependencies (predecessor tasks)',
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>' +
+      (isSummary ? '<div class="field-hint">This task has sub-tasks: its schedule is derived from them, so it can\'t depend on another task directly. Link the dependency to the relevant sub-task(s) instead.</div>' : '')
+    );
+  }
+
+  if (schema.map.parent) {
+    var parentCandidates = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id && !isDescendantOfTask_(o.id, t.id); });
+
+    var parentOptionsHtml = '<option value="">— None —</option>' + parentCandidates.map(function (o) {
+      var selected = t.parent === o.id ? ' selected' : '';
+      return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</option>';
+    }).join('');
+
+    html += field_(
+      'Parent Task',
+      '<select id="inputParent">' + parentOptionsHtml + '</select>' +
+      '<div class="field-hint">Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent\'s dates/progress will then be computed from its children.</div>'
+    );
+  }
+
+  var notesHeader = findNotesHeader_(schema);
+  (schema.extra || []).forEach(function (col) {
+    var val = t.extra && t.extra[col.header] !== undefined ? t.extra[col.header] : '';
+    // La colonne "Notes" (voir NOTES_HEADER_SYNONYMS) reçoit un textarea plus
+    // spacieux plutôt qu'un simple champ texte : c'est le seul champ
+    // personnalisé destiné à du texte libre potentiellement long.
+    var inputHtml = col.header === notesHeader
+      ? '<textarea class="extra-field" data-header="' + attr_(col.header) + '" rows="4">' + escapeHtml_(val) + '</textarea>'
+      : '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">';
+    html += field_(escapeHtml_(col.header), inputHtml);
+  });
+
+  return html;
+}
+
+function field_(label, inputHtml, half) {
+  return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
+}
+
+/** Découpe la valeur de la colonne Resource ("Alice, Bob") en tableau ['Alice','Bob']. */
+function splitResourceList_(str) {
+  return String(str || '').split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s !== ''; });
+}
+
+/**
+ * Sélecteur de ressource(s) assignée(s) à la tâche : une case à cocher
+ * par ressource connue (lue depuis l'onglet "Resources", voir
+ * getResourcesList_ côté serveur), pour permettre 1 à n ressources par
+ * tâche. Si aucun onglet "Resources" n'a été trouvé, retombe sur un
+ * simple champ texte libre plutôt que d'imposer une liste vide.
+ */
+function buildResourcePickerHtml_(currentValue) {
+  if (!currentResourcesList.length) {
+    return '<input type="text" id="inputResource" name="resource" value="' + attr_(currentValue) + '">';
+  }
+
+  var selected = splitResourceList_(currentValue);
+  var options = currentResourcesList.map(function (name) {
+    var checked = selected.indexOf(name) !== -1 ? ' checked' : '';
+    return '<label class="dep-option"><input type="checkbox" class="resource-checkbox" value="' + attr_(name) + '"' + checked + '> ' + escapeHtml_(name) + '</label>';
+  }).join('');
+
+  return '<div class="dep-box">' + options + '</div>' +
+         '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/**
+ * Synchronise Start/End/Duration dans le formulaire : modifier l'un des
+ * trois recalcule automatiquement un des deux autres. La durée n'est
+ * qu'un champ de confort côté client — elle n'est jamais envoyée au
+ * serveur (voir handleFormSubmit_) ; "end - start" reste la seule source
+ * de vérité, comme partout ailleurs dans l'app (cascadeSchedule_ côté
+ * serveur calcule et préserve la durée de la même façon).
+ */
+function wireDurationSync_(form) {
+  var start = form.querySelector('#inputStart');
+  var end = form.querySelector('#inputEnd');
+  var duration = form.querySelector('#inputDuration');
+  if (!start || !end || !duration) return;
+
+  start.addEventListener('change', function () {
+    if (!start.value) return;
+    if (duration.value !== '') {
+      end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), Number(duration.value) || 0));
+    } else if (end.value) {
+      duration.value = Math.max(0, daysBetween_(start.value, end.value));
+    }
+  });
+
+  end.addEventListener('change', function () {
+    if (!start.value || !end.value) return;
+    duration.value = Math.max(0, daysBetween_(start.value, end.value));
+  });
+
+  duration.addEventListener('change', function () {
+    if (!start.value || duration.value === '') return;
+    var days = Math.max(0, Number(duration.value) || 0);
+    duration.value = days;
+    end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), days));
+  });
+}
+
+/** Câble les cases à cocher du sélecteur de ressources pour synchroniser le champ caché #inputResource. */
+function wireResourcePicker_(form) {
+  var hidden = form.querySelector('#inputResource');
+  var checkboxes = form.querySelectorAll('.resource-checkbox');
+  if (!hidden || !checkboxes.length) return; // pas de liste "Resources" : champ texte libre, rien à câbler
+
+  function sync() {
+    var values = [];
+    checkboxes.forEach(function (cb) { if (cb.checked) values.push(cb.value); });
+    hidden.value = values.join(', ');
+  }
+  checkboxes.forEach(function (cb) { cb.addEventListener('change', sync); });
+}
+
+/** Palette de couleurs prédéfinies + option personnalisée (voir wireColorPicker_). */
+function buildColorPickerHtml_(currentColor) {
+  var isPreset = COLOR_PRESETS.indexOf(currentColor) !== -1;
+  var swatches = COLOR_PRESETS.map(function (c) {
+    var selected = currentColor === c ? ' selected' : '';
+    return '<button type="button" class="color-swatch' + selected + '" data-color="' + c + '" style="background:' + c + ';" title="' + c + '"></button>';
+  }).join('');
+
+  var customIsSelected = !!currentColor && !isPreset;
+  var customStyle = customIsSelected ? ' style="background:' + attr_(currentColor) + ';"' : '';
+
+  return '<div class="color-picker" id="colorPicker">' +
+           swatches +
+           '<button type="button" class="color-swatch color-swatch-custom' + (customIsSelected ? ' selected' : '') + '" id="colorCustomSwatch" title="Custom color"' + customStyle + '>' +
+             (customIsSelected ? '' : '+') +
+           '</button>' +
+           '<input type="color" id="colorCustomInput" class="color-custom-input" tabindex="-1" value="' + attr_(currentColor || '#4f8cff') + '">' +
+         '</div>' +
+         '<input type="hidden" id="inputColor" value="' + attr_(currentColor || '') + '">';
+}
+
+/** Câble les interactions du sélecteur de couleur inséré par buildColorPickerHtml_. */
+function wireColorPicker_(form) {
+  var picker = form.querySelector('#colorPicker');
+  if (!picker) return;
+  var hidden = form.querySelector('#inputColor');
+  var customInput = form.querySelector('#colorCustomInput');
+  var customBtn = form.querySelector('#colorCustomSwatch');
+
+  picker.querySelectorAll('.color-swatch:not(.color-swatch-custom)').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+      hidden.value = btn.dataset.color;
+      customBtn.style.background = '';
+      customBtn.textContent = '+';
+    });
+  });
+
+  customBtn.addEventListener('click', function () { customInput.click(); });
+  customInput.addEventListener('input', function () {
+    picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+    customBtn.classList.add('selected');
+    customBtn.style.background = customInput.value;
+    customBtn.textContent = '';
+    hidden.value = customInput.value;
+  });
+}
+
+function handleFormSubmit_(e) {
+  e.preventDefault();
+  if (isReadOnly_) return; // garde-fou : le bouton Save est déjà masqué/désactivé en lecture seule
+  var form = e.target;
+  var id = form.dataset.taskId || '';
+
+  var extra = {};
+  form.querySelectorAll('.extra-field').forEach(function (el) { extra[el.dataset.header] = el.value; });
+
+  var dependencies = [];
+  form.querySelectorAll('#dependenciesBox input[type="checkbox"]:checked').forEach(function (el) {
+    dependencies.push(el.value);
+  });
+
+  var byId = function (elId) { return document.getElementById(elId); };
+  var payload = {
+    id: id,
+    name: byId('inputName').value,
+    start: byId('inputStart').value,
+    end: byId('inputEnd').value,
+    progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
+    resource: byId('inputResource') ? byId('inputResource').value : '',
+    color: byId('inputColor') ? byId('inputColor').value : '',
+    parent: byId('inputParent') ? byId('inputParent').value : '',
+    locked: byId('inputLocked') ? byId('inputLocked').checked : false,
+    dependencies: dependencies,
+    extra: extra
+  };
+
+  if (payload.end < payload.start) {
+    showToast_('The end date must be on or after the start date.', 'error');
+    return;
+  }
+
+  saveTaskOptimistic_(payload, !id);
+}
+
+/**
+ * Créer/modifier passent par notre modale (pas d'interaction directe sur
+ * le Gantt) : on peut se permettre une reconstruction complète de la vue
+ * après chaque changement (renderGanttFromState_), plus simple et plus
+ * sûre qu'un correctif incrémental — la hiérarchie peut changer (une
+ * tâche déplacée vers un nouveau parent), ce qui se gère naturellement
+ * lors d'une reconstruction complète.
+ */
+function saveTaskOptimistic_(payload, isNew) {
+  closeTaskModal_();
+  setSaveStatus_('saving');
+
+  if (isNew) {
+    var tempId = '__temp_' + Date.now();
+    var optimisticTask = Object.assign({ dependencies: payload.dependencies || [] }, payload, { id: tempId, _order: Object.keys(currentTasksById).length });
+    currentTasksById[tempId] = optimisticTask;
+    renderGanttFromState_();
+
+    google.script.run
+      .withSuccessHandler(function (created) {
+        delete currentTasksById[tempId];
+        created._order = optimisticTask._order;
+        currentTasksById[created.id] = created;
+        renderGanttFromState_();
+        applyCascadedUpdates_(created.cascaded);
+        applyConflictUpdates_(created.conflicts);
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        delete currentTasksById[tempId];
+        renderGanttFromState_();
+        setSaveStatus_('error');
+        showToast_('Create failed: ' + errorMessage_(err), 'error');
+      })
+      .createTask(payload);
+  } else {
+    var previous = Object.assign({}, currentTasksById[payload.id]);
+    var optimistic = Object.assign({}, previous, payload);
+    currentTasksById[payload.id] = optimistic;
+    renderGanttFromState_();
+
+    google.script.run
+      .withSuccessHandler(function (updated) {
+        updated._order = previous._order;
+        currentTasksById[updated.id] = updated;
+        renderGanttFromState_();
+        applyCascadedUpdates_(updated.cascaded);
+        applyConflictUpdates_(updated.conflicts);
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        currentTasksById[previous.id] = previous;
+        renderGanttFromState_();
+        setSaveStatus_('error');
+        showToast_('Update failed: ' + errorMessage_(err), 'error');
+      })
+      .updateTask(payload);
+  }
+}
+
+function handleDeleteClick_() {
+  if (isReadOnly_) return; // garde-fou : le bouton Delete est déjà masqué en lecture seule
+  var form = document.getElementById('taskForm');
+  var id = form.dataset.taskId;
+  if (!id) return;
+
+  // La suppression est en cascade côté serveur (sous-tâches, récursivement
+  // — voir deleteTask dans DataService.gs) : on prévient l'utilisateur et
+  // on retire tout de suite tout le sous-arbre optimiste, pas seulement
+  // la tâche cliquée.
+  var idsToDelete = collectDescendantIdsClient_(id);
+  var message = idsToDelete.length > 1
+    ? 'Permanently delete this task AND its ' + (idsToDelete.length - 1) + ' sub-task(s)? Dependencies pointing to any of them will also be cleaned up.'
+    : 'Permanently delete this task? Dependencies pointing to it will also be cleaned up.';
+  if (!confirm(message)) return;
+
+  closeTaskModal_();
+  var backup = {};
+  idsToDelete.forEach(function (deleteId) {
+    backup[deleteId] = currentTasksById[deleteId];
+    delete currentTasksById[deleteId];
+  });
+  renderGanttFromState_();
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function (result) {
+      applyCascadedUpdates_(result && result.cascaded); // rollup de l'ancien parent, s'il y en avait un
+      applyConflictUpdates_(result && result.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      Object.keys(backup).forEach(function (deleteId) { currentTasksById[deleteId] = backup[deleteId]; });
+      renderGanttFromState_();
+      setSaveStatus_('error');
+      showToast_('Delete failed: ' + errorMessage_(err), 'error');
+    })
+    .deleteTask(id);
+}
+
+// ----------------------------------------------------------------------
+// Barre d'outils
+// ----------------------------------------------------------------------
+function wireToolbarEvents_() {
+  // Mode lecture seule : pas de création de tâche, pas de changement de
+  // feuille source (action "admin" qui affecterait tout le monde) — le
+  // reste (recherche, zoom, notes, export, phases...) reste utilisable,
+  // ce sont de pures vues, sans écriture. isReadOnly_ est relu au clic
+  // (pas seulement ici, au câblage) car son statut peut changer après un
+  // changement de projet (voir applyReadOnlyMode_/onProjectReady_).
+  document.getElementById('btnNewTask').addEventListener('click', function () {
+    if (!isReadOnly_) openTaskModal_(null);
+  });
+  applyReadOnlyMode_();
+  document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
+  document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
+  document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
+  document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
+  document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
+  document.getElementById('btnToday').addEventListener('click', function () {
+    refreshTodayMarker_();
+    gantt.showDate(new Date());
+  });
+  document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
+  document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
+  wireSearchInput_();
+  wirePhaseVisibilityEvents_();
+  wireExportModalEvents_();
+}
+
+/**
+ * Applique l'état courant de isReadOnly_ à l'interface : bouton "New Task",
+ * bouton des paramètres (changement de feuille source), et mode natif
+ * DHTMLX (bloque glisser-déposer/lightbox/add-delete). Appelée au premier
+ * câblage de la barre d'outils, et à nouveau après un changement de projet
+ * si le statut administrateur diffère de l'ancien projet (voir
+ * onProjectReady_) — le statut peut donc changer en cours de session.
+ */
+function applyReadOnlyMode_() {
+  gantt.config.readonly = isReadOnly_;
+  document.getElementById('btnNewTask').style.display = isReadOnly_ ? 'none' : '';
+  document.getElementById('btnSwitchProject').style.display = (isReadOnly_ || !currentProjectInfo) ? 'none' : '';
+  gantt.render();
+}
+
+// ----------------------------------------------------------------------
+// Export du planning en image PNG (voir btnExportPng) : capture 100% côté
+// navigateur (html2canvas), rien n'est envoyé à un service tiers — à la
+// différence de l'API d'export cloud native de DHTMLX. L'utilisateur choisit
+// une plage de dates indépendante du zoom/défilement courant à l'écran (le
+// niveau de zoom affiché n'est pas forcément celui qu'on veut pour l'export) :
+// on bascule temporairement gantt.config.start_date/end_date sur cette plage,
+// on agrandit #timeline pour qu'elle tienne entière sans aucun défilement
+// (DHTMLX redimensionne alors tout seul son rendu interne pour remplir ce nouvel
+// espace, via son propre ResizeObserver), on capture, puis on restaure tout.
+// ----------------------------------------------------------------------
+function wireExportModalEvents_() {
+  document.getElementById('exportModalClose').addEventListener('click', closeExportModal_);
+  document.getElementById('exportModalCancel').addEventListener('click', closeExportModal_);
+  document.getElementById('exportOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeExportModal_();
+  });
+  document.getElementById('btnExportConfirm').addEventListener('click', handleExportConfirm_);
+}
+
+/** Ouvre la modale d'export, pré-remplie avec la plage couvrant les tâches actuellement visibles (hors phases masquées, voir hiddenRootIds_). */
+function openExportModal_() {
+  var minStart = null, maxEnd = null;
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    if (hiddenRootIds_[rootAncestorId_(task)]) return;
+    if (!minStart || task.start < minStart) minStart = task.start;
+    if (!maxEnd || task.end > maxEnd) maxEnd = task.end;
+  });
+  document.getElementById('exportFrom').value = minStart || toIsoDate_(new Date());
+  document.getElementById('exportTo').value = maxEnd || toIsoDate_(addDays_(new Date(), 30));
+  document.getElementById('exportOverlay').classList.add('open');
+}
+
+function closeExportModal_() {
+  document.getElementById('exportOverlay').classList.remove('open');
+}
+
+function handleExportConfirm_() {
+  var from = document.getElementById('exportFrom').value;
+  var to = document.getElementById('exportTo').value;
+  if (!from || !to || to < from) {
+    showToast_('Please choose a valid date range (To must be on or after From).', 'error');
+    return;
+  }
+  closeExportModal_();
+  exportChartAsPng_(from, to);
+}
+
+/** Génère et télécharge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/défilement affiché à l'écran. */
+function exportChartAsPng_(fromIso, toIso) {
+  if (typeof html2canvas === 'undefined') {
+    showToast_('Could not export: the html2canvas library failed to load.', 'error');
+    return;
+  }
+
+  var timeline = document.getElementById('timeline');
+  var prevStart = gantt.config.start_date;
+  var prevEnd = gantt.config.end_date;
+  var prevBodyOverflow = document.body.style.overflow;
+  var prevWidth = timeline.style.width;
+  var prevHeight = timeline.style.height;
+
+  showToast_('Generating image…', 'info');
+
+  gantt.config.start_date = isoToDateObj_(fromIso);
+  gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive côté DHTMLX
+  gantt.render();
+
+  var chartWidth = gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date);
+  var totalWidth = (gantt.config.grid_width || 0) + chartWidth + 20;
+  var totalHeight = gantt.config.scale_height + gantt.getRowTop(gantt.getVisibleTaskCount()) + gantt.config.row_height;
+
+  document.body.style.overflow = 'visible'; // évite que le body (overflow:hidden) ne rogne #timeline agrandi
+  timeline.style.width = totalWidth + 'px';
+  timeline.style.height = totalHeight + 'px';
+  gantt.render();
+
+  // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
+  // asynchrone) avant de capturer, sinon la capture peut arriver trop tôt.
+  setTimeout(function () {
+    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
+      .then(function (canvas) {
+        downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
+      })
+      .catch(function (err) {
+        showToast_('Export failed: ' + errorMessage_(err), 'error');
+      })
+      .finally(function () {
+        document.body.style.overflow = prevBodyOverflow;
+        timeline.style.width = prevWidth;
+        timeline.style.height = prevHeight;
+        gantt.config.start_date = prevStart;
+        gantt.config.end_date = prevEnd;
+        gantt.render();
+        refreshTodayMarker_();
+      });
+  }, 80);
+}
+
+/** Déclenche le téléchargement d'un <canvas> en PNG. */
+function downloadCanvasAsPng_(canvas, filename) {
+  canvas.toBlob(function (blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast_('Image exported.', 'info');
+  }, 'image/png');
+}
+
+// ----------------------------------------------------------------------
+// Échelle de temps / zoom : quelques niveaux prédéfinis (jour, semaine,
+// mois), plus simples et prévisibles qu'un zoom continu pour ce cas d'usage.
+// ----------------------------------------------------------------------
+var ZOOM_LEVELS = ['day', 'week', 'month'];
+var currentZoomIndex = 0;
+
+function changeZoom_(delta) {
+  currentZoomIndex = clampNumber_(currentZoomIndex + delta, 0, ZOOM_LEVELS.length - 1);
+  applyZoom_();
+  gantt.render();
+}
+
+function applyZoom_() {
+  var unit = ZOOM_LEVELS[currentZoomIndex];
+  if (unit === 'day') {
+    gantt.config.scales = [
+      { unit: 'month', step: 1, format: '%F %Y' },
+      { unit: 'day', step: 1, format: '%d' }
+    ];
+  } else if (unit === 'week') {
+    gantt.config.scales = [
+      { unit: 'month', step: 1, format: '%F %Y' },
+      { unit: 'week', step: 1, format: 'Week #%W' }
+    ];
+  } else {
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' },
+      { unit: 'month', step: 1, format: '%M' }
+    ];
+  }
+}
+
+// ----------------------------------------------------------------------
+// Petites aides UI (statut, toasts, chargement)
+// ----------------------------------------------------------------------
+var saveStatusResetTimer = null;
+
+function setSaveStatus_(state) {
+  var pill = document.getElementById('statusPill');
+  pill.classList.remove('saving', 'saved', 'error');
+  clearTimeout(saveStatusResetTimer);
+
+  if (state === 'saving') {
+    // Icône + libellé plutôt que la couleur seule : le jaune "warning" de
+    // la palette de statut n'a volontairement pas un contraste suffisant
+    // pour porter le sens à lui seul sur fond clair (voir dataviz skill).
+    pill.innerHTML = iconSvg_('clock') + ' Saving…';
+    pill.classList.add('saving');
+  } else if (state === 'saved') {
+    pill.innerHTML = iconSvg_('check') + ' Saved';
+    pill.classList.add('saved');
+    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Ready'; pill.classList.remove('saved'); }, 2500);
+  } else if (state === 'error') {
+    pill.innerHTML = iconSvg_('alertTriangle') + ' Save failed';
+    pill.classList.add('error');
+  }
+}
+
+function setLoading_(isLoading) {
+  var overlay = document.getElementById('loadingOverlay');
+  // On n'affiche l'écran de chargement que si rien n'est encore rendu,
+  // pour ne pas masquer un planning déjà visible lors d'un rafraîchissement.
+  if (isLoading && !Object.keys(currentTasksById).length) {
+    overlay.classList.add('visible');
+  } else {
+    overlay.classList.remove('visible');
+  }
+}
+
+function showToast_(message, type) {
+  var container = document.getElementById('toastContainer');
+  var toast = document.createElement('div');
+  toast.className = 'toast' + (type ? ' ' + type : '');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(function () {
+    toast.remove();
+  }, 4500);
+}
+
+// ----------------------------------------------------------------------
+// Fonctions utilitaires génériques
+// ----------------------------------------------------------------------
+function toIsoDate_(d) {
+  var dt = (d instanceof Date) ? d : new Date(d);
+  var y = dt.getFullYear();
+  var m = String(dt.getMonth() + 1).padStart(2, '0');
+  var day = String(dt.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+/** Convertit une chaîne 'YYYY-MM-DD' en objet Date (fuseau local du navigateur). */
+function isoToDateObj_(iso) {
+  var parts = String(iso).split('-');
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+function addDays_(date, n) {
+  var d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+/** Nombre de jours entre deux dates 'YYYY-MM-DD' (équivalent client de daysBetweenIso_ dans Utils.gs). */
+function daysBetween_(startIso, endIso) {
+  var ms = isoToDateObj_(endIso).getTime() - isoToDateObj_(startIso).getTime();
+  return Math.round(ms / (24 * 60 * 60 * 1000));
+}
+
+function clampNumber_(num, min, max) {
+  num = Number(num);
+  if (isNaN(num)) return min;
+  return Math.max(min, Math.min(max, num));
+}
+
+function escapeHtml_(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Alias sémantique : échappement destiné à un attribut HTML (value="...").
+function attr_(v) { return escapeHtml_(v); }
+
+function errorMessage_(err) {
+  if (!err) return 'Unknown error.';
+  return err.message || String(err);
+}
+

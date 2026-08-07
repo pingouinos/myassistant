@@ -2,7 +2,7 @@
 
 > Contrat d'architecture du projet. Toute contribution (humaine ou agent) doit s'y conformer. En cas de doute, ce document prime sur l'existant.
 >
-> **Révision 4** — ajout de l'ingestion Gmail par fils de discussion : `THREADS` / `MAILS` au référentiel, hash incrémental, nettoyage configurable, fenêtre glissante + promotion, labels Gmail générés depuis `PROJETS`, régime de confidentialité inversé pour le mail.
+> **Révision 6** — gouvernance par projet : table `DEPARTEMENTS` (sigles organisationnels), `PERSONNES` recentrée sur l'identité, table d'association `AFFECTATIONS` (une personne, plusieurs projets, un rôle par projet). `planner` utilise `core/config` comme les deux autres modules — l'autonomie est écartée.
 
 ---
 
@@ -31,6 +31,8 @@ Outillage personnel d'un chef de projet transverse sur une **migration PLM** (p�
 | **Cloisonnement inter-projets** | `PropertiesService` et `LockService` sont **par projet** | Aucun verrou partagé entre modules — voir §4.4 |
 | Quotas | Comptés **par utilisateur**, pas par script | Trois projets partagent la même enveloppe |
 | Lecture Gmail | Quota journalier de lecture, coûteux en temps | Fenêtre + lots + curseur `historyId` |
+| **Base de connaissance d'un GEM** | **10 fichiers max**, 100 Mo chacun | Plafond structurant du découpage Markdown — voir §6 |
+| Contexte du GEM | ~1 M tokens (offres payantes) | ≈ 3,5 M caractères en français — budget à mesurer, pas à supposer |
 | **Déploiement manuel** | Copier/coller | **Objectif : 1 fichier à coller par module** |
 
 ---
@@ -66,7 +68,7 @@ Motifs :
 
 Le classeur est de la **donnée**, le script est du **code** : cycles de vie distincts, conteneurs distincts.
 
-**Contrepartie assumée** : plus de menu `onOpen`. Le déclenchement manuel de `rag` passe par une **webapp de contrôle** minimale (lancer un scan Drive, lancer un scan Gmail, état du dernier job, compteur de quarantaine, fils sortis de la fenêtre).
+**Contrepartie assumée** : plus de menu `onOpen`. Le déclenchement manuel de `rag` passe par une **webapp de contrôle**, qui porte aussi le tableau de bord de volumétrie — voir §5.6.
 
 > Ne pas contourner par un mini-script lié appelant le standalone : l'appel cross-projet exigerait une Bibliothèque, écartée en §3.2.
 
@@ -277,6 +279,9 @@ export interface AppConfig {
   mailWindowDays: number;           // fenêtre glissante, défaut 120
   mailPermanentLabel: string;       // ex. 'PLM/Permanent'
   mailLabelPrefix: string;          // ex. 'PLM/'
+  gemMaxFiles: number;              // plafond dur, défaut 10
+  gemTokenBudgetPerFile: number;    // défaut 120_000 — voir §6.1
+  gemTokenWarnRatio: number;        // défaut 0.70 — seuil d'alerte
   environment: 'dev' | 'prod';
 }
 export function getConfig(): AppConfig;
@@ -318,16 +323,19 @@ Classeur unique **`PLM_REFERENTIEL`**, source de vérité partagée.
 | `PROJETS` | Découpage projet — voir §4.3.1 |
 | `THEMES` / `SOUS_THEMES` | Classification niveaux 1 et 2 |
 | `LOGICIELS` | `code`, `libelle`, `editeur`, `role`, `statutMigration` |
-| `PERSONNES` | `code`, `nom`, `email`, `entite`, `role` |
+| **`DEPARTEMENTS`** | Sigles organisationnels — §4.3.2 |
+| `PERSONNES` | Identité et rattachement — §4.3.3 |
+| **`AFFECTATIONS`** | Gouvernance projet — §4.3.4 |
 | `STATUTS` | Machines à états par domaine |
 | `TYPES_DOC` | `code`, `libelle`, `mimeTypes`, `extracteur` |
-| `DOCUMENTS` | Registre de tous les documents — §4.3.2 |
-| `REUNIONS` | Métadonnées de réunion — §4.3.3 |
-| **`THREADS`** | Registre des fils de discussion — §4.3.4 |
-| **`MAILS`** | Messages, curseur d'incrémental — §4.3.5 |
+| `DOCUMENTS` | Registre de tous les documents — §4.3.5 |
+| `REUNIONS` | Métadonnées de réunion — §4.3.6 |
+| **`THREADS`** | Registre des fils de discussion — §4.3.7 |
+| **`MAILS`** | Messages, curseur d'incrémental — §4.3.8 |
 | `LIENS` | Graphe inter-entités — §4.5 |
 | `REGLES_CLASSIFICATION` | Pré-classification par regex |
 | `REGLES_NETTOYAGE` | Motifs de coupure des mails — §5.2 |
+| **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.3 |
 
 **Règles impératives :**
 
@@ -344,6 +352,9 @@ export class Referentiel {
   static logiciels(role?: RoleLogiciel): Logiciel[];
   static personnes(): Personne[];
   static personneByEmail(email: string): Personne | null;
+  static departements(): Departement[];
+  static affectations(f?: AffectationFiltre): Affectation[];
+  static personnesParProjet(projetCode: string, aDate?: string): Personne[];
   static statuts(domaine: Domaine): Statut[];
   static documents(filtre?: DocFiltre): DocumentEntry[];
   static threads(filtre?: ThreadFiltre): ThreadEntry[];
@@ -369,7 +380,94 @@ Deux points d'implémentation :
 - **Stocker l'`id` du label, pas son nom** : l'ID survit au renommage. Un rattachement fondé sur le nom casserait silencieusement le jour où « ESI TRANSFO STEP 2 » devient « ESI TRANSFO — Étape 2 ».
 - **Hiérarchie `PLM/{code}`** pour ne pas polluer la liste de labels personnels.
 
-#### 4.3.2 `DOCUMENTS`
+#### 4.3.2 `DEPARTEMENTS` — sigles organisationnels
+
+| Colonne | Description |
+|---|---|
+| `code` | Sigle organisationnel, tel qu'utilisé en interne |
+| `libelle` | Intitulé complet |
+| `parent` | `code` du département parent, vide si racine |
+| `entite` | Société / entité juridique de rattachement |
+| `statut` | `actif` / `obsolete` |
+
+Le champ `parent` rend la hiérarchie interrogeable : les sigles sont généralement emboîtés, et pouvoir remonter d'un cran permet de regrouper des interlocuteurs par direction sans ressaisie. `Referentiel.departementsEnfants(code)` parcourt l'arbre.
+
+Les sigles évoluent lors des réorganisations : ne jamais supprimer un code, passer son `statut` à `obsolete`. Les affectations historiques doivent rester lisibles.
+
+#### 4.3.3 `PERSONNES` — identité seule
+
+| Colonne | Description |
+|---|---|
+| `code` | Identifiant stable |
+| `nom`, `email` | Identité |
+| `departementCode` | Référence `DEPARTEMENTS` |
+| `entite` | Société — utile pour les intervenants externes |
+| `metier` | Métier stable : « architecte données », « responsable outillage » |
+| `statut` | `actif` / `inactif` |
+
+> **Renommage `role` → `metier`.** L'ancienne colonne mélangeait deux notions incompatibles : le métier (stable, indépendant du projet) et la position dans une gouvernance (temporaire, propre à un projet). La seconde part dans `AFFECTATIONS`. Prévoir un script de migration.
+
+#### 4.3.4 `AFFECTATIONS` — gouvernance par projet
+
+Relation **plusieurs-à-plusieurs** : une personne intervient sur plusieurs projets, un projet mobilise plusieurs personnes, et le rôle diffère de l'un à l'autre. D'où une table d'association plutôt qu'une colonne.
+
+| Colonne | Description |
+|---|---|
+| `id` | `AFF-xxxxxx` |
+| `personneCode`, `projetCode` | Les deux extrémités |
+| `role` | Rôle dans la gouvernance du projet : « pilote lot reprise historique », « référent Capital » |
+| `perimetreType` | `logiciel` / `theme` / `sous_theme` / vide |
+| `perimetreCode` | Code correspondant dans le référentiel |
+| `dateDebut`, `dateFin` | `dateFin` vide = affectation en cours |
+| `statut` | `actif` / `termine` |
+
+**Le couple `perimetreType` / `perimetreCode` est le champ le plus utile au quotidien.** L'information exploitable n'est pas « X est sur ESI TRANSFO STEP 2 » mais « X est référent Capital ». C'est ce qui permet de savoir qui interroger sur un sujet précis sans reconstituer l'information de mémoire.
+
+`dateFin` compte tout autant : sur une migration longue, les gens tournent. Savoir qui *était* référent en mars, quand on relit une décision de mars, a de la valeur.
+
+**Non bloquant par construction.** `AFFECTATIONS` reflète la vision du pilote, pas l'organigramme officiel : tolérante aux trous, alimentée au fil de l'eau. Une personne sans affectation reste utilisable partout dans le système. Aucun traitement ne doit échouer sur une affectation manquante.
+
+**Écrivain : `backlog`** (règle du §4.4). Les autres modules lisent.
+
+**Accesseurs :**
+
+```ts
+static departements(): Departement[];
+static departementsEnfants(code: string): Departement[];
+static affectations(f?: { projetCode?: string; personneCode?: string; aDate?: string }): Affectation[];
+static personnesParProjet(projetCode: string, aDate?: string): Personne[];
+static projetsParPersonne(personneCode: string, aDate?: string): Projet[];
+static referentPour(projetCode: string, perimetreType: PerimetreType, perimetreCode: string): Personne | null;
+```
+
+Le paramètre `aDate` permet d'interroger la gouvernance telle qu'elle était à une date donnée — indispensable à la relecture d'archives.
+
+**Usages attendus :**
+
+| Module | Usage |
+|---|---|
+| `backlog` | Contrôle de cohérence : une action rattachée au projet A mais assignée à quelqu'un qui n'y est pas affecté est **signalée, jamais rejetée**. Soit l'affectation manque, soit l'action est mal classée — les deux méritent d'être vus. |
+| `backlog` | Proposition d'affectation lorsqu'une personne apparaît de façon récurrente sur un projet — même logique que la pré-classification : proposer plutôt que faire saisir. |
+| `planner` | Filtrage des tâches par personne et par projet ; détection de surcharge. |
+| `rag` | Signal secondaire de classification des fils : les `participants[]` résolus contre les affectations affinent le rattachement projet au-delà du seul label Gmail. |
+| GEM | « Qui pilote la reprise historique ? » — question à laquelle un pilote transverse doit répondre vite, et que le GEM ne peut pas déduire des documents. |
+
+```ts
+export class Referentiel {
+  static departements(): Departement[];
+  static departementsEnfants(code: string): string[];
+  static affectations(filtre?: { projetCode?: string; personneCode?: string;
+                                 aDate?: string }): Affectation[];
+  static personnesParProjet(projetCode: string, role?: RoleProjet): Personne[];
+  static referentPour(projetCode: string, logicielCode: string): Personne[];
+}
+```
+
+`aDate` interroge la gouvernance **telle qu'elle était** à une date donnée : relire une décision de mars suppose de savoir qui était référent en mars, pas aujourd'hui.
+
+**Alimentation assistée.** Même principe que la pré-classification : quand `backlog` constate qu'une personne revient régulièrement sur un projet sans y être affectée, il propose l'affectation dans la file de travail plutôt que de la faire saisir. L'humain valide.
+
+#### 4.3.5 `DOCUMENTS`
 
 **Le registre vit dans le référentiel, pas dans le classeur de `rag`.** Dès qu'une entité est lue par plus d'un module, elle appartient au référentiel. Deux registres signifieraient deux hashes et deux vérités sur le même fichier.
 
@@ -385,16 +483,20 @@ Deux points d'implémentation :
 | `remplacePar` | `DOC-xxxxxx` ou vide |
 | `confidentialite` | `normal` / `restreint` |
 | `inscriptible` | Droits d'écriture constatés |
+| `resume` | **Une phrase** — alimente `INDEX.md` |
+| `synthese` | **10 à 15 lignes** — voir §6.2 |
+| `niveauInjection` | `integral` / `synthese` / `index_seul` |
+| `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
 Un document `restreint` est enregistré et classé mais **exclu de la génération Markdown**, donc du GEM.
 
-#### 4.3.3 `REUNIONS`
+#### 4.3.6 `REUNIONS`
 
 Une note de réunion est un document ; une réunion n'en est pas un.
 
 `id` (`MTG-`), `docId`, `serie`, `date`, `participants[]`, `projetCode`, `eventId` (optionnel, jamais requis).
 
-#### 4.3.4 `THREADS`
+#### 4.3.7 `THREADS`
 
 | Colonne | Description |
 |---|---|
@@ -402,6 +504,7 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 | `gmailThreadId` | Identifiant Gmail |
 | `sujet` | Objet du fil |
 | `resume` | **Une phrase** — alimente `INDEX.md` |
+| `synthese` | **10 à 15 lignes** — décisions, chiffres, points ouverts. Voir §6.2 |
 | `projetCode` | Résolu depuis le label Gmail |
 | `themes[]`, `sousThemes[]`, `logiciels[]` | Classification |
 | `participants[]` | Codes `PERSONNES` — non résolus en champ libre |
@@ -411,10 +514,12 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 | `regime` | `fenetre` / `permanent` |
 | `confidentialite` | `normal` / `restreint` — **défaut `restreint`** |
 | `statutScan`, `dateScan` | Suivi |
+| `niveauInjection` | `integral` / `synthese` / `index_seul` — voir §6.2 |
+| `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
 Sans `resume`, l'`INDEX.md` est illisible : un objet de mail seul ne dit pas de quoi le fil traite.
 
-#### 4.3.5 `MAILS`
+#### 4.3.8 `MAILS`
 
 Sert de **curseur d'incrémental** : elle indique où l'on s'est arrêté dans chaque fil.
 
@@ -434,11 +539,13 @@ Format : {PREFIXE}-{SEQUENCE}       ex. DOC-000412, THR-000073, ACT-000087
 | `CHK` | Chunk | `rag` |
 | `THR` | Fil de discussion | `rag` |
 | `MSG` | Message | `rag` |
+| `AFF` | Affectation | `backlog` |
 | `MTG` | Réunion | `backlog` |
 | `ACT` | Action | `backlog` |
 | `TSK` | Tâche de planning | `planner` |
 | `DEC` | Décision | `backlog` |
 | `RSK` | Risque | `backlog` |
+| `AFF` | Affectation | `backlog` |
 | `LNK` | Lien | **les trois** — voir ci-dessous |
 
 **Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles, alors même que les trois écrivent dans le classeur référentiel.
@@ -663,13 +770,41 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 
 ### 5.4 `planner`
 
+**`planner` utilise `core/config` et `core/data` comme les deux autres modules.** Toute configuration locale (`service/config.ts` ou équivalent) est un résidu de portage à supprimer, pas un arbitrage.
+
+> Motif : §5.4 fait vivre les dépendances de tâches dans `LIENS`, feuille du référentiel. Un `planner` autonome devrait soit renoncer au graphe — donc à l'objectif central du §2 — soit redéclarer `referentielSpreadsheetId` de son côté, ce qui n'est pas de l'isolation mais de la duplication. Il consomme par ailleurs `PROJETS`, `PERSONNES`, `AFFECTATIONS`, `LOGICIELS`, `THEMES`, `STATUTS`, les registres `DOCUMENTS` / `THREADS` / `ACTIONS`, et l'essentiel de la boîte à outils (`SheetRepository`, `IdGenerator`, `LinkGraph`, `JobRunner`, `log`, `errors`). Le besoin de partager `planner` sans ouvrir le référentiel se traite par une vue en lecture seule ou un export, pas par une amputation de l'architecture.
+
 - Une tâche GANTT référence les actions, documents et fils qui la justifient via `LinkGraph`.
+- Au clic sur une tâche, panneau latéral : actions ouvertes rattachées, note de réunion fixant le jalon, fil de mail actant un report. C'est ce couplage qui justifie une webapp DHTMLX plutôt qu'un Sheet avec mise en forme conditionnelle.
+- Filtrage par personne et par projet via `Referentiel.personnesParProjet()`.
 - Le modèle DHTMLX est un **modèle de présentation** : ne jamais persister le format brut. Mapper explicite `TaskEntity ↔ DhtmlxTask` dans `ui/gantt-adapter.js`.
 - Dépendances dans `LIENS`, relation `bloque`.
 - **Détection de cycle obligatoire** avant enregistrement d'une dépendance.
 - Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
 
-### 5.5 Front-matter — format commun
+### 5.6 `rag` — webapp de contrôle et tableau de bord
+
+Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets standalone, et porte le pilotage de la volumétrie.
+
+**Bloc 1 — Exploitation**
+
+- Boutons : lancer un scan Drive, lancer un scan Gmail, régénérer les Markdown.
+- État du dernier job par source : traités / échecs / restants / durée / horodatage.
+- File de quarantaine (≥ 3 échecs) avec le motif, et bouton de relance unitaire.
+- Fils sortis de la fenêtre à la dernière exécution, avec lien Gmail — c'est le moment de les promouvoir en `permanent`.
+- Documents et fils non classés (`projetCode` vide) : file de travail de classification.
+
+**Bloc 2 — Volumétrie** *(voir §6)*
+
+- **Une jauge par fichier Markdown** : tokens estimés / budget, code couleur au seuil `gemTokenWarnRatio`. Compteur `n/10` des fichiers générés.
+- **Répartition** des tokens par source (Drive / Gmail), par projet, par thème.
+- **Top 15 des entités les plus lourdes**, triable, avec action directe : basculer `niveauInjection` en `synthese` ou `index_seul`. C'est l'écran qui rend le budget actionnable plutôt que constaté.
+- **Tendance** : courbe issue de `VOLUMETRIE` (§6.3). Savoir qu'on est à 65 % est peu utile ; savoir qu'on a pris 8 points en un mois l'est beaucoup plus — c'est ce qui donne le délai avant saturation.
+- Compteurs de contrôle : entités `restreint` exclues, `obsolete` / `superseded` exclues, entités sans `resume`.
+
+**Contraintes** : lecture seule sur les données métier hormis `niveauInjection` et la promotion de fils ; aucune régénération automatique déclenchée par un affichage ; toute action longue passe par `JobRunner`, jamais dans le cycle de requête.
+
+### 5.7 Front-matter — format commun
 
 ```markdown
 ---
@@ -688,6 +823,7 @@ themes: [PLM, DATA_MIGRATION]
 sous_themes: [REPRISE_HISTORIQUE]
 logiciels: [CIRCE, CAPITAL]
 regime: permanent                   # fenetre | permanent
+niveau_injection: integral          # integral | synthese | index_seul
 statut: actif                       # actif | obsolete | superseded
 remplace_par: null
 ---
@@ -697,7 +833,77 @@ Instruction à intégrer au GEM : en cas de contradiction entre sources, privil�
 
 ---
 
-## 6. Entités à créer
+## 6. Budget contextuel du GEM
+
+Contrainte omise dans les révisions précédentes, et pourtant structurante : toute la conception « deux étages » repose sur un plafond qui n'avait jamais été chiffré.
+
+### 6.1 Les deux limites, et laquelle mord en premier
+
+| Limite | Valeur | Effet |
+|---|---|---|
+| **Fichiers dans la base de connaissance d'un GEM** | **10** | Mord en premier. Dicte le découpage Markdown. |
+| Contexte du modèle | ~1 M tokens (offres payantes) | ≈ 3,5 M caractères en français |
+
+**Découpage imposé par le plafond de 10 :** 1 `INDEX.md` + 8 Markdown thématiques + 1 de réserve.
+
+**Ordre de grandeur à vérifier tôt** : 500 documents à ~2 500 tokens (un deck de 20 slides extrait) représentent déjà ~1,25 M tokens, avant les fils de mail. La saturation n'est pas une hypothèse lointaine.
+
+> **Trois points à vérifier sur le compte réel avant de dimensionner**, plutôt que de les supposer :
+> 1. Les limites ci-dessus datent de 2024-2025 et l'accès aux fichiers dans les Gems a d'abord été restreint aux offres Business/Enterprise. Confirmer ce qui s'applique.
+> 2. **Un Gem charge-t-il l'intégralité de ses fichiers en contexte, ou fait-il une récupération sélective en interne ?** La différence est décisive pour le dimensionnement. Test : placer une information distinctive au milieu d'un gros Markdown et la demander au GEM, en faisant croître le fichier.
+> 3. La qualité de récupération se dégrade quand le contexte est rempli à ras bord — l'information au milieu d'un très long contexte ressort moins bien que celle des extrémités. **Viser 60 à 70 % du budget, pas 95 %**, et ordonner chaque Markdown avec l'essentiel en tête et en fin de fichier.
+
+### 6.2 Compression à deux niveaux
+
+**La compression bat la sélection : mieux vaut tout garder en condensé que garder peu en intégral.** Chaque entité (`DOCUMENTS`, `THREADS`) porte donc trois représentations :
+
+| Niveau | Contenu | Destination |
+|---|---|---|
+| `resume` | Une phrase | `INDEX.md` — toujours présent |
+| `synthese` | 10 à 15 lignes : décisions, chiffres, points ouverts, personnes | Markdown thématique |
+| Contenu intégral | Chunks avec ancres | Markdown thématique |
+
+`niveauInjection` arbitre par entité :
+
+- `integral` — récent, ou marqué important, ou `regime: permanent`.
+- `synthese` — par défaut au-delà d'un seuil d'ancienneté. Divise le volume par cinq à dix sans perdre l'essentiel.
+- `index_seul` — l'entité reste citable et adressable, seul son `resume` est injecté.
+
+Le passage `integral` → `synthese` est automatique par règle d'ancienneté, et **surchargeable manuellement** depuis le tableau de bord (§5.6). Même mécanisme de promotion que pour les fils de mail.
+
+### 6.3 Mesure et garde-fous
+
+**Mesurer, pas supposer.** À chaque génération de Markdown :
+
+```ts
+// Français : ~3,5 caractères par token. Estimation volontairement conservatrice.
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 3.5);
+}
+```
+
+- `tokensIntegral` et `tokensSynthese` stockés par entité, recalculés à chaque extraction.
+- **Échec bruyant au dépassement de `gemTokenBudgetPerFile`** — jamais de troncature silencieuse. Le job échoue, journalise le fichier fautif et les entités les plus lourdes, et alerte. Même principe que la journalisation des sorties de fenêtre : rendre la perte observable.
+- **Alerte au franchissement de `gemTokenWarnRatio`** (70 %) : il reste alors de la marge pour basculer des entités en `synthese`.
+- Refus de générer un onzième fichier : `gemMaxFiles` est un plafond dur.
+
+**Feuille `VOLUMETRIE`** — une ligne par fichier et par génération : `date`, `fichier`, `nbEntites`, `tokensEstimes`, `ratioBudget`, `nbIntegral`, `nbSynthese`, `nbIndexSeul`. C'est la source de la courbe de tendance, et la seule façon de connaître le délai avant saturation.
+
+### 6.4 GEMs scopés
+
+Le découpage multi-GEM passe d'élégant à nécessaire : **un GEM par axe** (Windchill, CATIA/VPM, Capital/CIRCE, transverse), chacun avec ses 10 fichiers et son propre budget.
+
+Double bénéfice : la capacité totale est multipliée, et la pertinence des réponses s'améliore — un contexte restreint au bon périmètre produit de meilleures réponses qu'un contexte exhaustif.
+
+`renderer/` doit donc produire des jeux de Markdown par **scope**, la table de correspondance scope → thèmes/logiciels vivant dans le référentiel et non dans le code.
+
+### 6.5 Exclusions
+
+Exclues de toute génération, sans exception : entités `restreint`, `obsolete`, `superseded`, `deleted`. Une règle d'ancienneté s'applique aux documents comme aux mails, avec le même mécanisme de promotion pour ce qui doit survivre.
+
+---
+
+## 7. Entités à créer
 
 **`DECISIONS`** — `id`, `date`, `objet`, `decision`, `alternatives_ecartees`, `motif`, `decideur`, `projetCode`, `logiciels[]`, `sourceId` (`DOC-`, `MTG-` ou `THR-`). Écrivain : `backlog`.
 Dans huit mois, quand on demandera pourquoi tel arbitrage a été rendu, c'est le seul document qui sauve. Input de qualité exceptionnelle pour le GEM, et destination naturelle des fils promus en `permanent`.
@@ -708,11 +914,13 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 ---
 
-## 7. Règles d'or
+## 8. Règles d'or
 
-1. **Aucun ID de fichier, de classeur ou de label en dur** — tout passe par `config` ou le référentiel.
+1. **Aucun ID de fichier, de classeur ou de label en dur** — tout passe par `core/config` ou le référentiel. **Les trois modules utilisent `core/config`, sans exception.**
 2. **Aucun accès direct à `SpreadsheetApp` hors de `core/data`.**
-3. **Aucun libellé stocké** dans une entité métier — uniquement des codes du référentiel.
+3. **Aucun libellé stocké** dans une entité métier — uniquement des codes du référentiel, y compris les sigles de département.
+3 bis. **Aucune configuration locale à un module** — les trois passent par `core/config`.
+3 ter. **Aucun traitement ne doit échouer sur une affectation manquante** — `AFFECTATIONS` signale, ne bloque jamais.
 4. **Aucun rattachement par nom de label Gmail** — toujours par `gmailLabelId`.
 5. **Aucune boucle contenant `getValue()` / `setValue()`.**
 6. **Aucune séquence lecture→écriture sans `LockService`** (protection intra-projet).
@@ -721,6 +929,8 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 9. **Aucun message de mail ingéré isolément** — l'unité est le fil.
 10. **Aucune pièce jointe ingérée automatiquement.**
 11. **Aucun fil `restreint` dans les Markdown du GEM** — et `restreint` est le défaut côté mail.
+11 bis. **Aucune troncature silencieuse** — un dépassement de budget fait échouer le job, jamais couper le contenu.
+11 ter. **Jamais plus de 10 fichiers Markdown par GEM.**
 12. **Aucun traitement long sans `JobRunner`.**
 13. **Aucune suppression physique** — `status: deleted`.
 14. **Aucune fonction d'entrée GAS hors du `footer`** de build.
@@ -731,19 +941,21 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 ---
 
-## 8. Ordre de travail
+## 9. Ordre de travail
 
 1. **Préalable** — `scripts/dump-doc-structure.mjs` : dumper le JSON d'une note de réunion réelle avec tâches natives. Tout le §5.3 en dépend.
 2. Monorepo, chaîne esbuild (loaders texte, banner, footer), `typecheck`, GitHub Action, squelette de `core`.
-3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DOCUMENTS`, `REUNIONS`, `THREADS`, `MAILS` compris.
+3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DEPARTEMENTS`, `PERSONNES`, `AFFECTATIONS`, `DOCUMENTS`, `REUNIONS`, `THREADS`, `MAILS` compris.
 4. `ids` (verrou intra-projet + `linkId` dérivé), `links`, `jobs`, `drive`, `log`, `errors`.
-5. `scripts/seed-referentiel.mjs` : création du classeur complet — en-têtes, validations, jeu initial (logiciels connus : Windchill, CATIA V5 R33, VPM, CIRCE, Capital). Puis `scripts/print-properties.mjs`.
+5. `scripts/seed-referentiel.mjs` : création du classeur complet — en-têtes, validations, jeu initial (logiciels connus : Windchill, CATIA V5 R33, VPM, CIRCE, Capital). Inclut `DEPARTEMENTS`, `PERSONNES` (avec migration `role` → `metier`) et `AFFECTATIONS`. Puis `scripts/print-properties.mjs`.
 6. `scripts/sync-gmail-labels.mjs` : création des labels `PLM/{code}` depuis `PROJETS`, renseignement des `gmailLabelId`, rapport des labels orphelins.
-7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restreint`, webapp de contrôle.
+7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restreint`.
 8. `rag` source Gmail : fenêtre + promotion, liste blanche, dédup par fil, nettoyage configurable, incrémental par `historyId`, journalisation des sorties de fenêtre.
+8 bis. Budget contextuel : `estimateTokens`, `synthese`, `niveauInjection`, feuille `VOLUMETRIE`, garde-fous, scopes multi-GEM.
+8 ter. Webapp de contrôle de `rag` : exploitation + tableau de bord de volumétrie.
 9. `backlog` sur `core` + couche `ui/` inlinée.
 10. Connecteur notes de réunion : parser Docs v1, named ranges, résolution des personnes, fallback lecture seule.
-11. `planner` : mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique.
+11. `planner` : **migration vers `core/config`**, mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique, filtrage par affectation.
 
 **Attendus de qualité :**
 
@@ -761,7 +973,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 ---
 
-## 9. Definition of done
+## 10. Definition of done
 
 **Build et déploiement**
 
@@ -780,6 +992,14 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 - [ ] L'écriture d'un named range par `backlog` ne déclenche **pas** de re-scan par `rag` (hash sur texte).
 - [ ] Rejouer un scan complet ne duplique aucun lien (`linkId` dérivé vérifié).
 
+**Gouvernance**
+
+- [ ] `planner` ne contient plus aucune configuration locale ; `getConfig()` est son unique source.
+- [ ] Une personne affectée à trois projets apparaît dans les trois, avec un rôle distinct par projet.
+- [ ] `personnesParProjet(code, '2026-03-01')` restitue la gouvernance telle qu'elle était à cette date.
+- [ ] Une action assignée à une personne non affectée au projet est **signalée sans être rejetée**.
+- [ ] Un département passé à `obsolete` n'empêche pas la lecture des affectations historiques.
+
 **Gmail**
 
 - [ ] Renommer un projet dans `PROJETS` renomme le label Gmail sans casser le rattachement des fils existants.
@@ -790,6 +1010,15 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 - [ ] Les fils sortis de la fenêtre sont journalisés et visibles dans la webapp de contrôle.
 - [ ] Un fil sans label de projet reconnu reste `restreint` et n'apparaît dans aucun Markdown.
 - [ ] Aucune pièce jointe n'est ingérée automatiquement.
+
+**Gouvernance**
+
+- [ ] Une personne affectée à trois projets avec trois rôles distincts est représentée sans duplication.
+- [ ] `referentPour(projet, logiciel)` retourne la bonne personne.
+- [ ] `affectations({ aDate })` restitue la gouvernance telle qu'elle était à une date passée.
+- [ ] `sigleDescendants()` remonte correctement une hiérarchie de sigles sur au moins deux niveaux.
+- [ ] Une action assignée à une personne non affectée au projet est **signalée sans être rejetée**.
+- [ ] `planner` démarre en lisant `core/config` — aucune configuration locale résiduelle.
 
 **Backlog et graphe**
 
@@ -804,3 +1033,12 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 - [ ] Un scan de 500 documents s'achève sans dépassement de quota, en plusieurs exécutions enchaînées.
 - [ ] Les URLs des Markdown sont inchangées après un cycle complet de régénération.
 - [ ] L'`INDEX.md` contient un résumé d'une phrase pour chaque fil et chaque document.
+
+**Budget contextuel**
+
+- [ ] Aucun scope ne génère plus de 10 fichiers Markdown.
+- [ ] Le dépassement du budget d'un fichier fait **échouer** le job avec un message nommant le fichier et les entités les plus lourdes — aucune troncature silencieuse.
+- [ ] Le franchissement de 70 % déclenche une alerte visible dans le tableau de bord.
+- [ ] Basculer une entité en `synthese` depuis le tableau de bord réduit effectivement le volume à la génération suivante.
+- [ ] La feuille `VOLUMETRIE` permet de tracer la courbe de tendance sur au moins trois générations.
+- [ ] Le test d'accès profond au GEM (§6.1) a été réalisé et son résultat consigné dans le repo.

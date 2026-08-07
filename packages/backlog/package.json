@@ -1,0 +1,12 @@
+{
+  "name": "@plm-toolkit/backlog",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@plm-toolkit/core": "*"
+  }
+}

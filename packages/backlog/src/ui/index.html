@@ -1,0 +1,158 @@
+<base target="_top">
+<style>/*__CSS__*/</style>
+
+<header>
+  <div class="logo-area">
+    <h1>PMO Backlog Actions</h1>
+  </div>
+
+  <div class="filters-area">
+    <div class="filter-group">
+      <label>Projets</label>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('projetMenu', event)">
+        <span id="projetBtnLabel">Tous</span>
+      </div>
+      <div class="custom-dropdown-menu" id="projetMenu"></div>
+    </div>
+
+    <div class="filter-group">
+      <label>Statuts</label>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('statutMenu', event)">
+        <span id="statutBtnLabel">Tous</span>
+      </div>
+      <div class="custom-dropdown-menu" id="statutMenu"></div>
+    </div>
+
+    <div class="filter-group">
+      <label>Fréquence</label>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
+        <span id="frequencyBtnLabel">Toutes</span>
+      </div>
+      <div class="custom-dropdown-menu" id="frequencyMenu"></div>
+    </div>
+
+    <div class="filter-group">
+      <label>Nature</label>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('natureMenu', event)">
+        <span id="natureBtnLabel">Toutes</span>
+      </div>
+      <div class="custom-dropdown-menu" id="natureMenu"></div>
+    </div>
+
+    <div class="filter-group">
+      <label>Recherche</label>
+      <input type="text" id="filterSearch" placeholder="Mot-clé / Porteur..." oninput="applyFilters()" style="height:34px; width:150px;">
+    </div>
+
+    <div class="view-toggle">
+      <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
+      <button id="btnTableView" onclick="switchView('table')">Tableau</button>
+    </div>
+
+    <button class="btn-primary" onclick="openModalForCreate()">+ Nouvelle Action</button>
+  </div>
+</header>
+
+<main>
+  <div id="kanbanView" class="kanban-board"></div>
+
+  <div id="tableView" class="table-container" style="display: none;">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Projet</th>
+          <th>Description</th>
+          <th>Porteur</th>
+          <th>Fréquence</th>
+          <th>Nature</th>
+          <th>Échéance</th>
+          <th>Priorité</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<!-- Pas de <form> (règle §4.9) : un <div>, soumission gérée par un clic sur le bouton "Enregistrer". -->
+<div class="modal-overlay" id="actionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modalTitle">Nouvelle Action PMO</h3>
+      <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div id="actionForm">
+      <input type="hidden" id="editActionId" value="">
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Projet</label>
+          <input type="text" id="inputProjet" required placeholder="ex: FST Transfo Step 2">
+        </div>
+        <div class="form-group">
+          <label>Porteur</label>
+          <input type="text" id="inputPorteur" required placeholder="Nom / Initiales">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="inputDescription" rows="3" required placeholder="Description détaillée de l'action..."></textarea>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Fréquence</label>
+          <input type="text" id="inputFrequency" placeholder="ex: Récurrente, Hebdo, Ponctuelle">
+        </div>
+        <div class="form-group">
+          <label>Nature</label>
+          <input type="text" id="inputNature" placeholder="ex: Technique, Risque, Gouvernance">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Date Échéance</label>
+          <input type="text" id="inputDateEcheance" placeholder="ex: 2026-08-15 ou 15/08/2026">
+        </div>
+        <div class="form-group">
+          <label>Priorité</label>
+          <select id="inputPriorite" style="height:34px; padding:6px;">
+            <option value="Haute">Haute</option>
+            <option value="Moyenne" selected>Moyenne</option>
+            <option value="Basse">Basse</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Statut</label>
+        <select id="inputStatut" style="height:34px; padding:6px;">
+          <option value="Non commencé">Non commencé</option>
+          <option value="En cours">En cours</option>
+          <option value="En attente">En attente</option>
+          <option value="Bloqué">Bloqué</option>
+          <option value="Terminé">Terminé</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Notes / Commentaires</label>
+        <textarea id="inputCommentaires" rows="2" placeholder="Notes additionnelles ou détails techniques..."></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" onclick="closeModal()">Annuler</button>
+        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>/*__JS__*/</script>

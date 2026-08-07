@@ -1,0 +1,100 @@
+/**
+ * Point d'entrée du module `rag` (ARCHITECTURE.md §3.4, §5.1, §5.2).
+ * Webapp de contrôle minimale (le script est standalone, il n'y a plus de
+ * menu `onOpen` — voir §3.1) + déclencheurs temporels + API `api_*` pour
+ * lancer les jobs à la demande depuis cette webapp.
+ *
+ * Toute fonction ici doit être répercutée dans le `footer` de build.mjs
+ * (voir §3.4) — sinon "fonction introuvable" une fois collée dans
+ * l'éditeur Apps Script.
+ */
+
+import { getConfig, JobRunner, JobHandler, JobResult, Logger_ } from '@plm-toolkit/core';
+import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
+import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
+import { renderMarkdown, RenderResult } from './renderer';
+
+// @ts-ignore -- loader "text" (esbuild), voir build.mjs
+import controlPageHtml from './ui/index.html';
+// @ts-ignore
+import controlPageCss from './ui/styles.css';
+// @ts-ignore
+import controlPageJs from './ui/client.js';
+
+const DRIVE_JOB_NAME = 'rag-drive-scan';
+const DRIVE_JOB_BATCH_SIZE = 20;
+const DRIVE_JOB_MAX_RUNTIME_MS = 4.5 * 60 * 1000; // marge sous la limite de 6 min (§1)
+
+function driveJobHandler(): JobHandler<DiscoveredFile> {
+  return {
+    name: DRIVE_JOB_NAME,
+    enumerate: enumerateScanFolderFiles,
+    process: processDiscoveredFile,
+    batchSize: DRIVE_JOB_BATCH_SIZE,
+    maxRuntimeMs: DRIVE_JOB_MAX_RUNTIME_MS
+  };
+}
+
+function operationalSpreadsheetId(): string {
+  const config = getConfig();
+  return config.ragSpreadsheetId || config.referentielSpreadsheetId;
+}
+
+export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
+  const page = String(controlPageHtml).replace('/*__CSS__*/', String(controlPageCss)).replace('/*__JS__*/', String(controlPageJs));
+  return HtmlService.createHtmlOutput(page)
+    .setTitle('rag — contrôle')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+export function onScanDriveTrigger(): void {
+  Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onScanDriveTrigger', getConfig().notifyEmail, () => {
+    const result = JobRunner.run(driveJobHandler());
+    Logger_.info('rag.onScanDriveTrigger', `processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`);
+  });
+}
+
+export function onScanMailTrigger(): void {
+  Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onScanMailTrigger', getConfig().notifyEmail, () => {
+    const result = fetchAndIngestMailThreads();
+    Logger_.info(
+      'rag.onScanMailTrigger',
+      `threadsUpdated=${result.threadsUpdated} messagesIngested=${result.messagesIngested} promoted=${result.promoted} windowExits=${result.windowExits.length}`
+    );
+  });
+}
+
+export function onRenderMarkdownTrigger(): void {
+  Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onRenderMarkdownTrigger', getConfig().notifyEmail, () => {
+    const result = renderMarkdown();
+    Logger_.info('rag.onRenderMarkdownTrigger', `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
+  });
+}
+
+export interface StatusPayload {
+  driveCursor: string;
+  driveQuarantine: string[];
+}
+
+export const api = {
+  getStatus(): StatusPayload {
+    const props = PropertiesService.getScriptProperties();
+    return {
+      driveCursor: props.getProperty(`job:${DRIVE_JOB_NAME}:cursor`) || '0',
+      driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_JOB_NAME}:quarantine`) || '[]')
+    };
+  },
+  triggerDriveScan(): JobResult {
+    return JobRunner.run(driveJobHandler());
+  },
+  triggerMailScan(): MailFetchResult {
+    return fetchAndIngestMailThreads();
+  },
+  triggerRenderMarkdown(): RenderResult {
+    return renderMarkdown();
+  },
+  clearDriveQuarantine(): void {
+    JobRunner.clearQuarantine(DRIVE_JOB_NAME);
+  }
+};

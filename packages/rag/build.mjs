@@ -1,0 +1,39 @@
+import { build } from 'esbuild';
+import { execSync } from 'node:child_process';
+
+const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
+const buildDate = new Date().toISOString();
+
+const footerFunctions = [
+  'function doGet(e) { return App.doGet(e); }',
+  'function onScanDriveTrigger() { return App.onScanDriveTrigger(); }',
+  'function onScanMailTrigger() { return App.onScanMailTrigger(); }',
+  'function onRenderMarkdownTrigger() { return App.onRenderMarkdownTrigger(); }',
+  'function api_getStatus() { return App.api.getStatus(); }',
+  'function api_triggerDriveScan() { return App.api.triggerDriveScan(); }',
+  'function api_triggerMailScan() { return App.api.triggerMailScan(); }',
+  'function api_triggerRenderMarkdown() { return App.api.triggerRenderMarkdown(); }',
+  'function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }',
+  'function version() { return BUILD_INFO; }'
+];
+
+await build({
+  entryPoints: ['src/main.ts'],
+  outfile: 'dist/rag.gs',
+  bundle: true,
+  format: 'iife',
+  globalName: 'App',
+  target: 'es2019',
+  loader: { '.html': 'text', '.css': 'text', '.js': 'text' },
+  banner: {
+    js: `/**
+ * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
+ * Source : github.com/pingouinos/myassistant (packages/rag)
+ * Build   : ${gitSha} — ${buildDate}
+ */
+var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
+  },
+  footer: { js: footerFunctions.join('\n') }
+});
+
+console.log(`Built dist/rag.gs (${gitSha})`);

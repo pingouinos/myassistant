@@ -1,0 +1,12 @@
+node_modules/
+
+# Bundles générés par esbuild — reconstruits par la GitHub Action
+# (build.yml), qui les commit explicitement avec `git add -f`.
+packages/*/dist/
+
+# Config locale contenant de vrais IDs de classeurs/dossiers Drive —
+# jamais commité (voir CLAUDE.md : aucun ID de Sheet en dur dans ce repo).
+plm-toolkit.local.json
+
+.DS_Store
+*.log

@@ -1,0 +1,37 @@
+<base target="_top">
+<style>/*__CSS__*/</style>
+
+<div class="page">
+  <h1>rag — panneau de contrôle</h1>
+  <p class="subtitle">Plus de menu Sheet (script standalone, §3.1) : les scans se lancent depuis ici, ou via les déclencheurs temporels.</p>
+
+  <section class="card">
+    <h2>Scan Drive</h2>
+    <p>Balaie les dossiers configurés (<code>scanFolderIds</code>), extrait, classe, met à jour <code>DOCUMENTS</code>.</p>
+    <button id="btn-drive-scan" type="button">Lancer le scan Drive</button>
+    <pre id="drive-result" class="result"></pre>
+  </section>
+
+  <section class="card">
+    <h2>Scan Gmail</h2>
+    <p>Ingestion par fils (fenêtre glissante + promotion, §5.2). Aucune pièce jointe n'est jamais ingérée automatiquement.</p>
+    <button id="btn-mail-scan" type="button">Lancer le scan Gmail</button>
+    <pre id="mail-result" class="result"></pre>
+  </section>
+
+  <section class="card">
+    <h2>Markdown (GEM)</h2>
+    <p>Régénère les fichiers <code>INDEX_*.md</code> et par thème sur Drive.</p>
+    <button id="btn-render" type="button">Générer les Markdown</button>
+    <pre id="render-result" class="result"></pre>
+  </section>
+
+  <section class="card">
+    <h2>État</h2>
+    <button id="btn-status" type="button">Rafraîchir</button>
+    <button id="btn-clear-quarantine" type="button" class="secondary">Vider la quarantaine Drive</button>
+    <pre id="status-result" class="result"></pre>
+  </section>
+</div>
+
+<script>/*__JS__*/</script>

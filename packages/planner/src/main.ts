@@ -1,0 +1,46 @@
+/**
+ * Point d'entrée du module `planner` (ARCHITECTURE.md §3.4, §5.4).
+ * Toute fonction ici doit être répercutée dans le `footer` de build.mjs.
+ */
+
+import { getProjectData, createTask, updateTask, updateTaskSchedule, deleteTask, addDependency, removeDependency, reorderTask } from './service/tasks';
+import { getActiveProjectInfo, setActiveSpreadsheet, getProjectAdmins, setProjectAdmins } from './service/config';
+import { setupSampleSheet } from './service/setup';
+import type { TaskFormData } from './service/tasks';
+
+// @ts-ignore -- loader "text" (esbuild), voir build.mjs
+import pageHtml from './ui/index.html';
+// @ts-ignore
+import pageCss from './ui/styles.css';
+// @ts-ignore
+import clientJs from './ui/client.js';
+// @ts-ignore
+import ganttAdapterJs from './ui/gantt-adapter.js';
+
+export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
+  // Les deux scripts client (client.js + gantt-adapter.js, voir §4.9) sont
+  // concaténés dans le même placeholder : deux fichiers source séparés
+  // pour la lisibilité/l'édition, une seule balise <script> à l'exécution.
+  const combinedJs = String(clientJs) + '\n' + String(ganttAdapterJs);
+  const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', combinedJs);
+  return HtmlService.createHtmlOutput(page)
+    .setTitle('Project Planner')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+export const api = {
+  getActiveProjectInfo,
+  setActiveSpreadsheet,
+  getProjectAdmins,
+  setProjectAdmins,
+  setupSampleSheet,
+  getProjectData,
+  createTask: (payload: TaskFormData) => createTask(payload),
+  updateTask: (payload: TaskFormData) => updateTask(payload),
+  updateTaskSchedule,
+  deleteTask,
+  addDependency,
+  removeDependency,
+  reorderTask
+};
