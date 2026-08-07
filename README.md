@@ -8,16 +8,18 @@ outil de pilotage de projet augmenté par de l'IA — planning, backlog
 d'actions et base de connaissance (RAG) partageant à terme les mêmes
 données de projet.
 
-Ce fichier donne la vue d'ensemble ; chaque module a (ou aura) son propre
-README détaillé dans son dossier.
+Ce fichier donne la vue d'ensemble et les préoccupations transverses aux
+trois modules (référentiel de projets partagé, conventions communes) ;
+chaque module a son propre README détaillé dans son dossier pour tout ce
+qui est spécifique à son installation/architecture.
 
 ## Modules (`src/`)
 
 | Module | Rôle | État |
 |---|---|---|
 | [`planner/`](src/planner/) | Diagramme de Gantt interactif (DHTMLX Gantt) : phases, dépendances, ressources, glisser-déposer. | ✅ Fonctionnel et documenté — voir [`src/planner/README.md`](src/planner/README.md). |
-| [`backlog/`](src/backlog/) | Backlog d'actions PMO en vue Kanban ou tableau (statut, priorité, porteur, échéance), avec import automatique des actions depuis un compte-rendu de réunion (Google Doc). | 🟢 Front-end + backend + `appsscript.json` — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
-| [`rag/`](src/rag/) | Base de connaissance : indexation de documents référencés par URL dans une Google Sheet, classés par projet/thème/sous-thème via des métadonnées saisies manuellement ; ingestion de l'agenda (Calendar) et des mails (Gmail) comme sources complémentaires. | 🟢 `Code.gs` + `appsscript.json` (script lié à une Google Sheet) — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
+| [`backlog/`](src/backlog/) | Backlog d'actions PMO en vue Kanban ou tableau (statut, priorité, porteur, échéance). Expose aussi une API (`doPost`) que `rag` appelle pour y créer les actions qu'il extrait des comptes-rendus de réunion. | 🟢 Front-end + backend + `appsscript.json` — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
+| [`rag/`](src/rag/) | Base de connaissance : indexation de documents référencés par URL dans une Google Sheet, classés par projet/thème/sous-thème via des métadonnées saisies manuellement ; ingestion de l'agenda (Calendar) et des mails (Gmail) comme sources complémentaires. Extrait aussi les actions des comptes-rendus de réunion (`Sous-thème = "Minutes of Meeting"`) et les envoie à `backlog`. | 🟢 `Code.gs` + `appsscript.json` (script lié à une Google Sheet) — voir détail ci-dessous. Référentiel/Sheet réelle pas encore créés. |
 
 ## Où en est chaque module
 
@@ -30,88 +32,39 @@ d'une Google Sheet à une autre depuis l'appli). Voir son README pour le détail
 de l'installation et de l'architecture.
 
 ### `backlog` — Actions PMO
-`index.html` (1133 lignes) porte toute la logique front : vue Kanban et vue
-tableau, filtres (projet, statut, fréquence, nature), mise à jour de statut
-optimiste (glisser-déposer entre colonnes Kanban), formulaire de création/
-édition d'une action (champs `projet`, `porteur`, `description`, `fréquence`,
-`nature`, `dateEcheance`, `priorité`, `statut`, `commentaires`).
-
-`Code.gs` implémente le backend correspondant :
-- `getActionsData()` lit l'onglet `ACTIONS` de la Google Sheet active, dont
-  l'ID est désormais stocké en propriété de script plutôt que codé en dur
-  (`ProjectConfig.gs`, même principe que dans `planner`) — à connecter une
-  fois via `setSpreadsheetId('URL_OU_ID')` depuis l'éditeur Apps Script (pas
-  encore d'écran de configuration dans l'interface). Cache serveur
-  (`CacheService`, 15 min, isolé par feuille active) invalidé à chaque
-  écriture.
-- `getColumnMapping()` détecte les colonnes par sous-chaîne dans les en-têtes
-  (ex: tout en-tête contenant `"status"`/`"statut"` devient la colonne
-  statut) — plus permissif que la table de synonymes exacts de
-  `SchemaService.gs` dans `planner`, donc à surveiller si un en-tête contient
-  accidentellement l'un de ces fragments (ex: un en-tête contenant "id" comme
-  sous-chaîne serait pris pour la colonne identifiant).
-- `createAction()` / `updateAction()` / `updateActionStatus()` écrivent dans
-  la feuille ; les actions sans colonne ID explicite reçoivent un identifiant
-  synthétique `ACT-<numéro de ligne>`.
-- `extractGoogleMeetingNotesActions(docUrl)` : **aucun appel à un modèle
-  d'IA** malgré l'intitulé — c'est un parseur structurel du Google Doc (repère
-  une section "Tâches"/"Action items"/"Next steps", puis les puces qui
-  suivent, et devine le porteur via un motif `[Nom]` ou "par/avec Nom") qui
-  crée directement les actions via `createAction()`. Le projet associé n'est
-  plus deviné via des noms codés en dur : voir `Registry.gs` et la section
-  "Référentiel de projets" ci-dessous.
+Web app Apps Script autonome (Kanban + vue tableau, formulaire de création/
+édition), avec la même logique de Sheet active que `planner`
+(`ProjectConfig.gs`) et une détection de colonnes plus permissive
+(par sous-chaîne, `getColumnMapping()`, à surveiller si un en-tête contient
+un fragment ambigu). Expose aussi une API (`doPost`) pour recevoir les
+actions extraites par `rag`. Voir
+[`src/backlog/README.md`](src/backlog/README.md) pour le détail
+(installation, structure de la feuille `ACTIONS`, configuration de
+l'intégration avec `rag`).
 
 **Reste à faire** : un écran de configuration comme celui de `planner` (voir
 le [GitHub Project](https://github.com/users/pingouinos/projects/3) du dépôt
 pour le détail et le suivi).
 
 ### `rag` — Base de connaissance / recherche augmentée
-Contrairement à `planner`, ce module est un **script lié à une Google Sheet**
-(container-bound, pas de web app/`doGet`) : il s'utilise depuis un menu
-personnalisé ("🤖 Parsing PMO") ajouté à la feuille via `onOpen()`. Trois
-onglets pilotent le pipeline :
+Contrairement à `planner`/`backlog`, ce module est un **script lié à une
+Google Sheet** (container-bound, pas de web app/`doGet`) : il s'utilise
+depuis un menu personnalisé ("🤖 Parsing PMO") ajouté à la feuille via
+`onOpen()`, ou un déclencheur temporel toutes les 15 min. Lit trois onglets
+(`Documents`/`Emails`/`Agenda`), en extrait le contenu (Docs/Sheets/Slides/
+PDF, threads Gmail par label, événements Calendar), et écrit un fichier
+`Connaissances_<code>.md` par projet sur Drive — pensé pour être chargé
+comme contexte dans un **Gem** Gemini personnalisé (**aucun appel à un
+modèle d'IA** dans le script lui-même, faute d'accès Vertex AI dans le
+contexte professionnel actuel). Il est aussi seul responsable de repérer
+les actions dans les comptes-rendus de réunion et de les envoyer à
+l'API de `backlog`. Voir [`src/rag/README.md`](src/rag/README.md) pour le
+détail (installation, structure des onglets, configuration de
+l'intégration avec `backlog`).
 
-- **`Documents`** : une ligne par document (lien Drive), avec métadonnées
-  posées à la main — projet, thème, sous-thème, logiciel, mode de parsing
-  (`auto`/`manuel`) — et deux colonnes remplies par le script : `Statut`
-  (horodatage ou message d'erreur) et `Content` (texte extrait, nettoyé,
-  tronqué à 49 000 caractères). L'extraction gère Google Docs, Sheets,
-  Slides, et les PDF (converti en Google Doc via l'API Drive avancée pour
-  en extraire le texte, OCR).
-- **`Emails`** : **une ligne par thread Gmail** (pas par requête) — Thread ID,
-  Projet, Dernier message, Expéditeur, Objet, Contenu (3 derniers messages de
-  *ce* thread), Lien Gmail, Statut. `processEmails()` ne lit plus de requête
-  Gmail définie à la main dans cet onglet : elle cherche `label:"<label>"`
-  pour chaque label listé dans la colonne `Labels Gmail` de chaque projet
-  actif du référentiel (`Registry.gs`), et n'écrit/mets à jour une ligne que
-  si le thread est nouveau ou a reçu un message depuis le dernier passage
-  (anti-doublon par Thread ID, même logique que `processDocuments()` pour
-  les fichiers Drive). Objectif : un thread identifiable individuellement,
-  pour pouvoir un jour le relier à une action du backlog — pas encore fait
-  (voir le GitHub Project du dépôt).
-- **`Agenda`** : liste des projets actifs/inactifs, utilisée pour filtrer les
-  événements Google Calendar à venir (fenêtre de `DAYS_AHEAD_CALENDAR` jours)
-  par mots-clés tirés du nom du projet — enrichis par les alias du
-  référentiel quand le projet y est référencé (`Registry.gs`).
-
-`generateMarkdownFile()` regroupe ensuite tout ce contenu par **code projet**
-(agenda + documents traités + flux Gmail) dans un fichier
-`Connaissances_<code>.md` sur Drive, avec une estimation du nombre de tokens
-et du pourcentage de la limite d'1 million de tokens — regrouper par code
-plutôt que par nom brut assaini évite que deux variantes d'orthographe du
-même projet produisent deux fichiers séparés. **Le script ne fait aucun appel API à un
-modèle d'IA** — c'est volontaire : l'usage prévu est de charger ce `.md`
-comme contexte dans un **Gem** (Gemini personnalisé), faute d'accès à
-Vertex AI dans le contexte professionnel actuel. Un déclencheur temporel
-(`setup15MinCron`, toutes les 15 min) peut automatiser le pipeline complet
-(`runFullPipeline`), avec une limite de 4,5 min par exécution et reprise
-automatique via trigger pour rester sous les quotas Apps Script.
-
-À terme, c'est probablement le module qui alimentera `planner` et `backlog`
-en contexte (résumés, actions suggérées, réponses aux questions sur un
-projet donné) — pour l'instant, il produit ce contexte sous forme de
-fichiers `.md` indépendants, sans lien programmatique avec les deux autres
-modules.
+À terme, c'est probablement le module qui alimentera aussi `planner` en
+contexte (résumés, actions suggérées, réponses aux questions sur un projet
+donné) — pas encore fait.
 
 ## Socle technique commun
 
@@ -145,7 +98,11 @@ déploiement. `backlog` a désormais un `appsscript.json` identique à celui de
 `planner` (web app, `access: MYSELF`) ; `rag`, en script lié (pas de bloc
 `webapp`), déclare le service Drive avancé (`enabledAdvancedServices`)
 nécessaire à la conversion PDF → texte (`Drive.Files.create` dans
-`parseFileContent`).
+`parseFileContent`). Une exception à l'indépendance totale des modules :
+`rag` appelle l'URL web app déployée de `backlog` via `UrlFetchApp` pour
+l'extraction des actions de réunion (voir ci-dessus) — un jeton partagé
+(pas OAuth) sert d'authentification, l'accès web app `MYSELF` ne
+s'appliquant qu'aux appels de navigateur, pas aux appels serveur-à-serveur.
 
 `backlog` et `rag` partagent aussi désormais `Registry.gs` (voir section
 suivante), dupliqué à l'identique dans les deux modules plutôt que factorisé
@@ -226,11 +183,9 @@ ci-dessus pour le compromis). Il expose :
 Branché à plusieurs endroits concrets :
 - **`backlog`** : `createAction()`/`updateAction()` résolvent
   `actionData.projet` vers son nom canonique avant écriture
-  (`resolveProjectDisplayName_`). `extractGoogleMeetingNotesActions()` ne
-  devine plus le projet via des noms codés en dur ('Lean PLM', 'ESI...') :
-  `guessProjectFromTitle_()` compare le titre du compte-rendu au nom/code/
-  alias de chaque projet du référentiel, et retombe sur `'Non classé'`
-  (au lieu de l'ancien défaut fixe `'ESI'`) si rien ne correspond.
+  (`resolveProjectDisplayName_`) — y compris pour les actions créées via
+  `doPost` par `rag`, qui transmet le nom de projet brut (colonne `Projet`
+  de l'onglet `Documents`) sans le résoudre lui-même.
 - **`rag`** : `fetchUpcomingEventsForProject()` enrichit les mots-clés de
   matching Calendar avec les alias du projet résolu (au lieu de découper
   seulement le nom brut). `processEmails()` construit ses recherches Gmail
@@ -241,12 +196,17 @@ Branché à plusieurs endroits concrets :
   nom affiché canonique pour le titre du `.md` et l'appel à
   `fetchUpcomingEventsForProject` — deux variantes d'orthographe du même
   projet convergent donc vers un seul fichier `Connaissances_*.md`.
+- **`backlog`/`rag`** : `RegistryValidation.gs` (une version par module,
+  pas un fichier partagé — la colonne cible diffère) pose des listes
+  déroulantes de validation sur Projet (`backlog`) et Projet/Thème/
+  Sous-thème (`rag`), à partir d'une copie locale du référentiel dans un
+  onglet caché — Google Sheets ne permet pas de validation de liste
+  pointant directement vers un autre classeur. Voir la section "Listes
+  déroulantes" de chaque README de module ; à relancer manuellement après
+  toute modification du référentiel.
 
 Pas encore branché : `planner` (qui n'a pas de champ "Projet" en texte libre
-à résoudre — un projet y est une Sheet entière) et aucune liste déroulante
-Google Sheets pointant vers l'onglet `Themes` (validation de données à poser
-manuellement une fois le référentiel créé, sur le même principe que
-l'onglet `Resources` optionnel de `planner`).
+à résoudre — un projet y est une Sheet entière).
 
 Points encore ouverts et tâches restantes : voir le
 [GitHub Project "MyAssistant"](https://github.com/users/pingouinos/projects/3)
@@ -256,14 +216,10 @@ d'avancement, ce README ne duplique plus cette liste.
 
 ## Installation
 
-Voir [`src/planner/README.md`](src/planner/README.md) pour la procédure
-d'installation détaillée d'un module **standalone** (création d'un projet
-Apps Script autonome, déploiement en web app, connexion à une Google Sheet)
-— applicable à `backlog` une fois son backend écrit. `rag` s'installe
-différemment puisqu'il est **lié à une Google Sheet** : depuis cette feuille,
-**Extensions > Apps Script**, y coller `Code.gs` et `Setup.gs`, ajouter le
-service Drive avancé (**Services > Drive API**), recharger la feuille pour
-voir apparaître le menu "🤖 Parsing PMO", puis utiliser son entrée
-**"🗂️ Créer les onglets manquants"** pour générer `Documents`/`Emails`/
-`Agenda` avec les bons en-têtes (`setupRagSheets()` dans `Setup.gs` — ne
-touche jamais un onglet déjà présent).
+Chaque module a sa propre procédure d'installation détaillée dans son
+README : [`src/planner/README.md`](src/planner/README.md),
+[`src/backlog/README.md`](src/backlog/README.md),
+[`src/rag/README.md`](src/rag/README.md). En résumé : `planner`/`backlog`
+sont des projets Apps Script **autonomes** à déployer en web app ;
+`rag` est **lié à une Google Sheet** (Extensions > Apps Script depuis cette
+feuille).

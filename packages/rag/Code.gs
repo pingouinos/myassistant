@@ -68,6 +68,7 @@
       .addItem('🚫 Désactiver la mise à jour auto', 'stopCron')
       .addSeparator()
       .addItem('🗂️ Créer les onglets manquants (Documents/Emails/Agenda)', 'setupRagSheetsUI')
+      .addItem('🔽 Mettre à jour les listes déroulantes (Projet/Thème/Sous-thème)', 'refreshRegistryValidationUI')
       .addToUi();
   }
 
@@ -142,6 +143,7 @@
     const colNom = headers['file name'] ?? headers['nom du fichier'] ?? headers['filename'] ?? headers['name'];
     const colContenu = headers['content'] ?? headers['extracted content'] ?? headers['contenu'] ?? headers['contenu extrait'];
     const colStatut = headers['status'] ?? headers['statut'];
+    const colSousTheme = headers['sub theme'] ?? headers['subtheme'] ?? headers['sous-thème'] ?? headers['sous theme'];
 
     if (colFichier === undefined || colStatut === undefined) return 'OK';
 
@@ -236,6 +238,29 @@
           sheet.getRange(currentRowNumber, colStatut + 1).setValue(
             'Traité (Auto) - ' + new Date().toISOString()
           );
+
+          // Notes de réunion (Sous-thème = "Minutes of Meeting") : seul rag
+          // porte cette intelligence, voir MeetingActions.gs. Limité aux
+          // Google Docs natifs car l'extraction s'appuie sur la structure
+          // du document (titres/listes), pas sur le texte brut déjà nettoyé.
+          if (colSousTheme !== undefined && file.getMimeType() === MimeType.GOOGLE_DOCS) {
+            const sousTheme = row[colSousTheme] ? row[colSousTheme].toString().trim().toLowerCase() : '';
+            if (sousTheme === 'minutes of meeting') {
+              try {
+                const doc = DocumentApp.openById(fileId);
+                const items = extractMeetingActionItems_(doc);
+                if (items.length > 0) {
+                  const projetLabel = (colProjet !== undefined && row[colProjet]) ? row[colProjet].toString().trim() : 'Non classé';
+                  const candidates = items.map(function (it) {
+                    return { projet: projetLabel, description: it.description, porteur: it.porteur };
+                  });
+                  postMeetingActionsToBacklog_(candidates, file.getName());
+                }
+              } catch (actionError) {
+                Logger.log('Erreur extraction actions de réunion pour "' + file.getName() + '" : ' + actionError.message);
+              }
+            }
+          }
         }
       } catch (error) {
         sheet.getRange(currentRowNumber, colStatut + 1).setValue('Erreur Drive : ' + error.message);

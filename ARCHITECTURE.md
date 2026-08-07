@@ -1,0 +1,806 @@
+# ARCHITECTURE.md — Spécification de référence
+
+> Contrat d'architecture du projet. Toute contribution (humaine ou agent) doit s'y conformer. En cas de doute, ce document prime sur l'existant.
+>
+> **Révision 4** — ajout de l'ingestion Gmail par fils de discussion : `THREADS` / `MAILS` au référentiel, hash incrémental, nettoyage configurable, fenêtre glissante + promotion, labels Gmail générés depuis `PROJETS`, régime de confidentialité inversé pour le mail.
+
+---
+
+## 1. Contexte
+
+Outillage personnel d'un chef de projet transverse sur une **migration PLM** (périmètre propulsion) : legacy 35 ans → Windchill, CATIA V5 R33 + VPM, CIRCE → Siemens Capital, et une dizaine d'outils périphériques.
+
+**Environnement imposé — non négociable :**
+
+- Google Workspace d'entreprise. Pas de Vertex AI, pas de GCP, pas de serveur, pas de base de données.
+- Runtime unique : **Google Apps Script** (V8).
+- Persistance : **Google Sheets** (index/métadonnées) + **Google Drive** (contenu volumineux).
+- Sources ingérées : **Drive** (Slides, Sheets, Docs, PDF, notes de réunion) et **Gmail** (fils de discussion).
+- Restitution IA : **Gemini GEM** alimenté par des Markdown sur Drive, aux URLs stables.
+- Développement sur **poste personnel** (VSCode) → push GitHub → **copier/coller manuel** dans l'éditeur Apps Script du poste professionnel. `clasp` indisponible.
+
+**Contraintes plateforme à intégrer dès la conception :**
+
+| Contrainte | Valeur | Impact |
+|---|---|---|
+| Durée max d'exécution | 6 min (script) / 30 min (Workspace, triggers) | Traitement par lots avec curseur obligatoire |
+| Écritures Sheets | Très coûteuses à l'unité | Lecture/écriture en bloc uniquement |
+| Taille cellule | 50 000 caractères | Le contenu ne va **jamais** en cellule |
+| Cellules par classeur | 10 M | Un classeur par domaine, pas de classeur global |
+| Concurrence intra-projet | Triggers + webapps | `LockService` sur toute séquence lecture→écriture |
+| **Cloisonnement inter-projets** | `PropertiesService` et `LockService` sont **par projet** | Aucun verrou partagé entre modules — voir §4.4 |
+| Quotas | Comptés **par utilisateur**, pas par script | Trois projets partagent la même enveloppe |
+| Lecture Gmail | Quota journalier de lecture, coûteux en temps | Fenêtre + lots + curseur `historyId` |
+| **Déploiement manuel** | Copier/coller | **Objectif : 1 fichier à coller par module** |
+
+---
+
+## 2. Objectif de l'architecture
+
+Trois applications aujourd'hui cloisonnées :
+
+- **`rag`** — découverte et scan des sources (Drive et Gmail), classification, génération des Markdown consommés par le GEM.
+- **`backlog`** — webapp de gestion des actions, alimentée par les tâches natives des notes de réunion.
+- **`planner`** — webapp de planning GANTT (DHTMLX), gestion des dépendances.
+
+L'objectif n'est pas seulement de mutualiser du code : c'est de **rendre le graphe navigable**. Une action doit pointer vers la note de réunion ou le fil de mail qui l'a produite, et vers la tâche de planning qu'elle débloque.
+
+**Règle directrice : référentiel unique, entités adressables globalement, modules interchangeables autour du `core`.**
+
+---
+
+## 3. Structure technique et déploiement
+
+### 3.1 Trois projets Apps Script **standalone**
+
+Les trois modules sont des projets **indépendants**, non liés à un classeur (*container-bound*).
+
+Motifs :
+
+- Un script lié n'apporte que `getActiveSpreadsheet()` et `onOpen`. Or les trois modules ouvrent de toute façon plusieurs classeurs par `openById()`.
+- **Duplication silencieuse** : copier un classeur copie son script et ses triggers. Deux exemplaires du connecteur écrivant dans les mêmes documents est le scénario le plus dommageable du système.
+- Partager le classeur en édition partagerait le code.
+- Mettre le classeur à la corbeille supprimerait le projet, son historique et ses `ScriptProperties`.
+- Scinder un classeur (limite des 10 M de cellules) laisserait le script attaché à un conteneur arbitraire.
+- URL d'éditeur stable — appréciable en déploiement manuel.
+
+Le classeur est de la **donnée**, le script est du **code** : cycles de vie distincts, conteneurs distincts.
+
+**Contrepartie assumée** : plus de menu `onOpen`. Le déclenchement manuel de `rag` passe par une **webapp de contrôle** minimale (lancer un scan Drive, lancer un scan Gmail, état du dernier job, compteur de quarantaine, fils sortis de la fenêtre).
+
+> Ne pas contourner par un mini-script lié appelant le standalone : l'appel cross-projet exigerait une Bibliothèque, écartée en §3.2.
+
+### 3.2 Partage de code : bundling, pas Bibliothèque Apps Script
+
+Le mécanisme natif « Bibliothèque » est **écarté**.
+
+1. **Perte du typage à la frontière.** `core` deviendrait opaque vu des modules : plus d'autocomplétion, plus de vérification à la compilation — exactement ce que le développement en VSCode vise.
+2. Latence de résolution à chaque appel traversant la frontière.
+3. Traces d'erreur tronquées au bord de la bibliothèque.
+4. Gestion de versions à repasser manuellement sur chaque consommateur.
+5. La bibliothèque vivrait sur le compte professionnel, hors contrôle du repo.
+
+**Retenu : monorepo TypeScript, `core` bundlé dans chaque module à la compilation.** Un code source, trois artefacts autonomes. Ce qui est collé est exactement ce qui s'exécute.
+
+> **Plan B**, si la friction se confirme : un projet Apps Script **unique**, trois déploiements webapp routés par paramètre d'URL. Neutralise en outre tout le §4.4. Coût : perte d'isolation.
+>
+> **Réversibilité** : un `core` correctement isolé pourra être publié en bibliothèque native plus tard.
+
+### 3.3 Arborescence
+
+```
+plm-toolkit/
+├── package.json                     # npm workspaces
+├── tsconfig.base.json
+├── ARCHITECTURE.md
+├── .github/workflows/build.yml
+├── packages/
+│   ├── core/                        # librairie partagée — AUCUN point d'entrée GAS
+│   │   ├── src/
+│   │   │   ├── config/
+│   │   │   ├── data/                # accès Sheets générique
+│   │   │   ├── referentiel/         # projets, thèmes, logiciels, personnes, documents, threads
+│   │   │   ├── ids/                 # génération et résolution d'identifiants
+│   │   │   ├── links/               # graphe inter-entités
+│   │   │   ├── jobs/                # file d'attente, curseur, triggers
+│   │   │   ├── drive/               # lecture/écriture fichiers, hash
+│   │   │   ├── log/
+│   │   │   ├── errors/
+│   │   │   └── index.ts
+│   │   └── package.json
+│   │
+│   ├── rag/                         # découverte + scan Drive & Gmail + Markdown
+│   │   ├── src/
+│   │   │   ├── main.ts
+│   │   │   ├── discovery/           # balayage des dossiers Drive
+│   │   │   ├── extractors/          # un extracteur par type MIME
+│   │   │   ├── mail/                # ingestion Gmail par fils
+│   │   │   │   ├── fetch.ts         # requêtes, fenêtre, promotion
+│   │   │   │   ├── clean.ts         # citations, signatures, disclaimers
+│   │   │   │   └── labels.ts        # synchronisation labels ← PROJETS
+│   │   │   ├── classifier/
+│   │   │   ├── renderer/            # génération Markdown
+│   │   │   └── ui/                  # webapp de contrôle
+│   │   ├── appsscript.json
+│   │   ├── build.mjs
+│   │   └── dist/rag.gs
+│   │
+│   ├── backlog/
+│   │   ├── src/
+│   │   │   ├── main.ts
+│   │   │   ├── service/
+│   │   │   ├── sync/                # extraction des tâches natives des notes
+│   │   │   └── ui/
+│   │   │       ├── index.html
+│   │   │       ├── styles.css
+│   │   │       └── client.js
+│   │   ├── appsscript.json
+│   │   ├── build.mjs
+│   │   └── dist/backlog.gs
+│   │
+│   └── planner/
+│       ├── src/
+│       │   ├── main.ts
+│       │   ├── service/
+│       │   ├── scheduling/          # dépendances, cycles, chemin critique
+│       │   └── ui/
+│       │       ├── index.html
+│       │       ├── styles.css
+│       │       ├── client.js
+│       │       └── gantt-adapter.js
+│       ├── appsscript.json
+│       ├── build.mjs
+│       └── dist/planner.gs
+└── scripts/
+    ├── seed-referentiel.mjs         # création/migration des feuilles
+    ├── sync-gmail-labels.mjs        # création/renommage des labels depuis PROJETS
+    ├── print-properties.mjs         # bloc de ScriptProperties à recopier par projet
+    └── dump-doc-structure.mjs       # introspection d'une note de réunion réelle
+```
+
+### 3.4 Chaîne de build
+
+- **TypeScript**, `@types/google-apps-script`, `strict: true`.
+- **esbuild** : `bundle: true`, `format: "iife"`, `globalName: "App"`, `target: "es2019"`, sortie `dist/{module}.gs`.
+- **Loaders texte** pour l'UI : `loader: { '.html': 'text', '.css': 'text', '.js': 'text' }`.
+- **Un seul fichier de sortie par module.** Aucun fichier `.html` séparé côté Apps Script.
+- `tsc --noEmit` en étape distincte : esbuild efface les types sans les vérifier.
+
+**Exposition des points d'entrée** — `footer` de chaque `build.mjs` :
+
+```js
+footer: {
+  js: [
+    'function doGet(e) { return App.doGet(e); }',
+    'function doPost(e) { return App.doPost(e); }',
+    'function onScanDriveTrigger() { return App.onScanDriveTrigger(); }',
+    'function onScanMailTrigger() { return App.onScanMailTrigger(); }',
+    'function onSyncMeetingNotes() { return App.onSyncMeetingNotes(); }',
+    'function api_listActions(p) { return App.api.listActions(p); }',
+    'function api_saveAction(p) { return App.api.saveAction(p); }',
+    'function version() { return BUILD_INFO; }',
+  ].join('\n')
+}
+```
+
+> Toute fonction appelée par un trigger, `google.script.run` ou une webapp **doit** figurer dans ce footer. Cause n°1 de « fonction introuvable » après bundling.
+
+**Traçabilité du déployé** — `banner` :
+
+```js
+banner: { js: `/**
+ * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
+ * Source : github.com/<user>/plm-toolkit
+ * Build   : ${gitSha} — ${buildDate}
+ */
+var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };` }
+```
+
+**Règle absolue : le flux est à sens unique.** Un correctif tapé dans l'éditeur sera écrasé au prochain collage. Report dans le repo le jour même impératif.
+
+### 3.5 Déploiement — GitHub Action
+
+```yaml
+# .github/workflows/build.yml
+name: Build
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Commit les bundles
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -f packages/*/dist/*.gs
+          git diff --staged --quiet || git commit -m "build: bundles [skip ci]"
+          git push
+```
+
+Trois URLs stables :
+
+```
+https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/rag/dist/rag.gs
+https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/backlog/dist/backlog.gs
+https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/planner/dist/planner.gs
+```
+
+Procédure : ouvrir l'URL → `Ctrl+A` → `Ctrl+C` → coller → enregistrer → **créer une nouvelle version de déploiement** pour les webapps.
+
+Si `raw.githubusercontent.com` est filtré par le proxy, le bouton *Copy raw file* de l'interface GitHub remplit le même office.
+
+### 3.6 Manifeste, scopes, configuration
+
+`appsscript.json` n'est pas transporté par le copier/coller. Le fichier versionné est la **référence**, à recopier manuellement.
+
+À maintenir : `oauthScopes` (dont Gmail en lecture et gestion des labels), `advancedServices` (Docs API v1, Gmail), `runtimeVersion: "V8"`, `timeZone`, `webapp.access` / `webapp.executeAs`.
+
+`ScriptProperties` à saisir **dans chacun des trois projets** ; `scripts/print-properties.mjs` génère le bloc à recopier.
+
+### 3.7 Vérification préalable (à faire une fois)
+
+Lever le doute sur `clasp` :
+
+1. `script.google.com/home/usersettings` → l'API Apps Script est-elle activable côté utilisateur ?
+2. Node et npm sont-ils installables sur le poste professionnel ? *(le vrai point de blocage habituel)*
+
+Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devient facultatif.
+
+---
+
+## 4. Le module `core`
+
+### 4.1 `config`
+
+Zéro identifiant en dur. Tous les IDs en `ScriptProperties`, accesseur typé, validation au démarrage.
+
+```ts
+export interface AppConfig {
+  referentielSpreadsheetId: string;
+  ragSpreadsheetId: string;
+  backlogSpreadsheetId: string;
+  plannerSpreadsheetId: string;
+  markdownFolderId: string;
+  contentFolderId: string;          // corps de mails nettoyés
+  scanFolderIds: string[];          // dossiers Drive balayés — notes de réunion incluses
+  mailWindowDays: number;           // fenêtre glissante, défaut 120
+  mailPermanentLabel: string;       // ex. 'PLM/Permanent'
+  mailLabelPrefix: string;          // ex. 'PLM/'
+  environment: 'dev' | 'prod';
+}
+export function getConfig(): AppConfig;
+```
+
+Jeu de propriétés `dev` distinct obligatoire.
+
+> **Vérifier où atterrissent réellement les notes de réunion.** Selon le mode de création, Google les dépose parfois à la racine du Drive. Le dossier des notes doit être un dossier **explicite** de `scanFolderIds`.
+
+### 4.2 `data` — accès Sheets générique
+
+```ts
+export interface Entity { id: string; createdAt: string; updatedAt: string; }
+
+export class SheetRepository<T extends Entity> {
+  constructor(spreadsheetId: string, sheetName: string, schema: Schema<T>);
+  findAll(): T[];                       // un seul getValues(), mappé via en-têtes
+  findById(id: string): T | null;
+  findBy(predicate: (row: T) => boolean): T[];
+  insert(entity: Omit<T, 'id'|'createdAt'|'updatedAt'>): T;
+  insertMany(entities: Array<Omit<T, 'id'|'createdAt'|'updatedAt'>>): T[];
+  update(id: string, patch: Partial<T>): T;
+  updateMany(patches: Array<{ id: string } & Partial<T>>): void;  // un seul setValues()
+  softDelete(id: string): void;
+}
+```
+
+- **Mapping par nom d'en-tête**, jamais par index.
+- `Schema<T>` déclare par champ : nom de colonne, type, sérialisation (dates ISO 8601, listes en CSV, objets en JSON).
+- `updateMany` calcule la plage minimale englobante et effectue **une seule** écriture.
+- Suppression = `status: 'deleted'`.
+
+### 4.3 `referentiel`
+
+Classeur unique **`PLM_REFERENTIEL`**, source de vérité partagée.
+
+| Feuille | Rôle |
+|---|---|
+| `PROJETS` | Découpage projet — voir §4.3.1 |
+| `THEMES` / `SOUS_THEMES` | Classification niveaux 1 et 2 |
+| `LOGICIELS` | `code`, `libelle`, `editeur`, `role`, `statutMigration` |
+| `PERSONNES` | `code`, `nom`, `email`, `entite`, `role` |
+| `STATUTS` | Machines à états par domaine |
+| `TYPES_DOC` | `code`, `libelle`, `mimeTypes`, `extracteur` |
+| `DOCUMENTS` | Registre de tous les documents — §4.3.2 |
+| `REUNIONS` | Métadonnées de réunion — §4.3.3 |
+| **`THREADS`** | Registre des fils de discussion — §4.3.4 |
+| **`MAILS`** | Messages, curseur d'incrémental — §4.3.5 |
+| `LIENS` | Graphe inter-entités — §4.5 |
+| `REGLES_CLASSIFICATION` | Pré-classification par regex |
+| `REGLES_NETTOYAGE` | Motifs de coupure des mails — §5.2 |
+
+**Règles impératives :**
+
+1. Les entités métier stockent **le `code`, jamais le libellé**.
+2. Codes stables, majuscules, sans accent ni espace : `WINDCHILL`, `CATIA_V5R33`, `CIRCE`, `CAPITAL`, `VPM`, `ESI_TRANSFO_STEP_2`.
+3. Accès via `CacheService` (TTL 6 h), clé versionnée, invalidation explicite à chaque écriture.
+
+```ts
+export class Referentiel {
+  static projets(): Projet[];
+  static projetByGmailLabelId(labelId: string): Projet | null;
+  static themes(): Theme[];
+  static sousThemes(themeCode?: string): SousTheme[];
+  static logiciels(role?: RoleLogiciel): Logiciel[];
+  static personnes(): Personne[];
+  static personneByEmail(email: string): Personne | null;
+  static statuts(domaine: Domaine): Statut[];
+  static documents(filtre?: DocFiltre): DocumentEntry[];
+  static threads(filtre?: ThreadFiltre): ThreadEntry[];
+  static resolve<T>(collection: string, code: string): T | null;
+  static invalidateCache(): void;
+}
+```
+
+#### 4.3.1 `PROJETS` — et la projection Gmail
+
+| Colonne | Description |
+|---|---|
+| `code` | `ESI_TRANSFO_STEP_2` |
+| `libelle` | « ESI TRANSFO STEP 2 » |
+| `perimetre`, `statut`, `pilote`, `dateDebut`, `dateFin` | Métadonnées |
+| **`gmailLabelId`** | ID du label Gmail correspondant |
+| `gmailLabelName` | Nom courant, pour information |
+
+**Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJETS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
+
+Deux points d'implémentation :
+
+- **Stocker l'`id` du label, pas son nom** : l'ID survit au renommage. Un rattachement fondé sur le nom casserait silencieusement le jour où « ESI TRANSFO STEP 2 » devient « ESI TRANSFO — Étape 2 ».
+- **Hiérarchie `PLM/{code}`** pour ne pas polluer la liste de labels personnels.
+
+#### 4.3.2 `DOCUMENTS`
+
+**Le registre vit dans le référentiel, pas dans le classeur de `rag`.** Dès qu'une entité est lue par plus d'un module, elle appartient au référentiel. Deux registres signifieraient deux hashes et deux vérités sur le même fichier.
+
+| Colonne | Description |
+|---|---|
+| `id` | `DOC-xxxxxx` |
+| `driveId`, `url`, `titre`, `mimeType` | Identification |
+| `typeCode` | `NOTE_REUNION`, `PRESENTATION`, `SPEC`… |
+| `projetCode`, `themes[]`, `sousThemes[]`, `logiciels[]` | Classification |
+| `dateDocument`, `auteur` | Métadonnées source |
+| `contentHash`, `dateScan`, `statutScan` | Suivi d'extraction |
+| `statut` | `actif` / `obsolete` / `superseded` |
+| `remplacePar` | `DOC-xxxxxx` ou vide |
+| `confidentialite` | `normal` / `restreint` |
+| `inscriptible` | Droits d'écriture constatés |
+
+Un document `restreint` est enregistré et classé mais **exclu de la génération Markdown**, donc du GEM.
+
+#### 4.3.3 `REUNIONS`
+
+Une note de réunion est un document ; une réunion n'en est pas un.
+
+`id` (`MTG-`), `docId`, `serie`, `date`, `participants[]`, `projetCode`, `eventId` (optionnel, jamais requis).
+
+#### 4.3.4 `THREADS`
+
+| Colonne | Description |
+|---|---|
+| `id` | `THR-xxxxxx` |
+| `gmailThreadId` | Identifiant Gmail |
+| `sujet` | Objet du fil |
+| `resume` | **Une phrase** — alimente `INDEX.md` |
+| `projetCode` | Résolu depuis le label Gmail |
+| `themes[]`, `sousThemes[]`, `logiciels[]` | Classification |
+| `participants[]` | Codes `PERSONNES` — non résolus en champ libre |
+| `dateDebut`, `dateDernierMessage` | Bornes du fil |
+| `nbMessages`, `dernierHistoryId` | **Détection de changement** — voir §4.7 |
+| `contentFileId` | Fichier Drive du contenu nettoyé |
+| `regime` | `fenetre` / `permanent` |
+| `confidentialite` | `normal` / `restreint` — **défaut `restreint`** |
+| `statutScan`, `dateScan` | Suivi |
+
+Sans `resume`, l'`INDEX.md` est illisible : un objet de mail seul ne dit pas de quoi le fil traite.
+
+#### 4.3.5 `MAILS`
+
+Sert de **curseur d'incrémental** : elle indique où l'on s'est arrêté dans chaque fil.
+
+`id` (`MSG-`), `threadId` (`THR-`), `gmailMessageId`, `expediteur`, `date`, `hasAttachments`, `dateExtraction`.
+
+Aucun corps de message en cellule — le contenu nettoyé du fil part sur Drive.
+
+### 4.4 `ids` — identifiants globaux
+
+```
+Format : {PREFIXE}-{SEQUENCE}       ex. DOC-000412, THR-000073, ACT-000087
+```
+
+| Préfixe | Entité | Module écrivain |
+|---|---|---|
+| `DOC` | Document | `rag` |
+| `CHK` | Chunk | `rag` |
+| `THR` | Fil de discussion | `rag` |
+| `MSG` | Message | `rag` |
+| `MTG` | Réunion | `backlog` |
+| `ACT` | Action | `backlog` |
+| `TSK` | Tâche de planning | `planner` |
+| `DEC` | Décision | `backlog` |
+| `RSK` | Risque | `backlog` |
+| `LNK` | Lien | **les trois** — voir ci-dessous |
+
+**Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles, alors même que les trois écrivent dans le classeur référentiel.
+
+**Règle — un type d'entité, un seul module écrivain.** Les séquences étant cloisonnées par préfixe, aucune collision n'est possible tant que la règle tient.
+
+**Exception `LNK`, écrit par les trois.** L'identifiant est **dérivé du contenu** :
+
+```ts
+// LNK-{hash court de sourceId|relation|targetId}
+static linkId(s: string, r: Relation, t: string): string {
+  const d = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.MD5, `${s}|${r}|${t}`
+  );
+  return 'LNK-' + d.slice(0, 6)
+    .map(b => (b & 0xff).toString(16).padStart(2, '0')).join('');
+}
+```
+
+Plus de compteur, plus de verrou inter-projets, et **l'idempotence est acquise par construction** : la même arête produit toujours le même ID.
+
+`next` et `nextBatch` restent protégés par `LockService.getScriptLock()` (timeout 30 s) contre la concurrence **intra-projet**. `nextBatch` réserve N valeurs sous un seul verrou : usage systématique en lot.
+
+### 4.5 `links` — le graphe
+
+Feuille `LIENS`. C'est la pièce qui casse les silos.
+
+`id` (`LNK-{hash}`), `sourceId`, `targetId`, `relation` (`derive_de`, `traite`, `bloque`, `documente`, `remplace`, `mentionne`), `createdAt`, `createdBy`.
+
+```ts
+export class LinkGraph {
+  static link(sourceId: string, targetId: string, relation: Relation): void;  // idempotent
+  static neighbors(id: string, relation?: Relation): LinkedEntity[];
+  static backlinks(id: string, relation?: Relation): LinkedEntity[];
+  static unlink(sourceId: string, targetId: string, relation: Relation): void;
+}
+```
+
+Cas d'usage attendus : `ACT-xxx --derive_de--> THR-xxx` (action née d'un mail), `TSK-xxx --documente--> THR-xxx` (report de jalon justifié par un fil), `DEC-xxx --derive_de--> MTG-xxx`.
+
+### 4.6 `jobs` — traitement par lots
+
+```ts
+export interface JobHandler<T> {
+  name: string;
+  enumerate(): T[];
+  process(item: T): void;
+  batchSize: number;
+  maxRuntimeMs: number;               // ex. 4 min, marge de sécurité
+}
+export class JobRunner { static run<T>(handler: JobHandler<T>): JobResult; }
+```
+
+1. Curseur persisté en `ScriptProperties` (`job:{name}:cursor`).
+2. Boucle jusqu'à épuisement du lot **ou** dépassement de `maxRuntimeMs`.
+3. Sauvegarde du curseur et sortie propre ; le trigger suivant reprend où il s'est arrêté.
+4. Une erreur sur un item **n'interrompt pas le lot** : journalisée, item marqué `error` avec compteur de tentatives. Au-delà de 3 → quarantaine.
+5. `JobResult` remonte : traités, échecs, restants, durée.
+
+> Quotas comptés par utilisateur : les trois modules puisent dans la même enveloppe. Décaler les triggers plutôt que les faire coïncider. Les jobs Drive et Gmail de `rag` sont deux jobs distincts, à ne pas déclencher simultanément.
+
+### 4.7 `drive` et détection de changement
+
+```ts
+export class DriveIndex {
+  static contentHash(extractedText: string): string;   // MD5 du TEXTE, pas des octets
+  static hasChanged(docId: string, newText: string): boolean;
+  static writeMarkdown(folderId: string, filename: string, content: string): string;
+  static writeContent(folderId: string, filename: string, content: string): string;
+  static isWritable(fileId: string): boolean;
+}
+```
+
+**Documents — hasher le texte extrait et normalisé, jamais les octets.** `backlog` écrit des named ranges dans les notes de réunion ; un hash binaire déclencherait un re-scan à chaque écriture. Bénéfice collatéral : un reformatage sans changement de fond ne déclenche plus rien.
+
+> Normalisation agressive au départ (texte brut, espaces réduits, aucune métadonnée) : tout élément qui bouge seul — horodatage de révision, numérotation automatique — provoquerait un re-scan en boucle. Desserrer ensuite si des changements réels passent inaperçus.
+
+**Fils de discussion — la détection ne porte pas sur le contenu.** Un fil est un objet vivant : trois messages aujourd'hui, huit dans un mois. Comparer `nbMessages` et `dernierHistoryId` suffit à savoir qu'il a bougé, sans ré-extraire quoi que ce soit. Le re-traitement est ensuite **incrémental** : seuls les `gmailMessageId` absents de `MAILS` sont extraits.
+
+**URLs stables du GEM :** `writeMarkdown` **écrase le contenu d'un fichier existant** (`file.setContent()`) et n'en crée un que s'il n'existe pas. Jamais supprimer/recréer : cela changerait l'ID Drive et casserait silencieusement l'alimentation du GEM.
+
+### 4.8 `log` et `errors`
+
+- Journal en feuille `LOGS`, rotation à 10 000 lignes.
+- Écriture **bufferisée**, vidée en fin d'exécution en un `setValues`.
+- Erreurs typées : `ConfigError`, `SchemaError`, `LockTimeoutError`, `ExtractionError`, `ReferentielError`, `DocsApiError`, `GmailApiError`.
+- Toute exception non capturée dans un trigger déclenche un mail récapitulatif. Un scan silencieusement cassé pendant trois semaines, c'est trois semaines de contexte perdu pour le GEM.
+
+### 4.9 `ui` — convention de couche client
+
+```
+src/ui/
+├── index.html      # structure + placeholders /*__CSS__*/ et /*__JS__*/
+├── styles.css
+└── client.js
+```
+
+Le découpage préserve coloration, linting et autocomplétion côté VSCode. L'assemblage a lieu à la compilation.
+
+```ts
+import html from './ui/index.html';
+import css  from './ui/styles.css';
+import js   from './ui/client.js';
+
+export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
+  const page = html.replace('/*__CSS__*/', css).replace('/*__JS__*/', js);
+  return HtmlService.createHtmlOutput(page)
+    .setTitle('Backlog')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+```
+
+Obligations : **`<base target="_top">`** ; `.setXFrameOptionsMode()` explicite ; **aucune balise `<form>`** ; DHTMLX depuis CDN, jamais bundlé ; contrat client↔serveur typé via les fonctions `api_*`.
+
+---
+
+## 5. Spécifications par module
+
+### 5.1 `rag` — découvreur unique, source Drive
+
+**`rag` découvre et enregistre TOUS les documents, notes de réunion comprises.** Une seule logique de découverte : le **balayage des dossiers Drive** déclarés dans `scanFolderIds`.
+
+> **Découverte par agenda : écartée.** Elle aurait imposé de balayer toutes les réunions passées et à venir pour ne rien manquer, et de fonder la découverte sur l'objet le plus fragile de la chaîne : une série modifiée, une réunion annulée, une invitation retirée, et l'événement disparaît alors que le document subsiste. Le Drive, lui, ne perd jamais un fichier.
+
+**Limite connue et assumée** : le balayage ne voit que ce qui est dans les dossiers déclarés. Une note prise par un tiers dans son propre Drive et partagée n'apparaîtra pas. Parade retenue : un raccourci dans le dossier de notes — une fois par série, pas par occurrence.
+
+**Traitement :**
+
+- Chaque document produit des **chunks** (`CHK-`) : un chunk = une slide, une page, une section de titre. Conserver `ancre` (n° de slide/page, titre) — c'est ce qui permet de citer une source en réunion.
+- Front-matter obligatoire en tête de chaque bloc Markdown (voir §5.4).
+- **Markdown à deux étages** : un `INDEX.md` toujours chargé dans le GEM, plus un Markdown par axe thématique.
+- **Exclusion systématique des entrées `restreint`.**
+- **Pré-classification par règles** (`REGLES_CLASSIFICATION`) avant validation humaine : l'humain corrige au lieu de saisir.
+- **`rag` est en lecture seule sur les documents. Toujours.**
+
+### 5.2 `rag` — source Gmail, ingestion par fils
+
+**L'unité d'ingestion est le fil (`THREADS`), jamais le message isolé ni la concaténation par projet.**
+
+Trois raisons : un message pris seul recite l'intégralité de l'échange, produisant autant de copies imbriquées que de réponses ; un fil est une unité de sens réelle (« la discussion sur le mapping d'attributs ») là où « les mails de mars » n'en est pas une ; et surtout un fil est un **objet adressable** — il a un ID, donc il peut être cité par le GEM et lié dans le graphe. Une concaténation ne peut être ni l'un ni l'autre.
+
+#### 5.2.1 Périmètre — fenêtre **et** promotion
+
+La fenêtre glissante (`mailWindowDays`) est un filtre de **volume**. Elle ne dit rien de la **valeur** : un arbitrage rendu il y a quatre mois vaut autant qu'au premier jour, et 80 % des mails ne valent rien à aucune date.
+
+Le risque propre à la fenêtre seule est l'**amnésie non observable** : le GEM répond différemment le mois suivant sans que rien ne le signale.
+
+Trois mécanismes combinés :
+
+1. **Fenêtre glissante** — `mailWindowDays` (défaut 120), régime `fenetre`.
+2. **Promotion** — tout fil portant le label `mailPermanentLabel` est ingéré sans condition d'ancienneté et ne sort jamais du corpus. Régime `permanent`. Geste manuel de deux secondes, posé au moment où l'on sait que le fil compte.
+3. **Journalisation des sorties** — chaque exécution consigne le nombre et la liste des fils sortis de la fenêtre, affichés dans la webapp de contrôle. La perte devient observable, donc repêchable.
+
+> Ce qui mérite d'être permanent mérite souvent d'être une entrée `DECISIONS`. Un arbitrage reformulé en trois lignes structurées vaut plus pour le GEM que le fil brut. Le mail reste la source, la décision devient l'entité.
+
+#### 5.2.2 Garde-fous — le mail est la source la plus risquée
+
+Les documents sont écrits pour être lus par plusieurs personnes. Les mails contiennent des appréciations sur des collègues, des tensions entre entités, du RH, et des pièces jointes potentiellement sensibles au regard de l'export control.
+
+- **Liste blanche d'expéditeurs et de domaines**, jamais de liste noire. Un mail hors périmètre n'entre pas.
+- **`confidentialite` par défaut à `restreint`** pour tout fil — l'inverse du régime des documents. Passage à `normal` uniquement si le fil porte un label de projet reconnu. On n'inclut que ce qui est explicitement qualifié.
+- **Aucune pièce jointe ingérée automatiquement.** `hasAttachments` est enregistré à titre de signal. Une pièce jointe intéressante se dépose manuellement dans un dossier de scan Drive : elle repasse alors par §5.1 avec sa classification.
+- Garder à l'esprit qui pourrait, un jour, accéder aux Markdown déposés sur le Drive.
+
+#### 5.2.3 Nettoyage
+
+Trois traitements, dans cet ordre :
+
+1. **Déduplication par `gmailThreadId`** — une entrée par fil.
+2. **Retrait du texte cité** — blocs `>`, en-têtes de réponse (« De : … Envoyé : … », « Le … a écrit : »). Ne conserver que le contenu neuf de chaque message.
+3. **Coupe des signatures et mentions légales** — volume considérable et sans valeur sur un compte d'entreprise.
+
+**Les motifs de coupure vivent dans la feuille `REGLES_NETTOYAGE`** (`type`, `pattern`, `actif`, `commentaire`), pas en dur dans le code.
+
+> Il n'existe aucun format standard de bloc cité : Gmail, Outlook et les clients mobiles produisent chacun leur balisage, et le français ajoute ses variantes. Ne pas viser l'exhaustivité — une heuristique correcte sur les correspondants réels suffit, et le pire cas est un peu de redondance, pas une perte de données. D'où la configuration en feuille, ajustable à l'observation.
+
+#### 5.2.4 Classification et rattachement
+
+- `projetCode` résolu via `gmailLabelId` → `Referentiel.projetByGmailLabelId()`. **Jamais par comparaison de noms.**
+- Thèmes, sous-thèmes et logiciels par `REGLES_CLASSIFICATION`, comme pour les documents.
+- `participants[]` résolus contre `PERSONNES` ; non résolus conservés en champ libre et signalés.
+- `resume` en une phrase, obligatoire — sans lui l'`INDEX.md` est inexploitable.
+
+#### 5.2.5 Incrémental
+
+- Détection de changement par `nbMessages` + `dernierHistoryId` (§4.7).
+- Extraction limitée aux `gmailMessageId` absents de `MAILS`.
+- Job distinct de celui du Drive, curseur propre, triggers décalés.
+
+### 5.3 `backlog` — consommateur du registre *(priorité haute)*
+
+**`backlog` ne découvre rien.** Il lit `DOCUMENTS`, filtre sur `typeCode = NOTE_REUNION`, et extrait les tâches. La découverte appartient à `rag`.
+
+**Les tâches natives de Google Docs sont conservées.** Elles apportent ce qu'une convention maison n'apportera jamais : aucune convention à enseigner (une convention non respectée est une convention morte) ; l'assigné reçoit la tâche dans **ses** Google Tasks et son agenda, donc la relance est externalisée ; la case à cocher fournit un statut binaire fiable sans code ; assigné et échéance sont des chips structurés, pas du texte libre.
+
+Ce qu'elles ne donnent pas — et qui définit le périmètre de l'app : classification, lien vers le planning, historique, statuts intermédiaires, vue consolidée multi-réunions.
+
+**Répartition — une donnée, un propriétaire :**
+
+| Donnée | Propriétaire | Sens de synchro |
+|---|---|---|
+| Texte de l'action | Doc | Doc → app |
+| Assigné, échéance | Doc | Doc → app |
+| Fait / pas fait (case) | Doc | Doc → app |
+| Classification, liens, statut riche, historique | App | App uniquement |
+
+Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possible.
+
+**Implémentation :**
+
+1. **Lire le document, pas l'API Tasks.** L'API Tasks ne restitue que les tâches assignées à soi — rédhibitoire pour un pilote transverse.
+2. **Service avancé Docs (API v1)**, pas `DocumentApp` : ce dernier gère mal les smart chips. L'API v1 expose les éléments `person` avec leur email → résolution du pilote contre `PERSONNES`.
+3. **Métadonnées de réunion tirées du document**, par ordre de préférence : chips d'en-tête → convention de nommage du titre (« Série — AAAA-MM-JJ ») → recherche Calendar ciblée sur ± 1 jour comparant les pièces jointes au `driveId`. **L'agenda est un enrichissement facultatif.**
+4. **Ancrage idempotent par named range.** Pas de marqueur textuel `[#ACT-xxx]` : le texte de l'item natif est synchronisé vers les Google Tasks de l'assigné, un marqueur polluerait sa liste. Named range sur le paragraphe via `documents.batchUpdate`, nommé `ACT-000087`.
+5. **Fallback si `inscriptible = false`** : créer l'action, identifier par hash normalisé du texte + `docId`, journaliser. Idempotence dégradée, synchro préservée.
+6. Lien `ACT-xxx --derive_de--> MTG-xxx`. Une action saisie manuellement depuis un fil de mail crée `ACT-xxx --derive_de--> THR-xxx`.
+7. **Fenêtre d'exécution hors heures de réunion** (fin de journée).
+8. **`backlog` est le seul module autorisé à écrire dans un document.**
+
+> **Préalable obligatoire.** La représentation des checklists dans `documents.get` (glyphe, marquage du coché, position du chip personne) a évolué plusieurs fois. Dumper le JSON brut d'une note réelle via `scripts/dump-doc-structure.mjs` et écrire le parser contre la structure observée, jamais supposée.
+
+### 5.4 `planner`
+
+- Une tâche GANTT référence les actions, documents et fils qui la justifient via `LinkGraph`.
+- Le modèle DHTMLX est un **modèle de présentation** : ne jamais persister le format brut. Mapper explicite `TaskEntity ↔ DhtmlxTask` dans `ui/gantt-adapter.js`.
+- Dépendances dans `LIENS`, relation `bloque`.
+- **Détection de cycle obligatoire** avant enregistrement d'une dépendance.
+- Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
+
+### 5.5 Front-matter — format commun
+
+```markdown
+---
+id: THR-000073
+titre: Mapping attributs CIRCE → Capital
+source: gmail                       # gmail | drive
+url: https://mail.google.com/...
+type: thread
+participants: [MARTIN_J, DUPONT_S]
+date_debut: 2026-02-18
+date_dernier_message: 2026-03-04
+nb_messages: 7
+date_scan: 2026-08-06
+projet: ESI_TRANSFO_STEP_2
+themes: [PLM, DATA_MIGRATION]
+sous_themes: [REPRISE_HISTORIQUE]
+logiciels: [CIRCE, CAPITAL]
+regime: permanent                   # fenetre | permanent
+statut: actif                       # actif | obsolete | superseded
+remplace_par: null
+---
+```
+
+Instruction à intégrer au GEM : en cas de contradiction entre sources, privilégier la date la plus récente **et signaler explicitement la contradiction**.
+
+---
+
+## 6. Entités à créer
+
+**`DECISIONS`** — `id`, `date`, `objet`, `decision`, `alternatives_ecartees`, `motif`, `decideur`, `projetCode`, `logiciels[]`, `sourceId` (`DOC-`, `MTG-` ou `THR-`). Écrivain : `backlog`.
+Dans huit mois, quand on demandera pourquoi tel arbitrage a été rendu, c'est le seul document qui sauve. Input de qualité exceptionnelle pour le GEM, et destination naturelle des fils promus en `permanent`.
+
+**`RAID`** — `id`, `type` (`risque`/`hypothese`/`issue`/`dependance`), `libelle`, `probabilite`, `impact`, `mitigation`, `proprietaire`, `statut`, `dateRevue`. Écrivain : `backlog`.
+
+Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange quelle donnée, dans quel format, à quelle fréquence — la question CATIA V5/VPM ↔ Capital est typiquement là où ce type de projet déraille) et un **inventaire des objets à migrer** avec volumétrie et taux de qualité. Sur du legacy de 35 ans, la qualité de données est presque toujours le chemin critique réel, pas l'outillage.
+
+---
+
+## 7. Règles d'or
+
+1. **Aucun ID de fichier, de classeur ou de label en dur** — tout passe par `config` ou le référentiel.
+2. **Aucun accès direct à `SpreadsheetApp` hors de `core/data`.**
+3. **Aucun libellé stocké** dans une entité métier — uniquement des codes du référentiel.
+4. **Aucun rattachement par nom de label Gmail** — toujours par `gmailLabelId`.
+5. **Aucune boucle contenant `getValue()` / `setValue()`.**
+6. **Aucune séquence lecture→écriture sans `LockService`** (protection intra-projet).
+7. **Un type d'entité, un seul module écrivain.** Entité multi-écrivains → identifiant dérivé du contenu.
+8. **`rag` découvre et lit. `backlog` seul écrit dans les documents.**
+9. **Aucun message de mail ingéré isolément** — l'unité est le fil.
+10. **Aucune pièce jointe ingérée automatiquement.**
+11. **Aucun fil `restreint` dans les Markdown du GEM** — et `restreint` est le défaut côté mail.
+12. **Aucun traitement long sans `JobRunner`.**
+13. **Aucune suppression physique** — `status: deleted`.
+14. **Aucune fonction d'entrée GAS hors du `footer`** de build.
+15. **Aucun contenu volumineux en cellule** — Drive + pointeur.
+16. **Aucun fichier `.html` séparé côté Apps Script.**
+17. **Aucune modification dans l'éditeur Apps Script** — le flux est à sens unique.
+18. Code, identifiants et commentaires en anglais ; libellés utilisateur et données métier en français.
+
+---
+
+## 8. Ordre de travail
+
+1. **Préalable** — `scripts/dump-doc-structure.mjs` : dumper le JSON d'une note de réunion réelle avec tâches natives. Tout le §5.3 en dépend.
+2. Monorepo, chaîne esbuild (loaders texte, banner, footer), `typecheck`, GitHub Action, squelette de `core`.
+3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DOCUMENTS`, `REUNIONS`, `THREADS`, `MAILS` compris.
+4. `ids` (verrou intra-projet + `linkId` dérivé), `links`, `jobs`, `drive`, `log`, `errors`.
+5. `scripts/seed-referentiel.mjs` : création du classeur complet — en-têtes, validations, jeu initial (logiciels connus : Windchill, CATIA V5 R33, VPM, CIRCE, Capital). Puis `scripts/print-properties.mjs`.
+6. `scripts/sync-gmail-labels.mjs` : création des labels `PLM/{code}` depuis `PROJETS`, renseignement des `gmailLabelId`, rapport des labels orphelins.
+7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restreint`, webapp de contrôle.
+8. `rag` source Gmail : fenêtre + promotion, liste blanche, dédup par fil, nettoyage configurable, incrémental par `historyId`, journalisation des sorties de fenêtre.
+9. `backlog` sur `core` + couche `ui/` inlinée.
+10. Connecteur notes de réunion : parser Docs v1, named ranges, résolution des personnes, fallback lecture seule.
+11. `planner` : mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique.
+
+**Attendus de qualité :**
+
+- TypeScript `strict`, aucun `any` implicite.
+- Chaque fonction publique de `core` documentée en TSDoc, avec mention des limites GAS pertinentes.
+- Tests des fonctions pures (parsing, mapping, sérialisation, `linkId`, nettoyage des citations, détection de cycle) exécutables hors GAS via `vitest`. Le nettoyage des mails doit avoir un jeu de cas réels anonymisés.
+- Script de migration pour toute évolution de schéma — jamais de modification manuelle des feuilles.
+- Chaque module reste déployable et fonctionnel indépendamment.
+
+**Comportement attendu :**
+
+- Signaler toute contrainte Apps Script que cette spec aurait sous-estimée plutôt que de la contourner silencieusement.
+- Proposer des alternatives quand une exigence complique inutilement l'implémentation — cette spec est un point de départ, pas un dogme.
+- Ne pas surdimensionner : aucune abstraction sans au moins deux usages réels dans le code.
+
+---
+
+## 9. Definition of done
+
+**Build et déploiement**
+
+- [ ] `npm run typecheck && npm run build` produit trois `.gs` autonomes, sans erreur.
+- [ ] La GitHub Action publie les bundles ; les trois URLs *raw* sont accessibles.
+- [ ] Un bundle collé fonctionne **sans créer aucun fichier annexe** dans l'éditeur Apps Script.
+- [ ] Les trois projets sont **standalone** ; aucun n'est lié à un classeur.
+- [ ] `version()` retourne le SHA correspondant au commit déployé.
+- [ ] Les webapps s'affichent correctement dans l'iframe Google (`<base target="_top">` vérifié).
+
+**Référentiel et Drive**
+
+- [ ] Le référentiel est créé et alimenté par script, jamais à la main.
+- [ ] Une note de réunion déposée dans le dossier Drive est découverte par `rag` sans intervention.
+- [ ] `backlog` ne fait **aucun** appel de découverte : il lit `DOCUMENTS`.
+- [ ] L'écriture d'un named range par `backlog` ne déclenche **pas** de re-scan par `rag` (hash sur texte).
+- [ ] Rejouer un scan complet ne duplique aucun lien (`linkId` dérivé vérifié).
+
+**Gmail**
+
+- [ ] Renommer un projet dans `PROJETS` renomme le label Gmail sans casser le rattachement des fils existants.
+- [ ] Un fil de 7 messages produit **une** entrée `THREADS` et 7 entrées `MAILS`.
+- [ ] Le contenu généré ne contient aucun bloc cité ni signature.
+- [ ] Un nouveau message dans un fil déjà ingéré ne retraite que ce message.
+- [ ] Un fil labellisé `PLM/Permanent` reste dans le corpus au-delà de `mailWindowDays`.
+- [ ] Les fils sortis de la fenêtre sont journalisés et visibles dans la webapp de contrôle.
+- [ ] Un fil sans label de projet reconnu reste `restreint` et n'apparaît dans aucun Markdown.
+- [ ] Aucune pièce jointe n'est ingérée automatiquement.
+
+**Backlog et graphe**
+
+- [ ] Une tâche native créée dans une note remonte dans le backlog en moins d'une heure.
+- [ ] Un second passage du connecteur ne crée aucun doublon (named ranges vérifiés).
+- [ ] Une tâche cochée dans le Doc passe à l'état terminé côté app.
+- [ ] Une action assignée à un tiers est bien capturée (et non filtrée comme le ferait l'API Tasks).
+- [ ] Une action est traçable jusqu'à sa note de réunion **ou son fil de mail**, et jusqu'à sa tâche de planning.
+
+**GEM**
+
+- [ ] Un scan de 500 documents s'achève sans dépassement de quota, en plusieurs exécutions enchaînées.
+- [ ] Les URLs des Markdown sont inchangées après un cycle complet de régénération.
+- [ ] L'`INDEX.md` contient un résumé d'une phrase pour chaque fil et chaque document.

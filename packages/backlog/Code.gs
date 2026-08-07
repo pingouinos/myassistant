@@ -302,140 +302,100 @@ function createAction(actionData) {
 }
 
 /**
- * Devine le projet d'un compte-rendu à partir de son titre, en le
- * comparant au nom affiché / code / alias des projets du référentiel
- * (Registry.gs) plutôt qu'à une liste de mots-clés codée en dur. Retourne
- * 'Non classé' si le référentiel n'est pas configuré ou si rien ne
- * correspond.
+ * Filtre `candidates` ({projet, description, porteur, ...}) pour ne garder
+ * que ceux qui ne sont pas déjà dans la feuille (même projet + même
+ * description, comparaison insensible aux accents/casse/ponctuation — voir
+ * registryNormalize_), puis crée immédiatement les candidats retenus via
+ * createAction (qui résout au passage le nom de projet via le référentiel).
+ * Point d'entrée unique de dédoublonnage — utilisé par doPost (voir
+ * l'extraction de notes de réunion désormais côté rag/MeetingActions.gs).
+ * @return {{created:Array<Object>, skipped:Array<Object>}}
  */
-function guessProjectFromTitle_(docTitle) {
-  const title = registryNormalize_(docTitle);
-  let projects;
-  try {
-    projects = getProjectsRegistry_();
-  } catch (e) {
-    return 'Non classé'; // référentiel non configuré
-  }
-
-  for (let i = 0; i < projects.length; i++) {
-    const p = projects[i];
-    const candidates = [p.nom, p.code].concat(p.alias);
-    for (let j = 0; j < candidates.length; j++) {
-      const needle = registryNormalize_(candidates[j]);
-      if (needle && title.includes(needle)) return p.nom;
-    }
-  }
-  return 'Non classé';
-}
-
-/**
- * Extrait les tâches natives depuis un Google Doc de Note de Réunion
- * @param {string} documentUrlOrId - Lien ou ID du Google Doc
- * @return {{created:Array<Object>, skipped:Array<{projet:string, description:string, porteur:string}>}}
- */
-function extractGoogleMeetingNotesActions(documentUrlOrId) {
-  let docId = documentUrlOrId;
-  if (documentUrlOrId.includes('/d/')) {
-    docId = documentUrlOrId.split('/d/')[1].split('/')[0];
-  }
-
-  const doc = DocumentApp.openById(docId);
-  const body = doc.getBody();
-
-  const docTitle = doc.getName();
-  const projectName = guessProjectFromTitle_(docTitle);
-
-  // Index (projet + description normalisés — accents/casse/ponctuation
-  // ignorés, voir registryNormalize_) des actions déjà connues, pour ne
-  // jamais recréer une action déjà recensée (relance de l'extraction sur
-  // le même CR, ou action déjà saisie à la main). Mis à jour au fil de
-  // cette exécution aussi, pour ignorer les doublons internes au document
-  // (deux puces identiques dans le même CR).
+function createActionsDeduped_(candidates) {
   const existingKeys = {};
   getActionsData().forEach(function (a) {
     existingKeys[registryNormalize_(a.projet) + '|' + registryNormalize_(a.description)] = true;
   });
 
-  const createdActions = [];
-  const skippedDuplicates = [];
-  const numChildren = body.getNumChildren();
-  let inTasksSection = false;
-
-  for (let i = 0; i < numChildren; i++) {
-    const element = body.getChild(i);
-    const type = element.getType();
-
-    // Repère le titre "Tâches" ou "Action items"
-    if (type === DocumentApp.ElementType.PARAGRAPH || type === DocumentApp.ElementType.HEADING) {
-      const text = element.getText().trim().toLowerCase();
-      if (text.includes('tâches') || text.includes('action items') || text.includes('next steps')) {
-        inTasksSection = true;
-        continue;
-      } else if (inTasksSection && text.length > 0 && !text.startsWith('-')) {
-        // Sortie de la section si on rencontre un nouveau titre principal
-        if (type === DocumentApp.ElementType.HEADING) {
-          inTasksSection = false;
-        }
-      }
+  const created = [];
+  const skipped = [];
+  candidates.forEach(function (candidate) {
+    const dedupKey = registryNormalize_(candidate.projet) + '|' + registryNormalize_(candidate.description);
+    if (existingKeys[dedupKey]) {
+      skipped.push(candidate);
+      return;
     }
+    existingKeys[dedupKey] = true;
+    created.push(createAction(candidate));
+  });
+  return { created: created, skipped: skipped };
+}
 
-    // Récupération des éléments d'une liste de tâches de Notes de Réunion Google Meet
-    if (inTasksSection && (type === DocumentApp.ElementType.LIST_ITEM || type === DocumentApp.ElementType.PARAGRAPH)) {
-      const lineText = element.getText().trim();
+/**
+ * Jeton partagé attendu dans le corps de chaque requête doPost (voir
+ * setBacklogApiToken côté rag) — seule protection de l'endpoint, puisque
+ * l'accès web app "MYSELF" ne s'applique qu'aux appels de navigateur
+ * authentifiés, pas aux appels serveur-à-serveur d'UrlFetchApp. À générer
+ * une fois depuis l'éditeur Apps Script (exécuter generateApiToken, lire le
+ * résultat dans les journaux d'exécution) puis coller la même valeur dans
+ * rag via setBacklogApiToken('...').
+ */
+function getOrCreateApiToken_() {
+  const props = PropertiesService.getScriptProperties();
+  let token = props.getProperty('API_TOKEN');
+  if (!token) {
+    token = Utilities.getUuid();
+    props.setProperty('API_TOKEN', token);
+  }
+  return token;
+}
 
-      // Ignore les lignes vides ou le titre lui-même
-      if (!lineText || lineText.toLowerCase() === 'tâches') continue;
+/** À exécuter une fois depuis l'éditeur Apps Script pour obtenir le jeton à copier dans rag (setBacklogApiToken). */
+function generateApiToken() {
+  Logger.log('Jeton API backlog (à copier dans rag via setBacklogApiToken) : ' + getOrCreateApiToken_());
+}
 
-      // Nettoyage des symboles de puces / checkboxes
-      let cleanDescription = lineText
-        .replace(/^\[\s*\]\s*/, '')
-        .replace(/^-\s*/, '')
-        .trim();
-
-      if (cleanDescription.length > 3) {
-        // Extraction intelligente du porteur de l'action
-        let owner = 'Non assigné';
-
-        // Détection 1 : Recherche de crochets de type [Nom Prénom]
-        const nameBracketMatch = cleanDescription.match(/\[(.*?)\]/);
-        if (nameBracketMatch && !nameBracketMatch[1].includes('http')) {
-          owner = nameBracketMatch[1].replace('mailto:', '').trim();
-        }
-        // Détection 2 : Mot-clé "par [Nom]" ou "avec [Nom]"
-        else if (cleanDescription.toLowerCase().includes('par ')) {
-          owner = cleanDescription.split(/par /i)[1].split(':')[0].split('(')[0].trim();
-        } else if (cleanDescription.toLowerCase().includes('avec ')) {
-          owner = cleanDescription.split(/avec /i)[1].split(':')[0].split('(')[0].trim();
-        }
-
-        const dedupKey = registryNormalize_(projectName) + '|' + registryNormalize_(cleanDescription);
-        if (existingKeys[dedupKey]) {
-          skippedDuplicates.push({ projet: projectName, description: cleanDescription, porteur: owner });
-          continue;
-        }
-        existingKeys[dedupKey] = true;
-
-        // Création de l'action dans le GSheet via la fonction existante
-        const newAction = createAction({
-          projet: projectName,
-          description: cleanDescription,
-          porteur: owner,
-          dateEcheance: '',
-          statut: 'Non commencé',
-          priorite: 'Moyenne',
-          frequency: 'Ponctuelle',
-          nature: 'CR Réunion',
-          commentaires: 'Extrait de : ' + docTitle
-        });
-
-        createdActions.push(newAction);
-      }
-    }
+/**
+ * Point d'entrée API appelé par rag (UrlFetchApp) pour créer des actions
+ * extraites de comptes-rendus de réunion — voir src/rag/MeetingActions.gs.
+ * Corps attendu : {token: string, actions: [{projet, description, porteur, sourceDocTitle}, ...]}.
+ */
+function doPost(e) {
+  let payload;
+  try {
+    payload = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ error: 'Corps JSON invalide.' }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
 
-  if (createdActions.length === 0 && skippedDuplicates.length === 0) {
-    throw new Error("Aucune tâche trouvée sous la section 'Tâches' de ce document.");
+  if (payload.token !== getOrCreateApiToken_()) {
+    return ContentService.createTextOutput(JSON.stringify({ error: 'Jeton invalide.' }))
+      .setMimeType(ContentService.MimeType.JSON);
   }
 
-  return { created: createdActions, skipped: skippedDuplicates };
+  const candidates = (payload.actions || []).map(function (a) {
+    return {
+      projet: a.projet || 'Non classé',
+      description: a.description,
+      porteur: a.porteur || 'Non assigné',
+      dateEcheance: '',
+      statut: 'Non commencé',
+      priorite: 'Moyenne',
+      frequency: 'Ponctuelle',
+      nature: 'CR Réunion',
+      commentaires: a.sourceDocTitle ? ('Extrait de : ' + a.sourceDocTitle) : ''
+    };
+  });
+
+  let result;
+  try {
+    result = createActionsDeduped_(candidates);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(result))
+    .setMimeType(ContentService.MimeType.JSON);
 }

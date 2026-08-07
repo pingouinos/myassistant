@@ -1108,32 +1108,6 @@
         .replace(/"/g, '&quot;');
     }
 
-    function processDocImport() {
-      const docUrl = document.getElementById('inputDocUrl').value.trim();
-      if (!docUrl) {
-        showToast("Veuillez coller le lien d'un Google Doc de réunion", true);
-        return;
-      }
-
-      closeImportDocModal();
-      showToast('Analyse des Tâches du Compte-Rendu...');
-
-      google.script.run
-        .withSuccessHandler(result => {
-          fetchServerData(); // Recharge et affiche instantanément les nouvelles cartes
-          const createdCount = result.created.length;
-          const skippedCount = result.skipped.length;
-          let message = `${createdCount} action(s) extraite(s) avec succès !`;
-          if (skippedCount > 0) {
-            message += ` (${skippedCount} déjà présente(s), ignorée(s))`;
-          }
-          showToast(message);
-        })
-        .withFailureHandler(err => {
-          showToast("Erreur d'import : " + err.message, true);
-        })
-        .extractGoogleMeetingNotesActions(docUrl); // Appel de la fonction optimisée
-    }
   </script>
 </body>
 </html>
