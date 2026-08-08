@@ -208,6 +208,24 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 .gantt_task_row.gantt_selected { background: #eaf1ff; }
 .gantt_task_line.gantt_project { border-color: rgba(0,0,0,0.35); }
 
+/* Libellé de tâche (issue #17) : le thème DHTMLX par défaut rend ce texte
+   dans un gris trop peu contrasté, surtout une fois exporté en PNG
+   (html2canvas capture le rendu réel, donc ce correctif s'applique aussi
+   à l'export). Texte dans la barre : blanc + léger liseré sombre, lisible
+   même sur les couleurs de COLOR_PRESETS les plus claires (ex: #eda100).
+   Texte hors barre (rightside_text, jalons/tâches courtes) : couleur de
+   texte standard mais en gras, pour rester visible sur le fond clair du
+   planning sans dépendre du gris par défaut de DHTMLX. */
+.gantt_task_content {
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+.gantt_task_line .gantt_side_content {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
 
 .gantt-links-hidden .gantt_task_link { display: none !important; }
