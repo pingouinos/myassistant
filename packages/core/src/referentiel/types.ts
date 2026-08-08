@@ -9,180 +9,180 @@
 import { Entity, Schema } from '../data';
 
 // ---------------------------------------------------------------------------
-// PROJETS (§4.3.1)
+// PROJECTS (§4.3.1)
 // ---------------------------------------------------------------------------
 
-export interface Projet {
+export interface Project {
   code: string;
-  libelle: string;
-  perimetre: string;
-  statut: string;
-  pilote: string;
-  dateDebut: string;
-  dateFin: string;
+  label: string;
+  scope: string;
+  projectStatus: string;
+  lead: string;
+  startDate: string;
+  endDate: string;
   /** ID du label Gmail — jamais son nom, qui peut être renommé sans casser le rattachement (règle d'or #4). */
   gmailLabelId: string;
   gmailLabelName: string;
 }
 
-export const PROJETS_SHEET_NAME = 'PROJETS';
-export const PROJETS_SCHEMA: Record<keyof Projet, { column: string; type: 'string' }> = {
+export const PROJECTS_SHEET_NAME = 'PROJECTS';
+export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' },
-  perimetre: { column: 'perimetre', type: 'string' },
-  statut: { column: 'statut', type: 'string' },
-  pilote: { column: 'pilote', type: 'string' },
-  dateDebut: { column: 'dateDebut', type: 'string' },
-  dateFin: { column: 'dateFin', type: 'string' },
+  label: { column: 'label', type: 'string' },
+  scope: { column: 'scope', type: 'string' },
+  projectStatus: { column: 'projectStatus', type: 'string' },
+  lead: { column: 'lead', type: 'string' },
+  startDate: { column: 'startDate', type: 'string' },
+  endDate: { column: 'endDate', type: 'string' },
   gmailLabelId: { column: 'gmailLabelId', type: 'string' },
   gmailLabelName: { column: 'gmailLabelName', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// THEMES / SOUS_THEMES (§4.3, classification niveaux 1 et 2)
+// THEMES / SUBTHEMES (§4.3, classification niveaux 1 et 2)
 // ---------------------------------------------------------------------------
 
 export interface Theme {
   code: string;
-  libelle: string;
+  label: string;
 }
 
 export const THEMES_SHEET_NAME = 'THEMES';
 export const THEMES_SCHEMA: Record<keyof Theme, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' }
+  label: { column: 'label', type: 'string' }
 };
 
-export interface SousTheme {
+export interface SubTheme {
   code: string;
-  libelle: string;
+  label: string;
   themeCode: string;
 }
 
-export const SOUS_THEMES_SHEET_NAME = 'SOUS_THEMES';
-export const SOUS_THEMES_SCHEMA: Record<keyof SousTheme, { column: string; type: 'string' }> = {
+export const SUBTHEMES_SHEET_NAME = 'SUBTHEMES';
+export const SUBTHEMES_SCHEMA: Record<keyof SubTheme, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' },
+  label: { column: 'label', type: 'string' },
   themeCode: { column: 'themeCode', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// LOGICIELS
+// SOFTWARE
 // ---------------------------------------------------------------------------
 
-export type RoleLogiciel = 'source' | 'cible' | 'peripherique';
+export type SoftwareRole = 'source' | 'target' | 'peripheral';
 
-export interface Logiciel {
+export interface Software {
   code: string;
-  libelle: string;
-  editeur: string;
-  role: RoleLogiciel;
-  statutMigration: string;
+  label: string;
+  publisher: string;
+  role: SoftwareRole;
+  migrationStatus: string;
 }
 
-export const LOGICIELS_SHEET_NAME = 'LOGICIELS';
-export const LOGICIELS_SCHEMA: Record<keyof Logiciel, { column: string; type: 'string' }> = {
+export const SOFTWARE_SHEET_NAME = 'SOFTWARE';
+export const SOFTWARE_SCHEMA: Record<keyof Software, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' },
-  editeur: { column: 'editeur', type: 'string' },
+  label: { column: 'label', type: 'string' },
+  publisher: { column: 'publisher', type: 'string' },
   role: { column: 'role', type: 'string' },
-  statutMigration: { column: 'statutMigration', type: 'string' }
+  migrationStatus: { column: 'migrationStatus', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// PERSONNES
+// PEOPLE
 // ---------------------------------------------------------------------------
 
-export interface Personne {
+export interface Person {
   code: string;
-  nom: string;
+  name: string;
   email: string;
-  entite: string;
+  department: string;
   role: string;
 }
 
-export const PERSONNES_SHEET_NAME = 'PERSONNES';
-export const PERSONNES_SCHEMA: Record<keyof Personne, { column: string; type: 'string' }> = {
+export const PEOPLE_SHEET_NAME = 'PEOPLE';
+export const PEOPLE_SCHEMA: Record<keyof Person, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  nom: { column: 'nom', type: 'string' },
+  name: { column: 'name', type: 'string' },
   email: { column: 'email', type: 'string' },
-  entite: { column: 'entite', type: 'string' },
+  department: { column: 'department', type: 'string' },
   role: { column: 'role', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// STATUTS — machines à états par domaine
+// STATUSES — machines à états par domaine
 // ---------------------------------------------------------------------------
 
-export type Domaine = 'document' | 'thread' | 'action' | 'decision' | 'risque' | 'tache';
+export type Domain = 'document' | 'thread' | 'action' | 'decision' | 'risk' | 'task';
 
-export interface Statut {
+export interface Status {
   code: string;
-  domaine: Domaine;
-  libelle: string;
-  ordre: number;
+  domain: Domain;
+  label: string;
+  order: number;
 }
 
-export const STATUTS_SHEET_NAME = 'STATUTS';
-export const STATUTS_SCHEMA: { code: { column: string; type: 'string' }; domaine: { column: string; type: 'string' }; libelle: { column: string; type: 'string' }; ordre: { column: string; type: 'number' } } = {
+export const STATUSES_SHEET_NAME = 'STATUSES';
+export const STATUSES_SCHEMA: { code: { column: string; type: 'string' }; domain: { column: string; type: 'string' }; label: { column: string; type: 'string' }; order: { column: string; type: 'number' } } = {
   code: { column: 'code', type: 'string' },
-  domaine: { column: 'domaine', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' },
-  ordre: { column: 'ordre', type: 'number' }
+  domain: { column: 'domain', type: 'string' },
+  label: { column: 'label', type: 'string' },
+  order: { column: 'order', type: 'number' }
 };
 
 // ---------------------------------------------------------------------------
-// TYPES_DOC
+// DOC_TYPES
 // ---------------------------------------------------------------------------
 
-export interface TypeDoc {
+export interface DocType {
   code: string;
-  libelle: string;
+  label: string;
   mimeTypes: string[];
-  extracteur: string;
+  extractor: string;
 }
 
-export const TYPES_DOC_SHEET_NAME = 'TYPES_DOC';
-export const TYPES_DOC_SCHEMA: { code: { column: string; type: 'string' }; libelle: { column: string; type: 'string' }; mimeTypes: { column: string; type: 'stringArray' }; extracteur: { column: string; type: 'string' } } = {
+export const DOC_TYPES_SHEET_NAME = 'DOC_TYPES';
+export const DOC_TYPES_SCHEMA: { code: { column: string; type: 'string' }; label: { column: string; type: 'string' }; mimeTypes: { column: string; type: 'stringArray' }; extractor: { column: string; type: 'string' } } = {
   code: { column: 'code', type: 'string' },
-  libelle: { column: 'libelle', type: 'string' },
+  label: { column: 'label', type: 'string' },
   mimeTypes: { column: 'mimeTypes', type: 'stringArray' },
-  extracteur: { column: 'extracteur', type: 'string' }
+  extractor: { column: 'extractor', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
 // DOCUMENTS (§4.3.2) — le registre vit ici, pas dans le classeur de rag.
 // ---------------------------------------------------------------------------
 
-export type StatutDocument = 'actif' | 'obsolete' | 'superseded';
-export type Confidentialite = 'normal' | 'restreint';
+export type DocumentStatus = 'active' | 'obsolete' | 'superseded';
+export type Confidentiality = 'normal' | 'restricted';
 
 export interface DocumentEntry extends Entity {
   driveId: string;
   url: string;
-  titre: string;
+  title: string;
   mimeType: string;
   typeCode: string;
-  projetCode: string;
+  projectCode: string;
   themes: string[];
-  sousThemes: string[];
-  logiciels: string[];
-  dateDocument: string;
-  auteur: string;
+  subThemes: string[];
+  software: string[];
+  documentDate: string;
+  author: string;
   contentHash: string;
-  dateScan: string;
-  statutScan: string;
-  statutDocument: StatutDocument;
-  remplacePar: string;
-  confidentialite: Confidentialite;
-  inscriptible: boolean;
+  scanDate: string;
+  scanStatus: string;
+  documentStatus: DocumentStatus;
+  replacedBy: string;
+  confidentiality: Confidentiality;
+  writable: boolean;
 }
 
-export interface DocFiltre {
-  projetCode?: string;
+export interface DocFilter {
+  projectCode?: string;
   typeCode?: string;
-  confidentialite?: Confidentialite;
-  statutDocument?: StatutDocument;
+  confidentiality?: Confidentiality;
+  documentStatus?: DocumentStatus;
 }
 
 export const DOCUMENTS_SHEET_NAME = 'DOCUMENTS';
@@ -190,48 +190,48 @@ export const DOCUMENTS_SCHEMA: Schema<DocumentEntry> = {
   id: { column: 'id', type: 'string' },
   driveId: { column: 'driveId', type: 'string' },
   url: { column: 'url', type: 'string' },
-  titre: { column: 'titre', type: 'string' },
+  title: { column: 'title', type: 'string' },
   mimeType: { column: 'mimeType', type: 'string' },
   typeCode: { column: 'typeCode', type: 'string' },
-  projetCode: { column: 'projetCode', type: 'string' },
+  projectCode: { column: 'projectCode', type: 'string' },
   themes: { column: 'themes', type: 'stringArray' },
-  sousThemes: { column: 'sousThemes', type: 'stringArray' },
-  logiciels: { column: 'logiciels', type: 'stringArray' },
-  dateDocument: { column: 'dateDocument', type: 'string' },
-  auteur: { column: 'auteur', type: 'string' },
+  subThemes: { column: 'subThemes', type: 'stringArray' },
+  software: { column: 'software', type: 'stringArray' },
+  documentDate: { column: 'documentDate', type: 'string' },
+  author: { column: 'author', type: 'string' },
   contentHash: { column: 'contentHash', type: 'string' },
-  dateScan: { column: 'dateScan', type: 'string' },
-  statutScan: { column: 'statutScan', type: 'string' },
-  statutDocument: { column: 'statutDocument', type: 'string' },
-  remplacePar: { column: 'remplacePar', type: 'string' },
-  confidentialite: { column: 'confidentialite', type: 'string' },
-  inscriptible: { column: 'inscriptible', type: 'boolean' },
+  scanDate: { column: 'scanDate', type: 'string' },
+  scanStatus: { column: 'scanStatus', type: 'string' },
+  documentStatus: { column: 'documentStatus', type: 'string' },
+  replacedBy: { column: 'replacedBy', type: 'string' },
+  confidentiality: { column: 'confidentiality', type: 'string' },
+  writable: { column: 'writable', type: 'boolean' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// REUNIONS (§4.3.3) — une note de réunion est un document ; une réunion n'en est pas un.
+// MEETINGS (§4.3.3) — une note de réunion est un document ; une réunion n'en est pas un.
 // ---------------------------------------------------------------------------
 
-export interface ReunionEntry extends Entity {
+export interface MeetingEntry extends Entity {
   docId: string;
-  serie: string;
+  series: string;
   date: string;
   participants: string[];
-  projetCode: string;
+  projectCode: string;
   eventId: string;
 }
 
-export const REUNIONS_SHEET_NAME = 'REUNIONS';
-export const REUNIONS_SCHEMA: Schema<ReunionEntry> = {
+export const MEETINGS_SHEET_NAME = 'MEETINGS';
+export const MEETINGS_SCHEMA: Schema<MeetingEntry> = {
   id: { column: 'id', type: 'string' },
   docId: { column: 'docId', type: 'string' },
-  serie: { column: 'serie', type: 'string' },
+  series: { column: 'series', type: 'string' },
   date: { column: 'date', type: 'string' },
   participants: { column: 'participants', type: 'stringArray' },
-  projetCode: { column: 'projetCode', type: 'string' },
+  projectCode: { column: 'projectCode', type: 'string' },
   eventId: { column: 'eventId', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
@@ -242,129 +242,129 @@ export const REUNIONS_SCHEMA: Schema<ReunionEntry> = {
 // THREADS (§4.3.4) — l'unité d'ingestion Gmail, jamais le message isolé.
 // ---------------------------------------------------------------------------
 
-export type RegimeMail = 'fenetre' | 'permanent';
+export type MailRegime = 'window' | 'permanent';
 
 export interface ThreadEntry extends Entity {
   gmailThreadId: string;
-  sujet: string;
+  subject: string;
   /** Une phrase — sans elle, INDEX.md est illisible (§4.3.4). */
-  resume: string;
-  projetCode: string;
+  summary: string;
+  projectCode: string;
   themes: string[];
-  sousThemes: string[];
-  logiciels: string[];
-  /** Codes PERSONNES ; non résolus conservés en champ libre (préfixés "?" par le classifieur, voir rag/mail). */
+  subThemes: string[];
+  software: string[];
+  /** Codes PEOPLE ; non résolus conservés en champ libre (préfixés "?" par le classifieur, voir rag/mail). */
   participants: string[];
-  dateDebut: string;
-  dateDernierMessage: string;
-  nbMessages: number;
-  dernierHistoryId: string;
+  startDate: string;
+  lastMessageDate: string;
+  messageCount: number;
+  lastHistoryId: string;
   contentFileId: string;
-  regime: RegimeMail;
-  /** Défaut 'restreint' — l'inverse du régime des documents (§5.2.2). */
-  confidentialite: Confidentialite;
-  statutScan: string;
-  dateScan: string;
+  regime: MailRegime;
+  /** Défaut 'restricted' — l'inverse du régime des documents (§5.2.2). */
+  confidentiality: Confidentiality;
+  scanStatus: string;
+  scanDate: string;
 }
 
-export interface ThreadFiltre {
-  projetCode?: string;
-  regime?: RegimeMail;
-  confidentialite?: Confidentialite;
+export interface ThreadFilter {
+  projectCode?: string;
+  regime?: MailRegime;
+  confidentiality?: Confidentiality;
 }
 
 export const THREADS_SHEET_NAME = 'THREADS';
 export const THREADS_SCHEMA: Schema<ThreadEntry> = {
   id: { column: 'id', type: 'string' },
   gmailThreadId: { column: 'gmailThreadId', type: 'string' },
-  sujet: { column: 'sujet', type: 'string' },
-  resume: { column: 'resume', type: 'string' },
-  projetCode: { column: 'projetCode', type: 'string' },
+  subject: { column: 'subject', type: 'string' },
+  summary: { column: 'summary', type: 'string' },
+  projectCode: { column: 'projectCode', type: 'string' },
   themes: { column: 'themes', type: 'stringArray' },
-  sousThemes: { column: 'sousThemes', type: 'stringArray' },
-  logiciels: { column: 'logiciels', type: 'stringArray' },
+  subThemes: { column: 'subThemes', type: 'stringArray' },
+  software: { column: 'software', type: 'stringArray' },
   participants: { column: 'participants', type: 'stringArray' },
-  dateDebut: { column: 'dateDebut', type: 'string' },
-  dateDernierMessage: { column: 'dateDernierMessage', type: 'string' },
-  nbMessages: { column: 'nbMessages', type: 'number' },
-  dernierHistoryId: { column: 'dernierHistoryId', type: 'string' },
+  startDate: { column: 'startDate', type: 'string' },
+  lastMessageDate: { column: 'lastMessageDate', type: 'string' },
+  messageCount: { column: 'messageCount', type: 'number' },
+  lastHistoryId: { column: 'lastHistoryId', type: 'string' },
   contentFileId: { column: 'contentFileId', type: 'string' },
   regime: { column: 'regime', type: 'string' },
-  confidentialite: { column: 'confidentialite', type: 'string' },
-  statutScan: { column: 'statutScan', type: 'string' },
-  dateScan: { column: 'dateScan', type: 'string' },
+  confidentiality: { column: 'confidentiality', type: 'string' },
+  scanStatus: { column: 'scanStatus', type: 'string' },
+  scanDate: { column: 'scanDate', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// MAILS (§4.3.5) — curseur d'incrémental, aucun corps de message en cellule.
+// EMAILS (§4.3.5) — curseur d'incrémental, aucun corps de message en cellule.
 // ---------------------------------------------------------------------------
 
-export interface MailEntry extends Entity {
+export interface EmailEntry extends Entity {
   threadId: string;
   gmailMessageId: string;
-  expediteur: string;
+  sender: string;
   date: string;
   hasAttachments: boolean;
-  dateExtraction: string;
+  extractionDate: string;
 }
 
-export const MAILS_SHEET_NAME = 'MAILS';
-export const MAILS_SCHEMA: Schema<MailEntry> = {
+export const EMAILS_SHEET_NAME = 'EMAILS';
+export const EMAILS_SCHEMA: Schema<EmailEntry> = {
   id: { column: 'id', type: 'string' },
   threadId: { column: 'threadId', type: 'string' },
   gmailMessageId: { column: 'gmailMessageId', type: 'string' },
-  expediteur: { column: 'expediteur', type: 'string' },
+  sender: { column: 'sender', type: 'string' },
   date: { column: 'date', type: 'string' },
   hasAttachments: { column: 'hasAttachments', type: 'boolean' },
-  dateExtraction: { column: 'dateExtraction', type: 'string' },
+  extractionDate: { column: 'extractionDate', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
-// REGLES_CLASSIFICATION — pré-classification par regex, avant validation humaine.
+// CLASSIFICATION_RULES — pré-classification par regex, avant validation humaine.
 // ---------------------------------------------------------------------------
 
-export type ChampClassification = 'projetCode' | 'themes' | 'sousThemes' | 'logiciels';
+export type ClassificationField = 'projectCode' | 'themes' | 'subThemes' | 'software';
 
-export interface RegleClassification {
+export interface ClassificationRule {
   id: string;
   pattern: string;
-  champ: ChampClassification;
-  valeur: string;
-  actif: boolean;
+  field: ClassificationField;
+  value: string;
+  active: boolean;
 }
 
-export const REGLES_CLASSIFICATION_SHEET_NAME = 'REGLES_CLASSIFICATION';
-export const REGLES_CLASSIFICATION_SCHEMA: Record<keyof RegleClassification, { column: string; type: 'string' | 'boolean' }> = {
+export const CLASSIFICATION_RULES_SHEET_NAME = 'CLASSIFICATION_RULES';
+export const CLASSIFICATION_RULES_SCHEMA: Record<keyof ClassificationRule, { column: string; type: 'string' | 'boolean' }> = {
   id: { column: 'id', type: 'string' },
   pattern: { column: 'pattern', type: 'string' },
-  champ: { column: 'champ', type: 'string' },
-  valeur: { column: 'valeur', type: 'string' },
-  actif: { column: 'actif', type: 'boolean' }
+  field: { column: 'field', type: 'string' },
+  value: { column: 'value', type: 'string' },
+  active: { column: 'active', type: 'boolean' }
 };
 
 // ---------------------------------------------------------------------------
-// REGLES_NETTOYAGE (§5.2.3) — motifs de coupure des mails, ajustables sans déploiement.
+// CLEANING_RULES (§5.2.3) — motifs de coupure des mails, ajustables sans déploiement.
 // ---------------------------------------------------------------------------
 
-export type TypeNettoyage = 'citation' | 'signature' | 'mention_legale';
+export type CleaningType = 'quote' | 'signature' | 'legal_notice';
 
-export interface RegleNettoyage {
-  type: TypeNettoyage;
+export interface CleaningRule {
+  type: CleaningType;
   pattern: string;
-  actif: boolean;
-  commentaire: string;
+  active: boolean;
+  comment: string;
 }
 
-export const REGLES_NETTOYAGE_SHEET_NAME = 'REGLES_NETTOYAGE';
-export const REGLES_NETTOYAGE_SCHEMA: Record<keyof RegleNettoyage, { column: string; type: 'string' | 'boolean' }> = {
+export const CLEANING_RULES_SHEET_NAME = 'CLEANING_RULES';
+export const CLEANING_RULES_SCHEMA: Record<keyof CleaningRule, { column: string; type: 'string' | 'boolean' }> = {
   type: { column: 'type', type: 'string' },
   pattern: { column: 'pattern', type: 'string' },
-  actif: { column: 'actif', type: 'boolean' },
-  commentaire: { column: 'commentaire', type: 'string' }
+  active: { column: 'active', type: 'boolean' },
+  comment: { column: 'comment', type: 'string' }
 };

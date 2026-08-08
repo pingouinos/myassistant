@@ -10,13 +10,13 @@
  * s'appuyer sur son résultat (voir la Definition of Done §9, section
  * "Gmail").
  *
- * Détection de changement par `nbMessages` + `dernierHistoryId` (§4.7),
+ * Détection de changement par `messageCount` + `lastHistoryId` (§4.7),
  * jamais par contenu. Fenêtre glissante + promotion + liste blanche
  * (§5.2.1/§5.2.2). Aucune pièce jointe ingérée automatiquement (règle
  * d'or #10) — `hasAttachments` n'est qu'un signal enregistré.
  */
 
-import { getConfig, Referentiel, threadsRepo, mailsRepo, ThreadEntry, DriveIndex } from '@myassistant/core';
+import { getConfig, Referentiel, threadsRepo, emailsRepo, ThreadEntry, DriveIndex } from '@myassistant/core';
 import { listActiveProjectLabels, resolvePermanentLabelId } from './labels';
 import { cleanMailBody, extractPlainTextBody } from './clean';
 
@@ -44,16 +44,16 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
   // Fils déjà connus, non permanents, désormais hors fenêtre : journalisés (perte observable), pas re-scannés.
   existingThreads.forEach(t => {
     if (t.regime === 'permanent') return;
-    const lastMs = new Date(t.dateDernierMessage).getTime();
+    const lastMs = new Date(t.lastMessageDate).getTime();
     if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
   });
 
-  projectLabels.forEach(({ projet, labelId }) => {
+  projectLabels.forEach(({ project, labelId }) => {
     // Non-null assertions : le service avancé Gmail est déclaré dans appsscript.json
     // (voir §3.6), @types/google-apps-script type juste ces sous-espaces en optionnels.
     const page = Gmail.Users!.Threads!.list('me', { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
     (page.threads || []).forEach(stub => {
-      processThread(stub.id!, projet.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
+      processThread(stub.id!, project.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
     });
   });
 
@@ -62,7 +62,7 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
 
 function processThread(
   gmailThreadId: string,
-  projetCode: string,
+  projectCode: string,
   permanentLabelId: string | null,
   windowStartMs: number,
   existingByGmailId: Map<string, ThreadEntry>,
@@ -76,16 +76,16 @@ function processThread(
 
   const existing = existingByGmailId.get(gmailThreadId) || null;
   const lastMessage = messages[messages.length - 1];
-  const dateDernierMessage = new Date(Number(lastMessage.internalDate)).toISOString();
+  const lastMessageDate = new Date(Number(lastMessage.internalDate)).toISOString();
 
   const isPermanentNow = !!permanentLabelId && messages.some(m => (m.labelIds || []).includes(permanentLabelId));
-  const regime: ThreadEntry['regime'] = existing?.regime === 'permanent' || isPermanentNow ? 'permanent' : 'fenetre';
+  const regime: ThreadEntry['regime'] = existing?.regime === 'permanent' || isPermanentNow ? 'permanent' : 'window';
 
-  const withinWindow = regime === 'permanent' || new Date(dateDernierMessage).getTime() >= windowStartMs;
+  const withinWindow = regime === 'permanent' || new Date(lastMessageDate).getTime() >= windowStartMs;
   if (!withinWindow) return; // filtre de volume : rien à faire pour un fil déjà hors fenêtre (§5.2.1)
 
-  const dernierHistoryId = String(full.historyId || '');
-  const unchanged = !!existing && existing.nbMessages === messages.length && existing.dernierHistoryId === dernierHistoryId;
+  const lastHistoryId = String(full.historyId || '');
+  const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
   if (unchanged) return;
 
   // Liste blanche d'expéditeurs/domaines (§5.2.2) : un fil hors périmètre n'entre pas, même labellisé.
@@ -97,7 +97,7 @@ function processThread(
     return;
   }
 
-  if (existing?.regime === 'fenetre' && regime === 'permanent') result.promoted++;
+  if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
   const cleanedBody = messages
     .slice(-3)
@@ -108,24 +108,24 @@ function processThread(
 
   const threadPatch: Omit<ThreadEntry, 'id' | 'createdAt' | 'updatedAt'> = {
     gmailThreadId,
-    sujet: headerValue(lastMessage, 'Subject') || existing?.sujet || '',
+    subject: headerValue(lastMessage, 'Subject') || existing?.subject || '',
     // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
-    resume: existing?.resume || '',
-    projetCode,
+    summary: existing?.summary || '',
+    projectCode,
     themes: existing?.themes || [],
-    sousThemes: existing?.sousThemes || [],
-    logiciels: existing?.logiciels || [],
+    subThemes: existing?.subThemes || [],
+    software: existing?.software || [],
     participants: existing?.participants || resolveParticipants(messages),
-    dateDebut: existing?.dateDebut || new Date(Number(messages[0].internalDate)).toISOString(),
-    dateDernierMessage,
-    nbMessages: messages.length,
-    dernierHistoryId,
+    startDate: existing?.startDate || new Date(Number(messages[0].internalDate)).toISOString(),
+    lastMessageDate,
+    messageCount: messages.length,
+    lastHistoryId,
     contentFileId,
     regime,
-    // Défaut 'restreint', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
-    confidentialite: existing?.confidentialite || 'restreint',
-    statutScan: 'scanne',
-    dateScan: new Date().toISOString()
+    // Défaut 'restricted', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
+    confidentiality: existing?.confidentiality || 'restricted',
+    scanStatus: 'scanned',
+    scanDate: new Date().toISOString()
   };
 
   let threadId: string;
@@ -142,9 +142,9 @@ function processThread(
   result.messagesIngested += ingestNewMails(threadId, messages);
 }
 
-/** N'ingère que les gmailMessageId absents de MAILS (§5.2.5) — aucun corps de message en cellule (règle d'or #15), le contenu nettoyé du fil part déjà sur Drive au niveau du fil. */
+/** N'ingère que les gmailMessageId absents de EMAILS (§5.2.5) — aucun corps de message en cellule (règle d'or #15), le contenu nettoyé du fil part déjà sur Drive au niveau du fil. */
 function ingestNewMails(threadId: string, messages: GoogleAppsScript.Gmail.Schema.Message[]): number {
-  const repo = mailsRepo();
+  const repo = emailsRepo();
   const known = new Set(repo.findAll().filter(m => m.threadId === threadId).map(m => m.gmailMessageId));
 
   const toInsert = messages
@@ -152,10 +152,10 @@ function ingestNewMails(threadId: string, messages: GoogleAppsScript.Gmail.Schem
     .map(m => ({
       threadId,
       gmailMessageId: m.id!,
-      expediteur: headerValue(m, 'From'),
+      sender: headerValue(m, 'From'),
       date: new Date(Number(m.internalDate)).toISOString(),
       hasAttachments: hasAttachments(m.payload),
-      dateExtraction: new Date().toISOString()
+      extractionDate: new Date().toISOString()
     }));
 
   if (toInsert.length > 0) repo.insertMany(toInsert);
@@ -173,7 +173,7 @@ function hasAttachments(payload: GoogleAppsScript.Gmail.Schema.MessagePart | und
 }
 
 /**
- * Résout les expéditeurs/destinataires connus contre PERSONNES ; les non
+ * Résout les expéditeurs/destinataires connus contre PEOPLE ; les non
  * résolus sont conservés en champ libre, préfixés "?" pour les signaler
  * (§5.2.4 : "non résolus conservés en champ libre et signalés").
  */
@@ -191,7 +191,7 @@ function resolveParticipants(messages: GoogleAppsScript.Gmail.Schema.Message[]):
   });
 
   return Array.from(emails).map(email => {
-    const personne = Referentiel.personneByEmail(email);
-    return personne ? personne.code : `?${email}`;
+    const person = Referentiel.personByEmail(email);
+    return person ? person.code : `?${email}`;
   });
 }

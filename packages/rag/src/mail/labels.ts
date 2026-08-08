@@ -7,27 +7,27 @@
  * `gmailLabelId`, jamais par nom (règle d'or #4).
  */
 
-import { Referentiel, Projet } from '@myassistant/core';
+import { Referentiel, Project } from '@myassistant/core';
 
 export interface ProjectLabel {
-  projet: Projet;
+  project: Project;
   labelId: string;
 }
 
-const INACTIVE_STATUSES = new Set(['inactif', 'termine', 'terminé', 'abandonne', 'abandonné']);
+const INACTIVE_STATUSES = new Set(['inactive', 'done', 'completed', 'cancelled', 'abandoned']);
 
-/** Projets ayant un label Gmail configuré et un statut actif — voir PROJETS.statut. */
+/** Projets ayant un label Gmail configuré et un statut actif — voir PROJECTS.projectStatus. */
 export function listActiveProjectLabels(): ProjectLabel[] {
-  return Referentiel.projets()
-    .filter(p => p.gmailLabelId && !INACTIVE_STATUSES.has((p.statut || '').trim().toLowerCase()))
-    .map(p => ({ projet: p, labelId: p.gmailLabelId }));
+  return Referentiel.projects()
+    .filter(p => p.gmailLabelId && !INACTIVE_STATUSES.has((p.projectStatus || '').trim().toLowerCase()))
+    .map(p => ({ project: p, labelId: p.gmailLabelId }));
 }
 
 /** Résout le projet correspondant à un ensemble de labelIds Gmail portés par un message (il peut en avoir plusieurs). */
-export function resolveProjetForLabelIds(labelIds: string[]): Projet | null {
+export function resolveProjetForLabelIds(labelIds: string[]): Project | null {
   for (const labelId of labelIds) {
-    const projet = Referentiel.projetByGmailLabelId(labelId);
-    if (projet) return projet;
+    const project = Referentiel.projectByGmailLabelId(labelId);
+    if (project) return project;
   }
   return null;
 }

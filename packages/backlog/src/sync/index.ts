@@ -37,7 +37,7 @@ export interface SyncResult {
 }
 
 export function syncMeetingNotes(): SyncResult {
-  const notes = Referentiel.documents({ typeCode: 'NOTE_REUNION', statutDocument: 'actif' });
+  const notes = Referentiel.documents({ typeCode: 'NOTE_REUNION', documentStatus: 'active' });
   const result: SyncResult = { meetingsProcessed: 0, actionsCreated: 0, actionsSkipped: 0, fallbackCount: 0, errors: 0 };
 
   notes.forEach(note => {
@@ -47,11 +47,11 @@ export function syncMeetingNotes(): SyncResult {
 
       items.forEach(item => {
         const created = createActionFromConnector({
-          projetCode: note.projetCode,
+          projetCode: note.projectCode,
           description: item.text,
-          porteur: item.personEmail ? Referentiel.personneByEmail(item.personEmail)?.code || item.personEmail : 'Non assigné',
+          porteur: item.personEmail ? Referentiel.personByEmail(item.personEmail)?.code || item.personEmail : 'Non assigné',
           sourceId: note.id,
-          relation: 'derive_de'
+          relation: 'derived_from'
         });
 
         if (created) result.actionsCreated++;

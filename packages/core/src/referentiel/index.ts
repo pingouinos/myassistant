@@ -1,9 +1,9 @@
 /**
  * Façade de lecture du référentiel partagé (ARCHITECTURE.md §4.3), mise en
  * cache (`CacheService`, TTL 6h, clé versionnée). Les tables de référence
- * simples (PROJETS, THEMES...) ont une clé naturelle (`code`), pas d'ID
+ * simples (PROJECTS, THEMES...) ont une clé naturelle (`code`), pas d'ID
  * généré : elles sont lues directement, pas via `SheetRepository<Entity>`.
- * Les registres applicatifs (DOCUMENTS, REUNIONS, THREADS, MAILS) ont un ID
+ * Les registres applicatifs (DOCUMENTS, MEETINGS, THREADS, EMAILS) ont un ID
  * généré et sont exposés à la fois en lecture ici et via les fabriques de
  * `SheetRepository` en bas de fichier, pour les modules qui doivent y
  * écrire (rag découvre/scanne, backlog transforme une note en réunion).
@@ -24,19 +24,19 @@ import { getConfig } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
 import {
-  Projet, PROJETS_SHEET_NAME, PROJETS_SCHEMA,
+  Project, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
   Theme, THEMES_SHEET_NAME, THEMES_SCHEMA,
-  SousTheme, SOUS_THEMES_SHEET_NAME, SOUS_THEMES_SCHEMA,
-  Logiciel, RoleLogiciel, LOGICIELS_SHEET_NAME, LOGICIELS_SCHEMA,
-  Personne, PERSONNES_SHEET_NAME, PERSONNES_SCHEMA,
-  Statut, Domaine, STATUTS_SHEET_NAME, STATUTS_SCHEMA,
-  TypeDoc, TYPES_DOC_SHEET_NAME, TYPES_DOC_SCHEMA,
-  DocumentEntry, DocFiltre, DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA,
-  ReunionEntry, REUNIONS_SHEET_NAME, REUNIONS_SCHEMA,
-  ThreadEntry, ThreadFiltre, THREADS_SHEET_NAME, THREADS_SCHEMA,
-  MailEntry, MAILS_SHEET_NAME, MAILS_SCHEMA,
-  RegleClassification, REGLES_CLASSIFICATION_SHEET_NAME, REGLES_CLASSIFICATION_SCHEMA,
-  RegleNettoyage, REGLES_NETTOYAGE_SHEET_NAME, REGLES_NETTOYAGE_SCHEMA
+  SubTheme, SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA,
+  Software, SoftwareRole, SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA,
+  Person, PEOPLE_SHEET_NAME, PEOPLE_SCHEMA,
+  Status, Domain, STATUSES_SHEET_NAME, STATUSES_SCHEMA,
+  DocType, DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA,
+  DocumentEntry, DocFilter, DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA,
+  MeetingEntry, MEETINGS_SHEET_NAME, MEETINGS_SCHEMA,
+  ThreadEntry, ThreadFilter, THREADS_SHEET_NAME, THREADS_SCHEMA,
+  EmailEntry, EMAILS_SHEET_NAME, EMAILS_SCHEMA,
+  ClassificationRule, CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA,
+  CleaningRule, CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA
 } from './types';
 
 export * from './types';
@@ -44,7 +44,7 @@ export * from './types';
 const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
 const CACHE_VERSION = 'v1';
 const REFERENCE_TABLE_CACHE_KEYS = [
-  'projets', 'themes', 'sousThemes', 'logiciels', 'personnes', 'statuts', 'typesDoc', 'reglesClassification', 'reglesNettoyage'
+  'projects', 'themes', 'subThemes', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
 ];
 
 function referentielId(): string {
@@ -111,89 +111,89 @@ function readReferenceTable<T>(sheetName: string, columnMap: Record<string, { co
 }
 
 export class Referentiel {
-  static projets(): Projet[] {
-    return readReferenceTable<Projet>(PROJETS_SHEET_NAME, PROJETS_SCHEMA, 'projets');
+  static projects(): Project[] {
+    return readReferenceTable<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, 'projects');
   }
 
   /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
-  static projetByGmailLabelId(labelId: string): Projet | null {
-    return Referentiel.projets().find(p => p.gmailLabelId === labelId) || null;
+  static projectByGmailLabelId(labelId: string): Project | null {
+    return Referentiel.projects().find(p => p.gmailLabelId === labelId) || null;
   }
 
   static themes(): Theme[] {
     return readReferenceTable<Theme>(THEMES_SHEET_NAME, THEMES_SCHEMA, 'themes');
   }
 
-  static sousThemes(themeCode?: string): SousTheme[] {
-    const all = readReferenceTable<SousTheme>(SOUS_THEMES_SHEET_NAME, SOUS_THEMES_SCHEMA, 'sousThemes');
+  static subThemes(themeCode?: string): SubTheme[] {
+    const all = readReferenceTable<SubTheme>(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, 'subThemes');
     return themeCode ? all.filter(s => s.themeCode === themeCode) : all;
   }
 
-  static logiciels(role?: RoleLogiciel): Logiciel[] {
-    const all = readReferenceTable<Logiciel>(LOGICIELS_SHEET_NAME, LOGICIELS_SCHEMA, 'logiciels');
+  static software(role?: SoftwareRole): Software[] {
+    const all = readReferenceTable<Software>(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, 'software');
     return role ? all.filter(l => l.role === role) : all;
   }
 
-  static personnes(): Personne[] {
-    return readReferenceTable<Personne>(PERSONNES_SHEET_NAME, PERSONNES_SCHEMA, 'personnes');
+  static people(): Person[] {
+    return readReferenceTable<Person>(PEOPLE_SHEET_NAME, PEOPLE_SCHEMA, 'people');
   }
 
-  static personneByEmail(email: string): Personne | null {
+  static personByEmail(email: string): Person | null {
     const needle = email.trim().toLowerCase();
-    return Referentiel.personnes().find(p => p.email.trim().toLowerCase() === needle) || null;
+    return Referentiel.people().find(p => p.email.trim().toLowerCase() === needle) || null;
   }
 
-  static statuts(domaine: Domaine): Statut[] {
-    return readReferenceTable<Statut>(STATUTS_SHEET_NAME, STATUTS_SCHEMA, 'statuts').filter(s => s.domaine === domaine);
+  static statuses(domain: Domain): Status[] {
+    return readReferenceTable<Status>(STATUSES_SHEET_NAME, STATUSES_SCHEMA, 'statuses').filter(s => s.domain === domain);
   }
 
-  static typesDoc(): TypeDoc[] {
-    return readReferenceTable<TypeDoc>(TYPES_DOC_SHEET_NAME, TYPES_DOC_SCHEMA, 'typesDoc');
+  static docTypes(): DocType[] {
+    return readReferenceTable<DocType>(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, 'docTypes');
   }
 
   /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
-  static reglesClassification(): RegleClassification[] {
-    return readReferenceTable<RegleClassification>(REGLES_CLASSIFICATION_SHEET_NAME, REGLES_CLASSIFICATION_SCHEMA, 'reglesClassification').filter(
-      r => r.actif
+  static classificationRules(): ClassificationRule[] {
+    return readReferenceTable<ClassificationRule>(CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA, 'classificationRules').filter(
+      r => r.active
     );
   }
 
   /** Motifs de coupure des mails (§5.2.3) — seules les règles actives sont retournées. */
-  static reglesNettoyage(): RegleNettoyage[] {
-    return readReferenceTable<RegleNettoyage>(REGLES_NETTOYAGE_SHEET_NAME, REGLES_NETTOYAGE_SCHEMA, 'reglesNettoyage').filter(r => r.actif);
+  static cleaningRules(): CleaningRule[] {
+    return readReferenceTable<CleaningRule>(CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA, 'cleaningRules').filter(r => r.active);
   }
 
-  static documents(filtre?: DocFiltre): DocumentEntry[] {
+  static documents(filter?: DocFilter): DocumentEntry[] {
     let all = documentsRepo().findAll();
-    if (filtre?.projetCode) all = all.filter(d => d.projetCode === filtre.projetCode);
-    if (filtre?.typeCode) all = all.filter(d => d.typeCode === filtre.typeCode);
-    if (filtre?.confidentialite) all = all.filter(d => d.confidentialite === filtre.confidentialite);
-    if (filtre?.statutDocument) all = all.filter(d => d.statutDocument === filtre.statutDocument);
+    if (filter?.projectCode) all = all.filter(d => d.projectCode === filter.projectCode);
+    if (filter?.typeCode) all = all.filter(d => d.typeCode === filter.typeCode);
+    if (filter?.confidentiality) all = all.filter(d => d.confidentiality === filter.confidentiality);
+    if (filter?.documentStatus) all = all.filter(d => d.documentStatus === filter.documentStatus);
     return all;
   }
 
-  static threads(filtre?: ThreadFiltre): ThreadEntry[] {
+  static threads(filter?: ThreadFilter): ThreadEntry[] {
     let all = threadsRepo().findAll();
-    if (filtre?.projetCode) all = all.filter(t => t.projetCode === filtre.projetCode);
-    if (filtre?.regime) all = all.filter(t => t.regime === filtre.regime);
-    if (filtre?.confidentialite) all = all.filter(t => t.confidentialite === filtre.confidentialite);
+    if (filter?.projectCode) all = all.filter(t => t.projectCode === filter.projectCode);
+    if (filter?.regime) all = all.filter(t => t.regime === filter.regime);
+    if (filter?.confidentiality) all = all.filter(t => t.confidentiality === filter.confidentiality);
     return all;
   }
 
   /** Résolution générique par code contre l'une des tables de référence. */
-  static resolve<T>(collection: 'projets' | 'themes' | 'sousThemes' | 'logiciels' | 'personnes', code: string): T | null {
+  static resolve<T>(collection: 'projects' | 'themes' | 'subThemes' | 'software' | 'people', code: string): T | null {
     const needle = code.trim().toUpperCase();
     switch (collection) {
-      case 'projets':
-        return (Referentiel.projets().find(p => p.code === needle) as unknown as T) || null;
+      case 'projects':
+        return (Referentiel.projects().find(p => p.code === needle) as unknown as T) || null;
       case 'themes':
         return (Referentiel.themes().find(t => t.code === needle) as unknown as T) || null;
-      case 'sousThemes':
-        return (Referentiel.sousThemes().find(s => s.code === needle) as unknown as T) || null;
-      case 'logiciels':
-        return (Referentiel.logiciels().find(l => l.code === needle) as unknown as T) || null;
-      case 'personnes':
-        return (Referentiel.personnes().find(p => p.code === needle) as unknown as T) || null;
+      case 'subThemes':
+        return (Referentiel.subThemes().find(s => s.code === needle) as unknown as T) || null;
+      case 'software':
+        return (Referentiel.software().find(l => l.code === needle) as unknown as T) || null;
+      case 'people':
+        return (Referentiel.people().find(p => p.code === needle) as unknown as T) || null;
       default:
         return null;
     }
@@ -209,7 +209,7 @@ export class Referentiel {
 // ---------------------------------------------------------------------------
 // Fabriques de repository pour les modules écrivains — règle d'or #2 :
 // aucun accès direct à SpreadsheetApp hors de core/data. rag écrit
-// DOCUMENTS/THREADS/MAILS, backlog écrit REUNIONS ; les deux passent par
+// DOCUMENTS/THREADS/EMAILS, backlog écrit MEETINGS ; les deux passent par
 // ici plutôt que d'ouvrir le référentiel eux-mêmes.
 // ---------------------------------------------------------------------------
 
@@ -217,14 +217,14 @@ export function documentsRepo(): SheetRepository<DocumentEntry> {
   return new SheetRepository<DocumentEntry>(referentielId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next('DOC'));
 }
 
-export function reunionsRepo(): SheetRepository<ReunionEntry> {
-  return new SheetRepository<ReunionEntry>(referentielId(), REUNIONS_SHEET_NAME, REUNIONS_SCHEMA, () => Ids.next('MTG'));
+export function meetingsRepo(): SheetRepository<MeetingEntry> {
+  return new SheetRepository<MeetingEntry>(referentielId(), MEETINGS_SHEET_NAME, MEETINGS_SCHEMA, () => Ids.next('MTG'));
 }
 
 export function threadsRepo(): SheetRepository<ThreadEntry> {
   return new SheetRepository<ThreadEntry>(referentielId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next('THR'));
 }
 
-export function mailsRepo(): SheetRepository<MailEntry> {
-  return new SheetRepository<MailEntry>(referentielId(), MAILS_SHEET_NAME, MAILS_SCHEMA, () => Ids.next('MSG'));
+export function emailsRepo(): SheetRepository<EmailEntry> {
+  return new SheetRepository<EmailEntry>(referentielId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next('MSG'));
 }

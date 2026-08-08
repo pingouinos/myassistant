@@ -14,25 +14,25 @@ export interface DocumentSummary {
   id: string;
   driveId: string;
   url: string;
-  titre: string;
+  title: string;
   typeCode: string;
   typeLabel: string;
-  projetCode: string;
-  projetLabel: string;
+  projectCode: string;
+  projectLabel: string;
   themes: string[];
   themeLabels: string[];
-  sousThemes: string[];
-  sousThemeLabels: string[];
-  logiciels: string[];
-  logicielLabels: string[];
-  statutDocument: string;
-  confidentialite: string;
-  dateScan: string;
+  subThemes: string[];
+  subThemeLabels: string[];
+  software: string[];
+  softwareLabels: string[];
+  documentStatus: string;
+  confidentiality: string;
+  scanDate: string;
   curated: boolean;
 }
 
-function labelMap_<T extends { code: string; libelle: string }>(rows: T[]): Map<string, string> {
-  return new Map(rows.map(row => [row.code, row.libelle]));
+function labelMap_<T extends { code: string; label: string }>(rows: T[]): Map<string, string> {
+  return new Map(rows.map(row => [row.code, row.label]));
 }
 
 function labelsFor_(codes: string[], map: Map<string, string>): string[] {
@@ -41,10 +41,10 @@ function labelsFor_(codes: string[], map: Map<string, string>): string[] {
 
 export function buildDocumentSummaries(): DocumentSummary[] {
   const themeLabels = labelMap_(Referentiel.themes());
-  const sousThemeLabels = labelMap_(Referentiel.sousThemes());
-  const logicielLabels = labelMap_(Referentiel.logiciels());
-  const projetLabels = labelMap_(Referentiel.projets());
-  const typeLabels = labelMap_(Referentiel.typesDoc());
+  const subThemeLabels = labelMap_(Referentiel.subThemes());
+  const softwareLabels = labelMap_(Referentiel.software());
+  const projectLabels = labelMap_(Referentiel.projects());
+  const typeLabels = labelMap_(Referentiel.docTypes());
 
   const curatedTargetIds = new Set(
     listCuratedSources()
@@ -56,20 +56,20 @@ export function buildDocumentSummaries(): DocumentSummary[] {
     id: doc.id,
     driveId: doc.driveId,
     url: doc.url,
-    titre: doc.titre,
+    title: doc.title,
     typeCode: doc.typeCode,
     typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
-    projetCode: doc.projetCode,
-    projetLabel: projetLabels.get(doc.projetCode) || doc.projetCode,
+    projectCode: doc.projectCode,
+    projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
     themes: doc.themes,
     themeLabels: labelsFor_(doc.themes, themeLabels),
-    sousThemes: doc.sousThemes,
-    sousThemeLabels: labelsFor_(doc.sousThemes, sousThemeLabels),
-    logiciels: doc.logiciels,
-    logicielLabels: labelsFor_(doc.logiciels, logicielLabels),
-    statutDocument: doc.statutDocument,
-    confidentialite: doc.confidentialite,
-    dateScan: doc.dateScan,
+    subThemes: doc.subThemes,
+    subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
+    software: doc.software,
+    softwareLabels: labelsFor_(doc.software, softwareLabels),
+    documentStatus: doc.documentStatus,
+    confidentiality: doc.confidentiality,
+    scanDate: doc.scanDate,
     curated: curatedTargetIds.has(doc.driveId)
   }));
 }

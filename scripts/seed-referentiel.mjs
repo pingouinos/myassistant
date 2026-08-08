@@ -22,44 +22,44 @@ const REFERENTIEL_TITLE = 'MYASSISTANT-REFERENCE';
 // (nom d'onglet, en-têtes) — les noms de colonnes DOIVENT correspondre
 // exactement à `column` dans packages/core/src/referentiel/types.ts.
 const SHEETS_SPEC = [
-  ['PROJETS', ['code', 'libelle', 'perimetre', 'statut', 'pilote', 'dateDebut', 'dateFin', 'gmailLabelId', 'gmailLabelName']],
-  ['THEMES', ['code', 'libelle']],
-  ['SOUS_THEMES', ['code', 'libelle', 'themeCode']],
-  ['LOGICIELS', ['code', 'libelle', 'editeur', 'role', 'statutMigration']],
-  ['PERSONNES', ['code', 'nom', 'email', 'entite', 'role']],
-  ['STATUTS', ['code', 'domaine', 'libelle', 'ordre']],
-  ['TYPES_DOC', ['code', 'libelle', 'mimeTypes', 'extracteur']],
+  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName']],
+  ['THEMES', ['code', 'label']],
+  ['SUBTHEMES', ['code', 'label', 'themeCode']],
+  ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
+  ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
+  ['STATUSES', ['code', 'domain', 'label', 'order']],
+  ['DOC_TYPES', ['code', 'label', 'mimeTypes', 'extractor']],
   [
     'DOCUMENTS',
     [
-      'id', 'driveId', 'url', 'titre', 'mimeType', 'typeCode', 'projetCode', 'themes', 'sousThemes', 'logiciels',
-      'dateDocument', 'auteur', 'contentHash', 'dateScan', 'statutScan', 'statutDocument', 'remplacePar',
-      'confidentialite', 'inscriptible', 'createdAt', 'updatedAt', 'status'
+      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
+      'documentDate', 'author', 'contentHash', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
+      'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
     ]
   ],
-  ['REUNIONS', ['id', 'docId', 'serie', 'date', 'participants', 'projetCode', 'eventId', 'createdAt', 'updatedAt', 'status']],
+  ['MEETINGS', ['id', 'docId', 'series', 'date', 'participants', 'projectCode', 'eventId', 'createdAt', 'updatedAt', 'status']],
   [
     'THREADS',
     [
-      'id', 'gmailThreadId', 'sujet', 'resume', 'projetCode', 'themes', 'sousThemes', 'logiciels', 'participants',
-      'dateDebut', 'dateDernierMessage', 'nbMessages', 'dernierHistoryId', 'contentFileId', 'regime',
-      'confidentialite', 'statutScan', 'dateScan', 'createdAt', 'updatedAt', 'status'
+      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'themes', 'subThemes', 'software', 'participants',
+      'startDate', 'lastMessageDate', 'messageCount', 'lastHistoryId', 'contentFileId', 'regime',
+      'confidentiality', 'scanStatus', 'scanDate', 'createdAt', 'updatedAt', 'status'
     ]
   ],
-  ['MAILS', ['id', 'threadId', 'gmailMessageId', 'expediteur', 'date', 'hasAttachments', 'dateExtraction', 'createdAt', 'updatedAt', 'status']],
-  ['LIENS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
-  ['REGLES_CLASSIFICATION', ['id', 'pattern', 'champ', 'valeur', 'actif']],
-  ['REGLES_NETTOYAGE', ['type', 'pattern', 'actif', 'commentaire']]
+  ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
+  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
+  ['CLASSIFICATION_RULES', ['id', 'pattern', 'field', 'value', 'active']],
+  ['CLEANING_RULES', ['type', 'pattern', 'active', 'comment']]
 ];
 
 // Jeu initial de logiciels connus (§8 étape 5) — à ajuster à la main une
 // fois le classeur créé (rôles/statuts de migration réels).
-const SEED_LOGICIELS = [
-  ['WINDCHILL', 'Windchill', 'PTC', 'cible', 'en_cours'],
-  ['CATIA_V5R33', 'CATIA V5 R33', 'Dassault Systèmes', 'peripherique', 'stable'],
-  ['VPM', 'VPM', 'Dassault Systèmes', 'peripherique', 'stable'],
-  ['CIRCE', 'CIRCE', '', 'source', 'a_remplacer'],
-  ['CAPITAL', 'Siemens Capital', 'Siemens', 'cible', 'en_cours']
+const SEED_SOFTWARE = [
+  ['WINDCHILL', 'Windchill', 'PTC', 'target', 'in_progress'],
+  ['CATIA_V5R33', 'CATIA V5 R33', 'Dassault Systèmes', 'peripheral', 'stable'],
+  ['VPM', 'VPM', 'Dassault Systèmes', 'peripheral', 'stable'],
+  ['CIRCE', 'CIRCE', '', 'source', 'to_replace'],
+  ['CAPITAL', 'Siemens Capital', 'Siemens', 'target', 'in_progress']
 ];
 
 async function main() {
@@ -107,16 +107,16 @@ async function main() {
   });
   console.log('En-têtes posés sur tous les onglets.');
 
-  // Jeu initial de logiciels — seulement si l'onglet LOGICIELS est vide (pas de ré-écriture destructive à chaque relance).
-  const logicielsValues = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'LOGICIELS!A2:A' });
-  if (!logicielsValues.data.values || logicielsValues.data.values.length === 0) {
+  // Jeu initial de logiciels — seulement si l'onglet SOFTWARE est vide (pas de ré-écriture destructive à chaque relance).
+  const softwareValues = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'SOFTWARE!A2:A' });
+  if (!softwareValues.data.values || softwareValues.data.values.length === 0) {
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: 'LOGICIELS!A1',
+      range: 'SOFTWARE!A1',
       valueInputOption: 'RAW',
-      requestBody: { values: SEED_LOGICIELS }
+      requestBody: { values: SEED_SOFTWARE }
     });
-    console.log(`Jeu initial de logiciels inséré (${SEED_LOGICIELS.length} lignes) — à revoir/compléter à la main.`);
+    console.log(`Jeu initial de logiciels inséré (${SEED_SOFTWARE.length} lignes) — à revoir/compléter à la main.`);
   }
 
   if (defaultSheetId !== null && current.data.sheets.length > 1) {

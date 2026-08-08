@@ -1,5 +1,5 @@
 /**
- * Pré-classification par règles (ARCHITECTURE.md §5.1) : `REGLES_CLASSIFICATION`
+ * Pré-classification par règles (ARCHITECTURE.md §5.1) : `CLASSIFICATION_RULES`
  * (référentiel) associe un motif regex à une valeur de champ. L'humain
  * corrige ensuite dans DOCUMENTS/THREADS plutôt que de tout saisir à la
  * main — aucune règle ne doit être vue comme définitive.
@@ -13,20 +13,20 @@ export interface ClassificationInput {
 }
 
 export interface ClassificationResult {
-  projetCode: string;
+  projectCode: string;
   themes: string[];
-  sousThemes: string[];
-  logiciels: string[];
+  subThemes: string[];
+  software: string[];
 }
 
 export function classifyDocument(input: ClassificationInput): ClassificationResult {
-  const rules = Referentiel.reglesClassification();
+  const rules = Referentiel.classificationRules();
   const haystack = `${input.title}\n${input.text}`;
 
-  let projetCode = '';
+  let projectCode = '';
   const themes = new Set<string>();
-  const sousThemes = new Set<string>();
-  const logiciels = new Set<string>();
+  const subThemes = new Set<string>();
+  const software = new Set<string>();
 
   rules.forEach(rule => {
     let regex: RegExp;
@@ -37,16 +37,16 @@ export function classifyDocument(input: ClassificationInput): ClassificationResu
     }
     if (!regex.test(haystack)) return;
 
-    if (rule.champ === 'projetCode' && !projetCode) projetCode = rule.valeur;
-    if (rule.champ === 'themes') themes.add(rule.valeur);
-    if (rule.champ === 'sousThemes') sousThemes.add(rule.valeur);
-    if (rule.champ === 'logiciels') logiciels.add(rule.valeur);
+    if (rule.field === 'projectCode' && !projectCode) projectCode = rule.value;
+    if (rule.field === 'themes') themes.add(rule.value);
+    if (rule.field === 'subThemes') subThemes.add(rule.value);
+    if (rule.field === 'software') software.add(rule.value);
   });
 
   return {
-    projetCode,
+    projectCode,
     themes: Array.from(themes),
-    sousThemes: Array.from(sousThemes),
-    logiciels: Array.from(logiciels)
+    subThemes: Array.from(subThemes),
+    software: Array.from(software)
   };
 }

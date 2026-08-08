@@ -469,21 +469,21 @@ function populateSelectOptions(selectEl, values) {
 }
 
 function populateDocumentFilters(docs) {
-  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projetLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projectLabel; }).filter(Boolean));
   populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
-  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.statutDocument; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.documentStatus; }).filter(Boolean));
 }
 
 function documentStatusBadgesHtml(doc) {
   var badges = [];
-  if (doc.confidentialite === 'restreint') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
-  if (doc.statutDocument !== 'actif') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.statutDocument) + '</span>');
+  if (doc.confidentiality === 'restricted') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
+  if (doc.documentStatus !== 'active') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.documentStatus) + '</span>');
   if (doc.curated) badges.push('<span class="pill pill-success">' + escapeHtml(t('documents.curatedBadge')) + '</span>');
   return badges.join(' ');
 }
 
 function documentTagsHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.sousThemeLabels, doc.logicielLabels);
+  var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
@@ -500,12 +500,12 @@ function renderDocumentsTable(docs) {
   result.innerHTML = '';
   tbody.innerHTML = docs.map(function (doc) {
     return '<tr>' +
-      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.titre) + '</a></td>' +
+      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
       '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
-      '<td>' + escapeHtml(doc.projetLabel) + '</td>' +
+      '<td>' + escapeHtml(doc.projectLabel) + '</td>' +
       '<td>' + documentTagsHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
-      '<td>' + escapeHtml((doc.dateScan || '').slice(0, 10)) + '</td>' +
+      '<td>' + escapeHtml((doc.scanDate || '').slice(0, 10)) + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -518,10 +518,10 @@ function applyDocumentFilters() {
   var curatedOnly = document.getElementById('documents-filter-curated').checked;
 
   var filtered = allDocuments.filter(function (doc) {
-    if (search && doc.titre.toLowerCase().indexOf(search) === -1) return false;
-    if (project && doc.projetLabel !== project) return false;
+    if (search && doc.title.toLowerCase().indexOf(search) === -1) return false;
+    if (project && doc.projectLabel !== project) return false;
     if (type && doc.typeLabel !== type) return false;
-    if (status && doc.statutDocument !== status) return false;
+    if (status && doc.documentStatus !== status) return false;
     if (curatedOnly && !doc.curated) return false;
     return true;
   });

@@ -1,5 +1,5 @@
 /**
- * Le graphe inter-entités (ARCHITECTURE.md §4.5) — feuille `LIENS` du
+ * Le graphe inter-entités (ARCHITECTURE.md §4.5) — feuille `LINKS` du
  * référentiel partagé. C'est la pièce qui casse les silos : une action
  * pointe vers le fil de mail qui l'a produite, une tâche de planning vers
  * la note qui justifie un report.
@@ -13,9 +13,9 @@
 import { Ids } from '../ids';
 import { SheetRepository, Entity, Schema } from '../data';
 
-export type Relation = 'derive_de' | 'traite' | 'bloque' | 'documente' | 'remplace' | 'mentionne';
+export type Relation = 'derived_from' | 'addresses' | 'blocks' | 'documents' | 'replaces' | 'mentions';
 
-export interface Lien extends Entity {
+export interface Link extends Entity {
   sourceId: string;
   targetId: string;
   relation: Relation;
@@ -27,9 +27,9 @@ export interface LinkedEntity {
   relation: Relation;
 }
 
-export const LIENS_SHEET_NAME = 'LIENS';
+export const LINKS_SHEET_NAME = 'LINKS';
 
-export const LIENS_SCHEMA: Schema<Lien> = {
+export const LINKS_SCHEMA: Schema<Link> = {
   id: { column: 'id', type: 'string' },
   sourceId: { column: 'sourceId', type: 'string' },
   targetId: { column: 'targetId', type: 'string' },
@@ -41,8 +41,8 @@ export const LIENS_SCHEMA: Schema<Lien> = {
 };
 
 export class LinkGraph {
-  private static repo(referentielSpreadsheetId: string): SheetRepository<Lien> {
-    return new SheetRepository<Lien>(referentielSpreadsheetId, LIENS_SHEET_NAME, LIENS_SCHEMA);
+  private static repo(referentielSpreadsheetId: string): SheetRepository<Link> {
+    return new SheetRepository<Link>(referentielSpreadsheetId, LINKS_SHEET_NAME, LINKS_SCHEMA);
   }
 
   /**
@@ -50,7 +50,7 @@ export class LinkGraph {
    * doublon, l'ID étant dérivé du contenu — un second passage du
    * connecteur qui relie deux fois les mêmes entités est donc un no-op.
    */
-  static link(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation, createdBy = ''): Lien {
+  static link(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation, createdBy = ''): Link {
     const repo = LinkGraph.repo(referentielSpreadsheetId);
     const id = Ids.linkId(sourceId, relation, targetId);
     const existing = repo.findById(id);

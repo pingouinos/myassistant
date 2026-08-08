@@ -4,11 +4,11 @@
  * phrase par entrée), et un Markdown par axe thématique. Écrase les
  * fichiers existants plutôt que d'en recréer (`DriveIndex.writeMarkdown`)
  * pour que les URLs restent stables. Exclusion systématique des entrées
- * `restreint` (règle d'or #11) — appliquée ici, pas seulement en amont,
+ * `restricted` (règle d'or #11) — appliquée ici, pas seulement en amont,
  * en cas d'oubli dans un connecteur.
  */
 
-import { getConfig, Referentiel, DriveIndex, DocumentEntry, ThreadEntry, Projet } from '@myassistant/core';
+import { getConfig, Referentiel, DriveIndex, DocumentEntry, ThreadEntry, Project } from '@myassistant/core';
 
 export interface RenderResult {
   filesWritten: string[];
@@ -22,28 +22,28 @@ export function renderMarkdown(): RenderResult {
   const config = getConfig();
   const mailWindowDays = config.mailWindowDays;
 
-  const documents = Referentiel.documents({ statutDocument: 'actif' }).filter(d => d.confidentialite !== 'restreint');
-  const threads = Referentiel.threads().filter(t => t.confidentialite !== 'restreint' && isWithinWindowOrPermanent(t, mailWindowDays));
-  const projets = Referentiel.projets();
+  const documents = Referentiel.documents({ documentStatus: 'active' }).filter(d => d.confidentiality !== 'restricted');
+  const threads = Referentiel.threads().filter(t => t.confidentiality !== 'restricted' && isWithinWindowOrPermanent(t, mailWindowDays));
+  const projects = Referentiel.projects();
 
-  const byProjet = new Map<string, { docs: DocumentEntry[]; threads: ThreadEntry[] }>();
+  const byProject = new Map<string, { docs: DocumentEntry[]; threads: ThreadEntry[] }>();
   const bucket = (code: string) => {
-    if (!byProjet.has(code)) byProjet.set(code, { docs: [], threads: [] });
-    return byProjet.get(code)!;
+    if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
+    return byProject.get(code)!;
   };
-  documents.forEach(d => bucket(d.projetCode || 'NON_CLASSE').docs.push(d));
-  threads.forEach(t => bucket(t.projetCode || 'NON_CLASSE').threads.push(t));
+  documents.forEach(d => bucket(d.projectCode || 'NON_CLASSE').docs.push(d));
+  threads.forEach(t => bucket(t.projectCode || 'NON_CLASSE').threads.push(t));
 
   const filesWritten: string[] = [];
   let totalTokens = 0;
 
-  byProjet.forEach((entry, projetCode) => {
+  byProject.forEach((entry, projectCode) => {
     if (entry.docs.length === 0 && entry.threads.length === 0) return;
-    const projet = projets.find(p => p.code === projetCode);
-    const label = projet?.libelle || projetCode;
+    const project = projects.find(p => p.code === projectCode);
+    const label = project?.label || projectCode;
 
     const indexContent = renderIndex(label, entry.docs, entry.threads);
-    const indexFileName = `INDEX_${projetCode}.md`;
+    const indexFileName = `INDEX_${projectCode}.md`;
     DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
     filesWritten.push(indexFileName);
     totalTokens += estimateTokens(indexContent);
@@ -56,7 +56,7 @@ export function renderMarkdown(): RenderResult {
       const themeDocs = entry.docs.filter(d => d.themes.includes(themeCode));
       const themeThreads = entry.threads.filter(t => t.themes.includes(themeCode));
       const content = renderThemeFile(label, themeCode, themeDocs, themeThreads);
-      const fileName = `${projetCode}_${themeCode}.md`;
+      const fileName = `${projectCode}_${themeCode}.md`;
       DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
       filesWritten.push(fileName);
       totalTokens += estimateTokens(content);
@@ -67,7 +67,7 @@ export function renderMarkdown(): RenderResult {
     const untaggedThreads = entry.threads.filter(t => t.themes.length === 0);
     if (untaggedDocs.length > 0 || untaggedThreads.length > 0) {
       const content = renderThemeFile(label, 'DIVERS', untaggedDocs, untaggedThreads);
-      const fileName = `${projetCode}_DIVERS.md`;
+      const fileName = `${projectCode}_DIVERS.md`;
       DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
       filesWritten.push(fileName);
       totalTokens += estimateTokens(content);
@@ -79,20 +79,20 @@ export function renderMarkdown(): RenderResult {
 
 function isWithinWindowOrPermanent(thread: ThreadEntry, windowDays: number): boolean {
   if (thread.regime === 'permanent') return true;
-  const lastMs = new Date(thread.dateDernierMessage).getTime();
+  const lastMs = new Date(thread.lastMessageDate).getTime();
   if (isNaN(lastMs)) return false;
   return Date.now() - lastMs <= windowDays * 86400000;
 }
 
-function renderIndex(projetLabel: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
-  let md = `# INDEX — ${projetLabel}\n\n`;
+function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
+  let md = `# INDEX — ${projectLabel}\n\n`;
   md += `*Chargé systématiquement dans le GEM — un résumé d'une phrase par entrée. Le détail est dans les fichiers par thème.*\n\n`;
   md += `*Dernière génération : ${new Date().toISOString()}*\n\n---\n\n`;
 
   if (docs.length > 0) {
     md += `## Documents\n\n`;
     docs.forEach(d => {
-      md += `- **${d.titre}** (${d.typeCode}) — [Ouvrir](${d.url})${d.themes.length ? ' — ' + d.themes.join(', ') : ''}\n`;
+      md += `- **${d.title}** (${d.typeCode}) — [Ouvrir](${d.url})${d.themes.length ? ' — ' + d.themes.join(', ') : ''}\n`;
     });
     md += '\n';
   }
@@ -100,8 +100,8 @@ function renderIndex(projetLabel: string, docs: DocumentEntry[], threads: Thread
   if (threads.length > 0) {
     md += `## Fils de discussion\n\n`;
     threads.forEach(t => {
-      const summary = t.resume || '(résumé non saisi — compléter la colonne "resume" de THREADS)';
-      md += `- **${t.sujet}** — ${summary} (${t.nbMessages} message(s), dernier le ${t.dateDernierMessage.slice(0, 10)})\n`;
+      const summary = t.summary || '(résumé non saisi — compléter la colonne "summary" de THREADS)';
+      md += `- **${t.subject}** — ${summary} (${t.messageCount} message(s), dernier le ${t.lastMessageDate.slice(0, 10)})\n`;
     });
     md += '\n';
   }
@@ -109,20 +109,20 @@ function renderIndex(projetLabel: string, docs: DocumentEntry[], threads: Thread
   return md;
 }
 
-function renderThemeFile(projetLabel: string, themeCode: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
-  let md = `# ${projetLabel} — ${themeCode}\n\n`;
+function renderThemeFile(projectLabel: string, themeCode: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
+  let md = `# ${projectLabel} — ${themeCode}\n\n`;
   md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction.*\n\n---\n\n`;
 
   docs.forEach(d => {
     md += frontMatterDocument(d) + '\n';
-    md += `## ${d.titre}\n\n🔗 [Ouvrir le document](${d.url})\n\n`;
-    md += `(Contenu extrait non dupliqué ici — voir DOCUMENTS.contentHash/dateScan dans le référentiel pour l'état du dernier scan.)\n\n---\n\n`;
+    md += `## ${d.title}\n\n🔗 [Ouvrir le document](${d.url})\n\n`;
+    md += `(Contenu extrait non dupliqué ici — voir DOCUMENTS.contentHash/scanDate dans le référentiel pour l'état du dernier scan.)\n\n---\n\n`;
   });
 
   threads.forEach(t => {
     md += frontMatterThread(t) + '\n';
-    md += `## ${t.sujet}\n\n${t.resume ? t.resume + '\n\n' : ''}`;
-    md += `*${t.nbMessages} message(s), du ${t.dateDebut.slice(0, 10)} au ${t.dateDernierMessage.slice(0, 10)}.*\n\n---\n\n`;
+    md += `## ${t.subject}\n\n${t.summary ? t.summary + '\n\n' : ''}`;
+    md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n---\n\n`;
   });
 
   return md;
@@ -132,22 +132,22 @@ function frontMatterThread(t: ThreadEntry): string {
   return [
     '---',
     `id: ${t.id}`,
-    `titre: ${t.sujet}`,
+    `title: ${t.subject}`,
     'source: gmail',
     `url: https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`,
     'type: thread',
     `participants: [${t.participants.join(', ')}]`,
-    `date_debut: ${t.dateDebut.slice(0, 10)}`,
-    `date_dernier_message: ${t.dateDernierMessage.slice(0, 10)}`,
-    `nb_messages: ${t.nbMessages}`,
-    `date_scan: ${t.dateScan.slice(0, 10)}`,
-    `projet: ${t.projetCode}`,
+    `start_date: ${t.startDate.slice(0, 10)}`,
+    `last_message_date: ${t.lastMessageDate.slice(0, 10)}`,
+    `message_count: ${t.messageCount}`,
+    `scan_date: ${t.scanDate.slice(0, 10)}`,
+    `project: ${t.projectCode}`,
     `themes: [${t.themes.join(', ')}]`,
-    `sous_themes: [${t.sousThemes.join(', ')}]`,
-    `logiciels: [${t.logiciels.join(', ')}]`,
+    `sub_themes: [${t.subThemes.join(', ')}]`,
+    `software: [${t.software.join(', ')}]`,
     `regime: ${t.regime}`,
-    `statut: actif`,
-    'remplace_par: null',
+    `status: active`,
+    'replaced_by: null',
     '---'
   ].join('\n');
 }
@@ -156,18 +156,18 @@ function frontMatterDocument(d: DocumentEntry): string {
   return [
     '---',
     `id: ${d.id}`,
-    `titre: ${d.titre}`,
+    `title: ${d.title}`,
     'source: drive',
     `url: ${d.url}`,
     `type: ${d.typeCode}`,
-    `date_document: ${(d.dateDocument || '').slice(0, 10)}`,
-    `date_scan: ${(d.dateScan || '').slice(0, 10)}`,
-    `projet: ${d.projetCode}`,
+    `document_date: ${(d.documentDate || '').slice(0, 10)}`,
+    `scan_date: ${(d.scanDate || '').slice(0, 10)}`,
+    `project: ${d.projectCode}`,
     `themes: [${d.themes.join(', ')}]`,
-    `sous_themes: [${d.sousThemes.join(', ')}]`,
-    `logiciels: [${d.logiciels.join(', ')}]`,
-    `statut: ${d.statutDocument}`,
-    `remplace_par: ${d.remplacePar || 'null'}`,
+    `sub_themes: [${d.subThemes.join(', ')}]`,
+    `software: [${d.software.join(', ')}]`,
+    `status: ${d.documentStatus}`,
+    `replaced_by: ${d.replacedBy || 'null'}`,
     '---'
   ].join('\n');
 }
@@ -176,6 +176,6 @@ function estimateTokens(content: string): number {
   return Math.ceil(content.length / 4);
 }
 
-export function findProjetLabel(projets: Projet[], code: string): string {
-  return projets.find(p => p.code === code)?.libelle || code;
+export function findProjectLabel(projects: Project[], code: string): string {
+  return projects.find(p => p.code === code)?.label || code;
 }

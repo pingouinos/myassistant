@@ -1,7 +1,7 @@
 /**
  * Nettoyage des corps de mail (ARCHITECTURE.md §5.2.3), dans cet ordre :
  * retrait du texte cité, puis coupe à la première signature/mention
- * légale rencontrée. Les motifs vivent dans REGLES_NETTOYAGE (feuille du
+ * légale rencontrée. Les motifs vivent dans CLEANING_RULES (feuille du
  * référentiel), pas en dur ici — ajustables sans déploiement, l'exhaustivité
  * n'étant pas visée (le pire cas est un peu de redondance, jamais une
  * perte de contenu).
@@ -10,16 +10,16 @@
 import { Referentiel } from '@myassistant/core';
 
 export function cleanMailBody(rawBody: string): string {
-  const rules = Referentiel.reglesNettoyage();
+  const rules = Referentiel.cleaningRules();
   let text = rawBody;
 
   rules
-    .filter(r => r.type === 'citation')
+    .filter(r => r.type === 'quote')
     .forEach(rule => {
       text = cutAtFirstMatch(text, rule.pattern);
     });
 
-  const cutRules = rules.filter(r => r.type === 'signature' || r.type === 'mention_legale');
+  const cutRules = rules.filter(r => r.type === 'signature' || r.type === 'legal_notice');
   let earliestCutIndex = -1;
   cutRules.forEach(rule => {
     const index = safeSearchIndex(text, rule.pattern);
@@ -43,7 +43,7 @@ function safeSearchIndex(text: string, pattern: string): number {
     const match = regex.exec(text);
     return match ? match.index : -1;
   } catch {
-    return -1; // pattern invalide dans REGLES_NETTOYAGE : ignoré plutôt que de faire planter tout le job.
+    return -1; // pattern invalide dans CLEANING_RULES : ignoré plutôt que de faire planter tout le job.
   }
 }
 

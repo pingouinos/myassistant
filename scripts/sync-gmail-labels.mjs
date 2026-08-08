@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Crée/renomme les labels Gmail `{mailLabelPrefix}{code}` à partir de
- * PROJETS (ARCHITECTURE.md §4.3.1) : le référentiel est la source, Gmail
+ * PROJECTS (ARCHITECTURE.md §4.3.1) : le référentiel est la source, Gmail
  * est la projection. Stocke l'ID du label (jamais son nom) dans
  * `gmailLabelId`. Signale les labels orphelins (préfixés mais sans
  * correspondance côté référentiel) sans jamais les supprimer.
@@ -28,28 +28,28 @@ function loadLocalConfig() {
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 }
 
-const PROJETS_HEADERS = ['code', 'libelle', 'perimetre', 'statut', 'pilote', 'dateDebut', 'dateFin', 'gmailLabelId', 'gmailLabelName'];
+const PROJECTS_HEADERS = ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName'];
 
-async function readProjets(sheets, spreadsheetId) {
-  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'PROJETS!A1:Z' });
+async function readProjects(sheets, spreadsheetId) {
+  const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'PROJECTS!A1:Z' });
   const rows = res.data.values || [];
-  if (rows.length < 2) return { headerIndex: {}, projets: [] };
+  if (rows.length < 2) return { headerIndex: {}, projects: [] };
 
   const headers = rows[0];
   const headerIndex = {};
-  PROJETS_HEADERS.forEach(h => {
+  PROJECTS_HEADERS.forEach(h => {
     headerIndex[h] = headers.indexOf(h);
   });
 
-  const projets = rows.slice(1).map((row, i) => ({
+  const projects = rows.slice(1).map((row, i) => ({
     rowNumber: i + 2,
     code: row[headerIndex.code] || '',
-    libelle: row[headerIndex.libelle] || '',
+    label: row[headerIndex.label] || '',
     gmailLabelId: row[headerIndex.gmailLabelId] || '',
     gmailLabelName: row[headerIndex.gmailLabelName] || ''
   })).filter(p => p.code);
 
-  return { headerIndex, projets };
+  return { headerIndex, projects };
 }
 
 async function main() {
@@ -59,9 +59,9 @@ async function main() {
   const sheets = google.sheets({ version: 'v4', auth });
   const gmail = google.gmail({ version: 'v1', auth });
 
-  const { headerIndex, projets } = await readProjets(sheets, config.referentielSpreadsheetId);
-  if (projets.length === 0) {
-    console.log('Aucun projet dans PROJETS — rien à synchroniser.');
+  const { headerIndex, projects } = await readProjects(sheets, config.referentielSpreadsheetId);
+  if (projects.length === 0) {
+    console.log('Aucun projet dans PROJECTS — rien à synchroniser.');
     return;
   }
 
@@ -70,10 +70,10 @@ async function main() {
 
   const updates = []; // { rowNumber, gmailLabelId, gmailLabelName }
 
-  for (const projet of projets) {
-    const desiredName = `${prefix}${projet.code}`;
+  for (const project of projects) {
+    const desiredName = `${prefix}${project.code}`;
 
-    let label = projet.gmailLabelId ? labelsById.get(projet.gmailLabelId) : null;
+    let label = project.gmailLabelId ? labelsById.get(project.gmailLabelId) : null;
 
     if (!label) {
       // Pas d'ID connu (ou ID stocké invalide/label supprimé) : cherche par nom avant de créer, pour ne pas dupliquer un label déjà présent.
@@ -93,28 +93,28 @@ async function main() {
       console.log(`Label renommé : ${label.id} → ${desiredName}`);
     }
 
-    if (projet.gmailLabelId !== label.id || projet.gmailLabelName !== label.name) {
-      updates.push({ rowNumber: projet.rowNumber, gmailLabelId: label.id, gmailLabelName: label.name });
+    if (project.gmailLabelId !== label.id || project.gmailLabelName !== label.name) {
+      updates.push({ rowNumber: project.rowNumber, gmailLabelId: label.id, gmailLabelName: label.name });
     }
   }
 
   if (updates.length > 0) {
     const data = updates.flatMap(u => [
-      { range: `PROJETS!${colLetter(headerIndex.gmailLabelId)}${u.rowNumber}`, values: [[u.gmailLabelId]] },
-      { range: `PROJETS!${colLetter(headerIndex.gmailLabelName)}${u.rowNumber}`, values: [[u.gmailLabelName]] }
+      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelId)}${u.rowNumber}`, values: [[u.gmailLabelId]] },
+      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelName)}${u.rowNumber}`, values: [[u.gmailLabelName]] }
     ]);
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: config.referentielSpreadsheetId,
       requestBody: { valueInputOption: 'RAW', data }
     });
-    console.log(`PROJETS mis à jour pour ${updates.length} ligne(s).`);
+    console.log(`PROJECTS mis à jour pour ${updates.length} ligne(s).`);
   }
 
-  // Labels orphelins : préfixés mais sans correspondance dans PROJETS. Signalés, jamais supprimés.
-  const knownIds = new Set(projets.map(p => p.gmailLabelId).filter(Boolean).concat(updates.map(u => u.gmailLabelId)));
+  // Labels orphelins : préfixés mais sans correspondance dans PROJECTS. Signalés, jamais supprimés.
+  const knownIds = new Set(projects.map(p => p.gmailLabelId).filter(Boolean).concat(updates.map(u => u.gmailLabelId)));
   const orphans = (labelList.data.labels || []).filter(l => l.name?.startsWith(prefix) && !knownIds.has(l.id));
   if (orphans.length > 0) {
-    console.log(`\n⚠️  Labels sous "${prefix}" sans correspondance dans PROJETS (non supprimés) :`);
+    console.log(`\n⚠️  Labels sous "${prefix}" sans correspondance dans PROJECTS (non supprimés) :`);
     orphans.forEach(l => console.log(`  - ${l.name} (${l.id})`));
   }
 

@@ -85,7 +85,7 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
 
 function resolveTypeCode(file: DiscoveredFile): string {
   if (file.isMeetingNote) return 'NOTE_REUNION';
-  const match = Referentiel.typesDoc().find(t => t.mimeTypes.includes(file.mimeType));
+  const match = Referentiel.docTypes().find(t => t.mimeTypes.includes(file.mimeType));
   return match ? match.code : 'AUTRE';
 }
 
@@ -114,21 +114,21 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,
     url: file.url,
-    titre: file.name,
+    title: file.name,
     mimeType: file.mimeType,
     typeCode,
-    projetCode: classification.projetCode,
+    projectCode: classification.projectCode,
     themes: classification.themes,
-    sousThemes: classification.sousThemes,
-    logiciels: classification.logiciels,
-    dateDocument: file.lastUpdated.toISOString(),
+    subThemes: classification.subThemes,
+    software: classification.software,
+    documentDate: file.lastUpdated.toISOString(),
     contentHash: newHash,
-    dateScan: new Date().toISOString(),
-    statutScan: 'scanne',
-    statutDocument: 'actif',
-    // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restreint' (§5.2.2).
-    confidentialite: 'normal',
-    inscriptible: DriveIndex.isWritable(file.fileId)
+    scanDate: new Date().toISOString(),
+    scanStatus: 'scanned',
+    documentStatus: 'active',
+    // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restricted' (§5.2.2).
+    confidentiality: 'normal',
+    writable: DriveIndex.isWritable(file.fileId)
   };
 
   if (existing) {
@@ -136,8 +136,8 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
   } else {
     repo.insert({
       ...patch,
-      auteur: '',
-      remplacePar: ''
+      author: '',
+      replacedBy: ''
     } as Omit<DocumentEntry, 'id' | 'createdAt' | 'updatedAt'>);
   }
 }

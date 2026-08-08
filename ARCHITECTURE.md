@@ -119,7 +119,7 @@ myassistant/
 │   │   │   ├── mail/                # ingestion Gmail par fils
 │   │   │   │   ├── fetch.ts         # requêtes, fenêtre, promotion
 │   │   │   │   ├── clean.ts         # citations, signatures, disclaimers
-│   │   │   │   └── labels.ts        # synchronisation labels ← PROJETS
+│   │   │   │   └── labels.ts        # synchronisation labels ← PROJECTS
 │   │   │   ├── classifier/
 │   │   │   ├── renderer/            # génération Markdown
 │   │   │   └── ui/                  # webapp de contrôle
@@ -155,7 +155,7 @@ myassistant/
 │       └── dist/planner.gs
 └── scripts/
     ├── seed-referentiel.mjs         # création/migration des feuilles
-    ├── sync-gmail-labels.mjs        # création/renommage des labels depuis PROJETS
+    ├── sync-gmail-labels.mjs        # création/renommage des labels depuis PROJECTS
     ├── print-properties.mjs         # bloc de ScriptProperties à recopier par projet
     └── dump-doc-structure.mjs       # introspection d'une note de réunion réelle
 ```
@@ -320,21 +320,21 @@ Classeur unique **`MYASSISTANT-REFERENCE`**, source de vérité partagée.
 
 | Feuille | Rôle |
 |---|---|
-| `PROJETS` | Découpage projet — voir §4.3.1 |
-| `THEMES` / `SOUS_THEMES` | Classification niveaux 1 et 2 |
-| `LOGICIELS` | `code`, `libelle`, `editeur`, `role`, `statutMigration` |
+| `PROJECTS` | Découpage projet — voir §4.3.1 |
+| `THEMES` / `SUBTHEMES` | Classification niveaux 1 et 2 |
+| `SOFTWARE` | `code`, `label`, `publisher`, `role`, `migrationStatus` |
 | **`DEPARTEMENTS`** | Sigles organisationnels — §4.3.2 |
-| `PERSONNES` | Identité et rattachement — §4.3.3 |
+| `PEOPLE` | Identité et rattachement — §4.3.3 |
 | **`AFFECTATIONS`** | Gouvernance projet — §4.3.4 |
-| `STATUTS` | Machines à états par domaine |
-| `TYPES_DOC` | `code`, `libelle`, `mimeTypes`, `extracteur` |
+| `STATUSES` | Machines à états par domaine |
+| `DOC_TYPES` | `code`, `label`, `mimeTypes`, `extractor` |
 | `DOCUMENTS` | Registre de tous les documents — §4.3.5 |
-| `REUNIONS` | Métadonnées de réunion — §4.3.6 |
+| `MEETINGS` | Métadonnées de réunion — §4.3.6 |
 | **`THREADS`** | Registre des fils de discussion — §4.3.7 |
-| **`MAILS`** | Messages, curseur d'incrémental — §4.3.8 |
-| `LIENS` | Graphe inter-entités — §4.5 |
-| `REGLES_CLASSIFICATION` | Pré-classification par regex |
-| `REGLES_NETTOYAGE` | Motifs de coupure des mails — §5.2 |
+| **`EMAILS`** | Messages, curseur d'incrémental — §4.3.8 |
+| `LINKS` | Graphe inter-entités — §4.5 |
+| `CLASSIFICATION_RULES` | Pré-classification par regex |
+| `CLEANING_RULES` | Motifs de coupure des mails — §5.2 |
 | **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.3 |
 
 **Règles impératives :**
@@ -345,35 +345,35 @@ Classeur unique **`MYASSISTANT-REFERENCE`**, source de vérité partagée.
 
 ```ts
 export class Referentiel {
-  static projets(): Projet[];
-  static projetByGmailLabelId(labelId: string): Projet | null;
+  static projects(): Project[];
+  static projectByGmailLabelId(labelId: string): Project | null;
   static themes(): Theme[];
-  static sousThemes(themeCode?: string): SousTheme[];
-  static logiciels(role?: RoleLogiciel): Logiciel[];
-  static personnes(): Personne[];
-  static personneByEmail(email: string): Personne | null;
+  static subThemes(themeCode?: string): SubTheme[];
+  static software(role?: SoftwareRole): Software[];
+  static people(): Person[];
+  static personByEmail(email: string): Person | null;
   static departements(): Departement[];
   static affectations(f?: AffectationFiltre): Affectation[];
   static personnesParProjet(projetCode: string, aDate?: string): Personne[];
-  static statuts(domaine: Domaine): Statut[];
-  static documents(filtre?: DocFiltre): DocumentEntry[];
-  static threads(filtre?: ThreadFiltre): ThreadEntry[];
+  static statuses(domain: Domain): Status[];
+  static documents(filter?: DocFilter): DocumentEntry[];
+  static threads(filter?: ThreadFilter): ThreadEntry[];
   static resolve<T>(collection: string, code: string): T | null;
   static invalidateCache(): void;
 }
 ```
 
-#### 4.3.1 `PROJETS` — et la projection Gmail
+#### 4.3.1 `PROJECTS` — et la projection Gmail
 
 | Colonne | Description |
 |---|---|
 | `code` | `ESI_TRANSFO_STEP_2` |
-| `libelle` | « ESI TRANSFO STEP 2 » |
-| `perimetre`, `statut`, `pilote`, `dateDebut`, `dateFin` | Métadonnées |
+| `label` | « ESI TRANSFO STEP 2 » |
+| `scope`, `projectStatus`, `lead`, `startDate`, `endDate` | Métadonnées |
 | **`gmailLabelId`** | ID du label Gmail correspondant |
 | `gmailLabelName` | Nom courant, pour information |
 
-**Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJETS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
+**Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJECTS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
 
 Deux points d'implémentation :
 
@@ -474,27 +474,27 @@ export class Referentiel {
 | Colonne | Description |
 |---|---|
 | `id` | `DOC-xxxxxx` |
-| `driveId`, `url`, `titre`, `mimeType` | Identification |
+| `driveId`, `url`, `title`, `mimeType` | Identification |
 | `typeCode` | `NOTE_REUNION`, `PRESENTATION`, `SPEC`… |
-| `projetCode`, `themes[]`, `sousThemes[]`, `logiciels[]` | Classification |
-| `dateDocument`, `auteur` | Métadonnées source |
-| `contentHash`, `dateScan`, `statutScan` | Suivi d'extraction |
-| `statut` | `actif` / `obsolete` / `superseded` |
-| `remplacePar` | `DOC-xxxxxx` ou vide |
-| `confidentialite` | `normal` / `restreint` |
-| `inscriptible` | Droits d'écriture constatés |
+| `projectCode`, `themes[]`, `subThemes[]`, `software[]` | Classification |
+| `documentDate`, `author` | Métadonnées source |
+| `contentHash`, `scanDate`, `scanStatus` | Suivi d'extraction |
+| `documentStatus` | `active` / `obsolete` / `superseded` |
+| `replacedBy` | `DOC-xxxxxx` ou vide |
+| `confidentiality` | `normal` / `restricted` |
+| `writable` | Droits d'écriture constatés |
 | `resume` | **Une phrase** — alimente `INDEX.md` |
 | `synthese` | **10 à 15 lignes** — voir §6.2 |
 | `niveauInjection` | `integral` / `synthese` / `index_seul` |
 | `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
-Un document `restreint` est enregistré et classé mais **exclu de la génération Markdown**, donc du GEM.
+Un document `restricted` est enregistré et classé mais **exclu de la génération Markdown**, donc du GEM.
 
-#### 4.3.6 `REUNIONS`
+#### 4.3.6 `MEETINGS`
 
 Une note de réunion est un document ; une réunion n'en est pas un.
 
-`id` (`MTG-`), `docId`, `serie`, `date`, `participants[]`, `projetCode`, `eventId` (optionnel, jamais requis).
+`id` (`MTG-`), `docId`, `series`, `date`, `participants[]`, `projectCode`, `eventId` (optionnel, jamais requis).
 
 #### 4.3.7 `THREADS`
 
@@ -502,28 +502,28 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 |---|---|
 | `id` | `THR-xxxxxx` |
 | `gmailThreadId` | Identifiant Gmail |
-| `sujet` | Objet du fil |
-| `resume` | **Une phrase** — alimente `INDEX.md` |
+| `subject` | Objet du fil |
+| `summary` | **Une phrase** — alimente `INDEX.md` |
 | `synthese` | **10 à 15 lignes** — décisions, chiffres, points ouverts. Voir §6.2 |
-| `projetCode` | Résolu depuis le label Gmail |
-| `themes[]`, `sousThemes[]`, `logiciels[]` | Classification |
-| `participants[]` | Codes `PERSONNES` — non résolus en champ libre |
-| `dateDebut`, `dateDernierMessage` | Bornes du fil |
-| `nbMessages`, `dernierHistoryId` | **Détection de changement** — voir §4.7 |
+| `projectCode` | Résolu depuis le label Gmail |
+| `themes[]`, `subThemes[]`, `software[]` | Classification |
+| `participants[]` | Codes `PEOPLE` — non résolus en champ libre |
+| `startDate`, `lastMessageDate` | Bornes du fil |
+| `messageCount`, `lastHistoryId` | **Détection de changement** — voir §4.7 |
 | `contentFileId` | Fichier Drive du contenu nettoyé |
-| `regime` | `fenetre` / `permanent` |
-| `confidentialite` | `normal` / `restreint` — **défaut `restreint`** |
-| `statutScan`, `dateScan` | Suivi |
+| `regime` | `window` / `permanent` |
+| `confidentiality` | `normal` / `restricted` — **défaut `restricted`** |
+| `scanStatus`, `scanDate` | Suivi |
 | `niveauInjection` | `integral` / `synthese` / `index_seul` — voir §6.2 |
 | `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
-Sans `resume`, l'`INDEX.md` est illisible : un objet de mail seul ne dit pas de quoi le fil traite.
+Sans `summary`, l'`INDEX.md` est illisible : un objet de mail seul ne dit pas de quoi le fil traite.
 
-#### 4.3.8 `MAILS`
+#### 4.3.8 `EMAILS`
 
 Sert de **curseur d'incrémental** : elle indique où l'on s'est arrêté dans chaque fil.
 
-`id` (`MSG-`), `threadId` (`THR-`), `gmailMessageId`, `expediteur`, `date`, `hasAttachments`, `dateExtraction`.
+`id` (`MSG-`), `threadId` (`THR-`), `gmailMessageId`, `sender`, `date`, `hasAttachments`, `extractionDate`.
 
 Aucun corps de message en cellule — le contenu nettoyé du fil part sur Drive.
 
@@ -571,9 +571,9 @@ Plus de compteur, plus de verrou inter-projets, et **l'idempotence est acquise p
 
 ### 4.5 `links` — le graphe
 
-Feuille `LIENS`. C'est la pièce qui casse les silos.
+Feuille `LINKS`. C'est la pièce qui casse les silos.
 
-`id` (`LNK-{hash}`), `sourceId`, `targetId`, `relation` (`derive_de`, `traite`, `bloque`, `documente`, `remplace`, `mentionne`), `createdAt`, `createdBy`.
+`id` (`LNK-{hash}`), `sourceId`, `targetId`, `relation` (`derived_from`, `addresses`, `blocks`, `documents`, `replaces`, `mentions`), `createdAt`, `createdBy`.
 
 ```ts
 export class LinkGraph {
@@ -584,7 +584,7 @@ export class LinkGraph {
 }
 ```
 
-Cas d'usage attendus : `ACT-xxx --derive_de--> THR-xxx` (action née d'un mail), `TSK-xxx --documente--> THR-xxx` (report de jalon justifié par un fil), `DEC-xxx --derive_de--> MTG-xxx`.
+Cas d'usage attendus : `ACT-xxx --derived_from--> THR-xxx` (action née d'un mail), `TSK-xxx --documents--> THR-xxx` (report de jalon justifié par un fil), `DEC-xxx --derived_from--> MTG-xxx`.
 
 ### 4.6 `jobs` — traitement par lots
 
@@ -623,7 +623,7 @@ export class DriveIndex {
 
 > Normalisation agressive au départ (texte brut, espaces réduits, aucune métadonnée) : tout élément qui bouge seul — horodatage de révision, numérotation automatique — provoquerait un re-scan en boucle. Desserrer ensuite si des changements réels passent inaperçus.
 
-**Fils de discussion — la détection ne porte pas sur le contenu.** Un fil est un objet vivant : trois messages aujourd'hui, huit dans un mois. Comparer `nbMessages` et `dernierHistoryId` suffit à savoir qu'il a bougé, sans ré-extraire quoi que ce soit. Le re-traitement est ensuite **incrémental** : seuls les `gmailMessageId` absents de `MAILS` sont extraits.
+**Fils de discussion — la détection ne porte pas sur le contenu.** Un fil est un objet vivant : trois messages aujourd'hui, huit dans un mois. Comparer `messageCount` et `lastHistoryId` suffit à savoir qu'il a bougé, sans ré-extraire quoi que ce soit. Le re-traitement est ensuite **incrémental** : seuls les `gmailMessageId` absents de `EMAILS` sont extraits.
 
 **URLs stables du GEM :** `writeMarkdown` **écrase le contenu d'un fichier existant** (`file.setContent()`) et n'en crée un que s'il n'existe pas. Jamais supprimer/recréer : cela changerait l'ID Drive et casserait silencieusement l'alimentation du GEM.
 
@@ -678,8 +678,8 @@ Obligations : **`<base target="_top">`** ; `.setXFrameOptionsMode()` explicite ;
 - Chaque document produit des **chunks** (`CHK-`) : un chunk = une slide, une page, une section de titre. Conserver `ancre` (n° de slide/page, titre) — c'est ce qui permet de citer une source en réunion.
 - Front-matter obligatoire en tête de chaque bloc Markdown (voir §5.4).
 - **Markdown à deux étages** : un `INDEX.md` toujours chargé dans le GEM, plus un Markdown par axe thématique.
-- **Exclusion systématique des entrées `restreint`.**
-- **Pré-classification par règles** (`REGLES_CLASSIFICATION`) avant validation humaine : l'humain corrige au lieu de saisir.
+- **Exclusion systématique des entrées `restricted`.**
+- **Pré-classification par règles** (`CLASSIFICATION_RULES`) avant validation humaine : l'humain corrige au lieu de saisir.
 - **`rag` est en lecture seule sur les documents. Toujours.**
 
 ### 5.2 `rag` — source Gmail, ingestion par fils
@@ -696,7 +696,7 @@ Le risque propre à la fenêtre seule est l'**amnésie non observable** : le GEM
 
 Trois mécanismes combinés :
 
-1. **Fenêtre glissante** — `mailWindowDays` (défaut 120), régime `fenetre`.
+1. **Fenêtre glissante** — `mailWindowDays` (défaut 120), régime `window`.
 2. **Promotion** — tout fil portant le label `mailPermanentLabel` est ingéré sans condition d'ancienneté et ne sort jamais du corpus. Régime `permanent`. Geste manuel de deux secondes, posé au moment où l'on sait que le fil compte.
 3. **Journalisation des sorties** — chaque exécution consigne le nombre et la liste des fils sortis de la fenêtre, affichés dans la webapp de contrôle. La perte devient observable, donc repêchable.
 
@@ -707,7 +707,7 @@ Trois mécanismes combinés :
 Les documents sont écrits pour être lus par plusieurs personnes. Les mails contiennent des appréciations sur des collègues, des tensions entre entités, du RH, et des pièces jointes potentiellement sensibles au regard de l'export control.
 
 - **Liste blanche d'expéditeurs et de domaines**, jamais de liste noire. Un mail hors périmètre n'entre pas.
-- **`confidentialite` par défaut à `restreint`** pour tout fil — l'inverse du régime des documents. Passage à `normal` uniquement si le fil porte un label de projet reconnu. On n'inclut que ce qui est explicitement qualifié.
+- **`confidentiality` par défaut à `restricted`** pour tout fil — l'inverse du régime des documents. Passage à `normal` uniquement si le fil porte un label de projet reconnu. On n'inclut que ce qui est explicitement qualifié.
 - **Aucune pièce jointe ingérée automatiquement.** `hasAttachments` est enregistré à titre de signal. Une pièce jointe intéressante se dépose manuellement dans un dossier de scan Drive : elle repasse alors par §5.1 avec sa classification.
 - Garder à l'esprit qui pourrait, un jour, accéder aux Markdown déposés sur le Drive.
 
@@ -719,21 +719,21 @@ Trois traitements, dans cet ordre :
 2. **Retrait du texte cité** — blocs `>`, en-têtes de réponse (« De : … Envoyé : … », « Le … a écrit : »). Ne conserver que le contenu neuf de chaque message.
 3. **Coupe des signatures et mentions légales** — volume considérable et sans valeur sur un compte d'entreprise.
 
-**Les motifs de coupure vivent dans la feuille `REGLES_NETTOYAGE`** (`type`, `pattern`, `actif`, `commentaire`), pas en dur dans le code.
+**Les motifs de coupure vivent dans la feuille `CLEANING_RULES`** (`type`, `pattern`, `active`, `comment`), pas en dur dans le code.
 
 > Il n'existe aucun format standard de bloc cité : Gmail, Outlook et les clients mobiles produisent chacun leur balisage, et le français ajoute ses variantes. Ne pas viser l'exhaustivité — une heuristique correcte sur les correspondants réels suffit, et le pire cas est un peu de redondance, pas une perte de données. D'où la configuration en feuille, ajustable à l'observation.
 
 #### 5.2.4 Classification et rattachement
 
-- `projetCode` résolu via `gmailLabelId` → `Referentiel.projetByGmailLabelId()`. **Jamais par comparaison de noms.**
-- Thèmes, sous-thèmes et logiciels par `REGLES_CLASSIFICATION`, comme pour les documents.
-- `participants[]` résolus contre `PERSONNES` ; non résolus conservés en champ libre et signalés.
-- `resume` en une phrase, obligatoire — sans lui l'`INDEX.md` est inexploitable.
+- `projectCode` résolu via `gmailLabelId` → `Referentiel.projectByGmailLabelId()`. **Jamais par comparaison de noms.**
+- Thèmes, sous-thèmes et logiciels par `CLASSIFICATION_RULES`, comme pour les documents.
+- `participants[]` résolus contre `PEOPLE` ; non résolus conservés en champ libre et signalés.
+- `summary` en une phrase, obligatoire — sans lui l'`INDEX.md` est inexploitable.
 
 #### 5.2.5 Incrémental
 
-- Détection de changement par `nbMessages` + `dernierHistoryId` (§4.7).
-- Extraction limitée aux `gmailMessageId` absents de `MAILS`.
+- Détection de changement par `messageCount` + `lastHistoryId` (§4.7).
+- Extraction limitée aux `gmailMessageId` absents de `EMAILS`.
 - Job distinct de celui du Drive, curseur propre, triggers décalés.
 
 ### 5.3 `backlog` — consommateur du registre *(priorité haute)*
@@ -758,11 +758,11 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 **Implémentation :**
 
 1. **Lire le document, pas l'API Tasks.** L'API Tasks ne restitue que les tâches assignées à soi — rédhibitoire pour un pilote transverse.
-2. **Service avancé Docs (API v1)**, pas `DocumentApp` : ce dernier gère mal les smart chips. L'API v1 expose les éléments `person` avec leur email → résolution du pilote contre `PERSONNES`.
+2. **Service avancé Docs (API v1)**, pas `DocumentApp` : ce dernier gère mal les smart chips. L'API v1 expose les éléments `person` avec leur email → résolution du pilote contre `PEOPLE`.
 3. **Métadonnées de réunion tirées du document**, par ordre de préférence : chips d'en-tête → convention de nommage du titre (« Série — AAAA-MM-JJ ») → recherche Calendar ciblée sur ± 1 jour comparant les pièces jointes au `driveId`. **L'agenda est un enrichissement facultatif.**
 4. **Ancrage idempotent par named range.** Pas de marqueur textuel `[#ACT-xxx]` : le texte de l'item natif est synchronisé vers les Google Tasks de l'assigné, un marqueur polluerait sa liste. Named range sur le paragraphe via `documents.batchUpdate`, nommé `ACT-000087`.
-5. **Fallback si `inscriptible = false`** : créer l'action, identifier par hash normalisé du texte + `docId`, journaliser. Idempotence dégradée, synchro préservée.
-6. Lien `ACT-xxx --derive_de--> MTG-xxx`. Une action saisie manuellement depuis un fil de mail crée `ACT-xxx --derive_de--> THR-xxx`.
+5. **Fallback si `writable = false`** : créer l'action, identifier par hash normalisé du texte + `docId`, journaliser. Idempotence dégradée, synchro préservée.
+6. Lien `ACT-xxx --derived_from--> MTG-xxx`. Une action saisie manuellement depuis un fil de mail crée `ACT-xxx --derived_from--> THR-xxx`.
 7. **Fenêtre d'exécution hors heures de réunion** (fin de journée).
 8. **`backlog` est le seul module autorisé à écrire dans un document.**
 
@@ -772,13 +772,13 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 
 **`planner` utilise `core/config` et `core/data` comme les deux autres modules.** Toute configuration locale (`service/config.ts` ou équivalent) est un résidu de portage à supprimer, pas un arbitrage.
 
-> Motif : §5.4 fait vivre les dépendances de tâches dans `LIENS`, feuille du référentiel. Un `planner` autonome devrait soit renoncer au graphe — donc à l'objectif central du §2 — soit redéclarer `referentielSpreadsheetId` de son côté, ce qui n'est pas de l'isolation mais de la duplication. Il consomme par ailleurs `PROJETS`, `PERSONNES`, `AFFECTATIONS`, `LOGICIELS`, `THEMES`, `STATUTS`, les registres `DOCUMENTS` / `THREADS` / `ACTIONS`, et l'essentiel de la boîte à outils (`SheetRepository`, `IdGenerator`, `LinkGraph`, `JobRunner`, `log`, `errors`). Le besoin de partager `planner` sans ouvrir le référentiel se traite par une vue en lecture seule ou un export, pas par une amputation de l'architecture.
+> Motif : §5.4 fait vivre les dépendances de tâches dans `LINKS`, feuille du référentiel. Un `planner` autonome devrait soit renoncer au graphe — donc à l'objectif central du §2 — soit redéclarer `referentielSpreadsheetId` de son côté, ce qui n'est pas de l'isolation mais de la duplication. Il consomme par ailleurs `PROJECTS`, `PEOPLE`, `AFFECTATIONS`, `SOFTWARE`, `THEMES`, `STATUSES`, les registres `DOCUMENTS` / `THREADS` / `ACTIONS`, et l'essentiel de la boîte à outils (`SheetRepository`, `IdGenerator`, `LinkGraph`, `JobRunner`, `log`, `errors`). Le besoin de partager `planner` sans ouvrir le référentiel se traite par une vue en lecture seule ou un export, pas par une amputation de l'architecture.
 
 - Une tâche GANTT référence les actions, documents et fils qui la justifient via `LinkGraph`.
 - Au clic sur une tâche, panneau latéral : actions ouvertes rattachées, note de réunion fixant le jalon, fil de mail actant un report. C'est ce couplage qui justifie une webapp DHTMLX plutôt qu'un Sheet avec mise en forme conditionnelle.
 - Filtrage par personne et par projet via `Referentiel.personnesParProjet()`.
 - Le modèle DHTMLX est un **modèle de présentation** : ne jamais persister le format brut. Mapper explicite `TaskEntity ↔ DhtmlxTask` dans `ui/gantt-adapter.js`.
-- Dépendances dans `LIENS`, relation `bloque`.
+- Dépendances dans `LINKS`, relation `blocks`.
 - **Détection de cycle obligatoire** avant enregistrement d'une dépendance.
 - Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
 
@@ -792,7 +792,7 @@ Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets
 - État du dernier job par source : traités / échecs / restants / durée / horodatage.
 - File de quarantaine (≥ 3 échecs) avec le motif, et bouton de relance unitaire.
 - Fils sortis de la fenêtre à la dernière exécution, avec lien Gmail — c'est le moment de les promouvoir en `permanent`.
-- Documents et fils non classés (`projetCode` vide) : file de travail de classification.
+- Documents et fils non classés (`projectCode` vide) : file de travail de classification.
 
 **Bloc 2 — Volumétrie** *(voir §6)*
 
@@ -800,7 +800,7 @@ Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets
 - **Répartition** des tokens par source (Drive / Gmail), par projet, par thème.
 - **Top 15 des entités les plus lourdes**, triable, avec action directe : basculer `niveauInjection` en `synthese` ou `index_seul`. C'est l'écran qui rend le budget actionnable plutôt que constaté.
 - **Tendance** : courbe issue de `VOLUMETRIE` (§6.3). Savoir qu'on est à 65 % est peu utile ; savoir qu'on a pris 8 points en un mois l'est beaucoup plus — c'est ce qui donne le délai avant saturation.
-- Compteurs de contrôle : entités `restreint` exclues, `obsolete` / `superseded` exclues, entités sans `resume`.
+- Compteurs de contrôle : entités `restricted` exclues, `obsolete` / `superseded` exclues, entités sans `summary`.
 
 **Contraintes** : lecture seule sur les données métier hormis `niveauInjection` et la promotion de fils ; aucune régénération automatique déclenchée par un affichage ; toute action longue passe par `JobRunner`, jamais dans le cycle de requête.
 
@@ -809,23 +809,23 @@ Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets
 ```markdown
 ---
 id: THR-000073
-titre: Mapping attributs CIRCE → Capital
+title: Mapping attributs CIRCE → Capital
 source: gmail                       # gmail | drive
 url: https://mail.google.com/...
 type: thread
 participants: [MARTIN_J, DUPONT_S]
-date_debut: 2026-02-18
-date_dernier_message: 2026-03-04
-nb_messages: 7
-date_scan: 2026-08-06
-projet: ESI_TRANSFO_STEP_2
+start_date: 2026-02-18
+last_message_date: 2026-03-04
+message_count: 7
+scan_date: 2026-08-06
+project: ESI_TRANSFO_STEP_2
 themes: [PLM, DATA_MIGRATION]
-sous_themes: [REPRISE_HISTORIQUE]
-logiciels: [CIRCE, CAPITAL]
-regime: permanent                   # fenetre | permanent
+sub_themes: [REPRISE_HISTORIQUE]
+software: [CIRCE, CAPITAL]
+regime: permanent                   # window | permanent
 niveau_injection: integral          # integral | synthese | index_seul
-statut: actif                       # actif | obsolete | superseded
-remplace_par: null
+status: active                      # active | obsolete | superseded
+replaced_by: null
 ---
 ```
 
@@ -859,7 +859,7 @@ Contrainte omise dans les révisions précédentes, et pourtant structurante : t
 
 | Niveau | Contenu | Destination |
 |---|---|---|
-| `resume` | Une phrase | `INDEX.md` — toujours présent |
+| `summary` | Une phrase | `INDEX.md` — toujours présent |
 | `synthese` | 10 à 15 lignes : décisions, chiffres, points ouverts, personnes | Markdown thématique |
 | Contenu intégral | Chunks avec ancres | Markdown thématique |
 
@@ -867,7 +867,7 @@ Contrainte omise dans les révisions précédentes, et pourtant structurante : t
 
 - `integral` — récent, ou marqué important, ou `regime: permanent`.
 - `synthese` — par défaut au-delà d'un seuil d'ancienneté. Divise le volume par cinq à dix sans perdre l'essentiel.
-- `index_seul` — l'entité reste citable et adressable, seul son `resume` est injecté.
+- `index_seul` — l'entité reste citable et adressable, seul son `summary` est injecté.
 
 Le passage `integral` → `synthese` est automatique par règle d'ancienneté, et **surchargeable manuellement** depuis le tableau de bord (§5.6). Même mécanisme de promotion que pour les fils de mail.
 
@@ -899,7 +899,7 @@ Double bénéfice : la capacité totale est multipliée, et la pertinence des r�
 
 ### 6.5 Exclusions
 
-Exclues de toute génération, sans exception : entités `restreint`, `obsolete`, `superseded`, `deleted`. Une règle d'ancienneté s'applique aux documents comme aux mails, avec le même mécanisme de promotion pour ce qui doit survivre.
+Exclues de toute génération, sans exception : entités `restricted`, `obsolete`, `superseded`, `deleted`. Une règle d'ancienneté s'applique aux documents comme aux mails, avec le même mécanisme de promotion pour ce qui doit survivre.
 
 ---
 
@@ -928,7 +928,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 8. **`rag` découvre et lit. `backlog` seul écrit dans les documents.**
 9. **Aucun message de mail ingéré isolément** — l'unité est le fil.
 10. **Aucune pièce jointe ingérée automatiquement.**
-11. **Aucun fil `restreint` dans les Markdown du GEM** — et `restreint` est le défaut côté mail.
+11. **Aucun fil `restricted` dans les Markdown du GEM** — et `restricted` est le défaut côté mail.
 11 bis. **Aucune troncature silencieuse** — un dépassement de budget fait échouer le job, jamais couper le contenu.
 11 ter. **Jamais plus de 10 fichiers Markdown par GEM.**
 12. **Aucun traitement long sans `JobRunner`.**
@@ -945,11 +945,11 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 1. **Préalable** — `scripts/dump-doc-structure.mjs` : dumper le JSON d'une note de réunion réelle avec tâches natives. Tout le §5.3 en dépend.
 2. Monorepo, chaîne esbuild (loaders texte, banner, footer), `typecheck`, GitHub Action, squelette de `core`.
-3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DEPARTEMENTS`, `PERSONNES`, `AFFECTATIONS`, `DOCUMENTS`, `REUNIONS`, `THREADS`, `MAILS` compris.
+3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DEPARTEMENTS`, `PEOPLE`, `AFFECTATIONS`, `DOCUMENTS`, `MEETINGS`, `THREADS`, `EMAILS` compris.
 4. `ids` (verrou intra-projet + `linkId` dérivé), `links`, `jobs`, `drive`, `log`, `errors`.
 5. `scripts/seed-referentiel.mjs` : création du classeur complet — en-têtes, validations, jeu initial (logiciels connus : Windchill, CATIA V5 R33, VPM, CIRCE, Capital). Inclut `DEPARTEMENTS`, `PERSONNES` (avec migration `role` → `metier`) et `AFFECTATIONS`. Puis `scripts/print-properties.mjs`.
-6. `scripts/sync-gmail-labels.mjs` : création des labels `PLM/{code}` depuis `PROJETS`, renseignement des `gmailLabelId`, rapport des labels orphelins.
-7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restreint`.
+6. `scripts/sync-gmail-labels.mjs` : création des labels `PLM/{code}` depuis `PROJECTS`, renseignement des `gmailLabelId`, rapport des labels orphelins.
+7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restricted`.
 8. `rag` source Gmail : fenêtre + promotion, liste blanche, dédup par fil, nettoyage configurable, incrémental par `historyId`, journalisation des sorties de fenêtre.
 8 bis. Budget contextuel : `estimateTokens`, `synthese`, `niveauInjection`, feuille `VOLUMETRIE`, garde-fous, scopes multi-GEM.
 8 ter. Webapp de contrôle de `rag` : exploitation + tableau de bord de volumétrie.
@@ -1002,13 +1002,13 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 **Gmail**
 
-- [ ] Renommer un projet dans `PROJETS` renomme le label Gmail sans casser le rattachement des fils existants.
-- [ ] Un fil de 7 messages produit **une** entrée `THREADS` et 7 entrées `MAILS`.
+- [ ] Renommer un projet dans `PROJECTS` renomme le label Gmail sans casser le rattachement des fils existants.
+- [ ] Un fil de 7 messages produit **une** entrée `THREADS` et 7 entrées `EMAILS`.
 - [ ] Le contenu généré ne contient aucun bloc cité ni signature.
 - [ ] Un nouveau message dans un fil déjà ingéré ne retraite que ce message.
 - [ ] Un fil labellisé `PLM/Permanent` reste dans le corpus au-delà de `mailWindowDays`.
 - [ ] Les fils sortis de la fenêtre sont journalisés et visibles dans la webapp de contrôle.
-- [ ] Un fil sans label de projet reconnu reste `restreint` et n'apparaît dans aucun Markdown.
+- [ ] Un fil sans label de projet reconnu reste `restricted` et n'apparaît dans aucun Markdown.
 - [ ] Aucune pièce jointe n'est ingérée automatiquement.
 
 **Gouvernance**

@@ -58,15 +58,15 @@ export interface ActionPayload {
 }
 
 function toPayload(entity: ActionEntity): ActionPayload {
-  const projet = Referentiel.projets().find(p => p.code === entity.projetCode);
-  const statut = Referentiel.statuts('action').find(s => s.code === entity.statutCode);
+  const projet = Referentiel.projects().find(p => p.code === entity.projetCode);
+  const statut = Referentiel.statuses('action').find(s => s.code === entity.statutCode);
   return {
     id: entity.id,
-    projet: projet?.libelle || entity.projetCode,
+    projet: projet?.label || entity.projetCode,
     description: entity.description,
     porteur: entity.porteur,
     dateEcheance: entity.dateEcheance,
-    statut: statut?.libelle || entity.statutCode,
+    statut: statut?.label || entity.statutCode,
     priorite: entity.priorite,
     frequency: entity.frequency,
     nature: entity.nature,
@@ -78,13 +78,13 @@ function toPayload(entity: ActionEntity): ActionPayload {
 function resolveProjetCode(rawProjet: string): string {
   const needle = rawProjet.trim().toLowerCase();
   if (!needle) return '';
-  const match = Referentiel.projets().find(p => p.code.toLowerCase() === needle || p.libelle.toLowerCase() === needle);
+  const match = Referentiel.projects().find(p => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
   return match ? match.code : rawProjet.trim();
 }
 
 function resolveStatutCode(rawStatut: string): string {
   const needle = (rawStatut || '').trim().toLowerCase();
-  const match = Referentiel.statuts('action').find(s => s.code.toLowerCase() === needle || s.libelle.toLowerCase() === needle);
+  const match = Referentiel.statuses('action').find(s => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
   return match ? match.code : (rawStatut || '').trim();
 }
 

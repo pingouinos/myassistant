@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : edf1fa1 — 2026-08-08T12:34:22.212Z
+ * Build   : 73c3c2e — 2026-08-08T13:24:47.376Z
  */
-var BUILD_INFO = { sha: 'edf1fa1', date: '2026-08-08T12:34:22.212Z' };
+var BUILD_INFO = { sha: '73c3c2e', date: '2026-08-08T13:24:47.376Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -368,80 +368,80 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/types.ts
-  var PROJETS_SHEET_NAME = "PROJETS";
-  var PROJETS_SCHEMA = {
+  var PROJECTS_SHEET_NAME = "PROJECTS";
+  var PROJECTS_SCHEMA = {
     code: { column: "code", type: "string" },
-    libelle: { column: "libelle", type: "string" },
-    perimetre: { column: "perimetre", type: "string" },
-    statut: { column: "statut", type: "string" },
-    pilote: { column: "pilote", type: "string" },
-    dateDebut: { column: "dateDebut", type: "string" },
-    dateFin: { column: "dateFin", type: "string" },
+    label: { column: "label", type: "string" },
+    scope: { column: "scope", type: "string" },
+    projectStatus: { column: "projectStatus", type: "string" },
+    lead: { column: "lead", type: "string" },
+    startDate: { column: "startDate", type: "string" },
+    endDate: { column: "endDate", type: "string" },
     gmailLabelId: { column: "gmailLabelId", type: "string" },
     gmailLabelName: { column: "gmailLabelName", type: "string" }
   };
   var THEMES_SHEET_NAME = "THEMES";
   var THEMES_SCHEMA = {
     code: { column: "code", type: "string" },
-    libelle: { column: "libelle", type: "string" }
+    label: { column: "label", type: "string" }
   };
-  var SOUS_THEMES_SHEET_NAME = "SOUS_THEMES";
-  var SOUS_THEMES_SCHEMA = {
+  var SUBTHEMES_SHEET_NAME = "SUBTHEMES";
+  var SUBTHEMES_SCHEMA = {
     code: { column: "code", type: "string" },
-    libelle: { column: "libelle", type: "string" },
+    label: { column: "label", type: "string" },
     themeCode: { column: "themeCode", type: "string" }
   };
-  var LOGICIELS_SHEET_NAME = "LOGICIELS";
-  var LOGICIELS_SCHEMA = {
+  var SOFTWARE_SHEET_NAME = "SOFTWARE";
+  var SOFTWARE_SCHEMA = {
     code: { column: "code", type: "string" },
-    libelle: { column: "libelle", type: "string" },
-    editeur: { column: "editeur", type: "string" },
+    label: { column: "label", type: "string" },
+    publisher: { column: "publisher", type: "string" },
     role: { column: "role", type: "string" },
-    statutMigration: { column: "statutMigration", type: "string" }
+    migrationStatus: { column: "migrationStatus", type: "string" }
   };
-  var PERSONNES_SHEET_NAME = "PERSONNES";
-  var PERSONNES_SCHEMA = {
+  var PEOPLE_SHEET_NAME = "PEOPLE";
+  var PEOPLE_SCHEMA = {
     code: { column: "code", type: "string" },
-    nom: { column: "nom", type: "string" },
+    name: { column: "name", type: "string" },
     email: { column: "email", type: "string" },
-    entite: { column: "entite", type: "string" },
+    department: { column: "department", type: "string" },
     role: { column: "role", type: "string" }
   };
-  var STATUTS_SHEET_NAME = "STATUTS";
-  var STATUTS_SCHEMA = {
+  var STATUSES_SHEET_NAME = "STATUSES";
+  var STATUSES_SCHEMA = {
     code: { column: "code", type: "string" },
-    domaine: { column: "domaine", type: "string" },
-    libelle: { column: "libelle", type: "string" },
-    ordre: { column: "ordre", type: "number" }
+    domain: { column: "domain", type: "string" },
+    label: { column: "label", type: "string" },
+    order: { column: "order", type: "number" }
   };
-  var TYPES_DOC_SHEET_NAME = "TYPES_DOC";
-  var TYPES_DOC_SCHEMA = {
+  var DOC_TYPES_SHEET_NAME = "DOC_TYPES";
+  var DOC_TYPES_SCHEMA = {
     code: { column: "code", type: "string" },
-    libelle: { column: "libelle", type: "string" },
+    label: { column: "label", type: "string" },
     mimeTypes: { column: "mimeTypes", type: "stringArray" },
-    extracteur: { column: "extracteur", type: "string" }
+    extractor: { column: "extractor", type: "string" }
   };
   var DOCUMENTS_SHEET_NAME = "DOCUMENTS";
   var DOCUMENTS_SCHEMA = {
     id: { column: "id", type: "string" },
     driveId: { column: "driveId", type: "string" },
     url: { column: "url", type: "string" },
-    titre: { column: "titre", type: "string" },
+    title: { column: "title", type: "string" },
     mimeType: { column: "mimeType", type: "string" },
     typeCode: { column: "typeCode", type: "string" },
-    projetCode: { column: "projetCode", type: "string" },
+    projectCode: { column: "projectCode", type: "string" },
     themes: { column: "themes", type: "stringArray" },
-    sousThemes: { column: "sousThemes", type: "stringArray" },
-    logiciels: { column: "logiciels", type: "stringArray" },
-    dateDocument: { column: "dateDocument", type: "string" },
-    auteur: { column: "auteur", type: "string" },
+    subThemes: { column: "subThemes", type: "stringArray" },
+    software: { column: "software", type: "stringArray" },
+    documentDate: { column: "documentDate", type: "string" },
+    author: { column: "author", type: "string" },
     contentHash: { column: "contentHash", type: "string" },
-    dateScan: { column: "dateScan", type: "string" },
-    statutScan: { column: "statutScan", type: "string" },
-    statutDocument: { column: "statutDocument", type: "string" },
-    remplacePar: { column: "remplacePar", type: "string" },
-    confidentialite: { column: "confidentialite", type: "string" },
-    inscriptible: { column: "inscriptible", type: "boolean" },
+    scanDate: { column: "scanDate", type: "string" },
+    scanStatus: { column: "scanStatus", type: "string" },
+    documentStatus: { column: "documentStatus", type: "string" },
+    replacedBy: { column: "replacedBy", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    writable: { column: "writable", type: "boolean" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
@@ -450,68 +450,68 @@ var App = (() => {
   var THREADS_SCHEMA = {
     id: { column: "id", type: "string" },
     gmailThreadId: { column: "gmailThreadId", type: "string" },
-    sujet: { column: "sujet", type: "string" },
-    resume: { column: "resume", type: "string" },
-    projetCode: { column: "projetCode", type: "string" },
+    subject: { column: "subject", type: "string" },
+    summary: { column: "summary", type: "string" },
+    projectCode: { column: "projectCode", type: "string" },
     themes: { column: "themes", type: "stringArray" },
-    sousThemes: { column: "sousThemes", type: "stringArray" },
-    logiciels: { column: "logiciels", type: "stringArray" },
+    subThemes: { column: "subThemes", type: "stringArray" },
+    software: { column: "software", type: "stringArray" },
     participants: { column: "participants", type: "stringArray" },
-    dateDebut: { column: "dateDebut", type: "string" },
-    dateDernierMessage: { column: "dateDernierMessage", type: "string" },
-    nbMessages: { column: "nbMessages", type: "number" },
-    dernierHistoryId: { column: "dernierHistoryId", type: "string" },
+    startDate: { column: "startDate", type: "string" },
+    lastMessageDate: { column: "lastMessageDate", type: "string" },
+    messageCount: { column: "messageCount", type: "number" },
+    lastHistoryId: { column: "lastHistoryId", type: "string" },
     contentFileId: { column: "contentFileId", type: "string" },
     regime: { column: "regime", type: "string" },
-    confidentialite: { column: "confidentialite", type: "string" },
-    statutScan: { column: "statutScan", type: "string" },
-    dateScan: { column: "dateScan", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    scanStatus: { column: "scanStatus", type: "string" },
+    scanDate: { column: "scanDate", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  var MAILS_SHEET_NAME = "MAILS";
-  var MAILS_SCHEMA = {
+  var EMAILS_SHEET_NAME = "EMAILS";
+  var EMAILS_SCHEMA = {
     id: { column: "id", type: "string" },
     threadId: { column: "threadId", type: "string" },
     gmailMessageId: { column: "gmailMessageId", type: "string" },
-    expediteur: { column: "expediteur", type: "string" },
+    sender: { column: "sender", type: "string" },
     date: { column: "date", type: "string" },
     hasAttachments: { column: "hasAttachments", type: "boolean" },
-    dateExtraction: { column: "dateExtraction", type: "string" },
+    extractionDate: { column: "extractionDate", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  var REGLES_CLASSIFICATION_SHEET_NAME = "REGLES_CLASSIFICATION";
-  var REGLES_CLASSIFICATION_SCHEMA = {
+  var CLASSIFICATION_RULES_SHEET_NAME = "CLASSIFICATION_RULES";
+  var CLASSIFICATION_RULES_SCHEMA = {
     id: { column: "id", type: "string" },
     pattern: { column: "pattern", type: "string" },
-    champ: { column: "champ", type: "string" },
-    valeur: { column: "valeur", type: "string" },
-    actif: { column: "actif", type: "boolean" }
+    field: { column: "field", type: "string" },
+    value: { column: "value", type: "string" },
+    active: { column: "active", type: "boolean" }
   };
-  var REGLES_NETTOYAGE_SHEET_NAME = "REGLES_NETTOYAGE";
-  var REGLES_NETTOYAGE_SCHEMA = {
+  var CLEANING_RULES_SHEET_NAME = "CLEANING_RULES";
+  var CLEANING_RULES_SCHEMA = {
     type: { column: "type", type: "string" },
     pattern: { column: "pattern", type: "string" },
-    actif: { column: "actif", type: "boolean" },
-    commentaire: { column: "commentaire", type: "string" }
+    active: { column: "active", type: "boolean" },
+    comment: { column: "comment", type: "string" }
   };
 
   // ../core/src/referentiel/index.ts
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v1";
   var REFERENCE_TABLE_CACHE_KEYS = [
-    "projets",
+    "projects",
     "themes",
-    "sousThemes",
-    "logiciels",
-    "personnes",
-    "statuts",
-    "typesDoc",
-    "reglesClassification",
-    "reglesNettoyage"
+    "subThemes",
+    "software",
+    "people",
+    "statuses",
+    "docTypes",
+    "classificationRules",
+    "cleaningRules"
   ];
   function referentielId() {
     const id = getConfig().referentielSpreadsheetId;
@@ -564,76 +564,76 @@ var App = (() => {
     return rows;
   }
   var Referentiel = class _Referentiel {
-    static projets() {
-      return readReferenceTable(PROJETS_SHEET_NAME, PROJETS_SCHEMA, "projets");
+    static projects() {
+      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
-    static projetByGmailLabelId(labelId) {
-      return _Referentiel.projets().find((p) => p.gmailLabelId === labelId) || null;
+    static projectByGmailLabelId(labelId) {
+      return _Referentiel.projects().find((p) => p.gmailLabelId === labelId) || null;
     }
     static themes() {
       return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
     }
-    static sousThemes(themeCode) {
-      const all = readReferenceTable(SOUS_THEMES_SHEET_NAME, SOUS_THEMES_SCHEMA, "sousThemes");
+    static subThemes(themeCode) {
+      const all = readReferenceTable(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, "subThemes");
       return themeCode ? all.filter((s) => s.themeCode === themeCode) : all;
     }
-    static logiciels(role) {
-      const all = readReferenceTable(LOGICIELS_SHEET_NAME, LOGICIELS_SCHEMA, "logiciels");
+    static software(role) {
+      const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
       return role ? all.filter((l) => l.role === role) : all;
     }
-    static personnes() {
-      return readReferenceTable(PERSONNES_SHEET_NAME, PERSONNES_SCHEMA, "personnes");
+    static people() {
+      return readReferenceTable(PEOPLE_SHEET_NAME, PEOPLE_SCHEMA, "people");
     }
-    static personneByEmail(email) {
+    static personByEmail(email) {
       const needle = email.trim().toLowerCase();
-      return _Referentiel.personnes().find((p) => p.email.trim().toLowerCase() === needle) || null;
+      return _Referentiel.people().find((p) => p.email.trim().toLowerCase() === needle) || null;
     }
-    static statuts(domaine) {
-      return readReferenceTable(STATUTS_SHEET_NAME, STATUTS_SCHEMA, "statuts").filter((s) => s.domaine === domaine);
+    static statuses(domain) {
+      return readReferenceTable(STATUSES_SHEET_NAME, STATUSES_SCHEMA, "statuses").filter((s) => s.domain === domain);
     }
-    static typesDoc() {
-      return readReferenceTable(TYPES_DOC_SHEET_NAME, TYPES_DOC_SCHEMA, "typesDoc");
+    static docTypes() {
+      return readReferenceTable(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, "docTypes");
     }
     /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
-    static reglesClassification() {
-      return readReferenceTable(REGLES_CLASSIFICATION_SHEET_NAME, REGLES_CLASSIFICATION_SCHEMA, "reglesClassification").filter(
-        (r) => r.actif
+    static classificationRules() {
+      return readReferenceTable(CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA, "classificationRules").filter(
+        (r) => r.active
       );
     }
     /** Motifs de coupure des mails (§5.2.3) — seules les règles actives sont retournées. */
-    static reglesNettoyage() {
-      return readReferenceTable(REGLES_NETTOYAGE_SHEET_NAME, REGLES_NETTOYAGE_SCHEMA, "reglesNettoyage").filter((r) => r.actif);
+    static cleaningRules() {
+      return readReferenceTable(CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA, "cleaningRules").filter((r) => r.active);
     }
-    static documents(filtre) {
+    static documents(filter) {
       let all = documentsRepo().findAll();
-      if (filtre == null ? void 0 : filtre.projetCode) all = all.filter((d) => d.projetCode === filtre.projetCode);
-      if (filtre == null ? void 0 : filtre.typeCode) all = all.filter((d) => d.typeCode === filtre.typeCode);
-      if (filtre == null ? void 0 : filtre.confidentialite) all = all.filter((d) => d.confidentialite === filtre.confidentialite);
-      if (filtre == null ? void 0 : filtre.statutDocument) all = all.filter((d) => d.statutDocument === filtre.statutDocument);
+      if (filter == null ? void 0 : filter.projectCode) all = all.filter((d) => d.projectCode === filter.projectCode);
+      if (filter == null ? void 0 : filter.typeCode) all = all.filter((d) => d.typeCode === filter.typeCode);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((d) => d.confidentiality === filter.confidentiality);
+      if (filter == null ? void 0 : filter.documentStatus) all = all.filter((d) => d.documentStatus === filter.documentStatus);
       return all;
     }
-    static threads(filtre) {
+    static threads(filter) {
       let all = threadsRepo().findAll();
-      if (filtre == null ? void 0 : filtre.projetCode) all = all.filter((t) => t.projetCode === filtre.projetCode);
-      if (filtre == null ? void 0 : filtre.regime) all = all.filter((t) => t.regime === filtre.regime);
-      if (filtre == null ? void 0 : filtre.confidentialite) all = all.filter((t) => t.confidentialite === filtre.confidentialite);
+      if (filter == null ? void 0 : filter.projectCode) all = all.filter((t) => t.projectCode === filter.projectCode);
+      if (filter == null ? void 0 : filter.regime) all = all.filter((t) => t.regime === filter.regime);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
     /** Résolution générique par code contre l'une des tables de référence. */
     static resolve(collection, code) {
       const needle = code.trim().toUpperCase();
       switch (collection) {
-        case "projets":
-          return _Referentiel.projets().find((p) => p.code === needle) || null;
+        case "projects":
+          return _Referentiel.projects().find((p) => p.code === needle) || null;
         case "themes":
           return _Referentiel.themes().find((t) => t.code === needle) || null;
-        case "sousThemes":
-          return _Referentiel.sousThemes().find((s) => s.code === needle) || null;
-        case "logiciels":
-          return _Referentiel.logiciels().find((l) => l.code === needle) || null;
-        case "personnes":
-          return _Referentiel.personnes().find((p) => p.code === needle) || null;
+        case "subThemes":
+          return _Referentiel.subThemes().find((s) => s.code === needle) || null;
+        case "software":
+          return _Referentiel.software().find((l) => l.code === needle) || null;
+        case "people":
+          return _Referentiel.people().find((p) => p.code === needle) || null;
         default:
           return null;
       }
@@ -650,8 +650,8 @@ var App = (() => {
   function threadsRepo() {
     return new SheetRepository(referentielId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
   }
-  function mailsRepo() {
-    return new SheetRepository(referentielId(), MAILS_SHEET_NAME, MAILS_SCHEMA, () => Ids.next("MSG"));
+  function emailsRepo() {
+    return new SheetRepository(referentielId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
   }
 
   // ../core/src/jobs/index.ts
@@ -949,13 +949,13 @@ ${stack}`
 
   // src/classifier/index.ts
   function classifyDocument(input) {
-    const rules = Referentiel.reglesClassification();
+    const rules = Referentiel.classificationRules();
     const haystack = `${input.title}
 ${input.text}`;
-    let projetCode = "";
+    let projectCode = "";
     const themes = /* @__PURE__ */ new Set();
-    const sousThemes = /* @__PURE__ */ new Set();
-    const logiciels = /* @__PURE__ */ new Set();
+    const subThemes = /* @__PURE__ */ new Set();
+    const software = /* @__PURE__ */ new Set();
     rules.forEach((rule) => {
       let regex;
       try {
@@ -964,16 +964,16 @@ ${input.text}`;
         return;
       }
       if (!regex.test(haystack)) return;
-      if (rule.champ === "projetCode" && !projetCode) projetCode = rule.valeur;
-      if (rule.champ === "themes") themes.add(rule.valeur);
-      if (rule.champ === "sousThemes") sousThemes.add(rule.valeur);
-      if (rule.champ === "logiciels") logiciels.add(rule.valeur);
+      if (rule.field === "projectCode" && !projectCode) projectCode = rule.value;
+      if (rule.field === "themes") themes.add(rule.value);
+      if (rule.field === "subThemes") subThemes.add(rule.value);
+      if (rule.field === "software") software.add(rule.value);
     });
     return {
-      projetCode,
+      projectCode,
       themes: Array.from(themes),
-      sousThemes: Array.from(sousThemes),
-      logiciels: Array.from(logiciels)
+      subThemes: Array.from(subThemes),
+      software: Array.from(software)
     };
   }
 
@@ -1022,7 +1022,7 @@ ${input.text}`;
   }
   function resolveTypeCode(file) {
     if (file.isMeetingNote) return "NOTE_REUNION";
-    const match = Referentiel.typesDoc().find((t) => t.mimeTypes.includes(file.mimeType));
+    const match = Referentiel.docTypes().find((t) => t.mimeTypes.includes(file.mimeType));
     return match ? match.code : "AUTRE";
   }
   function processDiscoveredFile(file) {
@@ -1039,37 +1039,37 @@ ${input.text}`;
     const patch = {
       driveId: file.fileId,
       url: file.url,
-      titre: file.name,
+      title: file.name,
       mimeType: file.mimeType,
       typeCode,
-      projetCode: classification.projetCode,
+      projectCode: classification.projectCode,
       themes: classification.themes,
-      sousThemes: classification.sousThemes,
-      logiciels: classification.logiciels,
-      dateDocument: file.lastUpdated.toISOString(),
+      subThemes: classification.subThemes,
+      software: classification.software,
+      documentDate: file.lastUpdated.toISOString(),
       contentHash: newHash,
-      dateScan: (/* @__PURE__ */ new Date()).toISOString(),
-      statutScan: "scanne",
-      statutDocument: "actif",
-      // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restreint' (§5.2.2).
-      confidentialite: "normal",
-      inscriptible: DriveIndex.isWritable(file.fileId)
+      scanDate: (/* @__PURE__ */ new Date()).toISOString(),
+      scanStatus: "scanned",
+      documentStatus: "active",
+      // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restricted' (§5.2.2).
+      confidentiality: "normal",
+      writable: DriveIndex.isWritable(file.fileId)
     };
     if (existing) {
       repo.update(existing.id, patch);
     } else {
       repo.insert({
         ...patch,
-        auteur: "",
-        remplacePar: ""
+        author: "",
+        replacedBy: ""
       });
     }
   }
 
   // src/mail/labels.ts
-  var INACTIVE_STATUSES = /* @__PURE__ */ new Set(["inactif", "termine", "termin\xE9", "abandonne", "abandonn\xE9"]);
+  var INACTIVE_STATUSES = /* @__PURE__ */ new Set(["inactive", "done", "completed", "cancelled", "abandoned"]);
   function listActiveProjectLabels() {
-    return Referentiel.projets().filter((p) => p.gmailLabelId && !INACTIVE_STATUSES.has((p.statut || "").trim().toLowerCase())).map((p) => ({ projet: p, labelId: p.gmailLabelId }));
+    return Referentiel.projects().filter((p) => p.gmailLabelId && !INACTIVE_STATUSES.has((p.projectStatus || "").trim().toLowerCase())).map((p) => ({ project: p, labelId: p.gmailLabelId }));
   }
   var permanentLabelIdCache;
   function resolvePermanentLabelId(permanentLabelName) {
@@ -1082,12 +1082,12 @@ ${input.text}`;
 
   // src/mail/clean.ts
   function cleanMailBody(rawBody) {
-    const rules = Referentiel.reglesNettoyage();
+    const rules = Referentiel.cleaningRules();
     let text = rawBody;
-    rules.filter((r) => r.type === "citation").forEach((rule) => {
+    rules.filter((r) => r.type === "quote").forEach((rule) => {
       text = cutAtFirstMatch(text, rule.pattern);
     });
-    const cutRules = rules.filter((r) => r.type === "signature" || r.type === "mention_legale");
+    const cutRules = rules.filter((r) => r.type === "signature" || r.type === "legal_notice");
     let earliestCutIndex = -1;
     cutRules.forEach((rule) => {
       const index = safeSearchIndex(text, rule.pattern);
@@ -1144,30 +1144,30 @@ ${input.text}`;
     const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
     existingThreads.forEach((t) => {
       if (t.regime === "permanent") return;
-      const lastMs = new Date(t.dateDernierMessage).getTime();
+      const lastMs = new Date(t.lastMessageDate).getTime();
       if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
     });
-    projectLabels.forEach(({ projet, labelId }) => {
+    projectLabels.forEach(({ project, labelId }) => {
       const page = Gmail.Users.Threads.list("me", { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
       (page.threads || []).forEach((stub) => {
-        processThread(stub.id, projet.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
+        processThread(stub.id, project.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
       });
     });
     return result;
   }
-  function processThread(gmailThreadId, projetCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, result) {
+  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, result) {
     const full = Gmail.Users.Threads.get("me", gmailThreadId, { format: "full" });
     const messages = full.messages || [];
     if (messages.length === 0) return;
     const existing = existingByGmailId.get(gmailThreadId) || null;
     const lastMessage = messages[messages.length - 1];
-    const dateDernierMessage = new Date(Number(lastMessage.internalDate)).toISOString();
+    const lastMessageDate = new Date(Number(lastMessage.internalDate)).toISOString();
     const isPermanentNow = !!permanentLabelId && messages.some((m) => (m.labelIds || []).includes(permanentLabelId));
-    const regime = (existing == null ? void 0 : existing.regime) === "permanent" || isPermanentNow ? "permanent" : "fenetre";
-    const withinWindow = regime === "permanent" || new Date(dateDernierMessage).getTime() >= windowStartMs;
+    const regime = (existing == null ? void 0 : existing.regime) === "permanent" || isPermanentNow ? "permanent" : "window";
+    const withinWindow = regime === "permanent" || new Date(lastMessageDate).getTime() >= windowStartMs;
     if (!withinWindow) return;
-    const dernierHistoryId = String(full.historyId || "");
-    const unchanged = !!existing && existing.nbMessages === messages.length && existing.dernierHistoryId === dernierHistoryId;
+    const lastHistoryId = String(full.historyId || "");
+    const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     const senders = messages.map((m) => headerValue(m, "From").toLowerCase());
     const isWhitelisted = senderWhitelist.length === 0 || senders.some((from) => senderWhitelist.some((rule) => rule.startsWith("@") ? from.includes(rule) : from.includes(rule)));
@@ -1175,29 +1175,29 @@ ${input.text}`;
       result.skippedNotWhitelisted++;
       return;
     }
-    if ((existing == null ? void 0 : existing.regime) === "fenetre" && regime === "permanent") result.promoted++;
+    if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
     const cleanedBody = messages.slice(-3).map((m) => cleanMailBody(extractPlainTextBody(m.payload))).filter(Boolean).join("\n\n---\n\n");
     const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || "Aucun contenu.");
     const threadPatch = {
       gmailThreadId,
-      sujet: headerValue(lastMessage, "Subject") || (existing == null ? void 0 : existing.sujet) || "",
+      subject: headerValue(lastMessage, "Subject") || (existing == null ? void 0 : existing.subject) || "",
       // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
-      resume: (existing == null ? void 0 : existing.resume) || "",
-      projetCode,
+      summary: (existing == null ? void 0 : existing.summary) || "",
+      projectCode,
       themes: (existing == null ? void 0 : existing.themes) || [],
-      sousThemes: (existing == null ? void 0 : existing.sousThemes) || [],
-      logiciels: (existing == null ? void 0 : existing.logiciels) || [],
+      subThemes: (existing == null ? void 0 : existing.subThemes) || [],
+      software: (existing == null ? void 0 : existing.software) || [],
       participants: (existing == null ? void 0 : existing.participants) || resolveParticipants(messages),
-      dateDebut: (existing == null ? void 0 : existing.dateDebut) || new Date(Number(messages[0].internalDate)).toISOString(),
-      dateDernierMessage,
-      nbMessages: messages.length,
-      dernierHistoryId,
+      startDate: (existing == null ? void 0 : existing.startDate) || new Date(Number(messages[0].internalDate)).toISOString(),
+      lastMessageDate,
+      messageCount: messages.length,
+      lastHistoryId,
       contentFileId,
       regime,
-      // Défaut 'restreint', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
-      confidentialite: (existing == null ? void 0 : existing.confidentialite) || "restreint",
-      statutScan: "scanne",
-      dateScan: (/* @__PURE__ */ new Date()).toISOString()
+      // Défaut 'restricted', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
+      confidentiality: (existing == null ? void 0 : existing.confidentiality) || "restricted",
+      scanStatus: "scanned",
+      scanDate: (/* @__PURE__ */ new Date()).toISOString()
     };
     let threadId;
     if (existing) {
@@ -1212,15 +1212,15 @@ ${input.text}`;
     result.messagesIngested += ingestNewMails(threadId, messages);
   }
   function ingestNewMails(threadId, messages) {
-    const repo = mailsRepo();
+    const repo = emailsRepo();
     const known = new Set(repo.findAll().filter((m) => m.threadId === threadId).map((m) => m.gmailMessageId));
     const toInsert = messages.filter((m) => !known.has(m.id)).map((m) => ({
       threadId,
       gmailMessageId: m.id,
-      expediteur: headerValue(m, "From"),
+      sender: headerValue(m, "From"),
       date: new Date(Number(m.internalDate)).toISOString(),
       hasAttachments: hasAttachments(m.payload),
-      dateExtraction: (/* @__PURE__ */ new Date()).toISOString()
+      extractionDate: (/* @__PURE__ */ new Date()).toISOString()
     }));
     if (toInsert.length > 0) repo.insertMany(toInsert);
     return toInsert.length;
@@ -1246,8 +1246,8 @@ ${input.text}`;
       });
     });
     return Array.from(emails).map((email) => {
-      const personne = Referentiel.personneByEmail(email);
-      return personne ? personne.code : `?${email}`;
+      const person = Referentiel.personByEmail(email);
+      return person ? person.code : `?${email}`;
     });
   }
 
@@ -1256,24 +1256,24 @@ ${input.text}`;
   function renderMarkdown() {
     const config = getConfig();
     const mailWindowDays = config.mailWindowDays;
-    const documents = Referentiel.documents({ statutDocument: "actif" }).filter((d) => d.confidentialite !== "restreint");
-    const threads = Referentiel.threads().filter((t) => t.confidentialite !== "restreint" && isWithinWindowOrPermanent(t, mailWindowDays));
-    const projets = Referentiel.projets();
-    const byProjet = /* @__PURE__ */ new Map();
+    const documents = Referentiel.documents({ documentStatus: "active" }).filter((d) => d.confidentiality !== "restricted");
+    const threads = Referentiel.threads().filter((t) => t.confidentiality !== "restricted" && isWithinWindowOrPermanent(t, mailWindowDays));
+    const projects = Referentiel.projects();
+    const byProject = /* @__PURE__ */ new Map();
     const bucket = (code) => {
-      if (!byProjet.has(code)) byProjet.set(code, { docs: [], threads: [] });
-      return byProjet.get(code);
+      if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
+      return byProject.get(code);
     };
-    documents.forEach((d) => bucket(d.projetCode || "NON_CLASSE").docs.push(d));
-    threads.forEach((t) => bucket(t.projetCode || "NON_CLASSE").threads.push(t));
+    documents.forEach((d) => bucket(d.projectCode || "NON_CLASSE").docs.push(d));
+    threads.forEach((t) => bucket(t.projectCode || "NON_CLASSE").threads.push(t));
     const filesWritten = [];
     let totalTokens = 0;
-    byProjet.forEach((entry, projetCode) => {
+    byProject.forEach((entry, projectCode) => {
       if (entry.docs.length === 0 && entry.threads.length === 0) return;
-      const projet = projets.find((p) => p.code === projetCode);
-      const label = (projet == null ? void 0 : projet.libelle) || projetCode;
+      const project = projects.find((p) => p.code === projectCode);
+      const label = (project == null ? void 0 : project.label) || projectCode;
       const indexContent = renderIndex(label, entry.docs, entry.threads);
-      const indexFileName = `INDEX_${projetCode}.md`;
+      const indexFileName = `INDEX_${projectCode}.md`;
       DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
       filesWritten.push(indexFileName);
       totalTokens += estimateTokens(indexContent);
@@ -1284,7 +1284,7 @@ ${input.text}`;
         const themeDocs = entry.docs.filter((d) => d.themes.includes(themeCode));
         const themeThreads = entry.threads.filter((t) => t.themes.includes(themeCode));
         const content = renderThemeFile(label, themeCode, themeDocs, themeThreads);
-        const fileName = `${projetCode}_${themeCode}.md`;
+        const fileName = `${projectCode}_${themeCode}.md`;
         DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
         filesWritten.push(fileName);
         totalTokens += estimateTokens(content);
@@ -1293,7 +1293,7 @@ ${input.text}`;
       const untaggedThreads = entry.threads.filter((t) => t.themes.length === 0);
       if (untaggedDocs.length > 0 || untaggedThreads.length > 0) {
         const content = renderThemeFile(label, "DIVERS", untaggedDocs, untaggedThreads);
-        const fileName = `${projetCode}_DIVERS.md`;
+        const fileName = `${projectCode}_DIVERS.md`;
         DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
         filesWritten.push(fileName);
         totalTokens += estimateTokens(content);
@@ -1303,12 +1303,12 @@ ${input.text}`;
   }
   function isWithinWindowOrPermanent(thread, windowDays) {
     if (thread.regime === "permanent") return true;
-    const lastMs = new Date(thread.dateDernierMessage).getTime();
+    const lastMs = new Date(thread.lastMessageDate).getTime();
     if (isNaN(lastMs)) return false;
     return Date.now() - lastMs <= windowDays * 864e5;
   }
-  function renderIndex(projetLabel, docs, threads) {
-    let md = `# INDEX \u2014 ${projetLabel}
+  function renderIndex(projectLabel, docs, threads) {
+    let md = `# INDEX \u2014 ${projectLabel}
 
 `;
     md += `*Charg\xE9 syst\xE9matiquement dans le GEM \u2014 un r\xE9sum\xE9 d'une phrase par entr\xE9e. Le d\xE9tail est dans les fichiers par th\xE8me.*
@@ -1324,7 +1324,7 @@ ${input.text}`;
 
 `;
       docs.forEach((d) => {
-        md += `- **${d.titre}** (${d.typeCode}) \u2014 [Ouvrir](${d.url})${d.themes.length ? " \u2014 " + d.themes.join(", ") : ""}
+        md += `- **${d.title}** (${d.typeCode}) \u2014 [Ouvrir](${d.url})${d.themes.length ? " \u2014 " + d.themes.join(", ") : ""}
 `;
       });
       md += "\n";
@@ -1334,16 +1334,16 @@ ${input.text}`;
 
 `;
       threads.forEach((t) => {
-        const summary = t.resume || '(r\xE9sum\xE9 non saisi \u2014 compl\xE9ter la colonne "resume" de THREADS)';
-        md += `- **${t.sujet}** \u2014 ${summary} (${t.nbMessages} message(s), dernier le ${t.dateDernierMessage.slice(0, 10)})
+        const summary = t.summary || '(r\xE9sum\xE9 non saisi \u2014 compl\xE9ter la colonne "summary" de THREADS)';
+        md += `- **${t.subject}** \u2014 ${summary} (${t.messageCount} message(s), dernier le ${t.lastMessageDate.slice(0, 10)})
 `;
       });
       md += "\n";
     }
     return md;
   }
-  function renderThemeFile(projetLabel, themeCode, docs, threads) {
-    let md = `# ${projetLabel} \u2014 ${themeCode}
+  function renderThemeFile(projectLabel, themeCode, docs, threads) {
+    let md = `# ${projectLabel} \u2014 ${themeCode}
 
 `;
     md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction.*
@@ -1353,12 +1353,12 @@ ${input.text}`;
 `;
     docs.forEach((d) => {
       md += frontMatterDocument(d) + "\n";
-      md += `## ${d.titre}
+      md += `## ${d.title}
 
 \u{1F517} [Ouvrir le document](${d.url})
 
 `;
-      md += `(Contenu extrait non dupliqu\xE9 ici \u2014 voir DOCUMENTS.contentHash/dateScan dans le r\xE9f\xE9rentiel pour l'\xE9tat du dernier scan.)
+      md += `(Contenu extrait non dupliqu\xE9 ici \u2014 voir DOCUMENTS.contentHash/scanDate dans le r\xE9f\xE9rentiel pour l'\xE9tat du dernier scan.)
 
 ---
 
@@ -1366,10 +1366,10 @@ ${input.text}`;
     });
     threads.forEach((t) => {
       md += frontMatterThread(t) + "\n";
-      md += `## ${t.sujet}
+      md += `## ${t.subject}
 
-${t.resume ? t.resume + "\n\n" : ""}`;
-      md += `*${t.nbMessages} message(s), du ${t.dateDebut.slice(0, 10)} au ${t.dateDernierMessage.slice(0, 10)}.*
+${t.summary ? t.summary + "\n\n" : ""}`;
+      md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*
 
 ---
 
@@ -1381,22 +1381,22 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
     return [
       "---",
       `id: ${t.id}`,
-      `titre: ${t.sujet}`,
+      `title: ${t.subject}`,
       "source: gmail",
       `url: https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`,
       "type: thread",
       `participants: [${t.participants.join(", ")}]`,
-      `date_debut: ${t.dateDebut.slice(0, 10)}`,
-      `date_dernier_message: ${t.dateDernierMessage.slice(0, 10)}`,
-      `nb_messages: ${t.nbMessages}`,
-      `date_scan: ${t.dateScan.slice(0, 10)}`,
-      `projet: ${t.projetCode}`,
+      `start_date: ${t.startDate.slice(0, 10)}`,
+      `last_message_date: ${t.lastMessageDate.slice(0, 10)}`,
+      `message_count: ${t.messageCount}`,
+      `scan_date: ${t.scanDate.slice(0, 10)}`,
+      `project: ${t.projectCode}`,
       `themes: [${t.themes.join(", ")}]`,
-      `sous_themes: [${t.sousThemes.join(", ")}]`,
-      `logiciels: [${t.logiciels.join(", ")}]`,
+      `sub_themes: [${t.subThemes.join(", ")}]`,
+      `software: [${t.software.join(", ")}]`,
       `regime: ${t.regime}`,
-      `statut: actif`,
-      "remplace_par: null",
+      `status: active`,
+      "replaced_by: null",
       "---"
     ].join("\n");
   }
@@ -1404,18 +1404,18 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
     return [
       "---",
       `id: ${d.id}`,
-      `titre: ${d.titre}`,
+      `title: ${d.title}`,
       "source: drive",
       `url: ${d.url}`,
       `type: ${d.typeCode}`,
-      `date_document: ${(d.dateDocument || "").slice(0, 10)}`,
-      `date_scan: ${(d.dateScan || "").slice(0, 10)}`,
-      `projet: ${d.projetCode}`,
+      `document_date: ${(d.documentDate || "").slice(0, 10)}`,
+      `scan_date: ${(d.scanDate || "").slice(0, 10)}`,
+      `project: ${d.projectCode}`,
       `themes: [${d.themes.join(", ")}]`,
-      `sous_themes: [${d.sousThemes.join(", ")}]`,
-      `logiciels: [${d.logiciels.join(", ")}]`,
-      `statut: ${d.statutDocument}`,
-      `remplace_par: ${d.remplacePar || "null"}`,
+      `sub_themes: [${d.subThemes.join(", ")}]`,
+      `software: [${d.software.join(", ")}]`,
+      `status: ${d.documentStatus}`,
+      `replaced_by: ${d.replacedBy || "null"}`,
       "---"
     ].join("\n");
   }
@@ -1469,17 +1469,17 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
 
   // src/documents/index.ts
   function labelMap_(rows) {
-    return new Map(rows.map((row) => [row.code, row.libelle]));
+    return new Map(rows.map((row) => [row.code, row.label]));
   }
   function labelsFor_(codes, map) {
     return codes.map((code) => map.get(code) || code);
   }
   function buildDocumentSummaries() {
     const themeLabels = labelMap_(Referentiel.themes());
-    const sousThemeLabels = labelMap_(Referentiel.sousThemes());
-    const logicielLabels = labelMap_(Referentiel.logiciels());
-    const projetLabels = labelMap_(Referentiel.projets());
-    const typeLabels = labelMap_(Referentiel.typesDoc());
+    const subThemeLabels = labelMap_(Referentiel.subThemes());
+    const softwareLabels = labelMap_(Referentiel.software());
+    const projectLabels = labelMap_(Referentiel.projects());
+    const typeLabels = labelMap_(Referentiel.docTypes());
     const curatedTargetIds = new Set(
       listCuratedSources().filter((source) => !source.broken).map((source) => source.targetId)
     );
@@ -1487,20 +1487,20 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
       id: doc.id,
       driveId: doc.driveId,
       url: doc.url,
-      titre: doc.titre,
+      title: doc.title,
       typeCode: doc.typeCode,
       typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
-      projetCode: doc.projetCode,
-      projetLabel: projetLabels.get(doc.projetCode) || doc.projetCode,
+      projectCode: doc.projectCode,
+      projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
       themes: doc.themes,
       themeLabels: labelsFor_(doc.themes, themeLabels),
-      sousThemes: doc.sousThemes,
-      sousThemeLabels: labelsFor_(doc.sousThemes, sousThemeLabels),
-      logiciels: doc.logiciels,
-      logicielLabels: labelsFor_(doc.logiciels, logicielLabels),
-      statutDocument: doc.statutDocument,
-      confidentialite: doc.confidentialite,
-      dateScan: doc.dateScan,
+      subThemes: doc.subThemes,
+      subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
+      software: doc.software,
+      softwareLabels: labelsFor_(doc.software, softwareLabels),
+      documentStatus: doc.documentStatus,
+      confidentiality: doc.confidentiality,
+      scanDate: doc.scanDate,
       curated: curatedTargetIds.has(doc.driveId)
     }));
   }
@@ -2247,21 +2247,21 @@ function populateSelectOptions(selectEl, values) {
 }
 
 function populateDocumentFilters(docs) {
-  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projetLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projectLabel; }).filter(Boolean));
   populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
-  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.statutDocument; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.documentStatus; }).filter(Boolean));
 }
 
 function documentStatusBadgesHtml(doc) {
   var badges = [];
-  if (doc.confidentialite === 'restreint') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
-  if (doc.statutDocument !== 'actif') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.statutDocument) + '</span>');
+  if (doc.confidentiality === 'restricted') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
+  if (doc.documentStatus !== 'active') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.documentStatus) + '</span>');
   if (doc.curated) badges.push('<span class="pill pill-success">' + escapeHtml(t('documents.curatedBadge')) + '</span>');
   return badges.join(' ');
 }
 
 function documentTagsHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.sousThemeLabels, doc.logicielLabels);
+  var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
@@ -2278,12 +2278,12 @@ function renderDocumentsTable(docs) {
   result.innerHTML = '';
   tbody.innerHTML = docs.map(function (doc) {
     return '<tr>' +
-      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.titre) + '</a></td>' +
+      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
       '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
-      '<td>' + escapeHtml(doc.projetLabel) + '</td>' +
+      '<td>' + escapeHtml(doc.projectLabel) + '</td>' +
       '<td>' + documentTagsHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
-      '<td>' + escapeHtml((doc.dateScan || '').slice(0, 10)) + '</td>' +
+      '<td>' + escapeHtml((doc.scanDate || '').slice(0, 10)) + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -2296,10 +2296,10 @@ function applyDocumentFilters() {
   var curatedOnly = document.getElementById('documents-filter-curated').checked;
 
   var filtered = allDocuments.filter(function (doc) {
-    if (search && doc.titre.toLowerCase().indexOf(search) === -1) return false;
-    if (project && doc.projetLabel !== project) return false;
+    if (search && doc.title.toLowerCase().indexOf(search) === -1) return false;
+    if (project && doc.projectLabel !== project) return false;
     if (type && doc.typeLabel !== type) return false;
-    if (status && doc.statutDocument !== status) return false;
+    if (status && doc.documentStatus !== status) return false;
     if (curatedOnly && !doc.curated) return false;
     return true;
   });
