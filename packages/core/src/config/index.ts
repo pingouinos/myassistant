@@ -162,6 +162,11 @@ export function invalidateConfigCache(): void {
  * courant sans redéploiement. `bareKey` est l'un des `key` de `CONFIG_FIELDS`.
  */
 export function setConfigValue(bareKey: string, value: string): void {
+  if (bareKey === 'ENVIRONMENT') {
+    PropertiesService.getScriptProperties().setProperty('ENVIRONMENT', value === 'dev' ? 'dev' : 'prod');
+    invalidateConfigCache();
+    return;
+  }
   const environment = currentEnvironment_();
   PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
   invalidateConfigCache();
@@ -169,10 +174,12 @@ export function setConfigValue(bareKey: string, value: string): void {
 
 /** Comme setConfigValue, mais pour plusieurs champs en une seule écriture (setProperties) — utilisé par l'écran de réglages de chaque module (bouton "Enregistrer" unique). */
 export function setConfigValues(values: Record<string, string>): void {
-  const environment = currentEnvironment_();
+  const environment = values.ENVIRONMENT === 'dev' || values.ENVIRONMENT === 'prod'
+    ? values.ENVIRONMENT
+    : currentEnvironment_();
   const props: Record<string, string> = {};
   Object.keys(values).forEach(bareKey => {
-    props[prefixedKey_(bareKey, environment)] = values[bareKey];
+    props[bareKey === 'ENVIRONMENT' ? 'ENVIRONMENT' : prefixedKey_(bareKey, environment)] = values[bareKey];
   });
   PropertiesService.getScriptProperties().setProperties(props);
   invalidateConfigCache();
@@ -189,7 +196,9 @@ export function getConfigValues(): Record<string, string> {
   const props = PropertiesService.getScriptProperties();
   const values: Record<string, string> = {};
   CONFIG_FIELDS.forEach(field => {
-    values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || '';
+    values[field.key] = field.key === 'ENVIRONMENT'
+      ? environment
+      : props.getProperty(prefixedKey_(field.key, environment)) || '';
   });
   return values;
 }

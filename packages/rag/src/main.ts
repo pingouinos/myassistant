@@ -89,9 +89,10 @@ export interface DriveFolderListing {
   current: DriveFolderChoice;
   parentId: string | null;
   folders: DriveFolderChoice[];
+  files: DriveFolderChoice[];
 }
 
-function listDriveFolders(parentId?: string): DriveFolderListing {
+function listDriveFolders(parentId?: string, includeSpreadsheets = false): DriveFolderListing {
   const current = parentId ? DriveApp.getFolderById(parentId) : DriveApp.getRootFolder();
   const parents = current.getParents();
   const folders: DriveFolderChoice[] = [];
@@ -100,12 +101,33 @@ function listDriveFolders(parentId?: string): DriveFolderListing {
     const folder = iterator.next();
     folders.push({ id: folder.getId(), name: folder.getName(), url: folder.getUrl() });
   }
+  const files: DriveFolderChoice[] = [];
+  if (includeSpreadsheets) {
+    const fileIterator = current.getFilesByType(MimeType.GOOGLE_SHEETS);
+    while (fileIterator.hasNext()) {
+      const file = fileIterator.next();
+      files.push({ id: file.getId(), name: file.getName(), url: file.getUrl() });
+    }
+    files.sort((a, b) => a.name.localeCompare(b.name));
+  }
   folders.sort((a, b) => a.name.localeCompare(b.name));
   return {
     current: { id: current.getId(), name: current.getName() || 'Mon Drive', url: current.getUrl() },
     parentId: parents.hasNext() ? parents.next().getId() : null,
-    folders
+    folders,
+    files
   };
+}
+
+function resolveDriveFiles(ids: string[]): DriveFolderChoice[] {
+  return ids.map(id => {
+    try {
+      const file = DriveApp.getFileById(id);
+      return { id, name: file.getName(), url: file.getUrl() };
+    } catch (_) {
+      return { id, name: id, url: '' };
+    }
+  });
 }
 
 function resolveDriveFolders(ids: string[]): DriveFolderChoice[] {
@@ -149,11 +171,14 @@ export const api = {
     setConfigValues(values);
     return getConfigValues();
   },
-  listDriveFolders(parentId?: string): DriveFolderListing {
-    return listDriveFolders(parentId);
+  listDriveFolders(parentId?: string, includeSpreadsheets = false): DriveFolderListing {
+    return listDriveFolders(parentId, includeSpreadsheets);
   },
   resolveDriveFolders(ids: string[]): DriveFolderChoice[] {
     return resolveDriveFolders(ids);
+  },
+  resolveDriveFiles(ids: string[]): DriveFolderChoice[] {
+    return resolveDriveFiles(ids);
   },
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 38a5ac0 — 2026-08-08T15:03:31.504Z
+ * Build   : b443050 — 2026-08-08T15:08:20.557Z
  */
-var BUILD_INFO = { sha: '38a5ac0', date: '2026-08-08T15:03:31.504Z' };
+var BUILD_INFO = { sha: 'b443050', date: '2026-08-08T15:08:20.557Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -88,10 +88,10 @@ var App = (() => {
     cached = null;
   }
   function setConfigValues(values) {
-    const environment = currentEnvironment_();
+    const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
     const props = {};
     Object.keys(values).forEach((bareKey) => {
-      props[prefixedKey_(bareKey, environment)] = values[bareKey];
+      props[bareKey === "ENVIRONMENT" ? "ENVIRONMENT" : prefixedKey_(bareKey, environment)] = values[bareKey];
     });
     PropertiesService.getScriptProperties().setProperties(props);
     invalidateConfigCache();
@@ -101,7 +101,7 @@ var App = (() => {
     const props = PropertiesService.getScriptProperties();
     const values = {};
     CONFIG_FIELDS.forEach((field) => {
-      values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || "";
+      values[field.key] = field.key === "ENVIRONMENT" ? environment : props.getProperty(prefixedKey_(field.key, environment)) || "";
     });
     return values;
   }
@@ -1705,14 +1705,18 @@ button {
 
 .form-field { margin-bottom: 14px; }
 .form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
-.form-field input {
+.form-field input,
+.form-field select {
   width: 100%; box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: 7px;
   padding: 8px 10px;
   font-size: 13px;
+  background: var(--panel);
+  color: var(--text);
 }
-.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
+.form-field input:focus,
+.form-field select:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
 .form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
 
 .error-text { color: var(--danger); font-size: 12.5px; }
@@ -1916,6 +1920,10 @@ var STRINGS = {
     'folderPicker.empty': 'Aucun sous-dossier.',
     'folderPicker.loading': 'Chargement des dossiers\u2026',
     'folderPicker.remove': 'Supprimer ce dossier',
+    'spreadsheetPicker.title': 'Choisir un classeur Google Sheets',
+    'spreadsheetPicker.choose': 'Choisir un classeur',
+    'spreadsheetPicker.empty': 'Aucun dossier ou classeur Google Sheets.',
+    'spreadsheetPicker.remove': 'Supprimer ce classeur',
     'documents.title': 'Documents pars\xE9s',
     'documents.desc': 'Liste des documents pars\xE9s',
     'documents.searchPlaceholder': 'Rechercher un titre\u2026',
@@ -1987,6 +1995,10 @@ var STRINGS = {
     'folderPicker.empty': 'No subfolder.',
     'folderPicker.loading': 'Loading folders\u2026',
     'folderPicker.remove': 'Remove this folder',
+    'spreadsheetPicker.title': 'Choose a Google Sheets workbook',
+    'spreadsheetPicker.choose': 'Choose a workbook',
+    'spreadsheetPicker.empty': 'No folder or Google Sheets workbook.',
+    'spreadsheetPicker.remove': 'Remove this workbook',
     'documents.title': 'Parsed documents',
     'documents.desc': 'Read-only view of everything discovered and automatically classified (\xA75.1) \u2014 nothing can be edited here.',
     'documents.searchPlaceholder': 'Search a title\u2026',
@@ -2225,12 +2237,18 @@ function refreshStatus() {
 var configFormLoaded = false;
 var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
 var FOLDER_CONFIG_KEYS = ['MARKDOWN_FOLDER_ID', 'CONTENT_FOLDER_ID', 'SCAN_FOLDER_IDS', 'MEETING_NOTES_FOLDER_ID', 'CURATED_FOLDER_ID'];
+var SPREADSHEET_CONFIG_KEYS = ['REFERENTIEL_SPREADSHEET_ID', 'RAG_SPREADSHEET_ID'];
+var DRIVE_CONFIG_KEYS = FOLDER_CONFIG_KEYS.concat(SPREADSHEET_CONFIG_KEYS);
 var folderSelections = {};
 var activeSettingsSection = 'general';
-var folderPickerState = { targetKey: null, multiple: false, listing: null };
+var folderPickerState = { targetKey: null, multiple: false, mode: 'folder', listing: null };
 
 function isFolderConfigField(f) {
   return FOLDER_CONFIG_KEYS.indexOf(f.key) !== -1;
+}
+
+function isSpreadsheetConfigField(f) {
+  return SPREADSHEET_CONFIG_KEYS.indexOf(f.key) !== -1;
 }
 
 function splitConfigList(value) {
@@ -2240,14 +2258,23 @@ function splitConfigList(value) {
 function renderConfigFieldHtml(f, value) {
   var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
   var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
-  if (isFolderConfigField(f)) {
+  if (f.key === 'ENVIRONMENT') {
+    return '<div class="form-field"><label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
+      '<select class="config-field" data-key="ENVIRONMENT">' +
+      '<option value="prod"' + (value === 'prod' ? ' selected' : '') + '>Prod</option>' +
+      '<option value="dev"' + (value === 'dev' ? ' selected' : '') + '>Dev</option>' +
+      '</select><div class="field-hint">' + escapeHtml(description) + '</div></div>';
+  }
+  if (isFolderConfigField(f) || isSpreadsheetConfigField(f)) {
+    var isSpreadsheet = isSpreadsheetConfigField(f);
     folderSelections[f.key] = splitConfigList(value).map(function (id) { return { id: id, name: id, url: '' }; });
     return '<div class="form-field folder-config-field" data-folder-key="' + escapeHtml(f.key) + '">' +
       '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
       '<input type="hidden" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
       '<div class="folder-selection-list" data-folder-list="' + escapeHtml(f.key) + '"></div>' +
       '<button type="button" class="btn-ghost folder-picker-open" data-folder-key="' + escapeHtml(f.key) + '">' +
-        iconSvg('hardDrive') + ' ' + escapeHtml(t(f.key === 'SCAN_FOLDER_IDS' ? 'folderPicker.add' : 'folderPicker.choose')) +
+        iconSvg(isSpreadsheet ? 'fileText' : 'hardDrive') + ' ' +
+        escapeHtml(t(isSpreadsheet ? 'spreadsheetPicker.choose' : (f.key === 'SCAN_FOLDER_IDS' ? 'folderPicker.add' : 'folderPicker.choose'))) +
       '</button>' +
       '<div class="field-hint">' + escapeHtml(description) + '</div>' +
       '</div>';
@@ -2281,14 +2308,16 @@ function renderFolderSelection(key) {
   var input = document.querySelector('.config-field[data-key="' + key + '"]');
   if (!listEl || !input) return;
   var selected = folderSelections[key] || [];
+  var isSpreadsheet = SPREADSHEET_CONFIG_KEYS.indexOf(key) !== -1;
   input.value = selected.map(function (folder) { return folder.id; }).join(',');
   listEl.innerHTML = selected.map(function (folder) {
     var name = folder.url
       ? '<a href="' + escapeHtml(folder.url) + '" target="_blank" rel="noopener">' + escapeHtml(folder.name) + '</a>'
       : '<span>' + escapeHtml(folder.name) + '</span>';
-    return '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('hardDrive') + name + '</span>' +
+    return '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg(isSpreadsheet ? 'fileText' : 'hardDrive') + name + '</span>' +
       '<button type="button" class="btn-ghost btn-icon folder-selection-remove" data-folder-key="' + escapeHtml(key) +
-      '" data-folder-id="' + escapeHtml(folder.id) + '" title="' + escapeHtml(t('folderPicker.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+      '" data-folder-id="' + escapeHtml(folder.id) + '" title="' +
+      escapeHtml(t(isSpreadsheet ? 'spreadsheetPicker.remove' : 'folderPicker.remove')) + '">' + iconSvg('trash2') + '</button></div>';
   }).join('');
   listEl.querySelectorAll('.folder-selection-remove').forEach(function (button) {
     button.addEventListener('click', function () {
@@ -2302,22 +2331,39 @@ function wireFolderFields() {
   document.querySelectorAll('.folder-picker-open').forEach(function (button) {
     button.addEventListener('click', function () { openFolderPicker(button.dataset.folderKey); });
   });
-  FOLDER_CONFIG_KEYS.forEach(renderFolderSelection);
-  var ids = [];
+  DRIVE_CONFIG_KEYS.forEach(renderFolderSelection);
+  var folderIds = [];
   FOLDER_CONFIG_KEYS.forEach(function (key) {
     (folderSelections[key] || []).forEach(function (folder) {
-      if (ids.indexOf(folder.id) === -1) ids.push(folder.id);
+      if (folderIds.indexOf(folder.id) === -1) folderIds.push(folder.id);
     });
   });
-  if (!ids.length) return;
-  google.script.run.withSuccessHandler(function (folders) {
-    var resolved = {};
-    folders.forEach(function (folder) { resolved[folder.id] = folder; });
-    FOLDER_CONFIG_KEYS.forEach(function (key) {
-      folderSelections[key] = (folderSelections[key] || []).map(function (folder) { return resolved[folder.id] || folder; });
-      renderFolderSelection(key);
+  if (folderIds.length) {
+    google.script.run.withSuccessHandler(function (folders) {
+      var resolved = {};
+      folders.forEach(function (folder) { resolved[folder.id] = folder; });
+      FOLDER_CONFIG_KEYS.forEach(function (key) {
+        folderSelections[key] = (folderSelections[key] || []).map(function (folder) { return resolved[folder.id] || folder; });
+        renderFolderSelection(key);
+      });
+    }).api_resolveDriveFolders(folderIds);
+  }
+  var fileIds = [];
+  SPREADSHEET_CONFIG_KEYS.forEach(function (key) {
+    (folderSelections[key] || []).forEach(function (file) {
+      if (fileIds.indexOf(file.id) === -1) fileIds.push(file.id);
     });
-  }).api_resolveDriveFolders(ids);
+  });
+  if (fileIds.length) {
+    google.script.run.withSuccessHandler(function (files) {
+      var resolved = {};
+      files.forEach(function (file) { resolved[file.id] = file; });
+      SPREADSHEET_CONFIG_KEYS.forEach(function (key) {
+        folderSelections[key] = (folderSelections[key] || []).map(function (file) { return resolved[file.id] || file; });
+        renderFolderSelection(key);
+      });
+    }).api_resolveDriveFiles(fileIds);
+  }
 }
 
 function loadConfigForm() {
@@ -2362,14 +2408,17 @@ function loadConfigForm() {
 function openFolderPicker(key) {
   folderPickerState.targetKey = key;
   folderPickerState.multiple = key === 'SCAN_FOLDER_IDS';
+  folderPickerState.mode = SPREADSHEET_CONFIG_KEYS.indexOf(key) !== -1 ? 'spreadsheet' : 'folder';
   document.getElementById('folder-picker').hidden = false;
   document.getElementById('folder-picker-search').value = '';
+  document.getElementById('folder-picker-title').textContent = t(folderPickerState.mode === 'spreadsheet' ? 'spreadsheetPicker.title' : 'folderPicker.title');
+  document.getElementById('folder-picker-select').hidden = folderPickerState.mode === 'spreadsheet';
   loadFolderPickerLocation();
 }
 
 function closeFolderPicker() {
   document.getElementById('folder-picker').hidden = true;
-  folderPickerState = { targetKey: null, multiple: false, listing: null };
+  folderPickerState = { targetKey: null, multiple: false, mode: 'folder', listing: null };
 }
 
 function loadFolderPickerLocation(folderId) {
@@ -2383,7 +2432,7 @@ function loadFolderPickerLocation(folderId) {
       renderFolderPickerFolders();
     })
     .withFailureHandler(function (err) { result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; })
-    .api_listDriveFolders(folderId || null);
+    .api_listDriveFolders(folderId || null, folderPickerState.mode === 'spreadsheet');
 }
 
 function renderFolderPickerFolders() {
@@ -2392,16 +2441,37 @@ function renderFolderPickerFolders() {
   if (!listing) return;
   var query = document.getElementById('folder-picker-search').value.trim().toLowerCase();
   var folders = listing.folders.filter(function (folder) { return !query || folder.name.toLowerCase().indexOf(query) !== -1; });
-  result.innerHTML = folders.length ? folders.map(function (folder) {
+  var files = (listing.files || []).filter(function (file) { return !query || file.name.toLowerCase().indexOf(query) !== -1; });
+  var rows = folders.map(function (folder) {
     return '<button type="button" class="folder-picker-row" data-folder-id="' + escapeHtml(folder.id) + '">' +
       iconSvg('hardDrive') + '<span>' + escapeHtml(folder.name) + '</span><span class="folder-picker-chevron">\u203A</span></button>';
-  }).join('') : '<div class="empty-hint">' + escapeHtml(t('folderPicker.empty')) + '</div>';
+  }).concat(files.map(function (file) {
+    return '<button type="button" class="folder-picker-row spreadsheet-picker-row" data-file-id="' + escapeHtml(file.id) + '">' +
+      iconSvg('fileText') + '<span>' + escapeHtml(file.name) + '</span></button>';
+  }));
+  result.innerHTML = rows.length ? rows.join('') : '<div class="empty-hint">' +
+    escapeHtml(t(folderPickerState.mode === 'spreadsheet' ? 'spreadsheetPicker.empty' : 'folderPicker.empty')) + '</div>';
   result.querySelectorAll('.folder-picker-row').forEach(function (row) {
     row.addEventListener('click', function () {
+      if (row.dataset.fileId) {
+        selectPickerFile(row.dataset.fileId);
+        return;
+      }
       document.getElementById('folder-picker-search').value = '';
       loadFolderPickerLocation(row.dataset.folderId);
     });
   });
+}
+
+function selectPickerFile(fileId) {
+  var key = folderPickerState.targetKey;
+  var listing = folderPickerState.listing;
+  if (!key || !listing) return;
+  var file = (listing.files || []).find(function (candidate) { return candidate.id === fileId; });
+  if (!file) return;
+  folderSelections[key] = [file];
+  renderFolderSelection(key);
+  closeFolderPicker();
 }
 
 function selectCurrentPickerFolder() {
@@ -2624,7 +2694,7 @@ google.script.run
       Logger_.info("rag.onRenderMarkdownTrigger", `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
     });
   }
-  function listDriveFolders(parentId) {
+  function listDriveFolders(parentId, includeSpreadsheets = false) {
     const current = parentId ? DriveApp.getFolderById(parentId) : DriveApp.getRootFolder();
     const parents = current.getParents();
     const folders = [];
@@ -2633,12 +2703,32 @@ google.script.run
       const folder = iterator.next();
       folders.push({ id: folder.getId(), name: folder.getName(), url: folder.getUrl() });
     }
+    const files = [];
+    if (includeSpreadsheets) {
+      const fileIterator = current.getFilesByType(MimeType.GOOGLE_SHEETS);
+      while (fileIterator.hasNext()) {
+        const file = fileIterator.next();
+        files.push({ id: file.getId(), name: file.getName(), url: file.getUrl() });
+      }
+      files.sort((a, b) => a.name.localeCompare(b.name));
+    }
     folders.sort((a, b) => a.name.localeCompare(b.name));
     return {
       current: { id: current.getId(), name: current.getName() || "Mon Drive", url: current.getUrl() },
       parentId: parents.hasNext() ? parents.next().getId() : null,
-      folders
+      folders,
+      files
     };
+  }
+  function resolveDriveFiles(ids) {
+    return ids.map((id) => {
+      try {
+        const file = DriveApp.getFileById(id);
+        return { id, name: file.getName(), url: file.getUrl() };
+      } catch (_) {
+        return { id, name: id, url: "" };
+      }
+    });
   }
   function resolveDriveFolders(ids) {
     return ids.map((id) => {
@@ -2680,11 +2770,14 @@ google.script.run
       setConfigValues(values);
       return getConfigValues();
     },
-    listDriveFolders(parentId) {
-      return listDriveFolders(parentId);
+    listDriveFolders(parentId, includeSpreadsheets = false) {
+      return listDriveFolders(parentId, includeSpreadsheets);
     },
     resolveDriveFolders(ids) {
       return resolveDriveFolders(ids);
+    },
+    resolveDriveFiles(ids) {
+      return resolveDriveFiles(ids);
     },
     listCuratedSources() {
       return listCuratedSources();
@@ -2713,8 +2806,9 @@ function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
-function api_listDriveFolders(parentId) { return App.api.listDriveFolders(parentId); }
+function api_listDriveFolders(parentId, includeSpreadsheets) { return App.api.listDriveFolders(parentId, includeSpreadsheets); }
 function api_resolveDriveFolders(ids) { return App.api.resolveDriveFolders(ids); }
+function api_resolveDriveFiles(ids) { return App.api.resolveDriveFiles(ids); }
 function api_listCuratedSources() { return App.api.listCuratedSources(); }
 function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }
 function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }
