@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 38a5ac0 — 2026-08-08T15:03:31.285Z
+ * Build   : 553163e — 2026-08-08T15:09:49.190Z
  */
-var BUILD_INFO = { sha: '38a5ac0', date: '2026-08-08T15:03:31.285Z' };
+var BUILD_INFO = { sha: '553163e', date: '2026-08-08T15:09:49.190Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -86,10 +86,10 @@ var App = (() => {
     cached = null;
   }
   function setConfigValues(values) {
-    const environment = currentEnvironment_();
+    const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
     const props = {};
     Object.keys(values).forEach((bareKey) => {
-      props[prefixedKey_(bareKey, environment)] = values[bareKey];
+      props[bareKey === "ENVIRONMENT" ? "ENVIRONMENT" : prefixedKey_(bareKey, environment)] = values[bareKey];
     });
     PropertiesService.getScriptProperties().setProperties(props);
     invalidateConfigCache();
@@ -99,7 +99,7 @@ var App = (() => {
     const props = PropertiesService.getScriptProperties();
     const values = {};
     CONFIG_FIELDS.forEach((field) => {
-      values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || "";
+      values[field.key] = field.key === "ENVIRONMENT" ? environment : props.getProperty(prefixedKey_(field.key, environment)) || "";
     });
     return values;
   }
