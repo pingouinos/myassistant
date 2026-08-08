@@ -46,6 +46,8 @@ body {
 .topbar h1 { font-size: 19px; margin: 0; }
 .subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }
 
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+
 .build-badge {
   font-size: 11px;
   color: var(--text-muted);
@@ -55,6 +57,22 @@ body {
   padding: 4px 10px;
   white-space: nowrap;
 }
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lang-btn {
+  background: var(--panel);
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+}
+.lang-btn.active { background: var(--primary); color: #fff; }
 
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
 .tab {

@@ -10,46 +10,50 @@
 <style>/*__CSS__*/</style>
 
 <header class="toolbar">
-  <h1><span data-icon="calendar"></span> Project Planner</h1>
+  <h1><span data-icon="calendar"></span> MyAssistant-Planner</h1>
   <span id="activeProjectLabel" class="project-label" style="display:none;">
     <span data-icon="fileText"></span><span class="project-label-text"></span>
   </span>
 
-  <button id="btnNewTask" class="btn btn-primary" title="Create a new task"><span data-icon="plus"></span> New Task</button>
-  <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links"><span data-icon="eye"></span> Links</button>
-  <button id="btnToggleNotes" class="btn" title="Show/hide task notes on the chart"><span data-icon="fileText"></span> Notes</button>
-  <button id="btnToggleGrid" class="btn active" title="Show/hide the task list panel (Task, Resource, Start, Days)"><span data-icon="sidebar"></span> Task List</button>
+  <button id="btnNewTask" class="btn btn-primary" data-i18n-title="toolbar.newTaskTitle"><span data-icon="plus"></span> <span data-i18n="toolbar.newTask">New Task</span></button>
+  <button id="btnToggleArrows" class="btn active" data-i18n-title="toolbar.linksTitle"><span data-icon="eye"></span> <span data-i18n="toolbar.links">Links</span></button>
+  <button id="btnToggleNotes" class="btn" data-i18n-title="toolbar.notesTitle"><span data-icon="fileText"></span> <span data-i18n="toolbar.notes">Notes</span></button>
+  <button id="btnToggleGrid" class="btn active" data-i18n-title="toolbar.taskListTitle"><span data-icon="sidebar"></span> <span data-i18n="toolbar.taskList">Task List</span></button>
 
   <div class="toolbar-sep"></div>
 
   <div class="search-wrap">
     <span data-icon="search"></span>
-    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks…">
+    <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="toolbar.searchPlaceholder" placeholder="Search tasks…">
   </div>
 
   <div class="dropdown">
-    <button id="btnPhaseVisibility" class="btn" title="Show/hide top-level phases (useful to prepare scenario exports)"><span data-icon="folder"></span> Phases</button>
+    <button id="btnPhaseVisibility" class="btn" data-i18n-title="toolbar.phasesTitle"><span data-icon="folder"></span> <span data-i18n="toolbar.phases">Phases</span></button>
     <div id="phaseVisibilityPanel" class="dropdown-panel"></div>
   </div>
 
   <div class="toolbar-sep"></div>
 
-  <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
-  <button id="btnZoomIn" class="btn btn-icon" title="Zoom in"><span data-icon="plus"></span></button>
-  <button id="btnToday" class="btn" title="Center on today"><span data-icon="target"></span> Today</button>
+  <button id="btnZoomOut" class="btn btn-icon" data-i18n-title="toolbar.zoomOutTitle"><span data-icon="minus"></span></button>
+  <button id="btnZoomIn" class="btn btn-icon" data-i18n-title="toolbar.zoomInTitle"><span data-icon="plus"></span></button>
+  <button id="btnToday" class="btn" data-i18n-title="toolbar.todayTitle"><span data-icon="target"></span> <span data-i18n="toolbar.today">Today</span></button>
 
   <div class="toolbar-spacer"></div>
 
-  <span id="statusPill" class="status-pill">Ready</span>
-  <button id="btnExportPng" class="btn btn-icon" title="Export a date range of the chart as a PNG image (e.g. to paste into Slides)"><span data-icon="download"></span></button>
-  <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
-  <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
+  <span id="statusPill" class="status-pill"></span>
+  <div class="lang-switch" id="lang-switch">
+    <button type="button" class="lang-btn" data-lang="fr">FR</button>
+    <button type="button" class="lang-btn" data-lang="en">EN</button>
+  </div>
+  <button id="btnExportPng" class="btn btn-icon" data-i18n-title="toolbar.exportPngTitle"><span data-icon="download"></span></button>
+  <button id="btnRefresh" class="btn btn-icon" data-i18n-title="toolbar.refreshTitle"><span data-icon="refreshCw"></span></button>
+  <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
 </header>
 
 <main>
   <div id="loadingOverlay" class="loading-overlay visible">
     <div class="spinner"></div>
-    <span>Loading plan…</span>
+    <span data-i18n="loading.plan">Loading plan…</span>
   </div>
   <div id="timeline"></div>
 </main>
@@ -58,15 +62,15 @@
 <div id="modalOverlay" class="modal-overlay">
   <div class="modal">
     <div class="modal-header">
-      <h2 id="modalTitle">Task</h2>
-      <button id="modalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="modalTitle" data-i18n="modal.taskTitle">Task</h2>
+      <button id="modalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <form id="taskForm" class="modal-body"></form>
     <div class="modal-footer">
-      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
+      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> <span data-i18n="action.delete">Delete</span></button>
       <div class="modal-footer-right">
-        <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
-        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
+        <button id="modalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
+        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="action.save">Save</span></button>
       </div>
     </div>
   </div>
@@ -75,34 +79,34 @@
 <!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
 <div id="configOverlay" class="config-overlay">
   <div class="config-box">
-    <h2><span data-icon="link2"></span> Connect to a Google Sheet</h2>
-    <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
+    <h2><span data-icon="link2"></span> <span data-i18n="config.connectTitle">Connect to a Google Sheet</span></h2>
+    <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
        You can switch sheets at any time via the settings button in the toolbar.</p>
-    <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
+    <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/…">
     <div class="config-actions">
-      <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
-      <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
+      <button id="btnConfigCancel" class="btn btn-ghost" type="button" data-i18n="action.cancel" style="display:none;">Cancel</button>
+      <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
     </div>
     <div id="configStatus" class="config-status"></div>
 
     <div id="adminsSection" class="admins-section">
-      <h2><span data-icon="settings"></span> Project Admins</h2>
-      <p>Only these Google accounts can edit this project (create/move/delete tasks,
+      <h2><span data-icon="settings"></span> <span data-i18n="admins.title">Project Admins</span></h2>
+      <p data-i18n="admins.desc">Only these Google accounts can edit this project (create/move/delete tasks,
          switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
-      <textarea id="adminsInput" class="admins-textarea" rows="4" placeholder="alice@example.com&#10;bob@example.com"></textarea>
+      <textarea id="adminsInput" class="admins-textarea" rows="4" data-i18n-placeholder="admins.placeholder" placeholder="alice@example.com&#10;bob@example.com"></textarea>
       <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> <span data-i18n="admins.save">Save Admins</span></button>
       </div>
       <div id="adminsStatus" class="config-status"></div>
     </div>
 
     <div id="sharedConfigSection" class="admins-section">
-      <h2><span data-icon="settings"></span> Shared settings</h2>
-      <p>Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
-         Affects this deployment for everyone — same idea as the settings screen in <code>rag</code>/<code>backlog</code>.</p>
+      <h2><span data-icon="settings"></span> <span data-i18n="sharedConfig.title">Shared settings</span></h2>
+      <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
+         Affects this deployment for everyone — same idea as the settings screen in rag/backlog.</p>
       <div id="sharedConfigFields"></div>
       <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> Save settings</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
       </div>
       <div id="sharedConfigStatus" class="config-status"></div>
     </div>
@@ -114,27 +118,27 @@
 <div id="exportOverlay" class="modal-overlay">
   <div class="modal" style="max-width:420px;">
     <div class="modal-header">
-      <h2><span data-icon="download"></span> Export as PNG</h2>
-      <button id="exportModalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export as PNG</span></h2>
+      <button id="exportModalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="form-row">
         <div class="form-field half">
-          <label>From</label>
+          <label data-i18n="export.from">From</label>
           <input type="date" id="exportFrom">
         </div>
         <div class="form-field half">
-          <label>To</label>
+          <label data-i18n="export.to">To</label>
           <input type="date" id="exportTo">
         </div>
       </div>
-      <div class="field-hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
+      <div class="field-hint" data-i18n="export.hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
     </div>
     <div class="modal-footer">
       <div></div>
       <div class="modal-footer-right">
-        <button id="exportModalCancel" type="button" class="btn btn-ghost">Cancel</button>
-        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> Export</button>
+        <button id="exportModalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
+        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> <span data-i18n="export.export">Export</span></button>
       </div>
     </div>
   </div>

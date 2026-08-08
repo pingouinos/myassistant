@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 4a38dad — 2026-08-08T10:14:20.906Z
+ * Build   : e48c982 — 2026-08-08T10:54:12.748Z
  */
-var BUILD_INFO = { sha: '4a38dad', date: '2026-08-08T10:14:20.906Z' };
+var BUILD_INFO = { sha: 'e48c982', date: '2026-08-08T10:54:12.748Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1270,46 +1270,50 @@ ${stack}`
 <style>/*__CSS__*/</style>
 
 <header class="toolbar">
-  <h1><span data-icon="calendar"></span> Project Planner</h1>
+  <h1><span data-icon="calendar"></span> MyAssistant-Planner</h1>
   <span id="activeProjectLabel" class="project-label" style="display:none;">
     <span data-icon="fileText"></span><span class="project-label-text"></span>
   </span>
 
-  <button id="btnNewTask" class="btn btn-primary" title="Create a new task"><span data-icon="plus"></span> New Task</button>
-  <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links"><span data-icon="eye"></span> Links</button>
-  <button id="btnToggleNotes" class="btn" title="Show/hide task notes on the chart"><span data-icon="fileText"></span> Notes</button>
-  <button id="btnToggleGrid" class="btn active" title="Show/hide the task list panel (Task, Resource, Start, Days)"><span data-icon="sidebar"></span> Task List</button>
+  <button id="btnNewTask" class="btn btn-primary" data-i18n-title="toolbar.newTaskTitle"><span data-icon="plus"></span> <span data-i18n="toolbar.newTask">New Task</span></button>
+  <button id="btnToggleArrows" class="btn active" data-i18n-title="toolbar.linksTitle"><span data-icon="eye"></span> <span data-i18n="toolbar.links">Links</span></button>
+  <button id="btnToggleNotes" class="btn" data-i18n-title="toolbar.notesTitle"><span data-icon="fileText"></span> <span data-i18n="toolbar.notes">Notes</span></button>
+  <button id="btnToggleGrid" class="btn active" data-i18n-title="toolbar.taskListTitle"><span data-icon="sidebar"></span> <span data-i18n="toolbar.taskList">Task List</span></button>
 
   <div class="toolbar-sep"></div>
 
   <div class="search-wrap">
     <span data-icon="search"></span>
-    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks\u2026">
+    <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="toolbar.searchPlaceholder" placeholder="Search tasks\u2026">
   </div>
 
   <div class="dropdown">
-    <button id="btnPhaseVisibility" class="btn" title="Show/hide top-level phases (useful to prepare scenario exports)"><span data-icon="folder"></span> Phases</button>
+    <button id="btnPhaseVisibility" class="btn" data-i18n-title="toolbar.phasesTitle"><span data-icon="folder"></span> <span data-i18n="toolbar.phases">Phases</span></button>
     <div id="phaseVisibilityPanel" class="dropdown-panel"></div>
   </div>
 
   <div class="toolbar-sep"></div>
 
-  <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
-  <button id="btnZoomIn" class="btn btn-icon" title="Zoom in"><span data-icon="plus"></span></button>
-  <button id="btnToday" class="btn" title="Center on today"><span data-icon="target"></span> Today</button>
+  <button id="btnZoomOut" class="btn btn-icon" data-i18n-title="toolbar.zoomOutTitle"><span data-icon="minus"></span></button>
+  <button id="btnZoomIn" class="btn btn-icon" data-i18n-title="toolbar.zoomInTitle"><span data-icon="plus"></span></button>
+  <button id="btnToday" class="btn" data-i18n-title="toolbar.todayTitle"><span data-icon="target"></span> <span data-i18n="toolbar.today">Today</span></button>
 
   <div class="toolbar-spacer"></div>
 
-  <span id="statusPill" class="status-pill">Ready</span>
-  <button id="btnExportPng" class="btn btn-icon" title="Export a date range of the chart as a PNG image (e.g. to paste into Slides)"><span data-icon="download"></span></button>
-  <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
-  <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
+  <span id="statusPill" class="status-pill"></span>
+  <div class="lang-switch" id="lang-switch">
+    <button type="button" class="lang-btn" data-lang="fr">FR</button>
+    <button type="button" class="lang-btn" data-lang="en">EN</button>
+  </div>
+  <button id="btnExportPng" class="btn btn-icon" data-i18n-title="toolbar.exportPngTitle"><span data-icon="download"></span></button>
+  <button id="btnRefresh" class="btn btn-icon" data-i18n-title="toolbar.refreshTitle"><span data-icon="refreshCw"></span></button>
+  <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
 </header>
 
 <main>
   <div id="loadingOverlay" class="loading-overlay visible">
     <div class="spinner"></div>
-    <span>Loading plan\u2026</span>
+    <span data-i18n="loading.plan">Loading plan\u2026</span>
   </div>
   <div id="timeline"></div>
 </main>
@@ -1318,15 +1322,15 @@ ${stack}`
 <div id="modalOverlay" class="modal-overlay">
   <div class="modal">
     <div class="modal-header">
-      <h2 id="modalTitle">Task</h2>
-      <button id="modalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+      <h2 id="modalTitle" data-i18n="modal.taskTitle">Task</h2>
+      <button id="modalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <form id="taskForm" class="modal-body"></form>
     <div class="modal-footer">
-      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
+      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> <span data-i18n="action.delete">Delete</span></button>
       <div class="modal-footer-right">
-        <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
-        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
+        <button id="modalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
+        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="action.save">Save</span></button>
       </div>
     </div>
   </div>
@@ -1335,34 +1339,34 @@ ${stack}`
 <!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
 <div id="configOverlay" class="config-overlay">
   <div class="config-box">
-    <h2><span data-icon="link2"></span> Connect to a Google Sheet</h2>
-    <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
+    <h2><span data-icon="link2"></span> <span data-i18n="config.connectTitle">Connect to a Google Sheet</span></h2>
+    <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
        You can switch sheets at any time via the settings button in the toolbar.</p>
-    <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/\u2026">
+    <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/\u2026">
     <div class="config-actions">
-      <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
-      <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
+      <button id="btnConfigCancel" class="btn btn-ghost" type="button" data-i18n="action.cancel" style="display:none;">Cancel</button>
+      <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
     </div>
     <div id="configStatus" class="config-status"></div>
 
     <div id="adminsSection" class="admins-section">
-      <h2><span data-icon="settings"></span> Project Admins</h2>
-      <p>Only these Google accounts can edit this project (create/move/delete tasks,
+      <h2><span data-icon="settings"></span> <span data-i18n="admins.title">Project Admins</span></h2>
+      <p data-i18n="admins.desc">Only these Google accounts can edit this project (create/move/delete tasks,
          switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
-      <textarea id="adminsInput" class="admins-textarea" rows="4" placeholder="alice@example.com&#10;bob@example.com"></textarea>
+      <textarea id="adminsInput" class="admins-textarea" rows="4" data-i18n-placeholder="admins.placeholder" placeholder="alice@example.com&#10;bob@example.com"></textarea>
       <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
+        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> <span data-i18n="admins.save">Save Admins</span></button>
       </div>
       <div id="adminsStatus" class="config-status"></div>
     </div>
 
     <div id="sharedConfigSection" class="admins-section">
-      <h2><span data-icon="settings"></span> Shared settings</h2>
-      <p>Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
-         Affects this deployment for everyone \u2014 same idea as the settings screen in <code>rag</code>/<code>backlog</code>.</p>
+      <h2><span data-icon="settings"></span> <span data-i18n="sharedConfig.title">Shared settings</span></h2>
+      <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
+         Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.</p>
       <div id="sharedConfigFields"></div>
       <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> Save settings</button>
+        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
       </div>
       <div id="sharedConfigStatus" class="config-status"></div>
     </div>
@@ -1374,27 +1378,27 @@ ${stack}`
 <div id="exportOverlay" class="modal-overlay">
   <div class="modal" style="max-width:420px;">
     <div class="modal-header">
-      <h2><span data-icon="download"></span> Export as PNG</h2>
-      <button id="exportModalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export as PNG</span></h2>
+      <button id="exportModalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
       <div class="form-row">
         <div class="form-field half">
-          <label>From</label>
+          <label data-i18n="export.from">From</label>
           <input type="date" id="exportFrom">
         </div>
         <div class="form-field half">
-          <label>To</label>
+          <label data-i18n="export.to">To</label>
           <input type="date" id="exportTo">
         </div>
       </div>
-      <div class="field-hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
+      <div class="field-hint" data-i18n="export.hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
     </div>
     <div class="modal-footer">
       <div></div>
       <div class="modal-footer-right">
-        <button id="exportModalCancel" type="button" class="btn btn-ghost">Cancel</button>
-        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> Export</button>
+        <button id="exportModalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
+        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> <span data-i18n="export.export">Export</span></button>
       </div>
     </div>
   </div>
@@ -1580,6 +1584,24 @@ button {
 .status-pill.saving { background: #fff6e0; color: var(--color-warning); }
 .status-pill.saved { background: #e6f7ef; color: var(--color-success); }
 .status-pill.error { background: #fdecec; color: var(--color-danger); }
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 30px;
+}
+.lang-btn {
+  background: var(--color-panel);
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.lang-btn.active { background: var(--color-primary); color: #fff; }
 
 main {
   position: relative;
@@ -1946,6 +1968,286 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
  */
 
 // ----------------------------------------------------------------------
+// i18n : dictionnaire FR/EN + s\xE9lecteur persistant (localStorage, par
+// navigateur \u2014 pas une ScriptProperty, \xE7a n'a rien \xE0 voir avec la config
+// partag\xE9e du d\xE9ploiement). data-i18n="cl\xE9" sur un \xE9l\xE9ment statique fixe
+// son textContent ; le reste (modale de t\xE2che, toasts, colonnes DHTMLX,
+// statut de sauvegarde...) est g\xE9n\xE9r\xE9 dynamiquement et appelle t()
+// directement dans le code qui construit le HTML/message.
+// ----------------------------------------------------------------------
+var LANG_STORAGE_KEY = 'myassistant_lang';
+var ganttInitialized_ = false; // voir setLang : ne retraduit le Gantt qu'une fois initGantt_ pass\xE9
+
+var STRINGS = {
+  fr: {
+    'toolbar.newTaskTitle': 'Nouvelle t\xE2che',
+    'toolbar.newTask': 'Nouvelle t\xE2che',
+    'toolbar.linksTitle': 'Afficher/masquer les liens de d\xE9pendance',
+    'toolbar.links': 'Liens',
+    'toolbar.notesTitle': 'Afficher/masquer les notes',
+    'toolbar.notes': 'Notes',
+    'toolbar.taskListTitle': 'Afficher/masquer la liste des t\xE2ches',
+    'toolbar.taskList': 'Liste des t\xE2ches',
+    'toolbar.searchPlaceholder': 'Rechercher une t\xE2che\u2026',
+    'toolbar.phasesTitle': 'Afficher/masquer des phases',
+    'toolbar.phases': 'Phases',
+    'toolbar.zoomOutTitle': 'Zoom arri\xE8re',
+    'toolbar.zoomInTitle': 'Zoom avant',
+    'toolbar.todayTitle': "Aller \xE0 aujourd'hui",
+    'toolbar.today': "Aujourd'hui",
+    'toolbar.exportPngTitle': 'Exporter en PNG',
+    'toolbar.refreshTitle': 'Rafra\xEEchir',
+    'toolbar.switchProjectTitle': 'Changer de projet',
+    'loading.plan': 'Chargement du planning\u2026',
+    'modal.taskTitle': 'T\xE2che',
+    'modal.close': 'Fermer',
+    'modal.detailsTitle': 'D\xE9tails de la t\xE2che',
+    'modal.newTitle': 'Nouvelle t\xE2che',
+    'modal.editTitle': '\xC9diter la t\xE2che',
+    'action.delete': 'Supprimer',
+    'action.cancel': 'Annuler',
+    'action.save': 'Enregistrer',
+    'config.connectTitle': 'Se connecter \xE0 une Google Sheet',
+    'config.connectDesc': "Collez l'URL (ou l'ID) de la Google Sheet \xE0 utiliser comme source de donn\xE9es pour ce planning. Vous pouvez changer de feuille \xE0 tout moment via le bouton de r\xE9glages dans la barre d'outils.",
+    'config.sheetUrlPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
+    'config.connect': 'Connecter',
+    'config.connecting': 'Connexion\u2026',
+    'config.connectedTo': 'Connect\xE9 \xE0 \xAB {name} \xBB.',
+    'config.loadPlanBtn': 'Charger le planning',
+    'config.createSampleBtn': 'Cr\xE9er un exemple ici',
+    'config.confirmReplaceSheet': 'Une feuille "Tasks" existe d\xE9j\xE0 dans cette Google Sheet. La remplacer par les donn\xE9es d\\'exemple ?',
+    'admins.title': 'Administrateurs du projet',
+    'admins.desc': 'Seuls ces comptes Google peuvent modifier ce projet (cr\xE9er/d\xE9placer/supprimer des t\xE2ches, changer la feuille source). Laissez vide pour que toute personne ayant acc\xE8s \xE0 cette appli puisse modifier.',
+    'admins.placeholder': 'alice@example.com\\nbob@example.com',
+    'admins.save': 'Enregistrer les administrateurs',
+    'admins.savedMsg': 'Liste des administrateurs enregistr\xE9e ({n}).',
+    'sharedConfig.title': 'R\xE9glages partag\xE9s',
+    'sharedConfig.desc': "Propri\xE9t\xE9s de script de ce projet Apps Script (feuille r\xE9f\xE9rentiel, e-mail d'alerte...). Affecte ce d\xE9ploiement pour tout le monde \u2014 m\xEAme principe que l'\xE9cran de r\xE9glages de rag/backlog.",
+    'sharedConfig.save': 'Enregistrer les r\xE9glages',
+    'sharedConfig.savedMsg': 'R\xE9glages enregistr\xE9s.',
+    'export.title': 'Exporter en PNG',
+    'export.from': 'Du',
+    'export.to': 'Au',
+    'export.hint': 'Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le d\xE9filement actuels.',
+    'export.export': 'Exporter',
+    'field.name': 'Nom *',
+    'field.startDate': 'Date de d\xE9but *',
+    'field.endDate': 'Date de fin *',
+    'field.duration': 'Dur\xE9e (jours)',
+    'field.locked': 'Verrouill\xE9e',
+    'field.lockedCheckbox': 'Ne jamais d\xE9placer automatiquement cette t\xE2che (dates manuelles uniquement)',
+    'field.progress': 'Avancement (%)',
+    'field.resource': 'Ressource',
+    'field.color': 'Couleur',
+    'field.dependencies': 'D\xE9pendances (t\xE2ches pr\xE9d\xE9cesseurs)',
+    'field.parentTask': 'T\xE2che parente',
+    'field.parentNone': '\u2014 Aucune \u2014',
+    'hint.summaryFieldsDisabled': 'Calcul\xE9 \xE0 partir des sous-t\xE2ches de cette t\xE2che',
+    'hint.summaryTask': "Cette t\xE2che a des sous-t\xE2ches : ses dates et son avancement sont calcul\xE9s automatiquement et ne peuvent pas \xEAtre modifi\xE9s directement.",
+    'hint.conflict': "Conflit : une d\xE9pendance se termine d\xE9sormais apr\xE8s la date de d\xE9but verrouill\xE9e de cette t\xE2che. Modifiez la d\xE9pendance, ou \xE9ditez/d\xE9verrouillez cette t\xE2che manuellement.",
+    'hint.noOtherTasks': 'Aucune autre t\xE2che',
+    'hint.summaryDependencies': "Cette t\xE2che a des sous-t\xE2ches : son planning est d\xE9riv\xE9 d'elles, elle ne peut donc pas d\xE9pendre directement d'une autre t\xE2che. Rattachez plut\xF4t la d\xE9pendance \xE0 la/aux sous-t\xE2che(s) concern\xE9e(s).",
+    'hint.parentTask': "Fait de cette t\xE2che une sous-t\xE2che (ou laissez vide pour une t\xE2che/phase de premier niveau) : les dates/l'avancement du parent s\xE9lectionn\xE9 seront alors calcul\xE9s \xE0 partir de ses enfants.",
+    'color.custom': 'Couleur personnalis\xE9e',
+    'gantt.colId': 'ID',
+    'gantt.colTask': 'T\xE2che',
+    'gantt.colResource': 'Ressource',
+    'gantt.colStart': 'D\xE9but',
+    'gantt.colDays': 'Jours',
+    'gantt.quickAddTitle': 'Ajouter une t\xE2che/sous-t\xE2che ici',
+    'gantt.today': "Aujourd'hui",
+    'gantt.todayTitlePrefix': "Aujourd'hui : ",
+    'gantt.weekFormat': 'Semaine #%W',
+    'toast.endBeforeStart': 'La date de fin doit \xEAtre post\xE9rieure ou \xE9gale \xE0 la date de d\xE9but.',
+    'toast.createFailed': '\xC9chec de la cr\xE9ation : ',
+    'toast.updateFailed': '\xC9chec de la mise \xE0 jour : ',
+    'toast.deleteFailed': '\xC9chec de la suppression : ',
+    'toast.deleteConfirmMulti': 'Supprimer d\xE9finitivement cette t\xE2che ET ses {n} sous-t\xE2che(s) ? Les d\xE9pendances qui les pointent seront aussi nettoy\xE9es.',
+    'toast.deleteConfirmSingle': 'Supprimer d\xE9finitivement cette t\xE2che ? Les d\xE9pendances qui la pointent seront aussi nettoy\xE9es.',
+    'toast.invalidDateRange': 'Choisissez une plage de dates valide ("Au" doit \xEAtre post\xE9rieur ou \xE9gal \xE0 "Du").',
+    'toast.generatingImage': "G\xE9n\xE9ration de l'image\u2026",
+    'toast.html2canvasMissing': "Export impossible : la biblioth\xE8que html2canvas n'a pas pu se charger.",
+    'toast.exportFailed': "\xC9chec de l'export : ",
+    'toast.imageExported': 'Image export\xE9e.',
+    'toast.missingDates': 'Date de d\xE9but/fin manquante ou invalide, non affich\xE9e sur le planning : ',
+    'toast.saveFailed': "\xC9chec de l'enregistrement : ",
+    'toast.dependencyCreateFailed': 'Impossible de cr\xE9er la d\xE9pendance : ',
+    'toast.dependencyRemoveFailed': 'Impossible de supprimer la d\xE9pendance : ',
+    'toast.reorderFailed': 'Impossible de r\xE9ordonner les t\xE2ches : ',
+    'toast.loadError': 'Erreur de chargement : ',
+    'status.saving': 'Enregistrement\u2026',
+    'status.saved': 'Enregistr\xE9',
+    'status.ready': 'Pr\xEAt',
+    'status.saveFailed': "\xC9chec de l'enregistrement",
+    'common.loading': 'Chargement\u2026',
+    'common.saving': 'Enregistrement\u2026',
+    'common.error': 'Erreur : ',
+    'common.unknownError': 'Erreur inconnue.',
+    'phases.noneYet': 'Aucune t\xE2che de premier niveau pour le moment',
+    'error.appLoad': "Erreur de chargement de l'application",
+    'error.consoleHint': 'Ouvrez la console du navigateur (F12) pour plus de d\xE9tails.'
+  },
+  en: {
+    'toolbar.newTaskTitle': 'New task',
+    'toolbar.newTask': 'New Task',
+    'toolbar.linksTitle': 'Show/hide dependency links',
+    'toolbar.links': 'Links',
+    'toolbar.notesTitle': 'Show/hide notes',
+    'toolbar.notes': 'Notes',
+    'toolbar.taskListTitle': 'Show/hide task list',
+    'toolbar.taskList': 'Task List',
+    'toolbar.searchPlaceholder': 'Search tasks\u2026',
+    'toolbar.phasesTitle': 'Show/hide phases',
+    'toolbar.phases': 'Phases',
+    'toolbar.zoomOutTitle': 'Zoom out',
+    'toolbar.zoomInTitle': 'Zoom in',
+    'toolbar.todayTitle': 'Jump to today',
+    'toolbar.today': 'Today',
+    'toolbar.exportPngTitle': 'Export as PNG',
+    'toolbar.refreshTitle': 'Refresh',
+    'toolbar.switchProjectTitle': 'Switch project',
+    'loading.plan': 'Loading plan\u2026',
+    'modal.taskTitle': 'Task',
+    'modal.close': 'Close',
+    'modal.detailsTitle': 'Task Details',
+    'modal.newTitle': 'New Task',
+    'modal.editTitle': 'Edit Task',
+    'action.delete': 'Delete',
+    'action.cancel': 'Cancel',
+    'action.save': 'Save',
+    'config.connectTitle': 'Connect to a Google Sheet',
+    'config.connectDesc': 'Paste the URL (or ID) of the Google Sheet to use as the data source for this plan. You can switch sheets at any time via the settings button in the toolbar.',
+    'config.sheetUrlPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
+    'config.connect': 'Connect',
+    'config.connecting': 'Connecting\u2026',
+    'config.connectedTo': 'Connected to "{name}".',
+    'config.loadPlanBtn': 'Load Plan',
+    'config.createSampleBtn': 'Create sample here',
+    'config.confirmReplaceSheet': 'A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?',
+    'admins.title': 'Project Admins',
+    'admins.desc': 'Only these Google accounts can edit this project (create/move/delete tasks, switch the source sheet). Leave empty so everyone with access to this app can edit.',
+    'admins.placeholder': 'alice@example.com\\nbob@example.com',
+    'admins.save': 'Save Admins',
+    'admins.savedMsg': 'Admin list saved ({n}).',
+    'sharedConfig.title': 'Shared settings',
+    'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.',
+    'sharedConfig.save': 'Save settings',
+    'sharedConfig.savedMsg': 'Settings saved.',
+    'export.title': 'Export as PNG',
+    'export.from': 'From',
+    'export.to': 'To',
+    'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position.',
+    'export.export': 'Export',
+    'field.name': 'Name *',
+    'field.startDate': 'Start Date *',
+    'field.endDate': 'End Date *',
+    'field.duration': 'Duration (days)',
+    'field.locked': 'Locked',
+    'field.lockedCheckbox': 'Never move this task automatically (manual dates only)',
+    'field.progress': 'Progress (%)',
+    'field.resource': 'Resource',
+    'field.color': 'Color',
+    'field.dependencies': 'Dependencies (predecessor tasks)',
+    'field.parentTask': 'Parent Task',
+    'field.parentNone': '\u2014 None \u2014',
+    'hint.summaryFieldsDisabled': "Computed from this task's own sub-tasks",
+    'hint.summaryTask': "This task has sub-tasks: its dates and progress are computed automatically and can't be edited directly.",
+    'hint.conflict': "Conflict: a dependency now ends after this task's locked start date. Update the dependency, or edit/unlock this task manually.",
+    'hint.noOtherTasks': 'No other tasks',
+    'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
+    'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
+    'color.custom': 'Custom color',
+    'gantt.colId': 'ID',
+    'gantt.colTask': 'Task',
+    'gantt.colResource': 'Resource',
+    'gantt.colStart': 'Start',
+    'gantt.colDays': 'Days',
+    'gantt.quickAddTitle': 'Add a task/sub-task here',
+    'gantt.today': 'Today',
+    'gantt.todayTitlePrefix': 'Today: ',
+    'gantt.weekFormat': 'Week #%W',
+    'toast.endBeforeStart': 'The end date must be on or after the start date.',
+    'toast.createFailed': 'Create failed: ',
+    'toast.updateFailed': 'Update failed: ',
+    'toast.deleteFailed': 'Delete failed: ',
+    'toast.deleteConfirmMulti': 'Permanently delete this task AND its {n} sub-task(s)? Dependencies pointing to any of them will also be cleaned up.',
+    'toast.deleteConfirmSingle': 'Permanently delete this task? Dependencies pointing to it will also be cleaned up.',
+    'toast.invalidDateRange': 'Please choose a valid date range (To must be on or after From).',
+    'toast.generatingImage': 'Generating image\u2026',
+    'toast.html2canvasMissing': 'Could not export: the html2canvas library failed to load.',
+    'toast.exportFailed': 'Export failed: ',
+    'toast.imageExported': 'Image exported.',
+    'toast.missingDates': 'Missing/invalid start or end date, not shown on the timeline: ',
+    'toast.saveFailed': 'Save failed: ',
+    'toast.dependencyCreateFailed': 'Could not create dependency: ',
+    'toast.dependencyRemoveFailed': 'Could not remove dependency: ',
+    'toast.reorderFailed': 'Could not reorder tasks: ',
+    'toast.loadError': 'Load error: ',
+    'status.saving': 'Saving\u2026',
+    'status.saved': 'Saved',
+    'status.ready': 'Ready',
+    'status.saveFailed': 'Save failed',
+    'common.loading': 'Loading\u2026',
+    'common.saving': 'Saving\u2026',
+    'common.error': 'Error: ',
+    'common.unknownError': 'Unknown error.',
+    'phases.noneYet': 'No top-level task yet',
+    'error.appLoad': 'Error loading the application',
+    'error.consoleHint': 'Open the browser console (F12) for more details.'
+  }
+};
+
+var currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
+
+function t(key, vars) {
+  var str = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.en[key] || key;
+  if (vars) {
+    Object.keys(vars).forEach(function (k) { str = str.replace('{' + k + '}', vars[k]); });
+  }
+  return str;
+}
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-title]').forEach(function (el) { el.title = t(el.dataset.i18nTitle); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
+  document.querySelectorAll('.lang-btn').forEach(function (btn) { btn.classList.toggle('active', btn.dataset.lang === currentLang); });
+  document.documentElement.lang = currentLang;
+}
+
+/** R\xE9applique les libell\xE9s des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
+function applyGanttColumnLabels_() {
+  if (!gantt.config || !gantt.config.columns) return;
+  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
+  gantt.config.columns.forEach(function (col) {
+    if (labelKeys[col.name]) col.label = t(labelKeys[col.name]);
+  });
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem(LANG_STORAGE_KEY, lang);
+  applyTranslations();
+  if (ganttInitialized_) {
+    applyGanttColumnLabels_();
+    applyZoom_(); // les \xE9chelles "week"/"month" embarquent des libell\xE9s (voir gantt.weekFormat)
+    // gantt.render() (plut\xF4t qu'une reconstruction compl\xE8te via
+    // renderGanttFromState_, qui perdrait le zoom/d\xE9filement courant)
+    // suffit : le marqueur "Today" et les boutons "+" (quickAdd) sont
+    // tous deux r\xE9g\xE9n\xE9r\xE9s par des templates qui appellent t() \xE0 chaque
+    // rendu plut\xF4t qu'une fois pour toutes.
+    gantt.render();
+  }
+}
+
+function wireLangSwitch() {
+  document.querySelectorAll('.lang-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setLang(btn.dataset.lang); });
+  });
+}
+
+// ----------------------------------------------------------------------
 // \xC9tat global
 // ----------------------------------------------------------------------
 var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
@@ -2044,6 +2346,8 @@ document.addEventListener('DOMContentLoaded', function () {
   // est affich\xE9e explicitement au lieu de laisser l'\xE9cran de chargement
   // tourner ind\xE9finiment sans explication.
   try {
+    applyTranslations();
+    wireLangSwitch();
     applyStaticIcons_();
     wireModalEvents_();
     wireConfigEvents_();
@@ -2065,9 +2369,9 @@ function reportFatalError_(e) {
   overlay.classList.add('visible');
   overlay.innerHTML =
     '<div style="max-width:420px;text-align:center;padding:0 20px;">' +
-      '<strong>' + iconSvg_('alertTriangle') + ' Error loading the application</strong><br><br>' +
+      '<strong>' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(t('error.appLoad')) + '</strong><br><br>' +
       escapeHtml_(e && e.message ? e.message : String(e)) +
-      '<br><br><span style="font-size:12px;">Open the browser console (F12) for more details.</span>' +
+      '<br><br><span style="font-size:12px;">' + escapeHtml_(t('error.consoleHint')) + '</span>' +
     '</div>';
 }
 
@@ -2099,8 +2403,8 @@ function initGantt_() {
   gantt.config.readonly = isReadOnly_; // d\xE9sactive nativement glisser-d\xE9poser/lightbox/add-delete (voir isReadOnly_)
 
   gantt.config.columns = [
-    { name: 'id', label: 'ID', align: 'center', width: 46, resize: true },
-    { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
+    { name: 'id', label: t('gantt.colId'), align: 'center', width: 46, resize: true },
+    { name: 'text', label: t('gantt.colTask'), tree: true, width: '*', resize: true },
     // Colonne "+" faite maison (pas la colonne sp\xE9ciale native \`{name:"add"}\`
     // de DHTMLX : son bouton cr\xE9e r\xE9ellement une t\xE2che c\xF4t\xE9 client \u2014 nom par
     // d\xE9faut "New task" \u2014 sans passer de fa\xE7on fiable par onBeforeTaskAdd,
@@ -2108,17 +2412,17 @@ function initGantt_() {
     // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
     // Masqu\xE9e en mode lecture seule (voir isReadOnly_).
     isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
-        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="Add a task/sub-task here">+</span>';
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
       } },
-    { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
+    { name: 'resource', label: t('gantt.colResource'), width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
     // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
     // feuille (utilis\xE9 par reorderTask) ne change pas tant qu'on ne
     // glisse-d\xE9pose pas une t\xE2che apr\xE8s avoir tri\xE9.
-    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true, sort: true },
-    { name: 'duration', label: 'Days', align: 'center', width: 55 }
+    { name: 'start_date', label: t('gantt.colStart'), align: 'center', width: 90, resize: true, sort: true },
+    { name: 'duration', label: t('gantt.colDays'), align: 'center', width: 55 }
   ].filter(Boolean);
 
   // Comme MS Project : le libell\xE9 (nom, + note si affich\xE9e \u2014 voir bouton
@@ -2149,6 +2453,7 @@ function initGantt_() {
   wireGanttNavigation_();
   wireQuickAddButton_();
   refreshTodayMarker_();
+  ganttInitialized_ = true; // \xE0 partir d'ici, setLang() peut retraduire les colonnes/le marqueur "Today"
 }
 
 /**
@@ -2200,13 +2505,13 @@ function refreshTodayMarker_() {
   if (!marker) {
     marker = document.createElement('div');
     marker.className = 'gantt_marker today-marker';
-    marker.innerHTML = '<div class="gantt_marker_content">Today</div>';
     area.appendChild(marker);
   }
+  marker.innerHTML = '<div class="gantt_marker_content">' + escapeHtml_(t('gantt.today')) + '</div>';
 
   var today = new Date();
   var startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  marker.title = 'Today: ' + toIsoDate_(today);
+  marker.title = t('gantt.todayTitlePrefix') + toIsoDate_(today);
   marker.style.left = gantt.posFromDate(startOfDay) + 'px';
   marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
 }
@@ -2424,7 +2729,7 @@ function handleTaskDrag_(id, mode) {
       gt.end_date = isoToDateObj_(prevEnd);
       gantt.updateTask(id);
       setSaveStatus_('error');
-      showToast_('Save failed: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.saveFailed') + errorMessage_(err), 'error');
     })
     .updateTaskSchedule(id, newStart, newEnd);
 }
@@ -2458,7 +2763,7 @@ function persistTaskFieldUpdate_(task, changes) {
       var gt = gantt.getTask(task.id);
       if (gt) { gt.progress = clampNumber_(previous.progress, 0, 100) / 100; gantt.updateTask(task.id); }
       setSaveStatus_('error');
-      showToast_('Update failed: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.updateFailed') + errorMessage_(err), 'error');
     })
     .updateTask(payload);
 }
@@ -2501,7 +2806,7 @@ function handleTaskReorder_(id) {
     .withSuccessHandler(function () { setSaveStatus_('saved'); })
     .withFailureHandler(function (err) {
       setSaveStatus_('error');
-      showToast_('Could not reorder tasks: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.reorderFailed') + errorMessage_(err), 'error');
       renderGanttFromState_(); // resynchronise l'affichage avec l'ordre connu du serveur
     })
     .reorderTask(id, targetId, insertBefore);
@@ -2529,7 +2834,7 @@ function createDependencyOptimistic_(fromId, toId, linkId) {
       target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
       if (gantt.isLinkExists(linkId)) gantt.deleteLink(linkId);
       setSaveStatus_('error');
-      showToast_('Could not create dependency: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.dependencyCreateFailed') + errorMessage_(err), 'error');
     })
     .addDependency(fromId, toId);
 }
@@ -2553,7 +2858,7 @@ function removeDependencyOptimistic_(fromId, toId) {
         gantt.addLink({ id: fromId + '__' + toId, source: fromId, target: toId, type: '0' });
       }
       setSaveStatus_('error');
-      showToast_('Could not remove dependency: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.dependencyRemoveFailed') + errorMessage_(err), 'error');
     })
     .removeDependency(fromId, toId);
 }
@@ -2580,7 +2885,7 @@ function bootstrapProject_() {
     .withFailureHandler(function (err) {
       initGantt_();
       wireToolbarEvents_();
-      showToast_('Error: ' + errorMessage_(err), 'error');
+      showToast_(t('common.error') + errorMessage_(err), 'error');
       showConfigScreen_(false);
     })
     .getActiveProjectInfo();
@@ -2663,7 +2968,7 @@ function loadProjectData_(forceRefresh) {
     })
     .withFailureHandler(function (err) {
       setLoading_(false);
-      showToast_('Load error: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.loadError') + errorMessage_(err), 'error');
     })
     .getProjectData(!!forceRefresh);
 }
@@ -2701,7 +3006,7 @@ function renderAdminsSection_() {
     return;
   }
   section.classList.add('visible');
-  document.getElementById('adminsStatus').innerHTML = '<em>Loading\u2026</em>';
+  document.getElementById('adminsStatus').innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
   document.getElementById('adminsInput').value = '';
 
   google.script.run
@@ -2721,11 +3026,11 @@ function handleSaveAdmins_() {
   var raw = document.getElementById('adminsInput').value;
   var emails = raw.split(/[\\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
   var statusEl = document.getElementById('adminsStatus');
-  statusEl.innerHTML = '<em>Saving\u2026</em>';
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
 
   google.script.run
     .withSuccessHandler(function (saved) {
-      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Admin list saved (' + saved.length + ').</div>';
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('admins.savedMsg', { n: saved.length })) + '</div>';
       // Si la sauvegarde vient de retirer (ou d'ajouter) l'utilisateur
       // courant de la liste, son propre statut change imm\xE9diatement.
       isReadOnly_ = saved.length > 0 && saved.indexOf(currentUserEmail_) === -1;
@@ -2755,7 +3060,7 @@ function renderSharedConfigSection_() {
   section.classList.add('visible');
   var statusEl = document.getElementById('sharedConfigStatus');
   var fieldsContainer = document.getElementById('sharedConfigFields');
-  statusEl.innerHTML = '<em>Loading\u2026</em>';
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
   fieldsContainer.innerHTML = '';
 
   google.script.run
@@ -2791,11 +3096,11 @@ function handleSaveSharedConfig_() {
   document.querySelectorAll('.shared-config-field').forEach(function (el) {
     values[el.dataset.key] = el.value;
   });
-  statusEl.innerHTML = '<em>Saving\u2026</em>';
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
 
   google.script.run
     .withSuccessHandler(function () {
-      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Settings saved.</div>';
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('sharedConfig.savedMsg')) + '</div>';
     })
     .withFailureHandler(function (err) {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
@@ -2819,15 +3124,15 @@ function handleConfigConnect_() {
   var statusEl = document.getElementById('configStatus');
   if (!url) return;
 
-  statusEl.innerHTML = '<em>Connecting\u2026</em>';
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('config.connecting')) + '</em>';
 
   google.script.run
     .withSuccessHandler(function (info) {
       statusEl.innerHTML =
-        '<div class="config-success">' + iconSvg_('checkCircle') + ' Connected to \u201C' + escapeHtml_(info.name) + '\u201D.</div>' +
+        '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('config.connectedTo', { name: info.name })) + '</div>' +
         '<div class="config-buttons">' +
-          '<button type="button" class="btn btn-primary" id="btnConfigLoad">' + iconSvg_('fileText') + ' Load Plan</button>' +
-          '<button type="button" class="btn" id="btnConfigSeed">' + iconSvg_('plus') + ' Create sample here</button>' +
+          '<button type="button" class="btn btn-primary" id="btnConfigLoad">' + iconSvg_('fileText') + ' ' + escapeHtml_(t('config.loadPlanBtn')) + '</button>' +
+          '<button type="button" class="btn" id="btnConfigSeed">' + iconSvg_('plus') + ' ' + escapeHtml_(t('config.createSampleBtn')) + '</button>' +
         '</div>';
 
       document.getElementById('btnConfigLoad').addEventListener('click', function () {
@@ -2848,7 +3153,7 @@ function seedThenLoad_(info, overwrite) {
   google.script.run
     .withSuccessHandler(function (result) {
       if (result.alreadyExisted && !overwrite) {
-        if (confirm('A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?')) {
+        if (confirm(t('config.confirmReplaceSheet'))) {
           seedThenLoad_(info, true);
         }
         return;
@@ -2883,7 +3188,7 @@ function renderProject_(data) {
 
   if (skippedTaskNames.length) {
     showToast_(
-      'Missing/invalid start or end date, not shown on the timeline: ' + skippedTaskNames.join(', '),
+      t('toast.missingDates') + skippedTaskNames.join(', '),
       'error'
     );
   }
@@ -2986,7 +3291,7 @@ function renderPhaseVisibilityPanel_() {
   panel.innerHTML = roots.length ? roots.map(function (t) {
     var checked = hiddenRootIds_[t.id] ? '' : ' checked';
     return '<label class="dep-option"><input type="checkbox" class="phase-visibility-checkbox" value="' + attr_(t.id) + '"' + checked + '> ' + escapeHtml_(t.name) + '</label>';
-  }).join('') : '<em>No top-level task yet</em>';
+  }).join('') : '<em>' + escapeHtml_(t('phases.noneYet')) + '</em>';
 
   panel.querySelectorAll('.phase-visibility-checkbox').forEach(function (cb) {
     cb.addEventListener('change', function () {
@@ -3070,17 +3375,20 @@ function wireEscapeKey_() {
 function openTaskModal_(task, presetDefaults) {
   if (isReadOnly_ && !task) return; // pas de cr\xE9ation en lecture seule (le bouton est d\xE9j\xE0 masqu\xE9, garde-fou)
   var isNew = !task;
-  var t = task
+  // Nomm\xE9e \`tk\` (pas \`t\`) : \`t\` est la fonction globale de traduction (voir
+  // bloc i18n en t\xEAte de fichier) \u2014 un nom de variable local \`t\` la
+  // masquerait pour tout le reste de cette fonction.
+  var tk = task
     ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
     : Object.assign({
         id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
         progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
       }, presetDefaults || {});
 
-  document.getElementById('modalTitle').textContent = isReadOnly_ ? 'Task Details' : (isNew ? 'New Task' : 'Edit Task');
+  document.getElementById('modalTitle').textContent = isReadOnly_ ? t('modal.detailsTitle') : (isNew ? t('modal.newTitle') : t('modal.editTitle'));
   var form = document.getElementById('taskForm');
-  form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
-  form.dataset.taskId = t.id;
+  form.innerHTML = buildFormFieldsHtml_(currentSchema, tk);
+  form.dataset.taskId = tk.id;
   document.getElementById('btnDeleteTask').style.display = (isNew || isReadOnly_) ? 'none' : 'inline-flex';
   document.getElementById('btnSaveTask').style.display = isReadOnly_ ? 'none' : '';
   wireColorPicker_(form);
@@ -3108,25 +3416,28 @@ function closeTaskModal_() {
  * r\xE9ellement pr\xE9sente dans la feuille sont affich\xE9s, et toute colonne
  * "personnalis\xE9e" (extra) g\xE9n\xE8re automatiquement un champ texte.
  */
-function buildFormFieldsHtml_(schema, t) {
+// \`tk\` (pas \`t\`) : \`t\` est la fonction globale de traduction (voir bloc i18n
+// en t\xEAte de fichier) \u2014 un param\xE8tre local \`t\` la masquerait pour toute
+// cette fonction, qui a justement besoin d'appeler t() partout.
+function buildFormFieldsHtml_(schema, tk) {
   var html = '';
 
-  html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
+  html += field_(t('field.name'), '<input type="text" id="inputName" name="name" value="' + attr_(tk.name) + '" required>');
 
   // Une t\xE2che ayant d\xE9j\xE0 des sous-t\xE2ches est "sommaire" : ses dates et son
   // avancement sont d\xE9riv\xE9s de ses enfants (voir recomputeParentRollups_
   // c\xF4t\xE9 serveur) et seraient de toute fa\xE7on \xE9cras\xE9s \xE0 l'enregistrement \u2014
   // les champs restent visibles pour information, mais non \xE9ditables.
-  var isSummary = !!(t.id && taskHasChildren_(t.id));
-  var lockedAttr = isSummary ? ' disabled title="Computed from this task\\'s own sub-tasks"' : '';
+  var isSummary = !!(tk.id && taskHasChildren_(tk.id));
+  var lockedAttr = isSummary ? ' disabled title="' + attr_(t('hint.summaryFieldsDisabled')) + '"' : '';
 
   html += '<div class="form-row">' +
-            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required' + lockedAttr + '>', true) +
-            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required' + lockedAttr + '>', true) +
-            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '"' + lockedAttr + '>', true) +
+            field_(t('field.startDate'), '<input type="date" id="inputStart" name="start" value="' + attr_(tk.start) + '" required' + lockedAttr + '>', true) +
+            field_(t('field.endDate'), '<input type="date" id="inputEnd" name="end" value="' + attr_(tk.end) + '" required' + lockedAttr + '>', true) +
+            field_(t('field.duration'), '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(tk.start, tk.end)) + '"' + lockedAttr + '>', true) +
           '</div>';
   if (isSummary) {
-    html += '<div class="field-hint">This task has sub-tasks: its dates and progress are computed automatically and can\\'t be edited directly.</div>';
+    html += '<div class="field-hint">' + escapeHtml_(t('hint.summaryTask')) + '</div>';
   }
 
   if (schema.map.locked) {
@@ -3134,28 +3445,28 @@ function buildFormFieldsHtml_(schema, t) {
     // d\xE9pendances (voir cascadeSchedule_ c\xF4t\xE9 serveur) \u2014 utile pour une
     // \xE9ch\xE9ance externe fixe. Si une d\xE9pendance la viole malgr\xE9 tout, le
     // conflit est signal\xE9 ici plut\xF4t qu'ignor\xE9 en silence (voir
-    // computeLockConflicts_/t.conflict).
+    // computeLockConflicts_/tk.conflict).
     html += field_(
-      'Locked',
-      '<label class="dep-option"><input type="checkbox" id="inputLocked" name="locked"' + (t.locked ? ' checked' : '') + (isSummary ? ' disabled' : '') + '> Never move this task automatically (manual dates only)</label>' +
-      (t.conflict ? '<div class="field-hint field-hint-warning">' + iconSvg_('alertTriangle') + ' Conflict: a dependency now ends after this task\\'s locked start date. Update the dependency, or edit/unlock this task manually.</div>' : '')
+      t('field.locked'),
+      '<label class="dep-option"><input type="checkbox" id="inputLocked" name="locked"' + (tk.locked ? ' checked' : '') + (isSummary ? ' disabled' : '') + '> ' + escapeHtml_(t('field.lockedCheckbox')) + '</label>' +
+      (tk.conflict ? '<div class="field-hint field-hint-warning">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(t('hint.conflict')) + '</div>' : '')
     );
   }
 
   if (schema.map.progress) {
-    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '"' + lockedAttr + '>');
+    html += field_(t('field.progress'), '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(tk.progress || 0) + '"' + lockedAttr + '>');
   }
   if (schema.map.resource) {
-    html += field_('Resource', buildResourcePickerHtml_(t.resource));
+    html += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
   }
   if (schema.map.color) {
-    html += field_('Color', buildColorPickerHtml_(t.color));
+    html += field_(t('field.color'), buildColorPickerHtml_(tk.color));
   }
 
   if (schema.map.dependencies) {
     var others = Object.keys(currentTasksById)
       .map(function (id) { return currentTasksById[id]; })
-      .filter(function (o) { return o.id !== t.id; });
+      .filter(function (o) { return o.id !== tk.id; });
 
     // Une t\xE2che sommaire ne peut pas d\xE9pendre directement d'une autre t\xE2che
     // (voir addDependency/updateTask dans DataService.gs) : ses dates sont
@@ -3164,38 +3475,38 @@ function buildFormFieldsHtml_(schema, t) {
     // Save \u2014 les cases d\xE9j\xE0 coch\xE9es (donn\xE9es ant\xE9rieures) restent visibles.
     var depsDisabledAttr = isSummary ? ' disabled' : '';
     var options = others.map(function (o) {
-      var checked = t.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
+      var checked = tk.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
       return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + depsDisabledAttr + '> ' +
              escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</label>';
     }).join('');
 
     html += field_(
-      'Dependencies (predecessor tasks)',
-      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>' +
-      (isSummary ? '<div class="field-hint">This task has sub-tasks: its schedule is derived from them, so it can\\'t depend on another task directly. Link the dependency to the relevant sub-task(s) instead.</div>' : '')
+      t('field.dependencies'),
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>' + escapeHtml_(t('hint.noOtherTasks')) + '</em>') + '</div>' +
+      (isSummary ? '<div class="field-hint">' + escapeHtml_(t('hint.summaryDependencies')) + '</div>' : '')
     );
   }
 
   if (schema.map.parent) {
     var parentCandidates = Object.keys(currentTasksById)
       .map(function (id) { return currentTasksById[id]; })
-      .filter(function (o) { return o.id !== t.id && !isDescendantOfTask_(o.id, t.id); });
+      .filter(function (o) { return o.id !== tk.id && !isDescendantOfTask_(o.id, tk.id); });
 
-    var parentOptionsHtml = '<option value="">\u2014 None \u2014</option>' + parentCandidates.map(function (o) {
-      var selected = t.parent === o.id ? ' selected' : '';
+    var parentOptionsHtml = '<option value="">' + escapeHtml_(t('field.parentNone')) + '</option>' + parentCandidates.map(function (o) {
+      var selected = tk.parent === o.id ? ' selected' : '';
       return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</option>';
     }).join('');
 
     html += field_(
-      'Parent Task',
+      t('field.parentTask'),
       '<select id="inputParent">' + parentOptionsHtml + '</select>' +
-      '<div class="field-hint">Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent\\'s dates/progress will then be computed from its children.</div>'
+      '<div class="field-hint">' + escapeHtml_(t('hint.parentTask')) + '</div>'
     );
   }
 
   var notesHeader = findNotesHeader_(schema);
   (schema.extra || []).forEach(function (col) {
-    var val = t.extra && t.extra[col.header] !== undefined ? t.extra[col.header] : '';
+    var val = tk.extra && tk.extra[col.header] !== undefined ? tk.extra[col.header] : '';
     // La colonne "Notes" (voir NOTES_HEADER_SYNONYMS) re\xE7oit un textarea plus
     // spacieux plut\xF4t qu'un simple champ texte : c'est le seul champ
     // personnalis\xE9 destin\xE9 \xE0 du texte libre potentiellement long.
@@ -3304,7 +3615,7 @@ function buildColorPickerHtml_(currentColor) {
 
   return '<div class="color-picker" id="colorPicker">' +
            swatches +
-           '<button type="button" class="color-swatch color-swatch-custom' + (customIsSelected ? ' selected' : '') + '" id="colorCustomSwatch" title="Custom color"' + customStyle + '>' +
+           '<button type="button" class="color-swatch color-swatch-custom' + (customIsSelected ? ' selected' : '') + '" id="colorCustomSwatch" title="' + attr_(t('color.custom')) + '"' + customStyle + '>' +
              (customIsSelected ? '' : '+') +
            '</button>' +
            '<input type="color" id="colorCustomInput" class="color-custom-input" tabindex="-1" value="' + attr_(currentColor || '#4f8cff') + '">' +
@@ -3370,7 +3681,7 @@ function handleFormSubmit_(e) {
   };
 
   if (payload.end < payload.start) {
-    showToast_('The end date must be on or after the start date.', 'error');
+    showToast_(t('toast.endBeforeStart'), 'error');
     return;
   }
 
@@ -3409,7 +3720,7 @@ function saveTaskOptimistic_(payload, isNew) {
         delete currentTasksById[tempId];
         renderGanttFromState_();
         setSaveStatus_('error');
-        showToast_('Create failed: ' + errorMessage_(err), 'error');
+        showToast_(t('toast.createFailed') + errorMessage_(err), 'error');
       })
       .createTask(payload);
   } else {
@@ -3431,7 +3742,7 @@ function saveTaskOptimistic_(payload, isNew) {
         currentTasksById[previous.id] = previous;
         renderGanttFromState_();
         setSaveStatus_('error');
-        showToast_('Update failed: ' + errorMessage_(err), 'error');
+        showToast_(t('toast.updateFailed') + errorMessage_(err), 'error');
       })
       .updateTask(payload);
   }
@@ -3449,8 +3760,8 @@ function handleDeleteClick_() {
   // la t\xE2che cliqu\xE9e.
   var idsToDelete = collectDescendantIdsClient_(id);
   var message = idsToDelete.length > 1
-    ? 'Permanently delete this task AND its ' + (idsToDelete.length - 1) + ' sub-task(s)? Dependencies pointing to any of them will also be cleaned up.'
-    : 'Permanently delete this task? Dependencies pointing to it will also be cleaned up.';
+    ? t('toast.deleteConfirmMulti', { n: idsToDelete.length - 1 })
+    : t('toast.deleteConfirmSingle');
   if (!confirm(message)) return;
 
   closeTaskModal_();
@@ -3472,7 +3783,7 @@ function handleDeleteClick_() {
       Object.keys(backup).forEach(function (deleteId) { currentTasksById[deleteId] = backup[deleteId]; });
       renderGanttFromState_();
       setSaveStatus_('error');
-      showToast_('Delete failed: ' + errorMessage_(err), 'error');
+      showToast_(t('toast.deleteFailed') + errorMessage_(err), 'error');
     })
     .deleteTask(id);
 }
@@ -3564,7 +3875,7 @@ function handleExportConfirm_() {
   var from = document.getElementById('exportFrom').value;
   var to = document.getElementById('exportTo').value;
   if (!from || !to || to < from) {
-    showToast_('Please choose a valid date range (To must be on or after From).', 'error');
+    showToast_(t('toast.invalidDateRange'), 'error');
     return;
   }
   closeExportModal_();
@@ -3574,7 +3885,7 @@ function handleExportConfirm_() {
 /** G\xE9n\xE8re et t\xE9l\xE9charge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/d\xE9filement affich\xE9 \xE0 l'\xE9cran. */
 function exportChartAsPng_(fromIso, toIso) {
   if (typeof html2canvas === 'undefined') {
-    showToast_('Could not export: the html2canvas library failed to load.', 'error');
+    showToast_(t('toast.html2canvasMissing'), 'error');
     return;
   }
 
@@ -3585,7 +3896,7 @@ function exportChartAsPng_(fromIso, toIso) {
   var prevWidth = timeline.style.width;
   var prevHeight = timeline.style.height;
 
-  showToast_('Generating image\u2026', 'info');
+  showToast_(t('toast.generatingImage'), 'info');
 
   gantt.config.start_date = isoToDateObj_(fromIso);
   gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive c\xF4t\xE9 DHTMLX
@@ -3608,7 +3919,7 @@ function exportChartAsPng_(fromIso, toIso) {
         downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
       })
       .catch(function (err) {
-        showToast_('Export failed: ' + errorMessage_(err), 'error');
+        showToast_(t('toast.exportFailed') + errorMessage_(err), 'error');
       })
       .finally(function () {
         document.body.style.overflow = prevBodyOverflow;
@@ -3633,7 +3944,7 @@ function downloadCanvasAsPng_(canvas, filename) {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    showToast_('Image exported.', 'info');
+    showToast_(t('toast.imageExported'), 'info');
   }, 'image/png');
 }
 
@@ -3660,7 +3971,7 @@ function applyZoom_() {
   } else if (unit === 'week') {
     gantt.config.scales = [
       { unit: 'month', step: 1, format: '%F %Y' },
-      { unit: 'week', step: 1, format: 'Week #%W' }
+      { unit: 'week', step: 1, format: t('gantt.weekFormat') }
     ];
   } else {
     gantt.config.scales = [
@@ -3684,14 +3995,14 @@ function setSaveStatus_(state) {
     // Ic\xF4ne + libell\xE9 plut\xF4t que la couleur seule : le jaune "warning" de
     // la palette de statut n'a volontairement pas un contraste suffisant
     // pour porter le sens \xE0 lui seul sur fond clair (voir dataviz skill).
-    pill.innerHTML = iconSvg_('clock') + ' Saving\u2026';
+    pill.innerHTML = iconSvg_('clock') + ' ' + escapeHtml_(t('status.saving'));
     pill.classList.add('saving');
   } else if (state === 'saved') {
-    pill.innerHTML = iconSvg_('check') + ' Saved';
+    pill.innerHTML = iconSvg_('check') + ' ' + escapeHtml_(t('status.saved'));
     pill.classList.add('saved');
-    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Ready'; pill.classList.remove('saved'); }, 2500);
+    saveStatusResetTimer = setTimeout(function () { pill.textContent = t('status.ready'); pill.classList.remove('saved'); }, 2500);
   } else if (state === 'error') {
-    pill.innerHTML = iconSvg_('alertTriangle') + ' Save failed';
+    pill.innerHTML = iconSvg_('alertTriangle') + ' ' + escapeHtml_(t('status.saveFailed'));
     pill.classList.add('error');
   }
 }
@@ -3766,7 +4077,7 @@ function escapeHtml_(str) {
 function attr_(v) { return escapeHtml_(v); }
 
 function errorMessage_(err) {
-  if (!err) return 'Unknown error.';
+  if (!err) return t('common.unknownError');
   return err.message || String(err);
 }
 
@@ -3951,7 +4262,7 @@ function colorForRootAncestor_(rootId) {
   function doGet() {
     const combinedJs = String(client_default) + "\n" + String(gantt_adapter_default);
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", combinedJs);
-    return HtmlService.createHtmlOutput(page).setTitle("Project Planner").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Planner").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   var api = {
     getActiveProjectInfo,

@@ -43,7 +43,7 @@ function operationalSpreadsheetId(): string {
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   const page = String(controlPageHtml).replace('/*__CSS__*/', String(controlPageCss)).replace('/*__JS__*/', String(controlPageJs));
   return HtmlService.createHtmlOutput(page)
-    .setTitle('rag — contrôle')
+    .setTitle('MyAssistant-Rag')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

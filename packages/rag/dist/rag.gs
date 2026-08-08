@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 4a38dad — 2026-08-08T10:14:21.000Z
+ * Build   : e48c982 — 2026-08-08T10:39:38.340Z
  */
-var BUILD_INFO = { sha: '4a38dad', date: '2026-08-08T10:14:21.000Z' };
+var BUILD_INFO = { sha: 'e48c982', date: '2026-08-08T10:39:38.340Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1355,95 +1355,144 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
   }
 
   // src/ui/index.html
-  var ui_default = `<base target="_top">
-<style>/*__CSS__*/</style>
-
-<div class="app">
-  <header class="topbar">
-    <div class="topbar-title">
-      <span class="topbar-icon" data-icon="layers"></span>
-      <div>
-        <h1>rag</h1>
-        <p class="subtitle">D\xE9couverte Drive &amp; Gmail, g\xE9n\xE9ration Markdown pour le GEM</p>
-      </div>
-    </div>
-    <span id="build-badge" class="build-badge">\u2026</span>
-  </header>
-
-  <nav class="tabs">
-    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> Tableau de bord</button>
-    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> R\xE9glages</button>
-  </nav>
-
-  <main>
-    <section id="tab-dashboard" class="tab-panel active">
-      <div class="grid">
-        <article class="card">
-          <div class="card-head">
-            <span class="card-icon" data-icon="hardDrive"></span>
-            <h2>D\xE9couverte Drive</h2>
-          </div>
-          <p>Balaie <code>scanFolderIds</code>, extrait, classe, met \xE0 jour <code>DOCUMENTS</code>.</p>
-          <button id="btn-drive-scan" type="button" class="btn-primary">Lancer le scan</button>
-          <div id="drive-result" class="stat-list"></div>
-        </article>
-
-        <article class="card">
-          <div class="card-head">
-            <span class="card-icon" data-icon="mail"></span>
-            <h2>Ingestion Gmail</h2>
-          </div>
-          <p>Fils de discussion, fen\xEAtre glissante + promotion (\xA75.2). Aucune pi\xE8ce jointe automatique.</p>
-          <button id="btn-mail-scan" type="button" class="btn-primary">Lancer le scan</button>
-          <div id="mail-result" class="stat-list"></div>
-        </article>
-
-        <article class="card">
-          <div class="card-head">
-            <span class="card-icon" data-icon="fileText"></span>
-            <h2>Markdown (GEM)</h2>
-          </div>
-          <p>R\xE9g\xE9n\xE8re <code>INDEX_*.md</code> et les fichiers par th\xE8me sur Drive.</p>
-          <button id="btn-render" type="button" class="btn-primary">G\xE9n\xE9rer</button>
-          <div id="render-result" class="stat-list"></div>
-        </article>
-
-        <article class="card card-wide">
-          <div class="card-head">
-            <span class="card-icon" data-icon="alertTriangle"></span>
-            <h2>\xC9tat &amp; quarantaine</h2>
-            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> Rafra\xEEchir</button>
-          </div>
-          <div id="status-result" class="stat-list"></div>
-        </article>
-      </div>
-    </section>
-
-    <section id="tab-settings" class="tab-panel">
-      <article class="card card-wide">
-        <div class="card-head">
-          <span class="card-icon" data-icon="settings"></span>
-          <h2>R\xE9glages</h2>
-        </div>
-        <p>Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que <code>rag</code> (voir ARCHITECTURE.md \xA74.4 : cloisonn\xE9, pas partag\xE9 avec backlog/planner).</p>
-        <div id="config-fields"></div>
-        <button id="btn-save-config" type="button" class="btn-primary">Enregistrer</button>
-        <div id="config-result" class="stat-list"></div>
-      </article>
-    </section>
-  </main>
-</div>
-
-<script>/*__JS__*/<\/script>
-`;
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <div id="config-fields"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
-  var styles_default = ":root {\n  --bg: #f5f6f8;\n  --panel: #ffffff;\n  --border: #dfe3e8;\n  --text: #1f2430;\n  --text-muted: #6b7280;\n  --primary: #4f8cff;\n  --primary-dark: #3b6fd6;\n  --success: #0ca30c;\n  --success-bg: #e6f7ef;\n  --warning: #b9770e;\n  --warning-bg: #fff6e0;\n  --danger: #d03b3b;\n  --danger-bg: #fdecec;\n  --radius: 10px;\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  background: var(--bg);\n  color: var(--text);\n  margin: 0;\n}\n\n.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }\n\n.icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }\n\n.topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 24px 0 18px;\n}\n.topbar-title { display: flex; align-items: center; gap: 12px; }\n.topbar-icon {\n  width: 36px; height: 36px;\n  display: flex; align-items: center; justify-content: center;\n  background: var(--primary);\n  color: #fff;\n  border-radius: 9px;\n}\n.topbar-icon .icon { width: 20px; height: 20px; }\n.topbar h1 { font-size: 19px; margin: 0; }\n.subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }\n\n.build-badge {\n  font-size: 11px;\n  color: var(--text-muted);\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  padding: 4px 10px;\n  white-space: nowrap;\n}\n\n.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }\n.tab {\n  display: inline-flex; align-items: center; gap: 6px;\n  background: none; border: none; cursor: pointer;\n  padding: 9px 14px;\n  font-size: 13px; font-weight: 500;\n  color: var(--text-muted);\n  border-bottom: 2px solid transparent;\n  margin-bottom: -1px;\n}\n.tab:hover { color: var(--text); }\n.tab.active { color: var(--primary); border-bottom-color: var(--primary); }\n\n.tab-panel { display: none; }\n.tab-panel.active { display: block; }\n\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 14px;\n}\n\n.card {\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  padding: 16px 18px;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);\n}\n.card-wide { grid-column: 1 / -1; }\n\n.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }\n.card-head h2 { font-size: 14px; margin: 0; flex: 1; }\n.card-icon {\n  width: 26px; height: 26px;\n  display: flex; align-items: center; justify-content: center;\n  background: #eef2fb;\n  color: var(--primary);\n  border-radius: 7px;\n}\n.card-icon .icon { width: 15px; height: 15px; }\n\n.card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }\n.card code { background: #f1f3f4; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }\n\nbutton {\n  font-family: inherit;\n  cursor: pointer;\n  border-radius: 7px;\n  font-size: 13px;\n}\n.btn-primary {\n  background: var(--primary);\n  color: #fff;\n  border: none;\n  padding: 8px 14px;\n  font-weight: 500;\n}\n.btn-primary:hover { background: var(--primary-dark); }\n.btn-primary:disabled { opacity: 0.55; cursor: default; }\n.btn-ghost {\n  background: none;\n  border: 1px solid var(--border);\n  color: var(--text);\n  padding: 6px 10px;\n  display: inline-flex; align-items: center; gap: 5px;\n}\n.btn-ghost:hover { background: #f0f2f5; }\n.btn-small { font-size: 12px; }\n\n.stat-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }\n.stat-row {\n  display: flex; align-items: center; justify-content: space-between;\n  font-size: 12.5px;\n  padding: 5px 0;\n}\n.stat-row .stat-label { color: var(--text-muted); }\n.stat-row .stat-value { font-weight: 600; }\n\n.pill {\n  display: inline-flex; align-items: center; gap: 4px;\n  font-size: 11.5px; font-weight: 600;\n  padding: 3px 9px;\n  border-radius: 999px;\n}\n.pill .icon { width: 12px; height: 12px; }\n.pill-success { background: var(--success-bg); color: var(--success); }\n.pill-warning { background: var(--warning-bg); color: var(--warning); }\n.pill-danger { background: var(--danger-bg); color: var(--danger); }\n.pill-muted { background: #eef1f5; color: var(--text-muted); }\n\n.progress-track {\n  height: 6px;\n  border-radius: 999px;\n  background: #eef1f5;\n  overflow: hidden;\n  margin-top: 6px;\n}\n.progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }\n.progress-fill.ok { background: var(--success); }\n.progress-fill.warn { background: var(--warning); }\n.progress-fill.danger { background: var(--danger); }\n\n.quarantine-list, .exit-list {\n  list-style: none;\n  margin: 4px 0 0;\n  padding: 0;\n  font-size: 12px;\n  color: var(--text-muted);\n}\n.quarantine-list li, .exit-list li {\n  padding: 3px 0;\n  border-top: 1px solid var(--border);\n}\n.quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }\n\n.empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }\n\n.form-field { margin-bottom: 14px; }\n.form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }\n.form-field input {\n  width: 100%; box-sizing: border-box;\n  border: 1px solid var(--border);\n  border-radius: 7px;\n  padding: 8px 10px;\n  font-size: 13px;\n}\n.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }\n.form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }\n\n.error-text { color: var(--danger); font-size: 12.5px; }\n";
+  var styles_default = ":root {\n  --bg: #f5f6f8;\n  --panel: #ffffff;\n  --border: #dfe3e8;\n  --text: #1f2430;\n  --text-muted: #6b7280;\n  --primary: #4f8cff;\n  --primary-dark: #3b6fd6;\n  --success: #0ca30c;\n  --success-bg: #e6f7ef;\n  --warning: #b9770e;\n  --warning-bg: #fff6e0;\n  --danger: #d03b3b;\n  --danger-bg: #fdecec;\n  --radius: 10px;\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  background: var(--bg);\n  color: var(--text);\n  margin: 0;\n}\n\n.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }\n\n.icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }\n\n.topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 24px 0 18px;\n}\n.topbar-title { display: flex; align-items: center; gap: 12px; }\n.topbar-icon {\n  width: 36px; height: 36px;\n  display: flex; align-items: center; justify-content: center;\n  background: var(--primary);\n  color: #fff;\n  border-radius: 9px;\n}\n.topbar-icon .icon { width: 20px; height: 20px; }\n.topbar h1 { font-size: 19px; margin: 0; }\n.subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }\n\n.topbar-right { display: flex; align-items: center; gap: 8px; }\n\n.build-badge {\n  font-size: 11px;\n  color: var(--text-muted);\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  padding: 4px 10px;\n  white-space: nowrap;\n}\n\n.lang-switch {\n  display: inline-flex;\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  overflow: hidden;\n}\n.lang-btn {\n  background: var(--panel);\n  border: none;\n  color: var(--text-muted);\n  font-size: 11px;\n  font-weight: 600;\n  padding: 5px 10px;\n}\n.lang-btn.active { background: var(--primary); color: #fff; }\n\n.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }\n.tab {\n  display: inline-flex; align-items: center; gap: 6px;\n  background: none; border: none; cursor: pointer;\n  padding: 9px 14px;\n  font-size: 13px; font-weight: 500;\n  color: var(--text-muted);\n  border-bottom: 2px solid transparent;\n  margin-bottom: -1px;\n}\n.tab:hover { color: var(--text); }\n.tab.active { color: var(--primary); border-bottom-color: var(--primary); }\n\n.tab-panel { display: none; }\n.tab-panel.active { display: block; }\n\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 14px;\n}\n\n.card {\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  padding: 16px 18px;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);\n}\n.card-wide { grid-column: 1 / -1; }\n\n.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }\n.card-head h2 { font-size: 14px; margin: 0; flex: 1; }\n.card-icon {\n  width: 26px; height: 26px;\n  display: flex; align-items: center; justify-content: center;\n  background: #eef2fb;\n  color: var(--primary);\n  border-radius: 7px;\n}\n.card-icon .icon { width: 15px; height: 15px; }\n\n.card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }\n.card code { background: #f1f3f4; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }\n\nbutton {\n  font-family: inherit;\n  cursor: pointer;\n  border-radius: 7px;\n  font-size: 13px;\n}\n.btn-primary {\n  background: var(--primary);\n  color: #fff;\n  border: none;\n  padding: 8px 14px;\n  font-weight: 500;\n}\n.btn-primary:hover { background: var(--primary-dark); }\n.btn-primary:disabled { opacity: 0.55; cursor: default; }\n.btn-ghost {\n  background: none;\n  border: 1px solid var(--border);\n  color: var(--text);\n  padding: 6px 10px;\n  display: inline-flex; align-items: center; gap: 5px;\n}\n.btn-ghost:hover { background: #f0f2f5; }\n.btn-small { font-size: 12px; }\n\n.stat-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }\n.stat-row {\n  display: flex; align-items: center; justify-content: space-between;\n  font-size: 12.5px;\n  padding: 5px 0;\n}\n.stat-row .stat-label { color: var(--text-muted); }\n.stat-row .stat-value { font-weight: 600; }\n\n.pill {\n  display: inline-flex; align-items: center; gap: 4px;\n  font-size: 11.5px; font-weight: 600;\n  padding: 3px 9px;\n  border-radius: 999px;\n}\n.pill .icon { width: 12px; height: 12px; }\n.pill-success { background: var(--success-bg); color: var(--success); }\n.pill-warning { background: var(--warning-bg); color: var(--warning); }\n.pill-danger { background: var(--danger-bg); color: var(--danger); }\n.pill-muted { background: #eef1f5; color: var(--text-muted); }\n\n.progress-track {\n  height: 6px;\n  border-radius: 999px;\n  background: #eef1f5;\n  overflow: hidden;\n  margin-top: 6px;\n}\n.progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }\n.progress-fill.ok { background: var(--success); }\n.progress-fill.warn { background: var(--warning); }\n.progress-fill.danger { background: var(--danger); }\n\n.quarantine-list, .exit-list {\n  list-style: none;\n  margin: 4px 0 0;\n  padding: 0;\n  font-size: 12px;\n  color: var(--text-muted);\n}\n.quarantine-list li, .exit-list li {\n  padding: 3px 0;\n  border-top: 1px solid var(--border);\n}\n.quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }\n\n.empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }\n\n.form-field { margin-bottom: 14px; }\n.form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }\n.form-field input {\n  width: 100%; box-sizing: border-box;\n  border: 1px solid var(--border);\n  border-radius: 7px;\n  padding: 8px 10px;\n  font-size: 13px;\n}\n.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }\n.form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }\n\n.error-text { color: var(--danger); font-size: 12.5px; }\n";
 
   // src/ui/client.js
-  var client_default = `// Ic\xF4nes Feather (MIT, https://feathericons.com), en SVG inline \u2014 m\xEAme
-// principe que packages/planner/src/ui/gantt-adapter.js : rendu monochrome
-// coh\xE9rent, sans d\xE9pendance r\xE9seau ni police d'ic\xF4nes.
+  var client_default = `// ----------------------------------------------------------------------
+// i18n : dictionnaire FR/EN + s\xE9lecteur persistant (localStorage, par
+// navigateur \u2014 pas une ScriptProperty, \xE7a n'a rien \xE0 voir avec la config
+// partag\xE9e du d\xE9ploiement). data-i18n="cl\xE9" sur un \xE9l\xE9ment statique fixe
+// son textContent ; le reste (contenu g\xE9n\xE9r\xE9 dynamiquement) appelle t()
+// directement dans le code qui construit le HTML.
+// ----------------------------------------------------------------------
+var LANG_STORAGE_KEY = 'myassistant_lang';
+
+var STRINGS = {
+  fr: {
+    'app.subtitle': 'D\xE9couverte Drive & Gmail, g\xE9n\xE9ration Markdown pour le GEM',
+    'nav.dashboard': 'Tableau de bord',
+    'nav.settings': 'R\xE9glages',
+    'drive.title': 'D\xE9couverte Drive',
+    'drive.desc': 'Balaie les dossiers configur\xE9s, extrait, classe, met \xE0 jour DOCUMENTS.',
+    'mail.title': 'Ingestion Gmail',
+    'mail.desc': 'Fils de discussion, fen\xEAtre glissante + promotion (\xA75.2). Aucune pi\xE8ce jointe automatique.',
+    'markdown.title': 'Markdown (GEM)',
+    'markdown.desc': 'R\xE9g\xE9n\xE8re INDEX_*.md et les fichiers par th\xE8me sur Drive.',
+    'status.title': '\xC9tat & quarantaine',
+    'settings.title': 'R\xE9glages',
+    'settings.desc': "Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que rag (voir ARCHITECTURE.md \xA74.4 : cloisonn\xE9, pas partag\xE9 avec backlog/planner).",
+    'action.runScan': 'Lancer le scan',
+    'action.generate': 'G\xE9n\xE9rer',
+    'action.refresh': 'Rafra\xEEchir',
+    'action.save': 'Enregistrer',
+    'common.running': 'En cours\u2026',
+    'common.loading': 'Chargement\u2026',
+    'common.saving': 'Enregistrement\u2026',
+    'common.saved': 'R\xE9glages enregistr\xE9s',
+    'stat.processed': 'Trait\xE9s',
+    'stat.failed': '\xC9checs',
+    'stat.remaining': 'Restants',
+    'stat.duration': 'Dur\xE9e',
+    'stat.threadsUpdated': 'Fils mis \xE0 jour',
+    'stat.messagesIngested': 'Messages ing\xE9r\xE9s',
+    'stat.promoted': 'Promus en permanent',
+    'stat.windowExits': 'Sortis de la fen\xEAtre',
+    'stat.skippedWhitelist': 'Ignor\xE9s (liste blanche)',
+    'stat.filesWritten': 'Fichiers \xE9crits',
+    'stat.tokensEstimated': 'Tokens estim\xE9s',
+    'stat.budget': 'Budget GEM',
+    'stat.driveCursor': 'Curseur du scan Drive',
+    'stat.quarantineCount': 'En quarantaine',
+    'quarantine.empty': 'Aucun \xE9l\xE9ment en quarantaine.',
+    'quarantine.clear': 'Vider la quarantaine',
+    'quarantine.badge': 'en quarantaine',
+    'unit.seconds': 's'
+  },
+  en: {
+    'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
+    'nav.dashboard': 'Dashboard',
+    'nav.settings': 'Settings',
+    'drive.title': 'Drive discovery',
+    'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
+    'mail.title': 'Gmail ingestion',
+    'mail.desc': 'Thread-based, sliding window + promotion (\xA75.2). No attachment is ever ingested automatically.',
+    'markdown.title': 'Markdown (GEM)',
+    'markdown.desc': 'Regenerates INDEX_*.md and the per-theme files on Drive.',
+    'status.title': 'Status & quarantine',
+    'settings.title': 'Settings',
+    'settings.desc': 'Script properties for this Apps Script project \u2014 only affects rag (see ARCHITECTURE.md \xA74.4: siloed, not shared with backlog/planner).',
+    'action.runScan': 'Run scan',
+    'action.generate': 'Generate',
+    'action.refresh': 'Refresh',
+    'action.save': 'Save',
+    'common.running': 'Running\u2026',
+    'common.loading': 'Loading\u2026',
+    'common.saving': 'Saving\u2026',
+    'common.saved': 'Settings saved',
+    'stat.processed': 'Processed',
+    'stat.failed': 'Failed',
+    'stat.remaining': 'Remaining',
+    'stat.duration': 'Duration',
+    'stat.threadsUpdated': 'Threads updated',
+    'stat.messagesIngested': 'Messages ingested',
+    'stat.promoted': 'Promoted to permanent',
+    'stat.windowExits': 'Dropped out of window',
+    'stat.skippedWhitelist': 'Skipped (whitelist)',
+    'stat.filesWritten': 'Files written',
+    'stat.tokensEstimated': 'Estimated tokens',
+    'stat.budget': 'GEM budget',
+    'stat.driveCursor': 'Drive scan cursor',
+    'stat.quarantineCount': 'Quarantined',
+    'quarantine.empty': 'Nothing in quarantine.',
+    'quarantine.clear': 'Clear quarantine',
+    'quarantine.badge': 'quarantined',
+    'unit.seconds': 's'
+  }
+};
+
+var currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
+
+function t(key) {
+  return (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.en[key] || key;
+}
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(function (el) {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('.lang-btn').forEach(function (btn) {
+    btn.classList.toggle('active', btn.dataset.lang === currentLang);
+  });
+  document.documentElement.lang = currentLang;
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem(LANG_STORAGE_KEY, lang);
+  applyTranslations();
+  // Les zones de r\xE9sultat d\xE9j\xE0 affich\xE9es contiennent du texte fig\xE9 dans
+  // l'ancienne langue : on les revide plut\xF4t que de les traduire en place,
+  // plus simple et sans risque d'incoh\xE9rence partielle.
+  ['drive-result', 'mail-result', 'render-result'].forEach(function (id) {
+    document.getElementById(id).innerHTML = '';
+  });
+  refreshStatus();
+  if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
+}
+
+function wireLangSwitch() {
+  document.querySelectorAll('.lang-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setLang(btn.dataset.lang); });
+  });
+}
+
+// ----------------------------------------------------------------------
+// Ic\xF4nes Feather (MIT, https://feathericons.com), en SVG inline \u2014 m\xEAme
+// principe que packages/planner/src/ui/gantt-adapter.js.
+// ----------------------------------------------------------------------
 var ICON_PATHS = {
   layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
   activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>',
@@ -1481,11 +1530,11 @@ function errorMessage(err) {
   return err && err.message ? err.message : String(err);
 }
 
-function statRow(label, value, tone) {
+function statRow(labelKey, value, tone) {
   var valueHtml = tone
     ? '<span class="pill pill-' + tone + '">' + escapeHtml(value) + '</span>'
     : '<span class="stat-value">' + escapeHtml(value) + '</span>';
-  return '<div class="stat-row"><span class="stat-label">' + escapeHtml(label) + '</span>' + valueHtml + '</div>';
+  return '<div class="stat-row"><span class="stat-label">' + escapeHtml(t(labelKey)) + '</span>' + valueHtml + '</div>';
 }
 
 // ----------------------------------------------------------------------
@@ -1494,7 +1543,7 @@ function statRow(label, value, tone) {
 function wireTabs() {
   document.querySelectorAll('.tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
-      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      document.querySelectorAll('.tab').forEach(function (t2) { t2.classList.remove('active'); });
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
@@ -1510,17 +1559,17 @@ function runAction(buttonId, serverFn, onSuccess) {
   var button = document.getElementById(buttonId);
   button.addEventListener('click', function () {
     button.disabled = true;
-    var original = button.textContent;
-    button.textContent = 'En cours\u2026';
+    var originalKey = button.dataset.i18n;
+    button.textContent = t('common.running');
     google.script.run
       .withSuccessHandler(function (payload) {
         button.disabled = false;
-        button.textContent = original;
+        button.textContent = t(originalKey);
         onSuccess(payload);
       })
       .withFailureHandler(function (err) {
         button.disabled = false;
-        button.textContent = original;
+        button.textContent = t(originalKey);
         onSuccess(null, err);
       })
       [serverFn]();
@@ -1530,12 +1579,12 @@ function runAction(buttonId, serverFn, onSuccess) {
 function renderDriveResult(r, err) {
   var el = document.getElementById('drive-result');
   if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
-  var html = statRow('Trait\xE9s', r.processed) +
-    statRow('\xC9checs', r.failed, r.failed > 0 ? 'warning' : null) +
-    statRow('Restants', r.remaining) +
-    statRow('Dur\xE9e', Math.round(r.durationMs / 1000) + ' s');
+  var html = statRow('stat.processed', r.processed) +
+    statRow('stat.failed', r.failed, r.failed > 0 ? 'warning' : null) +
+    statRow('stat.remaining', r.remaining) +
+    statRow('stat.duration', Math.round(r.durationMs / 1000) + t('unit.seconds'));
   if (r.quarantined.length) {
-    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' en quarantaine</div>';
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' ' + escapeHtml(t('quarantine.badge')) + '</div>';
   }
   el.innerHTML = html;
 }
@@ -1543,11 +1592,11 @@ function renderDriveResult(r, err) {
 function renderMailResult(r, err) {
   var el = document.getElementById('mail-result');
   if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
-  var html = statRow('Fils mis \xE0 jour', r.threadsUpdated) +
-    statRow('Messages ing\xE9r\xE9s', r.messagesIngested) +
-    statRow('Promus en permanent', r.promoted) +
-    statRow('Sortis de la fen\xEAtre', r.windowExits.length, r.windowExits.length ? 'warning' : null);
-  if (r.skippedNotWhitelisted) html += statRow('Ignor\xE9s (liste blanche)', r.skippedNotWhitelisted, 'muted');
+  var html = statRow('stat.threadsUpdated', r.threadsUpdated) +
+    statRow('stat.messagesIngested', r.messagesIngested) +
+    statRow('stat.promoted', r.promoted) +
+    statRow('stat.windowExits', r.windowExits.length, r.windowExits.length ? 'warning' : null);
+  if (r.skippedNotWhitelisted) html += statRow('stat.skippedWhitelist', r.skippedNotWhitelisted, 'muted');
   el.innerHTML = html;
 }
 
@@ -1556,9 +1605,9 @@ function renderMarkdownResult(r, err) {
   if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
   var pct = Math.min(r.budgetUsedPercent, 100);
   var tone = r.budgetUsedPercent >= 90 ? 'danger' : r.budgetUsedPercent >= 70 ? 'warn' : 'ok';
-  var html = statRow('Fichiers \xE9crits', r.filesWritten.length) +
-    statRow('Tokens estim\xE9s', r.estimatedTokens.toLocaleString('fr-FR')) +
-    '<div class="stat-row"><span class="stat-label">Budget GEM</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
+  var html = statRow('stat.filesWritten', r.filesWritten.length) +
+    statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
+    '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
   el.innerHTML = html;
 }
@@ -1566,13 +1615,13 @@ function renderMarkdownResult(r, err) {
 function renderStatusResult(r, err) {
   var el = document.getElementById('status-result');
   if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
-  var html = statRow('Curseur du scan Drive', r.driveCursor);
+  var html = statRow('stat.driveCursor', r.driveCursor);
   if (r.driveQuarantine.length) {
-    html += '<div class="stat-row"><span class="stat-label">En quarantaine</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
+    html += '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.quarantineCount')) + '</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
     html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) { return '<li>' + escapeHtml(id) + '</li>'; }).join('') + '</ul>';
-    html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' Vider la quarantaine</button>';
+    html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' ' + escapeHtml(t('quarantine.clear')) + '</button>';
   } else {
-    html += '<div class="empty-hint">Aucun \xE9l\xE9ment en quarantaine.</div>';
+    html += '<div class="empty-hint">' + escapeHtml(t('quarantine.empty')) + '</div>';
   }
   el.innerHTML = html;
 
@@ -1597,8 +1646,9 @@ function refreshStatus() {
 
 // ----------------------------------------------------------------------
 // R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
-// (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9
-// en dur ici.
+// (description des champs, voir core/config CONFIG_FIELDS) \u2014 les libell\xE9s
+// viennent du serveur (en fran\xE7ais, donn\xE9es de config) donc pas traduits
+// ici, seuls "Chargement"/"Enregistrement"/messages de statut le sont.
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
 
@@ -1608,7 +1658,7 @@ function loadConfigForm() {
 
   var container = document.getElementById('config-fields');
   var result = document.getElementById('config-result');
-  result.innerHTML = '<div class="empty-hint">Chargement\u2026</div>';
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
 
   google.script.run
     .withSuccessHandler(function (fields) {
@@ -1642,11 +1692,11 @@ document.getElementById('btn-save-config').addEventListener('click', function ()
     values[el.dataset.key] = el.value;
   });
   var result = document.getElementById('config-result');
-  result.innerHTML = '<div class="empty-hint">Enregistrement\u2026</div>';
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
 
   google.script.run
     .withSuccessHandler(function () {
-      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' R\xE9glages enregistr\xE9s</div>';
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t('common.saved')) + '</div>';
     })
     .withFailureHandler(function (err) {
       result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
@@ -1658,7 +1708,9 @@ document.getElementById('btn-save-config').addEventListener('click', function ()
 // Initialisation
 // ----------------------------------------------------------------------
 applyStaticIcons();
+applyTranslations();
 wireTabs();
+wireLangSwitch();
 
 runAction('btn-drive-scan', 'api_triggerDriveScan', function (r, err) { renderDriveResult(r, err); refreshStatus(); });
 runAction('btn-mail-scan', 'api_triggerMailScan', renderMailResult);
@@ -1696,7 +1748,7 @@ google.script.run
   }
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
-    return HtmlService.createHtmlOutput(page).setTitle("rag \u2014 contr\xF4le").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Rag").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   function onScanDriveTrigger() {
     Logger_.runTrigger(operationalSpreadsheetId(), "rag.onScanDriveTrigger", getConfig().notifyEmail, () => {

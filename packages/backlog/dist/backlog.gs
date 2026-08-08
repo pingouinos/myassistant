@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 4a38dad — 2026-08-08T10:14:20.805Z
+ * Build   : e48c982 — 2026-08-08T10:37:58.032Z
  */
-var BUILD_INFO = { sha: '4a38dad', date: '2026-08-08T10:14:20.805Z' };
+var BUILD_INFO = { sha: 'e48c982', date: '2026-08-08T10:37:58.032Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -952,54 +952,58 @@ ${stack}`
 
 <header>
   <div class="logo-area">
-    <h1>PMO Backlog Actions</h1>
+    <h1>MyAssistant-Backlog</h1>
   </div>
 
   <div class="filters-area">
     <div class="filter-group">
-      <label>Projets</label>
+      <label data-i18n="filter.projects"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('projetMenu', event)">
-        <span id="projetBtnLabel">Tous</span>
+        <span id="projetBtnLabel" data-i18n="filter.all"></span>
       </div>
       <div class="custom-dropdown-menu" id="projetMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Statuts</label>
+      <label data-i18n="filter.statuses"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('statutMenu', event)">
-        <span id="statutBtnLabel">Tous</span>
+        <span id="statutBtnLabel" data-i18n="filter.all"></span>
       </div>
       <div class="custom-dropdown-menu" id="statutMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Fr\xE9quence</label>
+      <label data-i18n="filter.frequency"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
-        <span id="frequencyBtnLabel">Toutes</span>
+        <span id="frequencyBtnLabel" data-i18n="filter.allFem"></span>
       </div>
       <div class="custom-dropdown-menu" id="frequencyMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Nature</label>
+      <label data-i18n="filter.nature"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('natureMenu', event)">
-        <span id="natureBtnLabel">Toutes</span>
+        <span id="natureBtnLabel" data-i18n="filter.allFem"></span>
       </div>
       <div class="custom-dropdown-menu" id="natureMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Recherche</label>
-      <input type="text" id="filterSearch" placeholder="Mot-cl\xE9 / Porteur..." oninput="applyFilters()" style="height:34px; width:150px;">
+      <label data-i18n="filter.search"></label>
+      <input type="text" id="filterSearch" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()" style="height:34px; width:150px;">
     </div>
 
     <div class="view-toggle">
       <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
-      <button id="btnTableView" onclick="switchView('table')">Tableau</button>
+      <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
     </div>
 
-    <button class="btn-primary" onclick="openModalForCreate()">+ Nouvelle Action</button>
-    <button type="button" onclick="openSettingsModal()" title="R\xE9glages">\u2699\uFE0F</button>
+    <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+    <div class="lang-switch" id="lang-switch">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <button type="button" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">\u2699\uFE0F</button>
   </div>
 </header>
 
@@ -1011,15 +1015,15 @@ ${stack}`
       <thead>
         <tr>
           <th>ID</th>
-          <th>Projet</th>
-          <th>Description</th>
-          <th>Porteur</th>
-          <th>Fr\xE9quence</th>
-          <th>Nature</th>
-          <th>\xC9ch\xE9ance</th>
-          <th>Priorit\xE9</th>
-          <th>Statut</th>
-          <th>Actions</th>
+          <th data-i18n="table.project"></th>
+          <th data-i18n="table.description"></th>
+          <th data-i18n="table.owner"></th>
+          <th data-i18n="table.frequency"></th>
+          <th data-i18n="table.nature"></th>
+          <th data-i18n="table.dueDate"></th>
+          <th data-i18n="table.priority"></th>
+          <th data-i18n="table.status"></th>
+          <th data-i18n="table.actions"></th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -1031,7 +1035,7 @@ ${stack}`
 <div class="modal-overlay" id="actionModal">
   <div class="modal">
     <div class="modal-header">
-      <h3 id="modalTitle">Nouvelle Action PMO</h3>
+      <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
       <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
     </div>
     <div id="actionForm">
@@ -1039,65 +1043,65 @@ ${stack}`
 
       <div class="form-row">
         <div class="form-group">
-          <label>Projet</label>
-          <input type="text" id="inputProjet" required placeholder="ex: FST Transfo Step 2">
+          <label data-i18n="form.project"></label>
+          <input type="text" id="inputProjet" required data-i18n-placeholder="placeholder.project">
         </div>
         <div class="form-group">
-          <label>Porteur</label>
-          <input type="text" id="inputPorteur" required placeholder="Nom / Initiales">
+          <label data-i18n="form.owner"></label>
+          <input type="text" id="inputPorteur" required data-i18n-placeholder="placeholder.owner">
         </div>
       </div>
 
       <div class="form-group">
-        <label>Description</label>
-        <textarea id="inputDescription" rows="3" required placeholder="Description d\xE9taill\xE9e de l'action..."></textarea>
+        <label data-i18n="form.description"></label>
+        <textarea id="inputDescription" rows="3" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Fr\xE9quence</label>
-          <input type="text" id="inputFrequency" placeholder="ex: R\xE9currente, Hebdo, Ponctuelle">
+          <label data-i18n="form.frequency"></label>
+          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
         </div>
         <div class="form-group">
-          <label>Nature</label>
-          <input type="text" id="inputNature" placeholder="ex: Technique, Risque, Gouvernance">
+          <label data-i18n="form.nature"></label>
+          <input type="text" id="inputNature" data-i18n-placeholder="placeholder.nature">
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Date \xC9ch\xE9ance</label>
-          <input type="text" id="inputDateEcheance" placeholder="ex: 2026-08-15 ou 15/08/2026">
+          <label data-i18n="form.dueDate"></label>
+          <input type="text" id="inputDateEcheance" data-i18n-placeholder="placeholder.dueDate">
         </div>
         <div class="form-group">
-          <label>Priorit\xE9</label>
+          <label data-i18n="form.priority"></label>
           <select id="inputPriorite" style="height:34px; padding:6px;">
-            <option value="Haute">Haute</option>
-            <option value="Moyenne" selected>Moyenne</option>
-            <option value="Basse">Basse</option>
+            <option value="Haute" data-i18n="priority.high">Haute</option>
+            <option value="Moyenne" selected data-i18n="priority.medium">Moyenne</option>
+            <option value="Basse" data-i18n="priority.low">Basse</option>
           </select>
         </div>
       </div>
 
       <div class="form-group">
-        <label>Statut</label>
+        <label data-i18n="form.status"></label>
         <select id="inputStatut" style="height:34px; padding:6px;">
-          <option value="Non commenc\xE9">Non commenc\xE9</option>
-          <option value="En cours">En cours</option>
-          <option value="En attente">En attente</option>
-          <option value="Bloqu\xE9">Bloqu\xE9</option>
-          <option value="Termin\xE9">Termin\xE9</option>
+          <option value="Non commenc\xE9" data-i18n="status.notStarted">Non commenc\xE9</option>
+          <option value="En cours" data-i18n="status.inProgress">En cours</option>
+          <option value="En attente" data-i18n="status.waiting">En attente</option>
+          <option value="Bloqu\xE9" data-i18n="status.blocked">Bloqu\xE9</option>
+          <option value="Termin\xE9" data-i18n="status.done">Termin\xE9</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label>Notes / Commentaires</label>
-        <textarea id="inputCommentaires" rows="2" placeholder="Notes additionnelles ou d\xE9tails techniques..."></textarea>
+        <label data-i18n="form.notes"></label>
+        <textarea id="inputCommentaires" rows="2" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
 
       <div class="modal-footer">
-        <button type="button" onclick="closeModal()">Annuler</button>
-        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()">Enregistrer</button>
+        <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
       </div>
     </div>
   </div>
@@ -1107,13 +1111,13 @@ ${stack}`
 <div class="modal-overlay" id="settingsModal">
   <div class="modal">
     <div class="modal-header">
-      <h3>R\xE9glages</h3>
+      <h3 data-i18n="settings.title"></h3>
       <button type="button" onclick="closeSettingsModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
-      <button type="button" onclick="closeSettingsModal()">Annuler</button>
-      <button type="button" class="btn-primary" onclick="handleSaveSettings()">Enregistrer</button>
+      <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" onclick="handleSaveSettings()" data-i18n="action.save"></button>
     </div>
     <div id="settingsStatus" style="padding: 0 20px 16px; font-size: 0.8rem;"></div>
   </div>
@@ -1135,6 +1139,24 @@ ${stack}`
   --primary-color: #2563eb;
   --primary-hover: #1d4ed8;
 }
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 34px;
+}
+.lang-btn {
+  background: white;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.lang-btn.active { background: var(--primary-color); color: #fff; }
 
 * {
   box-sizing: border-box;
@@ -1640,9 +1662,225 @@ tbody tr:hover {
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
-// seuls les noms de fonctions serveur ont chang\xE9 (api_* \u2014 voir main.ts et
-// build.mjs, \xA73.4) et le formulaire n'est plus une balise <form> (\xA74.9,
-// voir handleFormSubmit ci-dessous, appel\xE9 par un clic plut\xF4t qu'un submit).
+// seuls les noms de fonctions serveur (api_*) et l'ajout de l'i18n ont chang\xE9.
+
+// ----------------------------------------------------------------------
+// i18n : dictionnaire FR/EN + s\xE9lecteur persistant (localStorage, par
+// navigateur). Les VALEURS m\xE9tier (statut/priorit\xE9 stock\xE9es dans la
+// feuille, ex. "Termin\xE9") ne sont jamais traduites \u2014 seul leur LIBELL\xC9
+// affich\xE9 l'est (voir STATUS_LABELS/PRIORITY_LABELS), pour ne jamais
+// d\xE9synchroniser l'UI de ce qui est r\xE9ellement \xE9crit dans le Sheet.
+// ----------------------------------------------------------------------
+const LANG_STORAGE_KEY = 'myassistant_lang';
+
+const STRINGS = {
+  fr: {
+    'filter.projects': 'Projets',
+    'filter.statuses': 'Statuts',
+    'filter.frequency': 'Fr\xE9quence',
+    'filter.nature': 'Nature',
+    'filter.search': 'Recherche',
+    'filter.searchPlaceholder': 'Mot-cl\xE9 / Porteur...',
+    'filter.all': 'Tous',
+    'filter.allFem': 'Toutes',
+    'filter.selected': '{n} s\xE9l.',
+    'view.table': 'Tableau',
+    'action.newAction': '+ Nouvelle Action',
+    'action.cancel': 'Annuler',
+    'action.save': 'Enregistrer',
+    'action.createAction': "Cr\xE9er l'action",
+    'action.updateAction': 'Mettre \xE0 jour',
+    'settings.tooltip': 'R\xE9glages',
+    'settings.title': 'R\xE9glages',
+    'table.project': 'Projet',
+    'table.description': 'Description',
+    'table.owner': 'Porteur',
+    'table.frequency': 'Fr\xE9quence',
+    'table.nature': 'Nature',
+    'table.dueDate': '\xC9ch\xE9ance',
+    'table.priority': 'Priorit\xE9',
+    'table.status': 'Statut',
+    'table.actions': 'Actions',
+    'modal.newActionTitle': 'Nouvelle Action PMO',
+    'modal.editActionTitle': "\xC9diter l'action {id}",
+    'form.project': 'Projet',
+    'form.owner': 'Porteur',
+    'form.description': 'Description',
+    'form.frequency': 'Fr\xE9quence',
+    'form.nature': 'Nature',
+    'form.dueDate': 'Date \xC9ch\xE9ance',
+    'form.priority': 'Priorit\xE9',
+    'form.status': 'Statut',
+    'form.notes': 'Notes / Commentaires',
+    'placeholder.project': 'ex: FST Transfo Step 2',
+    'placeholder.owner': 'Nom / Initiales',
+    'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
+    'placeholder.frequency': 'ex: R\xE9currente, Hebdo, Ponctuelle',
+    'placeholder.nature': 'ex: Technique, Risque, Gouvernance',
+    'placeholder.dueDate': 'ex: 2026-08-15 ou 15/08/2026',
+    'placeholder.notes': 'Notes additionnelles ou d\xE9tails techniques...',
+    'priority.high': 'Haute',
+    'priority.medium': 'Moyenne',
+    'priority.low': 'Basse',
+    'status.notStarted': 'Non commenc\xE9',
+    'status.inProgress': 'En cours',
+    'status.waiting': 'En attente',
+    'status.blocked': 'Bloqu\xE9',
+    'status.done': 'Termin\xE9',
+    'tooltip.editAction': "\xC9diter l'action",
+    'tooltip.hasNotes': 'Contient des notes',
+    'note.prefix': '\u{1F4DD} Note : ',
+    'na': 'N/C',
+    'toast.loadingData': 'Chargement des donn\xE9es...',
+    'toast.dataUpToDate': 'Donn\xE9es \xE0 jour',
+    'toast.loadError': 'Erreur de chargement : ',
+    'toast.actionModified': 'Action {id} modifi\xE9e : {statut}',
+    'toast.syncError': 'Erreur de synchronisation !',
+    'toast.updating': "Mise \xE0 jour de l'action...",
+    'toast.actionUpdated': 'Action {id} mise \xE0 jour !',
+    'toast.updateError': 'Erreur de modification : ',
+    'toast.creating': "Cr\xE9ation de l'action...",
+    'toast.actionCreated': 'Action {id} cr\xE9\xE9e avec succ\xE8s.',
+    'toast.createError': 'Erreur de cr\xE9ation : ',
+    'toast.settingsSaved': 'R\xE9glages enregistr\xE9s.',
+    'validation.required': 'Projet, porteur et description sont obligatoires.',
+    'common.loading': 'Chargement...',
+    'common.saving': 'Enregistrement...',
+    'common.error': 'Erreur : '
+  },
+  en: {
+    'filter.projects': 'Projects',
+    'filter.statuses': 'Statuses',
+    'filter.frequency': 'Frequency',
+    'filter.nature': 'Type',
+    'filter.search': 'Search',
+    'filter.searchPlaceholder': 'Keyword / Owner...',
+    'filter.all': 'All',
+    'filter.allFem': 'All',
+    'filter.selected': '{n} selected',
+    'view.table': 'Table',
+    'action.newAction': '+ New Action',
+    'action.cancel': 'Cancel',
+    'action.save': 'Save',
+    'action.createAction': 'Create action',
+    'action.updateAction': 'Update',
+    'settings.tooltip': 'Settings',
+    'settings.title': 'Settings',
+    'table.project': 'Project',
+    'table.description': 'Description',
+    'table.owner': 'Owner',
+    'table.frequency': 'Frequency',
+    'table.nature': 'Type',
+    'table.dueDate': 'Due date',
+    'table.priority': 'Priority',
+    'table.status': 'Status',
+    'table.actions': 'Actions',
+    'modal.newActionTitle': 'New PMO Action',
+    'modal.editActionTitle': 'Edit action {id}',
+    'form.project': 'Project',
+    'form.owner': 'Owner',
+    'form.description': 'Description',
+    'form.frequency': 'Frequency',
+    'form.nature': 'Type',
+    'form.dueDate': 'Due date',
+    'form.priority': 'Priority',
+    'form.status': 'Status',
+    'form.notes': 'Notes / Comments',
+    'placeholder.project': 'e.g. FST Transfo Step 2',
+    'placeholder.owner': 'Name / Initials',
+    'placeholder.description': 'Detailed description of the action...',
+    'placeholder.frequency': 'e.g. Recurring, Weekly, One-off',
+    'placeholder.nature': 'e.g. Technical, Risk, Governance',
+    'placeholder.dueDate': 'e.g. 2026-08-15',
+    'placeholder.notes': 'Additional notes or technical details...',
+    'priority.high': 'High',
+    'priority.medium': 'Medium',
+    'priority.low': 'Low',
+    'status.notStarted': 'Not started',
+    'status.inProgress': 'In progress',
+    'status.waiting': 'Waiting',
+    'status.blocked': 'Blocked',
+    'status.done': 'Done',
+    'tooltip.editAction': 'Edit action',
+    'tooltip.hasNotes': 'Has notes',
+    'note.prefix': '\u{1F4DD} Note: ',
+    'na': 'N/A',
+    'toast.loadingData': 'Loading data...',
+    'toast.dataUpToDate': 'Data up to date',
+    'toast.loadError': 'Load error: ',
+    'toast.actionModified': 'Action {id} changed: {statut}',
+    'toast.syncError': 'Sync error!',
+    'toast.updating': 'Updating action...',
+    'toast.actionUpdated': 'Action {id} updated!',
+    'toast.updateError': 'Update error: ',
+    'toast.creating': 'Creating action...',
+    'toast.actionCreated': 'Action {id} created successfully.',
+    'toast.createError': 'Create error: ',
+    'toast.settingsSaved': 'Settings saved.',
+    'validation.required': 'Project, owner and description are required.',
+    'common.loading': 'Loading...',
+    'common.saving': 'Saving...',
+    'common.error': 'Error: '
+  }
+};
+
+// Valeur m\xE9tier (stock\xE9e dans la feuille, jamais traduite) -> cl\xE9 de libell\xE9 affich\xE9.
+const STATUS_LABEL_KEYS = {
+  'Non commenc\xE9': 'status.notStarted',
+  'En cours': 'status.inProgress',
+  'En attente': 'status.waiting',
+  'Bloqu\xE9': 'status.blocked',
+  'Termin\xE9': 'status.done'
+};
+const PRIORITY_LABEL_KEYS = {
+  'Haute': 'priority.high',
+  'Moyenne': 'priority.medium',
+  'Basse': 'priority.low'
+};
+
+let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
+
+function t(key, vars) {
+  let str = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;
+  if (vars) {
+    Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });
+  }
+  return str;
+}
+
+function statusLabel(value) {
+  return STATUS_LABEL_KEYS[value] ? t(STATUS_LABEL_KEYS[value]) : value;
+}
+function priorityLabel(value) {
+  return PRIORITY_LABEL_KEYS[value] ? t(PRIORITY_LABEL_KEYS[value]) : value;
+}
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  // <option> : le texte affich\xE9 change, la value (donn\xE9e m\xE9tier) ne change jamais.
+  document.querySelectorAll('#inputPriorite option').forEach(opt => { opt.textContent = priorityLabel(opt.value); });
+  document.querySelectorAll('#inputStatut option').forEach(opt => { opt.textContent = statusLabel(opt.value); });
+  document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === currentLang));
+  document.documentElement.lang = currentLang;
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem(LANG_STORAGE_KEY, lang);
+  applyTranslations();
+  populateDynamicDropdowns();
+  render();
+}
+
+function wireLangSwitch() {
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => setLang(btn.dataset.lang));
+  });
+}
+
+// ----------------------------------------------------------------------
 
 const STATUTS = ['Non commenc\xE9', 'En cours', 'En attente', 'Bloqu\xE9', 'Termin\xE9'];
 let rawActionsData = [];
@@ -1656,6 +1894,8 @@ let selectedFrequencies = [];
 let selectedNatures = [];
 
 window.addEventListener('DOMContentLoaded', () => {
+  applyTranslations();
+  wireLangSwitch();
   initStatutDropdown();
   fetchServerData();
 
@@ -1680,7 +1920,7 @@ function initStatutDropdown() {
   STATUTS.forEach(s => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
-    item.innerHTML = \`<input type="checkbox" value="\${s}"> <span>\${s}</span>\`;
+    item.innerHTML = \`<input type="checkbox" value="\${s}"> <span>\${escapeHtml(statusLabel(s))}</span>\`;
     item.querySelector('input').addEventListener('change', onStatutCheckChange);
     container.appendChild(item);
   });
@@ -1724,48 +1964,48 @@ function populateDynamicDropdowns() {
 function onProjetCheckChange() {
   const checkboxes = document.querySelectorAll('#projetMenu input[type="checkbox"]:checked');
   selectedProjects = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('projetBtnLabel', selectedProjects, checkboxes, 'Tous');
+  updateLabel('projetBtnLabel', selectedProjects, checkboxes, t('filter.all'));
   applyFilters();
 }
 
 function onStatutCheckChange() {
   const checkboxes = document.querySelectorAll('#statutMenu input[type="checkbox"]:checked');
   selectedStatuts = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('statutBtnLabel', selectedStatuts, checkboxes, 'Tous');
+  updateLabel('statutBtnLabel', selectedStatuts, checkboxes, t('filter.all'), statusLabel);
   applyFilters();
 }
 
 function onFrequencyCheckChange() {
   const checkboxes = document.querySelectorAll('#frequencyMenu input[type="checkbox"]:checked');
   selectedFrequencies = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('frequencyBtnLabel', selectedFrequencies, checkboxes, 'Toutes');
+  updateLabel('frequencyBtnLabel', selectedFrequencies, checkboxes, t('filter.allFem'));
   applyFilters();
 }
 
 function onNatureCheckChange() {
   const checkboxes = document.querySelectorAll('#natureMenu input[type="checkbox"]:checked');
   selectedNatures = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('natureBtnLabel', selectedNatures, checkboxes, 'Toutes');
+  updateLabel('natureBtnLabel', selectedNatures, checkboxes, t('filter.allFem'));
   applyFilters();
 }
 
-function updateLabel(elementId, selectedArray, checkboxes, defaultText) {
+function updateLabel(elementId, selectedArray, checkboxes, defaultText, labelFn) {
   const label = document.getElementById(elementId);
   if (selectedArray.length === 0) label.textContent = defaultText;
-  else if (selectedArray.length === 1) label.textContent = checkboxes[0].value;
-  else label.textContent = \`\${selectedArray.length} s\xE9l.\`;
+  else if (selectedArray.length === 1) label.textContent = labelFn ? labelFn(checkboxes[0].value) : checkboxes[0].value;
+  else label.textContent = t('filter.selected', { n: selectedArray.length });
 }
 
 function fetchServerData() {
-  showToast('Chargement des donn\xE9es...');
+  showToast(t('toast.loadingData'));
   google.script.run
     .withSuccessHandler(data => {
       rawActionsData = data;
       populateDynamicDropdowns();
       applyFilters();
-      showToast('Donn\xE9es \xE0 jour');
+      showToast(t('toast.dataUpToDate'));
     })
-    .withFailureHandler(err => showToast('Erreur de chargement: ' + err.message, true))
+    .withFailureHandler(err => showToast(t('toast.loadError') + err.message, true))
     .api_getActionsData();
 }
 
@@ -1812,7 +2052,7 @@ function renderKanban() {
 
     col.innerHTML = \`
       <div class="kanban-col-header">
-        <span>\${statut}</span>
+        <span>\${escapeHtml(statusLabel(statut))}</span>
         <span class="kanban-col-count">\${actionsForStatut.length}</span>
       </div>
       <div class="kanban-cards"></div>
@@ -1843,18 +2083,18 @@ function renderKanban() {
       card.setAttribute('draggable', 'true');
 
       if (action.commentaires && action.commentaires.trim() !== '') {
-        card.setAttribute('data-tooltip', '\u{1F4DD} Note: ' + action.commentaires);
+        card.setAttribute('data-tooltip', t('note.prefix') + action.commentaires);
       }
 
       card.innerHTML = \`
-        <button class="btn-edit-card" title="\xC9diter l'action">\u{1F58A}\uFE0F</button>
+        <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u{1F58A}\uFE0F</button>
         <div class="card-header">
           <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">\${escapeHtml(action.projet)}</span>
           <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">\${escapeHtml(action.id)}</span>
         </div>
         <div class="card-title">
           \${escapeHtml(action.description)}
-          \${action.commentaires ? '<span class="tooltip-icon" title="Contient des notes">\u{1F4DD}</span>' : ''}
+          \${action.commentaires ? \`<span class="tooltip-icon" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u{1F4DD}</span>\` : ''}
         </div>
         <div class="card-tags">
           \${action.frequency ? \`<span class="tag tag-freq">\u{1F504} \${escapeHtml(action.frequency)}</span>\` : ''}
@@ -1862,7 +2102,7 @@ function renderKanban() {
         </div>
         <div class="card-meta">
           <span>\u{1F464} \${escapeHtml(action.porteur)}</span>
-          <span>\u{1F4C5} \${action.dateEcheance || 'N/C'}</span>
+          <span>\u{1F4C5} \${action.dateEcheance || t('na')}</span>
         </div>
       \`;
 
@@ -1905,10 +2145,10 @@ function renderTable() {
       <td><span class="tag tag-freq">\${escapeHtml(action.frequency || '-')}</span></td>
       <td><span class="tag tag-nature">\${escapeHtml(action.nature || '-')}</span></td>
       <td>\${action.dateEcheance}</td>
-      <td><span class="badge" style="background:#f3f4f6;">\${action.priorite}</span></td>
+      <td><span class="badge" style="background:#f3f4f6;">\${escapeHtml(priorityLabel(action.priorite))}</span></td>
       <td>
         <select class="status-select" style="padding:4px 8px;">
-          \${STATUTS.map(s => \`<option value="\${s}" \${s === action.statut ? 'selected' : ''}>\${s}</option>\`).join('')}
+          \${STATUTS.map(s => \`<option value="\${s}" \${s === action.statut ? 'selected' : ''}>\${escapeHtml(statusLabel(s))}</option>\`).join('')}
         </select>
       </td>
       <td>
@@ -1943,13 +2183,13 @@ function updateStatusOptimistic(id, newStatut) {
   targetAction.statut = newStatut;
 
   applyFilters();
-  showToast(\`Action \${id} modifi\xE9e : \${newStatut}\`);
+  showToast(t('toast.actionModified', { id, statut: statusLabel(newStatut) }));
 
   google.script.run
     .withFailureHandler(err => {
       targetAction.statut = oldStatut;
       applyFilters();
-      showToast('Erreur de synchronisation !', true);
+      showToast(t('toast.syncError'), true);
     })
     .api_updateActionStatus(id, newStatut);
 }
@@ -1970,7 +2210,7 @@ function handleFormSubmit() {
   };
 
   if (!formData.projet || !formData.porteur || !formData.description) {
-    showToast('Projet, porteur et description sont obligatoires.', true);
+    showToast(t('validation.required'), true);
     return;
   }
 
@@ -1982,25 +2222,25 @@ function handleFormSubmit() {
       rawActionsData[index] = { ...rawActionsData[index], ...formData };
       applyFilters();
     }
-    showToast("Mise \xE0 jour de l'action...");
+    showToast(t('toast.updating'));
 
     google.script.run
       .withSuccessHandler(updatedAction => {
         fetchServerData();
-        showToast(\`Action \${updatedAction.id} mise \xE0 jour !\`);
+        showToast(t('toast.actionUpdated', { id: updatedAction.id }));
       })
-      .withFailureHandler(err => showToast('Erreur de modification : ' + err.message, true))
+      .withFailureHandler(err => showToast(t('toast.updateError') + err.message, true))
       .api_updateAction(formData);
   } else {
-    showToast("Cr\xE9ation de l'action...");
+    showToast(t('toast.creating'));
     google.script.run
       .withSuccessHandler(createdAction => {
         rawActionsData.push(createdAction);
         populateDynamicDropdowns();
         applyFilters();
-        showToast(\`Action \${createdAction.id} cr\xE9\xE9e avec succ\xE8s.\`);
+        showToast(t('toast.actionCreated', { id: createdAction.id }));
       })
-      .withFailureHandler(err => showToast('Erreur de cr\xE9ation : ' + err.message, true))
+      .withFailureHandler(err => showToast(t('toast.createError') + err.message, true))
       .api_createAction(formData);
   }
 }
@@ -2016,8 +2256,8 @@ function openModalForCreate() {
   document.getElementById('inputPriorite').value = 'Moyenne';
   document.getElementById('inputStatut').value = 'Non commenc\xE9';
   document.getElementById('inputCommentaires').value = '';
-  document.getElementById('modalTitle').textContent = 'Nouvelle Action PMO';
-  document.getElementById('btnSubmitForm').textContent = "Cr\xE9er l'action";
+  document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
+  document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
 }
 
@@ -2036,8 +2276,8 @@ function openModalForEdit(id) {
   document.getElementById('inputStatut').value = action.statut || 'Non commenc\xE9';
   document.getElementById('inputCommentaires').value = action.commentaires || '';
 
-  document.getElementById('modalTitle').textContent = \`\xC9diter l'action \${action.id}\`;
-  document.getElementById('btnSubmitForm').textContent = 'Mettre \xE0 jour';
+  document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
+  document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
   document.getElementById('actionModal').classList.add('active');
 }
 
@@ -2064,10 +2304,11 @@ function escapeHtml(str) {
 
 // R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
 // (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9 en dur ici.
+// Les libell\xE9s viennent du serveur (d\xE9j\xE0 en fran\xE7ais, donn\xE9es de config) \u2014 non traduits.
 function openSettingsModal() {
   var container = document.getElementById('settingsFields');
   var status = document.getElementById('settingsStatus');
-  status.textContent = 'Chargement...';
+  status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
@@ -2087,12 +2328,12 @@ function openSettingsModal() {
           status.textContent = '';
         })
         .withFailureHandler(function (err) {
-          status.textContent = 'Erreur : ' + err.message;
+          status.textContent = t('common.error') + err.message;
         })
         .api_getConfigValues();
     })
     .withFailureHandler(function (err) {
-      status.textContent = 'Erreur : ' + err.message;
+      status.textContent = t('common.error') + err.message;
     })
     .api_getConfigFields();
 }
@@ -2107,15 +2348,15 @@ function handleSaveSettings() {
     values[el.dataset.key] = el.value;
   });
   var status = document.getElementById('settingsStatus');
-  status.textContent = 'Enregistrement...';
+  status.textContent = t('common.saving');
 
   google.script.run
     .withSuccessHandler(function () {
-      status.textContent = 'R\xE9glages enregistr\xE9s.';
-      showToast('R\xE9glages enregistr\xE9s.');
+      status.textContent = t('toast.settingsSaved');
+      showToast(t('toast.settingsSaved'));
     })
     .withFailureHandler(function (err) {
-      status.textContent = 'Erreur : ' + err.message;
+      status.textContent = t('common.error') + err.message;
     })
     .api_setConfigValues(values);
 }
@@ -2124,7 +2365,7 @@ function handleSaveSettings() {
   // src/main.ts
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
-    return HtmlService.createHtmlOutput(page).setTitle("PMO Backlog Actions").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Backlog").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   function onSyncMeetingNotes() {
     syncMeetingNotesTrigger();

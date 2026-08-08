@@ -3,54 +3,58 @@
 
 <header>
   <div class="logo-area">
-    <h1>PMO Backlog Actions</h1>
+    <h1>MyAssistant-Backlog</h1>
   </div>
 
   <div class="filters-area">
     <div class="filter-group">
-      <label>Projets</label>
+      <label data-i18n="filter.projects"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('projetMenu', event)">
-        <span id="projetBtnLabel">Tous</span>
+        <span id="projetBtnLabel" data-i18n="filter.all"></span>
       </div>
       <div class="custom-dropdown-menu" id="projetMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Statuts</label>
+      <label data-i18n="filter.statuses"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('statutMenu', event)">
-        <span id="statutBtnLabel">Tous</span>
+        <span id="statutBtnLabel" data-i18n="filter.all"></span>
       </div>
       <div class="custom-dropdown-menu" id="statutMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Fréquence</label>
+      <label data-i18n="filter.frequency"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
-        <span id="frequencyBtnLabel">Toutes</span>
+        <span id="frequencyBtnLabel" data-i18n="filter.allFem"></span>
       </div>
       <div class="custom-dropdown-menu" id="frequencyMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Nature</label>
+      <label data-i18n="filter.nature"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('natureMenu', event)">
-        <span id="natureBtnLabel">Toutes</span>
+        <span id="natureBtnLabel" data-i18n="filter.allFem"></span>
       </div>
       <div class="custom-dropdown-menu" id="natureMenu"></div>
     </div>
 
     <div class="filter-group">
-      <label>Recherche</label>
-      <input type="text" id="filterSearch" placeholder="Mot-clé / Porteur..." oninput="applyFilters()" style="height:34px; width:150px;">
+      <label data-i18n="filter.search"></label>
+      <input type="text" id="filterSearch" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()" style="height:34px; width:150px;">
     </div>
 
     <div class="view-toggle">
       <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
-      <button id="btnTableView" onclick="switchView('table')">Tableau</button>
+      <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
     </div>
 
-    <button class="btn-primary" onclick="openModalForCreate()">+ Nouvelle Action</button>
-    <button type="button" onclick="openSettingsModal()" title="Réglages">⚙️</button>
+    <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+    <div class="lang-switch" id="lang-switch">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <button type="button" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">⚙️</button>
   </div>
 </header>
 
@@ -62,15 +66,15 @@
       <thead>
         <tr>
           <th>ID</th>
-          <th>Projet</th>
-          <th>Description</th>
-          <th>Porteur</th>
-          <th>Fréquence</th>
-          <th>Nature</th>
-          <th>Échéance</th>
-          <th>Priorité</th>
-          <th>Statut</th>
-          <th>Actions</th>
+          <th data-i18n="table.project"></th>
+          <th data-i18n="table.description"></th>
+          <th data-i18n="table.owner"></th>
+          <th data-i18n="table.frequency"></th>
+          <th data-i18n="table.nature"></th>
+          <th data-i18n="table.dueDate"></th>
+          <th data-i18n="table.priority"></th>
+          <th data-i18n="table.status"></th>
+          <th data-i18n="table.actions"></th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -82,7 +86,7 @@
 <div class="modal-overlay" id="actionModal">
   <div class="modal">
     <div class="modal-header">
-      <h3 id="modalTitle">Nouvelle Action PMO</h3>
+      <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
       <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
     </div>
     <div id="actionForm">
@@ -90,65 +94,65 @@
 
       <div class="form-row">
         <div class="form-group">
-          <label>Projet</label>
-          <input type="text" id="inputProjet" required placeholder="ex: FST Transfo Step 2">
+          <label data-i18n="form.project"></label>
+          <input type="text" id="inputProjet" required data-i18n-placeholder="placeholder.project">
         </div>
         <div class="form-group">
-          <label>Porteur</label>
-          <input type="text" id="inputPorteur" required placeholder="Nom / Initiales">
+          <label data-i18n="form.owner"></label>
+          <input type="text" id="inputPorteur" required data-i18n-placeholder="placeholder.owner">
         </div>
       </div>
 
       <div class="form-group">
-        <label>Description</label>
-        <textarea id="inputDescription" rows="3" required placeholder="Description détaillée de l'action..."></textarea>
+        <label data-i18n="form.description"></label>
+        <textarea id="inputDescription" rows="3" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Fréquence</label>
-          <input type="text" id="inputFrequency" placeholder="ex: Récurrente, Hebdo, Ponctuelle">
+          <label data-i18n="form.frequency"></label>
+          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
         </div>
         <div class="form-group">
-          <label>Nature</label>
-          <input type="text" id="inputNature" placeholder="ex: Technique, Risque, Gouvernance">
+          <label data-i18n="form.nature"></label>
+          <input type="text" id="inputNature" data-i18n-placeholder="placeholder.nature">
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
-          <label>Date Échéance</label>
-          <input type="text" id="inputDateEcheance" placeholder="ex: 2026-08-15 ou 15/08/2026">
+          <label data-i18n="form.dueDate"></label>
+          <input type="text" id="inputDateEcheance" data-i18n-placeholder="placeholder.dueDate">
         </div>
         <div class="form-group">
-          <label>Priorité</label>
+          <label data-i18n="form.priority"></label>
           <select id="inputPriorite" style="height:34px; padding:6px;">
-            <option value="Haute">Haute</option>
-            <option value="Moyenne" selected>Moyenne</option>
-            <option value="Basse">Basse</option>
+            <option value="Haute" data-i18n="priority.high">Haute</option>
+            <option value="Moyenne" selected data-i18n="priority.medium">Moyenne</option>
+            <option value="Basse" data-i18n="priority.low">Basse</option>
           </select>
         </div>
       </div>
 
       <div class="form-group">
-        <label>Statut</label>
+        <label data-i18n="form.status"></label>
         <select id="inputStatut" style="height:34px; padding:6px;">
-          <option value="Non commencé">Non commencé</option>
-          <option value="En cours">En cours</option>
-          <option value="En attente">En attente</option>
-          <option value="Bloqué">Bloqué</option>
-          <option value="Terminé">Terminé</option>
+          <option value="Non commencé" data-i18n="status.notStarted">Non commencé</option>
+          <option value="En cours" data-i18n="status.inProgress">En cours</option>
+          <option value="En attente" data-i18n="status.waiting">En attente</option>
+          <option value="Bloqué" data-i18n="status.blocked">Bloqué</option>
+          <option value="Terminé" data-i18n="status.done">Terminé</option>
         </select>
       </div>
 
       <div class="form-group">
-        <label>Notes / Commentaires</label>
-        <textarea id="inputCommentaires" rows="2" placeholder="Notes additionnelles ou détails techniques..."></textarea>
+        <label data-i18n="form.notes"></label>
+        <textarea id="inputCommentaires" rows="2" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
 
       <div class="modal-footer">
-        <button type="button" onclick="closeModal()">Annuler</button>
-        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()">Enregistrer</button>
+        <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
       </div>
     </div>
   </div>
@@ -158,13 +162,13 @@
 <div class="modal-overlay" id="settingsModal">
   <div class="modal">
     <div class="modal-header">
-      <h3>Réglages</h3>
+      <h3 data-i18n="settings.title"></h3>
       <button type="button" onclick="closeSettingsModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
-      <button type="button" onclick="closeSettingsModal()">Annuler</button>
-      <button type="button" class="btn-primary" onclick="handleSaveSettings()">Enregistrer</button>
+      <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" onclick="handleSaveSettings()" data-i18n="action.save"></button>
     </div>
     <div id="settingsStatus" style="padding: 0 20px 16px; font-size: 0.8rem;"></div>
   </div>

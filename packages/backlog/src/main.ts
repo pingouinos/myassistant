@@ -17,7 +17,7 @@ import pageJs from './ui/client.js';
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', String(pageJs));
   return HtmlService.createHtmlOutput(page)
-    .setTitle('PMO Backlog Actions')
+    .setTitle('MyAssistant-Backlog')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

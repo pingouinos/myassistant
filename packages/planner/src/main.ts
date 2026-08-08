@@ -32,7 +32,7 @@ export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   const combinedJs = String(clientJs) + '\n' + String(ganttAdapterJs);
   const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', combinedJs);
   return HtmlService.createHtmlOutput(page)
-    .setTitle('Project Planner')
+    .setTitle('MyAssistant-Planner')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

@@ -6,16 +6,22 @@
     <div class="topbar-title">
       <span class="topbar-icon" data-icon="layers"></span>
       <div>
-        <h1>rag</h1>
-        <p class="subtitle">Découverte Drive &amp; Gmail, génération Markdown pour le GEM</p>
+        <h1>MyAssistant-Rag</h1>
+        <p class="subtitle" data-i18n="app.subtitle"></p>
       </div>
     </div>
-    <span id="build-badge" class="build-badge">…</span>
+    <div class="topbar-right">
+      <div class="lang-switch" id="lang-switch">
+        <button type="button" class="lang-btn" data-lang="fr">FR</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
+      <span id="build-badge" class="build-badge">…</span>
+    </div>
   </header>
 
   <nav class="tabs">
-    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> Tableau de bord</button>
-    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> Réglages</button>
+    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>
+    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>
   </nav>
 
   <main>
@@ -24,38 +30,38 @@
         <article class="card">
           <div class="card-head">
             <span class="card-icon" data-icon="hardDrive"></span>
-            <h2>Découverte Drive</h2>
+            <h2 data-i18n="drive.title"></h2>
           </div>
-          <p>Balaie <code>scanFolderIds</code>, extrait, classe, met à jour <code>DOCUMENTS</code>.</p>
-          <button id="btn-drive-scan" type="button" class="btn-primary">Lancer le scan</button>
+          <p data-i18n="drive.desc"></p>
+          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>
           <div id="drive-result" class="stat-list"></div>
         </article>
 
         <article class="card">
           <div class="card-head">
             <span class="card-icon" data-icon="mail"></span>
-            <h2>Ingestion Gmail</h2>
+            <h2 data-i18n="mail.title"></h2>
           </div>
-          <p>Fils de discussion, fenêtre glissante + promotion (§5.2). Aucune pièce jointe automatique.</p>
-          <button id="btn-mail-scan" type="button" class="btn-primary">Lancer le scan</button>
+          <p data-i18n="mail.desc"></p>
+          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>
           <div id="mail-result" class="stat-list"></div>
         </article>
 
         <article class="card">
           <div class="card-head">
             <span class="card-icon" data-icon="fileText"></span>
-            <h2>Markdown (GEM)</h2>
+            <h2 data-i18n="markdown.title"></h2>
           </div>
-          <p>Régénère <code>INDEX_*.md</code> et les fichiers par thème sur Drive.</p>
-          <button id="btn-render" type="button" class="btn-primary">Générer</button>
+          <p data-i18n="markdown.desc"></p>
+          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>
           <div id="render-result" class="stat-list"></div>
         </article>
 
         <article class="card card-wide">
           <div class="card-head">
             <span class="card-icon" data-icon="alertTriangle"></span>
-            <h2>État &amp; quarantaine</h2>
-            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> Rafraîchir</button>
+            <h2 data-i18n="status.title"></h2>
+            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
           </div>
           <div id="status-result" class="stat-list"></div>
         </article>
@@ -66,11 +72,11 @@
       <article class="card card-wide">
         <div class="card-head">
           <span class="card-icon" data-icon="settings"></span>
-          <h2>Réglages</h2>
+          <h2 data-i18n="settings.title"></h2>
         </div>
-        <p>Propriétés de script de ce projet Apps Script — n'affecte que <code>rag</code> (voir ARCHITECTURE.md §4.4 : cloisonné, pas partagé avec backlog/planner).</p>
+        <p data-i18n="settings.desc"></p>
         <div id="config-fields"></div>
-        <button id="btn-save-config" type="button" class="btn-primary">Enregistrer</button>
+        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>
         <div id="config-result" class="stat-list"></div>
       </article>
     </section>
