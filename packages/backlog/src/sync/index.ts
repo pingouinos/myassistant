@@ -25,7 +25,7 @@
  * réunion avec tâches natives, comparer à `extractChecklistItems`, ajuster.
  */
 
-import { Referentiel, LinkGraph, getConfig, Logger_, DocsApiError } from '@plm-toolkit/core';
+import { Referentiel, getConfig, Logger_, DocsApiError } from '@myassistant/core';
 import { createActionFromConnector } from '../service';
 
 export interface SyncResult {
@@ -89,29 +89,41 @@ interface ChecklistItem {
   elementIndex: number;
 }
 
+// @types/google-apps-script type `Document.lists` en `{}` (pas de signature
+// d'index) et n'a pas encore de champ `person` sur `ParagraphElement` (ajout
+// récent de l'API Docs v1, non reflété dans ces types communautaires) — deux
+// casts locaux plutôt que `any` diffus, à revoir une fois la vraie structure
+// confirmée (voir avertissement en tête de fichier).
+type DocsListMap = Record<string, GoogleAppsScript.Docs.Schema.List | undefined>;
+interface ParagraphElementWithPerson {
+  person?: { personProperties?: { email?: string } };
+}
+
 function extractChecklistItems(driveId: string): ChecklistItem[] {
   let doc: GoogleAppsScript.Docs.Schema.Document;
   try {
-    doc = Docs.Documents.get(driveId);
+    doc = Docs.Documents!.get(driveId);
   } catch (e) {
     throw new DocsApiError(`Docs API v1 get() failed for ${driveId}: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   const items: ChecklistItem[] = [];
   const content = doc.body?.content || [];
+  const lists = doc.lists as DocsListMap | undefined;
 
   content.forEach((element, index) => {
     const paragraph = element.paragraph;
     if (!paragraph?.bullet) return;
 
-    const list = doc.lists?.[paragraph.bullet.listId || ''];
+    const list = lists?.[paragraph.bullet.listId || ''];
     const nestingLevel = paragraph.bullet.nestingLevel || 0;
     const glyphType = list?.listProperties?.nestingLevels?.[nestingLevel]?.glyphType || '';
     // Hypothèse À CONFIRMER (voir en-tête) : une checklist Docs porte un glyphType contenant "CHECKBOX".
     if (!glyphType.includes('CHECKBOX')) return;
 
-    const personElement = (paragraph.elements || []).find(e => !!e.person);
-    const text = (paragraph.elements || [])
+    const elements = (paragraph.elements || []) as Array<GoogleAppsScript.Docs.Schema.ParagraphElement & ParagraphElementWithPerson>;
+    const personElement = elements.find(e => !!e.person);
+    const text = elements
       .map(e => e.textRun?.content || '')
       .join('')
       .trim();
@@ -120,7 +132,7 @@ function extractChecklistItems(driveId: string): ChecklistItem[] {
     items.push({
       text,
       // Hypothèse À CONFIRMER : le chemin exact du champ email sur un élément `person` (peut nécessiter un second appel People API selon la structure réelle).
-      personEmail: (personElement?.person as unknown as { personProperties?: { email?: string } } | undefined)?.personProperties?.email || null,
+      personEmail: personElement?.person?.personProperties?.email || null,
       namedRangeId: findExistingNamedRangeForElement(doc, index),
       elementIndex: index
     });

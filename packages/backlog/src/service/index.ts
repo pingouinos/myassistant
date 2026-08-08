@@ -6,7 +6,7 @@
  * front porté — la résolution vers `projetCode`/`statutCode` se fait ici.
  */
 
-import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation } from '@plm-toolkit/core';
+import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation } from '@myassistant/core';
 
 export interface ActionEntity extends Entity {
   projetCode: string;

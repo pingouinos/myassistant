@@ -16,7 +16,7 @@
  * d'or #10) — `hasAttachments` n'est qu'un signal enregistré.
  */
 
-import { getConfig, Referentiel, threadsRepo, mailsRepo, ThreadEntry, DriveIndex } from '@plm-toolkit/core';
+import { getConfig, Referentiel, threadsRepo, mailsRepo, ThreadEntry, DriveIndex } from '@myassistant/core';
 import { listActiveProjectLabels, resolvePermanentLabelId } from './labels';
 import { cleanMailBody, extractPlainTextBody } from './clean';
 
@@ -49,7 +49,9 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
   });
 
   projectLabels.forEach(({ projet, labelId }) => {
-    const page = Gmail.Users.Threads.list('me', { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
+    // Non-null assertions : le service avancé Gmail est déclaré dans appsscript.json
+    // (voir §3.6), @types/google-apps-script type juste ces sous-espaces en optionnels.
+    const page = Gmail.Users!.Threads!.list('me', { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
     (page.threads || []).forEach(stub => {
       processThread(stub.id!, projet.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
     });
@@ -68,7 +70,7 @@ function processThread(
   contentFolderId: string,
   result: MailFetchResult
 ): void {
-  const full = Gmail.Users.Threads.get('me', gmailThreadId, { format: 'full' });
+  const full = Gmail.Users!.Threads!.get('me', gmailThreadId, { format: 'full' });
   const messages = full.messages || [];
   if (messages.length === 0) return;
 

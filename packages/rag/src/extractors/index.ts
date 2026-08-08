@@ -6,7 +6,7 @@
  * qu'il y a un bug réel.
  */
 
-import { ExtractionError } from '@plm-toolkit/core';
+import { ExtractionError } from '@myassistant/core';
 
 export interface ExtractionResult {
   text: string;

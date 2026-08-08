@@ -1,5 +1,5 @@
 /**
- * Point d'entrée du package `@plm-toolkit/core` (ARCHITECTURE.md §4).
+ * Point d'entrée du package `@myassistant/core` (ARCHITECTURE.md §4).
  * AUCUN point d'entrée GAS ici — ce package n'est jamais bundlé seul,
  * seulement importé et bundlé DANS chaque module (§3.2).
  */

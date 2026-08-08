@@ -2,7 +2,7 @@
  * Gère la Google Sheet "active" (source de données courante) et la liste
  * d'administrateurs du projet actif — porté depuis l'ancien
  * ProjectConfig.gs. `planner` garde volontairement CE mécanisme (pas
- * `@plm-toolkit/core`'s `getConfig()`) : c'est le seul module où
+ * `@myassistant/core`'s `getConfig()`) : c'est le seul module où
  * l'utilisateur bascule la source de données à l'exécution, pas à la
  * configuration du script — le référentiel partagé ne concerne pas
  * `planner` (ARCHITECTURE.md : "un projet y est une Sheet entière").

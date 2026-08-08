@@ -8,7 +8,7 @@
 
 ## 1. Contexte
 
-Outillage personnel d'un chef de projet transverse sur une **migration PLM** (périmètre propulsion) : legacy 35 ans → Windchill, CATIA V5 R33 + VPM, CIRCE → Siemens Capital, et une dizaine d'outils périphériques.
+Outillage personnel d'un chef de projet transverse sur un projet de déploiement d'outils digitaux dans un monde engineering. 
 
 **Environnement imposé — non négociable :**
 
@@ -91,7 +91,7 @@ Le mécanisme natif « Bibliothèque » est **écarté**.
 ### 3.3 Arborescence
 
 ```
-plm-toolkit/
+myassistant/
 ├── package.json                     # npm workspaces
 ├── tsconfig.base.json
 ├── ARCHITECTURE.md
@@ -192,7 +192,7 @@ footer: {
 ```js
 banner: { js: `/**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/<user>/plm-toolkit
+ * Source : github.com/<user>/myassistant
  * Build   : ${gitSha} — ${buildDate}
  */
 var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };` }
@@ -233,9 +233,9 @@ jobs:
 Trois URLs stables :
 
 ```
-https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/rag/dist/rag.gs
-https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/backlog/dist/backlog.gs
-https://raw.githubusercontent.com/<user>/plm-toolkit/main/packages/planner/dist/planner.gs
+https://raw.githubusercontent.com/<user>/myassistant/main/packages/rag/dist/rag.gs
+https://raw.githubusercontent.com/<user>/myassistant/main/packages/backlog/dist/backlog.gs
+https://raw.githubusercontent.com/<user>/myassistant/main/packages/planner/dist/planner.gs
 ```
 
 Procédure : ouvrir l'URL → `Ctrl+A` → `Ctrl+C` → coller → enregistrer → **créer une nouvelle version de déploiement** pour les webapps.
@@ -316,7 +316,7 @@ export class SheetRepository<T extends Entity> {
 
 ### 4.3 `referentiel`
 
-Classeur unique **`PLM_REFERENTIEL`**, source de vérité partagée.
+Classeur unique **`MYASSISTANT_REFERENTIEL`**, source de vérité partagée.
 
 | Feuille | Rôle |
 |---|---|

@@ -8,7 +8,7 @@
  * en cas d'oubli dans un connecteur.
  */
 
-import { getConfig, Referentiel, DriveIndex, DocumentEntry, ThreadEntry, Projet } from '@plm-toolkit/core';
+import { getConfig, Referentiel, DriveIndex, DocumentEntry, ThreadEntry, Projet } from '@myassistant/core';
 
 export interface RenderResult {
   filesWritten: string[];

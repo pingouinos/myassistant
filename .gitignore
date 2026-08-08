@@ -1,5 +1,12 @@
 node_modules/
 
+# Artefacts de `tsc --build` (mode "composite"/project references,
+# nécessaire pour que `npm run typecheck` fonctionne à la racine) — juste
+# des .d.ts/.tsbuildinfo pour le graphe de types, jamais lus par esbuild
+# (qui bundle directement depuis les .ts) ni par personne d'autre.
+packages/*/dist-types/
+*.tsbuildinfo
+
 # Bundles générés par esbuild — reconstruits par la GitHub Action
 # (build.yml), qui les commit explicitement avec `git add -f`.
 packages/*/dist/

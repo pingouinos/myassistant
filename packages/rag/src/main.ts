@@ -9,7 +9,7 @@
  * l'éditeur Apps Script.
  */
 
-import { getConfig, JobRunner, JobHandler, JobResult, Logger_ } from '@plm-toolkit/core';
+import { getConfig, JobRunner, JobHandler, JobResult, Logger_ } from '@myassistant/core';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';

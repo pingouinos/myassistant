@@ -7,7 +7,7 @@
  * `gmailLabelId`, jamais par nom (règle d'or #4).
  */
 
-import { Referentiel, Projet } from '@plm-toolkit/core';
+import { Referentiel, Projet } from '@myassistant/core';
 
 export interface ProjectLabel {
   projet: Projet;
@@ -37,7 +37,7 @@ let permanentLabelIdCache: string | null | undefined;
 /** ID Gmail du label "permanent" (ex. PLM/Permanent) — résolu par nom une fois par exécution, puis mis en cache en mémoire (pas CacheService : la durée de vie d'une exécution suffit). */
 export function resolvePermanentLabelId(permanentLabelName: string): string | null {
   if (permanentLabelIdCache !== undefined) return permanentLabelIdCache;
-  const list = Gmail.Users.Labels.list('me');
+  const list = Gmail.Users!.Labels!.list('me');
   const match = (list.labels || []).find(l => l.name === permanentLabelName);
   permanentLabelIdCache = match?.id || null;
   return permanentLabelIdCache;

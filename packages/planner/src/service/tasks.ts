@@ -18,7 +18,7 @@ import { getSchema, getTasksSheet, getResourcesList, Schema } from './schema';
 import { assertIsAdmin } from './config';
 import { CACHE_KEYS, cacheGet, cacheSet, cacheRemove } from './cache';
 import { formatDateForClient, formatDateForSheet, parseDependencies, joinDependencies, parseBoolean, clamp } from './utils';
-import { Ids } from '@plm-toolkit/core';
+import { Ids } from '@myassistant/core';
 
 export interface ProjectData {
   schema: Schema;

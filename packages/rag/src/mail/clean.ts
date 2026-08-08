@@ -7,7 +7,7 @@
  * perte de contenu).
  */
 
-import { Referentiel, RegleNettoyage } from '@plm-toolkit/core';
+import { Referentiel } from '@myassistant/core';
 
 export function cleanMailBody(rawBody: string): string {
   const rules = Referentiel.reglesNettoyage();

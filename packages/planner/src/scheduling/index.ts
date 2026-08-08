@@ -135,10 +135,14 @@ export function cascadeSchedule(tasks: Task[], seedIds: string[], includeSeedIts
     const deps = (t.dependencies || []).map(d => byId[d]).filter(Boolean) as Task[];
     if (!deps.length) return;
 
+    // for...of plutôt que .forEach : TypeScript perd le rétrécissement de
+    // type (string | null -> string) d'une variable réassignée dans une
+    // closure de callback, et infère `never` à l'usage — limitation connue
+    // de l'analyse de flux de contrôle à travers les fermetures.
     let maxEnd: string | null = null;
-    deps.forEach(d => {
+    for (const d of deps) {
       if (!maxEnd || d.end > maxEnd) maxEnd = d.end;
-    });
+    }
     // maxEnd <= t.start : la tâche démarre déjà à temps, ne pas la faire reculer.
     if (!maxEnd || maxEnd <= t.start) return;
 
@@ -159,10 +163,10 @@ export function cascadeSchedule(tasks: Task[], seedIds: string[], includeSeedIts
 export function computeTaskConflict(t: Task, byId: Record<string, Task>): boolean {
   if (!t.locked) return false;
   let maxEnd: string | null = null;
-  (t.dependencies || []).forEach(depId => {
+  for (const depId of t.dependencies || []) {
     const d = byId[depId];
     if (d && (!maxEnd || d.end > maxEnd)) maxEnd = d.end;
-  });
+  }
   return !!maxEnd && maxEnd > t.start;
 }
 

@@ -6,7 +6,7 @@
  * positionnel entre deux exécutions (voir core/jobs).
  */
 
-import { getConfig, Referentiel, documentsRepo, DocumentEntry, DriveIndex } from '@plm-toolkit/core';
+import { getConfig, Referentiel, documentsRepo, DocumentEntry, DriveIndex } from '@myassistant/core';
 import { extractContent, cleanExtractedText } from '../extractors';
 import { classifyDocument } from '../classifier';
 
@@ -51,7 +51,10 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
         name: file.getName(),
         mimeType: file.getMimeType(),
         url: file.getUrl(),
-        lastUpdated: file.getLastUpdated(),
+        // @types/google-apps-script type ce retour en GoogleAppsScript.Base.Date,
+        // un type distinct du Date global (bien qu'identique à l'exécution) —
+        // cast pour éviter de propager ce type spécifique GAS dans DiscoveredFile.
+        lastUpdated: file.getLastUpdated() as unknown as Date,
         isMeetingNote: current.isMeetingNote
       });
     }

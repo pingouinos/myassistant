@@ -5,7 +5,7 @@
  * main — aucune règle ne doit être vue comme définitive.
  */
 
-import { Referentiel } from '@plm-toolkit/core';
+import { Referentiel } from '@myassistant/core';
 
 export interface ClassificationInput {
   title: string;
