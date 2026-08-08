@@ -79,6 +79,46 @@ export interface StatusPayload {
   driveQuarantine: string[];
 }
 
+export interface DriveFolderChoice {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export interface DriveFolderListing {
+  current: DriveFolderChoice;
+  parentId: string | null;
+  folders: DriveFolderChoice[];
+}
+
+function listDriveFolders(parentId?: string): DriveFolderListing {
+  const current = parentId ? DriveApp.getFolderById(parentId) : DriveApp.getRootFolder();
+  const parents = current.getParents();
+  const folders: DriveFolderChoice[] = [];
+  const iterator = current.getFolders();
+  while (iterator.hasNext()) {
+    const folder = iterator.next();
+    folders.push({ id: folder.getId(), name: folder.getName(), url: folder.getUrl() });
+  }
+  folders.sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    current: { id: current.getId(), name: current.getName() || 'Mon Drive', url: current.getUrl() },
+    parentId: parents.hasNext() ? parents.next().getId() : null,
+    folders
+  };
+}
+
+function resolveDriveFolders(ids: string[]): DriveFolderChoice[] {
+  return ids.map(id => {
+    try {
+      const folder = DriveApp.getFolderById(id);
+      return { id, name: folder.getName(), url: folder.getUrl() };
+    } catch (_) {
+      return { id, name: id, url: '' };
+    }
+  });
+}
+
 export const api = {
   getStatus(): StatusPayload {
     const props = PropertiesService.getScriptProperties();
@@ -108,6 +148,12 @@ export const api = {
   setConfigValues(values: Record<string, string>): Record<string, string> {
     setConfigValues(values);
     return getConfigValues();
+  },
+  listDriveFolders(parentId?: string): DriveFolderListing {
+    return listDriveFolders(parentId);
+  },
+  resolveDriveFolders(ids: string[]): DriveFolderChoice[] {
+    return resolveDriveFolders(ids);
   },
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();

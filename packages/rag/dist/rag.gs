@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 38d9701 — 2026-08-08T14:26:04.350Z
+ * Build   : da79373 — 2026-08-08T14:42:19.685Z
  */
-var BUILD_INFO = { sha: '38d9701', date: '2026-08-08T14:26:04.350Z' };
+var BUILD_INFO = { sha: 'da79373', date: '2026-08-08T14:42:19.685Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -43,9 +43,9 @@ var App = (() => {
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", labelEn: "Drive folder \u2014 cleaned mail content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Comma-separated IDs \u2014 folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "Dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
     { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CURATED_FOLDER_ID", label: "Dossier des sources cur\xE9es", labelEn: "Curated sources folder", description: 'Dossier Drive d\xE9di\xE9 aux raccourcis vers des documents ailleurs sur Drive \u2014 balay\xE9 comme les autres (\xA75.1). G\xE9rable aussi depuis le widget "Sources" ci-dessous.', descriptionEn: 'Drive folder dedicated to shortcuts to documents elsewhere on Drive \u2014 scanned like the others (\xA75.1). Also manageable from the "Sources" widget below.', required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
@@ -1506,7 +1506,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   }
 
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="link"></span>\n          <h2 data-i18n="curated.title"></h2>\n        </div>\n        <p data-i18n="curated.desc"></p>\n        <div class="curated-add-row">\n          <input type="text" id="curated-input" data-i18n-placeholder="curated.addPlaceholder">\n          <button id="btn-curated-add" type="button" class="btn-primary" data-i18n="curated.addButton"></button>\n        </div>\n        <div id="curated-result" class="stat-list"></div>\n        <div id="curated-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
   var styles_default = `:root {
@@ -1717,7 +1717,27 @@ button {
 
 .error-text { color: var(--danger); font-size: 12.5px; }
 
-.settings-section { margin-bottom: 18px; }
+.settings-nav {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0;
+  padding: 4px;
+  background: #f0f2f5;
+  border-radius: 9px;
+}
+.settings-nav-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.settings-nav-btn:hover { color: var(--text); }
+.settings-nav-btn.active { background: var(--panel); color: var(--primary); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+
+.settings-section { display: none; margin-bottom: 18px; }
+.settings-section.active { display: block; }
 .settings-section:last-child { margin-bottom: 0; }
 .settings-section-title {
   font-size: 11px;
@@ -1730,6 +1750,83 @@ button {
   border-top: 1px solid var(--border);
 }
 .settings-section:first-child .settings-section-title { padding-top: 0; border-top: none; }
+
+.settings-subcard {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.folder-selection-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; }
+.folder-selection-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px 6px 11px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.folder-selection-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.folder-selection-name a, .folder-selection-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.btn-icon { width: 32px; height: 32px; padding: 0; justify-content: center; }
+.folder-selection-remove { color: var(--danger); border-color: transparent; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 25, 35, 0.45);
+}
+.modal-backdrop[hidden] { display: none; }
+.folder-picker-dialog {
+  width: min(560px, 100%);
+  max-height: min(680px, 90vh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22);
+}
+.folder-picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.folder-picker-head h2 { margin: 0; font-size: 15px; }
+.folder-picker-path { margin-top: 3px; color: var(--text-muted); font-size: 12px; }
+#folder-picker-search {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+.folder-picker-list { min-height: 180px; max-height: 390px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.folder-picker-list .empty-hint { padding: 18px; }
+.folder-picker-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+}
+.folder-picker-row:last-child { border-bottom: none; }
+.folder-picker-row:hover { background: #f6f8fb; }
+.folder-picker-row span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-picker-chevron { color: var(--text-muted); font-size: 20px; }
+.folder-picker-actions { display: flex; align-items: center; gap: 8px; }
+.folder-picker-spacer { flex: 1; }
 
 .curated-add-row { display: flex; gap: 8px; margin-top: 4px; }
 .curated-add-row input {
@@ -1804,6 +1901,8 @@ var STRINGS = {
     'action.generate': 'G\xE9n\xE9rer',
     'action.refresh': 'Rafra\xEEchir',
     'action.save': 'Enregistrer',
+    'action.cancel': 'Annuler',
+    'common.close': 'Fermer',
     'common.running': 'En cours\u2026',
     'common.loading': 'Chargement\u2026',
     'common.saving': 'Enregistrement\u2026',
@@ -1829,8 +1928,17 @@ var STRINGS = {
     'settings.section.general': 'G\xE9n\xE9ral',
     'settings.section.sources': 'Sources',
     'settings.section.emails': 'Emails',
-    'curated.title': 'Sources cur\xE9es',
-    'curated.desc': "Raccourcis Drive vers des documents individuels ailleurs sur Drive, balay\xE9s comme les dossiers d\xE9clar\xE9s ci-dessus (\xA75.1) \u2014 la classification automatique s'applique normalement.",
+    'folderPicker.title': 'Choisir un dossier Google Drive',
+    'folderPicker.choose': 'Choisir un dossier',
+    'folderPicker.add': 'Ajouter un dossier',
+    'folderPicker.searchPlaceholder': 'Filtrer les dossiers affich\xE9s\u2026',
+    'folderPicker.selectCurrent': 'S\xE9lectionner ce dossier',
+    'folderPicker.up': 'Dossier parent',
+    'folderPicker.empty': 'Aucun sous-dossier.',
+    'folderPicker.loading': 'Chargement des dossiers\u2026',
+    'folderPicker.remove': 'Supprimer ce dossier',
+    'curated.title': 'Source individuelle',
+    'curated.desc': "Documents individuels ajout\xE9s au dossier GDrive configur\xE9 ci-dessus. Ils sont balay\xE9s et class\xE9s comme les autres sources.",
     'curated.addPlaceholder': 'URL ou ID Google Drive\u2026',
     'curated.addButton': 'Ajouter',
     'curated.empty': 'Aucune source cur\xE9e pour le moment.',
@@ -1873,6 +1981,8 @@ var STRINGS = {
     'action.generate': 'Generate',
     'action.refresh': 'Refresh',
     'action.save': 'Save',
+    'action.cancel': 'Cancel',
+    'common.close': 'Close',
     'common.running': 'Running\u2026',
     'common.loading': 'Loading\u2026',
     'common.saving': 'Saving\u2026',
@@ -1898,8 +2008,17 @@ var STRINGS = {
     'settings.section.general': 'General',
     'settings.section.sources': 'Sources',
     'settings.section.emails': 'Emails',
-    'curated.title': 'Curated sources',
-    'curated.desc': 'Drive shortcuts to individual documents elsewhere on Drive, scanned like the folders declared above (\xA75.1) \u2014 automatic classification applies as normal.',
+    'folderPicker.title': 'Choose a Google Drive folder',
+    'folderPicker.choose': 'Choose a folder',
+    'folderPicker.add': 'Add a folder',
+    'folderPicker.searchPlaceholder': 'Filter displayed folders\u2026',
+    'folderPicker.selectCurrent': 'Select this folder',
+    'folderPicker.up': 'Parent folder',
+    'folderPicker.empty': 'No subfolder.',
+    'folderPicker.loading': 'Loading folders\u2026',
+    'folderPicker.remove': 'Remove this folder',
+    'curated.title': 'Individual source',
+    'curated.desc': 'Individual documents added to the GDrive folder configured above. They are scanned and classified like the other sources.',
     'curated.addPlaceholder': 'Google Drive URL or ID\u2026',
     'curated.addButton': 'Add',
     'curated.empty': 'No curated source yet.',
@@ -1936,6 +2055,12 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach(function (el) {
     el.textContent = t(el.dataset.i18n);
   });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach(function (el) {
+    el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
+  });
   document.querySelectorAll('.lang-btn').forEach(function (btn) {
     btn.classList.toggle('active', btn.dataset.lang === currentLang);
   });
@@ -1950,7 +2075,8 @@ function setLang(lang) {
   // l'ancienne langue : on les revide plut\xF4t que de les traduire en place,
   // plus simple et sans risque d'incoh\xE9rence partielle.
   ['drive-result', 'mail-result', 'render-result', 'curated-result'].forEach(function (id) {
-    document.getElementById(id).innerHTML = '';
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = '';
   });
   refreshStatus();
   if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
@@ -2138,16 +2264,109 @@ function refreshStatus() {
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
 var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
+var FOLDER_CONFIG_KEYS = ['MARKDOWN_FOLDER_ID', 'CONTENT_FOLDER_ID', 'SCAN_FOLDER_IDS', 'MEETING_NOTES_FOLDER_ID', 'CURATED_FOLDER_ID'];
+var folderSelections = {};
+var activeSettingsSection = 'general';
+var folderPickerState = { targetKey: null, multiple: false, listing: null };
+
+function isFolderConfigField(f) {
+  return FOLDER_CONFIG_KEYS.indexOf(f.key) !== -1;
+}
+
+function splitConfigList(value) {
+  return String(value || '').split(',').map(function (id) { return id.trim(); }).filter(Boolean);
+}
 
 function renderConfigFieldHtml(f, value) {
-  var inputType = f.type === 'number' ? 'number' : 'text';
   var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
   var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
+  if (isFolderConfigField(f)) {
+    folderSelections[f.key] = splitConfigList(value).map(function (id) { return { id: id, name: id, url: '' }; });
+    return '<div class="form-field folder-config-field" data-folder-key="' + escapeHtml(f.key) + '">' +
+      '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
+      '<input type="hidden" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+      '<div class="folder-selection-list" data-folder-list="' + escapeHtml(f.key) + '"></div>' +
+      '<button type="button" class="btn-ghost folder-picker-open" data-folder-key="' + escapeHtml(f.key) + '">' +
+        iconSvg('hardDrive') + ' ' + escapeHtml(t(f.key === 'SCAN_FOLDER_IDS' ? 'folderPicker.add' : 'folderPicker.choose')) +
+      '</button>' +
+      '<div class="field-hint">' + escapeHtml(description) + '</div>' +
+      '</div>';
+  }
+  var inputType = f.type === 'number' ? 'number' : 'text';
   return '<div class="form-field">' +
     '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
     '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
     '<div class="field-hint">' + escapeHtml(description) + '</div>' +
     '</div>';
+}
+
+function curatedSettingsHtml() {
+  return '<div class="settings-subcard">' +
+    '<div class="card-head"><span class="card-icon">' + iconSvg('link') + '</span><h2>' + escapeHtml(t('curated.title')) + '</h2></div>' +
+    '<p>' + escapeHtml(t('curated.desc')) + '</p>' +
+    '<div class="curated-add-row"><input type="text" id="curated-input" placeholder="' + escapeHtml(t('curated.addPlaceholder')) + '">' +
+    '<button id="btn-curated-add" type="button" class="btn-primary">' + escapeHtml(t('curated.addButton')) + '</button></div>' +
+    '<div id="curated-result" class="stat-list"></div><div id="curated-list"></div></div>';
+}
+
+function setSettingsSection(section) {
+  activeSettingsSection = section;
+  document.querySelectorAll('.settings-nav-btn').forEach(function (btn) {
+    btn.classList.toggle('active', btn.dataset.settingsTarget === section);
+  });
+  document.querySelectorAll('.settings-section').forEach(function (panel) {
+    panel.classList.toggle('active', panel.dataset.settingsSection === section);
+  });
+}
+
+function wireSettingsNav() {
+  document.querySelectorAll('.settings-nav-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () { setSettingsSection(btn.dataset.settingsTarget); });
+  });
+}
+
+function renderFolderSelection(key) {
+  var listEl = document.querySelector('[data-folder-list="' + key + '"]');
+  var input = document.querySelector('.config-field[data-key="' + key + '"]');
+  if (!listEl || !input) return;
+  var selected = folderSelections[key] || [];
+  input.value = selected.map(function (folder) { return folder.id; }).join(',');
+  listEl.innerHTML = selected.map(function (folder) {
+    var name = folder.url
+      ? '<a href="' + escapeHtml(folder.url) + '" target="_blank" rel="noopener">' + escapeHtml(folder.name) + '</a>'
+      : '<span>' + escapeHtml(folder.name) + '</span>';
+    return '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('hardDrive') + name + '</span>' +
+      '<button type="button" class="btn-ghost btn-icon folder-selection-remove" data-folder-key="' + escapeHtml(key) +
+      '" data-folder-id="' + escapeHtml(folder.id) + '" title="' + escapeHtml(t('folderPicker.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+  }).join('');
+  listEl.querySelectorAll('.folder-selection-remove').forEach(function (button) {
+    button.addEventListener('click', function () {
+      folderSelections[key] = selected.filter(function (folder) { return folder.id !== button.dataset.folderId; });
+      renderFolderSelection(key);
+    });
+  });
+}
+
+function wireFolderFields() {
+  document.querySelectorAll('.folder-picker-open').forEach(function (button) {
+    button.addEventListener('click', function () { openFolderPicker(button.dataset.folderKey); });
+  });
+  FOLDER_CONFIG_KEYS.forEach(renderFolderSelection);
+  var ids = [];
+  FOLDER_CONFIG_KEYS.forEach(function (key) {
+    (folderSelections[key] || []).forEach(function (folder) {
+      if (ids.indexOf(folder.id) === -1) ids.push(folder.id);
+    });
+  });
+  if (!ids.length) return;
+  google.script.run.withSuccessHandler(function (folders) {
+    var resolved = {};
+    folders.forEach(function (folder) { resolved[folder.id] = folder; });
+    FOLDER_CONFIG_KEYS.forEach(function (key) {
+      folderSelections[key] = (folderSelections[key] || []).map(function (folder) { return resolved[folder.id] || folder; });
+      renderFolderSelection(key);
+    });
+  }).api_resolveDriveFolders(ids);
 }
 
 function loadConfigForm() {
@@ -2172,8 +2391,13 @@ function loadConfigForm() {
             .filter(function (section) { return bySection[section] && bySection[section].length; })
             .map(function (section) {
               var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
-              return '<div class="settings-section"><h3 class="settings-section-title">' + escapeHtml(t('settings.section.' + section)) + '</h3>' + fieldsHtml + '</div>';
+              var extra = section === 'sources' ? curatedSettingsHtml() : '';
+              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + extra + '</div>';
             }).join('');
+          wireFolderFields();
+          wireCuratedAdd();
+          setSettingsSection(activeSettingsSection);
+          loadCuratedSources();
           result.innerHTML = '';
         })
         .withFailureHandler(function (err) {
@@ -2187,11 +2411,72 @@ function loadConfigForm() {
     .api_getConfigFields();
 }
 
+function openFolderPicker(key) {
+  folderPickerState.targetKey = key;
+  folderPickerState.multiple = key === 'SCAN_FOLDER_IDS';
+  document.getElementById('folder-picker').hidden = false;
+  document.getElementById('folder-picker-search').value = '';
+  loadFolderPickerLocation();
+}
+
+function closeFolderPicker() {
+  document.getElementById('folder-picker').hidden = true;
+  folderPickerState = { targetKey: null, multiple: false, listing: null };
+}
+
+function loadFolderPickerLocation(folderId) {
+  var result = document.getElementById('folder-picker-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('folderPicker.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (listing) {
+      folderPickerState.listing = listing;
+      document.getElementById('folder-picker-path').textContent = listing.current.name;
+      document.getElementById('folder-picker-up').disabled = !listing.parentId;
+      renderFolderPickerFolders();
+    })
+    .withFailureHandler(function (err) { result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; })
+    .api_listDriveFolders(folderId || null);
+}
+
+function renderFolderPickerFolders() {
+  var result = document.getElementById('folder-picker-result');
+  var listing = folderPickerState.listing;
+  if (!listing) return;
+  var query = document.getElementById('folder-picker-search').value.trim().toLowerCase();
+  var folders = listing.folders.filter(function (folder) { return !query || folder.name.toLowerCase().indexOf(query) !== -1; });
+  result.innerHTML = folders.length ? folders.map(function (folder) {
+    return '<button type="button" class="folder-picker-row" data-folder-id="' + escapeHtml(folder.id) + '">' +
+      iconSvg('hardDrive') + '<span>' + escapeHtml(folder.name) + '</span><span class="folder-picker-chevron">\u203A</span></button>';
+  }).join('') : '<div class="empty-hint">' + escapeHtml(t('folderPicker.empty')) + '</div>';
+  result.querySelectorAll('.folder-picker-row').forEach(function (row) {
+    row.addEventListener('click', function () {
+      document.getElementById('folder-picker-search').value = '';
+      loadFolderPickerLocation(row.dataset.folderId);
+    });
+  });
+}
+
+function selectCurrentPickerFolder() {
+  var key = folderPickerState.targetKey;
+  var listing = folderPickerState.listing;
+  if (!key || !listing) return;
+  var selected = folderSelections[key] || [];
+  if (folderPickerState.multiple) {
+    if (!selected.some(function (folder) { return folder.id === listing.current.id; })) selected.push(listing.current);
+  } else {
+    selected = [listing.current];
+  }
+  folderSelections[key] = selected;
+  renderFolderSelection(key);
+  closeFolderPicker();
+}
+
 // ----------------------------------------------------------------------
 // Sources cur\xE9es : raccourcis Drive g\xE9r\xE9s depuis les r\xE9glages (\xA75.1).
 // ----------------------------------------------------------------------
 function renderCuratedList(list, err) {
   var el = document.getElementById('curated-list');
+  if (!el) return;
   if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
   if (!list.length) { el.innerHTML = '<div class="empty-hint">' + escapeHtml(t('curated.empty')) + '</div>'; return; }
 
@@ -2222,6 +2507,7 @@ function renderCuratedList(list, err) {
 }
 
 function loadCuratedSources() {
+  if (!document.getElementById('curated-list')) return;
   google.script.run
     .withSuccessHandler(function (list) { renderCuratedList(list); })
     .withFailureHandler(function (err) { renderCuratedList([], err); })
@@ -2326,24 +2612,28 @@ function loadDocuments() {
     .api_getDocuments();
 }
 
-document.getElementById('btn-curated-add').addEventListener('click', function () {
-  var input = document.getElementById('curated-input');
-  var value = input.value.trim();
-  if (!value) return;
-  var result = document.getElementById('curated-result');
-  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+function wireCuratedAdd() {
+  var button = document.getElementById('btn-curated-add');
+  if (!button) return;
+  button.addEventListener('click', function () {
+    var input = document.getElementById('curated-input');
+    var value = input.value.trim();
+    if (!value) return;
+    var result = document.getElementById('curated-result');
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
 
-  google.script.run
-    .withSuccessHandler(function () {
-      input.value = '';
-      result.innerHTML = '';
-      loadCuratedSources();
-    })
-    .withFailureHandler(function (err) {
-      result.innerHTML = '<div class="error-text">' + escapeHtml(t('curated.addError') + errorMessage(err)) + '</div>';
-    })
-    .api_addCuratedSource(value);
-});
+    google.script.run
+      .withSuccessHandler(function () {
+        input.value = '';
+        result.innerHTML = '';
+        loadCuratedSources();
+      })
+      .withFailureHandler(function (err) {
+        result.innerHTML = '<div class="error-text">' + escapeHtml(t('curated.addError') + errorMessage(err)) + '</div>';
+      })
+      .api_addCuratedSource(value);
+  });
+}
 
 document.getElementById('documents-search').addEventListener('input', applyDocumentFilters);
 document.getElementById('documents-filter-project').addEventListener('change', applyDocumentFilters);
@@ -2380,6 +2670,18 @@ applyStaticIcons();
 applyTranslations();
 wireTabs();
 wireLangSwitch();
+wireSettingsNav();
+
+document.getElementById('folder-picker-close').addEventListener('click', closeFolderPicker);
+document.getElementById('folder-picker-cancel').addEventListener('click', closeFolderPicker);
+document.getElementById('folder-picker-select').addEventListener('click', selectCurrentPickerFolder);
+document.getElementById('folder-picker-up').addEventListener('click', function () {
+  if (folderPickerState.listing && folderPickerState.listing.parentId) loadFolderPickerLocation(folderPickerState.listing.parentId);
+});
+document.getElementById('folder-picker-search').addEventListener('input', renderFolderPickerFolders);
+document.getElementById('folder-picker').addEventListener('click', function (event) {
+  if (event.target.id === 'folder-picker') closeFolderPicker();
+});
 
 runAction('btn-drive-scan', 'api_triggerDriveScan', function (r, err) { renderDriveResult(r, err); refreshStatus(); });
 runAction('btn-mail-scan', 'api_triggerMailScan', renderMailResult);
@@ -2440,6 +2742,32 @@ google.script.run
       Logger_.info("rag.onRenderMarkdownTrigger", `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
     });
   }
+  function listDriveFolders(parentId) {
+    const current = parentId ? DriveApp.getFolderById(parentId) : DriveApp.getRootFolder();
+    const parents = current.getParents();
+    const folders = [];
+    const iterator = current.getFolders();
+    while (iterator.hasNext()) {
+      const folder = iterator.next();
+      folders.push({ id: folder.getId(), name: folder.getName(), url: folder.getUrl() });
+    }
+    folders.sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      current: { id: current.getId(), name: current.getName() || "Mon Drive", url: current.getUrl() },
+      parentId: parents.hasNext() ? parents.next().getId() : null,
+      folders
+    };
+  }
+  function resolveDriveFolders(ids) {
+    return ids.map((id) => {
+      try {
+        const folder = DriveApp.getFolderById(id);
+        return { id, name: folder.getName(), url: folder.getUrl() };
+      } catch (_) {
+        return { id, name: id, url: "" };
+      }
+    });
+  }
   var api = {
     getStatus() {
       const props = PropertiesService.getScriptProperties();
@@ -2470,6 +2798,12 @@ google.script.run
       setConfigValues(values);
       return getConfigValues();
     },
+    listDriveFolders(parentId) {
+      return listDriveFolders(parentId);
+    },
+    resolveDriveFolders(ids) {
+      return resolveDriveFolders(ids);
+    },
     listCuratedSources() {
       return listCuratedSources();
     },
@@ -2497,6 +2831,8 @@ function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
+function api_listDriveFolders(parentId) { return App.api.listDriveFolders(parentId); }
+function api_resolveDriveFolders(ids) { return App.api.resolveDriveFolders(ids); }
 function api_listCuratedSources() { return App.api.listCuratedSources(); }
 function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }
 function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }

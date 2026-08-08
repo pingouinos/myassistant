@@ -116,26 +116,37 @@
           <h2 data-i18n="settings.title"></h2>
         </div>
         <p data-i18n="settings.desc"></p>
+        <nav class="settings-nav" aria-label="Settings sections">
+          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>
+          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>
+          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>
+        </nav>
         <div id="config-sections"></div>
         <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>
         <div id="config-result" class="stat-list"></div>
       </article>
-
-      <article class="card card-wide">
-        <div class="card-head">
-          <span class="card-icon" data-icon="link"></span>
-          <h2 data-i18n="curated.title"></h2>
-        </div>
-        <p data-i18n="curated.desc"></p>
-        <div class="curated-add-row">
-          <input type="text" id="curated-input" data-i18n-placeholder="curated.addPlaceholder">
-          <button id="btn-curated-add" type="button" class="btn-primary" data-i18n="curated.addButton"></button>
-        </div>
-        <div id="curated-result" class="stat-list"></div>
-        <div id="curated-list"></div>
-      </article>
     </section>
   </main>
+</div>
+
+<div id="folder-picker" class="modal-backdrop" hidden>
+  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">
+    <div class="folder-picker-head">
+      <div>
+        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>
+        <div id="folder-picker-path" class="folder-picker-path"></div>
+      </div>
+      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">×</button>
+    </div>
+    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">
+    <div id="folder-picker-result" class="folder-picker-list"></div>
+    <div class="folder-picker-actions">
+      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>
+      <span class="folder-picker-spacer"></span>
+      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>
+      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>
+    </div>
+  </div>
 </div>
 
 <script>/*__JS__*/</script>

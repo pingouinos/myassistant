@@ -17,6 +17,8 @@ const footerFunctions = [
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',
+  'function api_listDriveFolders(parentId) { return App.api.listDriveFolders(parentId); }',
+  'function api_resolveDriveFolders(ids) { return App.api.resolveDriveFolders(ids); }',
   'function api_listCuratedSources() { return App.api.listCuratedSources(); }',
   'function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }',
   'function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }',
