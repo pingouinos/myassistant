@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Crée (ou migre) le classeur référentiel PLM_REFERENTIEL avec l'ensemble
+ * Crée (ou migre) le classeur référentiel MYASSISTANT-REFERENCE avec l'ensemble
  * des onglets attendus par packages/core/src/referentiel (ARCHITECTURE.md
  * §4.3, §8 étape 5). Idempotent : un onglet déjà présent n'est jamais
  * recréé ni vidé — seuls les en-têtes manquants sont posés.
@@ -17,7 +17,7 @@
 import { google } from 'googleapis';
 import { getAuthorizedClient, SCOPES } from './lib/google-auth.mjs';
 
-const REFERENTIEL_TITLE = 'PLM_REFERENTIEL';
+const REFERENTIEL_TITLE = 'MYASSISTANT-REFERENCE';
 
 // (nom d'onglet, en-têtes) — les noms de colonnes DOIVENT correspondre
 // exactement à `column` dans packages/core/src/referentiel/types.ts.

@@ -1,6 +1,6 @@
 /**
  * Entités du référentiel partagé (ARCHITECTURE.md §4.3). Un classeur
- * unique `PLM_REFERENTIEL`, une feuille par type ci-dessous. Toute entité
+ * unique `MYASSISTANT-REFERENCE`, une feuille par type ci-dessous. Toute entité
  * lue par plus d'un module vit ici, jamais dans le classeur d'un module
  * (règle d'or #3 : aucun libellé stocké dans une entité métier, uniquement
  * des codes résolus contre ces tables).

@@ -94,7 +94,7 @@ export interface ConfigFieldDescriptor {
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'ENVIRONMENT', label: 'Environnement', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
-  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', description: 'Classeur PLM_REFERENTIEL partagé (voir scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', description: 'Classeur MYASSISTANT-REFERENCE partagé (voir scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
   { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur propre', description: "Classeur opérationnel de rag (feuille LOGS...), distinct du référentiel.", required: false, type: 'string', modules: ['rag'], section: 'general' },
   { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", required: false, type: 'string', modules: ['planner'], section: 'general' },
