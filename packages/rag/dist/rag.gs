@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : a0a61ad — 2026-08-08T14:51:50.762Z
+ * Build   : d2a81d9 — 2026-08-08T14:54:57.860Z
  */
-var BUILD_INFO = { sha: 'a0a61ad', date: '2026-08-08T14:51:50.762Z' };
+var BUILD_INFO = { sha: 'd2a81d9', date: '2026-08-08T14:54:57.860Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1875,7 +1875,7 @@ var STRINGS = {
     'markdown.desc': 'R\xE9g\xE9n\xE8re INDEX_*.md et les fichiers par th\xE8me sur Drive.',
     'status.title': '\xC9tat & quarantaine',
     'settings.title': 'R\xE9glages',
-    'settings.desc': "Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que rag (voir ARCHITECTURE.md \xA74.4 : cloisonn\xE9, pas partag\xE9 avec backlog/planner).",
+    'settings.desc': 'Mise \xE0 jour des propri\xE9t\xE9s sp\xE9cifiques du RAG',
     'action.runScan': 'Lancer le scan',
     'action.generate': 'G\xE9n\xE9rer',
     'action.refresh': 'Rafra\xEEchir',

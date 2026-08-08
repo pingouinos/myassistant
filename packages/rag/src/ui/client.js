@@ -21,7 +21,7 @@ var STRINGS = {
     'markdown.desc': 'Régénère INDEX_*.md et les fichiers par thème sur Drive.',
     'status.title': 'État & quarantaine',
     'settings.title': 'Réglages',
-    'settings.desc': "Propriétés de script de ce projet Apps Script — n'affecte que rag (voir ARCHITECTURE.md §4.4 : cloisonné, pas partagé avec backlog/planner).",
+    'settings.desc': 'Mise à jour des propriétés spécifiques du RAG',
     'action.runScan': 'Lancer le scan',
     'action.generate': 'Générer',
     'action.refresh': 'Rafraîchir',
