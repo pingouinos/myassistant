@@ -4,7 +4,7 @@
 // ----------------------------------------------------------------------
 // i18n : dictionnaire FR/EN + sélecteur persistant (localStorage, par
 // navigateur). Les VALEURS métier (statut/priorité stockées dans la
-// feuille, ex. "Terminé") ne sont jamais traduites — seul leur LIBELLÉ
+// feuille, ex. "Done") ne sont jamais traduites — seul leur LIBELLÉ
 // affiché l'est (voir STATUS_LABELS/PRIORITY_LABELS), pour ne jamais
 // désynchroniser l'UI de ce qui est réellement écrit dans le Sheet.
 // ----------------------------------------------------------------------
@@ -71,7 +71,7 @@ const STRINGS = {
     'toast.loadingData': 'Chargement des données...',
     'toast.dataUpToDate': 'Données à jour',
     'toast.loadError': 'Erreur de chargement : ',
-    'toast.actionModified': 'Action {id} modifiée : {statut}',
+    'toast.actionModified': 'Action {id} modifiée : {status}',
     'toast.syncError': 'Erreur de synchronisation !',
     'toast.updating': "Mise à jour de l'action...",
     'toast.actionUpdated': 'Action {id} mise à jour !',
@@ -145,7 +145,7 @@ const STRINGS = {
     'toast.loadingData': 'Loading data...',
     'toast.dataUpToDate': 'Data up to date',
     'toast.loadError': 'Load error: ',
-    'toast.actionModified': 'Action {id} changed: {statut}',
+    'toast.actionModified': 'Action {id} changed: {status}',
     'toast.syncError': 'Sync error!',
     'toast.updating': 'Updating action...',
     'toast.actionUpdated': 'Action {id} updated!',
@@ -163,16 +163,16 @@ const STRINGS = {
 
 // Valeur métier (stockée dans la feuille, jamais traduite) -> clé de libellé affiché.
 const STATUS_LABEL_KEYS = {
-  'Non commencé': 'status.notStarted',
-  'En cours': 'status.inProgress',
-  'En attente': 'status.waiting',
-  'Bloqué': 'status.blocked',
-  'Terminé': 'status.done'
+  'Not started': 'status.notStarted',
+  'In progress': 'status.inProgress',
+  'Waiting': 'status.waiting',
+  'Blocked': 'status.blocked',
+  'Done': 'status.done'
 };
 const PRIORITY_LABEL_KEYS = {
-  'Haute': 'priority.high',
-  'Moyenne': 'priority.medium',
-  'Basse': 'priority.low'
+  'High': 'priority.high',
+  'Medium': 'priority.medium',
+  'Low': 'priority.low'
 };
 
 let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
@@ -197,8 +197,8 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   // <option> : le texte affiché change, la value (donnée métier) ne change jamais.
-  document.querySelectorAll('#inputPriorite option').forEach(opt => { opt.textContent = priorityLabel(opt.value); });
-  document.querySelectorAll('#inputStatut option').forEach(opt => { opt.textContent = statusLabel(opt.value); });
+  document.querySelectorAll('#inputPriority option').forEach(opt => { opt.textContent = priorityLabel(opt.value); });
+  document.querySelectorAll('#inputStatus option').forEach(opt => { opt.textContent = statusLabel(opt.value); });
   document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === currentLang));
   document.documentElement.lang = currentLang;
 }
@@ -219,21 +219,21 @@ function wireLangSwitch() {
 
 // ----------------------------------------------------------------------
 
-const STATUTS = ['Non commencé', 'En cours', 'En attente', 'Bloqué', 'Terminé'];
+const STATUSES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'];
 let rawActionsData = [];
 let filteredActionsData = [];
 let currentView = 'kanban';
 let draggedActionId = null;
 
 let selectedProjects = [];
-let selectedStatuts = [];
+let selectedStatuses = [];
 let selectedFrequencies = [];
-let selectedNatures = [];
+let selectedTypes = [];
 
 window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
-  initStatutDropdown();
+  initStatusDropdown();
   fetchServerData();
 
   document.addEventListener('click', (e) => {
@@ -251,27 +251,27 @@ function toggleDropdown(id, event) {
   if (!isShow) menu.classList.add('show');
 }
 
-function initStatutDropdown() {
-  const container = document.getElementById('statutMenu');
+function initStatusDropdown() {
+  const container = document.getElementById('statusMenu');
   container.innerHTML = '';
-  STATUTS.forEach(s => {
+  STATUSES.forEach(s => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = `<input type="checkbox" value="${s}"> <span>${escapeHtml(statusLabel(s))}</span>`;
-    item.querySelector('input').addEventListener('change', onStatutCheckChange);
+    item.querySelector('input').addEventListener('change', onStatusCheckChange);
     container.appendChild(item);
   });
 }
 
 function populateDynamicDropdowns() {
-  const projContainer = document.getElementById('projetMenu');
+  const projContainer = document.getElementById('projectMenu');
   projContainer.innerHTML = '';
-  const projets = [...new Set(rawActionsData.map(a => a.projet).filter(Boolean))].sort();
-  projets.forEach(p => {
+  const projects = [...new Set(rawActionsData.map(a => a.project).filter(Boolean))].sort();
+  projects.forEach(p => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = `<input type="checkbox" value="${escapeHtml(p)}"> <span>${escapeHtml(p)}</span>`;
-    item.querySelector('input').addEventListener('change', onProjetCheckChange);
+    item.querySelector('input').addEventListener('change', onProjectCheckChange);
     projContainer.appendChild(item);
   });
 
@@ -286,29 +286,29 @@ function populateDynamicDropdowns() {
     freqContainer.appendChild(item);
   });
 
-  const natContainer = document.getElementById('natureMenu');
-  natContainer.innerHTML = '';
-  const natures = [...new Set(rawActionsData.map(a => a.nature).filter(Boolean))].sort();
-  natures.forEach(n => {
+  const typeContainer = document.getElementById('typeMenu');
+  typeContainer.innerHTML = '';
+  const types = [...new Set(rawActionsData.map(a => a.type).filter(Boolean))].sort();
+  types.forEach(n => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = `<input type="checkbox" value="${escapeHtml(n)}"> <span>${escapeHtml(n)}</span>`;
-    item.querySelector('input').addEventListener('change', onNatureCheckChange);
-    natContainer.appendChild(item);
+    item.querySelector('input').addEventListener('change', onTypeCheckChange);
+    typeContainer.appendChild(item);
   });
 }
 
-function onProjetCheckChange() {
-  const checkboxes = document.querySelectorAll('#projetMenu input[type="checkbox"]:checked');
+function onProjectCheckChange() {
+  const checkboxes = document.querySelectorAll('#projectMenu input[type="checkbox"]:checked');
   selectedProjects = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('projetBtnLabel', selectedProjects, checkboxes, t('filter.all'));
+  updateLabel('projectBtnLabel', selectedProjects, checkboxes, t('filter.all'));
   applyFilters();
 }
 
-function onStatutCheckChange() {
-  const checkboxes = document.querySelectorAll('#statutMenu input[type="checkbox"]:checked');
-  selectedStatuts = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('statutBtnLabel', selectedStatuts, checkboxes, t('filter.all'), statusLabel);
+function onStatusCheckChange() {
+  const checkboxes = document.querySelectorAll('#statusMenu input[type="checkbox"]:checked');
+  selectedStatuses = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('statusBtnLabel', selectedStatuses, checkboxes, t('filter.all'), statusLabel);
   applyFilters();
 }
 
@@ -319,10 +319,10 @@ function onFrequencyCheckChange() {
   applyFilters();
 }
 
-function onNatureCheckChange() {
-  const checkboxes = document.querySelectorAll('#natureMenu input[type="checkbox"]:checked');
-  selectedNatures = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('natureBtnLabel', selectedNatures, checkboxes, t('filter.allFem'));
+function onTypeCheckChange() {
+  const checkboxes = document.querySelectorAll('#typeMenu input[type="checkbox"]:checked');
+  selectedTypes = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('typeBtnLabel', selectedTypes, checkboxes, t('filter.allFem'));
   applyFilters();
 }
 
@@ -350,22 +350,22 @@ function applyFilters() {
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
   filteredActionsData = rawActionsData.filter(item => {
-    const matchProjet = selectedProjects.length === 0 ||
-      (item.projet && selectedProjects.includes(item.projet.toLowerCase()));
-    const matchStatut = selectedStatuts.length === 0 ||
-      (item.statut && selectedStatuts.includes(item.statut.toLowerCase()));
+    const matchProject = selectedProjects.length === 0 ||
+      (item.project && selectedProjects.includes(item.project.toLowerCase()));
+    const matchStatus = selectedStatuses.length === 0 ||
+      (item.status && selectedStatuses.includes(item.status.toLowerCase()));
     const matchFrequency = selectedFrequencies.length === 0 ||
       (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
-    const matchNature = selectedNatures.length === 0 ||
-      (item.nature && selectedNatures.includes(item.nature.toLowerCase()));
+    const matchType = selectedTypes.length === 0 ||
+      (item.type && selectedTypes.includes(item.type.toLowerCase()));
 
     const matchSearch = !searchFilter ||
       (item.description && item.description.toLowerCase().includes(searchFilter)) ||
-      (item.porteur && item.porteur.toLowerCase().includes(searchFilter)) ||
+      (item.owner && item.owner.toLowerCase().includes(searchFilter)) ||
       (item.id && item.id.toLowerCase().includes(searchFilter)) ||
-      (item.commentaires && item.commentaires.toLowerCase().includes(searchFilter));
+      (item.comments && item.comments.toLowerCase().includes(searchFilter));
 
-    return matchProjet && matchStatut && matchFrequency && matchNature && matchSearch;
+    return matchProject && matchStatus && matchFrequency && matchType && matchSearch;
   });
 
   render();
@@ -380,17 +380,17 @@ function renderKanban() {
   const board = document.getElementById('kanbanView');
   board.innerHTML = '';
 
-  STATUTS.forEach(statut => {
-    const actionsForStatut = filteredActionsData.filter(a => a.statut === statut);
+  STATUSES.forEach(status => {
+    const actionsForStatus = filteredActionsData.filter(a => a.status === status);
 
     const col = document.createElement('div');
     col.className = 'kanban-col';
-    col.dataset.statut = statut;
+    col.dataset.status = status;
 
     col.innerHTML = `
       <div class="kanban-col-header">
-        <span>${escapeHtml(statusLabel(statut))}</span>
-        <span class="kanban-col-count">${actionsForStatut.length}</span>
+        <span>${escapeHtml(statusLabel(status))}</span>
+        <span class="kanban-col-count">${actionsForStatus.length}</span>
       </div>
       <div class="kanban-cards"></div>
     `;
@@ -407,39 +407,39 @@ function renderKanban() {
       e.preventDefault();
       col.classList.remove('drag-over');
       if (draggedActionId) {
-        updateStatusOptimistic(draggedActionId, statut);
+        updateStatusOptimistic(draggedActionId, status);
         draggedActionId = null;
       }
     });
 
     const cardsContainer = col.querySelector('.kanban-cards');
 
-    actionsForStatut.forEach(action => {
+    actionsForStatus.forEach(action => {
       const card = document.createElement('div');
-      card.className = `card prio-${action.priorite}`;
+      card.className = `card prio-${action.priority}`;
       card.setAttribute('draggable', 'true');
 
-      if (action.commentaires && action.commentaires.trim() !== '') {
-        card.setAttribute('data-tooltip', t('note.prefix') + action.commentaires);
+      if (action.comments && action.comments.trim() !== '') {
+        card.setAttribute('data-tooltip', t('note.prefix') + action.comments);
       }
 
       card.innerHTML = `
         <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">🖊️</button>
         <div class="card-header">
-          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">${escapeHtml(action.projet)}</span>
+          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">${escapeHtml(action.project)}</span>
           <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">${escapeHtml(action.id)}</span>
         </div>
         <div class="card-title">
           ${escapeHtml(action.description)}
-          ${action.commentaires ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
+          ${action.comments ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
         </div>
         <div class="card-tags">
           ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
-          ${action.nature ? `<span class="tag tag-nature">🏷️ ${escapeHtml(action.nature)}</span>` : ''}
+          ${action.type ? `<span class="tag tag-nature">🏷️ ${escapeHtml(action.type)}</span>` : ''}
         </div>
         <div class="card-meta">
-          <span>👤 ${escapeHtml(action.porteur)}</span>
-          <span>📅 ${action.dateEcheance || t('na')}</span>
+          <span>👤 ${escapeHtml(action.owner)}</span>
+          <span>📅 ${action.dueDate || t('na')}</span>
         </div>
       `;
 
@@ -473,19 +473,19 @@ function renderTable() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${escapeHtml(action.id)}</strong></td>
-      <td>${escapeHtml(action.projet)}</td>
+      <td>${escapeHtml(action.project)}</td>
       <td>
         ${escapeHtml(action.description)}
-        ${action.commentaires ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.commentaires)}">📝</span>` : ''}
+        ${action.comments ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.comments)}">📝</span>` : ''}
       </td>
-      <td>${escapeHtml(action.porteur)}</td>
+      <td>${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
-      <td><span class="tag tag-nature">${escapeHtml(action.nature || '-')}</span></td>
-      <td>${action.dateEcheance}</td>
-      <td><span class="badge" style="background:#f3f4f6;">${escapeHtml(priorityLabel(action.priorite))}</span></td>
+      <td><span class="tag tag-nature">${escapeHtml(action.type || '-')}</span></td>
+      <td>${action.dueDate}</td>
+      <td><span class="badge" style="background:#f3f4f6;">${escapeHtml(priorityLabel(action.priority))}</span></td>
       <td>
         <select class="status-select" style="padding:4px 8px;">
-          ${STATUTS.map(s => `<option value="${s}" ${s === action.statut ? 'selected' : ''}>${escapeHtml(statusLabel(s))}</option>`).join('')}
+          ${STATUSES.map(s => `<option value="${s}" ${s === action.status ? 'selected' : ''}>${escapeHtml(statusLabel(s))}</option>`).join('')}
         </select>
       </td>
       <td>
@@ -512,41 +512,41 @@ function switchView(view) {
   render();
 }
 
-function updateStatusOptimistic(id, newStatut) {
+function updateStatusOptimistic(id, newStatus) {
   const targetAction = rawActionsData.find(a => String(a.id) === String(id));
-  if (!targetAction || targetAction.statut === newStatut) return;
+  if (!targetAction || targetAction.status === newStatus) return;
 
-  const oldStatut = targetAction.statut;
-  targetAction.statut = newStatut;
+  const oldStatus = targetAction.status;
+  targetAction.status = newStatus;
 
   applyFilters();
-  showToast(t('toast.actionModified', { id, statut: statusLabel(newStatut) }));
+  showToast(t('toast.actionModified', { id, status: statusLabel(newStatus) }));
 
   google.script.run
     .withFailureHandler(err => {
-      targetAction.statut = oldStatut;
+      targetAction.status = oldStatus;
       applyFilters();
       showToast(t('toast.syncError'), true);
     })
-    .api_updateActionStatus(id, newStatut);
+    .api_updateActionStatus(id, newStatus);
 }
 
 function handleFormSubmit() {
   const editId = document.getElementById('editActionId').value;
   const formData = {
     id: editId,
-    projet: document.getElementById('inputProjet').value,
+    project: document.getElementById('inputProject').value,
     description: document.getElementById('inputDescription').value,
-    porteur: document.getElementById('inputPorteur').value,
+    owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
-    nature: document.getElementById('inputNature').value,
-    dateEcheance: document.getElementById('inputDateEcheance').value,
-    priorite: document.getElementById('inputPriorite').value,
-    statut: document.getElementById('inputStatut').value,
-    commentaires: document.getElementById('inputCommentaires').value
+    type: document.getElementById('inputType').value,
+    dueDate: document.getElementById('inputDueDate').value,
+    priority: document.getElementById('inputPriority').value,
+    status: document.getElementById('inputStatus').value,
+    comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.projet || !formData.porteur || !formData.description) {
+  if (!formData.project || !formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
@@ -584,15 +584,15 @@ function handleFormSubmit() {
 
 function openModalForCreate() {
   document.getElementById('editActionId').value = '';
-  document.getElementById('inputProjet').value = '';
-  document.getElementById('inputPorteur').value = '';
+  document.getElementById('inputProject').value = '';
+  document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   document.getElementById('inputFrequency').value = '';
-  document.getElementById('inputNature').value = '';
-  document.getElementById('inputDateEcheance').value = '';
-  document.getElementById('inputPriorite').value = 'Moyenne';
-  document.getElementById('inputStatut').value = 'Non commencé';
-  document.getElementById('inputCommentaires').value = '';
+  document.getElementById('inputType').value = '';
+  document.getElementById('inputDueDate').value = '';
+  document.getElementById('inputPriority').value = 'Medium';
+  document.getElementById('inputStatus').value = 'Not started';
+  document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -603,15 +603,15 @@ function openModalForEdit(id) {
   if (!action) return;
 
   document.getElementById('editActionId').value = action.id;
-  document.getElementById('inputProjet').value = action.projet || '';
-  document.getElementById('inputPorteur').value = action.porteur || '';
+  document.getElementById('inputProject').value = action.project || '';
+  document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   document.getElementById('inputFrequency').value = action.frequency || '';
-  document.getElementById('inputNature').value = action.nature || '';
-  document.getElementById('inputDateEcheance').value = action.dateEcheance || '';
-  document.getElementById('inputPriorite').value = action.priorite || 'Moyenne';
-  document.getElementById('inputStatut').value = action.statut || 'Non commencé';
-  document.getElementById('inputCommentaires').value = action.commentaires || '';
+  document.getElementById('inputType').value = action.type || '';
+  document.getElementById('inputDueDate').value = action.dueDate || '';
+  document.getElementById('inputPriority').value = action.priority || 'Medium';
+  document.getElementById('inputStatus').value = action.status || 'Not started';
+  document.getElementById('inputComments').value = action.comments || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');

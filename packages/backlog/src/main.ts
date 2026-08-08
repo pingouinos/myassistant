@@ -36,8 +36,8 @@ export const api = {
   updateAction(payload: ActionPayload): ActionPayload {
     return updateAction(payload);
   },
-  updateActionStatus(id: string, newStatut: string): { id: string; statut: string } {
-    return updateActionStatus(id, newStatut);
+  updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
+    return updateActionStatus(id, newStatus);
   },
   getConfigFields(): ConfigFieldDescriptor[] {
     return CONFIG_FIELDS.filter(f => f.modules.includes('backlog'));

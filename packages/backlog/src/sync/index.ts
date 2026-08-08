@@ -47,9 +47,9 @@ export function syncMeetingNotes(): SyncResult {
 
       items.forEach(item => {
         const created = createActionFromConnector({
-          projetCode: note.projectCode,
+          projectCode: note.projectCode,
           description: item.text,
-          porteur: item.personEmail ? Referentiel.personByEmail(item.personEmail)?.code || item.personEmail : 'Non assigné',
+          owner: item.personEmail ? Referentiel.personByEmail(item.personEmail)?.code || item.personEmail : 'Unassigned',
           sourceId: note.id,
           relation: 'derived_from'
         });

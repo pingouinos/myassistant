@@ -10,7 +10,7 @@ const footerFunctions = [
   'function api_getActionsData() { return App.api.getActionsData(); }',
   'function api_createAction(p) { return App.api.createAction(p); }',
   'function api_updateAction(p) { return App.api.updateAction(p); }',
-  'function api_updateActionStatus(id, statut) { return App.api.updateActionStatus(id, statut); }',
+  'function api_updateActionStatus(id, status) { return App.api.updateActionStatus(id, status); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',

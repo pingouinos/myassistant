@@ -15,5 +15,9 @@ packages/*/dist/
 # jamais commité (voir CLAUDE.md : aucun ID de Sheet en dur dans ce repo).
 plm-toolkit.local.json
 
+# Sauvegardes locales écrites par scripts/migrate-actions.mjs avant toute
+# écriture sur le classeur ACTIONS réel — contiennent de vraies données.
+.actions-backup-*.json
+
 .DS_Store
 *.log

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 9e55bd6 — 2026-08-08T13:30:26.300Z
+ * Build   : d2aabc1 — 2026-08-08T13:51:07.934Z
  */
-var BUILD_INFO = { sha: '9e55bd6', date: '2026-08-08T13:30:26.300Z' };
+var BUILD_INFO = { sha: 'd2aabc1', date: '2026-08-08T13:51:07.934Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -755,15 +755,15 @@ ${stack}`
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
     id: { column: "id", type: "string" },
-    projetCode: { column: "projetCode", type: "string" },
+    projectCode: { column: "projectCode", type: "string" },
     description: { column: "description", type: "string" },
-    porteur: { column: "porteur", type: "string" },
-    dateEcheance: { column: "dateEcheance", type: "string" },
-    statutCode: { column: "statutCode", type: "string" },
-    priorite: { column: "priorite", type: "string" },
+    owner: { column: "owner", type: "string" },
+    dueDate: { column: "dueDate", type: "string" },
+    statusCode: { column: "statusCode", type: "string" },
+    priority: { column: "priority", type: "string" },
     frequency: { column: "frequency", type: "string" },
-    nature: { column: "nature", type: "string" },
-    commentaires: { column: "commentaires", type: "string" },
+    type: { column: "type", type: "string" },
+    comments: { column: "comments", type: "string" },
     sourceId: { column: "sourceId", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
@@ -773,46 +773,46 @@ ${stack}`
     return new SheetRepository(getConfig().backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
   }
   function toPayload(entity) {
-    const projet = Referentiel.projects().find((p) => p.code === entity.projetCode);
-    const statut = Referentiel.statuses("action").find((s) => s.code === entity.statutCode);
+    const project = Referentiel.projects().find((p) => p.code === entity.projectCode);
+    const status = Referentiel.statuses("action").find((s) => s.code === entity.statusCode);
     return {
       id: entity.id,
-      projet: (projet == null ? void 0 : projet.label) || entity.projetCode,
+      project: (project == null ? void 0 : project.label) || entity.projectCode,
       description: entity.description,
-      porteur: entity.porteur,
-      dateEcheance: entity.dateEcheance,
-      statut: (statut == null ? void 0 : statut.label) || entity.statutCode,
-      priorite: entity.priorite,
+      owner: entity.owner,
+      dueDate: entity.dueDate,
+      status: (status == null ? void 0 : status.label) || entity.statusCode,
+      priority: entity.priority,
       frequency: entity.frequency,
-      nature: entity.nature,
-      commentaires: entity.commentaires
+      type: entity.type,
+      comments: entity.comments
     };
   }
-  function resolveProjetCode(rawProjet) {
-    const needle = rawProjet.trim().toLowerCase();
+  function resolveProjectCode(rawProject) {
+    const needle = rawProject.trim().toLowerCase();
     if (!needle) return "";
     const match = Referentiel.projects().find((p) => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
-    return match ? match.code : rawProjet.trim();
+    return match ? match.code : rawProject.trim();
   }
-  function resolveStatutCode(rawStatut) {
-    const needle = (rawStatut || "").trim().toLowerCase();
+  function resolveStatusCode(rawStatus) {
+    const needle = (rawStatus || "").trim().toLowerCase();
     const match = Referentiel.statuses("action").find((s) => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
-    return match ? match.code : (rawStatut || "").trim();
+    return match ? match.code : (rawStatus || "").trim();
   }
   function listActions() {
     return actionsRepo().findAll().map(toPayload);
   }
   function createAction(payload) {
     const entity = actionsRepo().insert({
-      projetCode: resolveProjetCode(payload.projet),
+      projectCode: resolveProjectCode(payload.project),
       description: payload.description,
-      porteur: payload.porteur,
-      dateEcheance: payload.dateEcheance || "",
-      statutCode: resolveStatutCode(payload.statut || "Non commenc\xE9"),
-      priorite: payload.priorite || "Moyenne",
+      owner: payload.owner,
+      dueDate: payload.dueDate || "",
+      statusCode: resolveStatusCode(payload.status || "Not started"),
+      priority: payload.priority || "Medium",
       frequency: payload.frequency || "",
-      nature: payload.nature || "",
-      commentaires: payload.commentaires || "",
+      type: payload.type || "",
+      comments: payload.comments || "",
       sourceId: ""
     });
     return toPayload(entity);
@@ -820,37 +820,37 @@ ${stack}`
   function updateAction(payload) {
     if (!payload.id) throw new Error("Missing action id for update.");
     const entity = actionsRepo().update(payload.id, {
-      projetCode: resolveProjetCode(payload.projet),
+      projectCode: resolveProjectCode(payload.project),
       description: payload.description,
-      porteur: payload.porteur,
-      dateEcheance: payload.dateEcheance || "",
-      statutCode: resolveStatutCode(payload.statut),
-      priorite: payload.priorite,
+      owner: payload.owner,
+      dueDate: payload.dueDate || "",
+      statusCode: resolveStatusCode(payload.status),
+      priority: payload.priority,
       frequency: payload.frequency || "",
-      nature: payload.nature || "",
-      commentaires: payload.commentaires || ""
+      type: payload.type || "",
+      comments: payload.comments || ""
     });
     return toPayload(entity);
   }
-  function updateActionStatus(id, newStatut) {
-    actionsRepo().update(id, { statutCode: resolveStatutCode(newStatut) });
-    return { id, statut: newStatut };
+  function updateActionStatus(id, newStatus) {
+    actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+    return { id, status: newStatus };
   }
   function createActionFromConnector(input) {
     const existing = actionsRepo().findAll();
     const dedupKey = (p, d) => `${p.trim().toLowerCase()}|${d.trim().toLowerCase()}`;
-    const key = dedupKey(input.projetCode, input.description);
-    if (existing.some((a) => dedupKey(a.projetCode, a.description) === key)) return null;
+    const key = dedupKey(input.projectCode, input.description);
+    if (existing.some((a) => dedupKey(a.projectCode, a.description) === key)) return null;
     const entity = actionsRepo().insert({
-      projetCode: input.projetCode,
+      projectCode: input.projectCode,
       description: input.description,
-      porteur: input.porteur || "Non assign\xE9",
-      dateEcheance: "",
-      statutCode: resolveStatutCode("Non commenc\xE9"),
-      priorite: "Moyenne",
+      owner: input.owner || "Unassigned",
+      dueDate: "",
+      statusCode: resolveStatusCode("Not started"),
+      priority: "Medium",
       frequency: "",
-      nature: "CR R\xE9union",
-      commentaires: "",
+      type: "Meeting notes",
+      comments: "",
       sourceId: input.sourceId
     });
     LinkGraph.link(getConfig().referentielSpreadsheetId, entity.id, input.sourceId, input.relation, "backlog.sync");
@@ -868,9 +868,9 @@ ${stack}`
         items.forEach((item) => {
           var _a;
           const created = createActionFromConnector({
-            projetCode: note.projectCode,
+            projectCode: note.projectCode,
             description: item.text,
-            porteur: item.personEmail ? ((_a = Referentiel.personByEmail(item.personEmail)) == null ? void 0 : _a.code) || item.personEmail : "Non assign\xE9",
+            owner: item.personEmail ? ((_a = Referentiel.personByEmail(item.personEmail)) == null ? void 0 : _a.code) || item.personEmail : "Unassigned",
             sourceId: note.id,
             relation: "derived_from"
           });
@@ -960,18 +960,18 @@ ${stack}`
   <div class="filters-area">
     <div class="filter-group">
       <label data-i18n="filter.projects"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('projetMenu', event)">
-        <span id="projetBtnLabel" data-i18n="filter.all"></span>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('projectMenu', event)">
+        <span id="projectBtnLabel" data-i18n="filter.all"></span>
       </div>
-      <div class="custom-dropdown-menu" id="projetMenu"></div>
+      <div class="custom-dropdown-menu" id="projectMenu"></div>
     </div>
 
     <div class="filter-group">
       <label data-i18n="filter.statuses"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('statutMenu', event)">
-        <span id="statutBtnLabel" data-i18n="filter.all"></span>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('statusMenu', event)">
+        <span id="statusBtnLabel" data-i18n="filter.all"></span>
       </div>
-      <div class="custom-dropdown-menu" id="statutMenu"></div>
+      <div class="custom-dropdown-menu" id="statusMenu"></div>
     </div>
 
     <div class="filter-group">
@@ -984,10 +984,10 @@ ${stack}`
 
     <div class="filter-group">
       <label data-i18n="filter.nature"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('natureMenu', event)">
-        <span id="natureBtnLabel" data-i18n="filter.allFem"></span>
+      <div class="custom-dropdown-btn" onclick="toggleDropdown('typeMenu', event)">
+        <span id="typeBtnLabel" data-i18n="filter.allFem"></span>
       </div>
-      <div class="custom-dropdown-menu" id="natureMenu"></div>
+      <div class="custom-dropdown-menu" id="typeMenu"></div>
     </div>
 
     <div class="filter-group">
@@ -1046,11 +1046,11 @@ ${stack}`
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
-          <input type="text" id="inputProjet" required data-i18n-placeholder="placeholder.project">
+          <input type="text" id="inputProject" required data-i18n-placeholder="placeholder.project">
         </div>
         <div class="form-group">
           <label data-i18n="form.owner"></label>
-          <input type="text" id="inputPorteur" required data-i18n-placeholder="placeholder.owner">
+          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
         </div>
       </div>
 
@@ -1066,39 +1066,39 @@ ${stack}`
         </div>
         <div class="form-group">
           <label data-i18n="form.nature"></label>
-          <input type="text" id="inputNature" data-i18n-placeholder="placeholder.nature">
+          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
         </div>
       </div>
 
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.dueDate"></label>
-          <input type="text" id="inputDateEcheance" data-i18n-placeholder="placeholder.dueDate">
+          <input type="text" id="inputDueDate" data-i18n-placeholder="placeholder.dueDate">
         </div>
         <div class="form-group">
           <label data-i18n="form.priority"></label>
-          <select id="inputPriorite" style="height:34px; padding:6px;">
-            <option value="Haute" data-i18n="priority.high">Haute</option>
-            <option value="Moyenne" selected data-i18n="priority.medium">Moyenne</option>
-            <option value="Basse" data-i18n="priority.low">Basse</option>
+          <select id="inputPriority" style="height:34px; padding:6px;">
+            <option value="High" data-i18n="priority.high">High</option>
+            <option value="Medium" selected data-i18n="priority.medium">Medium</option>
+            <option value="Low" data-i18n="priority.low">Low</option>
           </select>
         </div>
       </div>
 
       <div class="form-group">
         <label data-i18n="form.status"></label>
-        <select id="inputStatut" style="height:34px; padding:6px;">
-          <option value="Non commenc\xE9" data-i18n="status.notStarted">Non commenc\xE9</option>
-          <option value="En cours" data-i18n="status.inProgress">En cours</option>
-          <option value="En attente" data-i18n="status.waiting">En attente</option>
-          <option value="Bloqu\xE9" data-i18n="status.blocked">Bloqu\xE9</option>
-          <option value="Termin\xE9" data-i18n="status.done">Termin\xE9</option>
+        <select id="inputStatus" style="height:34px; padding:6px;">
+          <option value="Not started" data-i18n="status.notStarted">Not started</option>
+          <option value="In progress" data-i18n="status.inProgress">In progress</option>
+          <option value="Waiting" data-i18n="status.waiting">Waiting</option>
+          <option value="Blocked" data-i18n="status.blocked">Blocked</option>
+          <option value="Done" data-i18n="status.done">Done</option>
         </select>
       </div>
 
       <div class="form-group">
         <label data-i18n="form.notes"></label>
-        <textarea id="inputCommentaires" rows="2" data-i18n-placeholder="placeholder.notes"></textarea>
+        <textarea id="inputComments" rows="2" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
 
       <div class="modal-footer">
@@ -1669,7 +1669,7 @@ tbody tr:hover {
 // ----------------------------------------------------------------------
 // i18n : dictionnaire FR/EN + s\xE9lecteur persistant (localStorage, par
 // navigateur). Les VALEURS m\xE9tier (statut/priorit\xE9 stock\xE9es dans la
-// feuille, ex. "Termin\xE9") ne sont jamais traduites \u2014 seul leur LIBELL\xC9
+// feuille, ex. "Done") ne sont jamais traduites \u2014 seul leur LIBELL\xC9
 // affich\xE9 l'est (voir STATUS_LABELS/PRIORITY_LABELS), pour ne jamais
 // d\xE9synchroniser l'UI de ce qui est r\xE9ellement \xE9crit dans le Sheet.
 // ----------------------------------------------------------------------
@@ -1736,7 +1736,7 @@ const STRINGS = {
     'toast.loadingData': 'Chargement des donn\xE9es...',
     'toast.dataUpToDate': 'Donn\xE9es \xE0 jour',
     'toast.loadError': 'Erreur de chargement : ',
-    'toast.actionModified': 'Action {id} modifi\xE9e : {statut}',
+    'toast.actionModified': 'Action {id} modifi\xE9e : {status}',
     'toast.syncError': 'Erreur de synchronisation !',
     'toast.updating': "Mise \xE0 jour de l'action...",
     'toast.actionUpdated': 'Action {id} mise \xE0 jour !',
@@ -1810,7 +1810,7 @@ const STRINGS = {
     'toast.loadingData': 'Loading data...',
     'toast.dataUpToDate': 'Data up to date',
     'toast.loadError': 'Load error: ',
-    'toast.actionModified': 'Action {id} changed: {statut}',
+    'toast.actionModified': 'Action {id} changed: {status}',
     'toast.syncError': 'Sync error!',
     'toast.updating': 'Updating action...',
     'toast.actionUpdated': 'Action {id} updated!',
@@ -1828,16 +1828,16 @@ const STRINGS = {
 
 // Valeur m\xE9tier (stock\xE9e dans la feuille, jamais traduite) -> cl\xE9 de libell\xE9 affich\xE9.
 const STATUS_LABEL_KEYS = {
-  'Non commenc\xE9': 'status.notStarted',
-  'En cours': 'status.inProgress',
-  'En attente': 'status.waiting',
-  'Bloqu\xE9': 'status.blocked',
-  'Termin\xE9': 'status.done'
+  'Not started': 'status.notStarted',
+  'In progress': 'status.inProgress',
+  'Waiting': 'status.waiting',
+  'Blocked': 'status.blocked',
+  'Done': 'status.done'
 };
 const PRIORITY_LABEL_KEYS = {
-  'Haute': 'priority.high',
-  'Moyenne': 'priority.medium',
-  'Basse': 'priority.low'
+  'High': 'priority.high',
+  'Medium': 'priority.medium',
+  'Low': 'priority.low'
 };
 
 let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
@@ -1862,8 +1862,8 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   // <option> : le texte affich\xE9 change, la value (donn\xE9e m\xE9tier) ne change jamais.
-  document.querySelectorAll('#inputPriorite option').forEach(opt => { opt.textContent = priorityLabel(opt.value); });
-  document.querySelectorAll('#inputStatut option').forEach(opt => { opt.textContent = statusLabel(opt.value); });
+  document.querySelectorAll('#inputPriority option').forEach(opt => { opt.textContent = priorityLabel(opt.value); });
+  document.querySelectorAll('#inputStatus option').forEach(opt => { opt.textContent = statusLabel(opt.value); });
   document.querySelectorAll('.lang-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.lang === currentLang));
   document.documentElement.lang = currentLang;
 }
@@ -1884,21 +1884,21 @@ function wireLangSwitch() {
 
 // ----------------------------------------------------------------------
 
-const STATUTS = ['Non commenc\xE9', 'En cours', 'En attente', 'Bloqu\xE9', 'Termin\xE9'];
+const STATUSES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'];
 let rawActionsData = [];
 let filteredActionsData = [];
 let currentView = 'kanban';
 let draggedActionId = null;
 
 let selectedProjects = [];
-let selectedStatuts = [];
+let selectedStatuses = [];
 let selectedFrequencies = [];
-let selectedNatures = [];
+let selectedTypes = [];
 
 window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
-  initStatutDropdown();
+  initStatusDropdown();
   fetchServerData();
 
   document.addEventListener('click', (e) => {
@@ -1916,27 +1916,27 @@ function toggleDropdown(id, event) {
   if (!isShow) menu.classList.add('show');
 }
 
-function initStatutDropdown() {
-  const container = document.getElementById('statutMenu');
+function initStatusDropdown() {
+  const container = document.getElementById('statusMenu');
   container.innerHTML = '';
-  STATUTS.forEach(s => {
+  STATUSES.forEach(s => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = \`<input type="checkbox" value="\${s}"> <span>\${escapeHtml(statusLabel(s))}</span>\`;
-    item.querySelector('input').addEventListener('change', onStatutCheckChange);
+    item.querySelector('input').addEventListener('change', onStatusCheckChange);
     container.appendChild(item);
   });
 }
 
 function populateDynamicDropdowns() {
-  const projContainer = document.getElementById('projetMenu');
+  const projContainer = document.getElementById('projectMenu');
   projContainer.innerHTML = '';
-  const projets = [...new Set(rawActionsData.map(a => a.projet).filter(Boolean))].sort();
-  projets.forEach(p => {
+  const projects = [...new Set(rawActionsData.map(a => a.project).filter(Boolean))].sort();
+  projects.forEach(p => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = \`<input type="checkbox" value="\${escapeHtml(p)}"> <span>\${escapeHtml(p)}</span>\`;
-    item.querySelector('input').addEventListener('change', onProjetCheckChange);
+    item.querySelector('input').addEventListener('change', onProjectCheckChange);
     projContainer.appendChild(item);
   });
 
@@ -1951,29 +1951,29 @@ function populateDynamicDropdowns() {
     freqContainer.appendChild(item);
   });
 
-  const natContainer = document.getElementById('natureMenu');
-  natContainer.innerHTML = '';
-  const natures = [...new Set(rawActionsData.map(a => a.nature).filter(Boolean))].sort();
-  natures.forEach(n => {
+  const typeContainer = document.getElementById('typeMenu');
+  typeContainer.innerHTML = '';
+  const types = [...new Set(rawActionsData.map(a => a.type).filter(Boolean))].sort();
+  types.forEach(n => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
     item.innerHTML = \`<input type="checkbox" value="\${escapeHtml(n)}"> <span>\${escapeHtml(n)}</span>\`;
-    item.querySelector('input').addEventListener('change', onNatureCheckChange);
-    natContainer.appendChild(item);
+    item.querySelector('input').addEventListener('change', onTypeCheckChange);
+    typeContainer.appendChild(item);
   });
 }
 
-function onProjetCheckChange() {
-  const checkboxes = document.querySelectorAll('#projetMenu input[type="checkbox"]:checked');
+function onProjectCheckChange() {
+  const checkboxes = document.querySelectorAll('#projectMenu input[type="checkbox"]:checked');
   selectedProjects = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('projetBtnLabel', selectedProjects, checkboxes, t('filter.all'));
+  updateLabel('projectBtnLabel', selectedProjects, checkboxes, t('filter.all'));
   applyFilters();
 }
 
-function onStatutCheckChange() {
-  const checkboxes = document.querySelectorAll('#statutMenu input[type="checkbox"]:checked');
-  selectedStatuts = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('statutBtnLabel', selectedStatuts, checkboxes, t('filter.all'), statusLabel);
+function onStatusCheckChange() {
+  const checkboxes = document.querySelectorAll('#statusMenu input[type="checkbox"]:checked');
+  selectedStatuses = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('statusBtnLabel', selectedStatuses, checkboxes, t('filter.all'), statusLabel);
   applyFilters();
 }
 
@@ -1984,10 +1984,10 @@ function onFrequencyCheckChange() {
   applyFilters();
 }
 
-function onNatureCheckChange() {
-  const checkboxes = document.querySelectorAll('#natureMenu input[type="checkbox"]:checked');
-  selectedNatures = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
-  updateLabel('natureBtnLabel', selectedNatures, checkboxes, t('filter.allFem'));
+function onTypeCheckChange() {
+  const checkboxes = document.querySelectorAll('#typeMenu input[type="checkbox"]:checked');
+  selectedTypes = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('typeBtnLabel', selectedTypes, checkboxes, t('filter.allFem'));
   applyFilters();
 }
 
@@ -2015,22 +2015,22 @@ function applyFilters() {
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
   filteredActionsData = rawActionsData.filter(item => {
-    const matchProjet = selectedProjects.length === 0 ||
-      (item.projet && selectedProjects.includes(item.projet.toLowerCase()));
-    const matchStatut = selectedStatuts.length === 0 ||
-      (item.statut && selectedStatuts.includes(item.statut.toLowerCase()));
+    const matchProject = selectedProjects.length === 0 ||
+      (item.project && selectedProjects.includes(item.project.toLowerCase()));
+    const matchStatus = selectedStatuses.length === 0 ||
+      (item.status && selectedStatuses.includes(item.status.toLowerCase()));
     const matchFrequency = selectedFrequencies.length === 0 ||
       (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
-    const matchNature = selectedNatures.length === 0 ||
-      (item.nature && selectedNatures.includes(item.nature.toLowerCase()));
+    const matchType = selectedTypes.length === 0 ||
+      (item.type && selectedTypes.includes(item.type.toLowerCase()));
 
     const matchSearch = !searchFilter ||
       (item.description && item.description.toLowerCase().includes(searchFilter)) ||
-      (item.porteur && item.porteur.toLowerCase().includes(searchFilter)) ||
+      (item.owner && item.owner.toLowerCase().includes(searchFilter)) ||
       (item.id && item.id.toLowerCase().includes(searchFilter)) ||
-      (item.commentaires && item.commentaires.toLowerCase().includes(searchFilter));
+      (item.comments && item.comments.toLowerCase().includes(searchFilter));
 
-    return matchProjet && matchStatut && matchFrequency && matchNature && matchSearch;
+    return matchProject && matchStatus && matchFrequency && matchType && matchSearch;
   });
 
   render();
@@ -2045,17 +2045,17 @@ function renderKanban() {
   const board = document.getElementById('kanbanView');
   board.innerHTML = '';
 
-  STATUTS.forEach(statut => {
-    const actionsForStatut = filteredActionsData.filter(a => a.statut === statut);
+  STATUSES.forEach(status => {
+    const actionsForStatus = filteredActionsData.filter(a => a.status === status);
 
     const col = document.createElement('div');
     col.className = 'kanban-col';
-    col.dataset.statut = statut;
+    col.dataset.status = status;
 
     col.innerHTML = \`
       <div class="kanban-col-header">
-        <span>\${escapeHtml(statusLabel(statut))}</span>
-        <span class="kanban-col-count">\${actionsForStatut.length}</span>
+        <span>\${escapeHtml(statusLabel(status))}</span>
+        <span class="kanban-col-count">\${actionsForStatus.length}</span>
       </div>
       <div class="kanban-cards"></div>
     \`;
@@ -2072,39 +2072,39 @@ function renderKanban() {
       e.preventDefault();
       col.classList.remove('drag-over');
       if (draggedActionId) {
-        updateStatusOptimistic(draggedActionId, statut);
+        updateStatusOptimistic(draggedActionId, status);
         draggedActionId = null;
       }
     });
 
     const cardsContainer = col.querySelector('.kanban-cards');
 
-    actionsForStatut.forEach(action => {
+    actionsForStatus.forEach(action => {
       const card = document.createElement('div');
-      card.className = \`card prio-\${action.priorite}\`;
+      card.className = \`card prio-\${action.priority}\`;
       card.setAttribute('draggable', 'true');
 
-      if (action.commentaires && action.commentaires.trim() !== '') {
-        card.setAttribute('data-tooltip', t('note.prefix') + action.commentaires);
+      if (action.comments && action.comments.trim() !== '') {
+        card.setAttribute('data-tooltip', t('note.prefix') + action.comments);
       }
 
       card.innerHTML = \`
         <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u{1F58A}\uFE0F</button>
         <div class="card-header">
-          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">\${escapeHtml(action.projet)}</span>
+          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">\${escapeHtml(action.project)}</span>
           <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">\${escapeHtml(action.id)}</span>
         </div>
         <div class="card-title">
           \${escapeHtml(action.description)}
-          \${action.commentaires ? \`<span class="tooltip-icon" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u{1F4DD}</span>\` : ''}
+          \${action.comments ? \`<span class="tooltip-icon" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u{1F4DD}</span>\` : ''}
         </div>
         <div class="card-tags">
           \${action.frequency ? \`<span class="tag tag-freq">\u{1F504} \${escapeHtml(action.frequency)}</span>\` : ''}
-          \${action.nature ? \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(action.nature)}</span>\` : ''}
+          \${action.type ? \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(action.type)}</span>\` : ''}
         </div>
         <div class="card-meta">
-          <span>\u{1F464} \${escapeHtml(action.porteur)}</span>
-          <span>\u{1F4C5} \${action.dateEcheance || t('na')}</span>
+          <span>\u{1F464} \${escapeHtml(action.owner)}</span>
+          <span>\u{1F4C5} \${action.dueDate || t('na')}</span>
         </div>
       \`;
 
@@ -2138,19 +2138,19 @@ function renderTable() {
     const tr = document.createElement('tr');
     tr.innerHTML = \`
       <td><strong>\${escapeHtml(action.id)}</strong></td>
-      <td>\${escapeHtml(action.projet)}</td>
+      <td>\${escapeHtml(action.project)}</td>
       <td>
         \${escapeHtml(action.description)}
-        \${action.commentaires ? \`<span class="tooltip-icon" data-tooltip="\${escapeHtml(action.commentaires)}">\u{1F4DD}</span>\` : ''}
+        \${action.comments ? \`<span class="tooltip-icon" data-tooltip="\${escapeHtml(action.comments)}">\u{1F4DD}</span>\` : ''}
       </td>
-      <td>\${escapeHtml(action.porteur)}</td>
+      <td>\${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">\${escapeHtml(action.frequency || '-')}</span></td>
-      <td><span class="tag tag-nature">\${escapeHtml(action.nature || '-')}</span></td>
-      <td>\${action.dateEcheance}</td>
-      <td><span class="badge" style="background:#f3f4f6;">\${escapeHtml(priorityLabel(action.priorite))}</span></td>
+      <td><span class="tag tag-nature">\${escapeHtml(action.type || '-')}</span></td>
+      <td>\${action.dueDate}</td>
+      <td><span class="badge" style="background:#f3f4f6;">\${escapeHtml(priorityLabel(action.priority))}</span></td>
       <td>
         <select class="status-select" style="padding:4px 8px;">
-          \${STATUTS.map(s => \`<option value="\${s}" \${s === action.statut ? 'selected' : ''}>\${escapeHtml(statusLabel(s))}</option>\`).join('')}
+          \${STATUSES.map(s => \`<option value="\${s}" \${s === action.status ? 'selected' : ''}>\${escapeHtml(statusLabel(s))}</option>\`).join('')}
         </select>
       </td>
       <td>
@@ -2177,41 +2177,41 @@ function switchView(view) {
   render();
 }
 
-function updateStatusOptimistic(id, newStatut) {
+function updateStatusOptimistic(id, newStatus) {
   const targetAction = rawActionsData.find(a => String(a.id) === String(id));
-  if (!targetAction || targetAction.statut === newStatut) return;
+  if (!targetAction || targetAction.status === newStatus) return;
 
-  const oldStatut = targetAction.statut;
-  targetAction.statut = newStatut;
+  const oldStatus = targetAction.status;
+  targetAction.status = newStatus;
 
   applyFilters();
-  showToast(t('toast.actionModified', { id, statut: statusLabel(newStatut) }));
+  showToast(t('toast.actionModified', { id, status: statusLabel(newStatus) }));
 
   google.script.run
     .withFailureHandler(err => {
-      targetAction.statut = oldStatut;
+      targetAction.status = oldStatus;
       applyFilters();
       showToast(t('toast.syncError'), true);
     })
-    .api_updateActionStatus(id, newStatut);
+    .api_updateActionStatus(id, newStatus);
 }
 
 function handleFormSubmit() {
   const editId = document.getElementById('editActionId').value;
   const formData = {
     id: editId,
-    projet: document.getElementById('inputProjet').value,
+    project: document.getElementById('inputProject').value,
     description: document.getElementById('inputDescription').value,
-    porteur: document.getElementById('inputPorteur').value,
+    owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
-    nature: document.getElementById('inputNature').value,
-    dateEcheance: document.getElementById('inputDateEcheance').value,
-    priorite: document.getElementById('inputPriorite').value,
-    statut: document.getElementById('inputStatut').value,
-    commentaires: document.getElementById('inputCommentaires').value
+    type: document.getElementById('inputType').value,
+    dueDate: document.getElementById('inputDueDate').value,
+    priority: document.getElementById('inputPriority').value,
+    status: document.getElementById('inputStatus').value,
+    comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.projet || !formData.porteur || !formData.description) {
+  if (!formData.project || !formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
@@ -2249,15 +2249,15 @@ function handleFormSubmit() {
 
 function openModalForCreate() {
   document.getElementById('editActionId').value = '';
-  document.getElementById('inputProjet').value = '';
-  document.getElementById('inputPorteur').value = '';
+  document.getElementById('inputProject').value = '';
+  document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   document.getElementById('inputFrequency').value = '';
-  document.getElementById('inputNature').value = '';
-  document.getElementById('inputDateEcheance').value = '';
-  document.getElementById('inputPriorite').value = 'Moyenne';
-  document.getElementById('inputStatut').value = 'Non commenc\xE9';
-  document.getElementById('inputCommentaires').value = '';
+  document.getElementById('inputType').value = '';
+  document.getElementById('inputDueDate').value = '';
+  document.getElementById('inputPriority').value = 'Medium';
+  document.getElementById('inputStatus').value = 'Not started';
+  document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -2268,15 +2268,15 @@ function openModalForEdit(id) {
   if (!action) return;
 
   document.getElementById('editActionId').value = action.id;
-  document.getElementById('inputProjet').value = action.projet || '';
-  document.getElementById('inputPorteur').value = action.porteur || '';
+  document.getElementById('inputProject').value = action.project || '';
+  document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   document.getElementById('inputFrequency').value = action.frequency || '';
-  document.getElementById('inputNature').value = action.nature || '';
-  document.getElementById('inputDateEcheance').value = action.dateEcheance || '';
-  document.getElementById('inputPriorite').value = action.priorite || 'Moyenne';
-  document.getElementById('inputStatut').value = action.statut || 'Non commenc\xE9';
-  document.getElementById('inputCommentaires').value = action.commentaires || '';
+  document.getElementById('inputType').value = action.type || '';
+  document.getElementById('inputDueDate').value = action.dueDate || '';
+  document.getElementById('inputPriority').value = action.priority || 'Medium';
+  document.getElementById('inputStatus').value = action.status || 'Not started';
+  document.getElementById('inputComments').value = action.comments || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
@@ -2382,8 +2382,8 @@ function handleSaveSettings() {
     updateAction(payload) {
       return updateAction(payload);
     },
-    updateActionStatus(id, newStatut) {
-      return updateActionStatus(id, newStatut);
+    updateActionStatus(id, newStatus) {
+      return updateActionStatus(id, newStatus);
     },
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.modules.includes("backlog"));
@@ -2403,7 +2403,7 @@ function onSyncMeetingNotes() { return App.onSyncMeetingNotes(); }
 function api_getActionsData() { return App.api.getActionsData(); }
 function api_createAction(p) { return App.api.createAction(p); }
 function api_updateAction(p) { return App.api.updateAction(p); }
-function api_updateActionStatus(id, statut) { return App.api.updateActionStatus(id, statut); }
+function api_updateActionStatus(id, status) { return App.api.updateActionStatus(id, status); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }

@@ -1,39 +1,39 @@
 /**
  * Service ACTIONS (ARCHITECTURE.md §5.3, §6). `backlog` est le seul
  * écrivain de l'entité `ACT` (règle d'or #7). Le contrat client conserve
- * volontairement la forme de l'ancien `index.html` (`projet`/`statut` en
+ * volontairement la forme de l'ancien `index.html` (`project`/`status` en
  * texte affiché, pas les codes internes) pour ne pas devoir retoucher le
- * front porté — la résolution vers `projetCode`/`statutCode` se fait ici.
+ * front porté — la résolution vers `projectCode`/`statusCode` se fait ici.
  */
 
 import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation } from '@myassistant/core';
 
 export interface ActionEntity extends Entity {
-  projetCode: string;
+  projectCode: string;
   description: string;
-  porteur: string;
-  dateEcheance: string;
-  statutCode: string;
-  priorite: string;
+  owner: string;
+  dueDate: string;
+  statusCode: string;
+  priority: string;
   frequency: string;
-  nature: string;
-  commentaires: string;
-  /** MTG-xxx ou THR-xxx si créée par sync/ ; vide si saisie manuelle. Redondant avec LIENS (§4.5) mais évite un aller-retour au graphe pour un simple affichage. */
+  type: string;
+  comments: string;
+  /** MTG-xxx ou THR-xxx si créée par sync/ ; vide si saisie manuelle. Redondant avec LINKS (§4.5) mais évite un aller-retour au graphe pour un simple affichage. */
   sourceId: string;
 }
 
 const ACTIONS_SHEET_NAME = 'ACTIONS';
 const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   id: { column: 'id', type: 'string' },
-  projetCode: { column: 'projetCode', type: 'string' },
+  projectCode: { column: 'projectCode', type: 'string' },
   description: { column: 'description', type: 'string' },
-  porteur: { column: 'porteur', type: 'string' },
-  dateEcheance: { column: 'dateEcheance', type: 'string' },
-  statutCode: { column: 'statutCode', type: 'string' },
-  priorite: { column: 'priorite', type: 'string' },
+  owner: { column: 'owner', type: 'string' },
+  dueDate: { column: 'dueDate', type: 'string' },
+  statusCode: { column: 'statusCode', type: 'string' },
+  priority: { column: 'priority', type: 'string' },
   frequency: { column: 'frequency', type: 'string' },
-  nature: { column: 'nature', type: 'string' },
-  commentaires: { column: 'commentaires', type: 'string' },
+  type: { column: 'type', type: 'string' },
+  comments: { column: 'comments', type: 'string' },
   sourceId: { column: 'sourceId', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
@@ -46,46 +46,46 @@ function actionsRepo(): SheetRepository<ActionEntity> {
 
 export interface ActionPayload {
   id?: string;
-  projet: string;
+  project: string;
   description: string;
-  porteur: string;
-  dateEcheance: string;
-  statut: string;
-  priorite: string;
+  owner: string;
+  dueDate: string;
+  status: string;
+  priority: string;
   frequency: string;
-  nature: string;
-  commentaires: string;
+  type: string;
+  comments: string;
 }
 
 function toPayload(entity: ActionEntity): ActionPayload {
-  const projet = Referentiel.projects().find(p => p.code === entity.projetCode);
-  const statut = Referentiel.statuses('action').find(s => s.code === entity.statutCode);
+  const project = Referentiel.projects().find(p => p.code === entity.projectCode);
+  const status = Referentiel.statuses('action').find(s => s.code === entity.statusCode);
   return {
     id: entity.id,
-    projet: projet?.label || entity.projetCode,
+    project: project?.label || entity.projectCode,
     description: entity.description,
-    porteur: entity.porteur,
-    dateEcheance: entity.dateEcheance,
-    statut: statut?.label || entity.statutCode,
-    priorite: entity.priorite,
+    owner: entity.owner,
+    dueDate: entity.dueDate,
+    status: status?.label || entity.statusCode,
+    priority: entity.priority,
     frequency: entity.frequency,
-    nature: entity.nature,
-    commentaires: entity.commentaires
+    type: entity.type,
+    comments: entity.comments
   };
 }
 
 /** Résolution souple (code OU libellé, insensible à la casse) — une valeur non référencée est conservée telle quelle plutôt que rejetée, cohérent avec la gouvernance souple du reste du système. */
-function resolveProjetCode(rawProjet: string): string {
-  const needle = rawProjet.trim().toLowerCase();
+function resolveProjectCode(rawProject: string): string {
+  const needle = rawProject.trim().toLowerCase();
   if (!needle) return '';
   const match = Referentiel.projects().find(p => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
-  return match ? match.code : rawProjet.trim();
+  return match ? match.code : rawProject.trim();
 }
 
-function resolveStatutCode(rawStatut: string): string {
-  const needle = (rawStatut || '').trim().toLowerCase();
+function resolveStatusCode(rawStatus: string): string {
+  const needle = (rawStatus || '').trim().toLowerCase();
   const match = Referentiel.statuses('action').find(s => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
-  return match ? match.code : (rawStatut || '').trim();
+  return match ? match.code : (rawStatus || '').trim();
 }
 
 export function listActions(): ActionPayload[] {
@@ -94,15 +94,15 @@ export function listActions(): ActionPayload[] {
 
 export function createAction(payload: ActionPayload): ActionPayload {
   const entity = actionsRepo().insert({
-    projetCode: resolveProjetCode(payload.projet),
+    projectCode: resolveProjectCode(payload.project),
     description: payload.description,
-    porteur: payload.porteur,
-    dateEcheance: payload.dateEcheance || '',
-    statutCode: resolveStatutCode(payload.statut || 'Non commencé'),
-    priorite: payload.priorite || 'Moyenne',
+    owner: payload.owner,
+    dueDate: payload.dueDate || '',
+    statusCode: resolveStatusCode(payload.status || 'Not started'),
+    priority: payload.priority || 'Medium',
     frequency: payload.frequency || '',
-    nature: payload.nature || '',
-    commentaires: payload.commentaires || '',
+    type: payload.type || '',
+    comments: payload.comments || '',
     sourceId: ''
   });
   return toPayload(entity);
@@ -111,35 +111,35 @@ export function createAction(payload: ActionPayload): ActionPayload {
 export function updateAction(payload: ActionPayload): ActionPayload {
   if (!payload.id) throw new Error('Missing action id for update.');
   const entity = actionsRepo().update(payload.id, {
-    projetCode: resolveProjetCode(payload.projet),
+    projectCode: resolveProjectCode(payload.project),
     description: payload.description,
-    porteur: payload.porteur,
-    dateEcheance: payload.dateEcheance || '',
-    statutCode: resolveStatutCode(payload.statut),
-    priorite: payload.priorite,
+    owner: payload.owner,
+    dueDate: payload.dueDate || '',
+    statusCode: resolveStatusCode(payload.status),
+    priority: payload.priority,
     frequency: payload.frequency || '',
-    nature: payload.nature || '',
-    commentaires: payload.commentaires || ''
+    type: payload.type || '',
+    comments: payload.comments || ''
   });
   return toPayload(entity);
 }
 
-export function updateActionStatus(id: string, newStatut: string): { id: string; statut: string } {
-  actionsRepo().update(id, { statutCode: resolveStatutCode(newStatut) });
-  return { id, statut: newStatut };
+export function updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
+  actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+  return { id, status: newStatus };
 }
 
 export interface ConnectorActionInput {
-  projetCode: string;
+  projectCode: string;
   description: string;
-  porteur: string;
+  owner: string;
   sourceId: string;
   relation: Relation;
 }
 
 /**
  * Point d'entrée du connecteur notes de réunion (sync/index.ts) : dédoublonnage
- * par (projetCode, description) normalisés (même logique que l'ancien
+ * par (projectCode, description) normalisés (même logique que l'ancien
  * createActionsDeduped_ de backlog/Code.gs), puis lien vers la source dans
  * le graphe (§4.5) plutôt qu'un simple commentaire texte.
  * @return null si l'action existait déjà (doublon, ignoré).
@@ -147,19 +147,19 @@ export interface ConnectorActionInput {
 export function createActionFromConnector(input: ConnectorActionInput): ActionPayload | null {
   const existing = actionsRepo().findAll();
   const dedupKey = (p: string, d: string) => `${p.trim().toLowerCase()}|${d.trim().toLowerCase()}`;
-  const key = dedupKey(input.projetCode, input.description);
-  if (existing.some(a => dedupKey(a.projetCode, a.description) === key)) return null;
+  const key = dedupKey(input.projectCode, input.description);
+  if (existing.some(a => dedupKey(a.projectCode, a.description) === key)) return null;
 
   const entity = actionsRepo().insert({
-    projetCode: input.projetCode,
+    projectCode: input.projectCode,
     description: input.description,
-    porteur: input.porteur || 'Non assigné',
-    dateEcheance: '',
-    statutCode: resolveStatutCode('Non commencé'),
-    priorite: 'Moyenne',
+    owner: input.owner || 'Unassigned',
+    dueDate: '',
+    statusCode: resolveStatusCode('Not started'),
+    priority: 'Medium',
     frequency: '',
-    nature: 'CR Réunion',
-    commentaires: '',
+    type: 'Meeting notes',
+    comments: '',
     sourceId: input.sourceId
   });
 
