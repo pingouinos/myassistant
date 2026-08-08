@@ -4,18 +4,25 @@
  *
  * `ScriptProperties` étant cloisonnées par projet Apps Script (§4.4), CE
  * fichier tourne dans les trois modules mais chacun ne renseigne que les
- * clés qui le concernent — `getConfig()` ne lève que sur les clés
- * réellement requises pour fonctionner (voir REQUIRED_KEYS), pas sur les
- * trois `*_SPREADSHEET_ID` à la fois.
+ * clés qui le concernent.
+ *
+ * `getConfig()` ne lève **jamais** d'erreur par elle-même : elle retourne
+ * ce qui est configuré, chaîne vide sinon (comme le fait déjà
+ * `plannerSpreadsheetId`/`ragSpreadsheetId`/etc.) — chaque champ est
+ * validé par celui qui en a réellement besoin, à l'usage (voir
+ * `core/referentiel`'s `referentielId()`, qui lève `ReferentielError` au
+ * premier accès réel au référentiel, pas avant). Ce choix (plutôt qu'une
+ * validation éagère de type `REQUIRED_KEYS`) est ce qui permet à
+ * `planner` d'appeler `getConfig()` juste pour lire `plannerSpreadsheetId`
+ * sans être bloqué par l'absence de `REFERENTIEL_SPREADSHEET_ID` — un
+ * module doit rester déployable et fonctionnel indépendamment (§9).
  *
  * Jeu de propriétés `dev` distinct **obligatoire** : en environnement
  * `dev`, seules les clés préfixées `DEV_` sont lues, sans repli silencieux
  * sur les clés de prod — un module en `dev` sans sa propre configuration
- * doit échouer bruyamment, pas écrire dans le classeur de production par
- * accident.
+ * doit échouer bruyamment (au premier usage réel, pas ici) plutôt que
+ * d'écrire dans le classeur de production par accident.
  */
-
-import { ConfigError } from '../errors';
 
 export interface AppConfig {
   referentielSpreadsheetId: string;
@@ -50,31 +57,64 @@ export interface AppConfig {
   environment: 'dev' | 'prod';
 }
 
-/** Clés obligatoires pour TOUT module (le référentiel est toujours lu, même par planner). */
-const REQUIRED_KEYS = ['REFERENTIEL_SPREADSHEET_ID', 'NOTIFY_EMAIL'] as const;
+export type ConfigFieldType = 'string' | 'number' | 'stringList' | 'email';
+
+export interface ConfigFieldDescriptor {
+  /** Clé brute dans ScriptProperties, sans le préfixe DEV_ (voir prefixedKey_). */
+  key: string;
+  label: string;
+  description: string;
+  required: boolean;
+  type: ConfigFieldType;
+  /** Modules concernés — purement informatif, pour une UI de réglages qui afficherait ce champ partout. */
+  modules: Array<'rag' | 'backlog' | 'planner'>;
+}
+
+/**
+ * Description de tous les champs connus de `AppConfig`, utilisée par
+ * l'écran de réglages de chaque module (voir `ui/` de rag/backlog/planner)
+ * pour construire un formulaire plutôt que de faire éditer la grille brute
+ * de Script Properties. Ne préjuge pas de ce qui est réellement requis
+ * pour un module donné — un module ignore juste les champs qui ne le
+ * concernent pas.
+ */
+export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
+  { key: 'ENVIRONMENT', label: 'Environnement', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'] },
+  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', description: 'Classeur PLM_REFERENTIEL partagé (voir scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'] },
+  { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur propre', description: "Classeur opérationnel de rag (feuille LOGS...), distinct du référentiel.", required: false, type: 'string', modules: ['rag'] },
+  { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', required: false, type: 'string', modules: ['backlog'] },
+  { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", required: false, type: 'string', modules: ['planner'] },
+  { key: 'MARKDOWN_FOLDER_ID', label: 'Dossier Drive — Markdown GEM', description: 'Dossier où rag écrit les INDEX_*.md et fichiers par thème.', required: false, type: 'string', modules: ['rag'] },
+  { key: 'CONTENT_FOLDER_ID', label: 'Dossier Drive — contenu mail nettoyé', description: 'Dossier où rag écrit le contenu nettoyé de chaque fil Gmail.', required: false, type: 'string', modules: ['rag'] },
+  { key: 'SCAN_FOLDER_IDS', label: 'Dossiers Drive scannés', description: 'IDs séparés par des virgules — dossiers balayés par la découverte rag.', required: false, type: 'stringList', modules: ['rag'] },
+  { key: 'MEETING_NOTES_FOLDER_ID', label: 'Dossier des notes de réunion', description: "Un des dossiers scannés ci-dessus, désigné comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: 'string', modules: ['rag'] },
+  { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', description: 'Défaut 120 — voir §5.2.1.', required: false, type: 'number', modules: ['rag'] },
+  { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", required: false, type: 'string', modules: ['rag'] },
+  { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'] },
+  { key: 'MAIL_SENDER_WHITELIST', label: 'Liste blanche expéditeurs/domaines', description: "Séparés par des virgules — ex. @entreprise.com, nom@partenaire.com.", required: false, type: 'stringList', modules: ['rag'] },
+  { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'] }
+];
 
 let cached: AppConfig | null = null;
+
+function prefixedKey_(bareKey: string, environment: 'dev' | 'prod'): string {
+  return environment === 'dev' ? `DEV_${bareKey}` : bareKey;
+}
+
+function currentEnvironment_(): 'dev' | 'prod' {
+  const raw = (PropertiesService.getScriptProperties().getProperty('ENVIRONMENT') || 'prod').trim();
+  return raw === 'dev' ? 'dev' : 'prod';
+}
 
 export function getConfig(forceRefresh = false): AppConfig {
   if (cached && !forceRefresh) return cached;
 
   const props = PropertiesService.getScriptProperties();
-  const environment = (props.getProperty('ENVIRONMENT') || 'prod').trim() as 'dev' | 'prod';
-  const prefix = environment === 'dev' ? 'DEV_' : '';
-
-  const get = (key: string): string | null => props.getProperty(prefix + key);
-
-  const missing = REQUIRED_KEYS.filter(k => !get(k));
-  if (missing.length > 0) {
-    throw new ConfigError(
-      `Propriétés de script manquantes (environnement "${environment}") : ` +
-      missing.map(k => prefix + k).join(', ') +
-      `. Voir scripts/print-properties.mjs pour générer le bloc à saisir dans ce projet.`
-    );
-  }
+  const environment = currentEnvironment_();
+  const get = (key: string): string | null => props.getProperty(prefixedKey_(key, environment));
 
   cached = {
-    referentielSpreadsheetId: get('REFERENTIEL_SPREADSHEET_ID')!,
+    referentielSpreadsheetId: get('REFERENTIEL_SPREADSHEET_ID') || '',
     ragSpreadsheetId: get('RAG_SPREADSHEET_ID') || '',
     backlogSpreadsheetId: get('BACKLOG_SPREADSHEET_ID') || '',
     plannerSpreadsheetId: get('PLANNER_SPREADSHEET_ID') || '',
@@ -86,13 +126,52 @@ export function getConfig(forceRefresh = false): AppConfig {
     mailPermanentLabel: get('MAIL_PERMANENT_LABEL') || 'PLM/Permanent',
     mailLabelPrefix: get('MAIL_LABEL_PREFIX') || 'PLM/',
     mailSenderWhitelist: (get('MAIL_SENDER_WHITELIST') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
-    notifyEmail: get('NOTIFY_EMAIL')!,
+    notifyEmail: get('NOTIFY_EMAIL') || '',
     environment
   };
   return cached;
 }
 
-/** À appeler après toute modification manuelle des ScriptProperties dans l'éditeur. */
+/** À appeler après toute modification manuelle des ScriptProperties dans l'éditeur, ou après setConfigValue. */
 export function invalidateConfigCache(): void {
   cached = null;
+}
+
+/**
+ * Écrit une propriété de script en respectant le préfixe d'environnement
+ * courant (dev/prod), puis invalide le cache — pour qu'un écran de
+ * réglages (voir chaque module `ui/`) puisse modifier la config du projet
+ * courant sans redéploiement. `bareKey` est l'un des `key` de `CONFIG_FIELDS`.
+ */
+export function setConfigValue(bareKey: string, value: string): void {
+  const environment = currentEnvironment_();
+  PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
+  invalidateConfigCache();
+}
+
+/** Comme setConfigValue, mais pour plusieurs champs en une seule écriture (setProperties) — utilisé par l'écran de réglages de chaque module (bouton "Enregistrer" unique). */
+export function setConfigValues(values: Record<string, string>): void {
+  const environment = currentEnvironment_();
+  const props: Record<string, string> = {};
+  Object.keys(values).forEach(bareKey => {
+    props[prefixedKey_(bareKey, environment)] = values[bareKey];
+  });
+  PropertiesService.getScriptProperties().setProperties(props);
+  invalidateConfigCache();
+}
+
+/**
+ * Valeurs actuelles de tous les `CONFIG_FIELDS`, déjà résolues avec le
+ * préfixe d'environnement courant — c'est ce que lit un écran de réglages
+ * pour pré-remplir son formulaire (pas besoin de connaître la logique de
+ * préfixage ni les clés ScriptProperties brutes).
+ */
+export function getConfigValues(): Record<string, string> {
+  const environment = currentEnvironment_();
+  const props = PropertiesService.getScriptProperties();
+  const values: Record<string, string> = {};
+  CONFIG_FIELDS.forEach(field => {
+    values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || '';
+  });
+  return values;
 }

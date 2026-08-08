@@ -32,3 +32,65 @@ document.getElementById('btn-clear-quarantine').addEventListener('click', functi
     })
     .api_clearDriveQuarantine();
 });
+
+// Réglages : formulaire construit dynamiquement à partir de getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plutôt que codé
+// en dur ici.
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function loadConfigForm() {
+  var container = document.getElementById('config-fields');
+  var result = document.getElementById('config-result');
+  result.textContent = 'Chargement...';
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          container.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-field">' +
+              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+              '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+              '</div>';
+          }).join('');
+          result.textContent = '';
+        })
+        .withFailureHandler(function (error) {
+          result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+        })
+        .api_getConfigValues();
+    })
+    .withFailureHandler(function (error) {
+      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    })
+    .api_getConfigFields();
+}
+
+document.getElementById('btn-save-config').addEventListener('click', function () {
+  var values = {};
+  document.querySelectorAll('.config-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  var result = document.getElementById('config-result');
+  result.textContent = 'Enregistrement...';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      result.textContent = 'Réglages enregistrés.';
+    })
+    .withFailureHandler(function (error) {
+      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    })
+    .api_setConfigValues(values);
+});
+
+loadConfigForm();

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : de3f997 — 2026-08-08T09:40:05.627Z
+ * Build   : 6762c52 — 2026-08-08T09:56:09.946Z
  */
-var BUILD_INFO = { sha: 'de3f997', date: '2026-08-08T09:40:05.627Z' };
+var BUILD_INFO = { sha: '6762c52', date: '2026-08-08T09:56:09.946Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -326,283 +326,79 @@ var App = (() => {
     return Math.max(min, Math.min(max, num));
   }
 
-  // src/service/cache.ts
-  var CACHE_CHUNK_SIZE = 4e4;
-  var CACHE_TTL_SECONDS = 21600;
-  var SCHEMA_CACHE_TTL_SECONDS = 300;
-  var CACHE_KEYS = {
-    SCHEMA: "planner_schema_v1",
-    TASKS: "planner_tasks_v1",
-    IDROWMAP: "planner_idrowmap_v1",
-    RESOURCES: "planner_resources_v1",
-    ADMINS: "planner_admins_v1"
-  };
-  function namespacedCacheKey(key) {
-    const id = getActiveSpreadsheetId();
-    return id ? `${key}:${id}` : key;
+  // ../core/src/config/index.ts
+  var CONFIG_FIELDS = [
+    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur PLM_REFERENTIEL partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"] },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"] },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"] },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"] },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"] },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"] },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"] }
+  ];
+  var cached = null;
+  function prefixedKey_(bareKey, environment) {
+    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
   }
-  function cacheSet(key, value, ttlSeconds) {
-    const namespacedKey = namespacedCacheKey(key);
-    const cache = CacheService.getScriptCache();
-    const json = JSON.stringify(value);
-    const chunkCount = Math.ceil(json.length / CACHE_CHUNK_SIZE) || 1;
-    const payload = {};
-    payload[namespacedKey + "__meta"] = String(chunkCount);
-    for (let i = 0; i < chunkCount; i++) {
-      payload[namespacedKey + "__" + i] = json.substring(i * CACHE_CHUNK_SIZE, (i + 1) * CACHE_CHUNK_SIZE);
-    }
-    cache.putAll(payload, ttlSeconds || CACHE_TTL_SECONDS);
+  function currentEnvironment_() {
+    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
+    return raw === "dev" ? "dev" : "prod";
   }
-  function cacheGet(key) {
-    const namespacedKey = namespacedCacheKey(key);
-    const cache = CacheService.getScriptCache();
-    const metaStr = cache.get(namespacedKey + "__meta");
-    if (metaStr === null) return null;
-    const chunkCount = parseInt(metaStr, 10);
-    const chunkKeys = [];
-    for (let i = 0; i < chunkCount; i++) chunkKeys.push(namespacedKey + "__" + i);
-    const parts = cache.getAll(chunkKeys);
-    let json = "";
-    for (let j = 0; j < chunkCount; j++) {
-      const part = parts[namespacedKey + "__" + j];
-      if (part === void 0) return null;
-      json += part;
-    }
-    try {
-      return JSON.parse(json);
-    } catch {
-      return null;
-    }
+  function getConfig(forceRefresh = false) {
+    if (cached && !forceRefresh) return cached;
+    const props = PropertiesService.getScriptProperties();
+    const environment = currentEnvironment_();
+    const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    cached = {
+      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
+      ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
+      backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
+      plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
+      markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
+      contentFolderId: get("CONTENT_FOLDER_ID") || "",
+      scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
+      mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
+      mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
+      mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
+      mailSenderWhitelist: (get("MAIL_SENDER_WHITELIST") || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+      notifyEmail: get("NOTIFY_EMAIL") || "",
+      environment
+    };
+    return cached;
   }
-  function cacheRemove(key) {
-    const namespacedKey = namespacedCacheKey(key);
-    const cache = CacheService.getScriptCache();
-    const metaStr = cache.get(namespacedKey + "__meta");
-    const keysToRemove = [namespacedKey + "__meta"];
-    if (metaStr !== null) {
-      const chunkCount = parseInt(metaStr, 10);
-      for (let i = 0; i < chunkCount; i++) keysToRemove.push(namespacedKey + "__" + i);
-    }
-    cache.removeAll(keysToRemove);
+  function invalidateConfigCache() {
+    cached = null;
   }
-  function clearAllCaches() {
-    cacheRemove(CACHE_KEYS.SCHEMA);
-    cacheRemove(CACHE_KEYS.TASKS);
-    cacheRemove(CACHE_KEYS.IDROWMAP);
-    cacheRemove(CACHE_KEYS.RESOURCES);
-    cacheRemove(CACHE_KEYS.ADMINS);
+  function setConfigValue(bareKey, value) {
+    const environment = currentEnvironment_();
+    PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
+    invalidateConfigCache();
   }
-
-  // src/service/config.ts
-  var ACTIVE_SHEET_PROPERTY = "ACTIVE_SPREADSHEET_ID";
-  var ADMINS_SHEET_NAME = "Admins";
-  var activeSpreadsheetIdMemo;
-  function getActiveSpreadsheetId() {
-    if (activeSpreadsheetIdMemo === void 0) {
-      activeSpreadsheetIdMemo = PropertiesService.getScriptProperties().getProperty(ACTIVE_SHEET_PROPERTY) || null;
-    }
-    return activeSpreadsheetIdMemo;
-  }
-  function extractSpreadsheetId(urlOrId) {
-    const str = String(urlOrId || "").trim();
-    const match = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(str);
-    if (match) return match[1];
-    if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
-    throw new Error("Invalid Google Sheet URL or ID. Paste the full sheet URL (e.g. https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).");
-  }
-  function setActiveSpreadsheet(urlOrId) {
-    if (getActiveSpreadsheetId() && getProjectAdmins(false).length && !isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
-    }
-    const id = extractSpreadsheetId(urlOrId);
-    let ss;
-    try {
-      ss = SpreadsheetApp.openById(id);
-    } catch {
-      throw new Error("Could not open this Google Sheet. Check the URL and that you have access to it.");
-    }
-    PropertiesService.getScriptProperties().setProperty(ACTIVE_SHEET_PROPERTY, id);
-    activeSpreadsheetIdMemo = id;
-    clearAllCaches();
-    return { id, name: ss.getName(), url: ss.getUrl(), isAdmin: isCurrentUserAdmin(), currentUserEmail: getCurrentUserEmail() };
-  }
-  function getCurrentUserEmail() {
-    try {
-      return String(Session.getActiveUser().getEmail() || "").toLowerCase();
-    } catch {
-      return "";
-    }
-  }
-  function getActiveProjectInfo() {
-    const id = getActiveSpreadsheetId();
-    if (!id) return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
-    try {
-      const ss = SpreadsheetApp.openById(id);
-      return {
-        configured: true,
-        id,
-        name: ss.getName(),
-        url: ss.getUrl(),
-        isAdmin: isCurrentUserAdmin(),
-        currentUserEmail: getCurrentUserEmail()
-      };
-    } catch {
-      return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
-    }
-  }
-  function getProjectAdmins(forceRefresh = false) {
-    if (!forceRefresh) {
-      const cached = cacheGet(CACHE_KEYS.ADMINS);
-      if (cached) return cached;
-    }
-    const id = getActiveSpreadsheetId();
-    if (!id) return [];
-    const ss = SpreadsheetApp.openById(id);
-    const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
-    if (!sheet) return [];
-    const lastRow = sheet.getLastRow();
-    const emails = [];
-    if (lastRow >= 2) {
-      const seen = {};
-      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
-        const email = String(row[0] || "").trim().toLowerCase();
-        if (email && !seen[email]) {
-          seen[email] = true;
-          emails.push(email);
-        }
-      });
-    }
-    cacheSet(CACHE_KEYS.ADMINS, emails, 300);
-    return emails;
-  }
-  function isCurrentUserAdmin() {
-    const admins = getProjectAdmins(false);
-    if (!admins.length) return true;
-    const email = getCurrentUserEmail();
-    return !!email && admins.indexOf(email) !== -1;
-  }
-  function assertIsAdmin() {
-    if (!isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
-    }
-  }
-  function setProjectAdmins(emails) {
-    const id = getActiveSpreadsheetId();
-    if (!id) throw new Error("No active project configured.");
-    const currentAdmins = getProjectAdmins(false);
-    if (currentAdmins.length && !isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
-    }
-    const normalized = (Array.isArray(emails) ? emails : []).map((e) => String(e || "").trim().toLowerCase()).filter((e, idx, arr) => e && arr.indexOf(e) === idx);
-    const ss = SpreadsheetApp.openById(id);
-    let sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
-    if (sheet) {
-      sheet.clear();
-    } else {
-      sheet = ss.insertSheet(ADMINS_SHEET_NAME);
-    }
-    sheet.getRange(1, 1, 1, 1).setValues([["Email"]]).setFontWeight("bold").setBackground("#f1f3f4");
-    if (normalized.length) {
-      sheet.getRange(2, 1, normalized.length, 1).setValues(normalized.map((e) => [e]));
-    }
-    sheet.setFrozenRows(1);
-    cacheSet(CACHE_KEYS.ADMINS, normalized, 300);
-    return normalized;
-  }
-
-  // src/service/schema.ts
-  var SHEET_NAME = "Tasks";
-  var RESOURCES_SHEET_NAME = "Resources";
-  var REQUIRED_FIELDS = ["id", "name", "start", "end"];
-  var FIELD_SYNONYMS = {
-    id: ["id", "identifiant", "code"],
-    name: ["tache", "nom", "name", "task", "titre", "libelle"],
-    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
-    end: ["datefin", "fin", "enddate", "end", "dfin"],
-    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
-    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
-    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
-    color: ["couleur", "color", "couleurhex", "hexcolor"],
-    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
-    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"]
-  };
-  function getTasksSheet() {
-    const id = getActiveSpreadsheetId();
-    if (!id) throw new Error('No source Google Sheet configured. Use the "\u2699\uFE0F" button to select one.');
-    let ss;
-    try {
-      ss = SpreadsheetApp.openById(id);
-    } catch {
-      throw new Error("Could not open the configured Google Sheet. Check your access rights or switch to a different sheet.");
-    }
-    const sheet = ss.getSheetByName(SHEET_NAME);
-    if (!sheet) {
-      throw new Error(`Sheet "${SHEET_NAME}" not found in "${ss.getName()}". Use the "\u2795 Create sample" button on the configuration screen to generate it automatically.`);
-    }
-    return sheet;
-  }
-  function getSchema(forceRefresh = false) {
-    if (!forceRefresh) {
-      const cached = cacheGet(CACHE_KEYS.SCHEMA);
-      if (cached) return cached;
-    }
-    const sheet = getTasksSheet();
-    const lastCol = sheet.getLastColumn();
-    if (lastCol === 0) {
-      throw new Error(`Sheet "${SHEET_NAME}" is empty: add at least a header row on row 1.`);
-    }
-    const rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-    const map = {};
-    const extra = [];
-    rawHeaders.forEach((rawHeader, index) => {
-      const header = String(rawHeader || "").trim();
-      if (!header) return;
-      const norm = normalizeKey(header);
-      let matchedKey = null;
-      for (const key in FIELD_SYNONYMS) {
-        if (FIELD_SYNONYMS[key].indexOf(norm) !== -1) {
-          matchedKey = key;
-          break;
-        }
-      }
-      if (matchedKey && !map[matchedKey]) {
-        map[matchedKey] = { header, index };
-      } else {
-        extra.push({ header, index });
-      }
+  function setConfigValues(values) {
+    const environment = currentEnvironment_();
+    const props = {};
+    Object.keys(values).forEach((bareKey) => {
+      props[prefixedKey_(bareKey, environment)] = values[bareKey];
     });
-    const missing = REQUIRED_FIELDS.filter((f) => !map[f]);
-    if (missing.length > 0) {
-      throw new Error(`Required column(s) not found in sheet "${SHEET_NAME}": ${missing.join(", ")}. Check the header row (e.g. ID, Task, Start Date, End Date).`);
-    }
-    const schema = { map, extra, columnCount: lastCol };
-    cacheSet(CACHE_KEYS.SCHEMA, schema, SCHEMA_CACHE_TTL_SECONDS);
-    return schema;
+    PropertiesService.getScriptProperties().setProperties(props);
+    invalidateConfigCache();
   }
-  function getResourcesList(forceRefresh = false) {
-    if (!forceRefresh) {
-      const cached = cacheGet(CACHE_KEYS.RESOURCES);
-      if (cached) return cached;
-    }
-    const id = getActiveSpreadsheetId();
-    if (!id) return [];
-    const ss = SpreadsheetApp.openById(id);
-    const sheet = ss.getSheetByName(RESOURCES_SHEET_NAME);
-    if (!sheet) return [];
-    const lastRow = sheet.getLastRow();
-    const names = [];
-    if (lastRow >= 2) {
-      const seen = {};
-      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
-        const name = String(row[0] || "").trim();
-        if (name && !seen[name]) {
-          seen[name] = true;
-          names.push(name);
-        }
-      });
-    }
-    cacheSet(CACHE_KEYS.RESOURCES, names, SCHEMA_CACHE_TTL_SECONDS);
-    return names;
+  function getConfigValues() {
+    const environment = currentEnvironment_();
+    const props = PropertiesService.getScriptProperties();
+    const values = {};
+    CONFIG_FIELDS.forEach((field) => {
+      values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || "";
+    });
+    return values;
   }
 
   // ../core/src/errors/index.ts
@@ -739,6 +535,291 @@ ${stack}`
   };
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
+
+  // src/service/cache.ts
+  var CACHE_CHUNK_SIZE = 4e4;
+  var CACHE_TTL_SECONDS = 21600;
+  var SCHEMA_CACHE_TTL_SECONDS = 300;
+  var CACHE_KEYS = {
+    SCHEMA: "planner_schema_v1",
+    TASKS: "planner_tasks_v1",
+    IDROWMAP: "planner_idrowmap_v1",
+    RESOURCES: "planner_resources_v1",
+    ADMINS: "planner_admins_v1"
+  };
+  function namespacedCacheKey(key) {
+    const id = getActiveSpreadsheetId();
+    return id ? `${key}:${id}` : key;
+  }
+  function cacheSet(key, value, ttlSeconds) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const json = JSON.stringify(value);
+    const chunkCount = Math.ceil(json.length / CACHE_CHUNK_SIZE) || 1;
+    const payload = {};
+    payload[namespacedKey + "__meta"] = String(chunkCount);
+    for (let i = 0; i < chunkCount; i++) {
+      payload[namespacedKey + "__" + i] = json.substring(i * CACHE_CHUNK_SIZE, (i + 1) * CACHE_CHUNK_SIZE);
+    }
+    cache.putAll(payload, ttlSeconds || CACHE_TTL_SECONDS);
+  }
+  function cacheGet(key) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const metaStr = cache.get(namespacedKey + "__meta");
+    if (metaStr === null) return null;
+    const chunkCount = parseInt(metaStr, 10);
+    const chunkKeys = [];
+    for (let i = 0; i < chunkCount; i++) chunkKeys.push(namespacedKey + "__" + i);
+    const parts = cache.getAll(chunkKeys);
+    let json = "";
+    for (let j = 0; j < chunkCount; j++) {
+      const part = parts[namespacedKey + "__" + j];
+      if (part === void 0) return null;
+      json += part;
+    }
+    try {
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
+  }
+  function cacheRemove(key) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const metaStr = cache.get(namespacedKey + "__meta");
+    const keysToRemove = [namespacedKey + "__meta"];
+    if (metaStr !== null) {
+      const chunkCount = parseInt(metaStr, 10);
+      for (let i = 0; i < chunkCount; i++) keysToRemove.push(namespacedKey + "__" + i);
+    }
+    cache.removeAll(keysToRemove);
+  }
+  function clearAllCaches() {
+    cacheRemove(CACHE_KEYS.SCHEMA);
+    cacheRemove(CACHE_KEYS.TASKS);
+    cacheRemove(CACHE_KEYS.IDROWMAP);
+    cacheRemove(CACHE_KEYS.RESOURCES);
+    cacheRemove(CACHE_KEYS.ADMINS);
+  }
+
+  // src/service/config.ts
+  var ADMINS_SHEET_NAME = "Admins";
+  function getActiveSpreadsheetId() {
+    return getConfig().plannerSpreadsheetId || null;
+  }
+  function extractSpreadsheetId(urlOrId) {
+    const str = String(urlOrId || "").trim();
+    const match = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(str);
+    if (match) return match[1];
+    if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
+    throw new Error("Invalid Google Sheet URL or ID. Paste the full sheet URL (e.g. https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).");
+  }
+  function setActiveSpreadsheet(urlOrId) {
+    if (getActiveSpreadsheetId() && getProjectAdmins(false).length && !isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+    const id = extractSpreadsheetId(urlOrId);
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch {
+      throw new Error("Could not open this Google Sheet. Check the URL and that you have access to it.");
+    }
+    setConfigValue("PLANNER_SPREADSHEET_ID", id);
+    clearAllCaches();
+    return { id, name: ss.getName(), url: ss.getUrl(), isAdmin: isCurrentUserAdmin(), currentUserEmail: getCurrentUserEmail() };
+  }
+  function getCurrentUserEmail() {
+    try {
+      return String(Session.getActiveUser().getEmail() || "").toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+  function getActiveProjectInfo() {
+    const id = getActiveSpreadsheetId();
+    if (!id) return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
+    try {
+      const ss = SpreadsheetApp.openById(id);
+      return {
+        configured: true,
+        id,
+        name: ss.getName(),
+        url: ss.getUrl(),
+        isAdmin: isCurrentUserAdmin(),
+        currentUserEmail: getCurrentUserEmail()
+      };
+    } catch {
+      return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
+    }
+  }
+  function getProjectAdmins(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached2 = cacheGet(CACHE_KEYS.ADMINS);
+      if (cached2) return cached2;
+    }
+    const id = getActiveSpreadsheetId();
+    if (!id) return [];
+    const ss = SpreadsheetApp.openById(id);
+    const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
+    if (!sheet) return [];
+    const lastRow = sheet.getLastRow();
+    const emails = [];
+    if (lastRow >= 2) {
+      const seen = {};
+      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
+        const email = String(row[0] || "").trim().toLowerCase();
+        if (email && !seen[email]) {
+          seen[email] = true;
+          emails.push(email);
+        }
+      });
+    }
+    cacheSet(CACHE_KEYS.ADMINS, emails, 300);
+    return emails;
+  }
+  function isCurrentUserAdmin() {
+    const admins = getProjectAdmins(false);
+    if (!admins.length) return true;
+    const email = getCurrentUserEmail();
+    return !!email && admins.indexOf(email) !== -1;
+  }
+  function assertIsAdmin() {
+    if (!isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+  }
+  function setProjectAdmins(emails) {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error("No active project configured.");
+    const currentAdmins = getProjectAdmins(false);
+    if (currentAdmins.length && !isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+    const normalized = (Array.isArray(emails) ? emails : []).map((e) => String(e || "").trim().toLowerCase()).filter((e, idx, arr) => e && arr.indexOf(e) === idx);
+    const ss = SpreadsheetApp.openById(id);
+    let sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
+    if (sheet) {
+      sheet.clear();
+    } else {
+      sheet = ss.insertSheet(ADMINS_SHEET_NAME);
+    }
+    sheet.getRange(1, 1, 1, 1).setValues([["Email"]]).setFontWeight("bold").setBackground("#f1f3f4");
+    if (normalized.length) {
+      sheet.getRange(2, 1, normalized.length, 1).setValues(normalized.map((e) => [e]));
+    }
+    sheet.setFrozenRows(1);
+    cacheSet(CACHE_KEYS.ADMINS, normalized, 300);
+    return normalized;
+  }
+  function getPlannerConfigFields() {
+    return CONFIG_FIELDS.filter((f) => f.modules.includes("planner"));
+  }
+  function getSharedConfigValues() {
+    assertIsAdmin();
+    return getConfigValues();
+  }
+  function setSharedConfigValues(values) {
+    assertIsAdmin();
+    setConfigValues(values);
+    return getConfigValues();
+  }
+
+  // src/service/schema.ts
+  var SHEET_NAME = "Tasks";
+  var RESOURCES_SHEET_NAME = "Resources";
+  var REQUIRED_FIELDS = ["id", "name", "start", "end"];
+  var FIELD_SYNONYMS = {
+    id: ["id", "identifiant", "code"],
+    name: ["tache", "nom", "name", "task", "titre", "libelle"],
+    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
+    end: ["datefin", "fin", "enddate", "end", "dfin"],
+    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
+    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
+    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
+    color: ["couleur", "color", "couleurhex", "hexcolor"],
+    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
+    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"]
+  };
+  function getTasksSheet() {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error('No source Google Sheet configured. Use the "\u2699\uFE0F" button to select one.');
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch {
+      throw new Error("Could not open the configured Google Sheet. Check your access rights or switch to a different sheet.");
+    }
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) {
+      throw new Error(`Sheet "${SHEET_NAME}" not found in "${ss.getName()}". Use the "\u2795 Create sample" button on the configuration screen to generate it automatically.`);
+    }
+    return sheet;
+  }
+  function getSchema(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached2 = cacheGet(CACHE_KEYS.SCHEMA);
+      if (cached2) return cached2;
+    }
+    const sheet = getTasksSheet();
+    const lastCol = sheet.getLastColumn();
+    if (lastCol === 0) {
+      throw new Error(`Sheet "${SHEET_NAME}" is empty: add at least a header row on row 1.`);
+    }
+    const rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const map = {};
+    const extra = [];
+    rawHeaders.forEach((rawHeader, index) => {
+      const header = String(rawHeader || "").trim();
+      if (!header) return;
+      const norm = normalizeKey(header);
+      let matchedKey = null;
+      for (const key in FIELD_SYNONYMS) {
+        if (FIELD_SYNONYMS[key].indexOf(norm) !== -1) {
+          matchedKey = key;
+          break;
+        }
+      }
+      if (matchedKey && !map[matchedKey]) {
+        map[matchedKey] = { header, index };
+      } else {
+        extra.push({ header, index });
+      }
+    });
+    const missing = REQUIRED_FIELDS.filter((f) => !map[f]);
+    if (missing.length > 0) {
+      throw new Error(`Required column(s) not found in sheet "${SHEET_NAME}": ${missing.join(", ")}. Check the header row (e.g. ID, Task, Start Date, End Date).`);
+    }
+    const schema = { map, extra, columnCount: lastCol };
+    cacheSet(CACHE_KEYS.SCHEMA, schema, SCHEMA_CACHE_TTL_SECONDS);
+    return schema;
+  }
+  function getResourcesList(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached2 = cacheGet(CACHE_KEYS.RESOURCES);
+      if (cached2) return cached2;
+    }
+    const id = getActiveSpreadsheetId();
+    if (!id) return [];
+    const ss = SpreadsheetApp.openById(id);
+    const sheet = ss.getSheetByName(RESOURCES_SHEET_NAME);
+    if (!sheet) return [];
+    const lastRow = sheet.getLastRow();
+    const names = [];
+    if (lastRow >= 2) {
+      const seen = {};
+      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
+        const name = String(row[0] || "").trim();
+        if (name && !seen[name]) {
+          seen[name] = true;
+          names.push(name);
+        }
+      });
+    }
+    cacheSet(CACHE_KEYS.RESOURCES, names, SCHEMA_CACHE_TTL_SECONDS);
+    return names;
+  }
 
   // src/service/tasks.ts
   function getProjectData(forceRefresh) {
@@ -1273,6 +1354,17 @@ ${stack}`
         <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
       </div>
       <div id="adminsStatus" class="config-status"></div>
+    </div>
+
+    <div id="sharedConfigSection" class="admins-section">
+      <h2><span data-icon="settings"></span> Shared settings</h2>
+      <p>Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
+         Affects this deployment for everyone \u2014 same idea as the settings screen in <code>rag</code>/<code>backlog</code>.</p>
+      <div id="sharedConfigFields"></div>
+      <div class="config-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> Save settings</button>
+      </div>
+      <div id="sharedConfigStatus" class="config-status"></div>
     </div>
   </div>
 </div>
@@ -2585,6 +2677,7 @@ function wireConfigEvents_() {
     document.getElementById('configStatus').innerHTML = '';
     showConfigScreen_(true);
     renderAdminsSection_();
+    renderSharedConfigSection_();
   });
   document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
@@ -2592,6 +2685,7 @@ function wireConfigEvents_() {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
   document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+  document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
 }
 
 /**
@@ -2642,6 +2736,71 @@ function handleSaveAdmins_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .setProjectAdmins(emails);
+}
+
+/**
+ * Affiche/masque et alimente la section "Shared settings" : m\xEAmes r\xE8gles
+ * de visibilit\xE9 que "Project Admins" (admin courant + projet d\xE9j\xE0 actif).
+ * Construit le formulaire dynamiquement \xE0 partir de getPlannerConfigFields()
+ * (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que de
+ * coder les champs en dur ici \u2014 coh\xE9rent avec le principe d\xE9j\xE0 appliqu\xE9 au
+ * formulaire de t\xE2che (buildFormFieldsHtml_).
+ */
+function renderSharedConfigSection_() {
+  var section = document.getElementById('sharedConfigSection');
+  if (isReadOnly_ || !currentProjectInfo) {
+    section.classList.remove('visible');
+    return;
+  }
+  section.classList.add('visible');
+  var statusEl = document.getElementById('sharedConfigStatus');
+  var fieldsContainer = document.getElementById('sharedConfigFields');
+  statusEl.innerHTML = '<em>Loading\u2026</em>';
+  fieldsContainer.innerHTML = '';
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          fieldsContainer.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-field">' +
+              '<label>' + escapeHtml_(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="shared-config-field" data-key="' + attr_(f.key) + '" value="' + attr_(value) + '">' +
+              '<div class="field-hint">' + escapeHtml_(f.description) + '</div>' +
+              '</div>';
+          }).join('');
+          statusEl.innerHTML = '';
+        })
+        .withFailureHandler(function (err) {
+          statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+        })
+        .getSharedConfigValues();
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getPlannerConfigFields();
+}
+
+/** Enregistre tous les champs du formulaire de r\xE9glages partag\xE9s en un seul appel serveur. */
+function handleSaveSharedConfig_() {
+  var statusEl = document.getElementById('sharedConfigStatus');
+  var values = {};
+  document.querySelectorAll('.shared-config-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  statusEl.innerHTML = '<em>Saving\u2026</em>';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Settings saved.</div>';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setSharedConfigValues(values);
 }
 
 function showConfigScreen_(cancelable) {
@@ -3799,6 +3958,9 @@ function colorForRootAncestor_(rootId) {
     setActiveSpreadsheet,
     getProjectAdmins,
     setProjectAdmins,
+    getPlannerConfigFields,
+    getSharedConfigValues,
+    setSharedConfigValues: (values) => setSharedConfigValues(values),
     setupSampleSheet,
     getProjectData,
     createTask: (payload) => createTask(payload),
@@ -3816,6 +3978,9 @@ function getActiveProjectInfo() { return App.api.getActiveProjectInfo(); }
 function setActiveSpreadsheet(urlOrId) { return App.api.setActiveSpreadsheet(urlOrId); }
 function getProjectAdmins() { return App.api.getProjectAdmins(); }
 function setProjectAdmins(emails) { return App.api.setProjectAdmins(emails); }
+function getPlannerConfigFields() { return App.api.getPlannerConfigFields(); }
+function getSharedConfigValues() { return App.api.getSharedConfigValues(); }
+function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }
 function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }
 function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }
 function createTask(payload) { return App.api.createTask(payload); }

@@ -5,6 +5,7 @@
 
 import { listActions, createAction, updateAction, updateActionStatus, ActionPayload } from './service';
 import { syncMeetingNotesTrigger } from './sync';
+import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -37,5 +38,15 @@ export const api = {
   },
   updateActionStatus(id: string, newStatut: string): { id: string; statut: string } {
     return updateActionStatus(id, newStatut);
+  },
+  getConfigFields(): ConfigFieldDescriptor[] {
+    return CONFIG_FIELDS.filter(f => f.modules.includes('backlog'));
+  },
+  getConfigValues(): Record<string, string> {
+    return getConfigValues();
+  },
+  setConfigValues(values: Record<string, string>): Record<string, string> {
+    setConfigValues(values);
+    return getConfigValues();
   }
 };

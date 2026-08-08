@@ -1,28 +1,25 @@
 /**
  * Gère la Google Sheet "active" (source de données courante) et la liste
- * d'administrateurs du projet actif — porté depuis l'ancien
- * ProjectConfig.gs. `planner` garde volontairement CE mécanisme (pas
- * `@myassistant/core`'s `getConfig()`) : c'est le seul module où
- * l'utilisateur bascule la source de données à l'exécution, pas à la
- * configuration du script — le référentiel partagé ne concerne pas
- * `planner` (ARCHITECTURE.md : "un projet y est une Sheet entière").
+ * d'administrateurs du projet actif.
  *
- * ⚠️ Sécurité : ce réglage est global au déploiement. Voir le README pour
- * la note sur l'accès "Anyone, even anonymous" et la gestion d'admins.
+ * Corrige l'écart D-009 (DECISIONS.md) : `planner` lit/écrit désormais son
+ * ID de classeur actif via `core/config` (`plannerSpreadsheetId`,
+ * ScriptProperty `PLANNER_SPREADSHEET_ID`) au lieu d'une propriété locale
+ * dupliquée — même mécanisme que `rag`/`backlog`. Ce qui RESTE local à ce
+ * fichier (liste d'admins, bascule d'une Sheet à l'autre à l'exécution)
+ * n'a pas d'équivalent dans `core` : ce sont des concepts propres à
+ * `planner` (onglet "Admins", multi-projets), pas des `ScriptProperties`
+ * partagées avec les deux autres modules.
  */
 
+import { getConfig, setConfigValue, setConfigValues, invalidateConfigCache, CONFIG_FIELDS, getConfigValues } from '@myassistant/core';
+import type { ConfigFieldDescriptor } from '@myassistant/core';
 import { CACHE_KEYS, cacheGet, cacheSet, clearAllCaches } from './cache';
 
-const ACTIVE_SHEET_PROPERTY = 'ACTIVE_SPREADSHEET_ID';
 const ADMINS_SHEET_NAME = 'Admins';
 
-let activeSpreadsheetIdMemo: string | null | undefined;
-
 export function getActiveSpreadsheetId(): string | null {
-  if (activeSpreadsheetIdMemo === undefined) {
-    activeSpreadsheetIdMemo = PropertiesService.getScriptProperties().getProperty(ACTIVE_SHEET_PROPERTY) || null;
-  }
-  return activeSpreadsheetIdMemo;
+  return getConfig().plannerSpreadsheetId || null;
 }
 
 function extractSpreadsheetId(urlOrId: string): string {
@@ -55,9 +52,8 @@ export function setActiveSpreadsheet(urlOrId: string): ActiveSheetInfo {
     throw new Error('Could not open this Google Sheet. Check the URL and that you have access to it.');
   }
 
-  PropertiesService.getScriptProperties().setProperty(ACTIVE_SHEET_PROPERTY, id);
-  activeSpreadsheetIdMemo = id;
-  clearAllCaches();
+  setConfigValue('PLANNER_SPREADSHEET_ID', id);
+  clearAllCaches(); // les caches en mémoire appartiennent à l'ancien projet actif
 
   return { id, name: ss.getName(), url: ss.getUrl(), isAdmin: isCurrentUserAdmin(), currentUserEmail: getCurrentUserEmail() };
 }
@@ -173,3 +169,22 @@ export function setProjectAdmins(emails: string[]): string[] {
   cacheSet(CACHE_KEYS.ADMINS, normalized, 300);
   return normalized;
 }
+
+/** Champs de configuration partagée pertinents pour `planner` (voir CONFIG_FIELDS dans core/config). */
+export function getPlannerConfigFields(): ConfigFieldDescriptor[] {
+  return CONFIG_FIELDS.filter(f => f.modules.includes('planner'));
+}
+
+/** Réservé aux administrateurs — les réglages partagés (IDs de classeurs, e-mail d'alerte...) affectent tout le déploiement. */
+export function getSharedConfigValues(): Record<string, string> {
+  assertIsAdmin();
+  return getConfigValues();
+}
+
+export function setSharedConfigValues(values: Record<string, string>): Record<string, string> {
+  assertIsAdmin();
+  setConfigValues(values);
+  return getConfigValues();
+}
+
+export { getConfig, setConfigValue, invalidateConfigCache };

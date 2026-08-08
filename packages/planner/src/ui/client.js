@@ -765,6 +765,7 @@ function wireConfigEvents_() {
     document.getElementById('configStatus').innerHTML = '';
     showConfigScreen_(true);
     renderAdminsSection_();
+    renderSharedConfigSection_();
   });
   document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
@@ -772,6 +773,7 @@ function wireConfigEvents_() {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
   document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+  document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
 }
 
 /**
@@ -822,6 +824,71 @@ function handleSaveAdmins_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .setProjectAdmins(emails);
+}
+
+/**
+ * Affiche/masque et alimente la section "Shared settings" : mêmes règles
+ * de visibilité que "Project Admins" (admin courant + projet déjà actif).
+ * Construit le formulaire dynamiquement à partir de getPlannerConfigFields()
+ * (description des champs, voir core/config CONFIG_FIELDS) plutôt que de
+ * coder les champs en dur ici — cohérent avec le principe déjà appliqué au
+ * formulaire de tâche (buildFormFieldsHtml_).
+ */
+function renderSharedConfigSection_() {
+  var section = document.getElementById('sharedConfigSection');
+  if (isReadOnly_ || !currentProjectInfo) {
+    section.classList.remove('visible');
+    return;
+  }
+  section.classList.add('visible');
+  var statusEl = document.getElementById('sharedConfigStatus');
+  var fieldsContainer = document.getElementById('sharedConfigFields');
+  statusEl.innerHTML = '<em>Loading…</em>';
+  fieldsContainer.innerHTML = '';
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          fieldsContainer.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-field">' +
+              '<label>' + escapeHtml_(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="shared-config-field" data-key="' + attr_(f.key) + '" value="' + attr_(value) + '">' +
+              '<div class="field-hint">' + escapeHtml_(f.description) + '</div>' +
+              '</div>';
+          }).join('');
+          statusEl.innerHTML = '';
+        })
+        .withFailureHandler(function (err) {
+          statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+        })
+        .getSharedConfigValues();
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getPlannerConfigFields();
+}
+
+/** Enregistre tous les champs du formulaire de réglages partagés en un seul appel serveur. */
+function handleSaveSharedConfig_() {
+  var statusEl = document.getElementById('sharedConfigStatus');
+  var values = {};
+  document.querySelectorAll('.shared-config-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  statusEl.innerHTML = '<em>Saving…</em>';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Settings saved.</div>';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setSharedConfigValues(values);
 }
 
 function showConfigScreen_(cancelable) {

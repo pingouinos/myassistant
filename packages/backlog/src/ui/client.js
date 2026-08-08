@@ -420,3 +420,61 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+// Réglages : formulaire construit dynamiquement à partir de api_getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plutôt que codé en dur ici.
+function openSettingsModal() {
+  var container = document.getElementById('settingsFields');
+  var status = document.getElementById('settingsStatus');
+  status.textContent = 'Chargement...';
+  container.innerHTML = '';
+  document.getElementById('settingsModal').classList.add('active');
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          container.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-group">' +
+              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="settings-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+              '<small style="color:var(--text-muted);">' + escapeHtml(f.description) + '</small>' +
+              '</div>';
+          }).join('');
+          status.textContent = '';
+        })
+        .withFailureHandler(function (err) {
+          status.textContent = 'Erreur : ' + err.message;
+        })
+        .api_getConfigValues();
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = 'Erreur : ' + err.message;
+    })
+    .api_getConfigFields();
+}
+
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.remove('active');
+}
+
+function handleSaveSettings() {
+  var values = {};
+  document.querySelectorAll('.settings-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  var status = document.getElementById('settingsStatus');
+  status.textContent = 'Enregistrement...';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      status.textContent = 'Réglages enregistrés.';
+      showToast('Réglages enregistrés.');
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = 'Erreur : ' + err.message;
+    })
+    .api_setConfigValues(values);
+}

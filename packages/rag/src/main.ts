@@ -9,7 +9,7 @@
  * l'éditeur Apps Script.
  */
 
-import { getConfig, JobRunner, JobHandler, JobResult, Logger_ } from '@myassistant/core';
+import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
@@ -96,5 +96,15 @@ export const api = {
   },
   clearDriveQuarantine(): void {
     JobRunner.clearQuarantine(DRIVE_JOB_NAME);
+  },
+  getConfigFields(): ConfigFieldDescriptor[] {
+    return CONFIG_FIELDS.filter(f => f.modules.includes('rag'));
+  },
+  getConfigValues(): Record<string, string> {
+    return getConfigValues();
+  },
+  setConfigValues(values: Record<string, string>): Record<string, string> {
+    setConfigValues(values);
+    return getConfigValues();
   }
 };

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : de3f997 — 2026-08-08T09:40:05.519Z
+ * Build   : 6762c52 — 2026-08-08T09:56:09.848Z
  */
-var BUILD_INFO = { sha: 'de3f997', date: '2026-08-08T09:40:05.519Z' };
+var BUILD_INFO = { sha: '6762c52', date: '2026-08-08T09:56:09.848Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -32,41 +32,38 @@ var App = (() => {
     onSyncMeetingNotes: () => onSyncMeetingNotes
   });
 
-  // ../core/src/errors/index.ts
-  var AppError = class extends Error {
-    constructor(message) {
-      super(message);
-      this.name = this.constructor.name;
-    }
-  };
-  var ConfigError = class extends AppError {
-  };
-  var SchemaError = class extends AppError {
-  };
-  var LockTimeoutError = class extends AppError {
-  };
-  var ReferentielError = class extends AppError {
-  };
-  var DocsApiError = class extends AppError {
-  };
-
   // ../core/src/config/index.ts
-  var REQUIRED_KEYS = ["REFERENTIEL_SPREADSHEET_ID", "NOTIFY_EMAIL"];
+  var CONFIG_FIELDS = [
+    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur PLM_REFERENTIEL partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"] },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"] },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"] },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"] },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"] },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"] },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"] }
+  ];
   var cached = null;
+  function prefixedKey_(bareKey, environment) {
+    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
+  }
+  function currentEnvironment_() {
+    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
+    return raw === "dev" ? "dev" : "prod";
+  }
   function getConfig(forceRefresh = false) {
     if (cached && !forceRefresh) return cached;
     const props = PropertiesService.getScriptProperties();
-    const environment = (props.getProperty("ENVIRONMENT") || "prod").trim();
-    const prefix = environment === "dev" ? "DEV_" : "";
-    const get = (key) => props.getProperty(prefix + key);
-    const missing = REQUIRED_KEYS.filter((k) => !get(k));
-    if (missing.length > 0) {
-      throw new ConfigError(
-        `Propri\xE9t\xE9s de script manquantes (environnement "${environment}") : ` + missing.map((k) => prefix + k).join(", ") + `. Voir scripts/print-properties.mjs pour g\xE9n\xE9rer le bloc \xE0 saisir dans ce projet.`
-      );
-    }
+    const environment = currentEnvironment_();
+    const get = (key) => props.getProperty(prefixedKey_(key, environment));
     cached = {
-      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID"),
+      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
@@ -78,11 +75,48 @@ var App = (() => {
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
       mailSenderWhitelist: (get("MAIL_SENDER_WHITELIST") || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-      notifyEmail: get("NOTIFY_EMAIL"),
+      notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
     return cached;
   }
+  function invalidateConfigCache() {
+    cached = null;
+  }
+  function setConfigValues(values) {
+    const environment = currentEnvironment_();
+    const props = {};
+    Object.keys(values).forEach((bareKey) => {
+      props[prefixedKey_(bareKey, environment)] = values[bareKey];
+    });
+    PropertiesService.getScriptProperties().setProperties(props);
+    invalidateConfigCache();
+  }
+  function getConfigValues() {
+    const environment = currentEnvironment_();
+    const props = PropertiesService.getScriptProperties();
+    const values = {};
+    CONFIG_FIELDS.forEach((field) => {
+      values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || "";
+    });
+    return values;
+  }
+
+  // ../core/src/errors/index.ts
+  var AppError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = this.constructor.name;
+    }
+  };
+  var SchemaError = class extends AppError {
+  };
+  var LockTimeoutError = class extends AppError {
+  };
+  var ReferentielError = class extends AppError {
+  };
+  var DocsApiError = class extends AppError {
+  };
 
   // ../core/src/data/index.ts
   function serializeValue(value, type) {
@@ -965,6 +999,7 @@ ${stack}`
     </div>
 
     <button class="btn-primary" onclick="openModalForCreate()">+ Nouvelle Action</button>
+    <button type="button" onclick="openSettingsModal()" title="R\xE9glages">\u2699\uFE0F</button>
   </div>
 </header>
 
@@ -1065,6 +1100,22 @@ ${stack}`
         <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()">Enregistrer</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- R\xE9glages : propri\xE9t\xE9s de script de ce projet (n'affecte que backlog). -->
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>R\xE9glages</h3>
+      <button type="button" onclick="closeSettingsModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div id="settingsFields"></div>
+    <div class="modal-footer">
+      <button type="button" onclick="closeSettingsModal()">Annuler</button>
+      <button type="button" class="btn-primary" onclick="handleSaveSettings()">Enregistrer</button>
+    </div>
+    <div id="settingsStatus" style="padding: 0 20px 16px; font-size: 0.8rem;"></div>
   </div>
 </div>
 
@@ -2010,6 +2061,64 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+// R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9 en dur ici.
+function openSettingsModal() {
+  var container = document.getElementById('settingsFields');
+  var status = document.getElementById('settingsStatus');
+  status.textContent = 'Chargement...';
+  container.innerHTML = '';
+  document.getElementById('settingsModal').classList.add('active');
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          container.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-group">' +
+              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="settings-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+              '<small style="color:var(--text-muted);">' + escapeHtml(f.description) + '</small>' +
+              '</div>';
+          }).join('');
+          status.textContent = '';
+        })
+        .withFailureHandler(function (err) {
+          status.textContent = 'Erreur : ' + err.message;
+        })
+        .api_getConfigValues();
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = 'Erreur : ' + err.message;
+    })
+    .api_getConfigFields();
+}
+
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.remove('active');
+}
+
+function handleSaveSettings() {
+  var values = {};
+  document.querySelectorAll('.settings-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  var status = document.getElementById('settingsStatus');
+  status.textContent = 'Enregistrement...';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      status.textContent = 'R\xE9glages enregistr\xE9s.';
+      showToast('R\xE9glages enregistr\xE9s.');
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = 'Erreur : ' + err.message;
+    })
+    .api_setConfigValues(values);
+}
 `;
 
   // src/main.ts
@@ -2032,6 +2141,16 @@ function escapeHtml(str) {
     },
     updateActionStatus(id, newStatut) {
       return updateActionStatus(id, newStatut);
+    },
+    getConfigFields() {
+      return CONFIG_FIELDS.filter((f) => f.modules.includes("backlog"));
+    },
+    getConfigValues() {
+      return getConfigValues();
+    },
+    setConfigValues(values) {
+      setConfigValues(values);
+      return getConfigValues();
     }
   };
   return __toCommonJS(main_exports);
@@ -2042,4 +2161,7 @@ function api_getActionsData() { return App.api.getActionsData(); }
 function api_createAction(p) { return App.api.createAction(p); }
 function api_updateAction(p) { return App.api.updateAction(p); }
 function api_updateActionStatus(id, statut) { return App.api.updateActionStatus(id, statut); }
+function api_getConfigFields() { return App.api.getConfigFields(); }
+function api_getConfigValues() { return App.api.getConfigValues(); }
+function api_setConfigValues(values) { return App.api.setConfigValues(values); }
 function version() { return BUILD_INFO; }

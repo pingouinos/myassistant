@@ -4,7 +4,15 @@
  */
 
 import { getProjectData, createTask, updateTask, updateTaskSchedule, deleteTask, addDependency, removeDependency, reorderTask } from './service/tasks';
-import { getActiveProjectInfo, setActiveSpreadsheet, getProjectAdmins, setProjectAdmins } from './service/config';
+import {
+  getActiveProjectInfo,
+  setActiveSpreadsheet,
+  getProjectAdmins,
+  setProjectAdmins,
+  getPlannerConfigFields,
+  getSharedConfigValues,
+  setSharedConfigValues
+} from './service/config';
 import { setupSampleSheet } from './service/setup';
 import type { TaskFormData } from './service/tasks';
 
@@ -34,6 +42,9 @@ export const api = {
   setActiveSpreadsheet,
   getProjectAdmins,
   setProjectAdmins,
+  getPlannerConfigFields,
+  getSharedConfigValues,
+  setSharedConfigValues: (values: Record<string, string>) => setSharedConfigValues(values),
   setupSampleSheet,
   getProjectData,
   createTask: (payload: TaskFormData) => createTask(payload),

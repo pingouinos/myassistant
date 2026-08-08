@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : de3f997 — 2026-08-08T09:40:05.730Z
+ * Build   : 6762c52 — 2026-08-08T09:56:10.045Z
  */
-var BUILD_INFO = { sha: 'de3f997', date: '2026-08-08T09:40:05.730Z' };
+var BUILD_INFO = { sha: '6762c52', date: '2026-08-08T09:56:10.045Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -34,41 +34,38 @@ var App = (() => {
     onScanMailTrigger: () => onScanMailTrigger
   });
 
-  // ../core/src/errors/index.ts
-  var AppError = class extends Error {
-    constructor(message) {
-      super(message);
-      this.name = this.constructor.name;
-    }
-  };
-  var ConfigError = class extends AppError {
-  };
-  var SchemaError = class extends AppError {
-  };
-  var LockTimeoutError = class extends AppError {
-  };
-  var ExtractionError = class extends AppError {
-  };
-  var ReferentielError = class extends AppError {
-  };
-
   // ../core/src/config/index.ts
-  var REQUIRED_KEYS = ["REFERENTIEL_SPREADSHEET_ID", "NOTIFY_EMAIL"];
+  var CONFIG_FIELDS = [
+    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur PLM_REFERENTIEL partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"] },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"] },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"] },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"] },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"] },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"] },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"] },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"] },
+    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"] },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"] }
+  ];
   var cached = null;
+  function prefixedKey_(bareKey, environment) {
+    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
+  }
+  function currentEnvironment_() {
+    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
+    return raw === "dev" ? "dev" : "prod";
+  }
   function getConfig(forceRefresh = false) {
     if (cached && !forceRefresh) return cached;
     const props = PropertiesService.getScriptProperties();
-    const environment = (props.getProperty("ENVIRONMENT") || "prod").trim();
-    const prefix = environment === "dev" ? "DEV_" : "";
-    const get = (key) => props.getProperty(prefix + key);
-    const missing = REQUIRED_KEYS.filter((k) => !get(k));
-    if (missing.length > 0) {
-      throw new ConfigError(
-        `Propri\xE9t\xE9s de script manquantes (environnement "${environment}") : ` + missing.map((k) => prefix + k).join(", ") + `. Voir scripts/print-properties.mjs pour g\xE9n\xE9rer le bloc \xE0 saisir dans ce projet.`
-      );
-    }
+    const environment = currentEnvironment_();
+    const get = (key) => props.getProperty(prefixedKey_(key, environment));
     cached = {
-      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID"),
+      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
@@ -80,11 +77,48 @@ var App = (() => {
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
       mailSenderWhitelist: (get("MAIL_SENDER_WHITELIST") || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
-      notifyEmail: get("NOTIFY_EMAIL"),
+      notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
     return cached;
   }
+  function invalidateConfigCache() {
+    cached = null;
+  }
+  function setConfigValues(values) {
+    const environment = currentEnvironment_();
+    const props = {};
+    Object.keys(values).forEach((bareKey) => {
+      props[prefixedKey_(bareKey, environment)] = values[bareKey];
+    });
+    PropertiesService.getScriptProperties().setProperties(props);
+    invalidateConfigCache();
+  }
+  function getConfigValues() {
+    const environment = currentEnvironment_();
+    const props = PropertiesService.getScriptProperties();
+    const values = {};
+    CONFIG_FIELDS.forEach((field) => {
+      values[field.key] = props.getProperty(prefixedKey_(field.key, environment)) || "";
+    });
+    return values;
+  }
+
+  // ../core/src/errors/index.ts
+  var AppError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = this.constructor.name;
+    }
+  };
+  var SchemaError = class extends AppError {
+  };
+  var LockTimeoutError = class extends AppError {
+  };
+  var ExtractionError = class extends AppError {
+  };
+  var ReferentielError = class extends AppError {
+  };
 
   // ../core/src/data/index.ts
   function serializeValue(value, type) {
@@ -1355,16 +1389,120 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
     <button id="btn-clear-quarantine" type="button" class="secondary">Vider la quarantaine Drive</button>
     <pre id="status-result" class="result"></pre>
   </section>
+
+  <section class="card">
+    <h2>R\xE9glages</h2>
+    <p>Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que <code>rag</code>.</p>
+    <div id="config-fields"></div>
+    <button id="btn-save-config" type="button">Enregistrer</button>
+    <pre id="config-result" class="result"></pre>
+  </section>
 </div>
 
 <script>/*__JS__*/<\/script>
 `;
 
   // src/ui/styles.css
-  var styles_default = "body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #f5f6f8; margin: 0; }\n.page { max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; }\nh1 { font-size: 20px; margin-bottom: 4px; }\n.subtitle { color: #5f6368; font-size: 13px; margin-top: 0; margin-bottom: 24px; }\n.card { background: #fff; border: 1px solid #e0e2e6; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }\n.card h2 { font-size: 15px; margin: 0 0 6px; }\n.card p { font-size: 13px; color: #444; margin: 0 0 12px; }\nbutton { background: #1a73e8; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; cursor: pointer; }\nbutton:disabled { opacity: 0.6; cursor: default; }\nbutton.secondary { background: #fff; color: #d93025; border: 1px solid #d93025; margin-left: 8px; }\n.result { background: #f1f3f4; border-radius: 6px; padding: 10px 12px; font-size: 12px; margin-top: 12px; white-space: pre-wrap; min-height: 1em; }\n";
+  var styles_default = "body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #f5f6f8; margin: 0; }\n.page { max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; }\nh1 { font-size: 20px; margin-bottom: 4px; }\n.subtitle { color: #5f6368; font-size: 13px; margin-top: 0; margin-bottom: 24px; }\n.card { background: #fff; border: 1px solid #e0e2e6; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }\n.card h2 { font-size: 15px; margin: 0 0 6px; }\n.card p { font-size: 13px; color: #444; margin: 0 0 12px; }\nbutton { background: #1a73e8; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; cursor: pointer; }\nbutton:disabled { opacity: 0.6; cursor: default; }\nbutton.secondary { background: #fff; color: #d93025; border: 1px solid #d93025; margin-left: 8px; }\n.result { background: #f1f3f4; border-radius: 6px; padding: 10px 12px; font-size: 12px; margin-top: 12px; white-space: pre-wrap; min-height: 1em; }\n\n.form-field { margin-bottom: 12px; }\n.form-field label { display: block; font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; }\n.form-field input { width: 100%; box-sizing: border-box; border: 1px solid #dcdfe4; border-radius: 6px; padding: 7px 9px; font-size: 13px; }\n.form-field .field-hint { font-size: 11px; color: #5f6368; margin-top: 3px; }\n";
 
   // src/ui/client.js
-  var client_default = "function wireButton(buttonId, resultId, serverFn) {\n  var button = document.getElementById(buttonId);\n  var result = document.getElementById(resultId);\n  button.addEventListener('click', function () {\n    button.disabled = true;\n    result.textContent = 'En cours...';\n    google.script.run\n      .withSuccessHandler(function (payload) {\n        button.disabled = false;\n        result.textContent = JSON.stringify(payload, null, 2);\n      })\n      .withFailureHandler(function (error) {\n        button.disabled = false;\n        result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);\n      })\n      [serverFn]();\n  });\n}\n\nwireButton('btn-drive-scan', 'drive-result', 'api_triggerDriveScan');\nwireButton('btn-mail-scan', 'mail-result', 'api_triggerMailScan');\nwireButton('btn-render', 'render-result', 'api_triggerRenderMarkdown');\nwireButton('btn-status', 'status-result', 'api_getStatus');\n\ndocument.getElementById('btn-clear-quarantine').addEventListener('click', function () {\n  google.script.run\n    .withSuccessHandler(function () {\n      document.getElementById('status-result').textContent = 'Quarantaine Drive vid\xE9e.';\n    })\n    .withFailureHandler(function (error) {\n      document.getElementById('status-result').textContent = 'Erreur : ' + (error && error.message ? error.message : error);\n    })\n    .api_clearDriveQuarantine();\n});\n";
+  var client_default = `function wireButton(buttonId, resultId, serverFn) {
+  var button = document.getElementById(buttonId);
+  var result = document.getElementById(resultId);
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    result.textContent = 'En cours...';
+    google.script.run
+      .withSuccessHandler(function (payload) {
+        button.disabled = false;
+        result.textContent = JSON.stringify(payload, null, 2);
+      })
+      .withFailureHandler(function (error) {
+        button.disabled = false;
+        result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+      })
+      [serverFn]();
+  });
+}
+
+wireButton('btn-drive-scan', 'drive-result', 'api_triggerDriveScan');
+wireButton('btn-mail-scan', 'mail-result', 'api_triggerMailScan');
+wireButton('btn-render', 'render-result', 'api_triggerRenderMarkdown');
+wireButton('btn-status', 'status-result', 'api_getStatus');
+
+document.getElementById('btn-clear-quarantine').addEventListener('click', function () {
+  google.script.run
+    .withSuccessHandler(function () {
+      document.getElementById('status-result').textContent = 'Quarantaine Drive vid\xE9e.';
+    })
+    .withFailureHandler(function (error) {
+      document.getElementById('status-result').textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    })
+    .api_clearDriveQuarantine();
+});
+
+// R\xE9glages : formulaire construit dynamiquement \xE0 partir de getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9
+// en dur ici.
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function loadConfigForm() {
+  var container = document.getElementById('config-fields');
+  var result = document.getElementById('config-result');
+  result.textContent = 'Chargement...';
+
+  google.script.run
+    .withSuccessHandler(function (fields) {
+      google.script.run
+        .withSuccessHandler(function (values) {
+          container.innerHTML = fields.map(function (f) {
+            var value = values[f.key] || '';
+            var inputType = f.type === 'number' ? 'number' : 'text';
+            return '<div class="form-field">' +
+              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+              '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+              '</div>';
+          }).join('');
+          result.textContent = '';
+        })
+        .withFailureHandler(function (error) {
+          result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+        })
+        .api_getConfigValues();
+    })
+    .withFailureHandler(function (error) {
+      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    })
+    .api_getConfigFields();
+}
+
+document.getElementById('btn-save-config').addEventListener('click', function () {
+  var values = {};
+  document.querySelectorAll('.config-field').forEach(function (el) {
+    values[el.dataset.key] = el.value;
+  });
+  var result = document.getElementById('config-result');
+  result.textContent = 'Enregistrement...';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      result.textContent = 'R\xE9glages enregistr\xE9s.';
+    })
+    .withFailureHandler(function (error) {
+      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    })
+    .api_setConfigValues(values);
+});
+
+loadConfigForm();
+`;
 
   // src/main.ts
   var DRIVE_JOB_NAME = "rag-drive-scan";
@@ -1427,6 +1565,16 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
     },
     clearDriveQuarantine() {
       JobRunner.clearQuarantine(DRIVE_JOB_NAME);
+    },
+    getConfigFields() {
+      return CONFIG_FIELDS.filter((f) => f.modules.includes("rag"));
+    },
+    getConfigValues() {
+      return getConfigValues();
+    },
+    setConfigValues(values) {
+      setConfigValues(values);
+      return getConfigValues();
     }
   };
   return __toCommonJS(main_exports);
@@ -1440,4 +1588,7 @@ function api_triggerDriveScan() { return App.api.triggerDriveScan(); }
 function api_triggerMailScan() { return App.api.triggerMailScan(); }
 function api_triggerRenderMarkdown() { return App.api.triggerRenderMarkdown(); }
 function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }
+function api_getConfigFields() { return App.api.getConfigFields(); }
+function api_getConfigValues() { return App.api.getConfigValues(); }
+function api_setConfigValues(values) { return App.api.setConfigValues(values); }
 function version() { return BUILD_INFO; }
