@@ -1,0 +1,3810 @@
+/**
+ * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
+ * Source : github.com/pingouinos/myassistant (packages/planner)
+ * Build   : 74f60aa — 2026-08-08T09:12:49.745Z
+ */
+var BUILD_INFO = { sha: '74f60aa', date: '2026-08-08T09:12:49.745Z' };
+"use strict";
+var App = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // src/main.ts
+  var main_exports = {};
+  __export(main_exports, {
+    api: () => api,
+    doGet: () => doGet
+  });
+
+  // src/scheduling/index.ts
+  function isoToDate(iso) {
+    const parts = String(iso).split("-");
+    return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  }
+  function daysBetweenIso(startIso, endIso) {
+    const msPerDay = 24 * 60 * 60 * 1e3;
+    return Math.round((isoToDate(endIso).getTime() - isoToDate(startIso).getTime()) / msPerDay);
+  }
+  function addDaysIso(iso, days) {
+    const d = isoToDate(iso);
+    d.setDate(d.getDate() + days);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  function cascadeSchedule(tasks, seedIds, includeSeedItself) {
+    if (!seedIds.length) return [];
+    const byId = {};
+    tasks.forEach((t) => byId[t.id] = t);
+    const hasChildrenIds = {};
+    tasks.forEach((t) => {
+      if (t.parent) hasChildrenIds[t.parent] = true;
+    });
+    const dependents = {};
+    tasks.forEach((t) => {
+      (t.dependencies || []).forEach((depId) => {
+        if (!dependents[depId]) dependents[depId] = [];
+        dependents[depId].push(t.id);
+      });
+    });
+    const affected = {};
+    const queue = includeSeedItself ? seedIds.slice() : [];
+    if (!includeSeedItself) {
+      seedIds.forEach((id) => (dependents[id] || []).forEach((d) => queue.push(d)));
+    }
+    while (queue.length) {
+      const current = queue.shift();
+      if (affected[current]) continue;
+      affected[current] = true;
+      (dependents[current] || []).forEach((d) => queue.push(d));
+    }
+    const affectedIds = Object.keys(affected);
+    if (!affectedIds.length) return [];
+    const indegree = {};
+    affectedIds.forEach((id) => indegree[id] = 0);
+    affectedIds.forEach((id) => {
+      (byId[id].dependencies || []).forEach((depId) => {
+        if (affected[depId]) indegree[id]++;
+      });
+    });
+    const ready = affectedIds.filter((id) => indegree[id] === 0);
+    const order = [];
+    while (ready.length) {
+      const id = ready.shift();
+      order.push(id);
+      (dependents[id] || []).forEach((nextId) => {
+        if (affected[nextId]) {
+          indegree[nextId]--;
+          if (indegree[nextId] === 0) ready.push(nextId);
+        }
+      });
+    }
+    const updated = [];
+    order.forEach((id) => {
+      const t = byId[id];
+      if (!t) return;
+      if (hasChildrenIds[t.id]) return;
+      if (t.locked) return;
+      const deps = (t.dependencies || []).map((d) => byId[d]).filter(Boolean);
+      if (!deps.length) return;
+      let maxEnd = null;
+      for (const d of deps) {
+        if (!maxEnd || d.end > maxEnd) maxEnd = d.end;
+      }
+      if (!maxEnd || maxEnd <= t.start) return;
+      const durationDays = daysBetweenIso(t.start, t.end);
+      const newStart = maxEnd;
+      const newEnd = addDaysIso(newStart, durationDays);
+      if (newStart === t.start && newEnd === t.end) return;
+      t.start = newStart;
+      t.end = newEnd;
+      updated.push({ id: t.id, start: newStart, end: newEnd });
+    });
+    return updated;
+  }
+  function computeTaskConflict(t, byId) {
+    if (!t.locked) return false;
+    let maxEnd = null;
+    for (const depId of t.dependencies || []) {
+      const d = byId[depId];
+      if (d && (!maxEnd || d.end > maxEnd)) maxEnd = d.end;
+    }
+    return !!maxEnd && maxEnd > t.start;
+  }
+  function computeLockConflicts(tasks) {
+    const byId = {};
+    tasks.forEach((t) => byId[t.id] = t);
+    const lockedStatus = [];
+    tasks.forEach((t) => {
+      t.conflict = computeTaskConflict(t, byId);
+      if (t.locked) lockedStatus.push({ id: t.id, conflict: t.conflict });
+    });
+    return lockedStatus;
+  }
+  function collectParentSeeds(tasks, ids) {
+    const byId = {};
+    tasks.forEach((t) => byId[t.id] = t);
+    const seeds = [];
+    ids.forEach((id) => {
+      const t = byId[id];
+      if (t && t.parent) seeds.push(t.parent);
+    });
+    return seeds;
+  }
+  function collectDescendantIds(tasks, rootId) {
+    const childrenOf = {};
+    tasks.forEach((t) => {
+      if (t.parent) {
+        if (!childrenOf[t.parent]) childrenOf[t.parent] = [];
+        childrenOf[t.parent].push(t.id);
+      }
+    });
+    const result = [rootId];
+    const queue = [rootId];
+    while (queue.length) {
+      const current = queue.shift();
+      (childrenOf[current] || []).forEach((childId) => {
+        result.push(childId);
+        queue.push(childId);
+      });
+    }
+    return result;
+  }
+  function recomputeParentRollups(tasks, seedParentIds) {
+    if (!seedParentIds.length) return [];
+    const byId = {};
+    tasks.forEach((t) => byId[t.id] = t);
+    const childrenOf = {};
+    tasks.forEach((t) => {
+      if (t.parent && byId[t.parent]) {
+        if (!childrenOf[t.parent]) childrenOf[t.parent] = [];
+        childrenOf[t.parent].push(t.id);
+      }
+    });
+    const toRecompute = {};
+    const queue = seedParentIds.filter((id) => byId[id]);
+    while (queue.length) {
+      const pid = queue.shift();
+      if (toRecompute[pid]) continue;
+      toRecompute[pid] = true;
+      const grandparent = byId[pid].parent;
+      if (grandparent && byId[grandparent]) queue.push(grandparent);
+    }
+    const depthCache = {};
+    function depthOf(id) {
+      if (depthCache[id] !== void 0) return depthCache[id];
+      const t = byId[id];
+      const d = t && t.parent && byId[t.parent] ? depthOf(t.parent) + 1 : 0;
+      depthCache[id] = d;
+      return d;
+    }
+    const ordered = Object.keys(toRecompute).sort((a, b) => depthOf(b) - depthOf(a));
+    const updated = [];
+    ordered.forEach((id) => {
+      const t = byId[id];
+      const children = (childrenOf[id] || []).map((cid) => byId[cid]).filter(Boolean);
+      if (!children.length) return;
+      let minStart = null;
+      let maxEnd = null;
+      let weightedSum = 0;
+      let weightTotal = 0;
+      children.forEach((c) => {
+        if (!minStart || c.start < minStart) minStart = c.start;
+        if (!maxEnd || c.end > maxEnd) maxEnd = c.end;
+        const weight = Math.max(daysBetweenIso(c.start, c.end), 1);
+        weightedSum += weight * clamp(Number(c.progress) || 0, 0, 100);
+        weightTotal += weight;
+      });
+      const newProgress = weightTotal > 0 ? Math.round(weightedSum / weightTotal) : 0;
+      if (t.start === minStart && t.end === maxEnd && t.progress === newProgress) return;
+      t.start = minStart;
+      t.end = maxEnd;
+      t.progress = newProgress;
+      updated.push({ id: t.id, start: minStart, end: maxEnd, progress: newProgress });
+    });
+    return updated;
+  }
+  function applyCascadeAndRollup(tasks, seedIds, includeSeedItself, extraParentSeeds = []) {
+    let allUpdates = [];
+    let currentSeeds = seedIds.slice();
+    let currentIncludeSeed = includeSeedItself;
+    let pendingExtraSeeds = extraParentSeeds;
+    for (let pass = 0; pass < 10; pass++) {
+      const cascaded = currentSeeds.length ? cascadeSchedule(tasks, currentSeeds, currentIncludeSeed) : [];
+      const changedIds = (currentIncludeSeed ? currentSeeds : []).concat(cascaded.map((c) => c.id));
+      const parentSeeds = collectParentSeeds(tasks, changedIds).concat(pendingExtraSeeds);
+      pendingExtraSeeds = [];
+      const rollup = recomputeParentRollups(tasks, parentSeeds);
+      allUpdates = allUpdates.concat(cascaded, rollup);
+      if (!rollup.length) break;
+      currentSeeds = rollup.map((r) => r.id);
+      currentIncludeSeed = true;
+    }
+    const conflicts = computeLockConflicts(tasks);
+    return { updates: allUpdates, conflicts };
+  }
+  function taskDependsOn(tasks, startId, targetId, visited = {}) {
+    if (startId === targetId) return true;
+    if (visited[startId]) return false;
+    visited[startId] = true;
+    const t = tasks.find((x) => x.id === startId);
+    if (!t || !t.dependencies) return false;
+    return t.dependencies.some((depId) => taskDependsOn(tasks, depId, targetId, visited));
+  }
+  function wouldCreateParentCycle(tasks, taskId, newParentId) {
+    if (!newParentId) return false;
+    if (newParentId === taskId) return true;
+    const byId = {};
+    tasks.forEach((t) => byId[t.id] = t);
+    let current = byId[newParentId];
+    const visited = {};
+    while (current && current.parent) {
+      if (current.parent === taskId) return true;
+      if (visited[current.id]) break;
+      visited[current.id] = true;
+      current = byId[current.parent];
+    }
+    return false;
+  }
+  function clamp(num, min, max) {
+    if (isNaN(num)) return min;
+    return Math.max(min, Math.min(max, num));
+  }
+
+  // src/service/utils.ts
+  var DIACRITIC_PATTERN = new RegExp("\\p{Diacritic}", "gu");
+  function normalizeKey(str) {
+    return String(str || "").normalize("NFD").replace(DIACRITIC_PATTERN, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function formatDateForClient(cellValue) {
+    if (!cellValue) return null;
+    const tz = Session.getScriptTimeZone();
+    if (Object.prototype.toString.call(cellValue) === "[object Date]") {
+      const d = cellValue;
+      if (isNaN(d.getTime())) return null;
+      return Utilities.formatDate(d, tz, "yyyy-MM-dd");
+    }
+    const str = String(cellValue).trim();
+    if (!str) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+    const eu = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(str);
+    if (eu) {
+      const day = parseInt(eu[1], 10);
+      const month = parseInt(eu[2], 10);
+      const year = parseInt(eu[3], 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        const euDate = new Date(year, month - 1, day);
+        if (!isNaN(euDate.getTime())) return Utilities.formatDate(euDate, tz, "yyyy-MM-dd");
+      }
+    }
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) return Utilities.formatDate(parsed, tz, "yyyy-MM-dd");
+    return null;
+  }
+  function formatDateForSheet(isoDateString) {
+    if (!isoDateString) return "";
+    const parts = String(isoDateString).split("-");
+    if (parts.length !== 3) return "";
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (!y || !m || !d) return "";
+    return new Date(y, m - 1, d);
+  }
+  function parseDependencies(cellValue) {
+    const str = String(cellValue || "").trim();
+    if (!str) return [];
+    return str.split(",").map((s) => s.trim()).filter((s) => s !== "");
+  }
+  function joinDependencies(depsArray) {
+    if (!depsArray || !depsArray.length) return "";
+    return depsArray.join(",");
+  }
+  function parseBoolean(cellValue) {
+    if (typeof cellValue === "boolean") return cellValue;
+    const s = String(cellValue || "").trim().toLowerCase();
+    return s === "true" || s === "x" || s === "yes" || s === "oui" || s === "1";
+  }
+  function clamp2(num, min, max) {
+    if (isNaN(num)) return min;
+    return Math.max(min, Math.min(max, num));
+  }
+
+  // src/service/cache.ts
+  var CACHE_CHUNK_SIZE = 4e4;
+  var CACHE_TTL_SECONDS = 21600;
+  var SCHEMA_CACHE_TTL_SECONDS = 300;
+  var CACHE_KEYS = {
+    SCHEMA: "planner_schema_v1",
+    TASKS: "planner_tasks_v1",
+    IDROWMAP: "planner_idrowmap_v1",
+    RESOURCES: "planner_resources_v1",
+    ADMINS: "planner_admins_v1"
+  };
+  function namespacedCacheKey(key) {
+    const id = getActiveSpreadsheetId();
+    return id ? `${key}:${id}` : key;
+  }
+  function cacheSet(key, value, ttlSeconds) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const json = JSON.stringify(value);
+    const chunkCount = Math.ceil(json.length / CACHE_CHUNK_SIZE) || 1;
+    const payload = {};
+    payload[namespacedKey + "__meta"] = String(chunkCount);
+    for (let i = 0; i < chunkCount; i++) {
+      payload[namespacedKey + "__" + i] = json.substring(i * CACHE_CHUNK_SIZE, (i + 1) * CACHE_CHUNK_SIZE);
+    }
+    cache.putAll(payload, ttlSeconds || CACHE_TTL_SECONDS);
+  }
+  function cacheGet(key) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const metaStr = cache.get(namespacedKey + "__meta");
+    if (metaStr === null) return null;
+    const chunkCount = parseInt(metaStr, 10);
+    const chunkKeys = [];
+    for (let i = 0; i < chunkCount; i++) chunkKeys.push(namespacedKey + "__" + i);
+    const parts = cache.getAll(chunkKeys);
+    let json = "";
+    for (let j = 0; j < chunkCount; j++) {
+      const part = parts[namespacedKey + "__" + j];
+      if (part === void 0) return null;
+      json += part;
+    }
+    try {
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
+  }
+  function cacheRemove(key) {
+    const namespacedKey = namespacedCacheKey(key);
+    const cache = CacheService.getScriptCache();
+    const metaStr = cache.get(namespacedKey + "__meta");
+    const keysToRemove = [namespacedKey + "__meta"];
+    if (metaStr !== null) {
+      const chunkCount = parseInt(metaStr, 10);
+      for (let i = 0; i < chunkCount; i++) keysToRemove.push(namespacedKey + "__" + i);
+    }
+    cache.removeAll(keysToRemove);
+  }
+  function clearAllCaches() {
+    cacheRemove(CACHE_KEYS.SCHEMA);
+    cacheRemove(CACHE_KEYS.TASKS);
+    cacheRemove(CACHE_KEYS.IDROWMAP);
+    cacheRemove(CACHE_KEYS.RESOURCES);
+    cacheRemove(CACHE_KEYS.ADMINS);
+  }
+
+  // src/service/config.ts
+  var ACTIVE_SHEET_PROPERTY = "ACTIVE_SPREADSHEET_ID";
+  var ADMINS_SHEET_NAME = "Admins";
+  var activeSpreadsheetIdMemo;
+  function getActiveSpreadsheetId() {
+    if (activeSpreadsheetIdMemo === void 0) {
+      activeSpreadsheetIdMemo = PropertiesService.getScriptProperties().getProperty(ACTIVE_SHEET_PROPERTY) || null;
+    }
+    return activeSpreadsheetIdMemo;
+  }
+  function extractSpreadsheetId(urlOrId) {
+    const str = String(urlOrId || "").trim();
+    const match = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(str);
+    if (match) return match[1];
+    if (/^[a-zA-Z0-9-_]{20,}$/.test(str)) return str;
+    throw new Error("Invalid Google Sheet URL or ID. Paste the full sheet URL (e.g. https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).");
+  }
+  function setActiveSpreadsheet(urlOrId) {
+    if (getActiveSpreadsheetId() && getProjectAdmins(false).length && !isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+    const id = extractSpreadsheetId(urlOrId);
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch {
+      throw new Error("Could not open this Google Sheet. Check the URL and that you have access to it.");
+    }
+    PropertiesService.getScriptProperties().setProperty(ACTIVE_SHEET_PROPERTY, id);
+    activeSpreadsheetIdMemo = id;
+    clearAllCaches();
+    return { id, name: ss.getName(), url: ss.getUrl(), isAdmin: isCurrentUserAdmin(), currentUserEmail: getCurrentUserEmail() };
+  }
+  function getCurrentUserEmail() {
+    try {
+      return String(Session.getActiveUser().getEmail() || "").toLowerCase();
+    } catch {
+      return "";
+    }
+  }
+  function getActiveProjectInfo() {
+    const id = getActiveSpreadsheetId();
+    if (!id) return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
+    try {
+      const ss = SpreadsheetApp.openById(id);
+      return {
+        configured: true,
+        id,
+        name: ss.getName(),
+        url: ss.getUrl(),
+        isAdmin: isCurrentUserAdmin(),
+        currentUserEmail: getCurrentUserEmail()
+      };
+    } catch {
+      return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
+    }
+  }
+  function getProjectAdmins(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached = cacheGet(CACHE_KEYS.ADMINS);
+      if (cached) return cached;
+    }
+    const id = getActiveSpreadsheetId();
+    if (!id) return [];
+    const ss = SpreadsheetApp.openById(id);
+    const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
+    if (!sheet) return [];
+    const lastRow = sheet.getLastRow();
+    const emails = [];
+    if (lastRow >= 2) {
+      const seen = {};
+      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
+        const email = String(row[0] || "").trim().toLowerCase();
+        if (email && !seen[email]) {
+          seen[email] = true;
+          emails.push(email);
+        }
+      });
+    }
+    cacheSet(CACHE_KEYS.ADMINS, emails, 300);
+    return emails;
+  }
+  function isCurrentUserAdmin() {
+    const admins = getProjectAdmins(false);
+    if (!admins.length) return true;
+    const email = getCurrentUserEmail();
+    return !!email && admins.indexOf(email) !== -1;
+  }
+  function assertIsAdmin() {
+    if (!isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+  }
+  function setProjectAdmins(emails) {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error("No active project configured.");
+    const currentAdmins = getProjectAdmins(false);
+    if (currentAdmins.length && !isCurrentUserAdmin()) {
+      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    }
+    const normalized = (Array.isArray(emails) ? emails : []).map((e) => String(e || "").trim().toLowerCase()).filter((e, idx, arr) => e && arr.indexOf(e) === idx);
+    const ss = SpreadsheetApp.openById(id);
+    let sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
+    if (sheet) {
+      sheet.clear();
+    } else {
+      sheet = ss.insertSheet(ADMINS_SHEET_NAME);
+    }
+    sheet.getRange(1, 1, 1, 1).setValues([["Email"]]).setFontWeight("bold").setBackground("#f1f3f4");
+    if (normalized.length) {
+      sheet.getRange(2, 1, normalized.length, 1).setValues(normalized.map((e) => [e]));
+    }
+    sheet.setFrozenRows(1);
+    cacheSet(CACHE_KEYS.ADMINS, normalized, 300);
+    return normalized;
+  }
+
+  // src/service/schema.ts
+  var SHEET_NAME = "Tasks";
+  var RESOURCES_SHEET_NAME = "Resources";
+  var REQUIRED_FIELDS = ["id", "name", "start", "end"];
+  var FIELD_SYNONYMS = {
+    id: ["id", "identifiant", "code"],
+    name: ["tache", "nom", "name", "task", "titre", "libelle"],
+    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
+    end: ["datefin", "fin", "enddate", "end", "dfin"],
+    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
+    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
+    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
+    color: ["couleur", "color", "couleurhex", "hexcolor"],
+    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
+    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"]
+  };
+  function getTasksSheet() {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error('No source Google Sheet configured. Use the "\u2699\uFE0F" button to select one.');
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch {
+      throw new Error("Could not open the configured Google Sheet. Check your access rights or switch to a different sheet.");
+    }
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) {
+      throw new Error(`Sheet "${SHEET_NAME}" not found in "${ss.getName()}". Use the "\u2795 Create sample" button on the configuration screen to generate it automatically.`);
+    }
+    return sheet;
+  }
+  function getSchema(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached = cacheGet(CACHE_KEYS.SCHEMA);
+      if (cached) return cached;
+    }
+    const sheet = getTasksSheet();
+    const lastCol = sheet.getLastColumn();
+    if (lastCol === 0) {
+      throw new Error(`Sheet "${SHEET_NAME}" is empty: add at least a header row on row 1.`);
+    }
+    const rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+    const map = {};
+    const extra = [];
+    rawHeaders.forEach((rawHeader, index) => {
+      const header = String(rawHeader || "").trim();
+      if (!header) return;
+      const norm = normalizeKey(header);
+      let matchedKey = null;
+      for (const key in FIELD_SYNONYMS) {
+        if (FIELD_SYNONYMS[key].indexOf(norm) !== -1) {
+          matchedKey = key;
+          break;
+        }
+      }
+      if (matchedKey && !map[matchedKey]) {
+        map[matchedKey] = { header, index };
+      } else {
+        extra.push({ header, index });
+      }
+    });
+    const missing = REQUIRED_FIELDS.filter((f) => !map[f]);
+    if (missing.length > 0) {
+      throw new Error(`Required column(s) not found in sheet "${SHEET_NAME}": ${missing.join(", ")}. Check the header row (e.g. ID, Task, Start Date, End Date).`);
+    }
+    const schema = { map, extra, columnCount: lastCol };
+    cacheSet(CACHE_KEYS.SCHEMA, schema, SCHEMA_CACHE_TTL_SECONDS);
+    return schema;
+  }
+  function getResourcesList(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached = cacheGet(CACHE_KEYS.RESOURCES);
+      if (cached) return cached;
+    }
+    const id = getActiveSpreadsheetId();
+    if (!id) return [];
+    const ss = SpreadsheetApp.openById(id);
+    const sheet = ss.getSheetByName(RESOURCES_SHEET_NAME);
+    if (!sheet) return [];
+    const lastRow = sheet.getLastRow();
+    const names = [];
+    if (lastRow >= 2) {
+      const seen = {};
+      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
+        const name = String(row[0] || "").trim();
+        if (name && !seen[name]) {
+          seen[name] = true;
+          names.push(name);
+        }
+      });
+    }
+    cacheSet(CACHE_KEYS.RESOURCES, names, SCHEMA_CACHE_TTL_SECONDS);
+    return names;
+  }
+
+  // ../core/src/errors/index.ts
+  var AppError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = this.constructor.name;
+    }
+  };
+  var LockTimeoutError = class extends AppError {
+  };
+
+  // ../core/src/ids/index.ts
+  var SEQUENCE_WIDTH = 6;
+  var LOCK_TIMEOUT_MS = 3e4;
+  var Ids = class _Ids {
+    /** Réserve et retourne le prochain identifiant pour ce préfixe. */
+    static next(prefix) {
+      return _Ids.nextBatch(prefix, 1)[0];
+    }
+    /**
+     * Réserve N identifiants consécutifs sous un seul verrou — à utiliser
+     * systématiquement pour un traitement par lot plutôt que N appels à
+     * next() (chacun prendrait et relâcherait le verrou séparément).
+     */
+    static nextBatch(prefix, count) {
+      if (count <= 0) return [];
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(LOCK_TIMEOUT_MS);
+      } catch {
+        throw new LockTimeoutError(`Could not acquire script lock to reserve ${count} "${prefix}" id(s) within ${LOCK_TIMEOUT_MS}ms.`);
+      }
+      try {
+        const props = PropertiesService.getScriptProperties();
+        const key = `SEQ_${prefix}`;
+        const current = Number(props.getProperty(key) || "0");
+        const ids = [];
+        for (let i = 1; i <= count; i++) {
+          ids.push(`${prefix}-${String(current + i).padStart(SEQUENCE_WIDTH, "0")}`);
+        }
+        props.setProperty(key, String(current + count));
+        return ids;
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    /**
+     * Identifiant dérivé du contenu pour un lien du graphe (`LNK`), seule
+     * entité à écriture multiple (règle d'or #7). La même arête produit
+     * toujours le même ID : rejouer un scan complet ne duplique jamais un
+     * lien déjà connu, sans qu'aucun module ait besoin de verrouiller les
+     * deux autres pour vérifier l'unicité au préalable.
+     */
+    static linkId(sourceId, relation, targetId) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${sourceId}|${relation}|${targetId}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LNK-${hex}`;
+    }
+  };
+
+  // ../core/src/log/index.ts
+  var LOG_SHEET_NAME = "LOGS";
+  var MAX_LOG_ROWS = 1e4;
+  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var _Logger_ = class _Logger_ {
+    static info(module, message, detail = "") {
+      _Logger_.push("INFO", module, message, detail);
+    }
+    static warn(module, message, detail = "") {
+      _Logger_.push("WARN", module, message, detail);
+    }
+    static error(module, message, detail = "") {
+      _Logger_.push("ERROR", module, message, detail);
+    }
+    static push(level, module, message, detail) {
+      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
+      _Logger_.buffer.push(entry);
+      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
+    }
+    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
+    static flush(spreadsheetId) {
+      if (_Logger_.buffer.length === 0) return;
+      const entries = _Logger_.buffer;
+      _Logger_.buffer = [];
+      try {
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+        if (!sheet) {
+          sheet = ss.insertSheet(LOG_SHEET_NAME);
+          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
+          sheet.setFrozenRows(1);
+        }
+        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+        const lastRow = sheet.getLastRow();
+        if (lastRow > MAX_LOG_ROWS + 1) {
+          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
+        }
+      } catch (e) {
+        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    /**
+     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
+     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
+     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
+     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
+     */
+    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
+      try {
+        fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const stack = e instanceof Error && e.stack ? e.stack : "";
+        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
+        try {
+          MailApp.sendEmail({
+            to: notifyEmail,
+            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
+            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
+
+${message}
+
+${stack}`
+          });
+        } catch (mailError) {
+          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
+        }
+      } finally {
+        _Logger_.flush(spreadsheetId);
+      }
+    }
+  };
+  _Logger_.buffer = [];
+  var Logger_ = _Logger_;
+
+  // src/service/tasks.ts
+  function getProjectData(forceRefresh) {
+    const schema = getSchema(forceRefresh);
+    const resources = getResourcesList(forceRefresh);
+    let tasks = forceRefresh ? null : cacheGet(CACHE_KEYS.TASKS);
+    if (!tasks) {
+      tasks = readAllTasksFromSheet(schema);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      rebuildIdRowMap(schema);
+    }
+    computeLockConflicts(tasks);
+    return { schema, tasks, resources, generatedAt: (/* @__PURE__ */ new Date()).toISOString() };
+  }
+  function createTask(taskFormData) {
+    const id = Ids.next("TSK");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      validateTaskInput(taskFormData);
+      const sheet = getTasksSheet();
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const task = normalizeIncomingTask(taskFormData);
+      task.id = id;
+      if (!task.dependencies) task.dependencies = [];
+      const nextRow = sheet.getLastRow() + 1;
+      const rowArray = taskToRowArray(task, schema);
+      sheet.getRange(nextRow, 1, 1, schema.columnCount).setValues([rowArray]);
+      task.row = nextRow;
+      tasks.push(task);
+      patchIdRowMap(task.id, nextRow);
+      const result = applyCascadeAndRollup(tasks, [task.id], true);
+      persistScheduleUpdates(result.updates, schema, sheet);
+      const selfUpdate = result.updates.find((u) => u.id === task.id);
+      if (selfUpdate) {
+        task.start = selfUpdate.start;
+        task.end = selfUpdate.end;
+      }
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return Object.assign(task, { cascaded: result.updates, conflicts: result.conflicts });
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function updateTask(taskFormData) {
+    if (!taskFormData || !taskFormData.id) throw new Error("Missing task ID for update.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      validateTaskInput(taskFormData);
+      const sheet = getTasksSheet();
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const existing = tasks.find((t) => t.id === taskFormData.id);
+      const task = normalizeIncomingTask(taskFormData);
+      task.id = taskFormData.id;
+      if (!task.dependencies) task.dependencies = existing ? existing.dependencies : [];
+      const oldParent = existing ? existing.parent : "";
+      task.dependencies.forEach((depId) => {
+        if (depId === task.id) throw new Error("A task cannot depend on itself.");
+        if (taskDependsOn(tasks, depId, task.id)) throw new Error(`Dependency on "${depId}" would create a circular loop.`);
+      });
+      if (task.parent && wouldCreateParentCycle(tasks, task.id, task.parent)) {
+        throw new Error("This parent assignment would create a circular hierarchy.");
+      }
+      const previousDeps = existing ? existing.dependencies : [];
+      const newlyAddedDeps = task.dependencies.filter((d) => previousDeps.indexOf(d) === -1);
+      if (newlyAddedDeps.length && tasks.some((t) => t.parent === task.id)) {
+        throw new Error(`Cannot add a dependency on "${task.name}": it has sub-tasks, so its schedule is derived from them. Link the dependency to the relevant sub-task(s) instead.`);
+      }
+      const row = resolveRow(task.id, schema);
+      const rowArray = taskToRowArray(task, schema);
+      sheet.getRange(row, 1, 1, schema.columnCount).setValues([rowArray]);
+      task.row = row;
+      const idx = tasks.findIndex((t) => t.id === task.id);
+      if (idx >= 0) tasks[idx] = task;
+      else tasks.push(task);
+      const extraParentSeeds = [];
+      if (task.parent) extraParentSeeds.push(task.parent);
+      if (oldParent && oldParent !== task.parent) extraParentSeeds.push(oldParent);
+      if (tasks.some((x) => x.parent === task.id)) extraParentSeeds.push(task.id);
+      const result = applyCascadeAndRollup(tasks, [task.id], newlyAddedDeps.length > 0, extraParentSeeds);
+      persistScheduleUpdates(result.updates, schema, sheet);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return Object.assign(task, { cascaded: result.updates, conflicts: result.conflicts });
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function updateTaskSchedule(id, startISO, endISO) {
+    if (!id || !startISO || !endISO) throw new Error("Invalid date parameters.");
+    if (String(endISO) < String(startISO)) throw new Error("The end date must be on or after the start date.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      if (!schema.map.start || !schema.map.end) throw new Error("Date columns not found in the sheet.");
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const t = tasks.find((x) => x.id === id);
+      if (t && t.locked) {
+        throw new Error("This task is locked: edit its dates manually via the task form instead of dragging it.");
+      }
+      const sheet = getTasksSheet();
+      const row = resolveRow(id, schema);
+      sheet.getRange(row, schema.map.start.index + 1).setValue(formatDateForSheet(startISO));
+      sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet(endISO));
+      if (t) {
+        t.start = startISO;
+        t.end = endISO;
+      }
+      const extraParentSeeds = t && t.parent ? [t.parent] : [];
+      const result = applyCascadeAndRollup(tasks, [id], false, extraParentSeeds);
+      persistScheduleUpdates(result.updates, schema, sheet);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return { id, start: startISO, end: endISO, cascaded: result.updates, conflicts: result.conflicts };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function deleteTask(id) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      const sheet = getTasksSheet();
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const deletedTask = tasks.find((t) => t.id === id);
+      const formerParent = deletedTask ? deletedTask.parent : "";
+      const idsToDelete = schema.map.parent ? collectDescendantIds(tasks, id) : [id];
+      idsToDelete.forEach((deleteId) => {
+        const row = resolveRow(deleteId, schema);
+        sheet.deleteRow(row);
+        rebuildIdRowMap(schema);
+      });
+      tasks = tasks.filter((t) => idsToDelete.indexOf(t.id) === -1);
+      const affectedIds = [];
+      if (schema.map.dependencies) {
+        tasks.forEach((t) => {
+          const remaining = t.dependencies.filter((d) => idsToDelete.indexOf(d) === -1);
+          if (remaining.length !== t.dependencies.length) {
+            t.dependencies = remaining;
+            affectedIds.push(t.id);
+            const r = resolveRow(t.id, schema);
+            sheet.getRange(r, schema.map.dependencies.index + 1).setValue(joinDependencies(t.dependencies));
+          }
+        });
+      }
+      let result;
+      if (formerParent) {
+        result = applyCascadeAndRollup(tasks, [], false, [formerParent]);
+        persistScheduleUpdates(result.updates, schema, sheet);
+      } else {
+        result = { updates: [], conflicts: computeLockConflicts(tasks) };
+      }
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return { id, deletedIds: idsToDelete, affected: affectedIds, cascaded: result.updates, conflicts: result.conflicts };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function addDependency(fromId, toId) {
+    if (fromId === toId) throw new Error("A task cannot depend on itself.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const target = tasks.find((t) => t.id === toId);
+      const source = tasks.find((t) => t.id === fromId);
+      if (!target || !source) throw new Error("Source or target task not found.");
+      if (tasks.some((t) => t.parent === toId)) {
+        throw new Error(`Cannot add a dependency on "${target.name}": it has sub-tasks, so its schedule is derived from them. Link the dependency to the relevant sub-task(s) instead.`);
+      }
+      if (taskDependsOn(tasks, fromId, toId)) {
+        throw new Error("This dependency would create a circular loop between tasks.");
+      }
+      if (target.dependencies.indexOf(fromId) === -1) target.dependencies.push(fromId);
+      const sheet = getTasksSheet();
+      const row = resolveRow(toId, schema);
+      sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies(target.dependencies));
+      const result = applyCascadeAndRollup(tasks, [toId], true);
+      persistScheduleUpdates(result.updates, schema, sheet);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return { id: toId, dependencies: target.dependencies, cascaded: result.updates, conflicts: result.conflicts };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function removeDependency(fromId, toId) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const target = tasks.find((t) => t.id === toId);
+      if (!target) throw new Error("Target task not found.");
+      target.dependencies = target.dependencies.filter((d) => d !== fromId);
+      const sheet = getTasksSheet();
+      const row = resolveRow(toId, schema);
+      sheet.getRange(row, schema.map.dependencies.index + 1).setValue(joinDependencies(target.dependencies));
+      const conflicts = computeLockConflicts(tasks);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      return { id: toId, dependencies: target.dependencies, conflicts };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function reorderTask(draggedId, targetId, insertBefore) {
+    if (draggedId === targetId) return { moved: false };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(2e4);
+    try {
+      assertIsAdmin();
+      const schema = getSchema(false);
+      const sheet = getTasksSheet();
+      let tasks = cacheGet(CACHE_KEYS.TASKS);
+      if (!tasks) tasks = readAllTasksFromSheet(schema);
+      const dragged = tasks.find((t) => t.id === draggedId);
+      const target = tasks.find((t) => t.id === targetId);
+      if (!dragged || !target) throw new Error("Task not found.");
+      if ((dragged.parent || "") !== (target.parent || "")) {
+        throw new Error("Tasks must have the same parent to be reordered this way.");
+      }
+      const sourceRow = resolveRow(draggedId, schema);
+      const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
+      sheet.deleteRow(sourceRow);
+      let map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
+      delete map[draggedId];
+      Object.keys(map).forEach((id) => {
+        if (map[id] > sourceRow) map[id]--;
+      });
+      cacheSet(CACHE_KEYS.IDROWMAP, map);
+      const targetRow = resolveRow(targetId, schema);
+      const destinationRow = insertBefore ? targetRow : targetRow + 1;
+      sheet.insertRowBefore(destinationRow);
+      sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
+      map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
+      Object.keys(map).forEach((id) => {
+        if (map[id] >= destinationRow) map[id]++;
+      });
+      map[draggedId] = destinationRow;
+      cacheSet(CACHE_KEYS.IDROWMAP, map);
+      cacheRemove(CACHE_KEYS.TASKS);
+      return { moved: true };
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function persistScheduleUpdates(updates, schema, sheet) {
+    updates.forEach((u) => {
+      const row = resolveRow(u.id, schema);
+      if (schema.map.start) sheet.getRange(row, schema.map.start.index + 1).setValue(formatDateForSheet(u.start));
+      if (schema.map.end) sheet.getRange(row, schema.map.end.index + 1).setValue(formatDateForSheet(u.end));
+      if (u.progress !== void 0 && schema.map.progress) sheet.getRange(row, schema.map.progress.index + 1).setValue(u.progress);
+    });
+  }
+  function readAllTasksFromSheet(schema) {
+    const sheet = getTasksSheet();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return [];
+    const values = sheet.getRange(2, 1, lastRow - 1, schema.columnCount).getValues();
+    const tasks = [];
+    values.forEach((row, i) => {
+      const idCell = schema.map.id ? row[schema.map.id.index] : "";
+      if (idCell === "" || idCell === null || idCell === void 0) return;
+      tasks.push(rowToTask(row, schema, i + 2));
+    });
+    return tasks;
+  }
+  function rowToTask(row, schema, rowNumber) {
+    const get = (key) => schema.map[key] ? row[schema.map[key].index] : "";
+    const task = {
+      id: String(get("id")),
+      name: String(get("name") || ""),
+      start: formatDateForClient(get("start")) || "",
+      end: formatDateForClient(get("end")) || "",
+      progress: schema.map.progress ? clamp2(Number(get("progress")) || 0, 0, 100) : 0,
+      dependencies: schema.map.dependencies ? parseDependencies(get("dependencies")) : [],
+      resource: schema.map.resource ? String(get("resource") || "") : "",
+      color: schema.map.color ? String(get("color") || "") : "",
+      parent: schema.map.parent ? String(get("parent") || "") : "",
+      locked: schema.map.locked ? parseBoolean(get("locked")) : false,
+      conflict: false,
+      extra: {},
+      row: rowNumber
+    };
+    schema.extra.forEach((col) => {
+      task.extra[col.header] = row[col.index];
+    });
+    return task;
+  }
+  function taskToRowArray(task, schema) {
+    const row = new Array(schema.columnCount).fill("");
+    if (schema.map.id) row[schema.map.id.index] = task.id;
+    if (schema.map.name) row[schema.map.name.index] = task.name || "";
+    if (schema.map.start) row[schema.map.start.index] = formatDateForSheet(task.start);
+    if (schema.map.end) row[schema.map.end.index] = formatDateForSheet(task.end);
+    if (schema.map.progress) row[schema.map.progress.index] = clamp2(Number(task.progress) || 0, 0, 100);
+    if (schema.map.dependencies) row[schema.map.dependencies.index] = joinDependencies(task.dependencies || []);
+    if (schema.map.resource) row[schema.map.resource.index] = task.resource || "";
+    if (schema.map.color) row[schema.map.color.index] = task.color || "";
+    if (schema.map.parent) row[schema.map.parent.index] = task.parent || "";
+    if (schema.map.locked) row[schema.map.locked.index] = !!task.locked;
+    schema.extra.forEach((col) => {
+      const hasValue = task.extra && Object.prototype.hasOwnProperty.call(task.extra, col.header);
+      row[col.index] = hasValue ? task.extra[col.header] : "";
+    });
+    return row;
+  }
+  function validateTaskInput(data) {
+    if (!data || typeof data !== "object") throw new Error("Invalid task data.");
+    if (!data.name || !String(data.name).trim()) throw new Error("Task name is required.");
+    if (!data.start || !data.end) throw new Error("Start and end dates are required.");
+    if (String(data.end) < String(data.start)) throw new Error("The end date must be on or after the start date.");
+  }
+  function normalizeIncomingTask(data) {
+    return {
+      id: data.id || "",
+      name: String(data.name).trim(),
+      start: data.start,
+      end: data.end,
+      progress: clamp2(Number(data.progress) || 0, 0, 100),
+      dependencies: Array.isArray(data.dependencies) ? data.dependencies.filter(Boolean) : void 0,
+      resource: data.resource ? String(data.resource).trim() : "",
+      color: data.color ? String(data.color).trim() : "",
+      parent: data.parent ? String(data.parent).trim() : "",
+      locked: !!data.locked,
+      extra: data.extra && typeof data.extra === "object" ? data.extra : {}
+    };
+  }
+  function resolveRow(id, schema) {
+    let map = cacheGet(CACHE_KEYS.IDROWMAP);
+    if (!map) map = rebuildIdRowMap(schema);
+    const row = map[id];
+    if (row) {
+      const sheet = getTasksSheet();
+      const cellId = String(sheet.getRange(row, schema.map.id.index + 1).getValue());
+      if (cellId === id) return row;
+    }
+    map = rebuildIdRowMap(schema);
+    const resolvedRow = map[id];
+    if (!resolvedRow) {
+      throw new Error(`Task not found (ID: ${id}). It may have been deleted by another user. Click "Refresh".`);
+    }
+    return resolvedRow;
+  }
+  function rebuildIdRowMap(schema) {
+    const sheet = getTasksSheet();
+    const lastRow = sheet.getLastRow();
+    const map = {};
+    if (lastRow >= 2 && schema.map.id) {
+      const ids = sheet.getRange(2, schema.map.id.index + 1, lastRow - 1, 1).getValues();
+      ids.forEach((r, i) => {
+        const id = String(r[0]);
+        if (id) map[id] = i + 2;
+      });
+    }
+    cacheSet(CACHE_KEYS.IDROWMAP, map);
+    return map;
+  }
+  function patchIdRowMap(id, row) {
+    const map = cacheGet(CACHE_KEYS.IDROWMAP);
+    if (!map) return;
+    map[id] = row;
+    cacheSet(CACHE_KEYS.IDROWMAP, map);
+  }
+
+  // src/service/setup.ts
+  function setupSampleSheet(overwrite) {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error("No source Google Sheet configured.");
+    assertIsAdmin();
+    const ss = SpreadsheetApp.openById(id);
+    let sheet = ss.getSheetByName(SHEET_NAME);
+    const alreadyExisted = !!sheet;
+    if (alreadyExisted && !overwrite) {
+      return { created: false, alreadyExisted: true };
+    }
+    if (sheet) {
+      sheet.clear();
+    } else {
+      sheet = ss.insertSheet(SHEET_NAME);
+    }
+    const headers = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes"];
+    const today = /* @__PURE__ */ new Date();
+    const d = (offsetDays) => {
+      const dt = new Date(today);
+      dt.setDate(dt.getDate() + offsetDays);
+      return dt;
+    };
+    const rows = [
+      ["TSK-000001", "Phase 1 - Preparation", "", d(0), d(5), 63, "", "", "", ""],
+      ["TSK-000002", "Project scoping", "TSK-000001", d(0), d(2), 100, "", "Alice", "#4f8cff", ""],
+      ["TSK-000003", "Requirements document", "TSK-000001", d(2), d(5), 60, "TSK-000002", "Alice", "#4f8cff", ""],
+      ["TSK-000004", "Client sign-off", "TSK-000001", d(5), d(5), 0, "TSK-000003", "Bob", "#4f8cff", ""],
+      ["TSK-000005", "Phase 2 - Design", "", d(5), d(9), 0, "", "", "", ""],
+      ["TSK-000006", "UI mockups", "TSK-000005", d(5), d(9), 0, "TSK-000004", "Chloe", "#f5a623", ""],
+      ["TSK-000007", "Technical architecture", "TSK-000005", d(5), d(8), 0, "TSK-000004", "David", "#f5a623", ""],
+      ["TSK-000008", "Phase 3 - Build", "", d(9), d(23), 0, "", "", "", ""],
+      ["TSK-000009", "Development", "TSK-000008", d(9), d(19), 0, "", "", "", ""],
+      ["TSK-000010", "Backend implementation", "TSK-000009", d(9), d(15), 0, "TSK-000006,TSK-000007", "David", "#7ed321", ""],
+      ["TSK-000011", "Frontend implementation", "TSK-000009", d(9), d(19), 0, "TSK-000006,TSK-000007", "David", "#7ed321", ""],
+      ["TSK-000012", "Testing & QA", "TSK-000008", d(19), d(23), 0, "TSK-000009", "Bob, Chloe", "#7ed321", ""],
+      ["TSK-000013", "Phase 4 - Launch", "", d(23), d(23), 0, "", "", "", ""],
+      ["TSK-000014", "Go live", "TSK-000013", d(23), d(23), 0, "TSK-000012", "Alice", "#d0021b", ""]
+    ];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#f1f3f4");
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+    sheet.getRange(2, 4, rows.length, 2).setNumberFormat("yyyy-mm-dd");
+    sheet.setFrozenRows(1);
+    sheet.autoResizeColumns(1, headers.length);
+    if (!ss.getSheetByName(RESOURCES_SHEET_NAME)) {
+      const resourcesSheet = ss.insertSheet(RESOURCES_SHEET_NAME);
+      resourcesSheet.getRange(1, 1, 1, 1).setValues([["Name"]]).setFontWeight("bold").setBackground("#f1f3f4");
+      resourcesSheet.getRange(2, 1, 4, 1).setValues([["Alice"], ["Bob"], ["Chloe"], ["David"]]);
+      resourcesSheet.setFrozenRows(1);
+      resourcesSheet.autoResizeColumns(1, 1);
+    }
+    clearAllCaches();
+    return { created: true, alreadyExisted };
+  }
+
+  // src/ui/index.html
+  var ui_default = `<base target="_top">
+<!-- v10 : redimensionnement de colonnes natif (absent de la branche 9.x).
+     En contrepartie, l'\xE9dition "MIT/Community" de la 10.0.0 a retir\xE9 le
+     plugin marker gratuit \u2014 le trait "Today" est donc recr\xE9\xE9 \xE0 la main
+     (voir refreshTodayMarker_ dans client.js) plut\xF4t que via gantt.addMarker.
+     Repli sur unpkg si jsDelivr est bloqu\xE9 (bloqueur de script, r\xE9seau
+     restrictif...). DHTMLX reste charg\xE9 depuis un CDN, jamais bundl\xE9 (\xA74.9). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
+      onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
+<style>/*__CSS__*/</style>
+
+<header class="toolbar">
+  <h1><span data-icon="calendar"></span> Project Planner</h1>
+  <span id="activeProjectLabel" class="project-label" style="display:none;">
+    <span data-icon="fileText"></span><span class="project-label-text"></span>
+  </span>
+
+  <button id="btnNewTask" class="btn btn-primary" title="Create a new task"><span data-icon="plus"></span> New Task</button>
+  <button id="btnToggleArrows" class="btn active" title="Show/hide dependency links"><span data-icon="eye"></span> Links</button>
+  <button id="btnToggleNotes" class="btn" title="Show/hide task notes on the chart"><span data-icon="fileText"></span> Notes</button>
+  <button id="btnToggleGrid" class="btn active" title="Show/hide the task list panel (Task, Resource, Start, Days)"><span data-icon="sidebar"></span> Task List</button>
+
+  <div class="toolbar-sep"></div>
+
+  <div class="search-wrap">
+    <span data-icon="search"></span>
+    <input type="text" id="searchInput" class="search-input" placeholder="Search tasks\u2026">
+  </div>
+
+  <div class="dropdown">
+    <button id="btnPhaseVisibility" class="btn" title="Show/hide top-level phases (useful to prepare scenario exports)"><span data-icon="folder"></span> Phases</button>
+    <div id="phaseVisibilityPanel" class="dropdown-panel"></div>
+  </div>
+
+  <div class="toolbar-sep"></div>
+
+  <button id="btnZoomOut" class="btn btn-icon" title="Zoom out"><span data-icon="minus"></span></button>
+  <button id="btnZoomIn" class="btn btn-icon" title="Zoom in"><span data-icon="plus"></span></button>
+  <button id="btnToday" class="btn" title="Center on today"><span data-icon="target"></span> Today</button>
+
+  <div class="toolbar-spacer"></div>
+
+  <span id="statusPill" class="status-pill">Ready</span>
+  <button id="btnExportPng" class="btn btn-icon" title="Export a date range of the chart as a PNG image (e.g. to paste into Slides)"><span data-icon="download"></span></button>
+  <button id="btnRefresh" class="btn btn-icon" title="Reload from the sheet (bypasses cache)"><span data-icon="refreshCw"></span></button>
+  <button id="btnSwitchProject" class="btn btn-icon" title="Switch source sheet" style="display:none;"><span data-icon="settings"></span></button>
+</header>
+
+<main>
+  <div id="loadingOverlay" class="loading-overlay visible">
+    <div class="spinner"></div>
+    <span>Loading plan\u2026</span>
+  </div>
+  <div id="timeline"></div>
+</main>
+
+<!-- Task creation / edit modal -->
+<div id="modalOverlay" class="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle">Task</h2>
+      <button id="modalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <form id="taskForm" class="modal-body"></form>
+    <div class="modal-footer">
+      <button id="btnDeleteTask" type="button" class="btn btn-danger"><span data-icon="trash2"></span> Delete</button>
+      <div class="modal-footer-right">
+        <button id="modalCancel" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
+<div id="configOverlay" class="config-overlay">
+  <div class="config-box">
+    <h2><span data-icon="link2"></span> Connect to a Google Sheet</h2>
+    <p>Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
+       You can switch sheets at any time via the settings button in the toolbar.</p>
+    <input type="text" id="configSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/\u2026">
+    <div class="config-actions">
+      <button id="btnConfigCancel" class="btn btn-ghost" type="button" style="display:none;">Cancel</button>
+      <button id="btnConfigConnect" class="btn btn-primary" type="button">Connect</button>
+    </div>
+    <div id="configStatus" class="config-status"></div>
+
+    <div id="adminsSection" class="admins-section">
+      <h2><span data-icon="settings"></span> Project Admins</h2>
+      <p>Only these Google accounts can edit this project (create/move/delete tasks,
+         switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
+      <textarea id="adminsInput" class="admins-textarea" rows="4" placeholder="alice@example.com&#10;bob@example.com"></textarea>
+      <div class="config-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> Save Admins</button>
+      </div>
+      <div id="adminsStatus" class="config-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Export as PNG: pick a date range independent from the current zoom/scroll
+     (see openExportModal_ / exportChartAsPng_ in client.js). -->
+<div id="exportOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header">
+      <h2><span data-icon="download"></span> Export as PNG</h2>
+      <button id="exportModalClose" class="icon-btn" type="button" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-field half">
+          <label>From</label>
+          <input type="date" id="exportFrom">
+        </div>
+        <div class="form-field half">
+          <label>To</label>
+          <input type="date" id="exportTo">
+        </div>
+      </div>
+      <div class="field-hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
+    </div>
+    <div class="modal-footer">
+      <div></div>
+      <div class="modal-footer-right">
+        <button id="exportModalCancel" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btnExportConfirm" type="button" class="btn btn-primary"><span data-icon="download"></span> Export</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- DHTMLX Gantt: purpose-built Gantt engine. -->
+<script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>
+<script>
+  if (typeof gantt === 'undefined') {
+    document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\\/script>');
+  }
+<\/script>
+
+<!-- html2canvas : capture 100% c\xF4t\xE9 navigateur (voir btnExportPng /
+     exportChartAsPng_ dans client.js) \u2014 aucune donn\xE9e du planning n'est
+     envoy\xE9e \xE0 un service tiers. -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"><\/script>
+<script>
+  if (typeof html2canvas === 'undefined') {
+    document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\\/script>');
+  }
+<\/script>
+
+<script>/*__JS__*/<\/script>
+`;
+
+  // src/ui/styles.css
+  var styles_default = `:root {
+  --color-bg: #f5f6f8;
+  --color-panel: #ffffff;
+  --color-border: #dcdfe4;
+  --color-text: #1f2430;
+  --color-text-muted: #6b7280;
+  --color-primary: #4f8cff;
+  --color-primary-dark: #3b6fd6;
+  --color-danger: #d03b3b;
+  --color-success: #0ca30c;
+  --color-warning: #fab219;
+  --radius: 8px;
+  --toolbar-height: 56px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Segoe UI', Roboto, -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.toolbar {
+  height: var(--toolbar-height);
+  min-height: var(--toolbar-height);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  z-index: 20;
+}
+
+.toolbar h1 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 12px 0 0;
+  white-space: nowrap;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--color-border);
+  margin: 0 4px;
+}
+
+.toolbar-spacer { flex: 1; }
+
+.search-wrap { position: relative; display: inline-flex; align-items: center; }
+.search-wrap .icon {
+  position: absolute;
+  left: 9px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.search-input {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 7px 10px 7px 30px;
+  font-size: 13px;
+  width: 180px;
+}
+.search-input:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+
+.dropdown { position: relative; }
+.dropdown-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+  padding: 10px;
+  z-index: 40;
+}
+.dropdown-panel.open { display: block; }
+
+.project-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  background: #eef1f5;
+  padding: 5px 10px;
+  border-radius: 999px;
+  max-width: 220px;
+}
+
+.project-label .project-label-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-panel);
+  color: var(--color-text);
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .12s, border-color .12s;
+}
+.btn:hover { background: #f0f2f5; }
+.btn.active { background: var(--color-primary); color: #fff; border-color: var(--color-primary-dark); }
+.btn-primary { background: var(--color-primary); color: #fff; border-color: var(--color-primary-dark); }
+.btn-primary:hover { background: var(--color-primary-dark); }
+.btn-danger { background: #fff; color: var(--color-danger); border-color: #f3c1c2; }
+.btn-danger:hover { background: #fdecec; }
+.btn-ghost { background: transparent; border-color: transparent; }
+.btn-ghost:hover { background: #f0f2f5; }
+.btn-icon { padding: 7px 9px; }
+
+.status-pill {
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef1f5;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  transition: background .2s, color .2s;
+}
+.status-pill.saving { background: #fff6e0; color: var(--color-warning); }
+.status-pill.saved { background: #e6f7ef; color: var(--color-success); }
+.status-pill.error { background: #fdecec; color: var(--color-danger); }
+
+main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--color-panel);
+}
+
+#timeline {
+  height: 100%;
+  width: 100%;
+}
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(255,255,255,0.85);
+  z-index: 30;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.loading-overlay.visible { display: flex; }
+
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  vertical-align: -3px;
+}
+h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
+.project-label .icon { width: 13px; height: 13px; }
+.config-box h2 .icon { width: 20px; height: 20px; vertical-align: -4px; }
+.toast .icon { width: 14px; height: 14px; margin-right: 4px; }
+
+.gantt_grid_scale, .gantt_task_scale { background: var(--color-panel); color: var(--color-text); }
+.gantt_row.gantt_selected, .gantt_row.odd.gantt_selected { background: #eaf1ff; }
+.gantt_task_row.gantt_selected { background: #eaf1ff; }
+.gantt_task_line.gantt_project { border-color: rgba(0,0,0,0.35); }
+
+.gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
+
+.gantt-links-hidden .gantt_task_link { display: none !important; }
+
+.gantt_task { cursor: grab; }
+.gantt_task.gantt-panning { cursor: grabbing; }
+.gantt_task_line { cursor: pointer; }
+
+.gantt_marker.today-marker { background-color: var(--color-danger); width: 2px; }
+.gantt_marker.today-marker .gantt_marker_content {
+  background-color: var(--color-danger);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.color-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.color-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+}
+.color-swatch.selected { border-color: var(--color-text); box-shadow: 0 0 0 2px #fff inset; }
+.color-swatch-custom { background: #e5e7eb; color: #6b7280; border-style: dashed; border-color: #9aa1ab; }
+.color-custom-input {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 30, 0.45);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 6vh 16px;
+  z-index: 100;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--color-panel);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.modal-header h2 { margin: 0; font-size: 16px; }
+
+.icon-btn {
+  border: none;
+  background: transparent;
+  font-size: 16px;
+  color: var(--color-text-muted);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+.icon-btn:hover { background: #f0f2f5; }
+
+.quick-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.quick-add-btn:hover { background: var(--color-primary); color: #fff; }
+
+.modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row { display: flex; gap: 12px; }
+.form-field { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.form-field.half { flex: 1; min-width: 0; }
+.form-field label { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.field-hint { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+.field-hint-warning { color: var(--color-danger); display: flex; align-items: center; gap: 4px; }
+.field-hint-warning .icon { width: 12px; height: 12px; flex-shrink: 0; }
+.form-field input[type="text"],
+.form-field input[type="date"],
+.form-field input[type="number"],
+.form-field select,
+.form-field textarea {
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--color-text);
+  width: 100%;
+  background: #fff;
+}
+.form-field textarea { resize: vertical; min-height: 70px; }
+.form-field input:disabled,
+.form-field select:disabled,
+.form-field textarea:disabled {
+  background: #f1f3f5;
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+.dep-option input:disabled { cursor: not-allowed; }
+.dep-option:has(input:disabled) { color: var(--color-text-muted); cursor: not-allowed; }
+.form-field input[type="color"] {
+  width: 56px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 2px;
+}
+.form-field input:focus, .form-field select:focus, .form-field textarea:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+
+.dep-box {
+  max-height: 140px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.dep-option { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-top: 1px solid var(--color-border);
+}
+.modal-footer-right { display: flex; gap: 8px; }
+
+.config-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 22, 30, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 150;
+}
+.config-overlay.open { display: flex; }
+
+.config-box {
+  background: var(--color-panel);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 24px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+.config-box h2 { margin: 0 0 8px; font-size: 17px; }
+.config-box p { margin: 0 0 16px; font-size: 13px; color: var(--color-text-muted); line-height: 1.5; }
+.config-box input[type="text"] {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.config-box input[type="text"]:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+
+.config-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.config-status { margin-top: 16px; font-size: 13px; }
+.config-status .config-success { color: var(--color-success); margin-bottom: 10px; }
+.config-status .config-error { color: var(--color-danger); margin-bottom: 10px; }
+.config-status .config-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.admins-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-border); display: none; }
+.admins-section.visible { display: block; }
+.admins-section h2 { font-size: 15px; }
+.admins-textarea {
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+}
+.admins-textarea:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
+.admins-textarea:disabled { background: #f1f3f5; color: var(--color-text-muted); cursor: not-allowed; }
+
+.toast-container {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 200;
+}
+.toast {
+  background: #212632;
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  max-width: 340px;
+  animation: toast-in .15s ease-out;
+}
+.toast.error { background: #7a2226; }
+.toast.info { background: #1f3a5f; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+`;
+
+  // src/ui/client.js
+  var client_default = `/**
+ * client.js \u2014 logique front-end de l'application (\xA74.9). Le mapping
+ * TaskEntity <-> DhtmlxTask (buildGanttPayload_/applyCascadedUpdates_/
+ * applyConflictUpdates_...) vit dans gantt-adapter.js, concat\xE9n\xE9 au m\xEAme
+ * <script> \xE0 la compilation (voir main.ts) \u2014 les deux partagent donc le
+ * m\xEAme scope global, function hoisting garantissant que l'ordre de
+ * concat\xE9nation ne compte pas pour les appels crois\xE9s.
+ *
+ * S'appuie sur DHTMLX Gantt (global \`gantt\`), une librairie de Gantt
+ * d\xE9di\xE9e (remplace vis-timeline + tout le code maison de mise en page/
+ * d\xE9pendances/jalons qui allait avec) : d\xE9pendances, jalons, hi\xE9rarchie de
+ * t\xE2ches repliable (\xE0 profondeur libre \u2014 une "phase" n'est qu'une t\xE2che
+ * sans parent, comme dans MS Project) et r\xE9ordonnancement par
+ * glisser-d\xE9poser sont natifs \xE0 la librairie.
+ *
+ * Strat\xE9gie de performance / cache c\xF4t\xE9 client :
+ *   - "Stale-while-revalidate" : au chargement, on affiche imm\xE9diatement
+ *     les derni\xE8res donn\xE9es connues (sessionStorage) pendant qu'une
+ *     requ\xEAte serveur va chercher les donn\xE9es \xE0 jour en arri\xE8re-plan.
+ *   - "Mises \xE0 jour optimistes" : toute action (cr\xE9er/modifier/d\xE9placer/
+ *     supprimer/lier une t\xE2che) met \xE0 jour l'affichage imm\xE9diatement,
+ *     puis persiste en arri\xE8re-plan via google.script.run. En cas
+ *     d'\xE9chec, l'action est annul\xE9e visuellement et un message d'erreur
+ *     s'affiche. Cela masque la latence r\xE9seau vers Google Sheets.
+ *   - Les recalculs automatiques de planning (auto-scheduling, voir
+ *     packages/planner/src/scheduling) ne sont eux pas optimistes : ils
+ *     ne sont connus qu'une fois la r\xE9ponse serveur re\xE7ue (champ
+ *     \`cascaded\` de la r\xE9ponse), puis appliqu\xE9s aux barres concern\xE9es.
+ *
+ * \`currentTasksById\` reste la source de v\xE9rit\xE9 c\xF4t\xE9 client : la vue
+ * DHTMLX Gantt n'est qu'une PROJECTION reconstruite \xE0 partir de cet \xE9tat
+ * (voir renderGanttFromState_ / buildGanttPayload_ dans gantt-adapter.js),
+ * jamais l'inverse.
+ */
+
+// ----------------------------------------------------------------------
+// \xC9tat global
+// ----------------------------------------------------------------------
+var SESSION_CACHE_PREFIX = 'ganttPlannerCache_v1';
+var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
+
+var currentSchema = null;
+var currentResourcesList = []; // liste de r\xE9f\xE9rence lue depuis l'onglet "Resources" (facultatif)
+var currentTasksById = {}; // id -> t\xE2che (source de v\xE9rit\xE9 c\xF4t\xE9 client)
+var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
+
+// Mode lecture seule : vrai si l'utilisateur courant n'est pas administrateur
+// du projet actif (voir isAdmin dans la r\xE9ponse de getActiveProjectInfo/
+// setActiveSpreadsheet, et isCurrentUserAdmin_ c\xF4t\xE9 serveur). D\xE9termin\xE9 une
+// fois pour toutes par bootstrapProject_ avant l'initialisation du Gantt.
+// Cette valeur pilote l'interface (masque/d\xE9sactive les contr\xF4les
+// d'\xE9dition) ; l'application r\xE9elle de la restriction se fait c\xF4t\xE9 serveur
+// (assertIsAdmin_ dans DataService.gs, voir aussi ProjectConfig.gs).
+var isReadOnly_ = false;
+var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilis\xE9 par handleSaveAdmins_
+
+var searchQuery = ''; // recherche par nom de t\xE2che (minuscules)
+var linksVisible = true; // affichage des fl\xE8ches de d\xE9pendances (bouton "Links")
+var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
+var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+
+// true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
+// les \xE9v\xE9nements onAfterTaskMove/onAfterTaskDrag d\xE9clench\xE9s pendant cette
+// fen\xEAtre sont des effets de bord du rendu, pas des actions de
+// l'utilisateur, et doivent \xEAtre ignor\xE9s pour \xE9viter qu'un rendu en
+// d\xE9clenche un autre en cascade (voir handleTaskReorder_).
+var isRebuildingGantt_ = false;
+
+// taskId -> true si la t\xE2che (sommaire, ayant des enfants) est repli\xE9e sur
+// le planning \u2014 pilot\xE9 par le clic natif sur le triangle DHTMLX. Persiste
+// entre les reconstructions (renderGanttFromState_ appelle gantt.parse() \xE0
+// chaque changement, qui sans \xE7a r\xE9afficherait tout en d\xE9pli\xE9).
+var collapsedTasks_ = {};
+
+// ID de t\xE2che racine (sans parent) -> true si masqu\xE9e enti\xE8rement (elle et
+// toute sa descendance) via le panneau "Phases" \u2014 utile pour pr\xE9parer des
+// exports "sc\xE9nario" ne montrant que certaines phases (voir
+// wirePhaseVisibilityEvents_/onBeforeTaskDisplay).
+var hiddenRootIds_ = {};
+
+// ----------------------------------------------------------------------
+// Ic\xF4nes (Feather Icons, MIT \u2014 https://feathericons.com), embarqu\xE9es en
+// SVG inline plut\xF4t que charg\xE9es depuis un CDN d'ic\xF4nes ou une police
+// d'ic\xF4nes : rendu monochrome coh\xE9rent partout (contrairement aux emoji,
+// dont l'apparence varie selon l'OS/la police), pas de d\xE9pendance r\xE9seau
+// suppl\xE9mentaire ni de risque de chargement (cf. les d\xE9boires avec des
+// librairies tierces plus haut dans ce projet).
+// ----------------------------------------------------------------------
+var ICON_PATHS = {
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+  minus: '<line x1="5" y1="12" x2="19" y2="12"></line>',
+  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>',
+  target: '<circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle>',
+  refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  link2: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+  save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+  check: '<polyline points="20 6 9 17 4 12"></polyline>',
+  clock: '<circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
+  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
+};
+
+/** Construit le balisage SVG d'une ic\xF4ne (voir ICON_PATHS). */
+function iconSvg_(name) {
+  var inner = ICON_PATHS[name];
+  if (!inner) return '';
+  return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+}
+
+/** Injecte les ic\xF4nes dans tous les emplacements statiques \`data-icon="nom"\` d'Index.html. */
+function applyStaticIcons_() {
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.insertAdjacentHTML('afterbegin', iconSvg_(el.dataset.icon));
+  });
+}
+
+// ----------------------------------------------------------------------
+// Initialisation
+// ----------------------------------------------------------------------
+document.addEventListener('DOMContentLoaded', function () {
+  // Toute erreur ici (ex: une librairie externe qui n'a pas pu se charger)
+  // est affich\xE9e explicitement au lieu de laisser l'\xE9cran de chargement
+  // tourner ind\xE9finiment sans explication.
+  try {
+    applyStaticIcons_();
+    wireModalEvents_();
+    wireConfigEvents_();
+    wireEscapeKey_();
+    // initGantt_/wireToolbarEvents_ sont diff\xE9r\xE9s jusqu'\xE0 ce qu'on connaisse
+    // le statut administrateur de l'utilisateur courant (voir isReadOnly_
+    // et bootstrapProject_), pour construire directement la bonne interface
+    // (colonnes/mode lecture seule) sans avoir \xE0 la corriger apr\xE8s coup.
+    bootstrapProject_();
+  } catch (e) {
+    reportFatalError_(e);
+  }
+});
+
+/** Affiche une erreur bloquante de fa\xE7on visible, \xE0 la place de l'\xE9cran de chargement. */
+function reportFatalError_(e) {
+  if (window.console) console.error(e);
+  var overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('visible');
+  overlay.innerHTML =
+    '<div style="max-width:420px;text-align:center;padding:0 20px;">' +
+      '<strong>' + iconSvg_('alertTriangle') + ' Error loading the application</strong><br><br>' +
+      escapeHtml_(e && e.message ? e.message : String(e)) +
+      '<br><br><span style="font-size:12px;">Open the browser console (F12) for more details.</span>' +
+    '</div>';
+}
+
+/**
+ * Configure et initialise DHTMLX Gantt. D\xE9pendances (glisser depuis le
+ * bord d'une barre), r\xE9ordonnancement par glisser-d\xE9poser au sein d'un
+ * m\xEAme parent, jalons et hi\xE9rarchie repliable (\xE0 profondeur libre \u2014 une
+ * "phase" n'est qu'une t\xE2che sans parent, comme dans MS Project) sont
+ * tous natifs \u2014 voir setupGanttEvents_ pour la persistance vers le serveur.
+ */
+function initGantt_() {
+  if (typeof gantt === 'undefined') {
+    throw new Error('The DHTMLX Gantt library failed to load (network issue or script blocker?).');
+  }
+
+  gantt.config.date_format = '%Y-%m-%d';
+  gantt.config.row_height = 32;
+  gantt.config.scale_height = 50;
+  gantt.config.drag_links = true;       // cr\xE9er une d\xE9pendance en glissant depuis le bord d'une barre
+  gantt.config.order_branch = true;     // r\xE9ordonner les t\xE2ches par glisser-d\xE9poser
+  gantt.config.order_branch_free = false; // ...mais seulement au sein de la m\xEAme phase (\xE9tape 1)
+  gantt.config.details_on_dblclick = false; // d\xE9sactive le d\xE9clencheur "double-clic" de la lightbox native...
+  gantt.showLightbox = function () {}; // ...et on d\xE9sactive la m\xE9thode elle-m\xEAme par s\xE9curit\xE9 (d'autres
+                                        // chemins internes \xE0 DHTMLX peuvent l'invoquer sans respecter ce
+                                        // r\xE9glage). On utilise exclusivement notre propre modale (openTaskModal_)
+                                        // partout, y compris pour la cr\xE9ation (voir wireQuickAddButton_).
+  gantt.config.show_progress = true;
+  gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
+  gantt.config.readonly = isReadOnly_; // d\xE9sactive nativement glisser-d\xE9poser/lightbox/add-delete (voir isReadOnly_)
+
+  gantt.config.columns = [
+    { name: 'id', label: 'ID', align: 'center', width: 46, resize: true },
+    { name: 'text', label: 'Task', tree: true, width: '*', resize: true },
+    // Colonne "+" faite maison (pas la colonne sp\xE9ciale native \`{name:"add"}\`
+    // de DHTMLX : son bouton cr\xE9e r\xE9ellement une t\xE2che c\xF4t\xE9 client \u2014 nom par
+    // d\xE9faut "New task" \u2014 sans passer de fa\xE7on fiable par onBeforeTaskAdd,
+    // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
+    // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
+    // Masqu\xE9e en mode lecture seule (voir isReadOnly_).
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="Add a task/sub-task here">+</span>';
+      } },
+    { name: 'resource', label: 'Resource', width: 130, align: 'center', resize: true,
+      template: function (task) { return task.resource ? '@' + task.resource : ''; } },
+    // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
+    // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
+    // c'est un tri d'affichage uniquement : l'ordre des lignes de la
+    // feuille (utilis\xE9 par reorderTask) ne change pas tant qu'on ne
+    // glisse-d\xE9pose pas une t\xE2che apr\xE8s avoir tri\xE9.
+    { name: 'start_date', label: 'Start', align: 'center', width: 90, resize: true, sort: true },
+    { name: 'duration', label: 'Days', align: 'center', width: 55 }
+  ].filter(Boolean);
+
+  // Comme MS Project : le libell\xE9 (nom, + note si affich\xE9e \u2014 voir bouton
+  // "Notes") reste centr\xE9 dans la barre s'il y tient, sinon il est bascul\xE9
+  // \xE0 droite de la barre plut\xF4t que d'\xEAtre coup\xE9/d\xE9bordant en silence
+  // (utile pour les t\xE2ches courtes/jalons \xE0 fort zoom). Un seul des deux
+  // templates doit rendre le texte \xE0 la fois.
+  gantt.templates.task_text = function (start, end, task) {
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? label : '';
+  };
+  gantt.templates.rightside_text = function (start, end, task) {
+    var label = buildTaskLabel_(task);
+    return taskLabelFitsInsideBar_(start, end, label) ? '' : label;
+  };
+  // Contour pointill\xE9 rouge sur une t\xE2che verrouill\xE9e en conflit (voir
+  // computeLockConflicts_ c\xF4t\xE9 serveur, task.conflict c\xF4t\xE9 client, et le
+  // \u26A0\uFE0F ajout\xE9 dans le libell\xE9 par buildTaskLabel_).
+  gantt.templates.task_class = function (start, end, task) {
+    return task.conflict ? 'gantt-conflict' : '';
+  };
+
+  applyZoom_();
+  setupGanttEvents_();
+
+  gantt.init('timeline');
+  gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste align\xE9 apr\xE8s un zoom/rendu
+  wireGanttNavigation_();
+  wireQuickAddButton_();
+  refreshTodayMarker_();
+}
+
+/**
+ * C\xE2ble le bouton "+" fait maison (colonne "quickAdd", voir
+ * gantt.config.columns) sur un seul \xE9couteur d\xE9l\xE9gu\xE9 \xE0 \`#timeline\` \u2014 plus
+ * fiable qu'un \xE9couteur pos\xE9 sur \`.gantt_grid\` ou par ligne : DHTMLX recr\xE9e
+ * le DOM des lignes \xE0 chaque rendu (zoom, filtre, cr\xE9ation/suppression...),
+ * et peut m\xEAme recr\xE9er \`.gantt_grid\` lui-m\xEAme si on masque puis r\xE9affiche
+ * le panneau de gauche (bouton "Task List") ; \`#timeline\` seul est garanti
+ * stable, pos\xE9 une fois dans Index.html et jamais recr\xE9\xE9 par la librairie.
+ */
+function wireQuickAddButton_() {
+  var timeline = document.getElementById('timeline');
+  if (!timeline) return;
+
+  timeline.addEventListener('click', function (e) {
+    var btn = e.target.closest('.quick-add-btn');
+    if (!btn) return;
+    e.stopPropagation();
+
+    var clickedId = btn.dataset.taskId;
+    openTaskModal_(null, currentTasksById[clickedId] ? { parent: clickedId } : {});
+  });
+}
+
+/**
+ * Trait vertical marquant la date du jour sur le planning. Recr\xE9\xE9 \xE0 la main
+ * (au lieu du plugin natif "marker") : la version 10 de DHTMLX Gantt en a
+ * retir\xE9 le JS de son \xE9dition gratuite MIT/Community, alors que le
+ * redimensionnement de colonnes (voir gantt.config.columns plus haut) n'est
+ * lui disponible qu'\xE0 partir de cette m\xEAme version 10 \u2014 il fallait choisir.
+ * Le CSS du plugin (classes gantt_marker / gantt_marker_area) est en
+ * revanche toujours livr\xE9 avec la lib, donc r\xE9utilis\xE9 tel quel ici.
+ * Rappel\xE9 via l'event onGanttRender (zoom, reconstruction du planning) et
+ * au clic sur "Today", pour rester \xE0 jour m\xEAme si la page reste ouverte
+ * au-del\xE0 de minuit.
+ */
+function refreshTodayMarker_() {
+  if (!gantt.$task_data) return;
+
+  var area = gantt.$task_data.querySelector('.gantt_marker_area');
+  if (!area) {
+    area = document.createElement('div');
+    area.className = 'gantt_marker_area';
+    gantt.$task_data.appendChild(area);
+  }
+
+  var marker = area.querySelector('.today-marker');
+  if (!marker) {
+    marker = document.createElement('div');
+    marker.className = 'gantt_marker today-marker';
+    marker.innerHTML = '<div class="gantt_marker_content">Today</div>';
+    area.appendChild(marker);
+  }
+
+  var today = new Date();
+  var startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  marker.title = 'Today: ' + toIsoDate_(today);
+  marker.style.left = gantt.posFromDate(startOfDay) + 'px';
+  marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
+}
+
+/**
+ * Navigation fa\xE7on "carte" sur le planning, comme l'ancienne vis-timeline
+ * (Ctrl/Cmd + molette = zoom, molette seule = d\xE9filement natif,
+ * cliquer-glisser = d\xE9placement) : DHTMLX Gantt ne fournit nativement que
+ * des boutons de zoom et des barres de d\xE9filement.
+ */
+function wireGanttNavigation_() {
+  var chartEl = document.querySelector('#timeline .gantt_task');
+  if (!chartEl) return;
+
+  var lastWheelZoom = 0;
+  chartEl.addEventListener('wheel', function (e) {
+    if (e.target.closest('.gantt_hor_scroll, .gantt_ver_scroll')) return;
+    // Molette seule : d\xE9filement natif (g\xE9r\xE9 par le navigateur/DHTMLX).
+    // Ctrl/Cmd + molette (aussi ce que le navigateur signale pour un
+    // pincement sur trackpad) : zoom, comme les cartes ou \xE9diteurs de code.
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    var now = Date.now();
+    if (now - lastWheelZoom < 220) return; // un "cran" de molette = un niveau de zoom
+    lastWheelZoom = now;
+    changeZoom_(e.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
+
+  var panState = null;
+  chartEl.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    if (e.target.closest('.gantt_task_line, .gantt_link_arrow, .gantt_hor_scroll, .gantt_ver_scroll')) return;
+    var scroll = gantt.getScrollState();
+    panState = { x: e.clientX, y: e.clientY, scrollX: scroll.x, scrollY: scroll.y };
+    chartEl.classList.add('gantt-panning');
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (!panState) return;
+    gantt.scrollTo(panState.scrollX + (panState.x - e.clientX), panState.scrollY + (panState.y - e.clientY));
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!panState) return;
+    panState = null;
+    chartEl.classList.remove('gantt-panning');
+  });
+}
+
+/**
+ * C\xE2ble les \xE9v\xE9nements DHTMLX vers nos actions serveur. La plupart des
+ * interactions (glisser une barre, cr\xE9er un lien, r\xE9ordonner) sont d\xE9j\xE0
+ * appliqu\xE9es visuellement par DHTMLX lui-m\xEAme avant que notre handler ne
+ * s'ex\xE9cute : notre r\xF4le est uniquement de persister (et, en cas
+ * d'\xE9chec, de d\xE9faire ce que l'utilisateur vient de faire).
+ */
+function setupGanttEvents_() {
+  gantt.attachEvent('onBeforeTaskDrag', function (id, mode) {
+    // Une t\xE2che verrouill\xE9e ne bouge jamais par glisser-d\xE9poser (move/
+    // resize) \u2014 seule une \xE9dition manuelle du formulaire peut changer sa
+    // date (voir cascadeSchedule_ c\xF4t\xE9 serveur, qui applique la m\xEAme
+    // r\xE8gle pour la cascade automatique). L'avancement (mode "progress")
+    // reste libre : le verrouillage prot\xE8ge la date, pas le % compl\xE9t\xE9.
+    if (mode === 'progress') return true;
+    var task = currentTasksById[id];
+    return !(task && task.locked);
+  });
+
+  gantt.attachEvent('onAfterTaskDrag', function (id, mode) {
+    // isRebuildingGantt_ : ignore tout \xE9v\xE9nement d\xE9clench\xE9 par notre propre
+    // gantt.parse() (voir renderGanttFromState_), pas par une action r\xE9elle
+    // de l'utilisateur \u2014 sinon un rendu programmatique peut en cascader
+    // d'autres et inonder le serveur d'appels concurrents (voir
+    // handleTaskReorder_ pour le m\xEAme souci c\xF4t\xE9 r\xE9ordonnancement).
+    if (isRebuildingGantt_ || taskHasChildren_(id)) return; // t\xE2che sommaire : dates d\xE9riv\xE9es, non d\xE9pla\xE7able directement
+    handleTaskDrag_(id, mode);
+  });
+
+  gantt.attachEvent('onBeforeTaskMove', function (id, parent) {
+    if (taskHasChildren_(id)) return false;
+    var task = currentTasksById[id];
+    if (!task) return true;
+    return parent === resolveGanttParentId_(task);
+  });
+
+  gantt.attachEvent('onAfterTaskMove', function (id) {
+    if (isRebuildingGantt_) return;
+    handleTaskReorder_(id);
+  });
+
+  gantt.attachEvent('onBeforeTaskAdd', function () { return false; }); // cr\xE9ation via notre bouton "+" (voir wireQuickAddButton_) uniquement
+  gantt.attachEvent('onBeforeTaskDelete', function () { return false; }); // suppression via notre modale uniquement
+
+  gantt.attachEvent('onTaskDblClick', function (id) {
+    var task = currentTasksById[id];
+    if (task) openTaskModal_(task);
+    return false; // emp\xEAche la lightbox native de s'ouvrir aussi
+  });
+
+  gantt.attachEvent('onAfterLinkAdd', function (id, link) {
+    if (!currentTasksById[link.source] || !currentTasksById[link.target]) return;
+    createDependencyOptimistic_(link.source, link.target, id);
+  });
+
+  gantt.attachEvent('onAfterLinkDelete', function (id, link) {
+    removeDependencyOptimistic_(link.source, link.target);
+  });
+
+  gantt.attachEvent('onTaskClosed', function (id) { rememberTaskCollapse_(id, true); });
+  gantt.attachEvent('onTaskOpened', function (id) { rememberTaskCollapse_(id, false); });
+
+  gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
+    var t = currentTasksById[id];
+    // Phase masqu\xE9e via le panneau "Phases" (voir wirePhaseVisibilityEvents_) :
+    // elle et toute sa descendance disparaissent enti\xE8rement de l'affichage
+    // (et donc aussi de l'export PNG, qui capture ce qui est affich\xE9).
+    if (t && hiddenRootIds_[rootAncestorId_(t)]) return false;
+    // Une t\xE2che sommaire reste toujours visible (pour que ses enfants
+    // restent atteignables), m\xEAme si son propre nom ne correspond pas \xE0
+    // la recherche \u2014 seules les t\xE2ches "feuilles" sont filtr\xE9es.
+    if (!searchQuery || taskHasChildren_(id)) return true;
+    return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
+  });
+}
+
+/** Vrai si au moins une t\xE2che a \`id\` comme parent (voir colonne "Parent") \u2014 une t\xE2che sommaire dont les dates sont d\xE9riv\xE9es. */
+function taskHasChildren_(id) {
+  return Object.keys(currentTasksById).some(function (k) { return currentTasksById[k].parent === id; });
+}
+
+/** ID du parent DHTMLX actuel d'une t\xE2che : sa t\xE2che parente si elle est valide, sinon la racine (0). */
+function resolveGanttParentId_(task) {
+  return (task.parent && task.parent !== task.id && currentTasksById[task.parent])
+    ? task.parent
+    : 0;
+}
+
+/**
+ * Vrai si candidateId est un descendant (direct ou indirect) de
+ * ancestorId \u2014 sert \xE0 exclure ces t\xE2ches de la liste "Parent Task" du
+ * formulaire (les proposer cr\xE9erait un cycle). M\xEAme logique que
+ * wouldCreateParentCycle_ c\xF4t\xE9 serveur (DataService.gs).
+ */
+function isDescendantOfTask_(candidateId, ancestorId) {
+  var current = currentTasksById[candidateId];
+  var visited = {};
+  while (current && current.parent) {
+    if (current.parent === ancestorId) return true;
+    if (visited[current.id]) break;
+    visited[current.id] = true;
+    current = currentTasksById[current.parent];
+  }
+  return false;
+}
+
+/** IDs de id et de toute sa descendance (sous-t\xE2ches, r\xE9cursivement) \u2014 m\xEAme logique que collectDescendantIds_ (DataService.gs). */
+function collectDescendantIdsClient_(id) {
+  var childrenOf = {};
+  Object.keys(currentTasksById).forEach(function (tid) {
+    var p = currentTasksById[tid].parent;
+    if (p) {
+      if (!childrenOf[p]) childrenOf[p] = [];
+      childrenOf[p].push(tid);
+    }
+  });
+  var result = [id];
+  var queue = [id];
+  while (queue.length) {
+    var current = queue.shift();
+    (childrenOf[current] || []).forEach(function (cid) { result.push(cid); queue.push(cid); });
+  }
+  return result;
+}
+
+function rememberTaskCollapse_(id, collapsed) {
+  collapsedTasks_[id] = collapsed;
+}
+
+// ----------------------------------------------------------------------
+// Glisser-d\xE9poser : dates (d\xE9placer/redimensionner/avancement) et
+// r\xE9ordonnancement (au sein d'une m\xEAme t\xE2che parente, natif via order_branch).
+// ----------------------------------------------------------------------
+function handleTaskDrag_(id, mode) {
+  var task = currentTasksById[id];
+  var gt = gantt.getTask(id);
+  if (!task || !gt) return;
+
+  if (mode === 'progress') {
+    var newProgress = Math.round((gt.progress || 0) * 100);
+    persistTaskFieldUpdate_(task, { progress: newProgress });
+    return;
+  }
+
+  var newStart = toIsoDate_(gt.start_date);
+  var newEnd = (task.start === task.end) ? newStart : toIsoDate_(gt.end_date);
+  if (newEnd < newStart) newEnd = newStart;
+
+  var prevStart = task.start;
+  var prevEnd = task.end;
+  task.start = newStart;
+  task.end = newEnd;
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      applyCascadedUpdates_(res && res.cascaded);
+      applyConflictUpdates_(res && res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      task.start = prevStart;
+      task.end = prevEnd;
+      gt.start_date = isoToDateObj_(prevStart);
+      gt.end_date = isoToDateObj_(prevEnd);
+      gantt.updateTask(id);
+      setSaveStatus_('error');
+      showToast_('Save failed: ' + errorMessage_(err), 'error');
+    })
+    .updateTaskSchedule(id, newStart, newEnd);
+}
+
+/** Persiste un changement ponctuel de champ (ex: avancement gliss\xE9) via updateTask. */
+function persistTaskFieldUpdate_(task, changes) {
+  var previous = Object.assign({}, task);
+  Object.assign(task, changes);
+
+  // Envoie explicitement parent/locked malgr\xE9 qu'ils ne changent pas ici :
+  // updateTask (c\xF4t\xE9 serveur) les remet \xE0 '' / false si absents du
+  // payload, ce qui aurait silencieusement d\xE9-parent\xE9 ou d\xE9verrouill\xE9 la
+  // t\xE2che \xE0 chaque gliss\xE9 d'avancement.
+  var payload = {
+    id: task.id, name: task.name, start: task.start, end: task.end,
+    progress: task.progress, resource: task.resource, color: task.color,
+    parent: task.parent, locked: task.locked,
+    dependencies: task.dependencies, extra: task.extra
+  };
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (updated) {
+      currentTasksById[updated.id] = updated;
+      applyCascadedUpdates_(updated.cascaded);
+      applyConflictUpdates_(updated.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      currentTasksById[previous.id] = previous;
+      var gt = gantt.getTask(task.id);
+      if (gt) { gt.progress = clampNumber_(previous.progress, 0, 100) / 100; gantt.updateTask(task.id); }
+      setSaveStatus_('error');
+      showToast_('Update failed: ' + errorMessage_(err), 'error');
+    })
+    .updateTask(payload);
+}
+
+/**
+ * R\xE9ordonnancement au sein d'une m\xEAme phase (ou d'une m\xEAme t\xE2che parente) :
+ * DHTMLX a d\xE9j\xE0 d\xE9plac\xE9 la ligne visuellement (order_branch), on retrouve
+ * simplement sa nouvelle position parmi ses fr\xE8res et s\u0153urs pour retomber
+ * sur l'API de r\xE9ordonnancement d\xE9j\xE0 expos\xE9e c\xF4t\xE9 serveur (reorderTask).
+ */
+function handleTaskReorder_(id) {
+  var task = currentTasksById[id];
+  if (!task) return;
+  var parentId = resolveGanttParentId_(task);
+
+  // Garde-fou : si le parent DHTMLX r\xE9el de la t\xE2che ne correspond plus \xE0
+  // son parent connu (tentative de la d\xE9placer vers une autre t\xE2che/phase,
+  // pas un simple r\xE9ordonnancement de fr\xE8res et s\u0153urs), onBeforeTaskMove
+  // \xE9tait cens\xE9 refuser le d\xE9placement \u2014 mais DHTMLX ne respecte pas
+  // toujours cette annulation de fa\xE7on fiable. On resynchronise alors
+  // l'affichage SANS jamais appeler le serveur avec des donn\xE9es
+  // incoh\xE9rentes (ce qui, sinon, peut cascader en rafale d'appels
+  // concurrents et saturer le verrou c\xF4t\xE9 serveur).
+  if (gantt.getParent(id) !== parentId) {
+    renderGanttFromState_();
+    return;
+  }
+
+  var siblings = gantt.getChildren(parentId);
+  var idx = siblings.indexOf(String(id));
+  if (idx === -1) idx = siblings.indexOf(id);
+  if (idx === -1 || siblings.length < 2) return;
+
+  var targetId, insertBefore;
+  if (idx > 0) { targetId = siblings[idx - 1]; insertBefore = false; }
+  else { targetId = siblings[1]; insertBefore = true; }
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withFailureHandler(function (err) {
+      setSaveStatus_('error');
+      showToast_('Could not reorder tasks: ' + errorMessage_(err), 'error');
+      renderGanttFromState_(); // resynchronise l'affichage avec l'ordre connu du serveur
+    })
+    .reorderTask(id, targetId, insertBefore);
+}
+
+// ----------------------------------------------------------------------
+// D\xE9pendances : cr\xE9\xE9es/supprim\xE9es nativement (glisser depuis le bord
+// d'une barre, ou s\xE9lectionner puis supprimer une fl\xE8che) ; on se
+// contente de persister, et de d\xE9faire en cas d'\xE9chec.
+// ----------------------------------------------------------------------
+function createDependencyOptimistic_(fromId, toId, linkId) {
+  var target = currentTasksById[toId];
+  if (!target) return;
+  if (target.dependencies.indexOf(fromId) === -1) target.dependencies.push(fromId);
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      applyCascadedUpdates_(res.cascaded);
+      applyConflictUpdates_(res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+      if (gantt.isLinkExists(linkId)) gantt.deleteLink(linkId);
+      setSaveStatus_('error');
+      showToast_('Could not create dependency: ' + errorMessage_(err), 'error');
+    })
+    .addDependency(fromId, toId);
+}
+
+function removeDependencyOptimistic_(fromId, toId) {
+  var target = currentTasksById[toId];
+  if (!target) return;
+  var hadIt = target.dependencies.indexOf(fromId) !== -1;
+  target.dependencies = target.dependencies.filter(function (d) { return d !== fromId; });
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      target.dependencies = res.dependencies;
+      applyConflictUpdates_(res.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      if (hadIt) target.dependencies.push(fromId);
+      if (!gantt.isLinkExists(fromId + '__' + toId)) {
+        gantt.addLink({ id: fromId + '__' + toId, source: fromId, target: toId, type: '0' });
+      }
+      setSaveStatus_('error');
+      showToast_('Could not remove dependency: ' + errorMessage_(err), 'error');
+    })
+    .removeDependency(fromId, toId);
+}
+
+// ----------------------------------------------------------------------
+// S\xE9lection du projet actif ("mode admin") : ce d\xE9ploiement unique peut
+// servir plusieurs Google Sheets. Au chargement, on v\xE9rifie qu'une
+// feuille source est configur\xE9e ; sinon on affiche l'\xE9cran de
+// configuration avant tout chargement de planning.
+// ----------------------------------------------------------------------
+function bootstrapProject_() {
+  google.script.run
+    .withSuccessHandler(function (info) {
+      isReadOnly_ = info.configured && info.isAdmin === false;
+      currentUserEmail_ = info.currentUserEmail || '';
+      initGantt_();
+      wireToolbarEvents_();
+      if (info.configured) {
+        onProjectReady_(info);
+      } else {
+        showConfigScreen_(false);
+      }
+    })
+    .withFailureHandler(function (err) {
+      initGantt_();
+      wireToolbarEvents_();
+      showToast_('Error: ' + errorMessage_(err), 'error');
+      showConfigScreen_(false);
+    })
+    .getActiveProjectInfo();
+}
+
+/** Appel\xE9e une fois qu'un projet (Google Sheet) est confirm\xE9 actif : bascule sur le planning. */
+function onProjectReady_(info) {
+  currentProjectInfo = info;
+
+  // info.isAdmin peut diff\xE9rer de l'ancien projet actif (basculement vers
+  // une feuille o\xF9 l'utilisateur courant n'est pas administrateur, ou
+  // inversement) \u2014 voir applyReadOnlyMode_. Note : la colonne "+" (quickAdd)
+  // n'est elle d\xE9cid\xE9e qu'au tout premier chargement du Gantt (initGantt_)
+  // et ne se remet pas \xE0 jour ici ; un rechargement complet de la page
+  // suffit si besoin apr\xE8s un changement de projet.
+  if (typeof info.isAdmin === 'boolean') {
+    isReadOnly_ = !info.isAdmin;
+    currentUserEmail_ = info.currentUserEmail || currentUserEmail_;
+    applyReadOnlyMode_();
+  }
+
+  var label = document.getElementById('activeProjectLabel');
+  var labelText = label.querySelector('.project-label-text');
+  if (labelText) labelText.textContent = info.name;
+  label.title = info.url;
+  label.style.display = '';
+
+  hideConfigScreen_();
+
+  // On repart d'un planning vide : \xE9vite d'afficher un instant les
+  // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
+  currentTasksById = {};
+  collapsedTasks_ = {};
+  hiddenRootIds_ = {};
+  rootColorAssignment_ = {};
+  nextPaletteIndex = 0;
+  searchQuery = '';
+  document.getElementById('searchInput').value = '';
+  gantt.clearAll();
+
+  initFromCacheThenLoad_();
+}
+
+function sessionCacheKey_() {
+  return SESSION_CACHE_PREFIX + ':' + (currentProjectInfo ? currentProjectInfo.id : 'none');
+}
+
+// ----------------------------------------------------------------------
+// Chargement des donn\xE9es (cache client + appel serveur)
+// ----------------------------------------------------------------------
+function initFromCacheThenLoad_() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(sessionCacheKey_()); } catch (e) { /* stockage indisponible, ignor\xE9 */ }
+
+  if (raw) {
+    try {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.data && (Date.now() - parsed.ts) < SESSION_CACHE_MAX_AGE_MS) {
+        renderProject_(parsed.data);
+        setLoading_(false);
+      }
+    } catch (e) { /* cache local corrompu, ignor\xE9 */ }
+  }
+
+  // On revalide toujours aupr\xE8s du serveur, m\xEAme si un affichage
+  // instantan\xE9 a d\xE9j\xE0 eu lieu depuis le cache local.
+  loadProjectData_(false);
+}
+
+function loadProjectData_(forceRefresh) {
+  setLoading_(true);
+  google.script.run
+    .withSuccessHandler(function (data) {
+      renderProject_(data);
+      try {
+        sessionStorage.setItem(sessionCacheKey_(), JSON.stringify({ data: data, ts: Date.now() }));
+      } catch (e) { /* stockage indisponible, ignor\xE9 */ }
+      setLoading_(false);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      setLoading_(false);
+      showToast_('Load error: ' + errorMessage_(err), 'error');
+    })
+    .getProjectData(!!forceRefresh);
+}
+
+// ----------------------------------------------------------------------
+// Configuration screen ("admin mode"): connecting to a Google Sheet
+// ----------------------------------------------------------------------
+function wireConfigEvents_() {
+  document.getElementById('btnSwitchProject').addEventListener('click', function () {
+    document.getElementById('configSheetUrl').value = currentProjectInfo ? currentProjectInfo.url : '';
+    document.getElementById('configStatus').innerHTML = '';
+    showConfigScreen_(true);
+    renderAdminsSection_();
+  });
+  document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
+  document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
+  document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
+  });
+  document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+}
+
+/**
+ * Affiche/masque et alimente la section "Project Admins" de l'\xE9cran de
+ * configuration : uniquement visible pour un administrateur courant et
+ * un projet d\xE9j\xE0 actif (pas de sens tant qu'aucune feuille n'est
+ * configur\xE9e \u2014 il n'y a pas encore d'onglet "Admins" possible).
+ */
+function renderAdminsSection_() {
+  var section = document.getElementById('adminsSection');
+  if (isReadOnly_ || !currentProjectInfo) {
+    section.classList.remove('visible');
+    return;
+  }
+  section.classList.add('visible');
+  document.getElementById('adminsStatus').innerHTML = '<em>Loading\u2026</em>';
+  document.getElementById('adminsInput').value = '';
+
+  google.script.run
+    .withSuccessHandler(function (emails) {
+      document.getElementById('adminsInput').value = emails.join('\\n');
+      document.getElementById('adminsStatus').innerHTML = '';
+    })
+    .withFailureHandler(function (err) {
+      document.getElementById('adminsStatus').innerHTML =
+        '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getProjectAdmins();
+}
+
+/** Enregistre la liste d'administrateurs saisie (une adresse par ligne, virgules tol\xE9r\xE9es) ; voir setProjectAdmins c\xF4t\xE9 serveur. */
+function handleSaveAdmins_() {
+  var raw = document.getElementById('adminsInput').value;
+  var emails = raw.split(/[\\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  var statusEl = document.getElementById('adminsStatus');
+  statusEl.innerHTML = '<em>Saving\u2026</em>';
+
+  google.script.run
+    .withSuccessHandler(function (saved) {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' Admin list saved (' + saved.length + ').</div>';
+      // Si la sauvegarde vient de retirer (ou d'ajouter) l'utilisateur
+      // courant de la liste, son propre statut change imm\xE9diatement.
+      isReadOnly_ = saved.length > 0 && saved.indexOf(currentUserEmail_) === -1;
+      applyReadOnlyMode_();
+      if (isReadOnly_) renderAdminsSection_(); // se masque d'elle-m\xEAme si on vient de se retirer soi-m\xEAme
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setProjectAdmins(emails);
+}
+
+function showConfigScreen_(cancelable) {
+  document.getElementById('loadingOverlay').classList.remove('visible');
+  document.getElementById('configOverlay').classList.add('open');
+  document.getElementById('btnConfigCancel').style.display = cancelable ? '' : 'none';
+  document.getElementById('configSheetUrl').focus();
+}
+
+function hideConfigScreen_() {
+  document.getElementById('configOverlay').classList.remove('open');
+}
+
+function handleConfigConnect_() {
+  var url = document.getElementById('configSheetUrl').value.trim();
+  var statusEl = document.getElementById('configStatus');
+  if (!url) return;
+
+  statusEl.innerHTML = '<em>Connecting\u2026</em>';
+
+  google.script.run
+    .withSuccessHandler(function (info) {
+      statusEl.innerHTML =
+        '<div class="config-success">' + iconSvg_('checkCircle') + ' Connected to \u201C' + escapeHtml_(info.name) + '\u201D.</div>' +
+        '<div class="config-buttons">' +
+          '<button type="button" class="btn btn-primary" id="btnConfigLoad">' + iconSvg_('fileText') + ' Load Plan</button>' +
+          '<button type="button" class="btn" id="btnConfigSeed">' + iconSvg_('plus') + ' Create sample here</button>' +
+        '</div>';
+
+      document.getElementById('btnConfigLoad').addEventListener('click', function () {
+        onProjectReady_(info);
+      });
+      document.getElementById('btnConfigSeed').addEventListener('click', function () {
+        seedThenLoad_(info, false);
+      });
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setActiveSpreadsheet(url);
+}
+
+function seedThenLoad_(info, overwrite) {
+  var statusEl = document.getElementById('configStatus');
+  google.script.run
+    .withSuccessHandler(function (result) {
+      if (result.alreadyExisted && !overwrite) {
+        if (confirm('A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?')) {
+          seedThenLoad_(info, true);
+        }
+        return;
+      }
+      onProjectReady_(info);
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML += '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .setupSampleSheet(overwrite);
+}
+
+// ----------------------------------------------------------------------
+// Rendu du planning
+// ----------------------------------------------------------------------
+
+/** Re\xE7oit les donn\xE9es serveur, alimente currentTasksById, puis d\xE9l\xE8gue le rendu. */
+function renderProject_(data) {
+  currentSchema = data.schema;
+  currentResourcesList = data.resources || [];
+  currentTasksById = {};
+  var skippedTaskNames = [];
+
+  data.tasks.forEach(function (task, idx) {
+    task._order = idx;
+    if (task.start && task.end) {
+      currentTasksById[task.id] = task;
+    } else {
+      skippedTaskNames.push(task.name || task.id);
+    }
+  });
+
+  if (skippedTaskNames.length) {
+    showToast_(
+      'Missing/invalid start or end date, not shown on the timeline: ' + skippedTaskNames.join(', '),
+      'error'
+    );
+  }
+
+  renderGanttFromState_();
+}
+
+/**
+ * (Re)construit enti\xE8rement la vue DHTMLX Gantt \xE0 partir de
+ * currentTasksById (la source de v\xE9rit\xE9). Appel\xE9e au chargement initial
+ * et apr\xE8s toute op\xE9ration CRUD pass\xE9e par notre modale (cr\xE9er/modifier/
+ * supprimer) \u2014 les interactions directes de glisser-d\xE9poser (dates,
+ * r\xE9ordonnancement, d\xE9pendances) s'appliquent elles de fa\xE7on plus l\xE9g\xE8re,
+ * sans reconstruction compl\xE8te, pour rester fluides (voir plus haut).
+ */
+function renderGanttFromState_() {
+  var payload = buildGanttPayload_();
+  applyGanttDateRange_();
+  isRebuildingGantt_ = true;
+  try {
+    gantt.clearAll();
+    gantt.parse(payload);
+  } finally {
+    isRebuildingGantt_ = false;
+  }
+  refreshTodayMarker_();
+  updatePhaseVisibilityButtonState_();
+}
+
+/** N'affiche le bouton "Phases" (masquage de phases enti\xE8res) que s'il y a au moins 2 t\xE2ches de premier niveau \xE0 filtrer \u2014 avec une seule, la case \xE0 cocher ne servirait \xE0 rien. */
+function updatePhaseVisibilityButtonState_() {
+  var rootCount = Object.keys(currentTasksById).filter(function (id) { return !currentTasksById[id].parent; }).length;
+  document.getElementById('btnPhaseVisibility').parentElement.style.display = rootCount > 1 ? '' : 'none';
+}
+
+/**
+ * Sans configuration explicite, DHTMLX borne l'\xE9chelle du planning stricte-
+ * ment aux dates des t\xE2ches charg\xE9es : si "aujourd'hui" tombe en dehors de
+ * cette plage, il n'y a tout simplement aucune colonne \xE0 faire d\xE9filer
+ * jusqu'\xE0 elle (le bouton "Today" et le glisser-d\xE9poser semblent alors ne
+ * rien faire). On \xE9tend donc toujours la plage visible pour inclure
+ * aujourd'hui, avec une marge de chaque c\xF4t\xE9 pour permettre de naviguer
+ * librement au-del\xE0 des t\xE2ches existantes.
+ */
+function applyGanttDateRange_() {
+  var PADDING_DAYS = 30;
+  var today = new Date();
+  var minStart = today;
+  var maxEnd = today;
+
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    var s = isoToDateObj_(task.start);
+    var e = isoToDateObj_(task.end || task.start);
+    if (s < minStart) minStart = s;
+    if (e > maxEnd) maxEnd = e;
+  });
+
+  gantt.config.start_date = addDays_(minStart, -PADDING_DAYS);
+  gantt.config.end_date = addDays_(maxEnd, PADDING_DAYS);
+}
+
+// ----------------------------------------------------------------------
+// Recherche par nom de t\xE2che
+// ----------------------------------------------------------------------
+function wireSearchInput_() {
+  document.getElementById('searchInput').addEventListener('input', function (e) {
+    searchQuery = e.target.value.trim().toLowerCase();
+    gantt.render();
+  });
+}
+
+/**
+ * Panneau "Phases" : liste \xE0 cocher des seules t\xE2ches de premier niveau
+ * (sans parent) pour masquer/afficher enti\xE8rement une phase et toute sa
+ * descendance \u2014 pratique pour pr\xE9parer un export PNG "sc\xE9nario" ne
+ * montrant qu'une partie du planning (voir onBeforeTaskDisplay).
+ */
+function wirePhaseVisibilityEvents_() {
+  var btn = document.getElementById('btnPhaseVisibility');
+  var panel = document.getElementById('phaseVisibilityPanel');
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderPhaseVisibilityPanel_();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
+  });
+}
+
+function renderPhaseVisibilityPanel_() {
+  var panel = document.getElementById('phaseVisibilityPanel');
+  var roots = Object.keys(currentTasksById)
+    .map(function (id) { return currentTasksById[id]; })
+    .filter(function (t) { return !t.parent; })
+    .sort(function (a, b) { return (a._order || 0) - (b._order || 0); });
+
+  panel.innerHTML = roots.length ? roots.map(function (t) {
+    var checked = hiddenRootIds_[t.id] ? '' : ' checked';
+    return '<label class="dep-option"><input type="checkbox" class="phase-visibility-checkbox" value="' + attr_(t.id) + '"' + checked + '> ' + escapeHtml_(t.name) + '</label>';
+  }).join('') : '<em>No top-level task yet</em>';
+
+  panel.querySelectorAll('.phase-visibility-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      hiddenRootIds_[cb.value] = !cb.checked;
+      gantt.render();
+    });
+  });
+}
+
+function toggleArrowsVisible_() {
+  linksVisible = !linksVisible;
+  document.getElementById('btnToggleArrows').classList.toggle('active', linksVisible);
+  document.getElementById('timeline').classList.toggle('gantt-links-hidden', !linksVisible);
+}
+
+/**
+ * Affiche/masque le contenu de la colonne "Notes" \xE0 c\xF4t\xE9 du nom de chaque
+ * t\xE2che sur le planning (voir buildTaskLabel_ / getTaskNoteValue_). Contrai-
+ * rement aux liens (masqu\xE9s en CSS), le texte des barres est r\xE9g\xE9n\xE9r\xE9 par
+ * les templates DHTMLX : un gantt.render() est n\xE9cessaire pour les rappeler.
+ */
+function toggleNotesVisible_() {
+  notesVisible = !notesVisible;
+  document.getElementById('btnToggleNotes').classList.toggle('active', notesVisible);
+  gantt.render();
+}
+
+/**
+ * Affiche/masque tout le panneau de gauche (colonnes Task/Resource/Start/
+ * Days d\xE9finies dans gantt.config.columns) pour lib\xE9rer toute la largeur
+ * au profit du planning \u2014 option native DHTMLX (config.show_grid), pas
+ * besoin de reconstruire un panneau maison.
+ */
+function toggleGridVisible_() {
+  gridVisible = !gridVisible;
+  document.getElementById('btnToggleGrid').classList.toggle('active', gridVisible);
+  gantt.config.show_grid = gridVisible;
+  gantt.render();
+}
+
+// ----------------------------------------------------------------------
+// Modale de cr\xE9ation / \xE9dition de t\xE2che
+// ----------------------------------------------------------------------
+function wireModalEvents_() {
+  document.getElementById('modalClose').addEventListener('click', closeTaskModal_);
+  document.getElementById('modalCancel').addEventListener('click', closeTaskModal_);
+  // Volontairement PAS de fermeture au clic sur l'overlay : un clic
+  // accidentel en dehors de la modale fermait toute la saisie en cours
+  // sans confirmation. On ne ferme plus que via "Annuler"/"X"/Enregistrer.
+  document.getElementById('taskForm').addEventListener('submit', handleFormSubmit_);
+  document.getElementById('btnDeleteTask').addEventListener('click', handleDeleteClick_);
+}
+
+/**
+ * \xC9chap ferme la modale/l'\xE9cran actuellement ouvert \u2014 utile notamment sur
+ * l'\xE9cran de configuration, dont la bo\xEEte peut d\xE9passer la hauteur de
+ * l'\xE9cran (voir .config-box, overflow-y) et rendre le bouton "Annuler"
+ * moins imm\xE9diatement visible. Ne ferme pas l'\xE9cran de configuration s'il
+ * n'est pas annulable (premier r\xE9glage obligatoire d'un projet).
+ */
+function wireEscapeKey_() {
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('modalOverlay').classList.contains('open')) {
+      closeTaskModal_();
+    } else if (document.getElementById('exportOverlay').classList.contains('open')) {
+      closeExportModal_();
+    } else if (document.getElementById('configOverlay').classList.contains('open') &&
+               document.getElementById('btnConfigCancel').style.display !== 'none') {
+      hideConfigScreen_();
+    }
+  });
+}
+
+/**
+ * @param {Object=} task T\xE2che \xE0 \xE9diter, ou omis pour une cr\xE9ation.
+ * @param {Object=} presetDefaults Valeurs pr\xE9-remplies pour une cr\xE9ation
+ *   (ex: { parent } depuis le "+" de la colonne quickAdd \u2014 voir
+ *   wireQuickAddButton_). Ignor\xE9 si \`task\` est fourni.
+ */
+function openTaskModal_(task, presetDefaults) {
+  if (isReadOnly_ && !task) return; // pas de cr\xE9ation en lecture seule (le bouton est d\xE9j\xE0 masqu\xE9, garde-fou)
+  var isNew = !task;
+  var t = task
+    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
+    : Object.assign({
+        id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
+        progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
+      }, presetDefaults || {});
+
+  document.getElementById('modalTitle').textContent = isReadOnly_ ? 'Task Details' : (isNew ? 'New Task' : 'Edit Task');
+  var form = document.getElementById('taskForm');
+  form.innerHTML = buildFormFieldsHtml_(currentSchema, t);
+  form.dataset.taskId = t.id;
+  document.getElementById('btnDeleteTask').style.display = (isNew || isReadOnly_) ? 'none' : 'inline-flex';
+  document.getElementById('btnSaveTask').style.display = isReadOnly_ ? 'none' : '';
+  wireColorPicker_(form);
+  wireResourcePicker_(form);
+  wireDurationSync_(form);
+
+  // Lecture seule : verrouille tout le formulaire d'un coup plut\xF4t que de
+  // propager un flag \xE0 chaque champ un par un \u2014 plus simple, et couvre
+  // aussi les champs personnalis\xE9s g\xE9n\xE9r\xE9s dynamiquement.
+  if (isReadOnly_) {
+    form.querySelectorAll('input, select, textarea, button').forEach(function (el) { el.disabled = true; });
+  }
+
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('inputName').focus();
+}
+
+function closeTaskModal_() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+/**
+ * Construit dynamiquement les champs du formulaire \xE0 partir du sch\xE9ma
+ * d\xE9tect\xE9 c\xF4t\xE9 serveur : seuls les champs correspondant \xE0 une colonne
+ * r\xE9ellement pr\xE9sente dans la feuille sont affich\xE9s, et toute colonne
+ * "personnalis\xE9e" (extra) g\xE9n\xE8re automatiquement un champ texte.
+ */
+function buildFormFieldsHtml_(schema, t) {
+  var html = '';
+
+  html += field_('Name *', '<input type="text" id="inputName" name="name" value="' + attr_(t.name) + '" required>');
+
+  // Une t\xE2che ayant d\xE9j\xE0 des sous-t\xE2ches est "sommaire" : ses dates et son
+  // avancement sont d\xE9riv\xE9s de ses enfants (voir recomputeParentRollups_
+  // c\xF4t\xE9 serveur) et seraient de toute fa\xE7on \xE9cras\xE9s \xE0 l'enregistrement \u2014
+  // les champs restent visibles pour information, mais non \xE9ditables.
+  var isSummary = !!(t.id && taskHasChildren_(t.id));
+  var lockedAttr = isSummary ? ' disabled title="Computed from this task\\'s own sub-tasks"' : '';
+
+  html += '<div class="form-row">' +
+            field_('Start Date *', '<input type="date" id="inputStart" name="start" value="' + attr_(t.start) + '" required' + lockedAttr + '>', true) +
+            field_('End Date *', '<input type="date" id="inputEnd" name="end" value="' + attr_(t.end) + '" required' + lockedAttr + '>', true) +
+            field_('Duration (days)', '<input type="number" id="inputDuration" min="0" step="1" value="' + attr_(daysBetween_(t.start, t.end)) + '"' + lockedAttr + '>', true) +
+          '</div>';
+  if (isSummary) {
+    html += '<div class="field-hint">This task has sub-tasks: its dates and progress are computed automatically and can\\'t be edited directly.</div>';
+  }
+
+  if (schema.map.locked) {
+    // Une t\xE2che verrouill\xE9e n'est jamais d\xE9plac\xE9e par la cascade de
+    // d\xE9pendances (voir cascadeSchedule_ c\xF4t\xE9 serveur) \u2014 utile pour une
+    // \xE9ch\xE9ance externe fixe. Si une d\xE9pendance la viole malgr\xE9 tout, le
+    // conflit est signal\xE9 ici plut\xF4t qu'ignor\xE9 en silence (voir
+    // computeLockConflicts_/t.conflict).
+    html += field_(
+      'Locked',
+      '<label class="dep-option"><input type="checkbox" id="inputLocked" name="locked"' + (t.locked ? ' checked' : '') + (isSummary ? ' disabled' : '') + '> Never move this task automatically (manual dates only)</label>' +
+      (t.conflict ? '<div class="field-hint field-hint-warning">' + iconSvg_('alertTriangle') + ' Conflict: a dependency now ends after this task\\'s locked start date. Update the dependency, or edit/unlock this task manually.</div>' : '')
+    );
+  }
+
+  if (schema.map.progress) {
+    html += field_('Progress (%)', '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(t.progress || 0) + '"' + lockedAttr + '>');
+  }
+  if (schema.map.resource) {
+    html += field_('Resource', buildResourcePickerHtml_(t.resource));
+  }
+  if (schema.map.color) {
+    html += field_('Color', buildColorPickerHtml_(t.color));
+  }
+
+  if (schema.map.dependencies) {
+    var others = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id; });
+
+    // Une t\xE2che sommaire ne peut pas d\xE9pendre directement d'une autre t\xE2che
+    // (voir addDependency/updateTask dans DataService.gs) : ses dates sont
+    // exclusivement d\xE9riv\xE9es de ses enfants. On d\xE9sactive les cases plut\xF4t
+    // que de laisser l'utilisateur cocher quelque chose qui \xE9chouera au
+    // Save \u2014 les cases d\xE9j\xE0 coch\xE9es (donn\xE9es ant\xE9rieures) restent visibles.
+    var depsDisabledAttr = isSummary ? ' disabled' : '';
+    var options = others.map(function (o) {
+      var checked = t.dependencies.indexOf(o.id) !== -1 ? ' checked' : '';
+      return '<label class="dep-option"><input type="checkbox" value="' + attr_(o.id) + '"' + checked + depsDisabledAttr + '> ' +
+             escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</label>';
+    }).join('');
+
+    html += field_(
+      'Dependencies (predecessor tasks)',
+      '<div id="dependenciesBox" class="dep-box">' + (options || '<em>No other tasks</em>') + '</div>' +
+      (isSummary ? '<div class="field-hint">This task has sub-tasks: its schedule is derived from them, so it can\\'t depend on another task directly. Link the dependency to the relevant sub-task(s) instead.</div>' : '')
+    );
+  }
+
+  if (schema.map.parent) {
+    var parentCandidates = Object.keys(currentTasksById)
+      .map(function (id) { return currentTasksById[id]; })
+      .filter(function (o) { return o.id !== t.id && !isDescendantOfTask_(o.id, t.id); });
+
+    var parentOptionsHtml = '<option value="">\u2014 None \u2014</option>' + parentCandidates.map(function (o) {
+      var selected = t.parent === o.id ? ' selected' : '';
+      return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</option>';
+    }).join('');
+
+    html += field_(
+      'Parent Task',
+      '<select id="inputParent">' + parentOptionsHtml + '</select>' +
+      '<div class="field-hint">Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent\\'s dates/progress will then be computed from its children.</div>'
+    );
+  }
+
+  var notesHeader = findNotesHeader_(schema);
+  (schema.extra || []).forEach(function (col) {
+    var val = t.extra && t.extra[col.header] !== undefined ? t.extra[col.header] : '';
+    // La colonne "Notes" (voir NOTES_HEADER_SYNONYMS) re\xE7oit un textarea plus
+    // spacieux plut\xF4t qu'un simple champ texte : c'est le seul champ
+    // personnalis\xE9 destin\xE9 \xE0 du texte libre potentiellement long.
+    var inputHtml = col.header === notesHeader
+      ? '<textarea class="extra-field" data-header="' + attr_(col.header) + '" rows="4">' + escapeHtml_(val) + '</textarea>'
+      : '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">';
+    html += field_(escapeHtml_(col.header), inputHtml);
+  });
+
+  return html;
+}
+
+function field_(label, inputHtml, half) {
+  return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
+}
+
+/** D\xE9coupe la valeur de la colonne Resource ("Alice, Bob") en tableau ['Alice','Bob']. */
+function splitResourceList_(str) {
+  return String(str || '').split(',')
+    .map(function (s) { return s.trim(); })
+    .filter(function (s) { return s !== ''; });
+}
+
+/**
+ * S\xE9lecteur de ressource(s) assign\xE9e(s) \xE0 la t\xE2che : une case \xE0 cocher
+ * par ressource connue (lue depuis l'onglet "Resources", voir
+ * getResourcesList_ c\xF4t\xE9 serveur), pour permettre 1 \xE0 n ressources par
+ * t\xE2che. Si aucun onglet "Resources" n'a \xE9t\xE9 trouv\xE9, retombe sur un
+ * simple champ texte libre plut\xF4t que d'imposer une liste vide.
+ */
+function buildResourcePickerHtml_(currentValue) {
+  if (!currentResourcesList.length) {
+    return '<input type="text" id="inputResource" name="resource" value="' + attr_(currentValue) + '">';
+  }
+
+  var selected = splitResourceList_(currentValue);
+  var options = currentResourcesList.map(function (name) {
+    var checked = selected.indexOf(name) !== -1 ? ' checked' : '';
+    return '<label class="dep-option"><input type="checkbox" class="resource-checkbox" value="' + attr_(name) + '"' + checked + '> ' + escapeHtml_(name) + '</label>';
+  }).join('');
+
+  return '<div class="dep-box">' + options + '</div>' +
+         '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/**
+ * Synchronise Start/End/Duration dans le formulaire : modifier l'un des
+ * trois recalcule automatiquement un des deux autres. La dur\xE9e n'est
+ * qu'un champ de confort c\xF4t\xE9 client \u2014 elle n'est jamais envoy\xE9e au
+ * serveur (voir handleFormSubmit_) ; "end - start" reste la seule source
+ * de v\xE9rit\xE9, comme partout ailleurs dans l'app (cascadeSchedule_ c\xF4t\xE9
+ * serveur calcule et pr\xE9serve la dur\xE9e de la m\xEAme fa\xE7on).
+ */
+function wireDurationSync_(form) {
+  var start = form.querySelector('#inputStart');
+  var end = form.querySelector('#inputEnd');
+  var duration = form.querySelector('#inputDuration');
+  if (!start || !end || !duration) return;
+
+  start.addEventListener('change', function () {
+    if (!start.value) return;
+    if (duration.value !== '') {
+      end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), Number(duration.value) || 0));
+    } else if (end.value) {
+      duration.value = Math.max(0, daysBetween_(start.value, end.value));
+    }
+  });
+
+  end.addEventListener('change', function () {
+    if (!start.value || !end.value) return;
+    duration.value = Math.max(0, daysBetween_(start.value, end.value));
+  });
+
+  duration.addEventListener('change', function () {
+    if (!start.value || duration.value === '') return;
+    var days = Math.max(0, Number(duration.value) || 0);
+    duration.value = days;
+    end.value = toIsoDate_(addDays_(isoToDateObj_(start.value), days));
+  });
+}
+
+/** C\xE2ble les cases \xE0 cocher du s\xE9lecteur de ressources pour synchroniser le champ cach\xE9 #inputResource. */
+function wireResourcePicker_(form) {
+  var hidden = form.querySelector('#inputResource');
+  var checkboxes = form.querySelectorAll('.resource-checkbox');
+  if (!hidden || !checkboxes.length) return; // pas de liste "Resources" : champ texte libre, rien \xE0 c\xE2bler
+
+  function sync() {
+    var values = [];
+    checkboxes.forEach(function (cb) { if (cb.checked) values.push(cb.value); });
+    hidden.value = values.join(', ');
+  }
+  checkboxes.forEach(function (cb) { cb.addEventListener('change', sync); });
+}
+
+/** Palette de couleurs pr\xE9d\xE9finies + option personnalis\xE9e (voir wireColorPicker_). */
+function buildColorPickerHtml_(currentColor) {
+  var isPreset = COLOR_PRESETS.indexOf(currentColor) !== -1;
+  var swatches = COLOR_PRESETS.map(function (c) {
+    var selected = currentColor === c ? ' selected' : '';
+    return '<button type="button" class="color-swatch' + selected + '" data-color="' + c + '" style="background:' + c + ';" title="' + c + '"></button>';
+  }).join('');
+
+  var customIsSelected = !!currentColor && !isPreset;
+  var customStyle = customIsSelected ? ' style="background:' + attr_(currentColor) + ';"' : '';
+
+  return '<div class="color-picker" id="colorPicker">' +
+           swatches +
+           '<button type="button" class="color-swatch color-swatch-custom' + (customIsSelected ? ' selected' : '') + '" id="colorCustomSwatch" title="Custom color"' + customStyle + '>' +
+             (customIsSelected ? '' : '+') +
+           '</button>' +
+           '<input type="color" id="colorCustomInput" class="color-custom-input" tabindex="-1" value="' + attr_(currentColor || '#4f8cff') + '">' +
+         '</div>' +
+         '<input type="hidden" id="inputColor" value="' + attr_(currentColor || '') + '">';
+}
+
+/** C\xE2ble les interactions du s\xE9lecteur de couleur ins\xE9r\xE9 par buildColorPickerHtml_. */
+function wireColorPicker_(form) {
+  var picker = form.querySelector('#colorPicker');
+  if (!picker) return;
+  var hidden = form.querySelector('#inputColor');
+  var customInput = form.querySelector('#colorCustomInput');
+  var customBtn = form.querySelector('#colorCustomSwatch');
+
+  picker.querySelectorAll('.color-swatch:not(.color-swatch-custom)').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+      btn.classList.add('selected');
+      hidden.value = btn.dataset.color;
+      customBtn.style.background = '';
+      customBtn.textContent = '+';
+    });
+  });
+
+  customBtn.addEventListener('click', function () { customInput.click(); });
+  customInput.addEventListener('input', function () {
+    picker.querySelectorAll('.color-swatch').forEach(function (b) { b.classList.remove('selected'); });
+    customBtn.classList.add('selected');
+    customBtn.style.background = customInput.value;
+    customBtn.textContent = '';
+    hidden.value = customInput.value;
+  });
+}
+
+function handleFormSubmit_(e) {
+  e.preventDefault();
+  if (isReadOnly_) return; // garde-fou : le bouton Save est d\xE9j\xE0 masqu\xE9/d\xE9sactiv\xE9 en lecture seule
+  var form = e.target;
+  var id = form.dataset.taskId || '';
+
+  var extra = {};
+  form.querySelectorAll('.extra-field').forEach(function (el) { extra[el.dataset.header] = el.value; });
+
+  var dependencies = [];
+  form.querySelectorAll('#dependenciesBox input[type="checkbox"]:checked').forEach(function (el) {
+    dependencies.push(el.value);
+  });
+
+  var byId = function (elId) { return document.getElementById(elId); };
+  var payload = {
+    id: id,
+    name: byId('inputName').value,
+    start: byId('inputStart').value,
+    end: byId('inputEnd').value,
+    progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
+    resource: byId('inputResource') ? byId('inputResource').value : '',
+    color: byId('inputColor') ? byId('inputColor').value : '',
+    parent: byId('inputParent') ? byId('inputParent').value : '',
+    locked: byId('inputLocked') ? byId('inputLocked').checked : false,
+    dependencies: dependencies,
+    extra: extra
+  };
+
+  if (payload.end < payload.start) {
+    showToast_('The end date must be on or after the start date.', 'error');
+    return;
+  }
+
+  saveTaskOptimistic_(payload, !id);
+}
+
+/**
+ * Cr\xE9er/modifier passent par notre modale (pas d'interaction directe sur
+ * le Gantt) : on peut se permettre une reconstruction compl\xE8te de la vue
+ * apr\xE8s chaque changement (renderGanttFromState_), plus simple et plus
+ * s\xFBre qu'un correctif incr\xE9mental \u2014 la hi\xE9rarchie peut changer (une
+ * t\xE2che d\xE9plac\xE9e vers un nouveau parent), ce qui se g\xE8re naturellement
+ * lors d'une reconstruction compl\xE8te.
+ */
+function saveTaskOptimistic_(payload, isNew) {
+  closeTaskModal_();
+  setSaveStatus_('saving');
+
+  if (isNew) {
+    var tempId = '__temp_' + Date.now();
+    var optimisticTask = Object.assign({ dependencies: payload.dependencies || [] }, payload, { id: tempId, _order: Object.keys(currentTasksById).length });
+    currentTasksById[tempId] = optimisticTask;
+    renderGanttFromState_();
+
+    google.script.run
+      .withSuccessHandler(function (created) {
+        delete currentTasksById[tempId];
+        created._order = optimisticTask._order;
+        currentTasksById[created.id] = created;
+        renderGanttFromState_();
+        applyCascadedUpdates_(created.cascaded);
+        applyConflictUpdates_(created.conflicts);
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        delete currentTasksById[tempId];
+        renderGanttFromState_();
+        setSaveStatus_('error');
+        showToast_('Create failed: ' + errorMessage_(err), 'error');
+      })
+      .createTask(payload);
+  } else {
+    var previous = Object.assign({}, currentTasksById[payload.id]);
+    var optimistic = Object.assign({}, previous, payload);
+    currentTasksById[payload.id] = optimistic;
+    renderGanttFromState_();
+
+    google.script.run
+      .withSuccessHandler(function (updated) {
+        updated._order = previous._order;
+        currentTasksById[updated.id] = updated;
+        renderGanttFromState_();
+        applyCascadedUpdates_(updated.cascaded);
+        applyConflictUpdates_(updated.conflicts);
+        setSaveStatus_('saved');
+      })
+      .withFailureHandler(function (err) {
+        currentTasksById[previous.id] = previous;
+        renderGanttFromState_();
+        setSaveStatus_('error');
+        showToast_('Update failed: ' + errorMessage_(err), 'error');
+      })
+      .updateTask(payload);
+  }
+}
+
+function handleDeleteClick_() {
+  if (isReadOnly_) return; // garde-fou : le bouton Delete est d\xE9j\xE0 masqu\xE9 en lecture seule
+  var form = document.getElementById('taskForm');
+  var id = form.dataset.taskId;
+  if (!id) return;
+
+  // La suppression est en cascade c\xF4t\xE9 serveur (sous-t\xE2ches, r\xE9cursivement
+  // \u2014 voir deleteTask dans DataService.gs) : on pr\xE9vient l'utilisateur et
+  // on retire tout de suite tout le sous-arbre optimiste, pas seulement
+  // la t\xE2che cliqu\xE9e.
+  var idsToDelete = collectDescendantIdsClient_(id);
+  var message = idsToDelete.length > 1
+    ? 'Permanently delete this task AND its ' + (idsToDelete.length - 1) + ' sub-task(s)? Dependencies pointing to any of them will also be cleaned up.'
+    : 'Permanently delete this task? Dependencies pointing to it will also be cleaned up.';
+  if (!confirm(message)) return;
+
+  closeTaskModal_();
+  var backup = {};
+  idsToDelete.forEach(function (deleteId) {
+    backup[deleteId] = currentTasksById[deleteId];
+    delete currentTasksById[deleteId];
+  });
+  renderGanttFromState_();
+  setSaveStatus_('saving');
+
+  google.script.run
+    .withSuccessHandler(function (result) {
+      applyCascadedUpdates_(result && result.cascaded); // rollup de l'ancien parent, s'il y en avait un
+      applyConflictUpdates_(result && result.conflicts);
+      setSaveStatus_('saved');
+    })
+    .withFailureHandler(function (err) {
+      Object.keys(backup).forEach(function (deleteId) { currentTasksById[deleteId] = backup[deleteId]; });
+      renderGanttFromState_();
+      setSaveStatus_('error');
+      showToast_('Delete failed: ' + errorMessage_(err), 'error');
+    })
+    .deleteTask(id);
+}
+
+// ----------------------------------------------------------------------
+// Barre d'outils
+// ----------------------------------------------------------------------
+function wireToolbarEvents_() {
+  // Mode lecture seule : pas de cr\xE9ation de t\xE2che, pas de changement de
+  // feuille source (action "admin" qui affecterait tout le monde) \u2014 le
+  // reste (recherche, zoom, notes, export, phases...) reste utilisable,
+  // ce sont de pures vues, sans \xE9criture. isReadOnly_ est relu au clic
+  // (pas seulement ici, au c\xE2blage) car son statut peut changer apr\xE8s un
+  // changement de projet (voir applyReadOnlyMode_/onProjectReady_).
+  document.getElementById('btnNewTask').addEventListener('click', function () {
+    if (!isReadOnly_) openTaskModal_(null);
+  });
+  applyReadOnlyMode_();
+  document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
+  document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
+  document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
+  document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
+  document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
+  document.getElementById('btnToday').addEventListener('click', function () {
+    refreshTodayMarker_();
+    gantt.showDate(new Date());
+  });
+  document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
+  document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
+  wireSearchInput_();
+  wirePhaseVisibilityEvents_();
+  wireExportModalEvents_();
+}
+
+/**
+ * Applique l'\xE9tat courant de isReadOnly_ \xE0 l'interface : bouton "New Task",
+ * bouton des param\xE8tres (changement de feuille source), et mode natif
+ * DHTMLX (bloque glisser-d\xE9poser/lightbox/add-delete). Appel\xE9e au premier
+ * c\xE2blage de la barre d'outils, et \xE0 nouveau apr\xE8s un changement de projet
+ * si le statut administrateur diff\xE8re de l'ancien projet (voir
+ * onProjectReady_) \u2014 le statut peut donc changer en cours de session.
+ */
+function applyReadOnlyMode_() {
+  gantt.config.readonly = isReadOnly_;
+  document.getElementById('btnNewTask').style.display = isReadOnly_ ? 'none' : '';
+  document.getElementById('btnSwitchProject').style.display = (isReadOnly_ || !currentProjectInfo) ? 'none' : '';
+  gantt.render();
+}
+
+// ----------------------------------------------------------------------
+// Export du planning en image PNG (voir btnExportPng) : capture 100% c\xF4t\xE9
+// navigateur (html2canvas), rien n'est envoy\xE9 \xE0 un service tiers \u2014 \xE0 la
+// diff\xE9rence de l'API d'export cloud native de DHTMLX. L'utilisateur choisit
+// une plage de dates ind\xE9pendante du zoom/d\xE9filement courant \xE0 l'\xE9cran (le
+// niveau de zoom affich\xE9 n'est pas forc\xE9ment celui qu'on veut pour l'export) :
+// on bascule temporairement gantt.config.start_date/end_date sur cette plage,
+// on agrandit #timeline pour qu'elle tienne enti\xE8re sans aucun d\xE9filement
+// (DHTMLX redimensionne alors tout seul son rendu interne pour remplir ce nouvel
+// espace, via son propre ResizeObserver), on capture, puis on restaure tout.
+// ----------------------------------------------------------------------
+function wireExportModalEvents_() {
+  document.getElementById('exportModalClose').addEventListener('click', closeExportModal_);
+  document.getElementById('exportModalCancel').addEventListener('click', closeExportModal_);
+  document.getElementById('exportOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeExportModal_();
+  });
+  document.getElementById('btnExportConfirm').addEventListener('click', handleExportConfirm_);
+}
+
+/** Ouvre la modale d'export, pr\xE9-remplie avec la plage couvrant les t\xE2ches actuellement visibles (hors phases masqu\xE9es, voir hiddenRootIds_). */
+function openExportModal_() {
+  var minStart = null, maxEnd = null;
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    if (hiddenRootIds_[rootAncestorId_(task)]) return;
+    if (!minStart || task.start < minStart) minStart = task.start;
+    if (!maxEnd || task.end > maxEnd) maxEnd = task.end;
+  });
+  document.getElementById('exportFrom').value = minStart || toIsoDate_(new Date());
+  document.getElementById('exportTo').value = maxEnd || toIsoDate_(addDays_(new Date(), 30));
+  document.getElementById('exportOverlay').classList.add('open');
+}
+
+function closeExportModal_() {
+  document.getElementById('exportOverlay').classList.remove('open');
+}
+
+function handleExportConfirm_() {
+  var from = document.getElementById('exportFrom').value;
+  var to = document.getElementById('exportTo').value;
+  if (!from || !to || to < from) {
+    showToast_('Please choose a valid date range (To must be on or after From).', 'error');
+    return;
+  }
+  closeExportModal_();
+  exportChartAsPng_(from, to);
+}
+
+/** G\xE9n\xE8re et t\xE9l\xE9charge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/d\xE9filement affich\xE9 \xE0 l'\xE9cran. */
+function exportChartAsPng_(fromIso, toIso) {
+  if (typeof html2canvas === 'undefined') {
+    showToast_('Could not export: the html2canvas library failed to load.', 'error');
+    return;
+  }
+
+  var timeline = document.getElementById('timeline');
+  var prevStart = gantt.config.start_date;
+  var prevEnd = gantt.config.end_date;
+  var prevBodyOverflow = document.body.style.overflow;
+  var prevWidth = timeline.style.width;
+  var prevHeight = timeline.style.height;
+
+  showToast_('Generating image\u2026', 'info');
+
+  gantt.config.start_date = isoToDateObj_(fromIso);
+  gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive c\xF4t\xE9 DHTMLX
+  gantt.render();
+
+  var chartWidth = gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date);
+  var totalWidth = (gantt.config.grid_width || 0) + chartWidth + 20;
+  var totalHeight = gantt.config.scale_height + gantt.getRowTop(gantt.getVisibleTaskCount()) + gantt.config.row_height;
+
+  document.body.style.overflow = 'visible'; // \xE9vite que le body (overflow:hidden) ne rogne #timeline agrandi
+  timeline.style.width = totalWidth + 'px';
+  timeline.style.height = totalHeight + 'px';
+  gantt.render();
+
+  // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
+  // asynchrone) avant de capturer, sinon la capture peut arriver trop t\xF4t.
+  setTimeout(function () {
+    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
+      .then(function (canvas) {
+        downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
+      })
+      .catch(function (err) {
+        showToast_('Export failed: ' + errorMessage_(err), 'error');
+      })
+      .finally(function () {
+        document.body.style.overflow = prevBodyOverflow;
+        timeline.style.width = prevWidth;
+        timeline.style.height = prevHeight;
+        gantt.config.start_date = prevStart;
+        gantt.config.end_date = prevEnd;
+        gantt.render();
+        refreshTodayMarker_();
+      });
+  }, 80);
+}
+
+/** D\xE9clenche le t\xE9l\xE9chargement d'un <canvas> en PNG. */
+function downloadCanvasAsPng_(canvas, filename) {
+  canvas.toBlob(function (blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast_('Image exported.', 'info');
+  }, 'image/png');
+}
+
+// ----------------------------------------------------------------------
+// \xC9chelle de temps / zoom : quelques niveaux pr\xE9d\xE9finis (jour, semaine,
+// mois), plus simples et pr\xE9visibles qu'un zoom continu pour ce cas d'usage.
+// ----------------------------------------------------------------------
+var ZOOM_LEVELS = ['day', 'week', 'month'];
+var currentZoomIndex = 0;
+
+function changeZoom_(delta) {
+  currentZoomIndex = clampNumber_(currentZoomIndex + delta, 0, ZOOM_LEVELS.length - 1);
+  applyZoom_();
+  gantt.render();
+}
+
+function applyZoom_() {
+  var unit = ZOOM_LEVELS[currentZoomIndex];
+  if (unit === 'day') {
+    gantt.config.scales = [
+      { unit: 'month', step: 1, format: '%F %Y' },
+      { unit: 'day', step: 1, format: '%d' }
+    ];
+  } else if (unit === 'week') {
+    gantt.config.scales = [
+      { unit: 'month', step: 1, format: '%F %Y' },
+      { unit: 'week', step: 1, format: 'Week #%W' }
+    ];
+  } else {
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' },
+      { unit: 'month', step: 1, format: '%M' }
+    ];
+  }
+}
+
+// ----------------------------------------------------------------------
+// Petites aides UI (statut, toasts, chargement)
+// ----------------------------------------------------------------------
+var saveStatusResetTimer = null;
+
+function setSaveStatus_(state) {
+  var pill = document.getElementById('statusPill');
+  pill.classList.remove('saving', 'saved', 'error');
+  clearTimeout(saveStatusResetTimer);
+
+  if (state === 'saving') {
+    // Ic\xF4ne + libell\xE9 plut\xF4t que la couleur seule : le jaune "warning" de
+    // la palette de statut n'a volontairement pas un contraste suffisant
+    // pour porter le sens \xE0 lui seul sur fond clair (voir dataviz skill).
+    pill.innerHTML = iconSvg_('clock') + ' Saving\u2026';
+    pill.classList.add('saving');
+  } else if (state === 'saved') {
+    pill.innerHTML = iconSvg_('check') + ' Saved';
+    pill.classList.add('saved');
+    saveStatusResetTimer = setTimeout(function () { pill.textContent = 'Ready'; pill.classList.remove('saved'); }, 2500);
+  } else if (state === 'error') {
+    pill.innerHTML = iconSvg_('alertTriangle') + ' Save failed';
+    pill.classList.add('error');
+  }
+}
+
+function setLoading_(isLoading) {
+  var overlay = document.getElementById('loadingOverlay');
+  // On n'affiche l'\xE9cran de chargement que si rien n'est encore rendu,
+  // pour ne pas masquer un planning d\xE9j\xE0 visible lors d'un rafra\xEEchissement.
+  if (isLoading && !Object.keys(currentTasksById).length) {
+    overlay.classList.add('visible');
+  } else {
+    overlay.classList.remove('visible');
+  }
+}
+
+function showToast_(message, type) {
+  var container = document.getElementById('toastContainer');
+  var toast = document.createElement('div');
+  toast.className = 'toast' + (type ? ' ' + type : '');
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(function () {
+    toast.remove();
+  }, 4500);
+}
+
+// ----------------------------------------------------------------------
+// Fonctions utilitaires g\xE9n\xE9riques
+// ----------------------------------------------------------------------
+function toIsoDate_(d) {
+  var dt = (d instanceof Date) ? d : new Date(d);
+  var y = dt.getFullYear();
+  var m = String(dt.getMonth() + 1).padStart(2, '0');
+  var day = String(dt.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+/** Convertit une cha\xEEne 'YYYY-MM-DD' en objet Date (fuseau local du navigateur). */
+function isoToDateObj_(iso) {
+  var parts = String(iso).split('-');
+  return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+}
+
+function addDays_(date, n) {
+  var d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+/** Nombre de jours entre deux dates 'YYYY-MM-DD' (\xE9quivalent client de daysBetweenIso_ dans Utils.gs). */
+function daysBetween_(startIso, endIso) {
+  var ms = isoToDateObj_(endIso).getTime() - isoToDateObj_(startIso).getTime();
+  return Math.round(ms / (24 * 60 * 60 * 1000));
+}
+
+function clampNumber_(num, min, max) {
+  num = Number(num);
+  if (isNaN(num)) return min;
+  return Math.max(min, Math.min(max, num));
+}
+
+function escapeHtml_(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Alias s\xE9mantique : \xE9chappement destin\xE9 \xE0 un attribut HTML (value="...").
+function attr_(v) { return escapeHtml_(v); }
+
+function errorMessage_(err) {
+  if (!err) return 'Unknown error.';
+  return err.message || String(err);
+}
+
+`;
+
+  // src/ui/gantt-adapter.js
+  var gantt_adapter_default = `// Mapper explicite TaskEntity (currentTasksById, notre source de v\xE9rit\xE9)
+// <-> DhtmlxTask (le mod\xE8le de pr\xE9sentation de la librairie Gantt) \u2014
+// ARCHITECTURE.md \xA75.4 : "ne jamais persister le format brut [DHTMLX]".
+// Port\xE9 depuis l'ancien JavaScript.html, extrait dans son propre fichier
+// pour isoler ce mapping du reste de la logique UI (voir client.js).
+//
+// D\xE9pend de l'\xE9tat global d\xE9fini dans client.js (currentTasksById,
+// currentSchema, collapsedTasks_, gantt) : les d\xE9clarations \`function\`
+// \xE9tant hoist\xE9es, l'ordre de concat\xE9nation des deux fichiers (voir
+// main.ts) n'a pas d'importance \u2014 seul l'ordre d'EX\xC9CUTION compte, et ces
+// fonctions ne sont jamais appel\xE9es avant DOMContentLoaded.
+
+var NOTES_HEADER_SYNONYMS = ['notes', 'note', 'commentaire', 'commentaires', 'remarque', 'remarques'];
+
+var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
+var rootColorAssignment_ = {};
+var nextPaletteIndex = 0;
+
+/** Nom de la t\xE2che, \xE9ventuellement suivi de sa note (voir getTaskNoteValue_), pr\xE9c\xE9d\xE9 de \u26A0\uFE0F en cas de conflit de verrouillage. */
+function buildTaskLabel_(task) {
+  var label = (notesVisible && task.note) ? (task.text + ' \u2014 ' + task.note) : task.text;
+  return task.conflict ? ('\u26A0\uFE0F ' + label) : label;
+}
+
+var _taskTextMeasureCtx_ = null;
+function taskLabelFitsInsideBar_(start, end, label) {
+  if (!label) return true;
+  if (!_taskTextMeasureCtx_) {
+    _taskTextMeasureCtx_ = document.createElement('canvas').getContext('2d');
+    _taskTextMeasureCtx_.font = '13px Arial, sans-serif';
+  }
+  var barWidth = gantt.posFromDate(end) - gantt.posFromDate(start);
+  var textWidth = _taskTextMeasureCtx_.measureText(label).width;
+  return textWidth + 12 <= barWidth;
+}
+
+/**
+ * Applique les recalculs automatiques de planning renvoy\xE9s par le serveur
+ * (auto-scheduling + rollup, voir applyCascadeAndRollup c\xF4t\xE9
+ * packages/planner/src/scheduling) aux t\xE2ches DHTMLX correspondantes.
+ */
+function applyCascadedUpdates_(cascaded) {
+  if (!cascaded || !cascaded.length) return;
+  cascaded.forEach(function (c) {
+    var t = currentTasksById[c.id];
+    if (!t) return;
+    t.start = c.start;
+    t.end = c.end;
+    if (c.progress !== undefined) t.progress = c.progress;
+    if (!gantt.isTaskExists(c.id)) return;
+
+    var gt = gantt.getTask(c.id);
+    var isSummary = gt.type === gantt.config.types.project;
+    gt.start_date = isoToDateObj_(c.start);
+    if (!isSummary && c.start === c.end) {
+      gt.type = gantt.config.types.milestone;
+      gt.end_date = undefined;
+      gt.duration = 0;
+    } else {
+      if (!isSummary) gt.type = gantt.config.types.task;
+      gt.end_date = isoToDateObj_(c.end);
+    }
+    if (c.progress !== undefined) gt.progress = clampNumber_(c.progress, 0, 100) / 100;
+    gantt.updateTask(c.id);
+  });
+}
+
+/** Met \xE0 jour l'indicateur visuel de conflit (\u26A0\uFE0F + contour) des t\xE2ches verrouill\xE9es concern\xE9es, sans toucher \xE0 leurs dates. */
+function applyConflictUpdates_(conflicts) {
+  if (!conflicts || !conflicts.length) return;
+  conflicts.forEach(function (c) {
+    var t = currentTasksById[c.id];
+    if (t) t.conflict = !!c.conflict;
+    if (!gantt.isTaskExists(c.id)) return;
+    var gt = gantt.getTask(c.id);
+    gt.conflict = !!c.conflict;
+    gantt.updateTask(c.id);
+  });
+}
+
+/** Projette currentTasksById vers le format attendu par gantt.parse(). Une "phase" est une t\xE2che sans parent comme une autre. */
+function buildGanttPayload_() {
+  var data = [];
+
+  var taskIds = Object.keys(currentTasksById).sort(function (a, b) {
+    return (currentTasksById[a]._order || 0) - (currentTasksById[b]._order || 0);
+  });
+
+  var childTaskIds = {};
+  taskIds.forEach(function (id) {
+    var p = currentTasksById[id].parent;
+    if (p && p !== id && currentTasksById[p]) {
+      if (!childTaskIds[p]) childTaskIds[p] = [];
+      childTaskIds[p].push(id);
+    }
+  });
+
+  taskIds.forEach(function (id) {
+    var task = currentTasksById[id];
+    var hasChildren = !!(childTaskIds[id] && childTaskIds[id].length);
+    var isMilestone = !hasChildren && task.start === task.end;
+    var rootId = rootAncestorId_(task);
+    var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForRootAncestor_(rootId);
+    var validParentTaskId = (task.parent && task.parent !== id && currentTasksById[task.parent]) ? task.parent : null;
+
+    var ganttTask = {
+      id: task.id,
+      text: task.name,
+      type: hasChildren ? gantt.config.types.project : (isMilestone ? gantt.config.types.milestone : gantt.config.types.task),
+      start_date: isoToDateObj_(task.start),
+      progress: clampNumber_(task.progress, 0, 100) / 100,
+      parent: validParentTaskId || 0,
+      color: color,
+      resource: task.resource || '',
+      note: getTaskNoteValue_(task),
+      conflict: !!task.conflict
+    };
+    if (hasChildren) ganttTask.open = !collapsedTasks_[id];
+    if (!isMilestone) ganttTask.end_date = isoToDateObj_(task.end);
+    data.push(ganttTask);
+  });
+
+  var links = [];
+  taskIds.forEach(function (id) {
+    var task = currentTasksById[id];
+    (task.dependencies || []).forEach(function (depId) {
+      if (currentTasksById[depId]) {
+        links.push({ id: depId + '__' + id, source: depId, target: id, type: '0' });
+      }
+    });
+  });
+
+  return { data: data, links: links };
+}
+
+/** Retrouve, parmi schema.extra, l'en-t\xEAte qui correspond \xE0 "Notes" (voir NOTES_HEADER_SYNONYMS). */
+function findNotesHeader_(schema) {
+  if (!schema || !schema.extra) return null;
+  for (var i = 0; i < schema.extra.length; i++) {
+    var header = schema.extra[i].header;
+    var norm = String(header || '').normalize('NFD').replace(new RegExp('\\\\p{Diacritic}', 'gu'), '').toLowerCase().trim();
+    if (NOTES_HEADER_SYNONYMS.indexOf(norm) !== -1) return header;
+  }
+  return null;
+}
+
+/** Valeur de la colonne "Notes" pour une t\xE2che (via task.extra), ou '' si absente/non configur\xE9e. */
+function getTaskNoteValue_(task) {
+  var header = findNotesHeader_(currentSchema);
+  if (!header || !task.extra) return '';
+  return task.extra[header] || '';
+}
+
+/** Remonte la cha\xEEne des t\xE2ches parentes jusqu'\xE0 la racine (t\xE2che sans parent, ou parent invalide/cyclique) et retourne son ID. */
+function rootAncestorId_(task) {
+  var current = task;
+  var visited = {};
+  while (current && current.parent && current.parent !== current.id && currentTasksById[current.parent] && !visited[current.id]) {
+    visited[current.id] = true;
+    current = currentTasksById[current.parent];
+  }
+  return current.id;
+}
+
+/** Couleur par d\xE9faut d\xE9duite de la t\xE2che racine, assign\xE9e en ordre fixe de premi\xE8re rencontre (jamais par hachage). */
+function colorForRootAncestor_(rootId) {
+  if (!rootColorAssignment_[rootId]) {
+    rootColorAssignment_[rootId] = COLOR_PRESETS[nextPaletteIndex % COLOR_PRESETS.length];
+    nextPaletteIndex++;
+  }
+  return rootColorAssignment_[rootId];
+}
+`;
+
+  // src/main.ts
+  function doGet() {
+    const combinedJs = String(client_default) + "\n" + String(gantt_adapter_default);
+    const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", combinedJs);
+    return HtmlService.createHtmlOutput(page).setTitle("Project Planner").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  var api = {
+    getActiveProjectInfo,
+    setActiveSpreadsheet,
+    getProjectAdmins,
+    setProjectAdmins,
+    setupSampleSheet,
+    getProjectData,
+    createTask: (payload) => createTask(payload),
+    updateTask: (payload) => updateTask(payload),
+    updateTaskSchedule,
+    deleteTask,
+    addDependency,
+    removeDependency,
+    reorderTask
+  };
+  return __toCommonJS(main_exports);
+})();
+function doGet(e) { return App.doGet(e); }
+function getActiveProjectInfo() { return App.api.getActiveProjectInfo(); }
+function setActiveSpreadsheet(urlOrId) { return App.api.setActiveSpreadsheet(urlOrId); }
+function getProjectAdmins() { return App.api.getProjectAdmins(); }
+function setProjectAdmins(emails) { return App.api.setProjectAdmins(emails); }
+function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }
+function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }
+function createTask(payload) { return App.api.createTask(payload); }
+function updateTask(payload) { return App.api.updateTask(payload); }
+function updateTaskSchedule(id, startISO, endISO) { return App.api.updateTaskSchedule(id, startISO, endISO); }
+function deleteTask(id) { return App.api.deleteTask(id); }
+function addDependency(fromId, toId) { return App.api.addDependency(fromId, toId); }
+function removeDependency(fromId, toId) { return App.api.removeDependency(fromId, toId); }
+function reorderTask(draggedId, targetId, insertBefore) { return App.api.reorderTask(draggedId, targetId, insertBefore); }
+function version() { return BUILD_INFO; }
