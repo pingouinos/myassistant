@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 5ef3a8f — 2026-08-08T16:15:39.770Z
+ * Build   : 5ca85f7 — 2026-08-08T17:12:43.991Z
  */
-var BUILD_INFO = { sha: '5ef3a8f', date: '2026-08-08T16:15:39.770Z' };
+var BUILD_INFO = { sha: '5ca85f7', date: '2026-08-08T17:12:43.991Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1601,8 +1601,10 @@ body {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 24px 0 18px;
 }
 .topbar-title { display: flex; align-items: center; gap: 12px; }
@@ -1631,6 +1633,7 @@ body {
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 999px;
   overflow: hidden;

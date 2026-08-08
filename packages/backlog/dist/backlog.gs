@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 553163e — 2026-08-08T15:09:49.190Z
+ * Build   : 5ca85f7 — 2026-08-08T17:12:43.791Z
  */
-var BUILD_INFO = { sha: '553163e', date: '2026-08-08T15:09:49.190Z' };
+var BUILD_INFO = { sha: '5ca85f7', date: '2026-08-08T17:12:43.791Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -992,7 +992,7 @@ ${stack}`
 
     <div class="filter-group">
       <label data-i18n="filter.search"></label>
-      <input type="text" id="filterSearch" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()" style="height:34px; width:150px;">
+      <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()">
     </div>
 
     <div class="view-toggle">
@@ -1144,6 +1144,7 @@ ${stack}`
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   border: 1px solid var(--border-color);
   border-radius: 999px;
   overflow: hidden;
@@ -1208,6 +1209,15 @@ header {
   flex-direction: column;
   gap: 3px;
   position: relative;
+}
+
+.search-input { height: 34px; width: 150px; }
+
+/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne
+   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le
+   nombre de retours \xE0 la ligne n\xE9cessaires. */
+@media (max-width: 900px) {
+  .search-input { width: 110px; }
 }
 
 .filter-group label {

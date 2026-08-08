@@ -37,16 +37,26 @@ button {
 }
 
 .toolbar {
-  height: var(--toolbar-height);
   min-height: var(--toolbar-height);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  row-gap: 6px;
+  padding: 8px 14px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   box-shadow: 0 1px 3px rgba(0,0,0,0.04);
   z-index: 20;
+}
+
+/* Écrans étroits (~14") : `.toolbar` seul (voir ci-dessus, flex-wrap) suffit
+   à ne plus jamais couper de bouton — body{overflow:hidden} ne clippe alors
+   plus qu'un débordement qui ne peut plus se produire. Ce point de rupture
+   réduit aussi le nombre de retours à la ligne nécessaires. */
+@media (max-width: 980px) {
+  .toolbar-title-text { display: none; }
+  .search-input { width: 120px; }
 }
 
 .toolbar h1 {
@@ -157,6 +167,7 @@ button {
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   overflow: hidden;

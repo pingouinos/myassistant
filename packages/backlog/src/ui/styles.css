@@ -11,6 +11,7 @@
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   border: 1px solid var(--border-color);
   border-radius: 999px;
   overflow: hidden;
@@ -75,6 +76,15 @@ header {
   flex-direction: column;
   gap: 3px;
   position: relative;
+}
+
+.search-input { height: 34px; width: 150px; }
+
+/* Écrans étroits (~14") : header/.filters-area passent déjà à la ligne
+   (flex-wrap ci-dessus) — on réduit juste la recherche pour limiter le
+   nombre de retours à la ligne nécessaires. */
+@media (max-width: 900px) {
+  .search-input { width: 110px; }
 }
 
 .filter-group label {

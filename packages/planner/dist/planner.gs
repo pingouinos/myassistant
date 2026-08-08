@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 553163e — 2026-08-08T15:09:49.348Z
+ * Build   : 5ca85f7 — 2026-08-08T17:12:43.890Z
  */
-var BUILD_INFO = { sha: '553163e', date: '2026-08-08T15:09:49.348Z' };
+var BUILD_INFO = { sha: '5ca85f7', date: '2026-08-08T17:12:43.890Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1277,7 +1277,7 @@ ${stack}`
 <style>/*__CSS__*/</style>
 
 <header class="toolbar">
-  <h1><span data-icon="calendar"></span> MyAssistant-Planner</h1>
+  <h1><span data-icon="calendar"></span> <span class="toolbar-title-text">MyAssistant-Planner</span></h1>
   <span id="activeProjectLabel" class="project-label" style="display:none;">
     <span data-icon="fileText"></span><span class="project-label-text"></span>
   </span>
@@ -1474,16 +1474,26 @@ button {
 }
 
 .toolbar {
-  height: var(--toolbar-height);
   min-height: var(--toolbar-height);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  row-gap: 6px;
+  padding: 8px 14px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   box-shadow: 0 1px 3px rgba(0,0,0,0.04);
   z-index: 20;
+}
+
+/* \xC9crans \xE9troits (~14") : \`.toolbar\` seul (voir ci-dessus, flex-wrap) suffit
+   \xE0 ne plus jamais couper de bouton \u2014 body{overflow:hidden} ne clippe alors
+   plus qu'un d\xE9bordement qui ne peut plus se produire. Ce point de rupture
+   r\xE9duit aussi le nombre de retours \xE0 la ligne n\xE9cessaires. */
+@media (max-width: 980px) {
+  .toolbar-title-text { display: none; }
+  .search-input { width: 120px; }
 }
 
 .toolbar h1 {
@@ -1594,6 +1604,7 @@ button {
 
 .lang-switch {
   display: inline-flex;
+  flex-shrink: 0;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   overflow: hidden;
