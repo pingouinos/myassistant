@@ -23,7 +23,7 @@ const footerFunctions = [
   'function api_getAutomationSettings() { return App.api.getAutomationSettings(); }',
   'function api_setAutomationSettings(values) { return App.api.setAutomationSettings(values); }',
   'function api_listCuratedSources() { return App.api.listCuratedSources(); }',
-  'function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }',
+  'function api_addCuratedSource(urlOrId, kind) { return App.api.addCuratedSource(urlOrId, kind); }',
   'function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }',
   'function api_getDocuments() { return App.api.getDocuments(); }',
   'function version() { return BUILD_INFO; }'

@@ -671,7 +671,7 @@ Obligations : **`<base target="_top">`** ; `.setXFrameOptionsMode()` explicite ;
 
 > **Découverte par agenda : écartée.** Elle aurait imposé de balayer toutes les réunions passées et à venir pour ne rien manquer, et de fonder la découverte sur l'objet le plus fragile de la chaîne : une série modifiée, une réunion annulée, une invitation retirée, et l'événement disparaît alors que le document subsiste. Le Drive, lui, ne perd jamais un fichier.
 
-**Limite connue et assumée** : le balayage ne voit que ce qui est dans les dossiers déclarés. Une note prise par un tiers dans son propre Drive et partagée n'apparaîtra pas. Parade retenue : un raccourci dans le dossier de notes — une fois par série, pas par occurrence.
+**Limite connue et assumée** : le balayage ne voit que ce qui est dans les dossiers déclarés. Un document — note de réunion comprise — partagé individuellement (sans accès au dossier qui le contient) n'apparaîtra pas. Parade retenue : un raccourci Drive, créé vers la cible par son ID/URL — un raccourci ne nécessite qu'un accès lecture sur le fichier visé, jamais sur son dossier parent, ce qui contourne la restriction propre à l'UI Drive elle-même ("Ajouter un raccourci" y exige de voir le fichier dans "Partagés avec moi"). Exposé dans l'onglet "Documents" de la webapp de contrôle (panneau "Sources individuelles" : coller une URL/ID, choisir document ou note de réunion — voir `packages/rag/src/sources/index.ts`), pas seulement au clic-droit Drive. Deux dossiers de destination, un raccourci = un fichier (pas une série) : `curatedFolderId` pour un document quelconque, `meetingNotesFolderId` pour une note — ce dernier doit déjà figurer dans `scanFolderIds`, puisqu'il reçoit aussi de vraies notes prises en direct.
 
 **Traitement :**
 

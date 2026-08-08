@@ -13,7 +13,7 @@ import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, ge
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
-import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource } from './sources';
+import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 
@@ -190,8 +190,8 @@ export const api = {
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();
   },
-  addCuratedSource(urlOrId: string): CuratedSource {
-    return addCuratedSource(urlOrId);
+  addCuratedSource(urlOrId: string, kind?: CuratedSourceKind): CuratedSource {
+    return addCuratedSource(urlOrId, kind);
   },
   removeCuratedSource(shortcutId: string): void {
     removeCuratedSource(shortcutId);

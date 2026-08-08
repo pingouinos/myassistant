@@ -44,11 +44,11 @@ export interface AppConfig {
   meetingNotesFolderId: string;
   /**
    * Dossier Drive dédié aux raccourcis vers des documents ailleurs sur
-   * Drive (§5.1 : "Parade retenue : un raccourci dans le dossier de
-   * notes", généralisée ici à toute source curée) — balayé comme les
-   * autres, voir discovery/index.ts. Gérable aussi depuis le widget
-   * "Sources" des réglages de rag. Optionnel : vide, pas de curation par
-   * raccourcis.
+   * Drive (§5.1 : "Parade retenue : un raccourci...", généralisée ici à
+   * toute source curée) — balayé comme les autres, voir discovery/index.ts.
+   * Gérable depuis le panneau "Sources individuelles" de l'onglet
+   * Documents de rag (packages/rag/src/sources/index.ts). Optionnel :
+   * vide, pas de curation par raccourcis.
    */
   curatedFolderId: string;
   mailWindowDays: number;

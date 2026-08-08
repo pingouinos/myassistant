@@ -78,6 +78,21 @@
         </div>
         <p data-i18n="documents.desc"></p>
 
+        <div class="curated-sources-panel">
+          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>
+          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>
+          <div class="curated-add-row">
+            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">
+            <select id="curated-add-kind">
+              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>
+              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>
+            </select>
+            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
+          </div>
+          <div id="curated-sources-result" class="stat-list"></div>
+          <div id="curated-sources-list" class="folder-selection-list"></div>
+        </div>
+
         <div class="documents-toolbar">
           <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">
           <select id="documents-filter-project"></select>
