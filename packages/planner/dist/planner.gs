@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 7efbc21 — 2026-08-08T19:16:01.337Z
+ * Build   : 4f60183 — 2026-08-08T19:23:37.947Z
  */
-var BUILD_INFO = { sha: '7efbc21', date: '2026-08-08T19:16:01.337Z' };
+var BUILD_INFO = { sha: '4f60183', date: '2026-08-08T19:23:37.947Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2250,31 +2250,40 @@ function applyTranslations() {
  * sur des colonnes d\xE9j\xE0 pr\xE9sentes).
  */
 function buildGanttColumns_() {
+  // La colonne arbre (tree:true \u2014 indentation + triangles natifs d'expand/
+  // collapse, dont d\xE9pendent collapsedTasks_/onTaskClosed/onTaskOpened) doit
+  // toujours vivre quelque part, m\xEAme si "Task" est masqu\xE9e via le panneau
+  // "Columns" : sans ELLE, la hi\xE9rarchie n'est plus ni visible ni repliable.
+  // On la porte donc dynamiquement par la premi\xE8re colonne encore visible
+  // dans cet ordre de priorit\xE9, plut\xF4t que de la coder en dur sur "text".
+  var treeColumnName = ['text', 'id', 'resource', 'start_date', 'duration']
+    .filter(function (name) { return !hiddenColumns_[name]; })[0];
+
   return [
-    { name: 'id', label: t('gantt.colId'), align: 'center', width: 46, resize: true },
-    { name: 'text', label: t('gantt.colTask'), tree: true, width: '*', resize: true },
+    // Toutes les colonnes ci-dessous sont individuellement masquables via
+    // le panneau "Columns" (voir hiddenColumns_/wireColumnsVisibilityEvents_)
+    // \u2014 pratique sur un \xE9cran \xE9troit sans devoir tout masquer d'un coup
+    // (bouton "Task List", qui masque lui tout le panneau de gauche).
+    hiddenColumns_.id ? null : { name: 'id', label: t('gantt.colId'), tree: treeColumnName === 'id', align: 'center', width: 46, resize: true },
+    hiddenColumns_.text ? null : { name: 'text', label: t('gantt.colTask'), tree: treeColumnName === 'text', width: '*', resize: true },
     // Colonne "+" faite maison (pas la colonne sp\xE9ciale native \`{name:"add"}\`
     // de DHTMLX : son bouton cr\xE9e r\xE9ellement une t\xE2che c\xF4t\xE9 client \u2014 nom par
     // d\xE9faut "New task" \u2014 sans passer de fa\xE7on fiable par onBeforeTaskAdd,
     // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
     // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
-    // Masqu\xE9e en mode lecture seule (voir isReadOnly_).
+    // Masqu\xE9e en mode lecture seule (voir isReadOnly_) \u2014 jamais via "Columns".
     isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
         return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
       } },
-    // Les trois colonnes suivantes sont individuellement masquables via le
-    // panneau "Columns" (voir hiddenColumns_/wireColumnsVisibilityEvents_) \u2014
-    // pratique sur un \xE9cran \xE9troit sans devoir tout masquer d'un coup
-    // (bouton "Task List", qui masque lui tout le panneau de gauche).
-    hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), width: 130, align: 'center', resize: true,
+    hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
     // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
     // feuille (utilis\xE9 par reorderTask) ne change pas tant qu'on ne
     // glisse-d\xE9pose pas une t\xE2che apr\xE8s avoir tri\xE9.
-    hiddenColumns_.start_date ? null : { name: 'start_date', label: t('gantt.colStart'), align: 'center', width: 90, resize: true, sort: true },
-    hiddenColumns_.duration ? null : { name: 'duration', label: t('gantt.colDays'), align: 'center', width: 55 }
+    hiddenColumns_.start_date ? null : { name: 'start_date', label: t('gantt.colStart'), tree: treeColumnName === 'start_date', align: 'center', width: 90, resize: true, sort: true },
+    hiddenColumns_.duration ? null : { name: 'duration', label: t('gantt.colDays'), tree: treeColumnName === 'duration', align: 'center', width: 55 }
   ].filter(Boolean);
 }
 
@@ -3353,9 +3362,15 @@ function renderPhaseVisibilityPanel_() {
   });
 }
 
-// Colonnes propos\xE9es dans le panneau "Columns" \u2014 id/text/quickAdd restent
-// toujours affich\xE9es (structurelles : arbre des t\xE2ches, cr\xE9ation rapide).
+// Colonnes propos\xE9es dans le panneau "Columns" \u2014 quickAdd (la colonne "+")
+// n'y figure pas : elle est structurelle (cr\xE9ation rapide) et d\xE9j\xE0 pilot\xE9e
+// par isReadOnly_, pas par une pr\xE9f\xE9rence d'affichage. id/text PEUVENT \xEAtre
+// masqu\xE9es : buildGanttColumns_ reporte alors tree:true sur la premi\xE8re
+// colonne encore visible, donc l'arbre des t\xE2ches (indentation, triangles
+// d'expand/collapse) ne dispara\xEEt jamais compl\xE8tement.
 var TOGGLEABLE_COLUMNS_ = [
+  { name: 'id', labelKey: 'gantt.colId' },
+  { name: 'text', labelKey: 'gantt.colTask' },
   { name: 'resource', labelKey: 'gantt.colResource' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
   { name: 'duration', labelKey: 'gantt.colDays' }

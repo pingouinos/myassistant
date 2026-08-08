@@ -294,31 +294,40 @@ function applyTranslations() {
  * sur des colonnes déjà présentes).
  */
 function buildGanttColumns_() {
+  // La colonne arbre (tree:true — indentation + triangles natifs d'expand/
+  // collapse, dont dépendent collapsedTasks_/onTaskClosed/onTaskOpened) doit
+  // toujours vivre quelque part, même si "Task" est masquée via le panneau
+  // "Columns" : sans ELLE, la hiérarchie n'est plus ni visible ni repliable.
+  // On la porte donc dynamiquement par la première colonne encore visible
+  // dans cet ordre de priorité, plutôt que de la coder en dur sur "text".
+  var treeColumnName = ['text', 'id', 'resource', 'start_date', 'duration']
+    .filter(function (name) { return !hiddenColumns_[name]; })[0];
+
   return [
-    { name: 'id', label: t('gantt.colId'), align: 'center', width: 46, resize: true },
-    { name: 'text', label: t('gantt.colTask'), tree: true, width: '*', resize: true },
+    // Toutes les colonnes ci-dessous sont individuellement masquables via
+    // le panneau "Columns" (voir hiddenColumns_/wireColumnsVisibilityEvents_)
+    // — pratique sur un écran étroit sans devoir tout masquer d'un coup
+    // (bouton "Task List", qui masque lui tout le panneau de gauche).
+    hiddenColumns_.id ? null : { name: 'id', label: t('gantt.colId'), tree: treeColumnName === 'id', align: 'center', width: 46, resize: true },
+    hiddenColumns_.text ? null : { name: 'text', label: t('gantt.colTask'), tree: treeColumnName === 'text', width: '*', resize: true },
     // Colonne "+" faite maison (pas la colonne spéciale native `{name:"add"}`
     // de DHTMLX : son bouton crée réellement une tâche côté client — nom par
     // défaut "New task" — sans passer de façon fiable par onBeforeTaskAdd,
     // donc impossible à intercepter proprement pour ouvrir notre modale à la
     // place). Le clic est câblé une fois pour toutes dans wireQuickAddButton_.
-    // Masquée en mode lecture seule (voir isReadOnly_).
+    // Masquée en mode lecture seule (voir isReadOnly_) — jamais via "Columns".
     isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
         return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
       } },
-    // Les trois colonnes suivantes sont individuellement masquables via le
-    // panneau "Columns" (voir hiddenColumns_/wireColumnsVisibilityEvents_) —
-    // pratique sur un écran étroit sans devoir tout masquer d'un coup
-    // (bouton "Task List", qui masque lui tout le panneau de gauche).
-    hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), width: 130, align: 'center', resize: true,
+    hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     // sort: true active le tri au clic sur l'en-tête — DHTMLX trie les
     // frères et sœurs à chaque niveau de la hiérarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
     // feuille (utilisé par reorderTask) ne change pas tant qu'on ne
     // glisse-dépose pas une tâche après avoir trié.
-    hiddenColumns_.start_date ? null : { name: 'start_date', label: t('gantt.colStart'), align: 'center', width: 90, resize: true, sort: true },
-    hiddenColumns_.duration ? null : { name: 'duration', label: t('gantt.colDays'), align: 'center', width: 55 }
+    hiddenColumns_.start_date ? null : { name: 'start_date', label: t('gantt.colStart'), tree: treeColumnName === 'start_date', align: 'center', width: 90, resize: true, sort: true },
+    hiddenColumns_.duration ? null : { name: 'duration', label: t('gantt.colDays'), tree: treeColumnName === 'duration', align: 'center', width: 55 }
   ].filter(Boolean);
 }
 
@@ -1397,9 +1406,15 @@ function renderPhaseVisibilityPanel_() {
   });
 }
 
-// Colonnes proposées dans le panneau "Columns" — id/text/quickAdd restent
-// toujours affichées (structurelles : arbre des tâches, création rapide).
+// Colonnes proposées dans le panneau "Columns" — quickAdd (la colonne "+")
+// n'y figure pas : elle est structurelle (création rapide) et déjà pilotée
+// par isReadOnly_, pas par une préférence d'affichage. id/text PEUVENT être
+// masquées : buildGanttColumns_ reporte alors tree:true sur la première
+// colonne encore visible, donc l'arbre des tâches (indentation, triangles
+// d'expand/collapse) ne disparaît jamais complètement.
 var TOGGLEABLE_COLUMNS_ = [
+  { name: 'id', labelKey: 'gantt.colId' },
+  { name: 'text', labelKey: 'gantt.colTask' },
   { name: 'resource', labelKey: 'gantt.colResource' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
   { name: 'duration', labelKey: 'gantt.colDays' }
