@@ -62,15 +62,6 @@ var STRINGS = {
     'folderPicker.empty': 'Aucun sous-dossier.',
     'folderPicker.loading': 'Chargement des dossiers…',
     'folderPicker.remove': 'Supprimer ce dossier',
-    'curated.title': 'Source individuelle',
-    'curated.desc': "Documents individuels ajoutés au dossier GDrive configuré ci-dessus. Ils sont balayés et classés comme les autres sources.",
-    'curated.addPlaceholder': 'URL ou ID Google Drive…',
-    'curated.addButton': 'Ajouter',
-    'curated.empty': 'Aucune source curée pour le moment.',
-    'curated.brokenBadge': 'cible introuvable',
-    'curated.removeConfirm': 'Retirer cette source curée ?',
-    'curated.addError': "Erreur d'ajout : ",
-    'curated.removeError': 'Erreur de suppression : ',
     'documents.title': 'Documents parsés',
     'documents.desc': "Vue en lecture seule de tout ce qui a été découvert et classé automatiquement (§5.1) — rien n'est modifiable ici.",
     'documents.searchPlaceholder': 'Rechercher un titre…',
@@ -142,15 +133,6 @@ var STRINGS = {
     'folderPicker.empty': 'No subfolder.',
     'folderPicker.loading': 'Loading folders…',
     'folderPicker.remove': 'Remove this folder',
-    'curated.title': 'Individual source',
-    'curated.desc': 'Individual documents added to the GDrive folder configured above. They are scanned and classified like the other sources.',
-    'curated.addPlaceholder': 'Google Drive URL or ID…',
-    'curated.addButton': 'Add',
-    'curated.empty': 'No curated source yet.',
-    'curated.brokenBadge': 'target not found',
-    'curated.removeConfirm': 'Remove this curated source?',
-    'curated.addError': 'Add error: ',
-    'curated.removeError': 'Remove error: ',
     'documents.title': 'Parsed documents',
     'documents.desc': 'Read-only view of everything discovered and automatically classified (§5.1) — nothing can be edited here.',
     'documents.searchPlaceholder': 'Search a title…',
@@ -199,13 +181,12 @@ function setLang(lang) {
   // Les zones de résultat déjà affichées contiennent du texte figé dans
   // l'ancienne langue : on les revide plutôt que de les traduire en place,
   // plus simple et sans risque d'incohérence partielle.
-  ['drive-result', 'mail-result', 'render-result', 'curated-result'].forEach(function (id) {
+  ['drive-result', 'mail-result', 'render-result'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.innerHTML = '';
   });
   refreshStatus();
   if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
-  loadCuratedSources(); // rafraîchit aussi le badge "cible introuvable", texte figé dans l'ancienne langue
   if (documentsLoaded) {
     // Les données ne changent pas avec la langue, seuls les libellés
     // ("Tous", badges de statut) — un nouveau rendu suffit, pas un nouvel appel serveur.
@@ -280,7 +261,7 @@ function wireTabs() {
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'settings') { loadConfigForm(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'settings') loadConfigForm();
       if (tab.dataset.tab === 'documents') loadDocuments();
     });
   });
@@ -425,15 +406,6 @@ function renderConfigFieldHtml(f, value) {
     '</div>';
 }
 
-function curatedSettingsHtml() {
-  return '<div class="settings-subcard">' +
-    '<div class="card-head"><span class="card-icon">' + iconSvg('link') + '</span><h2>' + escapeHtml(t('curated.title')) + '</h2></div>' +
-    '<p>' + escapeHtml(t('curated.desc')) + '</p>' +
-    '<div class="curated-add-row"><input type="text" id="curated-input" placeholder="' + escapeHtml(t('curated.addPlaceholder')) + '">' +
-    '<button id="btn-curated-add" type="button" class="btn-primary">' + escapeHtml(t('curated.addButton')) + '</button></div>' +
-    '<div id="curated-result" class="stat-list"></div><div id="curated-list"></div></div>';
-}
-
 function setSettingsSection(section) {
   activeSettingsSection = section;
   document.querySelectorAll('.settings-nav-btn').forEach(function (btn) {
@@ -516,13 +488,10 @@ function loadConfigForm() {
             .filter(function (section) { return bySection[section] && bySection[section].length; })
             .map(function (section) {
               var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
-              var extra = section === 'sources' ? curatedSettingsHtml() : '';
-              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + extra + '</div>';
+              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + '</div>';
             }).join('');
           wireFolderFields();
-          wireCuratedAdd();
           setSettingsSection(activeSettingsSection);
-          loadCuratedSources();
           result.innerHTML = '';
         })
         .withFailureHandler(function (err) {
@@ -594,49 +563,6 @@ function selectCurrentPickerFolder() {
   folderSelections[key] = selected;
   renderFolderSelection(key);
   closeFolderPicker();
-}
-
-// ----------------------------------------------------------------------
-// Sources curées : raccourcis Drive gérés depuis les réglages (§5.1).
-// ----------------------------------------------------------------------
-function renderCuratedList(list, err) {
-  var el = document.getElementById('curated-list');
-  if (!el) return;
-  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
-  if (!list.length) { el.innerHTML = '<div class="empty-hint">' + escapeHtml(t('curated.empty')) + '</div>'; return; }
-
-  el.innerHTML = list.map(function (s) {
-    var badge = s.broken ? ' <span class="pill pill-danger">' + escapeHtml(t('curated.brokenBadge')) + '</span>' : '';
-    var nameHtml = s.broken
-      ? escapeHtml(s.targetName || s.targetId)
-      : '<a href="' + escapeHtml(s.targetUrl) + '" target="_blank" rel="noopener">' + escapeHtml(s.targetName) + '</a>';
-    return '<div class="curated-row stat-row">' +
-      '<span class="curated-row-main">' + nameHtml + badge + '</span>' +
-      '<button type="button" class="btn-ghost btn-small curated-remove" data-shortcut-id="' + escapeHtml(s.shortcutId) + '">' + iconSvg('trash2') + '</button>' +
-      '</div>';
-  }).join('');
-
-  el.querySelectorAll('.curated-remove').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (!confirm(t('curated.removeConfirm'))) return;
-      btn.disabled = true;
-      google.script.run
-        .withSuccessHandler(function () { loadCuratedSources(); })
-        .withFailureHandler(function (err2) {
-          document.getElementById('curated-result').innerHTML = '<div class="error-text">' + escapeHtml(t('curated.removeError') + errorMessage(err2)) + '</div>';
-          btn.disabled = false;
-        })
-        .api_removeCuratedSource(btn.dataset.shortcutId);
-    });
-  });
-}
-
-function loadCuratedSources() {
-  if (!document.getElementById('curated-list')) return;
-  google.script.run
-    .withSuccessHandler(function (list) { renderCuratedList(list); })
-    .withFailureHandler(function (err) { renderCuratedList([], err); })
-    .api_listCuratedSources();
 }
 
 // ----------------------------------------------------------------------
@@ -735,29 +661,6 @@ function loadDocuments() {
       document.getElementById('documents-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.loadError') + errorMessage(err)) + '</div>';
     })
     .api_getDocuments();
-}
-
-function wireCuratedAdd() {
-  var button = document.getElementById('btn-curated-add');
-  if (!button) return;
-  button.addEventListener('click', function () {
-    var input = document.getElementById('curated-input');
-    var value = input.value.trim();
-    if (!value) return;
-    var result = document.getElementById('curated-result');
-    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
-
-    google.script.run
-      .withSuccessHandler(function () {
-        input.value = '';
-        result.innerHTML = '';
-        loadCuratedSources();
-      })
-      .withFailureHandler(function (err) {
-        result.innerHTML = '<div class="error-text">' + escapeHtml(t('curated.addError') + errorMessage(err)) + '</div>';
-      })
-      .api_addCuratedSource(value);
-  });
 }
 
 document.getElementById('documents-search').addEventListener('input', applyDocumentFilters);

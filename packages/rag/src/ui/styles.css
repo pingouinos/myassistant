@@ -240,12 +240,6 @@ button {
 }
 .settings-section:first-child .settings-section-title { padding-top: 0; border-top: none; }
 
-.settings-subcard {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
-}
-
 .folder-selection-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; }
 .folder-selection-row {
   display: flex;
@@ -316,21 +310,6 @@ button {
 .folder-picker-chevron { color: var(--text-muted); font-size: 20px; }
 .folder-picker-actions { display: flex; align-items: center; gap: 8px; }
 .folder-picker-spacer { flex: 1; }
-
-.curated-add-row { display: flex; gap: 8px; margin-top: 4px; }
-.curated-add-row input {
-  flex: 1;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 8px 10px;
-  font-size: 13px;
-}
-.curated-add-row input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
-
-.curated-row { border-top: 1px solid var(--border); }
-.curated-row:first-child { border-top: none; }
-.curated-row-main { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.curated-row-main a { color: var(--text); }
 
 .checkbox-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
 
