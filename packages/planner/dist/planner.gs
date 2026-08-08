@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 65e4d6e — 2026-08-08T19:03:52.238Z
+ * Build   : 8f485ff — 2026-08-08T19:14:44.796Z
  */
-var BUILD_INFO = { sha: '65e4d6e', date: '2026-08-08T19:03:52.238Z' };
+var BUILD_INFO = { sha: '8f485ff', date: '2026-08-08T19:14:44.796Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1286,6 +1286,10 @@ ${stack}`
   <button id="btnToggleArrows" class="btn active" data-i18n-title="toolbar.linksTitle"><span data-icon="eye"></span> <span data-i18n="toolbar.links">Links</span></button>
   <button id="btnToggleNotes" class="btn" data-i18n-title="toolbar.notesTitle"><span data-icon="fileText"></span> <span data-i18n="toolbar.notes">Notes</span></button>
   <button id="btnToggleGrid" class="btn active" data-i18n-title="toolbar.taskListTitle"><span data-icon="sidebar"></span> <span data-i18n="toolbar.taskList">Task List</span></button>
+  <div class="dropdown">
+    <button id="btnColumnsVisibility" class="btn" data-i18n-title="toolbar.columnsTitle"><span data-icon="columns"></span> <span data-i18n="toolbar.columns">Columns</span></button>
+    <div id="columnsVisibilityPanel" class="dropdown-panel"></div>
+  </div>
 
   <div class="toolbar-sep"></div>
 
@@ -2006,6 +2010,8 @@ var STRINGS = {
     'toolbar.notes': 'Notes',
     'toolbar.taskListTitle': 'Afficher/masquer la liste des t\xE2ches',
     'toolbar.taskList': 'Liste des t\xE2ches',
+    'toolbar.columnsTitle': 'Choisir les colonnes affich\xE9es',
+    'toolbar.columns': 'Colonnes',
     'toolbar.searchPlaceholder': 'Rechercher une t\xE2che\u2026',
     'toolbar.phasesTitle': 'Afficher/masquer des phases',
     'toolbar.phases': 'Phases',
@@ -2114,6 +2120,8 @@ var STRINGS = {
     'toolbar.notes': 'Notes',
     'toolbar.taskListTitle': 'Show/hide task list',
     'toolbar.taskList': 'Task List',
+    'toolbar.columnsTitle': 'Choose displayed columns',
+    'toolbar.columns': 'Columns',
     'toolbar.searchPlaceholder': 'Search tasks\u2026',
     'toolbar.phasesTitle': 'Show/hide phases',
     'toolbar.phases': 'Phases',
@@ -2234,6 +2242,42 @@ function applyTranslations() {
   document.documentElement.lang = currentLang;
 }
 
+/**
+ * Construit gantt.config.columns \u2014 factoris\xE9 hors de initGantt_ pour \xEAtre
+ * r\xE9-appelable depuis applyColumnVisibility_ (panneau "Columns") : DHTMLX a
+ * besoin d'un nouveau tableau pour ajouter/retirer une colonne (contrairement
+ * \xE0 applyGanttColumnLabels_, qui ne fait que changer des libell\xE9s en place
+ * sur des colonnes d\xE9j\xE0 pr\xE9sentes).
+ */
+function buildGanttColumns_() {
+  return [
+    { name: 'id', label: t('gantt.colId'), align: 'center', width: 46, resize: true },
+    { name: 'text', label: t('gantt.colTask'), tree: true, width: '*', resize: true },
+    // Colonne "+" faite maison (pas la colonne sp\xE9ciale native \`{name:"add"}\`
+    // de DHTMLX : son bouton cr\xE9e r\xE9ellement une t\xE2che c\xF4t\xE9 client \u2014 nom par
+    // d\xE9faut "New task" \u2014 sans passer de fa\xE7on fiable par onBeforeTaskAdd,
+    // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
+    // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
+    // Masqu\xE9e en mode lecture seule (voir isReadOnly_).
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
+      } },
+    // Les trois colonnes suivantes sont individuellement masquables via le
+    // panneau "Columns" (voir hiddenColumns_/wireColumnsVisibilityEvents_) \u2014
+    // pratique sur un \xE9cran \xE9troit sans devoir tout masquer d'un coup
+    // (bouton "Task List", qui masque lui tout le panneau de gauche).
+    hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), width: 130, align: 'center', resize: true,
+      template: function (task) { return task.resource ? '@' + task.resource : ''; } },
+    // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
+    // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
+    // c'est un tri d'affichage uniquement : l'ordre des lignes de la
+    // feuille (utilis\xE9 par reorderTask) ne change pas tant qu'on ne
+    // glisse-d\xE9pose pas une t\xE2che apr\xE8s avoir tri\xE9.
+    hiddenColumns_.start_date ? null : { name: 'start_date', label: t('gantt.colStart'), align: 'center', width: 90, resize: true, sort: true },
+    hiddenColumns_.duration ? null : { name: 'duration', label: t('gantt.colDays'), align: 'center', width: 55 }
+  ].filter(Boolean);
+}
+
 /** R\xE9applique les libell\xE9s des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
 function applyGanttColumnLabels_() {
   if (!gantt.config || !gantt.config.columns) return;
@@ -2310,6 +2354,14 @@ var collapsedTasks_ = {};
 // wirePhaseVisibilityEvents_/onBeforeTaskDisplay).
 var hiddenRootIds_ = {};
 
+// nom de colonne DHTMLX (resource/start_date/duration) -> true si masqu\xE9e
+// via le panneau "Columns" (voir buildGanttColumns_/wireColumnsVisibilityEvents_).
+// Pr\xE9f\xE9rence d'affichage, pas une donn\xE9e de projet : contrairement \xE0
+// hiddenRootIds_/collapsedTasks_, volontairement PAS remise \xE0 z\xE9ro dans
+// onProjectReady_ \u2014 un changement de projet ne doit pas r\xE9afficher des
+// colonnes qu'on venait de masquer.
+var hiddenColumns_ = {};
+
 // ----------------------------------------------------------------------
 // Ic\xF4nes (Feather Icons, MIT \u2014 https://feathericons.com), embarqu\xE9es en
 // SVG inline plut\xF4t que charg\xE9es depuis un CDN d'ic\xF4nes ou une police
@@ -2338,6 +2390,7 @@ var ICON_PATHS = {
   fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
   search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
   sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
+  columns: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
 };
 
@@ -2420,28 +2473,7 @@ function initGantt_() {
   gantt.config.show_grid = gridVisible; // panneau de gauche (Task/Resource/Start/Days), voir toggleGridVisible_
   gantt.config.readonly = isReadOnly_; // d\xE9sactive nativement glisser-d\xE9poser/lightbox/add-delete (voir isReadOnly_)
 
-  gantt.config.columns = [
-    { name: 'id', label: t('gantt.colId'), align: 'center', width: 46, resize: true },
-    { name: 'text', label: t('gantt.colTask'), tree: true, width: '*', resize: true },
-    // Colonne "+" faite maison (pas la colonne sp\xE9ciale native \`{name:"add"}\`
-    // de DHTMLX : son bouton cr\xE9e r\xE9ellement une t\xE2che c\xF4t\xE9 client \u2014 nom par
-    // d\xE9faut "New task" \u2014 sans passer de fa\xE7on fiable par onBeforeTaskAdd,
-    // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
-    // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
-    // Masqu\xE9e en mode lecture seule (voir isReadOnly_).
-    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
-        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
-      } },
-    { name: 'resource', label: t('gantt.colResource'), width: 130, align: 'center', resize: true,
-      template: function (task) { return task.resource ? '@' + task.resource : ''; } },
-    // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
-    // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
-    // c'est un tri d'affichage uniquement : l'ordre des lignes de la
-    // feuille (utilis\xE9 par reorderTask) ne change pas tant qu'on ne
-    // glisse-d\xE9pose pas une t\xE2che apr\xE8s avoir tri\xE9.
-    { name: 'start_date', label: t('gantt.colStart'), align: 'center', width: 90, resize: true, sort: true },
-    { name: 'duration', label: t('gantt.colDays'), align: 'center', width: 55 }
-  ].filter(Boolean);
+  gantt.config.columns = buildGanttColumns_();
 
   // Comme MS Project : le libell\xE9 (nom, + note si affich\xE9e \u2014 voir bouton
   // "Notes") reste centr\xE9 dans la barre s'il y tient, sinon il est bascul\xE9
@@ -3321,6 +3353,55 @@ function renderPhaseVisibilityPanel_() {
   });
 }
 
+// Colonnes propos\xE9es dans le panneau "Columns" \u2014 id/text/quickAdd restent
+// toujours affich\xE9es (structurelles : arbre des t\xE2ches, cr\xE9ation rapide).
+var TOGGLEABLE_COLUMNS_ = [
+  { name: 'resource', labelKey: 'gantt.colResource' },
+  { name: 'start_date', labelKey: 'gantt.colStart' },
+  { name: 'duration', labelKey: 'gantt.colDays' }
+];
+
+/**
+ * Panneau "Columns" : \xE0 cocher/d\xE9cocher individuellement, contrairement au
+ * bouton "Task List" qui masque tout le panneau de gauche d'un coup \u2014 utile
+ * sur un \xE9cran \xE9troit pour ne garder que l'essentiel (voir aussi le panneau
+ * "Phases", m\xEAme patron d'impl\xE9mentation).
+ */
+function wireColumnsVisibilityEvents_() {
+  var btn = document.getElementById('btnColumnsVisibility');
+  var panel = document.getElementById('columnsVisibilityPanel');
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderColumnsVisibilityPanel_();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
+  });
+}
+
+function renderColumnsVisibilityPanel_() {
+  var panel = document.getElementById('columnsVisibilityPanel');
+  panel.innerHTML = TOGGLEABLE_COLUMNS_.map(function (col) {
+    var checked = hiddenColumns_[col.name] ? '' : ' checked';
+    return '<label class="dep-option"><input type="checkbox" class="column-visibility-checkbox" value="' + col.name + '"' + checked + '> ' + escapeHtml_(t(col.labelKey)) + '</label>';
+  }).join('');
+
+  panel.querySelectorAll('.column-visibility-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      hiddenColumns_[cb.value] = !cb.checked;
+      applyColumnVisibility_();
+    });
+  });
+}
+
+/** Reconstruit gantt.config.columns apr\xE8s un changement dans le panneau "Columns" (voir buildGanttColumns_). */
+function applyColumnVisibility_() {
+  gantt.config.columns = buildGanttColumns_();
+  gantt.render();
+}
+
 function toggleArrowsVisible_() {
   linksVisible = !linksVisible;
   document.getElementById('btnToggleArrows').classList.toggle('active', linksVisible);
@@ -3835,6 +3916,7 @@ function wireToolbarEvents_() {
   document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
   wireSearchInput_();
   wirePhaseVisibilityEvents_();
+  wireColumnsVisibilityEvents_();
   wireExportModalEvents_();
 }
 
