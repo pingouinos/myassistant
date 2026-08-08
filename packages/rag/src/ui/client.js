@@ -63,7 +63,7 @@ var STRINGS = {
     'folderPicker.loading': 'Chargement des dossiers…',
     'folderPicker.remove': 'Supprimer ce dossier',
     'documents.title': 'Documents parsés',
-    'documents.desc': "Vue en lecture seule de tout ce qui a été découvert et classé automatiquement (§5.1) — rien n'est modifiable ici.",
+    'documents.desc': 'Liste des documents parsés',
     'documents.searchPlaceholder': 'Rechercher un titre…',
     'documents.empty': 'Aucun document.',
     'documents.loadError': 'Erreur de chargement : ',

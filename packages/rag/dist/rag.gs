@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 85587a5 — 2026-08-08T14:56:50.158Z
+ * Build   : 69f2d5d — 2026-08-08T15:02:29.519Z
  */
-var BUILD_INFO = { sha: '85587a5', date: '2026-08-08T14:56:50.158Z' };
+var BUILD_INFO = { sha: '69f2d5d', date: '2026-08-08T15:02:29.519Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1917,7 +1917,7 @@ var STRINGS = {
     'folderPicker.loading': 'Chargement des dossiers\u2026',
     'folderPicker.remove': 'Supprimer ce dossier',
     'documents.title': 'Documents pars\xE9s',
-    'documents.desc': "Vue en lecture seule de tout ce qui a \xE9t\xE9 d\xE9couvert et class\xE9 automatiquement (\xA75.1) \u2014 rien n'est modifiable ici.",
+    'documents.desc': 'Liste des documents pars\xE9s',
     'documents.searchPlaceholder': 'Rechercher un titre\u2026',
     'documents.empty': 'Aucun document.',
     'documents.loadError': 'Erreur de chargement : ',
