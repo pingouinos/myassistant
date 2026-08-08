@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 7eed16c — 2026-08-08T09:57:11.884Z
+ * Build   : c8ae29c — 2026-08-08T10:13:51.488Z
  */
-var BUILD_INFO = { sha: '7eed16c', date: '2026-08-08T09:57:11.884Z' };
+var BUILD_INFO = { sha: 'c8ae29c', date: '2026-08-08T10:13:51.488Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1358,92 +1358,117 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
   var ui_default = `<base target="_top">
 <style>/*__CSS__*/</style>
 
-<div class="page">
-  <h1>rag \u2014 panneau de contr\xF4le</h1>
-  <p class="subtitle">Plus de menu Sheet (script standalone, \xA73.1) : les scans se lancent depuis ici, ou via les d\xE9clencheurs temporels.</p>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-title">
+      <span class="topbar-icon" data-icon="layers"></span>
+      <div>
+        <h1>rag</h1>
+        <p class="subtitle">D\xE9couverte Drive &amp; Gmail, g\xE9n\xE9ration Markdown pour le GEM</p>
+      </div>
+    </div>
+    <span id="build-badge" class="build-badge">\u2026</span>
+  </header>
 
-  <section class="card">
-    <h2>Scan Drive</h2>
-    <p>Balaie les dossiers configur\xE9s (<code>scanFolderIds</code>), extrait, classe, met \xE0 jour <code>DOCUMENTS</code>.</p>
-    <button id="btn-drive-scan" type="button">Lancer le scan Drive</button>
-    <pre id="drive-result" class="result"></pre>
-  </section>
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> Tableau de bord</button>
+    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> R\xE9glages</button>
+  </nav>
 
-  <section class="card">
-    <h2>Scan Gmail</h2>
-    <p>Ingestion par fils (fen\xEAtre glissante + promotion, \xA75.2). Aucune pi\xE8ce jointe n'est jamais ing\xE9r\xE9e automatiquement.</p>
-    <button id="btn-mail-scan" type="button">Lancer le scan Gmail</button>
-    <pre id="mail-result" class="result"></pre>
-  </section>
+  <main>
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="grid">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon" data-icon="hardDrive"></span>
+            <h2>D\xE9couverte Drive</h2>
+          </div>
+          <p>Balaie <code>scanFolderIds</code>, extrait, classe, met \xE0 jour <code>DOCUMENTS</code>.</p>
+          <button id="btn-drive-scan" type="button" class="btn-primary">Lancer le scan</button>
+          <div id="drive-result" class="stat-list"></div>
+        </article>
 
-  <section class="card">
-    <h2>Markdown (GEM)</h2>
-    <p>R\xE9g\xE9n\xE8re les fichiers <code>INDEX_*.md</code> et par th\xE8me sur Drive.</p>
-    <button id="btn-render" type="button">G\xE9n\xE9rer les Markdown</button>
-    <pre id="render-result" class="result"></pre>
-  </section>
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon" data-icon="mail"></span>
+            <h2>Ingestion Gmail</h2>
+          </div>
+          <p>Fils de discussion, fen\xEAtre glissante + promotion (\xA75.2). Aucune pi\xE8ce jointe automatique.</p>
+          <button id="btn-mail-scan" type="button" class="btn-primary">Lancer le scan</button>
+          <div id="mail-result" class="stat-list"></div>
+        </article>
 
-  <section class="card">
-    <h2>\xC9tat</h2>
-    <button id="btn-status" type="button">Rafra\xEEchir</button>
-    <button id="btn-clear-quarantine" type="button" class="secondary">Vider la quarantaine Drive</button>
-    <pre id="status-result" class="result"></pre>
-  </section>
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon" data-icon="fileText"></span>
+            <h2>Markdown (GEM)</h2>
+          </div>
+          <p>R\xE9g\xE9n\xE8re <code>INDEX_*.md</code> et les fichiers par th\xE8me sur Drive.</p>
+          <button id="btn-render" type="button" class="btn-primary">G\xE9n\xE9rer</button>
+          <div id="render-result" class="stat-list"></div>
+        </article>
 
-  <section class="card">
-    <h2>R\xE9glages</h2>
-    <p>Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que <code>rag</code>.</p>
-    <div id="config-fields"></div>
-    <button id="btn-save-config" type="button">Enregistrer</button>
-    <pre id="config-result" class="result"></pre>
-  </section>
+        <article class="card card-wide">
+          <div class="card-head">
+            <span class="card-icon" data-icon="alertTriangle"></span>
+            <h2>\xC9tat &amp; quarantaine</h2>
+            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> Rafra\xEEchir</button>
+          </div>
+          <div id="status-result" class="stat-list"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab-panel">
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="settings"></span>
+          <h2>R\xE9glages</h2>
+        </div>
+        <p>Propri\xE9t\xE9s de script de ce projet Apps Script \u2014 n'affecte que <code>rag</code> (voir ARCHITECTURE.md \xA74.4 : cloisonn\xE9, pas partag\xE9 avec backlog/planner).</p>
+        <div id="config-fields"></div>
+        <button id="btn-save-config" type="button" class="btn-primary">Enregistrer</button>
+        <div id="config-result" class="stat-list"></div>
+      </article>
+    </section>
+  </main>
 </div>
 
 <script>/*__JS__*/<\/script>
 `;
 
   // src/ui/styles.css
-  var styles_default = "body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #f5f6f8; margin: 0; }\n.page { max-width: 720px; margin: 0 auto; padding: 24px 20px 48px; }\nh1 { font-size: 20px; margin-bottom: 4px; }\n.subtitle { color: #5f6368; font-size: 13px; margin-top: 0; margin-bottom: 24px; }\n.card { background: #fff; border: 1px solid #e0e2e6; border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }\n.card h2 { font-size: 15px; margin: 0 0 6px; }\n.card p { font-size: 13px; color: #444; margin: 0 0 12px; }\nbutton { background: #1a73e8; color: #fff; border: none; border-radius: 6px; padding: 8px 14px; font-size: 13px; cursor: pointer; }\nbutton:disabled { opacity: 0.6; cursor: default; }\nbutton.secondary { background: #fff; color: #d93025; border: 1px solid #d93025; margin-left: 8px; }\n.result { background: #f1f3f4; border-radius: 6px; padding: 10px 12px; font-size: 12px; margin-top: 12px; white-space: pre-wrap; min-height: 1em; }\n\n.form-field { margin-bottom: 12px; }\n.form-field label { display: block; font-size: 12px; font-weight: 600; color: #444; margin-bottom: 4px; }\n.form-field input { width: 100%; box-sizing: border-box; border: 1px solid #dcdfe4; border-radius: 6px; padding: 7px 9px; font-size: 13px; }\n.form-field .field-hint { font-size: 11px; color: #5f6368; margin-top: 3px; }\n";
+  var styles_default = ":root {\n  --bg: #f5f6f8;\n  --panel: #ffffff;\n  --border: #dfe3e8;\n  --text: #1f2430;\n  --text-muted: #6b7280;\n  --primary: #4f8cff;\n  --primary-dark: #3b6fd6;\n  --success: #0ca30c;\n  --success-bg: #e6f7ef;\n  --warning: #b9770e;\n  --warning-bg: #fff6e0;\n  --danger: #d03b3b;\n  --danger-bg: #fdecec;\n  --radius: 10px;\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  background: var(--bg);\n  color: var(--text);\n  margin: 0;\n}\n\n.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }\n\n.icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }\n\n.topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 24px 0 18px;\n}\n.topbar-title { display: flex; align-items: center; gap: 12px; }\n.topbar-icon {\n  width: 36px; height: 36px;\n  display: flex; align-items: center; justify-content: center;\n  background: var(--primary);\n  color: #fff;\n  border-radius: 9px;\n}\n.topbar-icon .icon { width: 20px; height: 20px; }\n.topbar h1 { font-size: 19px; margin: 0; }\n.subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }\n\n.build-badge {\n  font-size: 11px;\n  color: var(--text-muted);\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  padding: 4px 10px;\n  white-space: nowrap;\n}\n\n.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }\n.tab {\n  display: inline-flex; align-items: center; gap: 6px;\n  background: none; border: none; cursor: pointer;\n  padding: 9px 14px;\n  font-size: 13px; font-weight: 500;\n  color: var(--text-muted);\n  border-bottom: 2px solid transparent;\n  margin-bottom: -1px;\n}\n.tab:hover { color: var(--text); }\n.tab.active { color: var(--primary); border-bottom-color: var(--primary); }\n\n.tab-panel { display: none; }\n.tab-panel.active { display: block; }\n\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 14px;\n}\n\n.card {\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  padding: 16px 18px;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);\n}\n.card-wide { grid-column: 1 / -1; }\n\n.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }\n.card-head h2 { font-size: 14px; margin: 0; flex: 1; }\n.card-icon {\n  width: 26px; height: 26px;\n  display: flex; align-items: center; justify-content: center;\n  background: #eef2fb;\n  color: var(--primary);\n  border-radius: 7px;\n}\n.card-icon .icon { width: 15px; height: 15px; }\n\n.card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }\n.card code { background: #f1f3f4; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }\n\nbutton {\n  font-family: inherit;\n  cursor: pointer;\n  border-radius: 7px;\n  font-size: 13px;\n}\n.btn-primary {\n  background: var(--primary);\n  color: #fff;\n  border: none;\n  padding: 8px 14px;\n  font-weight: 500;\n}\n.btn-primary:hover { background: var(--primary-dark); }\n.btn-primary:disabled { opacity: 0.55; cursor: default; }\n.btn-ghost {\n  background: none;\n  border: 1px solid var(--border);\n  color: var(--text);\n  padding: 6px 10px;\n  display: inline-flex; align-items: center; gap: 5px;\n}\n.btn-ghost:hover { background: #f0f2f5; }\n.btn-small { font-size: 12px; }\n\n.stat-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }\n.stat-row {\n  display: flex; align-items: center; justify-content: space-between;\n  font-size: 12.5px;\n  padding: 5px 0;\n}\n.stat-row .stat-label { color: var(--text-muted); }\n.stat-row .stat-value { font-weight: 600; }\n\n.pill {\n  display: inline-flex; align-items: center; gap: 4px;\n  font-size: 11.5px; font-weight: 600;\n  padding: 3px 9px;\n  border-radius: 999px;\n}\n.pill .icon { width: 12px; height: 12px; }\n.pill-success { background: var(--success-bg); color: var(--success); }\n.pill-warning { background: var(--warning-bg); color: var(--warning); }\n.pill-danger { background: var(--danger-bg); color: var(--danger); }\n.pill-muted { background: #eef1f5; color: var(--text-muted); }\n\n.progress-track {\n  height: 6px;\n  border-radius: 999px;\n  background: #eef1f5;\n  overflow: hidden;\n  margin-top: 6px;\n}\n.progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }\n.progress-fill.ok { background: var(--success); }\n.progress-fill.warn { background: var(--warning); }\n.progress-fill.danger { background: var(--danger); }\n\n.quarantine-list, .exit-list {\n  list-style: none;\n  margin: 4px 0 0;\n  padding: 0;\n  font-size: 12px;\n  color: var(--text-muted);\n}\n.quarantine-list li, .exit-list li {\n  padding: 3px 0;\n  border-top: 1px solid var(--border);\n}\n.quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }\n\n.empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }\n\n.form-field { margin-bottom: 14px; }\n.form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }\n.form-field input {\n  width: 100%; box-sizing: border-box;\n  border: 1px solid var(--border);\n  border-radius: 7px;\n  padding: 8px 10px;\n  font-size: 13px;\n}\n.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }\n.form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }\n\n.error-text { color: var(--danger); font-size: 12.5px; }\n";
 
   // src/ui/client.js
-  var client_default = `function wireButton(buttonId, resultId, serverFn) {
-  var button = document.getElementById(buttonId);
-  var result = document.getElementById(resultId);
-  button.addEventListener('click', function () {
-    button.disabled = true;
-    result.textContent = 'En cours...';
-    google.script.run
-      .withSuccessHandler(function (payload) {
-        button.disabled = false;
-        result.textContent = JSON.stringify(payload, null, 2);
-      })
-      .withFailureHandler(function (error) {
-        button.disabled = false;
-        result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
-      })
-      [serverFn]();
+  var client_default = `// Ic\xF4nes Feather (MIT, https://feathericons.com), en SVG inline \u2014 m\xEAme
+// principe que packages/planner/src/ui/gantt-adapter.js : rendu monochrome
+// coh\xE9rent, sans d\xE9pendance r\xE9seau ni police d'ic\xF4nes.
+var ICON_PATHS = {
+  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
+  activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  hardDrive: '<line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line>',
+  mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22 6 12 13 2 6"></polyline>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
+  alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+  refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>'
+};
+
+function iconSvg(name) {
+  var inner = ICON_PATHS[name];
+  if (!inner) return '';
+  return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+}
+
+function applyStaticIcons() {
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.insertAdjacentHTML('afterbegin', iconSvg(el.dataset.icon));
   });
 }
 
-wireButton('btn-drive-scan', 'drive-result', 'api_triggerDriveScan');
-wireButton('btn-mail-scan', 'mail-result', 'api_triggerMailScan');
-wireButton('btn-render', 'render-result', 'api_triggerRenderMarkdown');
-wireButton('btn-status', 'status-result', 'api_getStatus');
-
-document.getElementById('btn-clear-quarantine').addEventListener('click', function () {
-  google.script.run
-    .withSuccessHandler(function () {
-      document.getElementById('status-result').textContent = 'Quarantaine Drive vid\xE9e.';
-    })
-    .withFailureHandler(function (error) {
-      document.getElementById('status-result').textContent = 'Erreur : ' + (error && error.message ? error.message : error);
-    })
-    .api_clearDriveQuarantine();
-});
-
-// R\xE9glages : formulaire construit dynamiquement \xE0 partir de getConfigFields()
-// (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9
-// en dur ici.
 function escapeHtml(str) {
   return String(str == null ? '' : str)
     .replace(/&/g, '&amp;')
@@ -1452,10 +1477,138 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function errorMessage(err) {
+  return err && err.message ? err.message : String(err);
+}
+
+function statRow(label, value, tone) {
+  var valueHtml = tone
+    ? '<span class="pill pill-' + tone + '">' + escapeHtml(value) + '</span>'
+    : '<span class="stat-value">' + escapeHtml(value) + '</span>';
+  return '<div class="stat-row"><span class="stat-label">' + escapeHtml(label) + '</span>' + valueHtml + '</div>';
+}
+
+// ----------------------------------------------------------------------
+// Onglets
+// ----------------------------------------------------------------------
+function wireTabs() {
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      if (tab.dataset.tab === 'settings') loadConfigForm();
+    });
+  });
+}
+
+// ----------------------------------------------------------------------
+// Actions du tableau de bord
+// ----------------------------------------------------------------------
+function runAction(buttonId, serverFn, onSuccess) {
+  var button = document.getElementById(buttonId);
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    var original = button.textContent;
+    button.textContent = 'En cours\u2026';
+    google.script.run
+      .withSuccessHandler(function (payload) {
+        button.disabled = false;
+        button.textContent = original;
+        onSuccess(payload);
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        button.textContent = original;
+        onSuccess(null, err);
+      })
+      [serverFn]();
+  });
+}
+
+function renderDriveResult(r, err) {
+  var el = document.getElementById('drive-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Trait\xE9s', r.processed) +
+    statRow('\xC9checs', r.failed, r.failed > 0 ? 'warning' : null) +
+    statRow('Restants', r.remaining) +
+    statRow('Dur\xE9e', Math.round(r.durationMs / 1000) + ' s');
+  if (r.quarantined.length) {
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' en quarantaine</div>';
+  }
+  el.innerHTML = html;
+}
+
+function renderMailResult(r, err) {
+  var el = document.getElementById('mail-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Fils mis \xE0 jour', r.threadsUpdated) +
+    statRow('Messages ing\xE9r\xE9s', r.messagesIngested) +
+    statRow('Promus en permanent', r.promoted) +
+    statRow('Sortis de la fen\xEAtre', r.windowExits.length, r.windowExits.length ? 'warning' : null);
+  if (r.skippedNotWhitelisted) html += statRow('Ignor\xE9s (liste blanche)', r.skippedNotWhitelisted, 'muted');
+  el.innerHTML = html;
+}
+
+function renderMarkdownResult(r, err) {
+  var el = document.getElementById('render-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var pct = Math.min(r.budgetUsedPercent, 100);
+  var tone = r.budgetUsedPercent >= 90 ? 'danger' : r.budgetUsedPercent >= 70 ? 'warn' : 'ok';
+  var html = statRow('Fichiers \xE9crits', r.filesWritten.length) +
+    statRow('Tokens estim\xE9s', r.estimatedTokens.toLocaleString('fr-FR')) +
+    '<div class="stat-row"><span class="stat-label">Budget GEM</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
+    '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  el.innerHTML = html;
+}
+
+function renderStatusResult(r, err) {
+  var el = document.getElementById('status-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Curseur du scan Drive', r.driveCursor);
+  if (r.driveQuarantine.length) {
+    html += '<div class="stat-row"><span class="stat-label">En quarantaine</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
+    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) { return '<li>' + escapeHtml(id) + '</li>'; }).join('') + '</ul>';
+    html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' Vider la quarantaine</button>';
+  } else {
+    html += '<div class="empty-hint">Aucun \xE9l\xE9ment en quarantaine.</div>';
+  }
+  el.innerHTML = html;
+
+  var clearBtn = document.getElementById('btn-clear-quarantine');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      clearBtn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function () { refreshStatus(); })
+        .withFailureHandler(function (err2) { renderStatusResult(null, err2); })
+        .api_clearDriveQuarantine();
+    });
+  }
+}
+
+function refreshStatus() {
+  google.script.run
+    .withSuccessHandler(function (r) { renderStatusResult(r); })
+    .withFailureHandler(function (err) { renderStatusResult(null, err); })
+    .api_getStatus();
+}
+
+// ----------------------------------------------------------------------
+// R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que cod\xE9
+// en dur ici.
+// ----------------------------------------------------------------------
+var configFormLoaded = false;
+
 function loadConfigForm() {
+  if (configFormLoaded) return;
+  configFormLoaded = true;
+
   var container = document.getElementById('config-fields');
   var result = document.getElementById('config-result');
-  result.textContent = 'Chargement...';
+  result.innerHTML = '<div class="empty-hint">Chargement\u2026</div>';
 
   google.script.run
     .withSuccessHandler(function (fields) {
@@ -1470,15 +1623,15 @@ function loadConfigForm() {
               '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
               '</div>';
           }).join('');
-          result.textContent = '';
+          result.innerHTML = '';
         })
-        .withFailureHandler(function (error) {
-          result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+        .withFailureHandler(function (err) {
+          result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
         })
         .api_getConfigValues();
     })
-    .withFailureHandler(function (error) {
-      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
     })
     .api_getConfigFields();
 }
@@ -1489,19 +1642,39 @@ document.getElementById('btn-save-config').addEventListener('click', function ()
     values[el.dataset.key] = el.value;
   });
   var result = document.getElementById('config-result');
-  result.textContent = 'Enregistrement...';
+  result.innerHTML = '<div class="empty-hint">Enregistrement\u2026</div>';
 
   google.script.run
     .withSuccessHandler(function () {
-      result.textContent = 'R\xE9glages enregistr\xE9s.';
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' R\xE9glages enregistr\xE9s</div>';
     })
-    .withFailureHandler(function (error) {
-      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
     })
     .api_setConfigValues(values);
 });
 
-loadConfigForm();
+// ----------------------------------------------------------------------
+// Initialisation
+// ----------------------------------------------------------------------
+applyStaticIcons();
+wireTabs();
+
+runAction('btn-drive-scan', 'api_triggerDriveScan', function (r, err) { renderDriveResult(r, err); refreshStatus(); });
+runAction('btn-mail-scan', 'api_triggerMailScan', renderMailResult);
+runAction('btn-render', 'api_triggerRenderMarkdown', renderMarkdownResult);
+document.getElementById('btn-status').addEventListener('click', refreshStatus);
+
+refreshStatus();
+
+google.script.run
+  .withSuccessHandler(function (info) {
+    document.getElementById('build-badge').textContent = info && info.sha ? info.sha : '\u2014';
+  })
+  .withFailureHandler(function () {
+    document.getElementById('build-badge').textContent = '\u2014';
+  })
+  .version();
 `;
 
   // src/main.ts

@@ -1,41 +1,31 @@
-function wireButton(buttonId, resultId, serverFn) {
-  var button = document.getElementById(buttonId);
-  var result = document.getElementById(resultId);
-  button.addEventListener('click', function () {
-    button.disabled = true;
-    result.textContent = 'En cours...';
-    google.script.run
-      .withSuccessHandler(function (payload) {
-        button.disabled = false;
-        result.textContent = JSON.stringify(payload, null, 2);
-      })
-      .withFailureHandler(function (error) {
-        button.disabled = false;
-        result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
-      })
-      [serverFn]();
+// Icônes Feather (MIT, https://feathericons.com), en SVG inline — même
+// principe que packages/planner/src/ui/gantt-adapter.js : rendu monochrome
+// cohérent, sans dépendance réseau ni police d'icônes.
+var ICON_PATHS = {
+  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
+  activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  hardDrive: '<line x1="22" y1="12" x2="2" y2="12"></line><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path><line x1="6" y1="16" x2="6.01" y2="16"></line><line x1="10" y1="16" x2="10.01" y2="16"></line>',
+  mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22 6 12 13 2 6"></polyline>',
+  fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
+  alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
+  refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>'
+};
+
+function iconSvg(name) {
+  var inner = ICON_PATHS[name];
+  if (!inner) return '';
+  return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+}
+
+function applyStaticIcons() {
+  document.querySelectorAll('[data-icon]').forEach(function (el) {
+    el.insertAdjacentHTML('afterbegin', iconSvg(el.dataset.icon));
   });
 }
 
-wireButton('btn-drive-scan', 'drive-result', 'api_triggerDriveScan');
-wireButton('btn-mail-scan', 'mail-result', 'api_triggerMailScan');
-wireButton('btn-render', 'render-result', 'api_triggerRenderMarkdown');
-wireButton('btn-status', 'status-result', 'api_getStatus');
-
-document.getElementById('btn-clear-quarantine').addEventListener('click', function () {
-  google.script.run
-    .withSuccessHandler(function () {
-      document.getElementById('status-result').textContent = 'Quarantaine Drive vidée.';
-    })
-    .withFailureHandler(function (error) {
-      document.getElementById('status-result').textContent = 'Erreur : ' + (error && error.message ? error.message : error);
-    })
-    .api_clearDriveQuarantine();
-});
-
-// Réglages : formulaire construit dynamiquement à partir de getConfigFields()
-// (description des champs, voir core/config CONFIG_FIELDS) plutôt que codé
-// en dur ici.
 function escapeHtml(str) {
   return String(str == null ? '' : str)
     .replace(/&/g, '&amp;')
@@ -44,10 +34,138 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function errorMessage(err) {
+  return err && err.message ? err.message : String(err);
+}
+
+function statRow(label, value, tone) {
+  var valueHtml = tone
+    ? '<span class="pill pill-' + tone + '">' + escapeHtml(value) + '</span>'
+    : '<span class="stat-value">' + escapeHtml(value) + '</span>';
+  return '<div class="stat-row"><span class="stat-label">' + escapeHtml(label) + '</span>' + valueHtml + '</div>';
+}
+
+// ----------------------------------------------------------------------
+// Onglets
+// ----------------------------------------------------------------------
+function wireTabs() {
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+      document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      if (tab.dataset.tab === 'settings') loadConfigForm();
+    });
+  });
+}
+
+// ----------------------------------------------------------------------
+// Actions du tableau de bord
+// ----------------------------------------------------------------------
+function runAction(buttonId, serverFn, onSuccess) {
+  var button = document.getElementById(buttonId);
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    var original = button.textContent;
+    button.textContent = 'En cours…';
+    google.script.run
+      .withSuccessHandler(function (payload) {
+        button.disabled = false;
+        button.textContent = original;
+        onSuccess(payload);
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        button.textContent = original;
+        onSuccess(null, err);
+      })
+      [serverFn]();
+  });
+}
+
+function renderDriveResult(r, err) {
+  var el = document.getElementById('drive-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Traités', r.processed) +
+    statRow('Échecs', r.failed, r.failed > 0 ? 'warning' : null) +
+    statRow('Restants', r.remaining) +
+    statRow('Durée', Math.round(r.durationMs / 1000) + ' s');
+  if (r.quarantined.length) {
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' en quarantaine</div>';
+  }
+  el.innerHTML = html;
+}
+
+function renderMailResult(r, err) {
+  var el = document.getElementById('mail-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Fils mis à jour', r.threadsUpdated) +
+    statRow('Messages ingérés', r.messagesIngested) +
+    statRow('Promus en permanent', r.promoted) +
+    statRow('Sortis de la fenêtre', r.windowExits.length, r.windowExits.length ? 'warning' : null);
+  if (r.skippedNotWhitelisted) html += statRow('Ignorés (liste blanche)', r.skippedNotWhitelisted, 'muted');
+  el.innerHTML = html;
+}
+
+function renderMarkdownResult(r, err) {
+  var el = document.getElementById('render-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var pct = Math.min(r.budgetUsedPercent, 100);
+  var tone = r.budgetUsedPercent >= 90 ? 'danger' : r.budgetUsedPercent >= 70 ? 'warn' : 'ok';
+  var html = statRow('Fichiers écrits', r.filesWritten.length) +
+    statRow('Tokens estimés', r.estimatedTokens.toLocaleString('fr-FR')) +
+    '<div class="stat-row"><span class="stat-label">Budget GEM</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
+    '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  el.innerHTML = html;
+}
+
+function renderStatusResult(r, err) {
+  var el = document.getElementById('status-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  var html = statRow('Curseur du scan Drive', r.driveCursor);
+  if (r.driveQuarantine.length) {
+    html += '<div class="stat-row"><span class="stat-label">En quarantaine</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
+    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) { return '<li>' + escapeHtml(id) + '</li>'; }).join('') + '</ul>';
+    html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' Vider la quarantaine</button>';
+  } else {
+    html += '<div class="empty-hint">Aucun élément en quarantaine.</div>';
+  }
+  el.innerHTML = html;
+
+  var clearBtn = document.getElementById('btn-clear-quarantine');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      clearBtn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function () { refreshStatus(); })
+        .withFailureHandler(function (err2) { renderStatusResult(null, err2); })
+        .api_clearDriveQuarantine();
+    });
+  }
+}
+
+function refreshStatus() {
+  google.script.run
+    .withSuccessHandler(function (r) { renderStatusResult(r); })
+    .withFailureHandler(function (err) { renderStatusResult(null, err); })
+    .api_getStatus();
+}
+
+// ----------------------------------------------------------------------
+// Réglages : formulaire construit dynamiquement à partir de api_getConfigFields()
+// (description des champs, voir core/config CONFIG_FIELDS) plutôt que codé
+// en dur ici.
+// ----------------------------------------------------------------------
+var configFormLoaded = false;
+
 function loadConfigForm() {
+  if (configFormLoaded) return;
+  configFormLoaded = true;
+
   var container = document.getElementById('config-fields');
   var result = document.getElementById('config-result');
-  result.textContent = 'Chargement...';
+  result.innerHTML = '<div class="empty-hint">Chargement…</div>';
 
   google.script.run
     .withSuccessHandler(function (fields) {
@@ -62,15 +180,15 @@ function loadConfigForm() {
               '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
               '</div>';
           }).join('');
-          result.textContent = '';
+          result.innerHTML = '';
         })
-        .withFailureHandler(function (error) {
-          result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+        .withFailureHandler(function (err) {
+          result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
         })
         .api_getConfigValues();
     })
-    .withFailureHandler(function (error) {
-      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
     })
     .api_getConfigFields();
 }
@@ -81,16 +199,36 @@ document.getElementById('btn-save-config').addEventListener('click', function ()
     values[el.dataset.key] = el.value;
   });
   var result = document.getElementById('config-result');
-  result.textContent = 'Enregistrement...';
+  result.innerHTML = '<div class="empty-hint">Enregistrement…</div>';
 
   google.script.run
     .withSuccessHandler(function () {
-      result.textContent = 'Réglages enregistrés.';
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' Réglages enregistrés</div>';
     })
-    .withFailureHandler(function (error) {
-      result.textContent = 'Erreur : ' + (error && error.message ? error.message : error);
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
     })
     .api_setConfigValues(values);
 });
 
-loadConfigForm();
+// ----------------------------------------------------------------------
+// Initialisation
+// ----------------------------------------------------------------------
+applyStaticIcons();
+wireTabs();
+
+runAction('btn-drive-scan', 'api_triggerDriveScan', function (r, err) { renderDriveResult(r, err); refreshStatus(); });
+runAction('btn-mail-scan', 'api_triggerMailScan', renderMailResult);
+runAction('btn-render', 'api_triggerRenderMarkdown', renderMarkdownResult);
+document.getElementById('btn-status').addEventListener('click', refreshStatus);
+
+refreshStatus();
+
+google.script.run
+  .withSuccessHandler(function (info) {
+    document.getElementById('build-badge').textContent = info && info.sha ? info.sha : '—';
+  })
+  .withFailureHandler(function () {
+    document.getElementById('build-badge').textContent = '—';
+  })
+  .version();
