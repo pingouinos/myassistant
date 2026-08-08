@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 599d3a2 — 2026-08-08T13:54:06.068Z
+ * Build   : 0e97f5f — 2026-08-08T13:58:32.478Z
  */
-var BUILD_INFO = { sha: '599d3a2', date: '2026-08-08T13:54:06.068Z' };
+var BUILD_INFO = { sha: '0e97f5f', date: '2026-08-08T13:58:32.478Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -36,21 +36,21 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur MYASSISTANT-REFERENCE partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
-    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"], section: "general" },
-    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"], section: "general" },
-    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
-    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CURATED_FOLDER_ID", label: "Dossier des sources cur\xE9es", description: 'Dossier Drive d\xE9di\xE9 aux raccourcis vers des documents ailleurs sur Drive \u2014 balay\xE9 comme les autres (\xA75.1). G\xE9rable aussi depuis le widget "Sources" ci-dessous.', required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
-    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"], section: "emails" },
-    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
+    { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MYASSISTANT-REFERENCE partag\xE9 (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MYASSISTANT-REFERENCE workbook (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", labelEn: "Drive folder \u2014 cleaned mail content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Comma-separated IDs \u2014 folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CURATED_FOLDER_ID", label: "Dossier des sources cur\xE9es", labelEn: "Curated sources folder", description: 'Dossier Drive d\xE9di\xE9 aux raccourcis vers des documents ailleurs sur Drive \u2014 balay\xE9 comme les autres (\xA75.1). G\xE9rable aussi depuis le widget "Sources" ci-dessous.', descriptionEn: 'Drive folder dedicated to shortcuts to documents elsewhere on Drive \u2014 scanned like the others (\xA75.1). Also manageable from the "Sources" widget below.', required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", labelEn: "Sender/domain whitelist", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", descriptionEn: "Comma-separated \u2014 e.g. @company.com, name@partner.com.", required: false, type: "stringList", modules: ["rag"], section: "emails" },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
   var cached = null;
   function prefixedKey_(bareKey, environment) {
@@ -2129,22 +2129,24 @@ function refreshStatus() {
 
 // ----------------------------------------------------------------------
 // R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
-// (description des champs, voir core/config CONFIG_FIELDS) \u2014 les libell\xE9s
-// viennent du serveur (en fran\xE7ais, donn\xE9es de config) donc pas traduits
-// ici, seuls "Chargement"/"Enregistrement"/messages de statut et les
-// en-t\xEAtes de sous-section (settings.section.*) le sont. Le regroupement
-// par section (f.section) est d\xE9cid\xE9 c\xF4t\xE9 serveur (core/config), pas ici
-// (voir CONFIG_FIELDS) \u2014 cette fonction ne fait qu'ordonner/afficher.
+// (description des champs, voir core/config CONFIG_FIELDS) \u2014 chaque champ
+// porte d\xE9j\xE0 ses deux libell\xE9s (label/labelEn, description/descriptionEn),
+// choisis selon currentLang dans renderConfigFieldHtml (voir aussi les
+// valeurs d\xE9j\xE0 saisies par l'utilisateur, jamais traduites, elles). Le
+// regroupement par section (f.section) est d\xE9cid\xE9 c\xF4t\xE9 serveur
+// (core/config), pas ici \u2014 cette fonction ne fait qu'ordonner/afficher.
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
 var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
 
 function renderConfigFieldHtml(f, value) {
   var inputType = f.type === 'number' ? 'number' : 'text';
+  var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
+  var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
   return '<div class="form-field">' +
-    '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+    '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
     '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
-    '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+    '<div class="field-hint">' + escapeHtml(description) + '</div>' +
     '</div>';
 }
 

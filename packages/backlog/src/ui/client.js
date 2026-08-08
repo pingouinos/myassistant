@@ -641,7 +641,9 @@ function escapeHtml(str) {
 
 // Réglages : formulaire construit dynamiquement à partir de api_getConfigFields()
 // (description des champs, voir core/config CONFIG_FIELDS) plutôt que codé en dur ici.
-// Les libellés viennent du serveur (déjà en français, données de config) — non traduits.
+// Chaque champ porte déjà ses deux libellés (label/labelEn, description/descriptionEn),
+// choisis selon currentLang au rendu — la valeur déjà saisie par l'utilisateur, elle,
+// n'est jamais traduite.
 function openSettingsModal() {
   var container = document.getElementById('settingsFields');
   var status = document.getElementById('settingsStatus');
@@ -656,10 +658,12 @@ function openSettingsModal() {
           container.innerHTML = fields.map(function (f) {
             var value = values[f.key] || '';
             var inputType = f.type === 'number' ? 'number' : 'text';
+            var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
+            var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
             return '<div class="form-group">' +
-              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
               '<input type="' + inputType + '" class="settings-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
-              '<small style="color:var(--text-muted);">' + escapeHtml(f.description) + '</small>' +
+              '<small style="color:var(--text-muted);">' + escapeHtml(description) + '</small>' +
               '</div>';
           }).join('');
           status.textContent = '';

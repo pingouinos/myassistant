@@ -1136,10 +1136,12 @@ function renderSharedConfigSection_() {
           fieldsContainer.innerHTML = fields.map(function (f) {
             var value = values[f.key] || '';
             var inputType = f.type === 'number' ? 'number' : 'text';
+            var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
+            var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
             return '<div class="form-field">' +
-              '<label>' + escapeHtml_(f.label) + (f.required ? ' *' : '') + '</label>' +
+              '<label>' + escapeHtml_(label) + (f.required ? ' *' : '') + '</label>' +
               '<input type="' + inputType + '" class="shared-config-field" data-key="' + attr_(f.key) + '" value="' + attr_(value) + '">' +
-              '<div class="field-hint">' + escapeHtml_(f.description) + '</div>' +
+              '<div class="field-hint">' + escapeHtml_(description) + '</div>' +
               '</div>';
           }).join('');
           statusEl.innerHTML = '';

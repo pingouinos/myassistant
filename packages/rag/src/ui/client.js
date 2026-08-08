@@ -351,22 +351,24 @@ function refreshStatus() {
 
 // ----------------------------------------------------------------------
 // Réglages : formulaire construit dynamiquement à partir de api_getConfigFields()
-// (description des champs, voir core/config CONFIG_FIELDS) — les libellés
-// viennent du serveur (en français, données de config) donc pas traduits
-// ici, seuls "Chargement"/"Enregistrement"/messages de statut et les
-// en-têtes de sous-section (settings.section.*) le sont. Le regroupement
-// par section (f.section) est décidé côté serveur (core/config), pas ici
-// (voir CONFIG_FIELDS) — cette fonction ne fait qu'ordonner/afficher.
+// (description des champs, voir core/config CONFIG_FIELDS) — chaque champ
+// porte déjà ses deux libellés (label/labelEn, description/descriptionEn),
+// choisis selon currentLang dans renderConfigFieldHtml (voir aussi les
+// valeurs déjà saisies par l'utilisateur, jamais traduites, elles). Le
+// regroupement par section (f.section) est décidé côté serveur
+// (core/config), pas ici — cette fonction ne fait qu'ordonner/afficher.
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
 var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
 
 function renderConfigFieldHtml(f, value) {
   var inputType = f.type === 'number' ? 'number' : 'text';
+  var label = (currentLang === 'en' && f.labelEn) ? f.labelEn : f.label;
+  var description = (currentLang === 'en' && f.descriptionEn) ? f.descriptionEn : f.description;
   return '<div class="form-field">' +
-    '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+    '<label>' + escapeHtml(label) + (f.required ? ' *' : '') + '</label>' +
     '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
-    '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+    '<div class="field-hint">' + escapeHtml(description) + '</div>' +
     '</div>';
 }
 
