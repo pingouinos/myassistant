@@ -1,0 +1,61 @@
+flowchart LR
+    DEV["Développeur<br/>VS Code — poste personnel"]
+
+    subgraph REPO["Monorepo TypeScript — GitHub"]
+        SRC["Sources<br/>packages/core<br/>packages/rag<br/>packages/backlog<br/>packages/planner"]
+        CFG["Configuration versionnée<br/>appsscript.json<br/>build.mjs"]
+    end
+
+    subgraph CI["Intégration continue — GitHub Actions"]
+        TRIGGER["Push sur main"]
+        CHECKOUT["Checkout + Node.js 20"]
+        INSTALL["npm ci"]
+        TYPECHECK["npm run typecheck<br/>tsc --noEmit — strict"]
+        BUILD["npm run build<br/>esbuild — IIFE / ES2019"]
+        ARTIFACTS["3 bundles autonomes<br/>rag.gs<br/>backlog.gs<br/>planner.gs"]
+        COMMIT["Commit automatique des bundles<br/>build: bundles [skip ci]"]
+        RAW["URLs GitHub Raw stables"]
+    end
+
+    subgraph CD["Déploiement manuel — poste professionnel"]
+        COPY["Ouvrir l’URL Raw<br/>et copier le bundle"]
+        PASTE["Coller dans l’éditeur<br/>Apps Script puis enregistrer"]
+        MANIFEST["Recopier si nécessaire<br/>appsscript.json + ScriptProperties"]
+        VERSION["Créer une nouvelle<br/>version de déploiement"]
+    end
+
+    subgraph GAS["Google Workspace — 3 projets Apps Script standalone"]
+        RAG["rag<br/>scan Drive/Gmail<br/>webapp de contrôle"]
+        BACKLOG["backlog<br/>webapp actions"]
+        PLANNER["planner<br/>webapp GANTT"]
+    end
+
+    USERS["Utilisateurs / triggers Workspace"]
+
+    DEV -->|"commit + push"| SRC
+    CFG --> SRC
+    SRC --> TRIGGER --> CHECKOUT --> INSTALL --> TYPECHECK --> BUILD
+    TYPECHECK -->|"échec"| STOP["Pipeline bloqué"]
+    BUILD -->|"échec"| STOP
+    BUILD -->|"succès"| ARTIFACTS --> COMMIT --> RAW
+
+    RAW -. "frontière manuelle" .-> COPY --> PASTE
+    MANIFEST --> PASTE
+    PASTE --> VERSION
+    VERSION --> RAG
+    VERSION --> BACKLOG
+    VERSION --> PLANNER
+
+    RAG --> USERS
+    BACKLOG --> USERS
+    PLANNER --> USERS
+
+    classDef manual fill:#fff3cd,stroke:#b58105,color:#3d3100;
+    classDef automated fill:#dbeafe,stroke:#2563eb,color:#172554;
+    classDef runtime fill:#dcfce7,stroke:#16a34a,color:#14532d;
+    classDef failure fill:#fee2e2,stroke:#dc2626,color:#7f1d1d;
+
+    class TRIGGER,CHECKOUT,INSTALL,TYPECHECK,BUILD,ARTIFACTS,COMMIT,RAW automated;
+    class COPY,PASTE,MANIFEST,VERSION manual;
+    class RAG,BACKLOG,PLANNER,USERS runtime;
+    class STOP failure;
