@@ -1,6 +1,10 @@
-# plm-toolkit — suite PMO assistée par IA (Google Apps Script)
+# MyAssistant — suite PMO assistée par IA (Google Apps Script)
 
-Outillage personnel d'un chef de projet transverse sur une migration PLM (voir `ARCHITECTURE.md` §1 pour le contexte complet). Trois modules Google Apps Script — `rag` (découverte Drive/Gmail, génération de Markdown pour un GEM Gemini), `backlog` (actions PMO + connecteur notes de réunion), `planner` (planning Gantt) — partagent une bibliothèque commune (`core`) et un référentiel de projets/thèmes/documents unique.
+Outillage personnel d'un chef de projet transverse. 
+Trois modules Google Apps Script:
+- `rag` (découverte Drive/Gmail, génération de Markdown pour un GEM Gemini), 
+- `backlog` (actions PMO + connecteur notes de réunion),
+- `planner` (planning Gantt) — partagent une bibliothèque commune (`core`) et un référentiel de projets/thèmes/documents unique.
 
 **`ARCHITECTURE.md` est la spécification de référence.** Ce README ne fait qu'orienter ; toute question de conception (schéma du référentiel, règles d'or, definition of done) se répond là, pas ici.
 
