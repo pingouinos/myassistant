@@ -53,6 +53,29 @@ var STRINGS = {
     'settings.section.general': 'Général',
     'settings.section.sources': 'Sources',
     'settings.section.emails': 'Emails',
+    'settings.section.automation': 'Automatisation',
+    'automation.title': 'Surveillance automatique',
+    'automation.desc': 'Configure les déclencheurs temporels du projet Apps Script. Chaque traitement possède sa propre fréquence.',
+    'automation.drive.label': 'Documents Google Drive',
+    'automation.drive.desc': 'Détecte les documents nouveaux ou modifiés dans les dossiers configurés.',
+    'automation.mail.label': 'E-mails Gmail',
+    'automation.mail.desc': 'Recherche les fils nouveaux ou modifiés portant un label de projet.',
+    'automation.markdown.label': 'Markdown pour le GEM',
+    'automation.markdown.desc': 'Régénère les fichiers Markdown à partir des contenus déjà analysés.',
+    'automation.disabled': 'Désactivé',
+    'automation.manual': 'Trigger manuel existant — conserver',
+    'automation.every15m': 'Toutes les 15 minutes',
+    'automation.every30m': 'Toutes les 30 minutes',
+    'automation.every1h': 'Toutes les heures',
+    'automation.every2h': 'Toutes les 2 heures',
+    'automation.every4h': 'Toutes les 4 heures',
+    'automation.every6h': 'Toutes les 6 heures',
+    'automation.every12h': 'Toutes les 12 heures',
+    'automation.every24h': 'Tous les jours',
+    'automation.save': 'Enregistrer l’automatisation',
+    'automation.saved': 'Automatisation enregistrée',
+    'automation.active': 'Actif',
+    'automation.inactive': 'Inactif',
     'folderPicker.title': 'Choisir un dossier Google Drive',
     'folderPicker.choose': 'Choisir un dossier',
     'folderPicker.add': 'Ajouter un dossier',
@@ -128,6 +151,29 @@ var STRINGS = {
     'settings.section.general': 'General',
     'settings.section.sources': 'Sources',
     'settings.section.emails': 'Emails',
+    'settings.section.automation': 'Automation',
+    'automation.title': 'Automatic monitoring',
+    'automation.desc': 'Configures time-driven triggers for the Apps Script project. Each job has its own frequency.',
+    'automation.drive.label': 'Google Drive documents',
+    'automation.drive.desc': 'Detects new or modified documents in the configured folders.',
+    'automation.mail.label': 'Gmail emails',
+    'automation.mail.desc': 'Looks for new or modified threads carrying a project label.',
+    'automation.markdown.label': 'Markdown for the GEM',
+    'automation.markdown.desc': 'Regenerates Markdown files from content that has already been analyzed.',
+    'automation.disabled': 'Disabled',
+    'automation.manual': 'Existing manual trigger — keep',
+    'automation.every15m': 'Every 15 minutes',
+    'automation.every30m': 'Every 30 minutes',
+    'automation.every1h': 'Every hour',
+    'automation.every2h': 'Every 2 hours',
+    'automation.every4h': 'Every 4 hours',
+    'automation.every6h': 'Every 6 hours',
+    'automation.every12h': 'Every 12 hours',
+    'automation.every24h': 'Every day',
+    'automation.save': 'Save automation',
+    'automation.saved': 'Automation saved',
+    'automation.active': 'Active',
+    'automation.inactive': 'Inactive',
     'folderPicker.title': 'Choose a Google Drive folder',
     'folderPicker.choose': 'Choose a folder',
     'folderPicker.add': 'Add a folder',
@@ -437,11 +483,100 @@ function setSettingsSection(section) {
   document.querySelectorAll('.settings-section').forEach(function (panel) {
     panel.classList.toggle('active', panel.dataset.settingsSection === section);
   });
+  document.getElementById('btn-save-config').hidden = section === 'automation';
+  document.getElementById('config-result').hidden = section === 'automation';
 }
 
 function wireSettingsNav() {
   document.querySelectorAll('.settings-nav-btn').forEach(function (btn) {
     btn.addEventListener('click', function () { setSettingsSection(btn.dataset.settingsTarget); });
+  });
+}
+
+var AUTOMATION_JOBS = ['drive', 'mail', 'markdown'];
+
+function automationOptionsHtml() {
+  return [
+    [0, 'automation.disabled'],
+    [-1, 'automation.manual'],
+    [15, 'automation.every15m'],
+    [30, 'automation.every30m'],
+    [60, 'automation.every1h'],
+    [120, 'automation.every2h'],
+    [240, 'automation.every4h'],
+    [360, 'automation.every6h'],
+    [720, 'automation.every12h'],
+    [1440, 'automation.every24h']
+  ].map(function (option) {
+    return '<option value="' + option[0] + '">' + escapeHtml(t(option[1])) + '</option>';
+  }).join('');
+}
+
+function automationSettingsHtml() {
+  var jobs = AUTOMATION_JOBS.map(function (id) {
+    return '<div class="automation-row"><div class="automation-copy"><label for="automation-' + id + '">' +
+      escapeHtml(t('automation.' + id + '.label')) + '</label><div class="field-hint">' +
+      escapeHtml(t('automation.' + id + '.desc')) + '</div></div><div class="automation-control">' +
+      '<select id="automation-' + id + '" class="automation-frequency" data-automation-id="' + id + '">' +
+      automationOptionsHtml() + '</select><span class="automation-status" data-automation-status="' + id + '"></span></div></div>';
+  }).join('');
+  return '<div class="settings-section" data-settings-section="automation"><div class="automation-heading">' +
+    '<h3>' + escapeHtml(t('automation.title')) + '</h3><p>' + escapeHtml(t('automation.desc')) + '</p></div>' + jobs +
+    '<button id="btn-save-automation" type="button" class="btn-primary">' + escapeHtml(t('automation.save')) + '</button>' +
+    '<div id="automation-result" class="stat-list"></div></div>';
+}
+
+function renderAutomationSettings(settings, err) {
+  var result = document.getElementById('automation-result');
+  if (!result) return;
+  if (err) {
+    result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
+    return;
+  }
+  settings.forEach(function (setting) {
+    var select = document.querySelector('.automation-frequency[data-automation-id="' + setting.id + '"]');
+    var status = document.querySelector('[data-automation-status="' + setting.id + '"]');
+    if (select) select.value = String(setting.frequencyMinutes);
+    if (status) {
+      var active = setting.triggerCount > 0;
+      status.className = 'automation-status pill ' + (active ? 'pill-success' : 'pill-muted');
+      status.textContent = t(active ? 'automation.active' : 'automation.inactive');
+    }
+  });
+}
+
+function loadAutomationSettings() {
+  var result = document.getElementById('automation-result');
+  if (!result) return;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (settings) { renderAutomationSettings(settings); result.innerHTML = ''; })
+    .withFailureHandler(function (err) { renderAutomationSettings([], err); })
+    .api_getAutomationSettings();
+}
+
+function wireAutomationSettings() {
+  var button = document.getElementById('btn-save-automation');
+  if (!button) return;
+  button.addEventListener('click', function () {
+    var values = {};
+    document.querySelectorAll('.automation-frequency').forEach(function (select) {
+      values[select.dataset.automationId] = Number(select.value);
+    });
+    var result = document.getElementById('automation-result');
+    button.disabled = true;
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+    google.script.run
+      .withSuccessHandler(function (settings) {
+        button.disabled = false;
+        renderAutomationSettings(settings);
+        result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t('automation.saved')) + '</div>';
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
+      })
+      .api_setAutomationSettings(values);
   });
 }
 
@@ -531,9 +666,11 @@ function loadConfigForm() {
             .map(function (section) {
               var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
               return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + '</div>';
-            }).join('');
+            }).join('') + automationSettingsHtml();
           wireFolderFields();
+          wireAutomationSettings();
           setSettingsSection(activeSettingsSection);
+          loadAutomationSettings();
           result.innerHTML = '';
         })
         .withFailureHandler(function (err) {

@@ -20,6 +20,8 @@ const footerFunctions = [
   'function api_listDriveFolders(parentId, includeSpreadsheets) { return App.api.listDriveFolders(parentId, includeSpreadsheets); }',
   'function api_resolveDriveFolders(ids) { return App.api.resolveDriveFolders(ids); }',
   'function api_resolveDriveFiles(ids) { return App.api.resolveDriveFiles(ids); }',
+  'function api_getAutomationSettings() { return App.api.getAutomationSettings(); }',
+  'function api_setAutomationSettings(values) { return App.api.setAutomationSettings(values); }',
   'function api_listCuratedSources() { return App.api.listCuratedSources(); }',
   'function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }',
   'function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }',

@@ -15,6 +15,7 @@ import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
+import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -179,6 +180,12 @@ export const api = {
   },
   resolveDriveFiles(ids: string[]): DriveFolderChoice[] {
     return resolveDriveFiles(ids);
+  },
+  getAutomationSettings(): AutomationSetting[] {
+    return getAutomationSettings();
+  },
+  setAutomationSettings(values: Record<string, number>): AutomationSetting[] {
+    return setAutomationSettings(values);
   },
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();

@@ -244,6 +244,34 @@ button {
 }
 .settings-section:first-child .settings-section-title { padding-top: 0; border-top: none; }
 
+.automation-heading { margin-bottom: 8px; }
+.automation-heading h3 { margin: 0 0 4px; font-size: 14px; }
+.automation-heading p { margin: 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.5; }
+.automation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.automation-row:last-of-type { margin-bottom: 14px; }
+.automation-copy { flex: 1; min-width: 0; }
+.automation-copy label { display: block; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+.automation-copy .field-hint { color: var(--text-muted); font-size: 11px; line-height: 1.4; }
+.automation-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 300px; }
+.automation-frequency {
+  min-width: 210px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.automation-frequency:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
+.automation-status { min-width: 62px; justify-content: center; }
+
 .folder-selection-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 7px; }
 .folder-selection-row {
   display: flex;
@@ -342,3 +370,11 @@ button {
 .doc-table td a { color: var(--primary); }
 .doc-table tbody tr:last-child td { border-bottom: none; }
 .doc-table td .pill { margin: 1px 3px 1px 0; }
+
+@media (max-width: 680px) {
+  .settings-nav { flex-wrap: wrap; }
+  .settings-nav-btn { flex: 1 1 40%; }
+  .automation-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .automation-control { width: 100%; min-width: 0; justify-content: space-between; }
+  .automation-frequency { flex: 1; min-width: 0; }
+}
