@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 74f60aa — 2026-08-08T09:12:49.745Z
+ * Build   : de3f997 — 2026-08-08T09:40:05.627Z
  */
-var BUILD_INFO = { sha: '74f60aa', date: '2026-08-08T09:12:49.745Z' };
+var BUILD_INFO = { sha: 'de3f997', date: '2026-08-08T09:40:05.627Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1541,6 +1541,24 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 .gantt_row.gantt_selected, .gantt_row.odd.gantt_selected { background: #eaf1ff; }
 .gantt_task_row.gantt_selected { background: #eaf1ff; }
 .gantt_task_line.gantt_project { border-color: rgba(0,0,0,0.35); }
+
+/* Libell\xE9 de t\xE2che (issue #17) : le th\xE8me DHTMLX par d\xE9faut rend ce texte
+   dans un gris trop peu contrast\xE9, surtout une fois export\xE9 en PNG
+   (html2canvas capture le rendu r\xE9el, donc ce correctif s'applique aussi
+   \xE0 l'export). Texte dans la barre : blanc + l\xE9ger liser\xE9 sombre, lisible
+   m\xEAme sur les couleurs de COLOR_PRESETS les plus claires (ex: #eda100).
+   Texte hors barre (rightside_text, jalons/t\xE2ches courtes) : couleur de
+   texte standard mais en gras, pour rester visible sur le fond clair du
+   planning sans d\xE9pendre du gris par d\xE9faut de DHTMLX. */
+.gantt_task_content {
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+.gantt_task_line .gantt_side_content {
+  color: var(--color-text);
+  font-weight: 600;
+}
 
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
 
