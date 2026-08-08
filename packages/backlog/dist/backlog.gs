@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 38d9701 — 2026-08-08T14:26:03.894Z
+ * Build   : 5778625 — 2026-08-08T14:44:22.813Z
  */
-var BUILD_INFO = { sha: '38d9701', date: '2026-08-08T14:26:03.894Z' };
+var BUILD_INFO = { sha: '5778625', date: '2026-08-08T14:44:22.813Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -41,9 +41,9 @@ var App = (() => {
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", labelEn: "Drive folder \u2014 cleaned mail content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Comma-separated IDs \u2014 folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "Dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
     { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CURATED_FOLDER_ID", label: "Dossier des sources cur\xE9es", labelEn: "Curated sources folder", description: 'Dossier Drive d\xE9di\xE9 aux raccourcis vers des documents ailleurs sur Drive \u2014 balay\xE9 comme les autres (\xA75.1). G\xE9rable aussi depuis le widget "Sources" ci-dessous.', descriptionEn: 'Drive folder dedicated to shortcuts to documents elsewhere on Drive \u2014 scanned like the others (\xA75.1). Also manageable from the "Sources" widget below.', required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
