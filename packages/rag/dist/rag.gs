@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 7e9d2ee — 2026-08-08T11:17:45.595Z
+ * Build   : 1a7c58c — 2026-08-08T12:20:19.853Z
  */
-var BUILD_INFO = { sha: '7e9d2ee', date: '2026-08-08T11:17:45.595Z' };
+var BUILD_INFO = { sha: '1a7c58c', date: '2026-08-08T12:20:19.853Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -36,20 +36,21 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"] },
-    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur PLM_REFERENTIEL partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"] },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"] },
-    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"] },
-    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"] },
-    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"] },
-    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"] },
-    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"] },
-    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"] },
-    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"] },
-    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"] },
-    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"] },
-    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"] },
-    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"] }
+    { key: "ENVIRONMENT", label: "Environnement", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", description: "Classeur PLM_REFERENTIEL partag\xE9 (voir scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", required: false, type: "string", modules: ["planner"], section: "general" },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu mail nettoy\xE9", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", description: "IDs s\xE9par\xE9s par des virgules \u2014 dossiers balay\xE9s par la d\xE9couverte rag.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CURATED_FOLDER_ID", label: "Dossier des sources cur\xE9es", description: 'Dossier Drive d\xE9di\xE9 aux raccourcis vers des documents ailleurs sur Drive \u2014 balay\xE9 comme les autres (\xA75.1). G\xE9rable aussi depuis le widget "Sources" ci-dessous.', required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", required: false, type: "stringList", modules: ["rag"], section: "emails" },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
   var cached = null;
   function prefixedKey_(bareKey, environment) {
@@ -73,6 +74,7 @@ var App = (() => {
       contentFolderId: get("CONTENT_FOLDER_ID") || "",
       scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
       meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
+      curatedFolderId: get("CURATED_FOLDER_ID") || "",
       mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
@@ -111,6 +113,8 @@ var App = (() => {
       this.name = this.constructor.name;
     }
   };
+  var ConfigError = class extends AppError {
+  };
   var SchemaError = class extends AppError {
   };
   var LockTimeoutError = class extends AppError {
@@ -118,6 +122,8 @@ var App = (() => {
   var ExtractionError = class extends AppError {
   };
   var ReferentielError = class extends AppError {
+  };
+  var ValidationError = class extends AppError {
   };
 
   // ../core/src/data/index.ts
@@ -760,7 +766,61 @@ var App = (() => {
         throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
+    /**
+     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+     * dans le dossier de notes" comme parade au balayage limité aux dossiers
+     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+     * jamais : appelée depuis la boucle d'énumération de rag
+     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+     * quelques sauts par prudence (chaîne de raccourcis).
+     */
+    static resolveShortcut(file) {
+      let current = file;
+      for (let hop = 0; hop < 3; hop++) {
+        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+        const targetId = current.getTargetId();
+        if (!targetId) return null;
+        try {
+          current = DriveApp.getFileById(targetId);
+        } catch {
+          return null;
+        }
+      }
+      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+    }
+    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+    static createShortcut(folderId, targetId) {
+      return DriveApp.getFolderById(folderId).createShortcut(targetId);
+    }
+    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+    static listShortcuts(folderId) {
+      const result = [];
+      const it = DriveApp.getFolderById(folderId).getFiles();
+      while (it.hasNext()) {
+        const file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+      }
+      return result;
+    }
+    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+    static trashFile(fileId) {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    }
   };
+  function parseDriveFileId(input) {
+    const trimmed = (input || "").trim();
+    if (!trimmed) return null;
+    const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
+    for (const pattern of patterns) {
+      const match = trimmed.match(pattern);
+      if (match) return match[1];
+    }
+    return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
+  }
 
   // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
@@ -841,6 +901,9 @@ ${stack}`
   // src/extractors/index.ts
   function extractContent(fileId, mimeType) {
     try {
+      if (mimeType === MimeType.SHORTCUT) {
+        throw new Error("Unresolved Drive shortcut (target missing or inaccessible)");
+      }
       if (mimeType === MimeType.GOOGLE_DOCS) {
         return { text: DocumentApp.openById(fileId).getBody().getText() };
       }
@@ -923,6 +986,9 @@ ${input.text}`;
       folderId: id,
       isMeetingNote: !!config.meetingNotesFolderId && id === config.meetingNotesFolderId
     }));
+    if (config.curatedFolderId) {
+      queue.push({ folderId: config.curatedFolderId, isMeetingNote: config.curatedFolderId === config.meetingNotesFolderId });
+    }
     while (queue.length) {
       const current = queue.shift();
       if (seenFolderIds.has(current.folderId)) continue;
@@ -935,7 +1001,10 @@ ${input.text}`;
       }
       const it = folder.getFiles();
       while (it.hasNext()) {
-        const file = it.next();
+        let file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) {
+          file = DriveIndex.resolveShortcut(file) || file;
+        }
         files.push({
           fileId: file.getId(),
           name: file.getName(),
@@ -1354,11 +1423,357 @@ ${t.resume ? t.resume + "\n\n" : ""}`;
     return Math.ceil(content.length / 4);
   }
 
+  // src/sources/index.ts
+  function curatedFolderId_() {
+    const folderId = getConfig().curatedFolderId;
+    if (!folderId) throw new ConfigError("CURATED_FOLDER_ID is not configured \u2014 set it in Settings first.");
+    return folderId;
+  }
+  function toCuratedSource_(shortcut) {
+    const target = DriveIndex.resolveShortcut(shortcut);
+    return {
+      shortcutId: shortcut.getId(),
+      targetId: target ? target.getId() : shortcut.getTargetId() || "",
+      targetName: target ? target.getName() : shortcut.getName(),
+      targetMimeType: target ? target.getMimeType() : "",
+      targetUrl: target ? target.getUrl() : shortcut.getUrl(),
+      addedAt: shortcut.getDateCreated().toISOString(),
+      broken: !target
+    };
+  }
+  function listCuratedSources() {
+    const config = getConfig();
+    if (!config.curatedFolderId) return [];
+    return DriveIndex.listShortcuts(config.curatedFolderId).map(toCuratedSource_);
+  }
+  function addCuratedSource(urlOrId) {
+    const folderId = curatedFolderId_();
+    const targetId = parseDriveFileId(urlOrId);
+    if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
+    const existing = listCuratedSources().find((s) => s.targetId === targetId);
+    if (existing) return existing;
+    try {
+      DriveApp.getFileById(targetId);
+    } catch (e) {
+      throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const shortcut = DriveIndex.createShortcut(folderId, targetId);
+    return toCuratedSource_(shortcut);
+  }
+  function removeCuratedSource(shortcutId) {
+    const folderId = curatedFolderId_();
+    const stillThere = DriveIndex.listShortcuts(folderId).some((s) => s.getId() === shortcutId);
+    if (!stillThere) throw new ValidationError(`"${shortcutId}" is not a curated shortcut in the configured folder.`);
+    DriveIndex.trashFile(shortcutId);
+  }
+
+  // src/documents/index.ts
+  function labelMap_(rows) {
+    return new Map(rows.map((row) => [row.code, row.libelle]));
+  }
+  function labelsFor_(codes, map) {
+    return codes.map((code) => map.get(code) || code);
+  }
+  function buildDocumentSummaries() {
+    const themeLabels = labelMap_(Referentiel.themes());
+    const sousThemeLabels = labelMap_(Referentiel.sousThemes());
+    const logicielLabels = labelMap_(Referentiel.logiciels());
+    const projetLabels = labelMap_(Referentiel.projets());
+    const typeLabels = labelMap_(Referentiel.typesDoc());
+    const curatedTargetIds = new Set(
+      listCuratedSources().filter((source) => !source.broken).map((source) => source.targetId)
+    );
+    return Referentiel.documents().map((doc) => ({
+      id: doc.id,
+      driveId: doc.driveId,
+      url: doc.url,
+      titre: doc.titre,
+      typeCode: doc.typeCode,
+      typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
+      projetCode: doc.projetCode,
+      projetLabel: projetLabels.get(doc.projetCode) || doc.projetCode,
+      themes: doc.themes,
+      themeLabels: labelsFor_(doc.themes, themeLabels),
+      sousThemes: doc.sousThemes,
+      sousThemeLabels: labelsFor_(doc.sousThemes, sousThemeLabels),
+      logiciels: doc.logiciels,
+      logicielLabels: labelsFor_(doc.logiciels, logicielLabels),
+      statutDocument: doc.statutDocument,
+      confidentialite: doc.confidentialite,
+      dateScan: doc.dateScan,
+      curated: curatedTargetIds.has(doc.driveId)
+    }));
+  }
+
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <div id="config-fields"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="link"></span>\n          <h2 data-i18n="curated.title"></h2>\n        </div>\n        <p data-i18n="curated.desc"></p>\n        <div class="curated-add-row">\n          <input type="text" id="curated-input" data-i18n-placeholder="curated.addPlaceholder">\n          <button id="btn-curated-add" type="button" class="btn-primary" data-i18n="curated.addButton"></button>\n        </div>\n        <div id="curated-result" class="stat-list"></div>\n        <div id="curated-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
-  var styles_default = ":root {\n  --bg: #f5f6f8;\n  --panel: #ffffff;\n  --border: #dfe3e8;\n  --text: #1f2430;\n  --text-muted: #6b7280;\n  --primary: #4f8cff;\n  --primary-dark: #3b6fd6;\n  --success: #0ca30c;\n  --success-bg: #e6f7ef;\n  --warning: #b9770e;\n  --warning-bg: #fff6e0;\n  --danger: #d03b3b;\n  --danger-bg: #fdecec;\n  --radius: 10px;\n}\n\n* { box-sizing: border-box; }\n\nbody {\n  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;\n  background: var(--bg);\n  color: var(--text);\n  margin: 0;\n}\n\n.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }\n\n.icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }\n\n.topbar {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  padding: 24px 0 18px;\n}\n.topbar-title { display: flex; align-items: center; gap: 12px; }\n.topbar-icon {\n  width: 36px; height: 36px;\n  display: flex; align-items: center; justify-content: center;\n  background: var(--primary);\n  color: #fff;\n  border-radius: 9px;\n}\n.topbar-icon .icon { width: 20px; height: 20px; }\n.topbar h1 { font-size: 19px; margin: 0; }\n.subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }\n\n.topbar-right { display: flex; align-items: center; gap: 8px; }\n\n.build-badge {\n  font-size: 11px;\n  color: var(--text-muted);\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  padding: 4px 10px;\n  white-space: nowrap;\n}\n\n.lang-switch {\n  display: inline-flex;\n  border: 1px solid var(--border);\n  border-radius: 999px;\n  overflow: hidden;\n}\n.lang-btn {\n  background: var(--panel);\n  border: none;\n  color: var(--text-muted);\n  font-size: 11px;\n  font-weight: 600;\n  padding: 5px 10px;\n}\n.lang-btn.active { background: var(--primary); color: #fff; }\n\n.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }\n.tab {\n  display: inline-flex; align-items: center; gap: 6px;\n  background: none; border: none; cursor: pointer;\n  padding: 9px 14px;\n  font-size: 13px; font-weight: 500;\n  color: var(--text-muted);\n  border-bottom: 2px solid transparent;\n  margin-bottom: -1px;\n}\n.tab:hover { color: var(--text); }\n.tab.active { color: var(--primary); border-bottom-color: var(--primary); }\n\n.tab-panel { display: none; }\n.tab-panel.active { display: block; }\n\n.grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));\n  gap: 14px;\n}\n\n.card {\n  background: var(--panel);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  padding: 16px 18px;\n  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);\n}\n.card-wide { grid-column: 1 / -1; }\n\n.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }\n.card-head h2 { font-size: 14px; margin: 0; flex: 1; }\n.card-icon {\n  width: 26px; height: 26px;\n  display: flex; align-items: center; justify-content: center;\n  background: #eef2fb;\n  color: var(--primary);\n  border-radius: 7px;\n}\n.card-icon .icon { width: 15px; height: 15px; }\n\n.card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }\n.card code { background: #f1f3f4; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }\n\nbutton {\n  font-family: inherit;\n  cursor: pointer;\n  border-radius: 7px;\n  font-size: 13px;\n}\n.btn-primary {\n  background: var(--primary);\n  color: #fff;\n  border: none;\n  padding: 8px 14px;\n  font-weight: 500;\n}\n.btn-primary:hover { background: var(--primary-dark); }\n.btn-primary:disabled { opacity: 0.55; cursor: default; }\n.btn-ghost {\n  background: none;\n  border: 1px solid var(--border);\n  color: var(--text);\n  padding: 6px 10px;\n  display: inline-flex; align-items: center; gap: 5px;\n}\n.btn-ghost:hover { background: #f0f2f5; }\n.btn-small { font-size: 12px; }\n\n.stat-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }\n.stat-row {\n  display: flex; align-items: center; justify-content: space-between;\n  font-size: 12.5px;\n  padding: 5px 0;\n}\n.stat-row .stat-label { color: var(--text-muted); }\n.stat-row .stat-value { font-weight: 600; }\n\n.pill {\n  display: inline-flex; align-items: center; gap: 4px;\n  font-size: 11.5px; font-weight: 600;\n  padding: 3px 9px;\n  border-radius: 999px;\n}\n.pill .icon { width: 12px; height: 12px; }\n.pill-success { background: var(--success-bg); color: var(--success); }\n.pill-warning { background: var(--warning-bg); color: var(--warning); }\n.pill-danger { background: var(--danger-bg); color: var(--danger); }\n.pill-muted { background: #eef1f5; color: var(--text-muted); }\n\n.progress-track {\n  height: 6px;\n  border-radius: 999px;\n  background: #eef1f5;\n  overflow: hidden;\n  margin-top: 6px;\n}\n.progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }\n.progress-fill.ok { background: var(--success); }\n.progress-fill.warn { background: var(--warning); }\n.progress-fill.danger { background: var(--danger); }\n\n.quarantine-list, .exit-list {\n  list-style: none;\n  margin: 4px 0 0;\n  padding: 0;\n  font-size: 12px;\n  color: var(--text-muted);\n}\n.quarantine-list li, .exit-list li {\n  padding: 3px 0;\n  border-top: 1px solid var(--border);\n}\n.quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }\n\n.empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }\n\n.form-field { margin-bottom: 14px; }\n.form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }\n.form-field input {\n  width: 100%; box-sizing: border-box;\n  border: 1px solid var(--border);\n  border-radius: 7px;\n  padding: 8px 10px;\n  font-size: 13px;\n}\n.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }\n.form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }\n\n.error-text { color: var(--danger); font-size: 12.5px; }\n";
+  var styles_default = `:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --border: #dfe3e8;
+  --text: #1f2430;
+  --text-muted: #6b7280;
+  --primary: #4f8cff;
+  --primary-dark: #3b6fd6;
+  --success: #0ca30c;
+  --success-bg: #e6f7ef;
+  --warning: #b9770e;
+  --warning-bg: #fff6e0;
+  --danger: #d03b3b;
+  --danger-bg: #fdecec;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+}
+
+.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }
+
+.icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 0 18px;
+}
+.topbar-title { display: flex; align-items: center; gap: 12px; }
+.topbar-icon {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 9px;
+}
+.topbar-icon .icon { width: 20px; height: 20px; }
+.topbar h1 { font-size: 19px; margin: 0; }
+.subtitle { color: var(--text-muted); font-size: 12.5px; margin: 2px 0 0; }
+
+.topbar-right { display: flex; align-items: center; gap: 8px; }
+
+.build-badge {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lang-btn {
+  background: var(--panel);
+  border: none;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+}
+.lang-btn.active { background: var(--primary); color: #fff; }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+.tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: none; cursor: pointer;
+  padding: 9px 14px;
+  font-size: 13px; font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.card-wide { grid-column: 1 / -1; }
+
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.card-head h2 { font-size: 14px; margin: 0; flex: 1; }
+.card-icon {
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  background: #eef2fb;
+  color: var(--primary);
+  border-radius: 7px;
+}
+.card-icon .icon { width: 15px; height: 15px; }
+
+.card p { font-size: 12.5px; color: var(--text-muted); margin: 0 0 12px; line-height: 1.5; }
+.card code { background: #f1f3f4; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  font-weight: 500;
+}
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-primary:disabled { opacity: 0.55; cursor: default; }
+.btn-ghost {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.btn-ghost:hover { background: #f0f2f5; }
+.btn-small { font-size: 12px; }
+
+.stat-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.stat-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px;
+  padding: 5px 0;
+}
+.stat-row .stat-label { color: var(--text-muted); }
+.stat-row .stat-value { font-weight: 600; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11.5px; font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.pill .icon { width: 12px; height: 12px; }
+.pill-success { background: var(--success-bg); color: var(--success); }
+.pill-warning { background: var(--warning-bg); color: var(--warning); }
+.pill-danger { background: var(--danger-bg); color: var(--danger); }
+.pill-muted { background: #eef1f5; color: var(--text-muted); }
+
+.progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #eef1f5;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.progress-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+.progress-fill.ok { background: var(--success); }
+.progress-fill.warn { background: var(--warning); }
+.progress-fill.danger { background: var(--danger); }
+
+.quarantine-list, .exit-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.quarantine-list li, .exit-list li {
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+.quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }
+
+.empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }
+
+.form-field { margin-bottom: 14px; }
+.form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.form-field input {
+  width: 100%; box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.form-field input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
+.form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+.error-text { color: var(--danger); font-size: 12.5px; }
+
+.settings-section { margin-bottom: 18px; }
+.settings-section:last-child { margin-bottom: 0; }
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.settings-section:first-child .settings-section-title { padding-top: 0; border-top: none; }
+
+.curated-add-row { display: flex; gap: 8px; margin-top: 4px; }
+.curated-add-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.curated-add-row input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
+
+.curated-row { border-top: 1px solid var(--border); }
+.curated-row:first-child { border-top: none; }
+.curated-row-main { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.curated-row-main a { color: var(--text); }
+
+.checkbox-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+
+.documents-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.documents-toolbar input[type="text"],
+.documents-toolbar select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+}
+.documents-toolbar input[type="text"] { flex: 1; min-width: 160px; }
+
+.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.doc-table th, .doc-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.doc-table th { color: var(--text-muted); font-weight: 600; background: #fafbfc; }
+.doc-table td:nth-child(4) { white-space: normal; }
+.doc-table td a { color: var(--primary); }
+.doc-table tbody tr:last-child td { border-bottom: none; }
+.doc-table td .pill { margin: 1px 3px 1px 0; }
+`;
 
   // src/ui/client.js
   var client_default = `// ----------------------------------------------------------------------
@@ -1374,6 +1789,7 @@ var STRINGS = {
   fr: {
     'app.subtitle': 'D\xE9couverte Drive & Gmail, g\xE9n\xE9ration Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
+    'nav.documents': 'Documents',
     'nav.settings': 'R\xE9glages',
     'drive.title': 'D\xE9couverte Drive',
     'drive.desc': 'Balaie les dossiers configur\xE9s, extrait, classe, met \xE0 jour DOCUMENTS.',
@@ -1409,11 +1825,40 @@ var STRINGS = {
     'quarantine.empty': 'Aucun \xE9l\xE9ment en quarantaine.',
     'quarantine.clear': 'Vider la quarantaine',
     'quarantine.badge': 'en quarantaine',
-    'unit.seconds': 's'
+    'unit.seconds': 's',
+    'settings.section.general': 'G\xE9n\xE9ral',
+    'settings.section.sources': 'Sources',
+    'settings.section.emails': 'Emails',
+    'curated.title': 'Sources cur\xE9es',
+    'curated.desc': "Raccourcis Drive vers des documents individuels ailleurs sur Drive, balay\xE9s comme les dossiers d\xE9clar\xE9s ci-dessus (\xA75.1) \u2014 la classification automatique s'applique normalement.",
+    'curated.addPlaceholder': 'URL ou ID Google Drive\u2026',
+    'curated.addButton': 'Ajouter',
+    'curated.empty': 'Aucune source cur\xE9e pour le moment.',
+    'curated.brokenBadge': 'cible introuvable',
+    'curated.removeConfirm': 'Retirer cette source cur\xE9e ?',
+    'curated.addError': "Erreur d'ajout : ",
+    'curated.removeError': 'Erreur de suppression : ',
+    'documents.title': 'Documents pars\xE9s',
+    'documents.desc': "Vue en lecture seule de tout ce qui a \xE9t\xE9 d\xE9couvert et class\xE9 automatiquement (\xA75.1) \u2014 rien n'est modifiable ici.",
+    'documents.searchPlaceholder': 'Rechercher un titre\u2026',
+    'documents.empty': 'Aucun document.',
+    'documents.loadError': 'Erreur de chargement : ',
+    'documents.restrictedBadge': 'restreint',
+    'documents.curatedBadge': 'cur\xE9',
+    'documents.countSuffix': ' document(s)',
+    'documents.filter.all': 'Tous',
+    'documents.filter.curatedOnly': 'Cur\xE9es seulement',
+    'documents.table.title': 'Titre',
+    'documents.table.type': 'Type',
+    'documents.table.project': 'Projet',
+    'documents.table.themes': 'Th\xE8mes',
+    'documents.table.status': 'Statut',
+    'documents.table.date': 'Scann\xE9 le'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
+    'nav.documents': 'Documents',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
     'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
@@ -1449,7 +1894,35 @@ var STRINGS = {
     'quarantine.empty': 'Nothing in quarantine.',
     'quarantine.clear': 'Clear quarantine',
     'quarantine.badge': 'quarantined',
-    'unit.seconds': 's'
+    'unit.seconds': 's',
+    'settings.section.general': 'General',
+    'settings.section.sources': 'Sources',
+    'settings.section.emails': 'Emails',
+    'curated.title': 'Curated sources',
+    'curated.desc': 'Drive shortcuts to individual documents elsewhere on Drive, scanned like the folders declared above (\xA75.1) \u2014 automatic classification applies as normal.',
+    'curated.addPlaceholder': 'Google Drive URL or ID\u2026',
+    'curated.addButton': 'Add',
+    'curated.empty': 'No curated source yet.',
+    'curated.brokenBadge': 'target not found',
+    'curated.removeConfirm': 'Remove this curated source?',
+    'curated.addError': 'Add error: ',
+    'curated.removeError': 'Remove error: ',
+    'documents.title': 'Parsed documents',
+    'documents.desc': 'Read-only view of everything discovered and automatically classified (\xA75.1) \u2014 nothing can be edited here.',
+    'documents.searchPlaceholder': 'Search a title\u2026',
+    'documents.empty': 'No documents.',
+    'documents.loadError': 'Load error: ',
+    'documents.restrictedBadge': 'restricted',
+    'documents.curatedBadge': 'curated',
+    'documents.countSuffix': ' document(s)',
+    'documents.filter.all': 'All',
+    'documents.filter.curatedOnly': 'Curated only',
+    'documents.table.title': 'Title',
+    'documents.table.type': 'Type',
+    'documents.table.project': 'Project',
+    'documents.table.themes': 'Themes',
+    'documents.table.status': 'Status',
+    'documents.table.date': 'Scanned on'
   }
 };
 
@@ -1476,11 +1949,18 @@ function setLang(lang) {
   // Les zones de r\xE9sultat d\xE9j\xE0 affich\xE9es contiennent du texte fig\xE9 dans
   // l'ancienne langue : on les revide plut\xF4t que de les traduire en place,
   // plus simple et sans risque d'incoh\xE9rence partielle.
-  ['drive-result', 'mail-result', 'render-result'].forEach(function (id) {
+  ['drive-result', 'mail-result', 'render-result', 'curated-result'].forEach(function (id) {
     document.getElementById(id).innerHTML = '';
   });
   refreshStatus();
   if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
+  loadCuratedSources(); // rafra\xEEchit aussi le badge "cible introuvable", texte fig\xE9 dans l'ancienne langue
+  if (documentsLoaded) {
+    // Les donn\xE9es ne changent pas avec la langue, seuls les libell\xE9s
+    // ("Tous", badges de statut) \u2014 un nouveau rendu suffit, pas un nouvel appel serveur.
+    populateDocumentFilters(allDocuments);
+    applyDocumentFilters();
+  }
 }
 
 function wireLangSwitch() {
@@ -1502,7 +1982,9 @@ var ICON_PATHS = {
   fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
   alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
   refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
-  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>'
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>'
 };
 
 function iconSvg(name) {
@@ -1547,7 +2029,8 @@ function wireTabs() {
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'settings') loadConfigForm();
+      if (tab.dataset.tab === 'settings') { loadConfigForm(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'documents') loadDocuments();
     });
   });
 }
@@ -1648,15 +2131,28 @@ function refreshStatus() {
 // R\xE9glages : formulaire construit dynamiquement \xE0 partir de api_getConfigFields()
 // (description des champs, voir core/config CONFIG_FIELDS) \u2014 les libell\xE9s
 // viennent du serveur (en fran\xE7ais, donn\xE9es de config) donc pas traduits
-// ici, seuls "Chargement"/"Enregistrement"/messages de statut le sont.
+// ici, seuls "Chargement"/"Enregistrement"/messages de statut et les
+// en-t\xEAtes de sous-section (settings.section.*) le sont. Le regroupement
+// par section (f.section) est d\xE9cid\xE9 c\xF4t\xE9 serveur (core/config), pas ici
+// (voir CONFIG_FIELDS) \u2014 cette fonction ne fait qu'ordonner/afficher.
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
+var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
+
+function renderConfigFieldHtml(f, value) {
+  var inputType = f.type === 'number' ? 'number' : 'text';
+  return '<div class="form-field">' +
+    '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+    '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+    '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+    '</div>';
+}
 
 function loadConfigForm() {
   if (configFormLoaded) return;
   configFormLoaded = true;
 
-  var container = document.getElementById('config-fields');
+  var container = document.getElementById('config-sections');
   var result = document.getElementById('config-result');
   result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
 
@@ -1664,15 +2160,18 @@ function loadConfigForm() {
     .withSuccessHandler(function (fields) {
       google.script.run
         .withSuccessHandler(function (values) {
-          container.innerHTML = fields.map(function (f) {
-            var value = values[f.key] || '';
-            var inputType = f.type === 'number' ? 'number' : 'text';
-            return '<div class="form-field">' +
-              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
-              '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
-              '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
-              '</div>';
-          }).join('');
+          var bySection = {};
+          fields.forEach(function (f) {
+            var section = f.section || 'general';
+            if (!bySection[section]) bySection[section] = [];
+            bySection[section].push(f);
+          });
+          container.innerHTML = SETTINGS_SECTION_ORDER
+            .filter(function (section) { return bySection[section] && bySection[section].length; })
+            .map(function (section) {
+              var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
+              return '<div class="settings-section"><h3 class="settings-section-title">' + escapeHtml(t('settings.section.' + section)) + '</h3>' + fieldsHtml + '</div>';
+            }).join('');
           result.innerHTML = '';
         })
         .withFailureHandler(function (err) {
@@ -1685,6 +2184,174 @@ function loadConfigForm() {
     })
     .api_getConfigFields();
 }
+
+// ----------------------------------------------------------------------
+// Sources cur\xE9es : raccourcis Drive g\xE9r\xE9s depuis les r\xE9glages (\xA75.1).
+// ----------------------------------------------------------------------
+function renderCuratedList(list, err) {
+  var el = document.getElementById('curated-list');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="empty-hint">' + escapeHtml(t('curated.empty')) + '</div>'; return; }
+
+  el.innerHTML = list.map(function (s) {
+    var badge = s.broken ? ' <span class="pill pill-danger">' + escapeHtml(t('curated.brokenBadge')) + '</span>' : '';
+    var nameHtml = s.broken
+      ? escapeHtml(s.targetName || s.targetId)
+      : '<a href="' + escapeHtml(s.targetUrl) + '" target="_blank" rel="noopener">' + escapeHtml(s.targetName) + '</a>';
+    return '<div class="curated-row stat-row">' +
+      '<span class="curated-row-main">' + nameHtml + badge + '</span>' +
+      '<button type="button" class="btn-ghost btn-small curated-remove" data-shortcut-id="' + escapeHtml(s.shortcutId) + '">' + iconSvg('trash2') + '</button>' +
+      '</div>';
+  }).join('');
+
+  el.querySelectorAll('.curated-remove').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm(t('curated.removeConfirm'))) return;
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function () { loadCuratedSources(); })
+        .withFailureHandler(function (err2) {
+          document.getElementById('curated-result').innerHTML = '<div class="error-text">' + escapeHtml(t('curated.removeError') + errorMessage(err2)) + '</div>';
+          btn.disabled = false;
+        })
+        .api_removeCuratedSource(btn.dataset.shortcutId);
+    });
+  });
+}
+
+function loadCuratedSources() {
+  google.script.run
+    .withSuccessHandler(function (list) { renderCuratedList(list); })
+    .withFailureHandler(function (err) { renderCuratedList([], err); })
+    .api_listCuratedSources();
+}
+
+// ----------------------------------------------------------------------
+// Documents : vue lecture seule de DOCUMENTS avec classification
+// automatique affich\xE9e en tags (\xA75.1) \u2014 un seul appel serveur, filtrage
+// enti\xE8rement c\xF4t\xE9 client (volum\xE9trie attendue : centaines de lignes, \xA76.1).
+// ----------------------------------------------------------------------
+var documentsLoaded = false;
+var allDocuments = [];
+
+function uniqueSorted(values) {
+  return Array.from(new Set(values)).sort();
+}
+
+function populateSelectOptions(selectEl, values) {
+  var current = selectEl.value;
+  var options = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+    .concat(uniqueSorted(values).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }));
+  selectEl.innerHTML = options.join('');
+  selectEl.value = current;
+}
+
+function populateDocumentFilters(docs) {
+  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projetLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.statutDocument; }).filter(Boolean));
+}
+
+function documentStatusBadgesHtml(doc) {
+  var badges = [];
+  if (doc.confidentialite === 'restreint') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
+  if (doc.statutDocument !== 'actif') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.statutDocument) + '</span>');
+  if (doc.curated) badges.push('<span class="pill pill-success">' + escapeHtml(t('documents.curatedBadge')) + '</span>');
+  return badges.join(' ');
+}
+
+function documentTagsHtml(doc) {
+  var labels = doc.themeLabels.concat(doc.sousThemeLabels, doc.logicielLabels);
+  return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function renderDocumentsTable(docs) {
+  document.getElementById('documents-count').textContent = docs.length + t('documents.countSuffix');
+  var tbody = document.getElementById('documents-tbody');
+  var result = document.getElementById('documents-result');
+
+  if (!docs.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('documents.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = docs.map(function (doc) {
+    return '<tr>' +
+      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.titre) + '</a></td>' +
+      '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
+      '<td>' + escapeHtml(doc.projetLabel) + '</td>' +
+      '<td>' + documentTagsHtml(doc) + '</td>' +
+      '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
+      '<td>' + escapeHtml((doc.dateScan || '').slice(0, 10)) + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function applyDocumentFilters() {
+  var search = document.getElementById('documents-search').value.trim().toLowerCase();
+  var project = document.getElementById('documents-filter-project').value;
+  var type = document.getElementById('documents-filter-type').value;
+  var status = document.getElementById('documents-filter-status').value;
+  var curatedOnly = document.getElementById('documents-filter-curated').checked;
+
+  var filtered = allDocuments.filter(function (doc) {
+    if (search && doc.titre.toLowerCase().indexOf(search) === -1) return false;
+    if (project && doc.projetLabel !== project) return false;
+    if (type && doc.typeLabel !== type) return false;
+    if (status && doc.statutDocument !== status) return false;
+    if (curatedOnly && !doc.curated) return false;
+    return true;
+  });
+  renderDocumentsTable(filtered);
+}
+
+function loadDocuments() {
+  if (documentsLoaded) return;
+  documentsLoaded = true;
+  document.getElementById('documents-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function (docs) {
+      allDocuments = docs;
+      populateDocumentFilters(docs);
+      applyDocumentFilters();
+    })
+    .withFailureHandler(function (err) {
+      documentsLoaded = false;
+      document.getElementById('documents-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_getDocuments();
+}
+
+document.getElementById('btn-curated-add').addEventListener('click', function () {
+  var input = document.getElementById('curated-input');
+  var value = input.value.trim();
+  if (!value) return;
+  var result = document.getElementById('curated-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      input.value = '';
+      result.innerHTML = '';
+      loadCuratedSources();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t('curated.addError') + errorMessage(err)) + '</div>';
+    })
+    .api_addCuratedSource(value);
+});
+
+document.getElementById('documents-search').addEventListener('input', applyDocumentFilters);
+document.getElementById('documents-filter-project').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-type').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-status').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-curated').addEventListener('change', applyDocumentFilters);
+document.getElementById('btn-documents-refresh').addEventListener('click', function () {
+  documentsLoaded = false;
+  loadDocuments();
+});
 
 document.getElementById('btn-save-config').addEventListener('click', function () {
   var values = {};
@@ -1800,6 +2467,18 @@ google.script.run
     setConfigValues(values) {
       setConfigValues(values);
       return getConfigValues();
+    },
+    listCuratedSources() {
+      return listCuratedSources();
+    },
+    addCuratedSource(urlOrId) {
+      return addCuratedSource(urlOrId);
+    },
+    removeCuratedSource(shortcutId) {
+      removeCuratedSource(shortcutId);
+    },
+    getDocuments() {
+      return buildDocumentSummaries();
     }
   };
   return __toCommonJS(main_exports);
@@ -1816,4 +2495,8 @@ function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
+function api_listCuratedSources() { return App.api.listCuratedSources(); }
+function api_addCuratedSource(urlOrId) { return App.api.addCuratedSource(urlOrId); }
+function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }
+function api_getDocuments() { return App.api.getDocuments(); }
 function version() { return BUILD_INFO; }

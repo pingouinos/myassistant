@@ -29,6 +29,12 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
     folderId: id,
     isMeetingNote: !!config.meetingNotesFolderId && id === config.meetingNotesFolderId
   }));
+  // Dossier des raccourcis "sources curées" (§5.1) : balayé comme n'importe
+  // quel autre dossier — seule différence, ses fichiers passent par
+  // resolveShortcut ci-dessous avant d'être poussés dans `files`.
+  if (config.curatedFolderId) {
+    queue.push({ folderId: config.curatedFolderId, isMeetingNote: config.curatedFolderId === config.meetingNotesFolderId });
+  }
 
   while (queue.length) {
     const current = queue.shift()!;
@@ -45,7 +51,21 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
 
     const it = folder.getFiles();
     while (it.hasNext()) {
-      const file = it.next();
+      let file = it.next();
+      // Raccourci ("source curée", §5.1) : résolu vers sa cible réelle avant
+      // d'être poussé — nom/URL/date/mimeType deviennent ceux de la cible,
+      // pour que resolveTypeCode/extractContent/classifyDocument (name)
+      // voient un fichier normal. Résolution cassée (cible supprimée/
+      // inaccessible) : le fichier passe avec son mimeType de raccourci
+      // intact, non résolu — extractContent le fera échouer plus loin
+      // (ExtractionError), remontant dans le chemin déjà protégé/quarantiné
+      // de JobRunner (voir processDiscoveredFile ci-dessous). resolveShortcut
+      // lui-même ne lève jamais : cette boucle n'est pas protégée par
+      // JobRunner (seul process() l'est), un raccourci cassé ne doit jamais
+      // faire échouer tout le scan.
+      if (file.getMimeType() === MimeType.SHORTCUT) {
+        file = DriveIndex.resolveShortcut(file) || file;
+      }
       files.push({
         fileId: file.getId(),
         name: file.getName(),

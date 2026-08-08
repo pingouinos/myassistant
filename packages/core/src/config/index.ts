@@ -42,6 +42,15 @@ export interface AppConfig {
    * comme note de réunion (backlog n'aura simplement rien à lire).
    */
   meetingNotesFolderId: string;
+  /**
+   * Dossier Drive dédié aux raccourcis vers des documents ailleurs sur
+   * Drive (§5.1 : "Parade retenue : un raccourci dans le dossier de
+   * notes", généralisée ici à toute source curée) — balayé comme les
+   * autres, voir discovery/index.ts. Gérable aussi depuis le widget
+   * "Sources" des réglages de rag. Optionnel : vide, pas de curation par
+   * raccourcis.
+   */
+  curatedFolderId: string;
   mailWindowDays: number;
   mailPermanentLabel: string;
   mailLabelPrefix: string;
@@ -59,6 +68,9 @@ export interface AppConfig {
 
 export type ConfigFieldType = 'string' | 'number' | 'stringList' | 'email';
 
+/** Regroupement purement informatif d'un champ, pour une UI de réglages qui voudrait les afficher par sous-section plutôt qu'à plat — voir loadConfigForm() dans rag/ui/client.js. */
+export type ConfigSection = 'general' | 'sources' | 'emails';
+
 export interface ConfigFieldDescriptor {
   /** Clé brute dans ScriptProperties, sans le préfixe DEV_ (voir prefixedKey_). */
   key: string;
@@ -68,6 +80,8 @@ export interface ConfigFieldDescriptor {
   type: ConfigFieldType;
   /** Modules concernés — purement informatif, pour une UI de réglages qui afficherait ce champ partout. */
   modules: Array<'rag' | 'backlog' | 'planner'>;
+  /** Sous-section d'affichage — décidée ici plutôt que dans chaque UI (règle d'or 3bis) ; le libellé affiché reste dans le STRINGS i18n de chaque module. */
+  section: ConfigSection;
 }
 
 /**
@@ -79,20 +93,21 @@ export interface ConfigFieldDescriptor {
  * concernent pas.
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
-  { key: 'ENVIRONMENT', label: 'Environnement', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'] },
-  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', description: 'Classeur PLM_REFERENTIEL partagé (voir scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'] },
-  { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur propre', description: "Classeur opérationnel de rag (feuille LOGS...), distinct du référentiel.", required: false, type: 'string', modules: ['rag'] },
-  { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', required: false, type: 'string', modules: ['backlog'] },
-  { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", required: false, type: 'string', modules: ['planner'] },
-  { key: 'MARKDOWN_FOLDER_ID', label: 'Dossier Drive — Markdown GEM', description: 'Dossier où rag écrit les INDEX_*.md et fichiers par thème.', required: false, type: 'string', modules: ['rag'] },
-  { key: 'CONTENT_FOLDER_ID', label: 'Dossier Drive — contenu mail nettoyé', description: 'Dossier où rag écrit le contenu nettoyé de chaque fil Gmail.', required: false, type: 'string', modules: ['rag'] },
-  { key: 'SCAN_FOLDER_IDS', label: 'Dossiers Drive scannés', description: 'IDs séparés par des virgules — dossiers balayés par la découverte rag.', required: false, type: 'stringList', modules: ['rag'] },
-  { key: 'MEETING_NOTES_FOLDER_ID', label: 'Dossier des notes de réunion', description: "Un des dossiers scannés ci-dessus, désigné comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: 'string', modules: ['rag'] },
-  { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', description: 'Défaut 120 — voir §5.2.1.', required: false, type: 'number', modules: ['rag'] },
-  { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", required: false, type: 'string', modules: ['rag'] },
-  { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'] },
-  { key: 'MAIL_SENDER_WHITELIST', label: 'Liste blanche expéditeurs/domaines', description: "Séparés par des virgules — ex. @entreprise.com, nom@partenaire.com.", required: false, type: 'stringList', modules: ['rag'] },
-  { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'] }
+  { key: 'ENVIRONMENT', label: 'Environnement', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', description: 'Classeur PLM_REFERENTIEL partagé (voir scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur propre', description: "Classeur opérationnel de rag (feuille LOGS...), distinct du référentiel.", required: false, type: 'string', modules: ['rag'], section: 'general' },
+  { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', required: false, type: 'string', modules: ['backlog'], section: 'general' },
+  { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", required: false, type: 'string', modules: ['planner'], section: 'general' },
+  { key: 'MARKDOWN_FOLDER_ID', label: 'Dossier Drive — Markdown GEM', description: 'Dossier où rag écrit les INDEX_*.md et fichiers par thème.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
+  { key: 'CONTENT_FOLDER_ID', label: 'Dossier Drive — contenu mail nettoyé', description: 'Dossier où rag écrit le contenu nettoyé de chaque fil Gmail.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
+  { key: 'SCAN_FOLDER_IDS', label: 'Dossiers Drive scannés', description: 'IDs séparés par des virgules — dossiers balayés par la découverte rag.', required: false, type: 'stringList', modules: ['rag'], section: 'sources' },
+  { key: 'MEETING_NOTES_FOLDER_ID', label: 'Dossier des notes de réunion', description: "Un des dossiers scannés ci-dessus, désigné comme LE dossier de notes (typeCode = NOTE_REUNION).", required: false, type: 'string', modules: ['rag'], section: 'sources' },
+  { key: 'CURATED_FOLDER_ID', label: 'Dossier des sources curées', description: "Dossier Drive dédié aux raccourcis vers des documents ailleurs sur Drive — balayé comme les autres (§5.1). Gérable aussi depuis le widget \"Sources\" ci-dessous.", required: false, type: 'string', modules: ['rag'], section: 'sources' },
+  { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', description: 'Défaut 120 — voir §5.2.1.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
+  { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
+  { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
+  { key: 'MAIL_SENDER_WHITELIST', label: 'Liste blanche expéditeurs/domaines', description: "Séparés par des virgules — ex. @entreprise.com, nom@partenaire.com.", required: false, type: 'stringList', modules: ['rag'], section: 'emails' },
+  { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'], section: 'general' }
 ];
 
 let cached: AppConfig | null = null;
@@ -122,6 +137,7 @@ export function getConfig(forceRefresh = false): AppConfig {
     contentFolderId: get('CONTENT_FOLDER_ID') || '',
     scanFolderIds: (get('SCAN_FOLDER_IDS') || '').split(',').map(s => s.trim()).filter(Boolean),
     meetingNotesFolderId: get('MEETING_NOTES_FOLDER_ID') || '',
+    curatedFolderId: get('CURATED_FOLDER_ID') || '',
     mailWindowDays: Number(get('MAIL_WINDOW_DAYS')) || 120,
     mailPermanentLabel: get('MAIL_PERMANENT_LABEL') || 'PLM/Permanent',
     mailLabelPrefix: get('MAIL_LABEL_PREFIX') || 'PLM/',

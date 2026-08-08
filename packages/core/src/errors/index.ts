@@ -31,3 +31,6 @@ export class DocsApiError extends AppError {}
 
 /** Échec d'appel à l'API Gmail (rag, ingestion par fils). */
 export class GmailApiError extends AppError {}
+
+/** Entrée utilisateur invalide (widget "Sources curées" de rag, formulaires...) — distincte de ConfigError, qui concerne une ScriptProperty. */
+export class ValidationError extends AppError {}

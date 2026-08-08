@@ -13,6 +13,8 @@ import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, ge
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
+import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource } from './sources';
+import { buildDocumentSummaries, DocumentSummary } from './documents';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -106,5 +108,17 @@ export const api = {
   setConfigValues(values: Record<string, string>): Record<string, string> {
     setConfigValues(values);
     return getConfigValues();
+  },
+  listCuratedSources(): CuratedSource[] {
+    return listCuratedSources();
+  },
+  addCuratedSource(urlOrId: string): CuratedSource {
+    return addCuratedSource(urlOrId);
+  },
+  removeCuratedSource(shortcutId: string): void {
+    removeCuratedSource(shortcutId);
+  },
+  getDocuments(): DocumentSummary[] {
+    return buildDocumentSummaries();
   }
 };

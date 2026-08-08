@@ -11,6 +11,7 @@ var STRINGS = {
   fr: {
     'app.subtitle': 'Découverte Drive & Gmail, génération Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
+    'nav.documents': 'Documents',
     'nav.settings': 'Réglages',
     'drive.title': 'Découverte Drive',
     'drive.desc': 'Balaie les dossiers configurés, extrait, classe, met à jour DOCUMENTS.',
@@ -46,11 +47,40 @@ var STRINGS = {
     'quarantine.empty': 'Aucun élément en quarantaine.',
     'quarantine.clear': 'Vider la quarantaine',
     'quarantine.badge': 'en quarantaine',
-    'unit.seconds': 's'
+    'unit.seconds': 's',
+    'settings.section.general': 'Général',
+    'settings.section.sources': 'Sources',
+    'settings.section.emails': 'Emails',
+    'curated.title': 'Sources curées',
+    'curated.desc': "Raccourcis Drive vers des documents individuels ailleurs sur Drive, balayés comme les dossiers déclarés ci-dessus (§5.1) — la classification automatique s'applique normalement.",
+    'curated.addPlaceholder': 'URL ou ID Google Drive…',
+    'curated.addButton': 'Ajouter',
+    'curated.empty': 'Aucune source curée pour le moment.',
+    'curated.brokenBadge': 'cible introuvable',
+    'curated.removeConfirm': 'Retirer cette source curée ?',
+    'curated.addError': "Erreur d'ajout : ",
+    'curated.removeError': 'Erreur de suppression : ',
+    'documents.title': 'Documents parsés',
+    'documents.desc': "Vue en lecture seule de tout ce qui a été découvert et classé automatiquement (§5.1) — rien n'est modifiable ici.",
+    'documents.searchPlaceholder': 'Rechercher un titre…',
+    'documents.empty': 'Aucun document.',
+    'documents.loadError': 'Erreur de chargement : ',
+    'documents.restrictedBadge': 'restreint',
+    'documents.curatedBadge': 'curé',
+    'documents.countSuffix': ' document(s)',
+    'documents.filter.all': 'Tous',
+    'documents.filter.curatedOnly': 'Curées seulement',
+    'documents.table.title': 'Titre',
+    'documents.table.type': 'Type',
+    'documents.table.project': 'Projet',
+    'documents.table.themes': 'Thèmes',
+    'documents.table.status': 'Statut',
+    'documents.table.date': 'Scanné le'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
+    'nav.documents': 'Documents',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
     'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
@@ -86,7 +116,35 @@ var STRINGS = {
     'quarantine.empty': 'Nothing in quarantine.',
     'quarantine.clear': 'Clear quarantine',
     'quarantine.badge': 'quarantined',
-    'unit.seconds': 's'
+    'unit.seconds': 's',
+    'settings.section.general': 'General',
+    'settings.section.sources': 'Sources',
+    'settings.section.emails': 'Emails',
+    'curated.title': 'Curated sources',
+    'curated.desc': 'Drive shortcuts to individual documents elsewhere on Drive, scanned like the folders declared above (§5.1) — automatic classification applies as normal.',
+    'curated.addPlaceholder': 'Google Drive URL or ID…',
+    'curated.addButton': 'Add',
+    'curated.empty': 'No curated source yet.',
+    'curated.brokenBadge': 'target not found',
+    'curated.removeConfirm': 'Remove this curated source?',
+    'curated.addError': 'Add error: ',
+    'curated.removeError': 'Remove error: ',
+    'documents.title': 'Parsed documents',
+    'documents.desc': 'Read-only view of everything discovered and automatically classified (§5.1) — nothing can be edited here.',
+    'documents.searchPlaceholder': 'Search a title…',
+    'documents.empty': 'No documents.',
+    'documents.loadError': 'Load error: ',
+    'documents.restrictedBadge': 'restricted',
+    'documents.curatedBadge': 'curated',
+    'documents.countSuffix': ' document(s)',
+    'documents.filter.all': 'All',
+    'documents.filter.curatedOnly': 'Curated only',
+    'documents.table.title': 'Title',
+    'documents.table.type': 'Type',
+    'documents.table.project': 'Project',
+    'documents.table.themes': 'Themes',
+    'documents.table.status': 'Status',
+    'documents.table.date': 'Scanned on'
   }
 };
 
@@ -113,11 +171,18 @@ function setLang(lang) {
   // Les zones de résultat déjà affichées contiennent du texte figé dans
   // l'ancienne langue : on les revide plutôt que de les traduire en place,
   // plus simple et sans risque d'incohérence partielle.
-  ['drive-result', 'mail-result', 'render-result'].forEach(function (id) {
+  ['drive-result', 'mail-result', 'render-result', 'curated-result'].forEach(function (id) {
     document.getElementById(id).innerHTML = '';
   });
   refreshStatus();
   if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
+  loadCuratedSources(); // rafraîchit aussi le badge "cible introuvable", texte figé dans l'ancienne langue
+  if (documentsLoaded) {
+    // Les données ne changent pas avec la langue, seuls les libellés
+    // ("Tous", badges de statut) — un nouveau rendu suffit, pas un nouvel appel serveur.
+    populateDocumentFilters(allDocuments);
+    applyDocumentFilters();
+  }
 }
 
 function wireLangSwitch() {
@@ -139,7 +204,9 @@ var ICON_PATHS = {
   fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline>',
   alertTriangle: '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line>',
   refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
-  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>'
+  checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
+  trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
+  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>'
 };
 
 function iconSvg(name) {
@@ -184,7 +251,8 @@ function wireTabs() {
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'settings') loadConfigForm();
+      if (tab.dataset.tab === 'settings') { loadConfigForm(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'documents') loadDocuments();
     });
   });
 }
@@ -285,15 +353,28 @@ function refreshStatus() {
 // Réglages : formulaire construit dynamiquement à partir de api_getConfigFields()
 // (description des champs, voir core/config CONFIG_FIELDS) — les libellés
 // viennent du serveur (en français, données de config) donc pas traduits
-// ici, seuls "Chargement"/"Enregistrement"/messages de statut le sont.
+// ici, seuls "Chargement"/"Enregistrement"/messages de statut et les
+// en-têtes de sous-section (settings.section.*) le sont. Le regroupement
+// par section (f.section) est décidé côté serveur (core/config), pas ici
+// (voir CONFIG_FIELDS) — cette fonction ne fait qu'ordonner/afficher.
 // ----------------------------------------------------------------------
 var configFormLoaded = false;
+var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
+
+function renderConfigFieldHtml(f, value) {
+  var inputType = f.type === 'number' ? 'number' : 'text';
+  return '<div class="form-field">' +
+    '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+    '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
+    '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
+    '</div>';
+}
 
 function loadConfigForm() {
   if (configFormLoaded) return;
   configFormLoaded = true;
 
-  var container = document.getElementById('config-fields');
+  var container = document.getElementById('config-sections');
   var result = document.getElementById('config-result');
   result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
 
@@ -301,15 +382,18 @@ function loadConfigForm() {
     .withSuccessHandler(function (fields) {
       google.script.run
         .withSuccessHandler(function (values) {
-          container.innerHTML = fields.map(function (f) {
-            var value = values[f.key] || '';
-            var inputType = f.type === 'number' ? 'number' : 'text';
-            return '<div class="form-field">' +
-              '<label>' + escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
-              '<input type="' + inputType + '" class="config-field" data-key="' + escapeHtml(f.key) + '" value="' + escapeHtml(value) + '">' +
-              '<div class="field-hint">' + escapeHtml(f.description) + '</div>' +
-              '</div>';
-          }).join('');
+          var bySection = {};
+          fields.forEach(function (f) {
+            var section = f.section || 'general';
+            if (!bySection[section]) bySection[section] = [];
+            bySection[section].push(f);
+          });
+          container.innerHTML = SETTINGS_SECTION_ORDER
+            .filter(function (section) { return bySection[section] && bySection[section].length; })
+            .map(function (section) {
+              var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
+              return '<div class="settings-section"><h3 class="settings-section-title">' + escapeHtml(t('settings.section.' + section)) + '</h3>' + fieldsHtml + '</div>';
+            }).join('');
           result.innerHTML = '';
         })
         .withFailureHandler(function (err) {
@@ -322,6 +406,174 @@ function loadConfigForm() {
     })
     .api_getConfigFields();
 }
+
+// ----------------------------------------------------------------------
+// Sources curées : raccourcis Drive gérés depuis les réglages (§5.1).
+// ----------------------------------------------------------------------
+function renderCuratedList(list, err) {
+  var el = document.getElementById('curated-list');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="empty-hint">' + escapeHtml(t('curated.empty')) + '</div>'; return; }
+
+  el.innerHTML = list.map(function (s) {
+    var badge = s.broken ? ' <span class="pill pill-danger">' + escapeHtml(t('curated.brokenBadge')) + '</span>' : '';
+    var nameHtml = s.broken
+      ? escapeHtml(s.targetName || s.targetId)
+      : '<a href="' + escapeHtml(s.targetUrl) + '" target="_blank" rel="noopener">' + escapeHtml(s.targetName) + '</a>';
+    return '<div class="curated-row stat-row">' +
+      '<span class="curated-row-main">' + nameHtml + badge + '</span>' +
+      '<button type="button" class="btn-ghost btn-small curated-remove" data-shortcut-id="' + escapeHtml(s.shortcutId) + '">' + iconSvg('trash2') + '</button>' +
+      '</div>';
+  }).join('');
+
+  el.querySelectorAll('.curated-remove').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm(t('curated.removeConfirm'))) return;
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(function () { loadCuratedSources(); })
+        .withFailureHandler(function (err2) {
+          document.getElementById('curated-result').innerHTML = '<div class="error-text">' + escapeHtml(t('curated.removeError') + errorMessage(err2)) + '</div>';
+          btn.disabled = false;
+        })
+        .api_removeCuratedSource(btn.dataset.shortcutId);
+    });
+  });
+}
+
+function loadCuratedSources() {
+  google.script.run
+    .withSuccessHandler(function (list) { renderCuratedList(list); })
+    .withFailureHandler(function (err) { renderCuratedList([], err); })
+    .api_listCuratedSources();
+}
+
+// ----------------------------------------------------------------------
+// Documents : vue lecture seule de DOCUMENTS avec classification
+// automatique affichée en tags (§5.1) — un seul appel serveur, filtrage
+// entièrement côté client (volumétrie attendue : centaines de lignes, §6.1).
+// ----------------------------------------------------------------------
+var documentsLoaded = false;
+var allDocuments = [];
+
+function uniqueSorted(values) {
+  return Array.from(new Set(values)).sort();
+}
+
+function populateSelectOptions(selectEl, values) {
+  var current = selectEl.value;
+  var options = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+    .concat(uniqueSorted(values).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }));
+  selectEl.innerHTML = options.join('');
+  selectEl.value = current;
+}
+
+function populateDocumentFilters(docs) {
+  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projetLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.statutDocument; }).filter(Boolean));
+}
+
+function documentStatusBadgesHtml(doc) {
+  var badges = [];
+  if (doc.confidentialite === 'restreint') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
+  if (doc.statutDocument !== 'actif') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.statutDocument) + '</span>');
+  if (doc.curated) badges.push('<span class="pill pill-success">' + escapeHtml(t('documents.curatedBadge')) + '</span>');
+  return badges.join(' ');
+}
+
+function documentTagsHtml(doc) {
+  var labels = doc.themeLabels.concat(doc.sousThemeLabels, doc.logicielLabels);
+  return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function renderDocumentsTable(docs) {
+  document.getElementById('documents-count').textContent = docs.length + t('documents.countSuffix');
+  var tbody = document.getElementById('documents-tbody');
+  var result = document.getElementById('documents-result');
+
+  if (!docs.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('documents.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = docs.map(function (doc) {
+    return '<tr>' +
+      '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.titre) + '</a></td>' +
+      '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
+      '<td>' + escapeHtml(doc.projetLabel) + '</td>' +
+      '<td>' + documentTagsHtml(doc) + '</td>' +
+      '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
+      '<td>' + escapeHtml((doc.dateScan || '').slice(0, 10)) + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function applyDocumentFilters() {
+  var search = document.getElementById('documents-search').value.trim().toLowerCase();
+  var project = document.getElementById('documents-filter-project').value;
+  var type = document.getElementById('documents-filter-type').value;
+  var status = document.getElementById('documents-filter-status').value;
+  var curatedOnly = document.getElementById('documents-filter-curated').checked;
+
+  var filtered = allDocuments.filter(function (doc) {
+    if (search && doc.titre.toLowerCase().indexOf(search) === -1) return false;
+    if (project && doc.projetLabel !== project) return false;
+    if (type && doc.typeLabel !== type) return false;
+    if (status && doc.statutDocument !== status) return false;
+    if (curatedOnly && !doc.curated) return false;
+    return true;
+  });
+  renderDocumentsTable(filtered);
+}
+
+function loadDocuments() {
+  if (documentsLoaded) return;
+  documentsLoaded = true;
+  document.getElementById('documents-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function (docs) {
+      allDocuments = docs;
+      populateDocumentFilters(docs);
+      applyDocumentFilters();
+    })
+    .withFailureHandler(function (err) {
+      documentsLoaded = false;
+      document.getElementById('documents-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_getDocuments();
+}
+
+document.getElementById('btn-curated-add').addEventListener('click', function () {
+  var input = document.getElementById('curated-input');
+  var value = input.value.trim();
+  if (!value) return;
+  var result = document.getElementById('curated-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      input.value = '';
+      result.innerHTML = '';
+      loadCuratedSources();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t('curated.addError') + errorMessage(err)) + '</div>';
+    })
+    .api_addCuratedSource(value);
+});
+
+document.getElementById('documents-search').addEventListener('input', applyDocumentFilters);
+document.getElementById('documents-filter-project').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-type').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-status').addEventListener('change', applyDocumentFilters);
+document.getElementById('documents-filter-curated').addEventListener('change', applyDocumentFilters);
+document.getElementById('btn-documents-refresh').addEventListener('click', function () {
+  documentsLoaded = false;
+  loadDocuments();
+});
 
 document.getElementById('btn-save-config').addEventListener('click', function () {
   var values = {};

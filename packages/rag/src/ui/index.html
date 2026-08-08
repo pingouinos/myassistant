@@ -21,6 +21,7 @@
 
   <nav class="tabs">
     <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>
+    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>
     <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>
   </nav>
 
@@ -68,6 +69,46 @@
       </div>
     </section>
 
+    <section id="tab-documents" class="tab-panel">
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="fileText"></span>
+          <h2 data-i18n="documents.title"></h2>
+          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
+        </div>
+        <p data-i18n="documents.desc"></p>
+
+        <div class="documents-toolbar">
+          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">
+          <select id="documents-filter-project"></select>
+          <select id="documents-filter-type"></select>
+          <select id="documents-filter-status"></select>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="documents-filter-curated">
+            <span data-i18n="documents.filter.curatedOnly"></span>
+          </label>
+        </div>
+
+        <div id="documents-count" class="empty-hint"></div>
+        <div class="table-scroll">
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th data-i18n="documents.table.title"></th>
+                <th data-i18n="documents.table.type"></th>
+                <th data-i18n="documents.table.project"></th>
+                <th data-i18n="documents.table.themes"></th>
+                <th data-i18n="documents.table.status"></th>
+                <th data-i18n="documents.table.date"></th>
+              </tr>
+            </thead>
+            <tbody id="documents-tbody"></tbody>
+          </table>
+        </div>
+        <div id="documents-result" class="stat-list"></div>
+      </article>
+    </section>
+
     <section id="tab-settings" class="tab-panel">
       <article class="card card-wide">
         <div class="card-head">
@@ -75,9 +116,23 @@
           <h2 data-i18n="settings.title"></h2>
         </div>
         <p data-i18n="settings.desc"></p>
-        <div id="config-fields"></div>
+        <div id="config-sections"></div>
         <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>
         <div id="config-result" class="stat-list"></div>
+      </article>
+
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="link"></span>
+          <h2 data-i18n="curated.title"></h2>
+        </div>
+        <p data-i18n="curated.desc"></p>
+        <div class="curated-add-row">
+          <input type="text" id="curated-input" data-i18n-placeholder="curated.addPlaceholder">
+          <button id="btn-curated-add" type="button" class="btn-primary" data-i18n="curated.addButton"></button>
+        </div>
+        <div id="curated-result" class="stat-list"></div>
+        <div id="curated-list"></div>
       </article>
     </section>
   </main>

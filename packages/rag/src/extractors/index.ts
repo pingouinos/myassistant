@@ -14,6 +14,17 @@ export interface ExtractionResult {
 
 export function extractContent(fileId: string, mimeType: string): ExtractionResult {
   try {
+    // Raccourci Drive encore non résolu à ce stade (§5.1, "sources curées")
+    // : sa cible a disparu ou est devenue inaccessible entre le balayage et
+    // l'extraction (voir resolveShortcut dans core/drive, appelé depuis
+    // discovery/index.ts). Lever ici — plutôt que de tomber dans le
+    // fallback silencieux `{text: ''}` ci-dessous — fait remonter l'échec
+    // dans le chemin déjà protégé/quarantiné de JobRunner via
+    // processDiscoveredFile, sans inventer de nouveau canal d'erreur.
+    if (mimeType === MimeType.SHORTCUT) {
+      throw new Error('Unresolved Drive shortcut (target missing or inaccessible)');
+    }
+
     if (mimeType === MimeType.GOOGLE_DOCS) {
       return { text: DocumentApp.openById(fileId).getBody().getText() };
     }

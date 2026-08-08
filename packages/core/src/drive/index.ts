@@ -66,4 +66,68 @@ export class DriveIndex {
       throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+
+  /**
+   * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+   * dans le dossier de notes" comme parade au balayage limité aux dossiers
+   * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+   * jamais : appelée depuis la boucle d'énumération de rag
+   * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+   * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+   * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+   * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+   * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+   * quelques sauts par prudence (chaîne de raccourcis).
+   */
+  static resolveShortcut(file: GoogleAppsScript.Drive.File): GoogleAppsScript.Drive.File | null {
+    let current = file;
+    for (let hop = 0; hop < 3; hop++) {
+      if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+      const targetId = current.getTargetId();
+      if (!targetId) return null;
+      try {
+        current = DriveApp.getFileById(targetId);
+      } catch {
+        return null;
+      }
+    }
+    return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+  }
+
+  /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+  static createShortcut(folderId: string, targetId: string): GoogleAppsScript.Drive.File {
+    return DriveApp.getFolderById(folderId).createShortcut(targetId);
+  }
+
+  /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+  static listShortcuts(folderId: string): GoogleAppsScript.Drive.File[] {
+    const result: GoogleAppsScript.Drive.File[] = [];
+    const it = DriveApp.getFolderById(folderId).getFiles();
+    while (it.hasNext()) {
+      const file = it.next();
+      if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+    }
+    return result;
+  }
+
+  /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+  static trashFile(fileId: string): void {
+    DriveApp.getFileById(fileId).setTrashed(true);
+  }
+}
+
+/**
+ * Extrait un ID de fichier Drive depuis une URL Drive collée ou un ID brut
+ * (widget "Sources curées", rag) — fonction pure, sans global GAS, testable
+ * hors GAS via vitest comme demandé au §8.
+ */
+export function parseDriveFileId(input: string): string | null {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return null;
+  const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
+  for (const pattern of patterns) {
+    const match = trimmed.match(pattern);
+    if (match) return match[1];
+  }
+  return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
 }

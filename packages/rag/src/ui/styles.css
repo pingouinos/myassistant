@@ -205,3 +205,60 @@ button {
 .form-field .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
 
 .error-text { color: var(--danger); font-size: 12.5px; }
+
+.settings-section { margin-bottom: 18px; }
+.settings-section:last-child { margin-bottom: 0; }
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.settings-section:first-child .settings-section-title { padding-top: 0; border-top: none; }
+
+.curated-add-row { display: flex; gap: 8px; margin-top: 4px; }
+.curated-add-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.curated-add-row input:focus { outline: 2px solid rgba(79, 140, 255, 0.3); border-color: var(--primary); }
+
+.curated-row { border-top: 1px solid var(--border); }
+.curated-row:first-child { border-top: none; }
+.curated-row-main { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.curated-row-main a { color: var(--text); }
+
+.checkbox-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
+
+.documents-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.documents-toolbar input[type="text"],
+.documents-toolbar select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+}
+.documents-toolbar input[type="text"] { flex: 1; min-width: 160px; }
+
+.table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.doc-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.doc-table th, .doc-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.doc-table th { color: var(--text-muted); font-weight: 600; background: #fafbfc; }
+.doc-table td:nth-child(4) { white-space: normal; }
+.doc-table td a { color: var(--primary); }
+.doc-table tbody tr:last-child td { border-bottom: none; }
+.doc-table td .pill { margin: 1px 3px 1px 0; }
