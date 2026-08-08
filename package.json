@@ -3,15 +3,19 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "tsc --build"
+    "typecheck": "tsc --build",
+    "templates": "node scripts/generate-xlsx-templates.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0",
-    "typescript": "^5.7.0",
+    "@google/clasp": "^2.4.2",
     "@types/google-apps-script": "^1.0.0",
-    "@google/clasp": "^2.4.2"
+    "esbuild": "^0.24.0",
+    "exceljs": "^4.4.0",
+    "typescript": "^5.7.0"
   }
 }

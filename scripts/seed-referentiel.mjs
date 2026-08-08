@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Crée (ou migre) le classeur référentiel MYASSISTANT-REFERENCE avec l'ensemble
+ * Crée (ou migre) le classeur référentiel MyAssistant_Reference avec l'ensemble
  * des onglets attendus par packages/core/src/referentiel (ARCHITECTURE.md
  * §4.3, §8 étape 5). Idempotent : un onglet déjà présent n'est jamais
  * recréé ni vidé — seuls les en-têtes manquants sont posés.
@@ -16,51 +16,7 @@
 
 import { google } from 'googleapis';
 import { getAuthorizedClient, SCOPES } from './lib/google-auth.mjs';
-
-const REFERENTIEL_TITLE = 'MYASSISTANT-REFERENCE';
-
-// (nom d'onglet, en-têtes) — les noms de colonnes DOIVENT correspondre
-// exactement à `column` dans packages/core/src/referentiel/types.ts.
-const SHEETS_SPEC = [
-  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName']],
-  ['THEMES', ['code', 'label']],
-  ['SUBTHEMES', ['code', 'label', 'themeCode']],
-  ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
-  ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
-  ['STATUSES', ['code', 'domain', 'label', 'order']],
-  ['DOC_TYPES', ['code', 'label', 'mimeTypes', 'extractor']],
-  [
-    'DOCUMENTS',
-    [
-      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
-      'documentDate', 'author', 'contentHash', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
-      'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
-    ]
-  ],
-  ['MEETINGS', ['id', 'docId', 'series', 'date', 'participants', 'projectCode', 'eventId', 'createdAt', 'updatedAt', 'status']],
-  [
-    'THREADS',
-    [
-      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'themes', 'subThemes', 'software', 'participants',
-      'startDate', 'lastMessageDate', 'messageCount', 'lastHistoryId', 'contentFileId', 'regime',
-      'confidentiality', 'scanStatus', 'scanDate', 'createdAt', 'updatedAt', 'status'
-    ]
-  ],
-  ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
-  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
-  ['CLASSIFICATION_RULES', ['id', 'pattern', 'field', 'value', 'active']],
-  ['CLEANING_RULES', ['type', 'pattern', 'active', 'comment']]
-];
-
-// Jeu initial de logiciels connus (§8 étape 5) — à ajuster à la main une
-// fois le classeur créé (rôles/statuts de migration réels).
-const SEED_SOFTWARE = [
-  ['WINDCHILL', 'Windchill', 'PTC', 'target', 'in_progress'],
-  ['CATIA_V5R33', 'CATIA V5 R33', 'Dassault Systèmes', 'peripheral', 'stable'],
-  ['VPM', 'VPM', 'Dassault Systèmes', 'peripheral', 'stable'],
-  ['CIRCE', 'CIRCE', '', 'source', 'to_replace'],
-  ['CAPITAL', 'Siemens Capital', 'Siemens', 'target', 'in_progress']
-];
+import { REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC as SHEETS_SPEC, SEED_SOFTWARE } from './lib/sheet-schemas.mjs';
 
 async function main() {
   const targetId = process.argv[2];

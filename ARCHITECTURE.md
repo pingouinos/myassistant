@@ -316,7 +316,7 @@ export class SheetRepository<T extends Entity> {
 
 ### 4.3 `referentiel`
 
-Classeur unique **`MYASSISTANT-REFERENCE`**, source de vérité partagée.
+Classeur unique **`MyAssistant_Reference`**, source de vérité partagée.
 
 | Feuille | Rôle |
 |---|---|
