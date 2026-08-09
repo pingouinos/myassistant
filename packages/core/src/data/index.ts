@@ -36,6 +36,41 @@ interface MappedColumn {
 
 type ColumnMap = Record<string, MappedColumn>;
 
+/** En-têtes de colonnes d'un `Schema<T>`, dans l'ordre de déclaration — pour poser une ligne 1 sans dupliquer la liste à la main (voir ensureWorkbook). */
+export function schemaColumns(schema: Record<string, { column: string }>): string[] {
+  return Object.values(schema).map(f => f.column);
+}
+
+/**
+ * Bootstrap d'un classeur partagé (référentiel/index, voir §4.3/§4.3bis) :
+ * crée le classeur si `spreadsheetId` est vide, puis s'assure que chaque
+ * onglet listé existe avec ses en-têtes en ligne 1. Idempotent — un onglet
+ * dont la ligne 1 est déjà posée n'est jamais retouché, aucun risque
+ * d'écraser des données lors d'un second passage. Seul point d'entrée
+ * `SpreadsheetApp` en dehors des méthodes `SheetRepository` déjà présentes
+ * dans ce fichier (règle d'or #2) — les modules appelants ne doivent
+ * jamais appeler `SpreadsheetApp`/`ss.insertSheet` eux-mêmes.
+ */
+export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Array<[string, string[]]>): string {
+  const isNew = !spreadsheetId;
+  const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+
+  sheets.forEach(([name, headers]) => {
+    const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+  });
+
+  if (isNew) {
+    // Le classeur fraîchement créé a toujours un onglet par défaut ("Feuille 1"/"Sheet1") : retiré une fois les vrais onglets posés.
+    const defaultSheet = ss.getSheets().find(s => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+    if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+  }
+
+  return ss.getId();
+}
+
 function serializeValue(value: unknown, type: FieldType): string | number | boolean {
   if (value === undefined || value === null) return '';
   switch (type) {

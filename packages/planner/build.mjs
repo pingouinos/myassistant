@@ -19,6 +19,7 @@ const footerFunctions = [
   'function getPlannerConfigFields() { return App.api.getPlannerConfigFields(); }',
   'function getSharedConfigValues() { return App.api.getSharedConfigValues(); }',
   'function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }',
+  'function discoverSharedConfig() { return App.api.discoverSharedConfig(); }',
   'function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }',
   'function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }',
   'function createTask(payload) { return App.api.createTask(payload); }',

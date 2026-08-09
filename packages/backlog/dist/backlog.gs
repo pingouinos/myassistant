@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 54c57e0 — 2026-08-09T05:18:28.102Z
+ * Build   : 4e6d8a6 — 2026-08-09T05:51:57.930Z
  */
-var BUILD_INFO = { sha: '54c57e0', date: '2026-08-09T05:18:28.102Z' };
+var BUILD_INFO = { sha: '4e6d8a6', date: '2026-08-09T05:51:57.930Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -117,9 +117,13 @@ var App = (() => {
   };
   var LockTimeoutError = class extends AppError {
   };
+  var ExtractionError = class extends AppError {
+  };
   var ReferentielError = class extends AppError {
   };
   var DocsApiError = class extends AppError {
+  };
+  var ValidationError = class extends AppError {
   };
 
   // ../core/src/data/index.ts
@@ -683,6 +687,130 @@ var App = (() => {
     }
   };
 
+  // ../core/src/drive/index.ts
+  var DriveIndex = class _DriveIndex {
+    /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
+    static contentHash(extractedText) {
+      const normalized = extractedText.trim().replace(/\s+/g, " ");
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normalized);
+      return digestBytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    }
+    static hasChanged(previousHash, newText) {
+      return _DriveIndex.contentHash(newText) !== previousHash;
+    }
+    /** Écrase un fichier Markdown existant du même nom dans ce dossier, ou le crée s'il n'existe pas. Retourne son ID Drive (stable). */
+    static writeMarkdown(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
+    static writeContent(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    static writeOrOverwrite(folderId, filename, content) {
+      const folder = DriveApp.getFolderById(folderId);
+      const existing = folder.getFilesByName(filename);
+      if (existing.hasNext()) {
+        const file = existing.next();
+        file.setContent(content);
+        return file.getId();
+      }
+      const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
+      return created.getId();
+    }
+    /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
+    static isWritable(fileId) {
+      try {
+        const file = DriveApp.getFileById(fileId);
+        const email = Session.getActiveUser().getEmail();
+        const access = file.getAccess(email);
+        return access === DriveApp.Permission.EDIT || access === DriveApp.Permission.OWNER;
+      } catch (e) {
+        throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    /**
+     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+     * dans le dossier de notes" comme parade au balayage limité aux dossiers
+     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+     * jamais : appelée depuis la boucle d'énumération de rag
+     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+     * quelques sauts par prudence (chaîne de raccourcis).
+     */
+    static resolveShortcut(file) {
+      let current = file;
+      for (let hop = 0; hop < 3; hop++) {
+        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+        const targetId = current.getTargetId();
+        if (!targetId) return null;
+        try {
+          current = DriveApp.getFileById(targetId);
+        } catch {
+          return null;
+        }
+      }
+      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+    }
+    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+    static createShortcut(folderId, targetId) {
+      return DriveApp.getFolderById(folderId).createShortcut(targetId);
+    }
+    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+    static listShortcuts(folderId) {
+      const result = [];
+      const it = DriveApp.getFolderById(folderId).getFiles();
+      while (it.hasNext()) {
+        const file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+      }
+      return result;
+    }
+    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+    static trashFile(fileId) {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    }
+    /**
+     * Écrit (ou écrase) le fichier de découverte partagé entre les trois
+     * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
+     * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
+     * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
+     * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+     */
+    static writeSharedConfig(values) {
+      const json = JSON.stringify(values, null, 2);
+      const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (existing.hasNext()) {
+        existing.next().setContent(json);
+      } else {
+        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+      }
+    }
+    /**
+     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+     * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
+     * d'erreur pour une simple absence. Lève en revanche si le nom est
+     * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * potentiellement le mauvais classeur.
+     */
+    static discoverSharedConfig() {
+      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (!it.hasNext()) return null;
+      const file = it.next();
+      if (it.hasNext()) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      }
+      try {
+        return JSON.parse(file.getBlob().getDataAsString());
+      } catch (e) {
+        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
+
   // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
   var MAX_LOG_ROWS = 1e4;
@@ -1123,6 +1251,9 @@ ${stack}`
     <div class="modal-header">
       <h3 data-i18n="settings.title"></h3>
       <button type="button" onclick="closeSettingsModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div class="settings-discover-row">
+      <button type="button" onclick="handleDiscoverSharedConfig()" data-i18n="settings.discover"></button>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
@@ -1633,6 +1764,10 @@ tbody tr:hover {
   margin-bottom: 14px;
 }
 
+.settings-discover-row {
+  margin-bottom: 14px;
+}
+
 .form-group {
   margin-bottom: 10px;
 }
@@ -1712,6 +1847,9 @@ const STRINGS = {
     'action.updateAction': 'Mettre \xE0 jour',
     'settings.tooltip': 'R\xE9glages',
     'settings.title': 'R\xE9glages',
+    'settings.discover': 'D\xE9couvrir la config partag\xE9e',
+    'settings.discoverNone': 'Aucune config partag\xE9e trouv\xE9e \u2014 lance d\\'abord le bootstrap depuis les r\xE9glages de rag.',
+    'settings.discoverApplied': 'Config partag\xE9e appliqu\xE9e aux champs ci-dessous \u2014 v\xE9rifie puis enregistre.',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -1786,6 +1924,9 @@ const STRINGS = {
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
+    'settings.discover': 'Discover shared config',
+    'settings.discoverNone': 'No shared config found \u2014 run the bootstrap from rag\\'s settings first.',
+    'settings.discoverApplied': 'Shared config applied to the fields below \u2014 check, then save.',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -2366,6 +2507,36 @@ function closeSettingsModal() {
   document.getElementById('settingsModal').classList.remove('active');
 }
 
+/**
+ * Retrouve les IDs de classeurs publi\xE9s par le bootstrap de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA74.3bis) et les applique
+ * aux champs du formulaire d\xE9j\xE0 ouvert \u2014 ne fait qu'y \xE9crire les valeurs,
+ * l'enregistrement reste un geste explicite (bouton "Enregistrer").
+ */
+function handleDiscoverSharedConfig() {
+  var status = document.getElementById('settingsStatus');
+  status.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (shared) {
+      if (!shared) {
+        status.textContent = t('settings.discoverNone');
+        return;
+      }
+      var mapping = { referentielSpreadsheetId: 'REFERENTIEL_SPREADSHEET_ID', indexSpreadsheetId: 'INDEX_SPREADSHEET_ID' };
+      Object.keys(mapping).forEach(function (sharedKey) {
+        if (!shared[sharedKey]) return;
+        var input = document.querySelector('.settings-field[data-key="' + mapping[sharedKey] + '"]');
+        if (input) input.value = shared[sharedKey];
+      });
+      status.textContent = t('settings.discoverApplied');
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = t('common.error') + err.message;
+    })
+    .api_discoverSharedConfig();
+}
+
 function handleSaveSettings() {
   var values = {};
   document.querySelectorAll('.settings-field').forEach(function (el) {
@@ -2416,6 +2587,10 @@ function handleSaveSettings() {
     setConfigValues(values) {
       setConfigValues(values);
       return getConfigValues();
+    },
+    /** Retrouve les IDs de classeurs partagés publiés par le bootstrap de rag (ARCHITECTURE.md §4.3bis) — `null` si rag n'a encore rien publié. */
+    discoverSharedConfig() {
+      return DriveIndex.discoverSharedConfig();
     }
   };
   return __toCommonJS(main_exports);
@@ -2429,4 +2604,5 @@ function api_updateActionStatus(id, status) { return App.api.updateActionStatus(
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
+function api_discoverSharedConfig() { return App.api.discoverSharedConfig(); }
 function version() { return BUILD_INFO; }

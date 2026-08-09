@@ -93,6 +93,9 @@ var STRINGS = {
     'sharedConfig.desc': "Propriétés de script de ce projet Apps Script (feuille référentiel, e-mail d'alerte...). Affecte ce déploiement pour tout le monde — même principe que l'écran de réglages de rag/backlog.",
     'sharedConfig.save': 'Enregistrer les réglages',
     'sharedConfig.savedMsg': 'Réglages enregistrés.',
+    'sharedConfig.discover': 'Découvrir la config partagée',
+    'sharedConfig.discoverNone': "Aucune config partagée trouvée — lance d'abord le bootstrap depuis les réglages de rag.",
+    'sharedConfig.discoverApplied': 'Config partagée appliquée au champ ci-dessus — vérifie puis enregistre.',
     'export.title': 'Exporter en PNG',
     'export.from': 'Du',
     'export.to': 'Au',
@@ -203,6 +206,9 @@ var STRINGS = {
     'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone — same idea as the settings screen in rag/backlog.',
     'sharedConfig.save': 'Save settings',
     'sharedConfig.savedMsg': 'Settings saved.',
+    'sharedConfig.discover': 'Discover shared config',
+    'sharedConfig.discoverNone': 'No shared config found — run the bootstrap from rag\'s settings first.',
+    'sharedConfig.discoverApplied': 'Shared config applied to the field above — check, then save.',
     'export.title': 'Export as PNG',
     'export.from': 'From',
     'export.to': 'To',
@@ -1094,6 +1100,7 @@ function wireConfigEvents_() {
   });
   document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
   document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
+  document.getElementById('btnDiscoverSharedConfig').addEventListener('click', handleDiscoverSharedConfig_);
 }
 
 /**
@@ -1192,6 +1199,34 @@ function renderSharedConfigSection_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .getPlannerConfigFields();
+}
+
+/**
+ * Retrouve les IDs de classeurs publiés par le bootstrap de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §4.3bis) et les applique
+ * au champ REFERENTIEL_SPREADSHEET_ID déjà rendu — seul champ partagé
+ * pertinent pour planner aujourd'hui (INDEX_SPREADSHEET_ID ne fait pas
+ * partie de ses CONFIG_FIELDS). N'enregistre rien : geste explicite via
+ * "Enregistrer les réglages" ensuite.
+ */
+function handleDiscoverSharedConfig_() {
+  var statusEl = document.getElementById('sharedConfigStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (shared) {
+      if (!shared || !shared.referentielSpreadsheetId) {
+        statusEl.innerHTML = '<div class="config-error">' + escapeHtml_(t('sharedConfig.discoverNone')) + '</div>';
+        return;
+      }
+      var input = document.querySelector('.shared-config-field[data-key="REFERENTIEL_SPREADSHEET_ID"]');
+      if (input) input.value = shared.referentielSpreadsheetId;
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('sharedConfig.discoverApplied')) + '</div>';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .discoverSharedConfig();
 }
 
 /** Enregistre tous les champs du formulaire de réglages partagés en un seul appel serveur. */

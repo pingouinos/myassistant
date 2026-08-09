@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 54c57e0 — 2026-08-09T05:18:28.225Z
+ * Build   : 4e6d8a6 — 2026-08-09T05:51:58.025Z
  */
-var BUILD_INFO = { sha: '54c57e0', date: '2026-08-09T05:18:28.225Z' };
+var BUILD_INFO = { sha: '4e6d8a6', date: '2026-08-09T05:51:58.025Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -419,6 +419,10 @@ var App = (() => {
   };
   var LockTimeoutError = class extends AppError {
   };
+  var ExtractionError = class extends AppError {
+  };
+  var ValidationError = class extends AppError {
+  };
 
   // ../core/src/ids/index.ts
   var SEQUENCE_WIDTH = 6;
@@ -468,6 +472,130 @@ var App = (() => {
       return `LNK-${hex}`;
     }
   };
+
+  // ../core/src/drive/index.ts
+  var DriveIndex = class _DriveIndex {
+    /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
+    static contentHash(extractedText) {
+      const normalized = extractedText.trim().replace(/\s+/g, " ");
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normalized);
+      return digestBytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    }
+    static hasChanged(previousHash, newText) {
+      return _DriveIndex.contentHash(newText) !== previousHash;
+    }
+    /** Écrase un fichier Markdown existant du même nom dans ce dossier, ou le crée s'il n'existe pas. Retourne son ID Drive (stable). */
+    static writeMarkdown(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
+    static writeContent(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    static writeOrOverwrite(folderId, filename, content) {
+      const folder = DriveApp.getFolderById(folderId);
+      const existing = folder.getFilesByName(filename);
+      if (existing.hasNext()) {
+        const file = existing.next();
+        file.setContent(content);
+        return file.getId();
+      }
+      const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
+      return created.getId();
+    }
+    /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
+    static isWritable(fileId) {
+      try {
+        const file = DriveApp.getFileById(fileId);
+        const email = Session.getActiveUser().getEmail();
+        const access = file.getAccess(email);
+        return access === DriveApp.Permission.EDIT || access === DriveApp.Permission.OWNER;
+      } catch (e) {
+        throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    /**
+     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+     * dans le dossier de notes" comme parade au balayage limité aux dossiers
+     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+     * jamais : appelée depuis la boucle d'énumération de rag
+     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+     * quelques sauts par prudence (chaîne de raccourcis).
+     */
+    static resolveShortcut(file) {
+      let current = file;
+      for (let hop = 0; hop < 3; hop++) {
+        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+        const targetId = current.getTargetId();
+        if (!targetId) return null;
+        try {
+          current = DriveApp.getFileById(targetId);
+        } catch {
+          return null;
+        }
+      }
+      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+    }
+    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+    static createShortcut(folderId, targetId) {
+      return DriveApp.getFolderById(folderId).createShortcut(targetId);
+    }
+    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+    static listShortcuts(folderId) {
+      const result = [];
+      const it = DriveApp.getFolderById(folderId).getFiles();
+      while (it.hasNext()) {
+        const file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+      }
+      return result;
+    }
+    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+    static trashFile(fileId) {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    }
+    /**
+     * Écrit (ou écrase) le fichier de découverte partagé entre les trois
+     * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
+     * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
+     * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
+     * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+     */
+    static writeSharedConfig(values) {
+      const json = JSON.stringify(values, null, 2);
+      const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (existing.hasNext()) {
+        existing.next().setContent(json);
+      } else {
+        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+      }
+    }
+    /**
+     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+     * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
+     * d'erreur pour une simple absence. Lève en revanche si le nom est
+     * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * potentiellement le mauvais classeur.
+     */
+    static discoverSharedConfig() {
+      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (!it.hasNext()) return null;
+      const file = it.next();
+      if (it.hasNext()) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      }
+      try {
+        return JSON.parse(file.getBlob().getDataAsString());
+      } catch (e) {
+        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
 
   // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
@@ -733,6 +861,10 @@ ${stack}`
     assertIsAdmin();
     setConfigValues(values);
     return getConfigValues();
+  }
+  function discoverSharedConfig() {
+    assertIsAdmin();
+    return DriveIndex.discoverSharedConfig();
   }
 
   // src/service/schema.ts
@@ -1379,6 +1511,7 @@ ${stack}`
          Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.</p>
       <div id="sharedConfigFields"></div>
       <div class="config-actions">
+        <button type="button" class="btn btn-ghost" id="btnDiscoverSharedConfig"><span data-icon="search"></span> <span data-i18n="sharedConfig.discover">Discover shared config</span></button>
         <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
       </div>
       <div id="sharedConfigStatus" class="config-status"></div>
@@ -2051,6 +2184,9 @@ var STRINGS = {
     'sharedConfig.desc': "Propri\xE9t\xE9s de script de ce projet Apps Script (feuille r\xE9f\xE9rentiel, e-mail d'alerte...). Affecte ce d\xE9ploiement pour tout le monde \u2014 m\xEAme principe que l'\xE9cran de r\xE9glages de rag/backlog.",
     'sharedConfig.save': 'Enregistrer les r\xE9glages',
     'sharedConfig.savedMsg': 'R\xE9glages enregistr\xE9s.',
+    'sharedConfig.discover': 'D\xE9couvrir la config partag\xE9e',
+    'sharedConfig.discoverNone': "Aucune config partag\xE9e trouv\xE9e \u2014 lance d'abord le bootstrap depuis les r\xE9glages de rag.",
+    'sharedConfig.discoverApplied': 'Config partag\xE9e appliqu\xE9e au champ ci-dessus \u2014 v\xE9rifie puis enregistre.',
     'export.title': 'Exporter en PNG',
     'export.from': 'Du',
     'export.to': 'Au',
@@ -2161,6 +2297,9 @@ var STRINGS = {
     'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.',
     'sharedConfig.save': 'Save settings',
     'sharedConfig.savedMsg': 'Settings saved.',
+    'sharedConfig.discover': 'Discover shared config',
+    'sharedConfig.discoverNone': 'No shared config found \u2014 run the bootstrap from rag\\'s settings first.',
+    'sharedConfig.discoverApplied': 'Shared config applied to the field above \u2014 check, then save.',
     'export.title': 'Export as PNG',
     'export.from': 'From',
     'export.to': 'To',
@@ -3052,6 +3191,7 @@ function wireConfigEvents_() {
   });
   document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
   document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
+  document.getElementById('btnDiscoverSharedConfig').addEventListener('click', handleDiscoverSharedConfig_);
 }
 
 /**
@@ -3150,6 +3290,34 @@ function renderSharedConfigSection_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .getPlannerConfigFields();
+}
+
+/**
+ * Retrouve les IDs de classeurs publi\xE9s par le bootstrap de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA74.3bis) et les applique
+ * au champ REFERENTIEL_SPREADSHEET_ID d\xE9j\xE0 rendu \u2014 seul champ partag\xE9
+ * pertinent pour planner aujourd'hui (INDEX_SPREADSHEET_ID ne fait pas
+ * partie de ses CONFIG_FIELDS). N'enregistre rien : geste explicite via
+ * "Enregistrer les r\xE9glages" ensuite.
+ */
+function handleDiscoverSharedConfig_() {
+  var statusEl = document.getElementById('sharedConfigStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (shared) {
+      if (!shared || !shared.referentielSpreadsheetId) {
+        statusEl.innerHTML = '<div class="config-error">' + escapeHtml_(t('sharedConfig.discoverNone')) + '</div>';
+        return;
+      }
+      var input = document.querySelector('.shared-config-field[data-key="REFERENTIEL_SPREADSHEET_ID"]');
+      if (input) input.value = shared.referentielSpreadsheetId;
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('sharedConfig.discoverApplied')) + '</div>';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .discoverSharedConfig();
 }
 
 /** Enregistre tous les champs du formulaire de r\xE9glages partag\xE9s en un seul appel serveur. */
@@ -4391,6 +4559,7 @@ function colorForRootAncestor_(rootId) {
     getPlannerConfigFields,
     getSharedConfigValues,
     setSharedConfigValues: (values) => setSharedConfigValues(values),
+    discoverSharedConfig,
     setupSampleSheet,
     getProjectData,
     createTask: (payload) => createTask(payload),
@@ -4411,6 +4580,7 @@ function setProjectAdmins(emails) { return App.api.setProjectAdmins(emails); }
 function getPlannerConfigFields() { return App.api.getPlannerConfigFields(); }
 function getSharedConfigValues() { return App.api.getSharedConfigValues(); }
 function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }
+function discoverSharedConfig() { return App.api.discoverSharedConfig(); }
 function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }
 function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }
 function createTask(payload) { return App.api.createTask(payload); }

@@ -11,7 +11,8 @@ import {
   setProjectAdmins,
   getPlannerConfigFields,
   getSharedConfigValues,
-  setSharedConfigValues
+  setSharedConfigValues,
+  discoverSharedConfig
 } from './service/config';
 import { setupSampleSheet } from './service/setup';
 import type { TaskFormData } from './service/tasks';
@@ -45,6 +46,7 @@ export const api = {
   getPlannerConfigFields,
   getSharedConfigValues,
   setSharedConfigValues: (values: Record<string, string>) => setSharedConfigValues(values),
+  discoverSharedConfig,
   setupSampleSheet,
   getProjectData,
   createTask: (payload: TaskFormData) => createTask(payload),

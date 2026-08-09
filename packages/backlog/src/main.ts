@@ -5,7 +5,7 @@
 
 import { listActions, createAction, updateAction, updateActionStatus, ActionPayload } from './service';
 import { syncMeetingNotesTrigger } from './sync';
-import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
+import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -48,5 +48,9 @@ export const api = {
   setConfigValues(values: Record<string, string>): Record<string, string> {
     setConfigValues(values);
     return getConfigValues();
+  },
+  /** Retrouve les IDs de classeurs partagés publiés par le bootstrap de rag (ARCHITECTURE.md §4.3bis) — `null` si rag n'a encore rien publié. */
+  discoverSharedConfig(): Record<string, string> | null {
+    return DriveIndex.discoverSharedConfig();
   }
 };

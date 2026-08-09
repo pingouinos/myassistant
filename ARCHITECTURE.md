@@ -259,6 +259,15 @@ Lever le doute sur `clasp` :
 
 Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devient facultatif.
 
+### 3.8 Bootstrap et découverte de config
+
+Sans `clasp` (§3.7), les trois `ScriptProperties` restent à saisir à la main — mais **les classeurs/dossiers qu'elles pointent n'ont pas besoin d'être créés à la main**, une fois déployé : le script tourne déjà avec les scopes Drive/Sheets déclarés en §3.6, sans OAuth supplémentaire (contrairement aux `scripts/*.mjs`, qui tournent hors Apps Script et doivent s'authentifier depuis zéro — voir `scripts/lib/google-auth.mjs`).
+
+- **Bootstrap** (`rag`, Réglages → panneau "Créer les classeurs et dossiers manquants") : crée `MyAssistant_Reference`/`MyAssistant_Index` (en-têtes dérivées des `*_SCHEMA` de `core/referentiel`/`core/links` — `core/data`'s `ensureWorkbook`/`schemaColumns`, jamais de liste dupliquée à la main) et l'arborescence de dossiers Drive par défaut de `rag`, sans jamais toucher un champ déjà configuré. Ne fait que pré-remplir le formulaire de Réglages : c'est toujours l'utilisateur qui clique "Enregistrer".
+- **Découverte** (`core/drive`'s `DriveIndex.writeSharedConfig`/`discoverSharedConfig`) : une fois `REFERENTIEL_SPREADSHEET_ID`/`INDEX_SPREADSHEET_ID` effectivement enregistrés dans `rag`, ils sont publiés dans un fichier `myassistant-config.json` sur le Drive du compte — retrouvé **par nom**, jamais par ID (c'est justement l'ID qu'on veut éviter de devoir connaître à l'avance). `backlog`/`planner` ont chacun un bouton "Découvrir la config partagée" qui le relit et pré-remplit leurs propres champs partagés.
+
+**Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — la découverte élimine la création manuelle des classeurs et la recherche des IDs, pas le fait de cliquer "Enregistrer" dans les Réglages de chacun des trois projets. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre.
+
 ---
 
 ## 4. Le module `core`

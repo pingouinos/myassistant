@@ -19,7 +19,7 @@
  * cette fonction pure — testable hors GAS via vitest, comme demandé au §8.
  */
 
-import { ExtractionError } from '../errors';
+import { ExtractionError, ValidationError } from '../errors';
 
 export class DriveIndex {
   /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
@@ -114,7 +114,48 @@ export class DriveIndex {
   static trashFile(fileId: string): void {
     DriveApp.getFileById(fileId).setTrashed(true);
   }
+
+  /**
+   * Écrit (ou écrase) le fichier de découverte partagé entre les trois
+   * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
+   * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
+   * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
+   * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+   */
+  static writeSharedConfig(values: Record<string, string>): void {
+    const json = JSON.stringify(values, null, 2);
+    const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+    if (existing.hasNext()) {
+      existing.next().setContent(json);
+    } else {
+      DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+    }
+  }
+
+  /**
+   * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+   * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
+   * d'erreur pour une simple absence. Lève en revanche si le nom est
+   * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+   * potentiellement le mauvais classeur.
+   */
+  static discoverSharedConfig(): Record<string, string> | null {
+    const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+    if (!it.hasNext()) return null;
+    const file = it.next();
+    if (it.hasNext()) {
+      throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive — remove the duplicates before discovering config.`);
+    }
+    try {
+      return JSON.parse(file.getBlob().getDataAsString());
+    } catch (e) {
+      throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 }
+
+/** Nom du fichier de découverte partagé (voir writeSharedConfig/discoverSharedConfig) — un seul par compte Google, cherché par nom sur tout le Drive. */
+export const SHARED_CONFIG_FILENAME = 'myassistant-config.json';
 
 /**
  * Extrait un ID de fichier Drive depuis une URL Drive collée ou un ID brut

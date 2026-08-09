@@ -9,13 +9,14 @@
  * l'éditeur Apps Script.
  */
 
-import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
+import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
+import { bootstrapRag, BootstrapResult } from './bootstrap';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -170,7 +171,22 @@ export const api = {
   },
   setConfigValues(values: Record<string, string>): Record<string, string> {
     setConfigValues(values);
-    return getConfigValues();
+    const saved = getConfigValues();
+    // Publie les IDs partagés pour que backlog/planner puissent les
+    // découvrir sans copier/coller (voir DriveIndex.discoverSharedConfig,
+    // ARCHITECTURE.md §4.3bis) — seulement une fois effectivement
+    // enregistrés ici, jamais avant, et seulement rag (le "propriétaire"
+    // du bootstrap) écrit ce fichier.
+    if (saved.REFERENTIEL_SPREADSHEET_ID && saved.INDEX_SPREADSHEET_ID) {
+      DriveIndex.writeSharedConfig({
+        referentielSpreadsheetId: saved.REFERENTIEL_SPREADSHEET_ID,
+        indexSpreadsheetId: saved.INDEX_SPREADSHEET_ID
+      });
+    }
+    return saved;
+  },
+  bootstrap(): BootstrapResult {
+    return bootstrapRag();
   },
   listDriveFolders(parentId?: string, includeSpreadsheets = false): DriveFolderListing {
     return listDriveFolders(parentId, includeSpreadsheets);

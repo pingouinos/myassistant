@@ -29,6 +29,9 @@ const STRINGS = {
     'action.updateAction': 'Mettre à jour',
     'settings.tooltip': 'Réglages',
     'settings.title': 'Réglages',
+    'settings.discover': 'Découvrir la config partagée',
+    'settings.discoverNone': 'Aucune config partagée trouvée — lance d\'abord le bootstrap depuis les réglages de rag.',
+    'settings.discoverApplied': 'Config partagée appliquée aux champs ci-dessous — vérifie puis enregistre.',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -103,6 +106,9 @@ const STRINGS = {
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
+    'settings.discover': 'Discover shared config',
+    'settings.discoverNone': 'No shared config found — run the bootstrap from rag\'s settings first.',
+    'settings.discoverApplied': 'Shared config applied to the fields below — check, then save.',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -681,6 +687,36 @@ function openSettingsModal() {
 
 function closeSettingsModal() {
   document.getElementById('settingsModal').classList.remove('active');
+}
+
+/**
+ * Retrouve les IDs de classeurs publiés par le bootstrap de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §4.3bis) et les applique
+ * aux champs du formulaire déjà ouvert — ne fait qu'y écrire les valeurs,
+ * l'enregistrement reste un geste explicite (bouton "Enregistrer").
+ */
+function handleDiscoverSharedConfig() {
+  var status = document.getElementById('settingsStatus');
+  status.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (shared) {
+      if (!shared) {
+        status.textContent = t('settings.discoverNone');
+        return;
+      }
+      var mapping = { referentielSpreadsheetId: 'REFERENTIEL_SPREADSHEET_ID', indexSpreadsheetId: 'INDEX_SPREADSHEET_ID' };
+      Object.keys(mapping).forEach(function (sharedKey) {
+        if (!shared[sharedKey]) return;
+        var input = document.querySelector('.settings-field[data-key="' + mapping[sharedKey] + '"]');
+        if (input) input.value = shared[sharedKey];
+      });
+      status.textContent = t('settings.discoverApplied');
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = t('common.error') + err.message;
+    })
+    .api_discoverSharedConfig();
 }
 
 function handleSaveSettings() {

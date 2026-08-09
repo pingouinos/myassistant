@@ -12,7 +12,7 @@
  * partagées avec les deux autres modules.
  */
 
-import { getConfig, setConfigValue, setConfigValues, invalidateConfigCache, CONFIG_FIELDS, getConfigValues } from '@myassistant/core';
+import { getConfig, setConfigValue, setConfigValues, invalidateConfigCache, CONFIG_FIELDS, getConfigValues, DriveIndex } from '@myassistant/core';
 import type { ConfigFieldDescriptor } from '@myassistant/core';
 import { CACHE_KEYS, cacheGet, cacheSet, clearAllCaches } from './cache';
 
@@ -185,6 +185,12 @@ export function setSharedConfigValues(values: Record<string, string>): Record<st
   assertIsAdmin();
   setConfigValues(values);
   return getConfigValues();
+}
+
+/** Retrouve les IDs de classeurs partagés publiés par le bootstrap de rag (ARCHITECTURE.md §4.3bis) — `null` si rag n'a encore rien publié. */
+export function discoverSharedConfig(): Record<string, string> | null {
+  assertIsAdmin();
+  return DriveIndex.discoverSharedConfig();
 }
 
 export { getConfig, setConfigValue, invalidateConfigCache };

@@ -348,6 +348,17 @@ button {
 
 .checkbox-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
 
+.bootstrap-panel {
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bootstrap-panel h3 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.bootstrap-panel h3 .icon { width: 15px; height: 15px; }
+.bootstrap-panel .field-hint { margin: 0 0 10px; }
+
 .curated-sources-panel {
   margin: 12px 0;
   padding: 12px 14px;

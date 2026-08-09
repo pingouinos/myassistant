@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 54c57e0 — 2026-08-09T05:18:28.337Z
+ * Build   : 4e6d8a6 — 2026-08-09T05:51:58.127Z
  */
-var BUILD_INFO = { sha: '54c57e0', date: '2026-08-09T05:18:28.337Z' };
+var BUILD_INFO = { sha: '4e6d8a6', date: '2026-08-09T05:51:58.127Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -129,6 +129,24 @@ var App = (() => {
   };
 
   // ../core/src/data/index.ts
+  function schemaColumns(schema) {
+    return Object.values(schema).map((f) => f.column);
+  }
+  function ensureWorkbook(spreadsheetId, title, sheets) {
+    const isNew = !spreadsheetId;
+    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+    sheets.forEach(([name, headers]) => {
+      const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    });
+    if (isNew) {
+      const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+      if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+    }
+    return ss.getId();
+  }
   function serializeValue(value, type) {
     if (value === void 0 || value === null) return "";
     switch (type) {
@@ -449,6 +467,19 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
+  var MEETINGS_SHEET_NAME = "MEETINGS";
+  var MEETINGS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    docId: { column: "docId", type: "string" },
+    series: { column: "series", type: "string" },
+    date: { column: "date", type: "string" },
+    participants: { column: "participants", type: "stringArray" },
+    projectCode: { column: "projectCode", type: "string" },
+    eventId: { column: "eventId", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var THREADS_SHEET_NAME = "THREADS";
   var THREADS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -503,6 +534,25 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/index.ts
+  var REFERENTIEL_WORKBOOK_TITLE = "MyAssistant_Reference";
+  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var REFERENTIEL_SHEET_SCHEMAS = [
+    [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
+    [THEMES_SHEET_NAME, THEMES_SCHEMA],
+    [SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA],
+    [SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA],
+    [PEOPLE_SHEET_NAME, PEOPLE_SCHEMA],
+    [STATUSES_SHEET_NAME, STATUSES_SCHEMA],
+    [DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA],
+    [CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA],
+    [CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA]
+  ];
+  var INDEX_SHEET_SCHEMAS = [
+    [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
+    [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
+    [THREADS_SHEET_NAME, THREADS_SCHEMA],
+    [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
+  ];
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v1";
   var REFERENCE_TABLE_CACHE_KEYS = [
@@ -662,6 +712,19 @@ var App = (() => {
     return new SheetRepository(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
   }
 
+  // ../core/src/links/index.ts
+  var LINKS_SHEET_NAME = "LINKS";
+  var LINKS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    sourceId: { column: "sourceId", type: "string" },
+    targetId: { column: "targetId", type: "string" },
+    relation: { column: "relation", type: "string" },
+    createdBy: { column: "createdBy", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+
   // ../core/src/jobs/index.ts
   var MAX_ATTEMPTS = 3;
   var JobRunner = class _JobRunner {
@@ -818,7 +881,44 @@ var App = (() => {
     static trashFile(fileId) {
       DriveApp.getFileById(fileId).setTrashed(true);
     }
+    /**
+     * Écrit (ou écrase) le fichier de découverte partagé entre les trois
+     * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
+     * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
+     * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
+     * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+     */
+    static writeSharedConfig(values) {
+      const json = JSON.stringify(values, null, 2);
+      const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (existing.hasNext()) {
+        existing.next().setContent(json);
+      } else {
+        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+      }
+    }
+    /**
+     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+     * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
+     * d'erreur pour une simple absence. Lève en revanche si le nom est
+     * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * potentiellement le mauvais classeur.
+     */
+    static discoverSharedConfig() {
+      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (!it.hasNext()) return null;
+      const file = it.next();
+      if (it.hasNext()) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      }
+      try {
+        return JSON.parse(file.getBlob().getDataAsString());
+      } catch (e) {
+        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   };
+  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
   function parseDriveFileId(input) {
     const trimmed = (input || "").trim();
     if (!trimmed) return null;
@@ -1616,8 +1716,58 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     }
   }
 
+  // src/bootstrap/index.ts
+  var ROOT_FOLDER_NAME = "MyAssistant";
+  var DOCUMENTS_FOLDER_NAME = "Documents \xE0 scanner";
+  var MEETING_NOTES_FOLDER_NAME = "Notes de r\xE9union";
+  var CURATED_FOLDER_NAME = "Sources individuelles";
+  var MARKDOWN_FOLDER_NAME = "Markdown GEM";
+  var CONTENT_FOLDER_NAME = "Contenu extrait";
+  function toColumnSheets_(schemas) {
+    return schemas.map(([name, schema]) => [name, schemaColumns(schema)]);
+  }
+  function ensureRootFolder_() {
+    const it = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
+    return it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  }
+  function ensureFolder_(parent, name) {
+    const existing = parent.getFoldersByName(name);
+    return existing.hasNext() ? existing.next() : parent.createFolder(name);
+  }
+  function bootstrapRag() {
+    const config = getConfig();
+    const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS));
+    const indexSpreadsheetId = ensureWorkbook(
+      config.indexSpreadsheetId,
+      INDEX_WORKBOOK_TITLE,
+      toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]])
+    );
+    let scanFolderIds = config.scanFolderIds;
+    let meetingNotesFolderId = config.meetingNotesFolderId;
+    let curatedFolderId = config.curatedFolderId;
+    let markdownFolderId = config.markdownFolderId;
+    let contentFolderId = config.contentFolderId;
+    if (!scanFolderIds.length || !meetingNotesFolderId || !curatedFolderId || !markdownFolderId || !contentFolderId) {
+      const root = ensureRootFolder_();
+      if (!scanFolderIds.length) {
+        const documentsFolder = ensureFolder_(root, DOCUMENTS_FOLDER_NAME);
+        const meetingNotesFolder = ensureFolder_(root, MEETING_NOTES_FOLDER_NAME);
+        scanFolderIds = [documentsFolder.getId(), meetingNotesFolder.getId()];
+        meetingNotesFolderId = meetingNotesFolder.getId();
+      } else if (!meetingNotesFolderId) {
+        const meetingNotesFolder = ensureFolder_(root, MEETING_NOTES_FOLDER_NAME);
+        meetingNotesFolderId = meetingNotesFolder.getId();
+        scanFolderIds = scanFolderIds.concat(meetingNotesFolderId);
+      }
+      if (!curatedFolderId) curatedFolderId = ensureFolder_(root, CURATED_FOLDER_NAME).getId();
+      if (!markdownFolderId) markdownFolderId = ensureFolder_(root, MARKDOWN_FOLDER_NAME).getId();
+      if (!contentFolderId) contentFolderId = ensureFolder_(root, CONTENT_FOLDER_NAME).getId();
+    }
+    return { referentielSpreadsheetId, indexSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
+  }
+
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n          <div id="curated-sources-list" class="folder-selection-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n          <div id="curated-sources-list" class="folder-selection-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="bootstrap-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="bootstrap.title"></span></h3>\n          <p class="field-hint" data-i18n="bootstrap.desc"></p>\n          <button id="btn-bootstrap" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="bootstrap.run"></span></button>\n          <div id="bootstrap-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
   var styles_default = `:root {
@@ -1970,6 +2120,17 @@ button {
 
 .checkbox-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
 
+.bootstrap-panel {
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bootstrap-panel h3 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.bootstrap-panel h3 .icon { width: 15px; height: 15px; }
+.bootstrap-panel .field-hint { margin: 0 0 10px; }
+
 .curated-sources-panel {
   margin: 12px 0;
   padding: 12px 14px;
@@ -2053,6 +2214,10 @@ var STRINGS = {
     'status.title': '\xC9tat & quarantaine',
     'settings.title': 'R\xE9glages',
     'settings.desc': 'Mise \xE0 jour des propri\xE9t\xE9s sp\xE9cifiques du RAG',
+    'bootstrap.title': 'Cr\xE9er les classeurs et dossiers manquants',
+    'bootstrap.desc': 'Cr\xE9e les classeurs r\xE9f\xE9rentiel/index et l\u2019arborescence de dossiers Drive par d\xE9faut, en ne touchant jamais un champ d\xE9j\xE0 configur\xE9. Publie ensuite les IDs des classeurs partag\xE9s pour que backlog/planner puissent les d\xE9couvrir depuis leurs propres r\xE9glages, sans copier/coller \u2014 voir le bouton "D\xE9couvrir la config partag\xE9e".',
+    'bootstrap.run': 'Lancer le bootstrap',
+    'bootstrap.done': 'Classeurs et dossiers cr\xE9\xE9s \u2014 v\xE9rifie les champs ci-dessous puis clique sur Enregistrer.',
     'action.runScan': 'Lancer le scan',
     'action.generate': 'G\xE9n\xE9rer',
     'action.refresh': 'Rafra\xEEchir',
@@ -2163,6 +2328,10 @@ var STRINGS = {
     'status.title': 'Status & quarantine',
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project \u2014 only affects rag (see ARCHITECTURE.md \xA74.4: siloed, not shared with backlog/planner).',
+    'bootstrap.title': 'Create missing workbooks and folders',
+    'bootstrap.desc': 'Creates the referentiel/index workbooks and the default Drive folder tree, never touching a field that\\'s already configured. Then publishes the shared workbook IDs so backlog/planner can discover them from their own settings, without copy-pasting \u2014 see the "Discover shared config" button.',
+    'bootstrap.run': 'Run bootstrap',
+    'bootstrap.done': 'Workbooks and folders created \u2014 check the fields below, then click Save.',
     'action.runScan': 'Run scan',
     'action.generate': 'Generate',
     'action.refresh': 'Refresh',
@@ -2481,7 +2650,7 @@ function refreshStatus() {
 var configFormLoaded = false;
 var SETTINGS_SECTION_ORDER = ['general', 'sources', 'emails'];
 var FOLDER_CONFIG_KEYS = ['MARKDOWN_FOLDER_ID', 'CONTENT_FOLDER_ID', 'SCAN_FOLDER_IDS', 'MEETING_NOTES_FOLDER_ID', 'CURATED_FOLDER_ID'];
-var SPREADSHEET_CONFIG_KEYS = ['REFERENTIEL_SPREADSHEET_ID', 'RAG_SPREADSHEET_ID'];
+var SPREADSHEET_CONFIG_KEYS = ['REFERENTIEL_SPREADSHEET_ID', 'INDEX_SPREADSHEET_ID', 'RAG_SPREADSHEET_ID'];
 var DRIVE_CONFIG_KEYS = FOLDER_CONFIG_KEYS.concat(SPREADSHEET_CONFIG_KEYS);
 var folderSelections = {};
 var activeSettingsSection = 'general';
@@ -2660,11 +2829,13 @@ function renderFolderSelection(key) {
   });
 }
 
-function wireFolderFields() {
-  document.querySelectorAll('.folder-picker-open').forEach(function (button) {
-    button.addEventListener('click', function () { openFolderPicker(button.dataset.folderKey); });
-  });
-  DRIVE_CONFIG_KEYS.forEach(renderFolderSelection);
+/**
+ * R\xE9sout les noms/URLs affich\xE9s pour tout ce qui est actuellement dans
+ * \`folderSelections\` (juste les ID au d\xE9part, ex. apr\xE8s un bootstrap qui ne
+ * conna\xEEt pas les noms) \u2014 factoris\xE9 hors de wireFolderFields pour \xEAtre
+ * rappelable seul, sans r\xE9attacher une seconde fois les \xE9couteurs de clic.
+ */
+function resolveFolderSelections_() {
   var folderIds = [];
   FOLDER_CONFIG_KEYS.forEach(function (key) {
     (folderSelections[key] || []).forEach(function (folder) {
@@ -2697,6 +2868,14 @@ function wireFolderFields() {
       });
     }).api_resolveDriveFiles(fileIds);
   }
+}
+
+function wireFolderFields() {
+  document.querySelectorAll('.folder-picker-open').forEach(function (button) {
+    button.addEventListener('click', function () { openFolderPicker(button.dataset.folderKey); });
+  });
+  DRIVE_CONFIG_KEYS.forEach(renderFolderSelection);
+  resolveFolderSelections_();
 }
 
 function loadConfigForm() {
@@ -3027,6 +3206,33 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
     .api_addCuratedSource(url, kind);
 });
 
+document.getElementById('btn-bootstrap').addEventListener('click', function () {
+  var button = document.getElementById('btn-bootstrap');
+  var result = document.getElementById('bootstrap-result');
+  button.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      button.disabled = false;
+      folderSelections.REFERENTIEL_SPREADSHEET_ID = [{ id: r.referentielSpreadsheetId, name: r.referentielSpreadsheetId, url: '' }];
+      folderSelections.INDEX_SPREADSHEET_ID = [{ id: r.indexSpreadsheetId, name: r.indexSpreadsheetId, url: '' }];
+      folderSelections.SCAN_FOLDER_IDS = r.scanFolderIds.map(function (id) { return { id: id, name: id, url: '' }; });
+      folderSelections.MEETING_NOTES_FOLDER_ID = [{ id: r.meetingNotesFolderId, name: r.meetingNotesFolderId, url: '' }];
+      folderSelections.CURATED_FOLDER_ID = [{ id: r.curatedFolderId, name: r.curatedFolderId, url: '' }];
+      folderSelections.MARKDOWN_FOLDER_ID = [{ id: r.markdownFolderId, name: r.markdownFolderId, url: '' }];
+      folderSelections.CONTENT_FOLDER_ID = [{ id: r.contentFolderId, name: r.contentFolderId, url: '' }];
+      DRIVE_CONFIG_KEYS.forEach(renderFolderSelection);
+      resolveFolderSelections_();
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t('bootstrap.done')) + '</div>';
+    })
+    .withFailureHandler(function (err) {
+      button.disabled = false;
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
+    })
+    .api_bootstrap();
+});
+
 document.getElementById('btn-save-config').addEventListener('click', function () {
   var values = {};
   document.querySelectorAll('.config-field').forEach(function (el) {
@@ -3198,7 +3404,17 @@ google.script.run
     },
     setConfigValues(values) {
       setConfigValues(values);
-      return getConfigValues();
+      const saved = getConfigValues();
+      if (saved.REFERENTIEL_SPREADSHEET_ID && saved.INDEX_SPREADSHEET_ID) {
+        DriveIndex.writeSharedConfig({
+          referentielSpreadsheetId: saved.REFERENTIEL_SPREADSHEET_ID,
+          indexSpreadsheetId: saved.INDEX_SPREADSHEET_ID
+        });
+      }
+      return saved;
+    },
+    bootstrap() {
+      return bootstrapRag();
     },
     listDriveFolders(parentId, includeSpreadsheets = false) {
       return listDriveFolders(parentId, includeSpreadsheets);
@@ -3251,4 +3467,5 @@ function api_listCuratedSources() { return App.api.listCuratedSources(); }
 function api_addCuratedSource(urlOrId, kind) { return App.api.addCuratedSource(urlOrId, kind); }
 function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }
 function api_getDocuments() { return App.api.getDocuments(); }
+function api_bootstrap() { return App.api.bootstrap(); }
 function version() { return BUILD_INFO; }
