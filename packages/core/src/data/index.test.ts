@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deserializeValue, schemaColumns, serializeValue } from './index';
+import { deserializeValue, serializeValue } from './index';
 
 describe('serializeValue', () => {
   it('joins a stringArray with ", "', () => {
@@ -59,20 +59,5 @@ describe('deserializeValue', () => {
     expect(deserializeValue(42, 'string')).toBe('42');
     expect(deserializeValue(null, 'date')).toBe('');
     expect(deserializeValue(undefined, 'string')).toBe('');
-  });
-});
-
-describe('schemaColumns', () => {
-  it('extracts the column header for each field, in declaration order', () => {
-    const schema = {
-      id: { column: 'id', type: 'string' },
-      title: { column: 'title', type: 'string' },
-      active: { column: 'active', type: 'boolean' }
-    };
-    expect(schemaColumns(schema)).toEqual(['id', 'title', 'active']);
-  });
-
-  it('returns an empty array for an empty schema', () => {
-    expect(schemaColumns({})).toEqual([]);
   });
 });

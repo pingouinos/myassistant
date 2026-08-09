@@ -27,7 +27,6 @@ const footerFunctions = [
   'function api_addCuratedSource(urlOrId, kind) { return App.api.addCuratedSource(urlOrId, kind); }',
   'function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }',
   'function api_getDocuments() { return App.api.getDocuments(); }',
-  'function api_bootstrap() { return App.api.bootstrap(); }',
   'function version() { return BUILD_INFO; }'
 ];
 

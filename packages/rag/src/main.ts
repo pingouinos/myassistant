@@ -16,7 +16,6 @@ import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
-import { bootstrapRag, BootstrapResult } from './bootstrap';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -175,8 +174,10 @@ export const api = {
     // Publie les IDs partagés pour que backlog/planner puissent les
     // découvrir sans copier/coller (voir DriveIndex.discoverSharedConfig,
     // ARCHITECTURE.md §4.3bis) — seulement une fois effectivement
-    // enregistrés ici, jamais avant, et seulement rag (le "propriétaire"
-    // du bootstrap) écrit ce fichier.
+    // enregistrés ici, jamais avant. rag est le seul des trois modules à
+    // écrire ce fichier (scripts/bootstrap-myassistant.mjs crée les
+    // classeurs eux-mêmes, mais c'est toujours cet enregistrement qui les
+    // publie pour les deux autres modules).
     if (saved.REFERENTIEL_SPREADSHEET_ID && saved.INDEX_SPREADSHEET_ID) {
       DriveIndex.writeSharedConfig({
         referentielSpreadsheetId: saved.REFERENTIEL_SPREADSHEET_ID,
@@ -184,9 +185,6 @@ export const api = {
       });
     }
     return saved;
-  },
-  bootstrap(): BootstrapResult {
-    return bootstrapRag();
   },
   listDriveFolders(parentId?: string, includeSpreadsheets = false): DriveFolderListing {
     return listDriveFolders(parentId, includeSpreadsheets);

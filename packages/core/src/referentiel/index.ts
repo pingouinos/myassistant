@@ -45,40 +45,6 @@ import {
 
 export * from './types';
 
-// ---------------------------------------------------------------------------
-// Bootstrap (ARCHITECTURE.md §4.3bis) — titres + (nom d'onglet, schéma) de
-// chaque classeur partagé, consommés par `core/data`'s `ensureWorkbook` /
-// `schemaColumns`. Duplique volontairement les titres de
-// `scripts/lib/sheet-schemas.mjs` (fichier Node, ne peut pas importer du
-// TypeScript) — les en-têtes, elles, ne sont PAS dupliquées : dérivées ici
-// des mêmes `*_SCHEMA` que `SheetRepository`, donc jamais désynchronisées
-// du modèle réel.
-// ---------------------------------------------------------------------------
-
-export const REFERENTIEL_WORKBOOK_TITLE = 'MyAssistant_Reference';
-export const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
-
-/** Config curatée à la main — voir §4.3. `LINKS` n'y est pas : il vit dans INDEX_SHEET_SCHEMAS malgré la règle #7 (les trois modules l'écrivent), voir core/links. */
-export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
-  [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
-  [THEMES_SHEET_NAME, THEMES_SCHEMA],
-  [SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA],
-  [SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA],
-  [PEOPLE_SHEET_NAME, PEOPLE_SCHEMA],
-  [STATUSES_SHEET_NAME, STATUSES_SCHEMA],
-  [DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA],
-  [CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA],
-  [CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA]
-];
-
-/** Registres générés par les scans — voir §4.3bis. `LINKS_SCHEMA` vit dans core/links (importé séparément par l'appelant) pour ne pas faire dépendre core/referentiel de core/links. */
-export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
-  [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
-  [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
-  [THREADS_SHEET_NAME, THREADS_SCHEMA],
-  [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
-];
-
 const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
 const CACHE_VERSION = 'v1';
 const REFERENCE_TABLE_CACHE_KEYS = [
