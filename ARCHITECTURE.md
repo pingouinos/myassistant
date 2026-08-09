@@ -263,12 +263,12 @@ Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devie
 
 Sans `clasp` (§3.7), les trois `ScriptProperties` restent à saisir à la main — mais **les classeurs/dossiers qu'elles pointent n'ont pas besoin d'être créés à la main**, une fois déployé : le script tourne déjà avec les scopes Drive/Sheets déclarés en §3.6, sans OAuth supplémentaire (contrairement aux `scripts/*.mjs`, qui tournent hors Apps Script et doivent s'authentifier depuis zéro — voir `scripts/lib/google-auth.mjs`).
 
-- **Bootstrap** (`rag`, Réglages → panneau "Créer les classeurs et dossiers manquants") : crée `MyAssistant_Reference`/`MyAssistant_Index`/`MyAssistant_Rag` (en-têtes dérivées des `*_SCHEMA` de `core/referentiel`/`core/links`/`core/log` — `core/data`'s `ensureWorkbook`/`schemaColumns`, jamais de liste dupliquée à la main) et l'arborescence de dossiers Drive par défaut de `rag`, sans jamais toucher un champ déjà configuré. `MyAssistant_Rag` (`RAG_SPREADSHEET_ID`, §4.1) n'accueille qu'un onglet `LOGS` — optionnel, sert juste à isoler cet onglet du référentiel/index quand on ne veut pas qu'il grossisse dedans à chaque exécution planifiée ; jamais publié dans le fichier de découverte (rag-only, personne d'autre n'en a besoin). Le bootstrap ne fait que pré-remplir le formulaire de Réglages : c'est toujours l'utilisateur qui clique "Enregistrer".
+- **Bootstrap** (`rag`, Réglages → panneau "Créer les classeurs et dossiers manquants") : crée `MyAssistant_Reference`/`MyAssistant_Index`/`MyAssistant_Rag_Logs` (en-têtes dérivées des `*_SCHEMA` de `core/referentiel`/`core/links`/`core/log` — `core/data`'s `ensureWorkbook`/`schemaColumns`, jamais de liste dupliquée à la main) et l'arborescence de dossiers Drive par défaut de `rag`, sans jamais toucher un champ déjà configuré. `MyAssistant_Rag_Logs` (`RAG_SPREADSHEET_ID`, §4.1) n'accueille qu'un onglet `LOGS` — optionnel, sert juste à isoler cet onglet du référentiel/index quand on ne veut pas qu'il grossisse dedans à chaque exécution planifiée ; jamais publié dans le fichier de découverte (rag-only, personne d'autre n'en a besoin). Le bootstrap ne fait que pré-remplir le formulaire de Réglages : c'est toujours l'utilisateur qui clique "Enregistrer".
 - **Arborescence Drive imposée** (demande explicite de l'utilisateur, noms en anglais — l'interface l'est) :
   ```
   MyAssistant/
     ├── MyAssistant_Reference, MyAssistant_Index   (classeurs partagés, à la racine — aucun module n'en est seul propriétaire)
-    ├── Rag/       MyAssistant_Rag (LOGS), Documents to scan, Meeting notes, Individual sources, Markdown GEM, Extracted content
+    ├── Rag/       MyAssistant_Rag_Logs, Documents to scan, Meeting notes, Individual sources, Markdown GEM, Extracted content
     ├── Backlog/   (créé en ancre — backlog n'a pas de bootstrap de dossiers propre pour l'instant)
     └── Planner/   (idem)
   ```

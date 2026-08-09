@@ -13,7 +13,7 @@
  *
  *   MyAssistant/
  *     ├── MyAssistant_Reference, MyAssistant_Index   (classeurs partagés — à la racine, aucun module n'en est seul propriétaire)
- *     ├── Rag/       MyAssistant_Rag (LOGS), Documents to scan, Meeting notes, Individual sources, Markdown GEM, Extracted content
+ *     ├── Rag/       MyAssistant_Rag_Logs, Documents to scan, Meeting notes, Individual sources, Markdown GEM, Extracted content
  *     ├── Backlog/   (créé en ancre — backlog n'a pas de bootstrap de dossiers propre pour l'instant)
  *     └── Planner/   (idem)
  *
@@ -41,7 +41,7 @@ export interface BootstrapResult {
   contentFolderId: string;
 }
 
-const RAG_WORKBOOK_TITLE = 'MyAssistant_Rag';
+const RAG_WORKBOOK_TITLE = 'MyAssistant_Rag_Logs';
 const ROOT_FOLDER_NAME = 'MyAssistant';
 const RAG_MODULE_FOLDER_NAME = 'Rag';
 const BACKLOG_MODULE_FOLDER_NAME = 'Backlog';
