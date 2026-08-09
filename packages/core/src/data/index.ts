@@ -50,8 +50,18 @@ export function schemaColumns(schema: Record<string, { column: string }>): strin
  * `SpreadsheetApp` en dehors des méthodes `SheetRepository` déjà présentes
  * dans ce fichier (règle d'or #2) — les modules appelants ne doivent
  * jamais appeler `SpreadsheetApp`/`ss.insertSheet` eux-mêmes.
+ *
+ * `parentFolder`, si fourni, ne déplace le classeur que s'il vient d'être
+ * créé (`SpreadsheetApp.create` le pose toujours à la racine de "Mon
+ * Drive") — un classeur déjà existant (ID déjà configuré) n'est jamais
+ * déplacé, même si `parentFolder` change d'un appel à l'autre.
  */
-export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Array<[string, string[]]>): string {
+export function ensureWorkbook(
+  spreadsheetId: string,
+  title: string,
+  sheets: Array<[string, string[]]>,
+  parentFolder?: GoogleAppsScript.Drive.Folder
+): string {
   const isNew = !spreadsheetId;
   const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
 
@@ -66,6 +76,7 @@ export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Arr
     // Le classeur fraîchement créé a toujours un onglet par défaut ("Feuille 1"/"Sheet1") : retiré une fois les vrais onglets posés.
     const defaultSheet = ss.getSheets().find(s => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
     if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+    if (parentFolder) DriveApp.getFileById(ss.getId()).moveTo(parentFolder);
   }
 
   return ss.getId();

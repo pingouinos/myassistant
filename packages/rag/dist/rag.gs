@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : bb85f31 — 2026-08-09T15:14:47.918Z
+ * Build   : 6b5ed4d — 2026-08-09T15:30:35.387Z
  */
-var BUILD_INFO = { sha: 'bb85f31', date: '2026-08-09T15:14:47.918Z' };
+var BUILD_INFO = { sha: '6b5ed4d', date: '2026-08-09T15:30:35.387Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -132,7 +132,7 @@ var App = (() => {
   function schemaColumns(schema) {
     return Object.values(schema).map((f) => f.column);
   }
-  function ensureWorkbook(spreadsheetId, title, sheets) {
+  function ensureWorkbook(spreadsheetId, title, sheets, parentFolder) {
     const isNew = !spreadsheetId;
     const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
     sheets.forEach(([name, headers]) => {
@@ -144,6 +144,7 @@ var App = (() => {
     if (isNew) {
       const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
       if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+      if (parentFolder) DriveApp.getFileById(ss.getId()).moveTo(parentFolder);
     }
     return ss.getId();
   }
@@ -1723,52 +1724,57 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   // src/bootstrap/index.ts
   var RAG_WORKBOOK_TITLE = "MyAssistant_Rag";
   var ROOT_FOLDER_NAME = "MyAssistant";
-  var DOCUMENTS_FOLDER_NAME = "Documents \xE0 scanner";
-  var MEETING_NOTES_FOLDER_NAME = "Notes de r\xE9union";
-  var CURATED_FOLDER_NAME = "Sources individuelles";
+  var RAG_MODULE_FOLDER_NAME = "Rag";
+  var BACKLOG_MODULE_FOLDER_NAME = "Backlog";
+  var PLANNER_MODULE_FOLDER_NAME = "Planner";
+  var DOCUMENTS_FOLDER_NAME = "Documents to scan";
+  var MEETING_NOTES_FOLDER_NAME = "Meeting notes";
+  var CURATED_FOLDER_NAME = "Individual sources";
   var MARKDOWN_FOLDER_NAME = "Markdown GEM";
-  var CONTENT_FOLDER_NAME = "Contenu extrait";
+  var CONTENT_FOLDER_NAME = "Extracted content";
   function toColumnSheets_(schemas) {
     return schemas.map(([name, schema]) => [name, schemaColumns(schema)]);
-  }
-  function ensureRootFolder_() {
-    const it = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
-    return it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
   }
   function ensureFolder_(parent, name) {
     const existing = parent.getFoldersByName(name);
     return existing.hasNext() ? existing.next() : parent.createFolder(name);
   }
+  function ensureRootFolder_() {
+    const it = DriveApp.getFoldersByName(ROOT_FOLDER_NAME);
+    return it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_FOLDER_NAME);
+  }
   function bootstrapRag() {
     const config = getConfig();
-    const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS));
+    const root = ensureRootFolder_();
+    const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS), root);
     const indexSpreadsheetId = ensureWorkbook(
       config.indexSpreadsheetId,
       INDEX_WORKBOOK_TITLE,
-      toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]])
+      toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]]),
+      root
     );
-    const ragSpreadsheetId = ensureWorkbook(config.ragSpreadsheetId, RAG_WORKBOOK_TITLE, [[LOG_SHEET_NAME, LOG_HEADERS]]);
+    const ragFolder = ensureFolder_(root, RAG_MODULE_FOLDER_NAME);
+    ensureFolder_(root, BACKLOG_MODULE_FOLDER_NAME);
+    ensureFolder_(root, PLANNER_MODULE_FOLDER_NAME);
+    const ragSpreadsheetId = ensureWorkbook(config.ragSpreadsheetId, RAG_WORKBOOK_TITLE, [[LOG_SHEET_NAME, LOG_HEADERS]], ragFolder);
     let scanFolderIds = config.scanFolderIds;
     let meetingNotesFolderId = config.meetingNotesFolderId;
     let curatedFolderId = config.curatedFolderId;
     let markdownFolderId = config.markdownFolderId;
     let contentFolderId = config.contentFolderId;
-    if (!scanFolderIds.length || !meetingNotesFolderId || !curatedFolderId || !markdownFolderId || !contentFolderId) {
-      const root = ensureRootFolder_();
-      if (!scanFolderIds.length) {
-        const documentsFolder = ensureFolder_(root, DOCUMENTS_FOLDER_NAME);
-        const meetingNotesFolder = ensureFolder_(root, MEETING_NOTES_FOLDER_NAME);
-        scanFolderIds = [documentsFolder.getId(), meetingNotesFolder.getId()];
-        meetingNotesFolderId = meetingNotesFolder.getId();
-      } else if (!meetingNotesFolderId) {
-        const meetingNotesFolder = ensureFolder_(root, MEETING_NOTES_FOLDER_NAME);
-        meetingNotesFolderId = meetingNotesFolder.getId();
-        scanFolderIds = scanFolderIds.concat(meetingNotesFolderId);
-      }
-      if (!curatedFolderId) curatedFolderId = ensureFolder_(root, CURATED_FOLDER_NAME).getId();
-      if (!markdownFolderId) markdownFolderId = ensureFolder_(root, MARKDOWN_FOLDER_NAME).getId();
-      if (!contentFolderId) contentFolderId = ensureFolder_(root, CONTENT_FOLDER_NAME).getId();
+    if (!scanFolderIds.length) {
+      const documentsFolder = ensureFolder_(ragFolder, DOCUMENTS_FOLDER_NAME);
+      const meetingNotesFolder = ensureFolder_(ragFolder, MEETING_NOTES_FOLDER_NAME);
+      scanFolderIds = [documentsFolder.getId(), meetingNotesFolder.getId()];
+      meetingNotesFolderId = meetingNotesFolder.getId();
+    } else if (!meetingNotesFolderId) {
+      const meetingNotesFolder = ensureFolder_(ragFolder, MEETING_NOTES_FOLDER_NAME);
+      meetingNotesFolderId = meetingNotesFolder.getId();
+      scanFolderIds = scanFolderIds.concat(meetingNotesFolderId);
     }
+    if (!curatedFolderId) curatedFolderId = ensureFolder_(ragFolder, CURATED_FOLDER_NAME).getId();
+    if (!markdownFolderId) markdownFolderId = ensureFolder_(ragFolder, MARKDOWN_FOLDER_NAME).getId();
+    if (!contentFolderId) contentFolderId = ensureFolder_(ragFolder, CONTENT_FOLDER_NAME).getId();
     return { referentielSpreadsheetId, indexSpreadsheetId, ragSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
   }
 
