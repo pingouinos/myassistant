@@ -9,7 +9,7 @@
  * seul `setValues()`, même pour un lot de correctifs dispersés.
  */
 
-import { SchemaError } from '../errors';
+import { SchemaError, ValidationError } from '../errors';
 
 export interface Entity {
   id: string;
@@ -34,6 +34,25 @@ export function schemaColumns(schema: Record<string, { column: string }>): strin
 }
 
 /**
+ * Cherche un classeur par NOM dans `parentFolderId`, pour ne jamais créer
+ * de doublon quand `spreadsheetId` est vide mais qu'un classeur du même
+ * nom existe déjà dans ce dossier (ex: `RAG_SPREADSHEET_ID` non enregistré
+ * après une première installation interrompue, puis Installation relancée)
+ * — voir ensureWorkbook. Lève si le nom est ambigu (plusieurs fichiers)
+ * plutôt que de résoudre au hasard vers potentiellement le mauvais classeur,
+ * même logique que DriveIndex.discoverSharedConfig pour le fichier partagé.
+ */
+function findWorkbookInFolder_(parentFolderId: string, title: string): string {
+  const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
+  if (!matches.hasNext()) return '';
+  const file = matches.next();
+  if (matches.hasNext()) {
+    throw new ValidationError(`Multiple files named "${title}" found in this folder — remove the duplicates before installing again.`);
+  }
+  return file.getId();
+}
+
+/**
  * Crée un classeur si `spreadsheetId` est vide, puis s'assure que chaque
  * onglet listé existe avec ses en-têtes en ligne 1 — jamais destructif, un
  * onglet dont la ligne 1 est déjà posée n'est jamais retouché. Utilisé par
@@ -42,14 +61,21 @@ export function schemaColumns(schema: Record<string, { column: string }>): strin
  * `SpreadsheetApp` en dehors des méthodes `SheetRepository` déjà présentes
  * dans ce fichier (règle d'or #2).
  *
- * `parentFolderId`, si fourni, ne déplace le classeur que s'il vient d'être
- * créé (`SpreadsheetApp.create` le pose toujours à la racine de "Mon
- * Drive") — un classeur déjà existant (ID déjà configuré) n'est jamais
- * déplacé, même si `parentFolderId` change d'un appel à l'autre.
+ * Avec `parentFolderId` fourni et `spreadsheetId` vide, cherche d'abord un
+ * classeur du même nom dans ce dossier avant d'en créer un nouveau — sans
+ * ça, relancer l'installation avant que son ID soit effectivement enregistré
+ * (ex: deux onglets ouverts, ou un premier essai resté sur un écran
+ * obsolète) crée un doublon silencieux au lieu de réutiliser l'existant.
+ *
+ * Ne déplace le classeur que s'il vient d'être créé (`SpreadsheetApp.create`
+ * le pose toujours à la racine de "Mon Drive") — un classeur déjà existant
+ * (ID déjà configuré, ou retrouvé par nom ci-dessus) n'est jamais déplacé,
+ * même si `parentFolderId` change d'un appel à l'autre.
  */
 export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Array<[string, string[]]>, parentFolderId?: string): string {
-  const isNew = !spreadsheetId;
-  const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+  const resolvedId = spreadsheetId || (parentFolderId ? findWorkbookInFolder_(parentFolderId, title) : '');
+  const isNew = !resolvedId;
+  const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(resolvedId);
 
   sheets.forEach(([name, headers]) => {
     const sheet = ss.getSheetByName(name) || ss.insertSheet(name);

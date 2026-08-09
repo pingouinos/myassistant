@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : d8a0c9f — 2026-08-09T16:59:45.985Z
+ * Build   : 7f269a0 — 2026-08-09T17:07:30.395Z
  */
-var BUILD_INFO = { sha: 'd8a0c9f', date: '2026-08-09T16:59:45.985Z' };
+var BUILD_INFO = { sha: '7f269a0', date: '2026-08-09T17:07:30.395Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -425,9 +425,19 @@ var App = (() => {
   };
 
   // ../core/src/data/index.ts
+  function findWorkbookInFolder_(parentFolderId, title) {
+    const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
+    if (!matches.hasNext()) return "";
+    const file = matches.next();
+    if (matches.hasNext()) {
+      throw new ValidationError(`Multiple files named "${title}" found in this folder \u2014 remove the duplicates before installing again.`);
+    }
+    return file.getId();
+  }
   function ensureWorkbook(spreadsheetId, title, sheets, parentFolderId) {
-    const isNew = !spreadsheetId;
-    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+    const resolvedId = spreadsheetId || (parentFolderId ? findWorkbookInFolder_(parentFolderId, title) : "");
+    const isNew = !resolvedId;
+    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(resolvedId);
     sheets.forEach(([name, headers]) => {
       const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
       if (sheet.getLastRow() === 0) {
