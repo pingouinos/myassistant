@@ -1,0 +1,39 @@
+name: Tâche pour Claude (implémentation automatisée)
+description: Issue cadrée pour délégation à l'automatisation Claude Code — ne pose le label "ready-for-claude" que lorsque cette issue est complète, c'est ce qui déclenche l'implémentation.
+title: "[claude] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Plus cette issue est précise, moins l'implémentation risque de partir dans la mauvaise direction (ou de tourner en rond). Le label `ready-for-claude` déclenche l'automatisation — ne le pose qu'une fois les champs ci-dessous remplis.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problème / objectif
+      description: En 1-2 phrases — qu'est-ce qui doit changer et pourquoi.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critères d'acceptation
+      description: Liste à puces de ce qui doit être vrai une fois terminé — c'est le référentiel de la review.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: input
+    id: files
+    attributes:
+      label: Fichiers concernés
+      description: Chemins explicites si tu les connais déjà — aide à cadrer le changement.
+    validations:
+      required: false
+  - type: input
+    id: do-not-touch
+    attributes:
+      label: Ne pas toucher
+      description: Fichiers/dossiers explicitement hors périmètre (ex. .github/workflows, package.json).
+    validations:
+      required: false

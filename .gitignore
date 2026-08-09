@@ -27,3 +27,7 @@ packages/*/.clasp.json
 
 .DS_Store
 *.log
+
+# État local de session Claude Code (verrou de tâches planifiées) — jamais
+# commité, propre à la machine.
+.claude/scheduled_tasks.lock
