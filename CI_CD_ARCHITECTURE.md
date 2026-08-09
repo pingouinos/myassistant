@@ -76,6 +76,7 @@ flowchart LR
 - Les fonctions appelées par une webapp, un trigger ou `google.script.run` sont exposées par le `footer` du build.
 - `appsscript.json` et les `ScriptProperties` ne sont pas transportés par le copier/coller et restent une étape de configuration manuelle.
 - Le flux est strictement à sens unique : dépôt GitHub → bundle généré → éditeur Apps Script. Une modification faite directement dans Apps Script sera écrasée au déploiement suivant.
+- **`pr-checks.yml`** (2026-08-09) : le même `typecheck`/`test`/`build` que `build.yml`, mais déclenché sur `pull_request` plutôt que sur le push vers `main`, et sans l'étape de commit des bundles. Donne un check visible/requis sur chaque PR — humaine ou ouverte par le workflow agentique `claude.yml` (`.github/workflows/claude.yml`, déclenché par mention `@claude`) — *avant* la fusion, plutôt qu'un simple constat après coup une fois la PR mergée dans `main`.
 
 ## Artefacts déployables
 

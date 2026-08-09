@@ -1,0 +1,31 @@
+name: PR Checks
+
+# Vérification pure (typecheck/test/build), sans le commit des bundles ni
+# le push de build.yml — celui-ci reste scopé au push direct sur `main`.
+# Donne un check visible/requis sur chaque PR (humaine ou agentique, voir
+# .github/workflows/claude.yml) avant fusion, plutôt qu'un simple constat
+# après coup une fois mergé.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run test
+
+      - run: npm run build
