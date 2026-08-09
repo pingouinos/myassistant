@@ -22,8 +22,8 @@ export interface ActionEntity extends Entity {
   sourceId: string;
 }
 
-const ACTIONS_SHEET_NAME = 'ACTIONS';
-const ACTIONS_SCHEMA: Schema<ActionEntity> = {
+export const ACTIONS_SHEET_NAME = 'ACTIONS';
+export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   id: { column: 'id', type: 'string' },
   projectCode: { column: 'projectCode', type: 'string' },
   description: { column: 'description', type: 'string' },

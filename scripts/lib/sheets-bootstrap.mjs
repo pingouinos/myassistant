@@ -1,8 +1,10 @@
 /**
  * Création/mise à jour idempotente d'un classeur Google Sheets via l'API
- * Sheets, et d'un dossier Drive via l'API Drive — logique partagée entre
- * `scripts/seed-referentiel.mjs` et `scripts/bootstrap-myassistant.mjs`
- * pour ne pas la dupliquer une troisième fois (voir ARCHITECTURE.md §3.8).
+ * Sheets — logique utilisée par `scripts/seed-referentiel.mjs` (référentiel/
+ * index, isolément). La création de dossiers/classeurs des trois modules
+ * (arborescence Drive complète) vit désormais dans Apps Script même : un
+ * bouton "Installation" par module (`packages/*/src/install/`), voir
+ * ARCHITECTURE.md §3.8 — plus de script Node centralisé.
  */
 
 function columnLetter(count) {
@@ -14,34 +16,6 @@ function columnLetter(count) {
     n = Math.floor((n - 1) / 26);
   }
   return letter;
-}
-
-/**
- * Cherche un dossier par nom sous `parentId` (racine de "Mon Drive" si
- * omis) ; le crée s'il n'existe pas. Jamais de doublon : une recherche
- * avant toute création, comme `ensureWorkbook` ci-dessous pour les
- * classeurs.
- */
-export async function ensureFolder(drive, name, parentId) {
-  const escaped = name.replace(/'/g, "\\'");
-  const q = [
-    `name = '${escaped}'`,
-    "mimeType = 'application/vnd.google-apps.folder'",
-    'trashed = false',
-    parentId ? `'${parentId}' in parents` : "'root' in parents"
-  ].join(' and ');
-
-  const existing = await drive.files.list({ q, fields: 'files(id, name)', spaces: 'drive' });
-  if (existing.data.files && existing.data.files.length > 0) {
-    return existing.data.files[0].id;
-  }
-
-  const created = await drive.files.create({
-    requestBody: { name, mimeType: 'application/vnd.google-apps.folder', parents: parentId ? [parentId] : undefined },
-    fields: 'id'
-  });
-  console.log(`Dossier créé : ${name} (${created.data.id})`);
-  return created.data.id;
 }
 
 /**

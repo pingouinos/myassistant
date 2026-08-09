@@ -11,29 +11,8 @@
 
 export const REFERENTIEL_TITLE = 'MyAssistant_Reference';
 export const INDEX_TITLE = 'MyAssistant_Index';
-export const RAG_LOGS_TITLE = 'MyAssistant_Rag_Logs';
 export const BACKLOG_TITLE = 'MyAssistant_Backlog';
 export const PLANNER_TITLE = 'MyAssistant_Planner';
-
-// Voir packages/core/src/log/index.ts (LOG_SHEET_NAME/LOG_HEADERS) — classeur
-// propre à rag, n'accueille qu'un onglet, jamais partagé avec les autres
-// modules (voir ARCHITECTURE.md §3.8).
-export const RAG_LOGS_SHEET_NAME = 'LOGS';
-export const RAG_LOGS_HEADERS = ['Timestamp', 'Level', 'Module', 'Message', 'Detail'];
-
-// Arborescence Drive imposée (ARCHITECTURE.md §3.8) — noms en anglais,
-// l'interface l'est. Voir packages/rag/src/discovery/index.ts et
-// packages/rag/src/sources/index.ts pour l'usage réel de chaque dossier
-// (scan/notes/sources curées/markdown/contenu extrait).
-export const ROOT_FOLDER_NAME = 'MyAssistant';
-export const RAG_MODULE_FOLDER_NAME = 'Rag';
-export const BACKLOG_MODULE_FOLDER_NAME = 'Backlog';
-export const PLANNER_MODULE_FOLDER_NAME = 'Planner';
-export const RAG_DOCUMENTS_FOLDER_NAME = 'Documents to scan';
-export const RAG_MEETING_NOTES_FOLDER_NAME = 'Meeting notes';
-export const RAG_CURATED_FOLDER_NAME = 'Individual sources';
-export const RAG_MARKDOWN_FOLDER_NAME = 'Markdown GEM';
-export const RAG_CONTENT_FOLDER_NAME = 'Extracted content';
 
 // (nom d'onglet, en-têtes) — voir packages/core/src/referentiel/types.ts.
 // Config curatée à la main, change rarement — classeur MyAssistant_Reference

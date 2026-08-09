@@ -7,10 +7,11 @@
  * déjà présent n'est jamais recréé ni vidé — seuls les en-têtes manquants
  * sont posés.
  *
- * Pour tout créer d'un coup (les deux classeurs ci-dessous, plus
- * l'arborescence Drive et les classeurs propres à backlog/planner), voir
- * `scripts/bootstrap-myassistant.mjs` à la place — ce script-ci reste utile
- * pour ne (re)créer/migrer que le référentiel/index isolément.
+ * Pour créer aussi l'arborescence Drive et les classeurs propres à
+ * backlog/planner, voir le bouton "Installation" de chaque module
+ * (`packages/*/src/install/`, ARCHITECTURE.md §3.8) plutôt qu'ici — ce
+ * script-ci reste utile pour ne (re)créer/migrer que le référentiel/index
+ * isolément, sans passer par l'UI web d'un module.
  *
  * Usage :
  *   node scripts/seed-referentiel.mjs                                # crée les deux classeurs

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 469a97b — 2026-08-09T16:06:08.701Z
+ * Build   : 263212e — 2026-08-09T16:57:55.154Z
  */
-var BUILD_INFO = { sha: '469a97b', date: '2026-08-09T16:06:08.701Z' };
+var BUILD_INFO = { sha: '263212e', date: '2026-08-09T16:57:55.154Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -87,6 +87,16 @@ var App = (() => {
   function invalidateConfigCache() {
     cached = null;
   }
+  function setConfigValue(bareKey, value) {
+    if (bareKey === "ENVIRONMENT") {
+      PropertiesService.getScriptProperties().setProperty("ENVIRONMENT", value === "dev" ? "dev" : "prod");
+      invalidateConfigCache();
+      return;
+    }
+    const environment = currentEnvironment_();
+    PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
+    invalidateConfigCache();
+  }
   function setConfigValues(values) {
     const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
     const props = {};
@@ -127,6 +137,25 @@ var App = (() => {
   };
 
   // ../core/src/data/index.ts
+  function schemaColumns(schema) {
+    return Object.values(schema).map((f) => f.column);
+  }
+  function ensureWorkbook(spreadsheetId, title, sheets, parentFolderId) {
+    const isNew = !spreadsheetId;
+    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+    sheets.forEach(([name, headers]) => {
+      const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    });
+    if (isNew) {
+      const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+      if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+      if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
+    }
+    return ss.getId();
+  }
   function serializeValue(value, type) {
     if (value === void 0 || value === null) return "";
     switch (type) {
@@ -773,35 +802,70 @@ var App = (() => {
       DriveApp.getFileById(fileId).setTrashed(true);
     }
     /**
-     * Écrit (ou écrase) le fichier de découverte partagé entre les trois
-     * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
-     * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
-     * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
-     * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+     * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
+     * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
+     * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
+     * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
+     * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
+     * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
+     * sur le Drive. Utilisé par l'installation "un clic" de chaque module
+     * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
+     */
+    static ensureFolder(name, parentFolderId) {
+      if (!parentFolderId) {
+        const existing2 = DriveApp.getFoldersByName(name);
+        if (existing2.hasNext()) return existing2.next().getId();
+        return DriveApp.createFolder(name).getId();
+      }
+      const parent = DriveApp.getFolderById(parentFolderId);
+      const existing = parent.getFoldersByName(name);
+      if (existing.hasNext()) return existing.next().getId();
+      return parent.createFolder(name).getId();
+    }
+    /**
+     * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
+     * entre les trois projets Apps Script — `ScriptProperties` étant
+     * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
+     * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
+     * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
+     * à connaître à l'avance.
+     *
+     * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
+     * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
+     * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
+     * écrit ici.
      */
     static writeSharedConfig(values) {
-      const json = JSON.stringify(values, null, 2);
-      const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-      if (existing.hasNext()) {
-        existing.next().setContent(json);
+      const file = _DriveIndex.findSharedConfigFile_();
+      const existing = file ? _DriveIndex.parseSharedConfigFile_(file) : {};
+      const json = JSON.stringify({ ...existing, ...values }, null, 2);
+      if (file) {
+        file.setContent(json);
       } else {
         DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
       }
     }
     /**
      * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
-     * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
-     * d'erreur pour une simple absence. Lève en revanche si le nom est
-     * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * pas encore (aucun module n'a encore été installé) — jamais d'erreur
+     * pour une simple absence. Lève en revanche si le nom est ambigu
+     * (plusieurs fichiers), plutôt que de résoudre au hasard vers
      * potentiellement le mauvais classeur.
      */
     static discoverSharedConfig() {
+      const file = _DriveIndex.findSharedConfigFile_();
+      return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
+    }
+    static findSharedConfigFile_() {
       const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
       if (!it.hasNext()) return null;
       const file = it.next();
       if (it.hasNext()) {
         throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
       }
+      return file;
+    }
+    static parseSharedConfigFile_(file) {
       try {
         return JSON.parse(file.getBlob().getDataAsString());
       } catch (e) {
@@ -1084,6 +1148,26 @@ ${stack}`
     );
   }
 
+  // src/install/index.ts
+  var BACKLOG_WORKBOOK_TITLE = "MyAssistant_Backlog";
+  function installBacklog() {
+    const config = getConfig();
+    const alreadyConfigured = !!config.backlogSpreadsheetId;
+    const shared = DriveIndex.discoverSharedConfig();
+    const parentFolderId = shared && shared.backlogFolderId ? shared.backlogFolderId : void 0;
+    const backlogSpreadsheetId = ensureWorkbook(
+      config.backlogSpreadsheetId,
+      BACKLOG_WORKBOOK_TITLE,
+      [[ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)]],
+      parentFolderId
+    );
+    if (!alreadyConfigured) {
+      setConfigValue("BACKLOG_SPREADSHEET_ID", backlogSpreadsheetId);
+    }
+    DriveIndex.writeSharedConfig({ backlogSpreadsheetId });
+    return { backlogSpreadsheetId, alreadyConfigured };
+  }
+
   // src/ui/index.html
   var ui_default = `<base target="_top">
 <style>/*__CSS__*/</style>
@@ -1251,6 +1335,11 @@ ${stack}`
     <div class="modal-header">
       <h3 data-i18n="settings.title"></h3>
       <button type="button" onclick="closeSettingsModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div class="settings-install-row">
+      <strong data-i18n="install.title"></strong>
+      <p class="settings-hint" data-i18n="install.desc"></p>
+      <button type="button" onclick="handleInstall()" data-i18n="install.run"></button>
     </div>
     <div class="settings-discover-row">
       <button type="button" onclick="handleDiscoverSharedConfig()" data-i18n="settings.discover"></button>
@@ -1764,6 +1853,21 @@ tbody tr:hover {
   margin-bottom: 14px;
 }
 
+.settings-install-row {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }
+
+.settings-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin: 0 0 8px;
+}
+
 .settings-discover-row {
   margin-bottom: 14px;
 }
@@ -1848,8 +1952,13 @@ const STRINGS = {
     'settings.tooltip': 'R\xE9glages',
     'settings.title': 'R\xE9glages',
     'settings.discover': 'D\xE9couvrir la config partag\xE9e',
-    'settings.discoverNone': 'Aucune config partag\xE9e trouv\xE9e \u2014 lance d\\'abord le bootstrap depuis les r\xE9glages de rag.',
+    'settings.discoverNone': 'Aucune config partag\xE9e trouv\xE9e \u2014 installe d\\'abord rag depuis ses r\xE9glages.',
     'settings.discoverApplied': 'Config partag\xE9e appliqu\xE9e aux champs ci-dessous \u2014 v\xE9rifie puis enregistre.',
+    'install.title': 'Installation',
+    'install.desc': 'Cr\xE9e le classeur MyAssistant_Backlog s\\'il n\\'existe pas encore (installe rag en premier pour qu\\'il soit rang\xE9 dans le bon dossier).',
+    'install.run': 'Cr\xE9er mon classeur',
+    'install.done': 'Classeur cr\xE9\xE9 et enregistr\xE9.',
+    'install.alreadyDone': 'Classeur d\xE9j\xE0 configur\xE9 \u2014 rien \xE0 faire.',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -1925,8 +2034,13 @@ const STRINGS = {
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
     'settings.discover': 'Discover shared config',
-    'settings.discoverNone': 'No shared config found \u2014 run the bootstrap from rag\\'s settings first.',
+    'settings.discoverNone': 'No shared config found \u2014 install rag from its own settings first.',
     'settings.discoverApplied': 'Shared config applied to the fields below \u2014 check, then save.',
+    'install.title': 'Installation',
+    'install.desc': 'Creates the MyAssistant_Backlog workbook if it doesn\\'t exist yet (install rag first so it lands in the right folder).',
+    'install.run': 'Create my workbook',
+    'install.done': 'Workbook created and saved.',
+    'install.alreadyDone': 'Workbook already configured \u2014 nothing to do.',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -2508,8 +2622,29 @@ function closeSettingsModal() {
 }
 
 /**
- * Retrouve les IDs de classeurs publi\xE9s par le bootstrap de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA74.3bis) et les applique
+ * Cr\xE9e MyAssistant_Backlog (une fois, jamais destructif \u2014 voir
+ * packages/backlog/src/install/index.ts) et enregistre directement son ID :
+ * contrairement \xE0 "D\xE9couvrir la config partag\xE9e" ci-dessous, ce geste est
+ * d\xE9j\xE0 persist\xE9 c\xF4t\xE9 serveur, pas besoin de cliquer "Enregistrer" apr\xE8s.
+ */
+function handleInstall() {
+  var status = document.getElementById('settingsStatus');
+  status.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      status.textContent = r.alreadyConfigured ? t('install.alreadyDone') : t('install.done');
+      openSettingsModal();
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = t('common.error') + err.message;
+    })
+    .api_installBacklog();
+}
+
+/**
+ * Retrouve les IDs de classeurs publi\xE9s par l'installation de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA73.8) et les applique
  * aux champs du formulaire d\xE9j\xE0 ouvert \u2014 ne fait qu'y \xE9crire les valeurs,
  * l'enregistrement reste un geste explicite (bouton "Enregistrer").
  */
@@ -2588,9 +2723,12 @@ function handleSaveSettings() {
       setConfigValues(values);
       return getConfigValues();
     },
-    /** Retrouve les IDs de classeurs partagés publiés par le bootstrap de rag (ARCHITECTURE.md §4.3bis) — `null` si rag n'a encore rien publié. */
+    /** Retrouve les IDs de classeurs partagés publiés par l'installation de rag (ARCHITECTURE.md §3.8) — `null` si rag n'a encore rien publié. */
     discoverSharedConfig() {
       return DriveIndex.discoverSharedConfig();
+    },
+    installBacklog() {
+      return installBacklog();
     }
   };
   return __toCommonJS(main_exports);
@@ -2605,4 +2743,5 @@ function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
 function api_discoverSharedConfig() { return App.api.discoverSharedConfig(); }
+function api_installBacklog() { return App.api.installBacklog(); }
 function version() { return BUILD_INFO; }

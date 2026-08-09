@@ -14,7 +14,7 @@ export interface LogEntry {
   detail: string;
 }
 
-/** Exportés pour le bootstrap (packages/rag/src/bootstrap) — mêmes noms que `flush` utilise pour créer l'onglet à la volée, jamais dupliqués. */
+/** Exportés pour l'installation (packages/rag/src/install) — mêmes noms que `flush` utilise pour créer l'onglet à la volée, jamais dupliqués. */
 export const LOG_SHEET_NAME = 'LOGS';
 export const LOG_HEADERS = ['Timestamp', 'Level', 'Module', 'Message', 'Detail'];
 const MAX_LOG_ROWS = 10000;

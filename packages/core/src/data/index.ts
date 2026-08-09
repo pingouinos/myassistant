@@ -28,6 +28,46 @@ export interface FieldSchema {
 
 export type Schema<T> = { [K in keyof T]: FieldSchema };
 
+/** En-têtes de colonnes d'un `Schema<T>`, dans l'ordre de déclaration — pour poser une ligne 1 sans dupliquer la liste à la main (voir ensureWorkbook). */
+export function schemaColumns(schema: Record<string, { column: string }>): string[] {
+  return Object.values(schema).map(f => f.column);
+}
+
+/**
+ * Crée un classeur si `spreadsheetId` est vide, puis s'assure que chaque
+ * onglet listé existe avec ses en-têtes en ligne 1 — jamais destructif, un
+ * onglet dont la ligne 1 est déjà posée n'est jamais retouché. Utilisé par
+ * l'installation "un clic" de chaque module (voir `rag`/`backlog`/`planner`
+ * `src/install/`, ARCHITECTURE.md §3.8) : seul point d'entrée
+ * `SpreadsheetApp` en dehors des méthodes `SheetRepository` déjà présentes
+ * dans ce fichier (règle d'or #2).
+ *
+ * `parentFolderId`, si fourni, ne déplace le classeur que s'il vient d'être
+ * créé (`SpreadsheetApp.create` le pose toujours à la racine de "Mon
+ * Drive") — un classeur déjà existant (ID déjà configuré) n'est jamais
+ * déplacé, même si `parentFolderId` change d'un appel à l'autre.
+ */
+export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Array<[string, string[]]>, parentFolderId?: string): string {
+  const isNew = !spreadsheetId;
+  const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+
+  sheets.forEach(([name, headers]) => {
+    const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+  });
+
+  if (isNew) {
+    // Le classeur fraîchement créé a toujours un onglet par défaut ("Feuille 1"/"Sheet1") : retiré une fois les vrais onglets posés.
+    const defaultSheet = ss.getSheets().find(s => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+    if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+    if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
+  }
+
+  return ss.getId();
+}
+
 interface MappedColumn {
   column: string;
   index: number;

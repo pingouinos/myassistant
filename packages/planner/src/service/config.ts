@@ -187,7 +187,7 @@ export function setSharedConfigValues(values: Record<string, string>): Record<st
   return getConfigValues();
 }
 
-/** Retrouve les IDs de classeurs partagés publiés par le bootstrap de rag (ARCHITECTURE.md §4.3bis) — `null` si rag n'a encore rien publié. */
+/** Retrouve les IDs de classeurs partagés publiés par l'installation de rag (ARCHITECTURE.md §3.8) — `null` si rag n'a encore rien publié. */
 export function discoverSharedConfig(): Record<string, string> | null {
   assertIsAdmin();
   return DriveIndex.discoverSharedConfig();

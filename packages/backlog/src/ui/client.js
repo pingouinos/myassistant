@@ -30,8 +30,13 @@ const STRINGS = {
     'settings.tooltip': 'Réglages',
     'settings.title': 'Réglages',
     'settings.discover': 'Découvrir la config partagée',
-    'settings.discoverNone': 'Aucune config partagée trouvée — lance d\'abord le bootstrap depuis les réglages de rag.',
+    'settings.discoverNone': 'Aucune config partagée trouvée — installe d\'abord rag depuis ses réglages.',
     'settings.discoverApplied': 'Config partagée appliquée aux champs ci-dessous — vérifie puis enregistre.',
+    'install.title': 'Installation',
+    'install.desc': 'Crée le classeur MyAssistant_Backlog s\'il n\'existe pas encore (installe rag en premier pour qu\'il soit rangé dans le bon dossier).',
+    'install.run': 'Créer mon classeur',
+    'install.done': 'Classeur créé et enregistré.',
+    'install.alreadyDone': 'Classeur déjà configuré — rien à faire.',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -107,8 +112,13 @@ const STRINGS = {
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
     'settings.discover': 'Discover shared config',
-    'settings.discoverNone': 'No shared config found — run the bootstrap from rag\'s settings first.',
+    'settings.discoverNone': 'No shared config found — install rag from its own settings first.',
     'settings.discoverApplied': 'Shared config applied to the fields below — check, then save.',
+    'install.title': 'Installation',
+    'install.desc': 'Creates the MyAssistant_Backlog workbook if it doesn\'t exist yet (install rag first so it lands in the right folder).',
+    'install.run': 'Create my workbook',
+    'install.done': 'Workbook created and saved.',
+    'install.alreadyDone': 'Workbook already configured — nothing to do.',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -690,8 +700,29 @@ function closeSettingsModal() {
 }
 
 /**
- * Retrouve les IDs de classeurs publiés par le bootstrap de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §4.3bis) et les applique
+ * Crée MyAssistant_Backlog (une fois, jamais destructif — voir
+ * packages/backlog/src/install/index.ts) et enregistre directement son ID :
+ * contrairement à "Découvrir la config partagée" ci-dessous, ce geste est
+ * déjà persisté côté serveur, pas besoin de cliquer "Enregistrer" après.
+ */
+function handleInstall() {
+  var status = document.getElementById('settingsStatus');
+  status.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      status.textContent = r.alreadyConfigured ? t('install.alreadyDone') : t('install.done');
+      openSettingsModal();
+    })
+    .withFailureHandler(function (err) {
+      status.textContent = t('common.error') + err.message;
+    })
+    .api_installBacklog();
+}
+
+/**
+ * Retrouve les IDs de classeurs publiés par l'installation de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §3.8) et les applique
  * aux champs du formulaire déjà ouvert — ne fait qu'y écrire les valeurs,
  * l'enregistrement reste un geste explicite (bouton "Enregistrer").
  */

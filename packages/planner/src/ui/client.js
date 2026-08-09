@@ -84,6 +84,11 @@ var STRINGS = {
     'config.loadPlanBtn': 'Charger le planning',
     'config.createSampleBtn': 'Créer un exemple ici',
     'config.confirmReplaceSheet': 'Une feuille "Tasks" existe déjà dans cette Google Sheet. La remplacer par les données d\'exemple ?',
+    'install.or': 'ou',
+    'install.desc': 'Pas encore de feuille ? Crée-en une automatiquement, pré-remplie avec un exemple de planning.',
+    'install.run': 'Créer un classeur pour moi',
+    'install.done': 'Classeur créé — chargement du planning...',
+    'install.alreadyDone': 'Un classeur est déjà configuré — chargement du planning...',
     'admins.title': 'Administrateurs du projet',
     'admins.desc': 'Seuls ces comptes Google peuvent modifier ce projet (créer/déplacer/supprimer des tâches, changer la feuille source). Laissez vide pour que toute personne ayant accès à cette appli puisse modifier.',
     'admins.placeholder': 'alice@example.com\nbob@example.com',
@@ -94,7 +99,7 @@ var STRINGS = {
     'sharedConfig.save': 'Enregistrer les réglages',
     'sharedConfig.savedMsg': 'Réglages enregistrés.',
     'sharedConfig.discover': 'Découvrir la config partagée',
-    'sharedConfig.discoverNone': "Aucune config partagée trouvée — lance d'abord le bootstrap depuis les réglages de rag.",
+    'sharedConfig.discoverNone': "Aucune config partagée trouvée — installe d'abord rag depuis ses réglages.",
     'sharedConfig.discoverApplied': 'Config partagée appliquée au champ ci-dessus — vérifie puis enregistre.',
     'export.title': 'Exporter en PNG',
     'export.from': 'Du',
@@ -197,6 +202,11 @@ var STRINGS = {
     'config.loadPlanBtn': 'Load Plan',
     'config.createSampleBtn': 'Create sample here',
     'config.confirmReplaceSheet': 'A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?',
+    'install.or': 'or',
+    'install.desc': "Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.",
+    'install.run': 'Create a workbook for me',
+    'install.done': 'Workbook created — loading the plan...',
+    'install.alreadyDone': 'A workbook is already configured — loading the plan...',
     'admins.title': 'Project Admins',
     'admins.desc': 'Only these Google accounts can edit this project (create/move/delete tasks, switch the source sheet). Leave empty so everyone with access to this app can edit.',
     'admins.placeholder': 'alice@example.com\nbob@example.com',
@@ -207,7 +217,7 @@ var STRINGS = {
     'sharedConfig.save': 'Save settings',
     'sharedConfig.savedMsg': 'Settings saved.',
     'sharedConfig.discover': 'Discover shared config',
-    'sharedConfig.discoverNone': 'No shared config found — run the bootstrap from rag\'s settings first.',
+    'sharedConfig.discoverNone': 'No shared config found — install rag from its own settings first.',
     'sharedConfig.discoverApplied': 'Shared config applied to the field above — check, then save.',
     'export.title': 'Export as PNG',
     'export.from': 'From',
@@ -1095,6 +1105,7 @@ function wireConfigEvents_() {
   });
   document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
+  document.getElementById('btnInstallPlanner').addEventListener('click', handleInstallPlanner_);
   document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
@@ -1202,8 +1213,8 @@ function renderSharedConfigSection_() {
 }
 
 /**
- * Retrouve les IDs de classeurs publiés par le bootstrap de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §4.3bis) et les applique
+ * Retrouve les IDs de classeurs publiés par l'installation de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §3.8) et les applique
  * au champ REFERENTIEL_SPREADSHEET_ID déjà rendu — seul champ partagé
  * pertinent pour planner aujourd'hui (INDEX_SPREADSHEET_ID ne fait pas
  * partie de ses CONFIG_FIELDS). N'enregistre rien : geste explicite via
@@ -1286,6 +1297,42 @@ function handleConfigConnect_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .setActiveSpreadsheet(url);
+}
+
+/**
+ * Alternative à "Connecter" pour un utilisateur sans Google Sheet existante :
+ * crée MyAssistant_Planner (une fois, jamais destructif — voir
+ * packages/planner/src/install/index.ts), l'enregistre comme classeur actif
+ * côté serveur, puis recharge les infos du projet actif pour enchaîner
+ * exactement comme après une connexion réussie (onProjectReady_).
+ */
+function handleInstallPlanner_() {
+  var button = document.getElementById('btnInstallPlanner');
+  var statusEl = document.getElementById('installStatus');
+  button.disabled = true;
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t(r.alreadyConfigured ? 'install.alreadyDone' : 'install.done')) + '</div>';
+
+      google.script.run
+        .withSuccessHandler(function (info) {
+          button.disabled = false;
+          if (info.configured) onProjectReady_(info);
+        })
+        .withFailureHandler(function (err) {
+          button.disabled = false;
+          statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+        })
+        .getActiveProjectInfo();
+    })
+    .withFailureHandler(function (err) {
+      button.disabled = false;
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .installPlanner();
 }
 
 function seedThenLoad_(info, overwrite) {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 469a97b — 2026-08-09T16:06:08.815Z
+ * Build   : 263212e — 2026-08-09T16:57:55.259Z
  */
-var BUILD_INFO = { sha: '469a97b', date: '2026-08-09T16:06:08.815Z' };
+var BUILD_INFO = { sha: '263212e', date: '2026-08-09T16:57:55.259Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -424,6 +424,24 @@ var App = (() => {
   var ValidationError = class extends AppError {
   };
 
+  // ../core/src/data/index.ts
+  function ensureWorkbook(spreadsheetId, title, sheets, parentFolderId) {
+    const isNew = !spreadsheetId;
+    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(spreadsheetId);
+    sheets.forEach(([name, headers]) => {
+      const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    });
+    if (isNew) {
+      const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+      if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+      if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
+    }
+    return ss.getId();
+  }
+
   // ../core/src/ids/index.ts
   var SEQUENCE_WIDTH = 6;
   var LOCK_TIMEOUT_MS = 3e4;
@@ -559,35 +577,70 @@ var App = (() => {
       DriveApp.getFileById(fileId).setTrashed(true);
     }
     /**
-     * Écrit (ou écrase) le fichier de découverte partagé entre les trois
-     * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
-     * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
-     * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
-     * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+     * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
+     * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
+     * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
+     * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
+     * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
+     * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
+     * sur le Drive. Utilisé par l'installation "un clic" de chaque module
+     * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
+     */
+    static ensureFolder(name, parentFolderId) {
+      if (!parentFolderId) {
+        const existing2 = DriveApp.getFoldersByName(name);
+        if (existing2.hasNext()) return existing2.next().getId();
+        return DriveApp.createFolder(name).getId();
+      }
+      const parent = DriveApp.getFolderById(parentFolderId);
+      const existing = parent.getFoldersByName(name);
+      if (existing.hasNext()) return existing.next().getId();
+      return parent.createFolder(name).getId();
+    }
+    /**
+     * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
+     * entre les trois projets Apps Script — `ScriptProperties` étant
+     * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
+     * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
+     * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
+     * à connaître à l'avance.
+     *
+     * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
+     * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
+     * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
+     * écrit ici.
      */
     static writeSharedConfig(values) {
-      const json = JSON.stringify(values, null, 2);
-      const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-      if (existing.hasNext()) {
-        existing.next().setContent(json);
+      const file = _DriveIndex.findSharedConfigFile_();
+      const existing = file ? _DriveIndex.parseSharedConfigFile_(file) : {};
+      const json = JSON.stringify({ ...existing, ...values }, null, 2);
+      if (file) {
+        file.setContent(json);
       } else {
         DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
       }
     }
     /**
      * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
-     * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
-     * d'erreur pour une simple absence. Lève en revanche si le nom est
-     * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * pas encore (aucun module n'a encore été installé) — jamais d'erreur
+     * pour une simple absence. Lève en revanche si le nom est ambigu
+     * (plusieurs fichiers), plutôt que de résoudre au hasard vers
      * potentiellement le mauvais classeur.
      */
     static discoverSharedConfig() {
+      const file = _DriveIndex.findSharedConfigFile_();
+      return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
+    }
+    static findSharedConfigFile_() {
       const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
       if (!it.hasNext()) return null;
       const file = it.next();
       if (it.hasNext()) {
         throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
       }
+      return file;
+    }
+    static parseSharedConfigFile_(file) {
       try {
         return JSON.parse(file.getBlob().getDataAsString());
       } catch (e) {
@@ -1398,6 +1451,23 @@ ${stack}`
     return { created: true, alreadyExisted };
   }
 
+  // src/install/index.ts
+  var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
+  var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes"];
+  function installPlanner() {
+    const config = getConfig();
+    const alreadyConfigured = !!config.plannerSpreadsheetId;
+    const shared = DriveIndex.discoverSharedConfig();
+    const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
+    const plannerSpreadsheetId = ensureWorkbook(config.plannerSpreadsheetId, PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+    if (!alreadyConfigured) {
+      setConfigValue("PLANNER_SPREADSHEET_ID", plannerSpreadsheetId);
+      setupSampleSheet(true);
+    }
+    DriveIndex.writeSharedConfig({ plannerSpreadsheetId });
+    return { plannerSpreadsheetId, alreadyConfigured };
+  }
+
   // src/ui/index.html
   var ui_default = `<base target="_top">
 <!-- v10 : redimensionnement de colonnes natif (absent de la branche 9.x).
@@ -1493,6 +1563,13 @@ ${stack}`
       <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
     </div>
     <div id="configStatus" class="config-status"></div>
+
+    <div class="install-divider" data-i18n="install.or">or</div>
+    <p data-i18n="install.desc">Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.</p>
+    <div class="config-actions">
+      <button id="btnInstallPlanner" class="btn btn-ghost" type="button"><span data-icon="folder"></span> <span data-i18n="install.run">Create a workbook for me</span></button>
+    </div>
+    <div id="installStatus" class="config-status"></div>
 
     <div id="adminsSection" class="admins-section">
       <h2><span data-icon="settings"></span> <span data-i18n="admins.title">Project Admins</span></h2>
@@ -2038,6 +2115,24 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 }
 .config-box input[type="text"]:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
 
+.install-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+.install-divider::before,
+.install-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
 .config-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .config-status { margin-top: 16px; font-size: 13px; }
@@ -2175,6 +2270,11 @@ var STRINGS = {
     'config.loadPlanBtn': 'Charger le planning',
     'config.createSampleBtn': 'Cr\xE9er un exemple ici',
     'config.confirmReplaceSheet': 'Une feuille "Tasks" existe d\xE9j\xE0 dans cette Google Sheet. La remplacer par les donn\xE9es d\\'exemple ?',
+    'install.or': 'ou',
+    'install.desc': 'Pas encore de feuille ? Cr\xE9e-en une automatiquement, pr\xE9-remplie avec un exemple de planning.',
+    'install.run': 'Cr\xE9er un classeur pour moi',
+    'install.done': 'Classeur cr\xE9\xE9 \u2014 chargement du planning...',
+    'install.alreadyDone': 'Un classeur est d\xE9j\xE0 configur\xE9 \u2014 chargement du planning...',
     'admins.title': 'Administrateurs du projet',
     'admins.desc': 'Seuls ces comptes Google peuvent modifier ce projet (cr\xE9er/d\xE9placer/supprimer des t\xE2ches, changer la feuille source). Laissez vide pour que toute personne ayant acc\xE8s \xE0 cette appli puisse modifier.',
     'admins.placeholder': 'alice@example.com\\nbob@example.com',
@@ -2185,7 +2285,7 @@ var STRINGS = {
     'sharedConfig.save': 'Enregistrer les r\xE9glages',
     'sharedConfig.savedMsg': 'R\xE9glages enregistr\xE9s.',
     'sharedConfig.discover': 'D\xE9couvrir la config partag\xE9e',
-    'sharedConfig.discoverNone': "Aucune config partag\xE9e trouv\xE9e \u2014 lance d'abord le bootstrap depuis les r\xE9glages de rag.",
+    'sharedConfig.discoverNone': "Aucune config partag\xE9e trouv\xE9e \u2014 installe d'abord rag depuis ses r\xE9glages.",
     'sharedConfig.discoverApplied': 'Config partag\xE9e appliqu\xE9e au champ ci-dessus \u2014 v\xE9rifie puis enregistre.',
     'export.title': 'Exporter en PNG',
     'export.from': 'Du',
@@ -2288,6 +2388,11 @@ var STRINGS = {
     'config.loadPlanBtn': 'Load Plan',
     'config.createSampleBtn': 'Create sample here',
     'config.confirmReplaceSheet': 'A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?',
+    'install.or': 'or',
+    'install.desc': "Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.",
+    'install.run': 'Create a workbook for me',
+    'install.done': 'Workbook created \u2014 loading the plan...',
+    'install.alreadyDone': 'A workbook is already configured \u2014 loading the plan...',
     'admins.title': 'Project Admins',
     'admins.desc': 'Only these Google accounts can edit this project (create/move/delete tasks, switch the source sheet). Leave empty so everyone with access to this app can edit.',
     'admins.placeholder': 'alice@example.com\\nbob@example.com',
@@ -2298,7 +2403,7 @@ var STRINGS = {
     'sharedConfig.save': 'Save settings',
     'sharedConfig.savedMsg': 'Settings saved.',
     'sharedConfig.discover': 'Discover shared config',
-    'sharedConfig.discoverNone': 'No shared config found \u2014 run the bootstrap from rag\\'s settings first.',
+    'sharedConfig.discoverNone': 'No shared config found \u2014 install rag from its own settings first.',
     'sharedConfig.discoverApplied': 'Shared config applied to the field above \u2014 check, then save.',
     'export.title': 'Export as PNG',
     'export.from': 'From',
@@ -3186,6 +3291,7 @@ function wireConfigEvents_() {
   });
   document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
+  document.getElementById('btnInstallPlanner').addEventListener('click', handleInstallPlanner_);
   document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
@@ -3293,8 +3399,8 @@ function renderSharedConfigSection_() {
 }
 
 /**
- * Retrouve les IDs de classeurs publi\xE9s par le bootstrap de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA74.3bis) et les applique
+ * Retrouve les IDs de classeurs publi\xE9s par l'installation de rag (voir
+ * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA73.8) et les applique
  * au champ REFERENTIEL_SPREADSHEET_ID d\xE9j\xE0 rendu \u2014 seul champ partag\xE9
  * pertinent pour planner aujourd'hui (INDEX_SPREADSHEET_ID ne fait pas
  * partie de ses CONFIG_FIELDS). N'enregistre rien : geste explicite via
@@ -3377,6 +3483,42 @@ function handleConfigConnect_() {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .setActiveSpreadsheet(url);
+}
+
+/**
+ * Alternative \xE0 "Connecter" pour un utilisateur sans Google Sheet existante :
+ * cr\xE9e MyAssistant_Planner (une fois, jamais destructif \u2014 voir
+ * packages/planner/src/install/index.ts), l'enregistre comme classeur actif
+ * c\xF4t\xE9 serveur, puis recharge les infos du projet actif pour encha\xEEner
+ * exactement comme apr\xE8s une connexion r\xE9ussie (onProjectReady_).
+ */
+function handleInstallPlanner_() {
+  var button = document.getElementById('btnInstallPlanner');
+  var statusEl = document.getElementById('installStatus');
+  button.disabled = true;
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t(r.alreadyConfigured ? 'install.alreadyDone' : 'install.done')) + '</div>';
+
+      google.script.run
+        .withSuccessHandler(function (info) {
+          button.disabled = false;
+          if (info.configured) onProjectReady_(info);
+        })
+        .withFailureHandler(function (err) {
+          button.disabled = false;
+          statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+        })
+        .getActiveProjectInfo();
+    })
+    .withFailureHandler(function (err) {
+      button.disabled = false;
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .installPlanner();
 }
 
 function seedThenLoad_(info, overwrite) {
@@ -4561,6 +4703,7 @@ function colorForRootAncestor_(rootId) {
     setSharedConfigValues: (values) => setSharedConfigValues(values),
     discoverSharedConfig,
     setupSampleSheet,
+    installPlanner: () => installPlanner(),
     getProjectData,
     createTask: (payload) => createTask(payload),
     updateTask: (payload) => updateTask(payload),
@@ -4582,6 +4725,7 @@ function getSharedConfigValues() { return App.api.getSharedConfigValues(); }
 function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }
 function discoverSharedConfig() { return App.api.discoverSharedConfig(); }
 function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }
+function installPlanner() { return App.api.installPlanner(); }
 function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }
 function createTask(payload) { return App.api.createTask(payload); }
 function updateTask(payload) { return App.api.updateTask(payload); }

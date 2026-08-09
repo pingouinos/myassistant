@@ -22,6 +22,7 @@ const footerFunctions = [
   'function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }',
   'function discoverSharedConfig() { return App.api.discoverSharedConfig(); }',
   'function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }',
+  'function installPlanner() { return App.api.installPlanner(); }',
   'function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }',
   'function createTask(payload) { return App.api.createTask(payload); }',
   'function updateTask(payload) { return App.api.updateTask(payload); }',

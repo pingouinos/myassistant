@@ -10,6 +10,7 @@
  */
 
 import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
+import { installMyAssistant, InstallResult } from './install';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
@@ -173,11 +174,10 @@ export const api = {
     const saved = getConfigValues();
     // Publie les IDs partagés pour que backlog/planner puissent les
     // découvrir sans copier/coller (voir DriveIndex.discoverSharedConfig,
-    // ARCHITECTURE.md §4.3bis) — seulement une fois effectivement
-    // enregistrés ici, jamais avant. rag est le seul des trois modules à
-    // écrire ce fichier (scripts/bootstrap-myassistant.mjs crée les
-    // classeurs eux-mêmes, mais c'est toujours cet enregistrement qui les
-    // publie pour les deux autres modules).
+    // ARCHITECTURE.md §3.8) — seulement une fois effectivement enregistrés
+    // ici, jamais avant. installMyAssistant() (install/index.ts) publie
+    // déjà ces deux IDs lui-même ; ce bloc ne fait que rejouer la même
+    // publication quand l'utilisateur les modifie ensuite à la main.
     if (saved.REFERENTIEL_SPREADSHEET_ID && saved.INDEX_SPREADSHEET_ID) {
       DriveIndex.writeSharedConfig({
         referentielSpreadsheetId: saved.REFERENTIEL_SPREADSHEET_ID,
@@ -185,6 +185,9 @@ export const api = {
       });
     }
     return saved;
+  },
+  installMyAssistant(): InstallResult {
+    return installMyAssistant();
   },
   listDriveFolders(parentId?: string, includeSpreadsheets = false): DriveFolderListing {
     return listDriveFolders(parentId, includeSpreadsheets);

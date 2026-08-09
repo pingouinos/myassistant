@@ -246,7 +246,7 @@ Si `raw.githubusercontent.com` est filtré par le proxy, le bouton *Copy raw fil
 
 `appsscript.json` n'est pas transporté par le copier/coller. Le fichier versionné est la **référence**, à recopier manuellement.
 
-À maintenir : `oauthScopes` (dont Gmail en lecture et gestion des labels), `advancedServices` (Docs API v1, Gmail), `runtimeVersion: "V8"`, `timeZone`, `webapp.access` / `webapp.executeAs`.
+À maintenir : `oauthScopes` (dont Gmail en lecture et gestion des labels), `advancedServices` (Docs API v1, Gmail), `runtimeVersion: "V8"`, `timeZone`, `webapp.access` / `webapp.executeAs`. `backlog`/`planner` sont passés de `drive.readonly` à `drive` (accès complet) le 2026-09 : leur bouton "Installation" (§3.8) doit pouvoir créer un classeur et le déplacer dans un dossier existant, ce que `drive.readonly` interdit — l'utilisateur devra ré-accepter le consentement Apps Script au prochain lancement après ce changement.
 
 `ScriptProperties` à saisir **dans chacun des trois projets** ; `scripts/print-properties.mjs` génère le bloc à recopier.
 
@@ -259,22 +259,28 @@ Lever le doute sur `clasp` :
 
 Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devient facultatif.
 
-### 3.8 Bootstrap centralisé et découverte de config
+### 3.8 Installation distribuée et découverte de config
 
-**Un seul script Node crée toute l'arborescence, plutôt qu'un bouton par module.** Une première version faisait ça depuis l'intérieur de `rag` (un bouton "Bootstrap" dans ses Réglages, sans OAuth puisque le script tourne déjà avec les scopes Drive/Sheets déclarés en §3.6) — retirée le 2026-08-09 : elle ne pouvait créer que ce que `rag` connaît (les classeurs partagés + ses propres dossiers), jamais `MyAssistant_Backlog`/`MyAssistant_Planner`, puisque `bootstrapRag()` vit dans le module `rag`, un projet Apps Script strictement indépendant de `backlog`/`planner`. Toute logique de création centralisée pour les trois modules ne peut donc vivre que **hors** d'Apps Script — d'où `scripts/bootstrap-myassistant.mjs`, qui réutilise l'infrastructure OAuth déjà en place pour `scripts/*.mjs` (`scripts/lib/google-auth.mjs`) plutôt que d'en inventer une troisième.
+**Un bouton "Installation" par module, coordonnés par un fichier partagé — pas un script central qui connaîtrait les trois schémas.** Deux versions antérieures ont été essayées et écartées :
 
-- **`scripts/bootstrap-myassistant.mjs`** : crée en un seul passage toute l'arborescence Drive et les cinq classeurs, à partir de `scripts/lib/sheet-schemas.mjs` (source unique des en-têtes/titres, déjà partagée avec `seed-referentiel.mjs`/`generate-xlsx-templates.mjs`) :
+1. Un bouton "Bootstrap" unique dans `rag` — ne pouvait créer que ce que `rag` connaît (les classeurs partagés + ses propres dossiers), jamais `MyAssistant_Backlog`/`MyAssistant_Planner`, puisque `bootstrapRag()` vivait dans le module `rag`, un projet Apps Script strictement indépendant de `backlog`/`planner`.
+2. `scripts/bootstrap-myassistant.mjs`, un script Node/OAuth GCP qui, lui, connaissait les trois schémas à la fois pour tout créer en un seul passage — retiré le 2026-09 : il recréait exactement ce que `core/data`'s `ensureWorkbook`/`core/drive`'s `DriveIndex.ensureFolder` savent déjà faire nativement en Apps Script (aucun scope OAuth externe requis, l'écran de consentement Apps Script standard suffit), pour un coût réel : un outil de plus à maintenir hors du repo TypeScript, et un installateur à un clic devenait un installateur "ouvre un terminal, configure un Client ID OAuth GCP" — à l'opposé du but (rendre l'installation accessible à quelqu'un de moins technique que le mainteneur d'origine).
+
+**Retenu : chaque module installe uniquement ce qu'il connaît, dans son propre écran Réglages, coordonnés via `myassistant-config.json` :**
+
+- **`rag`** (`packages/rag/src/install/`, bouton "Installation" dans Réglages) : crée l'arborescence Drive complète et les deux classeurs partagés — c'est le seul module qui a besoin de connaître les dossiers globaux, et créer un dossier ne viole aucune frontière de schéma.
   ```
   MyAssistant/
     ├── MyAssistant_Reference, MyAssistant_Index   (classeurs partagés, à la racine — aucun module n'en est seul propriétaire)
     ├── Rag/       MyAssistant_Rag_Logs, Documents to scan, Meeting notes, Individual sources, Markdown GEM, Extracted content
-    ├── Backlog/   MyAssistant_Backlog (ACTIONS)
-    └── Planner/   MyAssistant_Planner (Tasks + Resources, même jeu d'exemple que le bouton "Create sample here")
+    ├── Backlog/   (backlog y crée MyAssistant_Backlog lui-même)
+    └── Planner/   (planner y crée MyAssistant_Planner lui-même)
   ```
-  Idempotent comme `seed-referentiel.mjs` (un onglet/dossier déjà présent n'est jamais recréé ni vidé) et termine en affichant les blocs `ScriptProperties` prêts à coller pour les trois modules (même sortie que `scripts/print-properties.mjs`).
-- **Découverte** (`core/drive`'s `DriveIndex.writeSharedConfig`/`discoverSharedConfig`) : dès que `REFERENTIEL_SPREADSHEET_ID`/`INDEX_SPREADSHEET_ID` sont effectivement enregistrés dans `rag` (via son écran Réglages — que ces valeurs viennent du script centralisé ou d'une saisie manuelle, peu importe), ils sont publiés dans un fichier `myassistant-config.json` sur le Drive du compte — retrouvé **par nom**, jamais par ID (c'est justement l'ID qu'on veut éviter de devoir connaître à l'avance). `backlog`/`planner` ont chacun un bouton "Découvrir la config partagée" qui le relit et pré-remplit leurs propres champs partagés.
+  Enregistre directement les ScriptProperties de rag (`setConfigValues`, plus besoin de vérifier puis cliquer "Enregistrer" séparément) et publie les classeurs partagés + les ID des dossiers `Backlog/`/`Planner/` dans le fichier de découverte.
+- **`backlog`** (`packages/backlog/src/install/`, bouton "Installation" dans Réglages) et **`planner`** (`packages/planner/src/install/`, bouton "Create a workbook for me" sur l'écran de connexion — visible même sans classeur actif, contrairement aux Réglages partagés qui exigent déjà un projet actif) créent chacun leur propre classeur (`ACTIONS` pour l'un, `Tasks`+`Resources` pour l'autre — `planner` réutilise `setupSampleSheet` pour le jeu d'exemple, pas une troisième copie) dans le dossier publié par `rag` — jamais l'inverse, aucun des deux n'a besoin de connaître le schéma de l'autre ni celui de `rag`. Si `rag` n'a pas encore été installé, le classeur est quand même créé (à la racine du Drive plutôt que dans le bon dossier) — jamais bloquant.
+- **Découverte** (`core/drive`'s `DriveIndex.writeSharedConfig`/`discoverSharedConfig`) : chaque installation publie ses propres ID dans un fichier `myassistant-config.json` sur le Drive du compte — retrouvé **par nom**, jamais par ID. `writeSharedConfig` **fusionne** à l'existant plutôt que d'écraser : les trois installations sont indépendantes et peuvent s'exécuter dans n'importe quel ordre sans s'effacer l'une l'autre. `backlog`/`planner` ont aussi un bouton "Découvrir la config partagée" pour relire manuellement ce fichier et pré-remplir un champ (utile si un ID a été saisi à la main plutôt que via Installation).
 
-**Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — ni le script centralisé ni la découverte n'éliminent le geste de coller les valeurs et de cliquer "Enregistrer" dans les Réglages de chacun des trois projets. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre.
+**Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — aucune des trois installations n'élimine le geste d'ouvrir chacun des trois écrans Réglages au moins une fois. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre — mais chaque bouton "Installation" écrit désormais directement les siennes, un seul clic par module au lieu de "vérifier les champs puis cliquer Enregistrer".
 
 ### 3.8bis `clasp` — activé pour le déploiement de test (compte perso), pas pour le compte employeur
 

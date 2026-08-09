@@ -15,6 +15,7 @@ import {
   discoverSharedConfig
 } from './service/config';
 import { setupSampleSheet } from './service/setup';
+import { installPlanner, InstallResult } from './install';
 import type { TaskFormData } from './service/tasks';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
@@ -48,6 +49,7 @@ export const api = {
   setSharedConfigValues: (values: Record<string, string>) => setSharedConfigValues(values),
   discoverSharedConfig,
   setupSampleSheet,
+  installPlanner: (): InstallResult => installPlanner(),
   getProjectData,
   createTask: (payload: TaskFormData) => createTask(payload),
   updateTask: (payload: TaskFormData) => updateTask(payload),

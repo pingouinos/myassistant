@@ -22,6 +22,10 @@ var STRINGS = {
     'status.title': 'État & quarantaine',
     'settings.title': 'Réglages',
     'settings.desc': 'Mise à jour des propriétés spécifiques du RAG',
+    'install.title': 'Installation',
+    'install.desc': 'Crée automatiquement les dossiers et classeurs partagés (Reference, Index) sur ton Drive s\'ils n\'existent pas encore, et enregistre leurs ID ci-dessous — à faire en premier, avant d\'installer backlog et planner depuis leurs propres réglages.',
+    'install.run': 'Installer',
+    'install.done': 'Installation terminée — classeurs et dossiers créés (ou déjà existants) et enregistrés.',
     'action.runScan': 'Lancer le scan',
     'action.generate': 'Générer',
     'action.refresh': 'Rafraîchir',
@@ -132,6 +136,10 @@ var STRINGS = {
     'status.title': 'Status & quarantine',
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project — only affects rag (see ARCHITECTURE.md §4.4: siloed, not shared with backlog/planner).',
+    'install.title': 'Installation',
+    'install.desc': 'Automatically creates the shared folders and workbooks (Reference, Index) on your Drive if they don\'t exist yet, and saves their IDs below — do this first, before installing backlog and planner from their own settings.',
+    'install.run': 'Install',
+    'install.done': 'Installation complete — workbooks and folders created (or already there) and saved.',
     'action.runScan': 'Run scan',
     'action.generate': 'Generate',
     'action.refresh': 'Refresh',
@@ -1005,6 +1013,26 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
     .api_addCuratedSource(url, kind);
+});
+
+document.getElementById('btn-install').addEventListener('click', function () {
+  var button = document.getElementById('btn-install');
+  var result = document.getElementById('install-result');
+  button.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function () {
+      button.disabled = false;
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t('install.done')) + '</div>';
+      configFormLoaded = false;
+      loadConfigForm();
+    })
+    .withFailureHandler(function (err) {
+      button.disabled = false;
+      result.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>';
+    })
+    .api_installMyAssistant();
 });
 
 document.getElementById('btn-save-config').addEventListener('click', function () {

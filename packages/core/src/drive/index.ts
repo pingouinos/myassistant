@@ -116,17 +116,46 @@ export class DriveIndex {
   }
 
   /**
-   * Écrit (ou écrase) le fichier de découverte partagé entre les trois
-   * projets Apps Script — `ScriptProperties` étant cloisonnées par projet
-   * (§4.4), c'est le seul canal qui leur permet de se transmettre des IDs
-   * sans copier/coller manuel. Retrouvé par NOM plutôt que par ID : c'est
-   * justement l'ID qu'on cherche à ne plus avoir à connaître à l'avance.
+   * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
+   * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
+   * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
+   * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
+   * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
+   * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
+   * sur le Drive. Utilisé par l'installation "un clic" de chaque module
+   * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
+   */
+  static ensureFolder(name: string, parentFolderId?: string): string {
+    if (!parentFolderId) {
+      const existing = DriveApp.getFoldersByName(name);
+      if (existing.hasNext()) return existing.next().getId();
+      return DriveApp.createFolder(name).getId();
+    }
+    const parent = DriveApp.getFolderById(parentFolderId);
+    const existing = parent.getFoldersByName(name);
+    if (existing.hasNext()) return existing.next().getId();
+    return parent.createFolder(name).getId();
+  }
+
+  /**
+   * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
+   * entre les trois projets Apps Script — `ScriptProperties` étant
+   * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
+   * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
+   * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
+   * à connaître à l'avance.
+   *
+   * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
+   * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
+   * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
+   * écrit ici.
    */
   static writeSharedConfig(values: Record<string, string>): void {
-    const json = JSON.stringify(values, null, 2);
-    const existing = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-    if (existing.hasNext()) {
-      existing.next().setContent(json);
+    const file = DriveIndex.findSharedConfigFile_();
+    const existing = file ? DriveIndex.parseSharedConfigFile_(file) : {};
+    const json = JSON.stringify({ ...existing, ...values }, null, 2);
+    if (file) {
+      file.setContent(json);
     } else {
       DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
     }
@@ -134,18 +163,27 @@ export class DriveIndex {
 
   /**
    * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
-   * pas encore (aucun module n'a encore lancé de bootstrap) — jamais
-   * d'erreur pour une simple absence. Lève en revanche si le nom est
-   * ambigu (plusieurs fichiers), plutôt que de résoudre au hasard vers
+   * pas encore (aucun module n'a encore été installé) — jamais d'erreur
+   * pour une simple absence. Lève en revanche si le nom est ambigu
+   * (plusieurs fichiers), plutôt que de résoudre au hasard vers
    * potentiellement le mauvais classeur.
    */
   static discoverSharedConfig(): Record<string, string> | null {
+    const file = DriveIndex.findSharedConfigFile_();
+    return file ? DriveIndex.parseSharedConfigFile_(file) : null;
+  }
+
+  private static findSharedConfigFile_(): GoogleAppsScript.Drive.File | null {
     const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
     if (!it.hasNext()) return null;
     const file = it.next();
     if (it.hasNext()) {
       throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive — remove the duplicates before discovering config.`);
     }
+    return file;
+  }
+
+  private static parseSharedConfigFile_(file: GoogleAppsScript.Drive.File): Record<string, string> {
     try {
       return JSON.parse(file.getBlob().getDataAsString());
     } catch (e) {
