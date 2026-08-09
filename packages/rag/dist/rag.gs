@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 10ad6fb — 2026-08-09T05:54:43.028Z
+ * Build   : efcda0d — 2026-08-09T12:56:31.034Z
  */
-var BUILD_INFO = { sha: '10ad6fb', date: '2026-08-09T05:54:43.028Z' };
+var BUILD_INFO = { sha: 'efcda0d', date: '2026-08-09T12:56:31.034Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -932,8 +932,8 @@ var App = (() => {
 
   // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
-  var MAX_LOG_ROWS = 1e4;
   var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
   var _Logger_ = class _Logger_ {
     static info(module, message, detail = "") {
       _Logger_.push("INFO", module, message, detail);
@@ -1717,6 +1717,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   }
 
   // src/bootstrap/index.ts
+  var RAG_WORKBOOK_TITLE = "MyAssistant_Rag";
   var ROOT_FOLDER_NAME = "MyAssistant";
   var DOCUMENTS_FOLDER_NAME = "Documents \xE0 scanner";
   var MEETING_NOTES_FOLDER_NAME = "Notes de r\xE9union";
@@ -1742,6 +1743,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       INDEX_WORKBOOK_TITLE,
       toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]])
     );
+    const ragSpreadsheetId = ensureWorkbook(config.ragSpreadsheetId, RAG_WORKBOOK_TITLE, [[LOG_SHEET_NAME, LOG_HEADERS]]);
     let scanFolderIds = config.scanFolderIds;
     let meetingNotesFolderId = config.meetingNotesFolderId;
     let curatedFolderId = config.curatedFolderId;
@@ -1763,7 +1765,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       if (!markdownFolderId) markdownFolderId = ensureFolder_(root, MARKDOWN_FOLDER_NAME).getId();
       if (!contentFolderId) contentFolderId = ensureFolder_(root, CONTENT_FOLDER_NAME).getId();
     }
-    return { referentielSpreadsheetId, indexSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
+    return { referentielSpreadsheetId, indexSpreadsheetId, ragSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
   }
 
   // src/ui/index.html
@@ -2215,7 +2217,7 @@ var STRINGS = {
     'settings.title': 'R\xE9glages',
     'settings.desc': 'Mise \xE0 jour des propri\xE9t\xE9s sp\xE9cifiques du RAG',
     'bootstrap.title': 'Cr\xE9er les classeurs et dossiers manquants',
-    'bootstrap.desc': 'Cr\xE9e les classeurs r\xE9f\xE9rentiel/index et l\u2019arborescence de dossiers Drive par d\xE9faut, en ne touchant jamais un champ d\xE9j\xE0 configur\xE9. Publie ensuite les IDs des classeurs partag\xE9s pour que backlog/planner puissent les d\xE9couvrir depuis leurs propres r\xE9glages, sans copier/coller \u2014 voir le bouton "D\xE9couvrir la config partag\xE9e".',
+    'bootstrap.desc': 'Cr\xE9e les classeurs r\xE9f\xE9rentiel/index/rag (dont l\u2019onglet LOGS) et l\u2019arborescence de dossiers Drive par d\xE9faut, en ne touchant jamais un champ d\xE9j\xE0 configur\xE9. Publie ensuite les IDs des classeurs partag\xE9s (r\xE9f\xE9rentiel/index, pas le classeur rag propre) pour que backlog/planner puissent les d\xE9couvrir depuis leurs propres r\xE9glages, sans copier/coller \u2014 voir le bouton "D\xE9couvrir la config partag\xE9e".',
     'bootstrap.run': 'Lancer le bootstrap',
     'bootstrap.done': 'Classeurs et dossiers cr\xE9\xE9s \u2014 v\xE9rifie les champs ci-dessous puis clique sur Enregistrer.',
     'action.runScan': 'Lancer le scan',
@@ -2329,7 +2331,7 @@ var STRINGS = {
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project \u2014 only affects rag (see ARCHITECTURE.md \xA74.4: siloed, not shared with backlog/planner).',
     'bootstrap.title': 'Create missing workbooks and folders',
-    'bootstrap.desc': 'Creates the referentiel/index workbooks and the default Drive folder tree, never touching a field that\\'s already configured. Then publishes the shared workbook IDs so backlog/planner can discover them from their own settings, without copy-pasting \u2014 see the "Discover shared config" button.',
+    'bootstrap.desc': 'Creates the referentiel/index/rag workbooks (including the LOGS tab) and the default Drive folder tree, never touching a field that\\'s already configured. Then publishes the shared workbook IDs (referentiel/index, not rag\\'s own workbook) so backlog/planner can discover them from their own settings, without copy-pasting \u2014 see the "Discover shared config" button.',
     'bootstrap.run': 'Run bootstrap',
     'bootstrap.done': 'Workbooks and folders created \u2014 check the fields below, then click Save.',
     'action.runScan': 'Run scan',
@@ -3217,6 +3219,7 @@ document.getElementById('btn-bootstrap').addEventListener('click', function () {
       button.disabled = false;
       folderSelections.REFERENTIEL_SPREADSHEET_ID = [{ id: r.referentielSpreadsheetId, name: r.referentielSpreadsheetId, url: '' }];
       folderSelections.INDEX_SPREADSHEET_ID = [{ id: r.indexSpreadsheetId, name: r.indexSpreadsheetId, url: '' }];
+      folderSelections.RAG_SPREADSHEET_ID = [{ id: r.ragSpreadsheetId, name: r.ragSpreadsheetId, url: '' }];
       folderSelections.SCAN_FOLDER_IDS = r.scanFolderIds.map(function (id) { return { id: id, name: id, url: '' }; });
       folderSelections.MEETING_NOTES_FOLDER_ID = [{ id: r.meetingNotesFolderId, name: r.meetingNotesFolderId, url: '' }];
       folderSelections.CURATED_FOLDER_ID = [{ id: r.curatedFolderId, name: r.curatedFolderId, url: '' }];

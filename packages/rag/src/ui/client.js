@@ -23,7 +23,7 @@ var STRINGS = {
     'settings.title': 'Réglages',
     'settings.desc': 'Mise à jour des propriétés spécifiques du RAG',
     'bootstrap.title': 'Créer les classeurs et dossiers manquants',
-    'bootstrap.desc': 'Crée les classeurs référentiel/index et l’arborescence de dossiers Drive par défaut, en ne touchant jamais un champ déjà configuré. Publie ensuite les IDs des classeurs partagés pour que backlog/planner puissent les découvrir depuis leurs propres réglages, sans copier/coller — voir le bouton "Découvrir la config partagée".',
+    'bootstrap.desc': 'Crée les classeurs référentiel/index/rag (dont l’onglet LOGS) et l’arborescence de dossiers Drive par défaut, en ne touchant jamais un champ déjà configuré. Publie ensuite les IDs des classeurs partagés (référentiel/index, pas le classeur rag propre) pour que backlog/planner puissent les découvrir depuis leurs propres réglages, sans copier/coller — voir le bouton "Découvrir la config partagée".',
     'bootstrap.run': 'Lancer le bootstrap',
     'bootstrap.done': 'Classeurs et dossiers créés — vérifie les champs ci-dessous puis clique sur Enregistrer.',
     'action.runScan': 'Lancer le scan',
@@ -137,7 +137,7 @@ var STRINGS = {
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project — only affects rag (see ARCHITECTURE.md §4.4: siloed, not shared with backlog/planner).',
     'bootstrap.title': 'Create missing workbooks and folders',
-    'bootstrap.desc': 'Creates the referentiel/index workbooks and the default Drive folder tree, never touching a field that\'s already configured. Then publishes the shared workbook IDs so backlog/planner can discover them from their own settings, without copy-pasting — see the "Discover shared config" button.',
+    'bootstrap.desc': 'Creates the referentiel/index/rag workbooks (including the LOGS tab) and the default Drive folder tree, never touching a field that\'s already configured. Then publishes the shared workbook IDs (referentiel/index, not rag\'s own workbook) so backlog/planner can discover them from their own settings, without copy-pasting — see the "Discover shared config" button.',
     'bootstrap.run': 'Run bootstrap',
     'bootstrap.done': 'Workbooks and folders created — check the fields below, then click Save.',
     'action.runScan': 'Run scan',
@@ -1025,6 +1025,7 @@ document.getElementById('btn-bootstrap').addEventListener('click', function () {
       button.disabled = false;
       folderSelections.REFERENTIEL_SPREADSHEET_ID = [{ id: r.referentielSpreadsheetId, name: r.referentielSpreadsheetId, url: '' }];
       folderSelections.INDEX_SPREADSHEET_ID = [{ id: r.indexSpreadsheetId, name: r.indexSpreadsheetId, url: '' }];
+      folderSelections.RAG_SPREADSHEET_ID = [{ id: r.ragSpreadsheetId, name: r.ragSpreadsheetId, url: '' }];
       folderSelections.SCAN_FOLDER_IDS = r.scanFolderIds.map(function (id) { return { id: id, name: id, url: '' }; });
       folderSelections.MEETING_NOTES_FOLDER_ID = [{ id: r.meetingNotesFolderId, name: r.meetingNotesFolderId, url: '' }];
       folderSelections.CURATED_FOLDER_ID = [{ id: r.curatedFolderId, name: r.curatedFolderId, url: '' }];

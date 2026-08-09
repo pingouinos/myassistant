@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 10ad6fb — 2026-08-09T05:54:42.826Z
+ * Build   : efcda0d — 2026-08-09T12:56:30.831Z
  */
-var BUILD_INFO = { sha: '10ad6fb', date: '2026-08-09T05:54:42.826Z' };
+var BUILD_INFO = { sha: 'efcda0d', date: '2026-08-09T12:56:30.831Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -813,8 +813,8 @@ var App = (() => {
 
   // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
-  var MAX_LOG_ROWS = 1e4;
   var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
   var _Logger_ = class _Logger_ {
     static info(module, message, detail = "") {
       _Logger_.push("INFO", module, message, detail);

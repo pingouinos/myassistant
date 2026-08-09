@@ -13,12 +13,13 @@
 import {
   getConfig, ensureWorkbook, schemaColumns,
   REFERENTIEL_WORKBOOK_TITLE, INDEX_WORKBOOK_TITLE, REFERENTIEL_SHEET_SCHEMAS, INDEX_SHEET_SCHEMAS,
-  LINKS_SHEET_NAME, LINKS_SCHEMA
+  LINKS_SHEET_NAME, LINKS_SCHEMA, LOG_SHEET_NAME, LOG_HEADERS
 } from '@myassistant/core';
 
 export interface BootstrapResult {
   referentielSpreadsheetId: string;
   indexSpreadsheetId: string;
+  ragSpreadsheetId: string;
   scanFolderIds: string[];
   meetingNotesFolderId: string;
   curatedFolderId: string;
@@ -26,6 +27,7 @@ export interface BootstrapResult {
   contentFolderId: string;
 }
 
+const RAG_WORKBOOK_TITLE = 'MyAssistant_Rag';
 const ROOT_FOLDER_NAME = 'MyAssistant';
 const DOCUMENTS_FOLDER_NAME = 'Documents à scanner';
 const MEETING_NOTES_FOLDER_NAME = 'Notes de réunion';
@@ -57,6 +59,13 @@ export function bootstrapRag(): BootstrapResult {
     INDEX_WORKBOOK_TITLE,
     toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]])
   );
+  // Classeur propre à rag (jamais partagé, jamais publié dans
+  // myassistant-config.json) — sert uniquement à isoler l'onglet LOGS
+  // (voir core/log) hors du référentiel/index quand RAG_SPREADSHEET_ID
+  // n'est pas configuré, Logger_.flush écrit directement dans le
+  // référentiel (repli déjà en place, voir operationalSpreadsheetId dans
+  // main.ts) — un onglet de logs qui grossit à chaque scan planifié.
+  const ragSpreadsheetId = ensureWorkbook(config.ragSpreadsheetId, RAG_WORKBOOK_TITLE, [[LOG_SHEET_NAME, LOG_HEADERS]]);
 
   let scanFolderIds = config.scanFolderIds;
   let meetingNotesFolderId = config.meetingNotesFolderId;
@@ -89,5 +98,5 @@ export function bootstrapRag(): BootstrapResult {
     if (!contentFolderId) contentFolderId = ensureFolder_(root, CONTENT_FOLDER_NAME).getId();
   }
 
-  return { referentielSpreadsheetId, indexSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
+  return { referentielSpreadsheetId, indexSpreadsheetId, ragSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
 }
