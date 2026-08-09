@@ -10,10 +10,14 @@
  */
 
 export const REFERENTIEL_TITLE = 'MyAssistant_Reference';
+export const INDEX_TITLE = 'MyAssistant_Index';
 export const BACKLOG_TITLE = 'MyAssistant_Backlog';
 export const PLANNER_TITLE = 'MyAssistant_Planner';
 
 // (nom d'onglet, en-têtes) — voir packages/core/src/referentiel/types.ts.
+// Config curatée à la main, change rarement — classeur MyAssistant_Reference
+// (REFERENTIEL_SPREADSHEET_ID). Les registres générés par un scan vivent à
+// part, voir INDEX_SHEETS_SPEC ci-dessous (ARCHITECTURE.md §4.3bis).
 export const REFERENTIEL_SHEETS_SPEC = [
   ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName']],
   ['THEMES', ['code', 'label']],
@@ -22,6 +26,15 @@ export const REFERENTIEL_SHEETS_SPEC = [
   ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
   ['STATUSES', ['code', 'domain', 'label', 'order']],
   ['DOC_TYPES', ['code', 'label', 'mimeTypes', 'extractor']],
+  ['CLASSIFICATION_RULES', ['id', 'pattern', 'field', 'value', 'active']],
+  ['CLEANING_RULES', ['type', 'pattern', 'active', 'comment']]
+];
+
+// Registres générés par les scans rag/backlog, jamais édités à la main —
+// classeur MyAssistant_Index (INDEX_SPREADSHEET_ID), séparé du référentiel
+// ci-dessus pour ne pas mélanger config curatée et données qui grossissent
+// à chaque exécution (ARCHITECTURE.md §4.3bis).
+export const INDEX_SHEETS_SPEC = [
   [
     'DOCUMENTS',
     [
@@ -40,9 +53,7 @@ export const REFERENTIEL_SHEETS_SPEC = [
     ]
   ],
   ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
-  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
-  ['CLASSIFICATION_RULES', ['id', 'pattern', 'field', 'value', 'active']],
-  ['CLEANING_RULES', ['type', 'pattern', 'active', 'comment']]
+  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']]
 ];
 
 // Jeu initial de logiciels connus (§8 étape 5 d'ARCHITECTURE.md) — à ajuster

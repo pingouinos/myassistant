@@ -10,6 +10,7 @@
  *
  * {
  *   "referentielSpreadsheetId": "...",
+ *   "indexSpreadsheetId": "...",
  *   "ragSpreadsheetId": "...",
  *   "backlogSpreadsheetId": "...",
  *   "plannerSpreadsheetId": "...",
@@ -17,6 +18,7 @@
  *   "contentFolderId": "...",
  *   "scanFolderIds": ["...", "..."],
  *   "meetingNotesFolderId": "...",
+ *   "curatedFolderId": "...",
  *   "mailWindowDays": 120,
  *   "mailPermanentLabel": "PLM/Permanent",
  *   "mailLabelPrefix": "PLM/",
@@ -55,11 +57,13 @@ function propertiesFor(moduleName, config) {
   if (moduleName === 'rag') {
     return {
       ...common,
+      [`${prefix}INDEX_SPREADSHEET_ID`]: config.indexSpreadsheetId,
       [`${prefix}RAG_SPREADSHEET_ID`]: config.ragSpreadsheetId,
       [`${prefix}MARKDOWN_FOLDER_ID`]: config.markdownFolderId,
       [`${prefix}CONTENT_FOLDER_ID`]: config.contentFolderId,
       [`${prefix}SCAN_FOLDER_IDS`]: (config.scanFolderIds || []).join(','),
       [`${prefix}MEETING_NOTES_FOLDER_ID`]: config.meetingNotesFolderId || '',
+      [`${prefix}CURATED_FOLDER_ID`]: config.curatedFolderId || '',
       [`${prefix}MAIL_WINDOW_DAYS`]: String(config.mailWindowDays ?? 120),
       [`${prefix}MAIL_PERMANENT_LABEL`]: config.mailPermanentLabel || 'PLM/Permanent',
       [`${prefix}MAIL_LABEL_PREFIX`]: config.mailLabelPrefix || 'PLM/',
@@ -67,7 +71,11 @@ function propertiesFor(moduleName, config) {
     };
   }
   if (moduleName === 'backlog') {
-    return { ...common, [`${prefix}BACKLOG_SPREADSHEET_ID`]: config.backlogSpreadsheetId };
+    return {
+      ...common,
+      [`${prefix}INDEX_SPREADSHEET_ID`]: config.indexSpreadsheetId,
+      [`${prefix}BACKLOG_SPREADSHEET_ID`]: config.backlogSpreadsheetId
+    };
   }
   if (moduleName === 'planner') {
     return { ...common, [`${prefix}PLANNER_SPREADSHEET_ID`]: config.plannerSpreadsheetId };

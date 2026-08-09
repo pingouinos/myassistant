@@ -163,6 +163,6 @@ export function createActionFromConnector(input: ConnectorActionInput): ActionPa
     sourceId: input.sourceId
   });
 
-  LinkGraph.link(getConfig().referentielSpreadsheetId, entity.id, input.sourceId, input.relation, 'backlog.sync');
+  LinkGraph.link(getConfig().indexSpreadsheetId, entity.id, input.sourceId, input.relation, 'backlog.sync');
   return toPayload(entity);
 }

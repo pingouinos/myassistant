@@ -7,6 +7,10 @@
  * généré et sont exposés à la fois en lecture ici et via les fabriques de
  * `SheetRepository` en bas de fichier, pour les modules qui doivent y
  * écrire (rag découvre/scanne, backlog transforme une note en réunion).
+ * Ces deux familles vivent dans deux classeurs distincts (§4.3bis) — les
+ * tables de référence dans `MyAssistant_Reference` (`referentielId`), les
+ * registres applicatifs dans `MyAssistant_Index` (`indexId`) — mais cette
+ * façade les expose de façon uniforme, l'appelant n'a jamais à savoir lequel.
  *
  * Invalidation : tout écrivain Apps Script doit appeler
  * `Referentiel.invalidateCache()` après une écriture dans une table de
@@ -50,6 +54,13 @@ const REFERENCE_TABLE_CACHE_KEYS = [
 function referentielId(): string {
   const id = getConfig().referentielSpreadsheetId;
   if (!id) throw new ReferentielError('REFERENTIEL_SPREADSHEET_ID not configured — see scripts/print-properties.mjs.');
+  return id;
+}
+
+/** Classeur `MyAssistant_Index` (§4.3bis) — registres générés, distinct du référentiel curaté. Mêmes garanties que referentielId : jamais de repli silencieux. */
+function indexId(): string {
+  const id = getConfig().indexSpreadsheetId;
+  if (!id) throw new ReferentielError('INDEX_SPREADSHEET_ID not configured — see scripts/print-properties.mjs.');
   return id;
 }
 
@@ -210,21 +221,23 @@ export class Referentiel {
 // Fabriques de repository pour les modules écrivains — règle d'or #2 :
 // aucun accès direct à SpreadsheetApp hors de core/data. rag écrit
 // DOCUMENTS/THREADS/EMAILS, backlog écrit MEETINGS ; les deux passent par
-// ici plutôt que d'ouvrir le référentiel eux-mêmes.
+// ici plutôt que d'ouvrir le classeur eux-mêmes. Ces registres vivent dans
+// `MyAssistant_Index` (indexId), pas dans le référentiel curaté à la main
+// (referentielId) — voir §4.3bis.
 // ---------------------------------------------------------------------------
 
 export function documentsRepo(): SheetRepository<DocumentEntry> {
-  return new SheetRepository<DocumentEntry>(referentielId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next('DOC'));
+  return new SheetRepository<DocumentEntry>(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next('DOC'));
 }
 
 export function meetingsRepo(): SheetRepository<MeetingEntry> {
-  return new SheetRepository<MeetingEntry>(referentielId(), MEETINGS_SHEET_NAME, MEETINGS_SCHEMA, () => Ids.next('MTG'));
+  return new SheetRepository<MeetingEntry>(indexId(), MEETINGS_SHEET_NAME, MEETINGS_SCHEMA, () => Ids.next('MTG'));
 }
 
 export function threadsRepo(): SheetRepository<ThreadEntry> {
-  return new SheetRepository<ThreadEntry>(referentielId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next('THR'));
+  return new SheetRepository<ThreadEntry>(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next('THR'));
 }
 
 export function emailsRepo(): SheetRepository<EmailEntry> {
-  return new SheetRepository<EmailEntry>(referentielId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next('MSG'));
+  return new SheetRepository<EmailEntry>(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next('MSG'));
 }

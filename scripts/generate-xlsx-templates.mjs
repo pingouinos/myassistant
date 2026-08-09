@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import {
-  REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, SEED_SOFTWARE,
+  REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE,
   BACKLOG_TITLE, ACTIONS_SHEET_NAME, ACTIONS_HEADERS,
   PLANNER_TITLE, PLANNER_SHEET_NAME, PLANNER_RESOURCES_SHEET_NAME,
   PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES
@@ -39,6 +39,14 @@ function buildReferentielWorkbook() {
     const ws = wb.addWorksheet(name);
     ws.addRow(headers);
     if (name === 'SOFTWARE') SEED_SOFTWARE.forEach(row => ws.addRow(row));
+  });
+  return wb;
+}
+
+function buildIndexWorkbook() {
+  const wb = new ExcelJS.Workbook();
+  INDEX_SHEETS_SPEC.forEach(([name, headers]) => {
+    wb.addWorksheet(name).addRow(headers);
   });
   return wb;
 }
@@ -84,6 +92,7 @@ async function main() {
 
   const targets = [
     [REFERENTIEL_TITLE, buildReferentielWorkbook],
+    [INDEX_TITLE, buildIndexWorkbook],
     [BACKLOG_TITLE, buildActionsWorkbook],
     [PLANNER_TITLE, buildPlannerWorkbook]
   ];

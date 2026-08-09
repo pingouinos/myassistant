@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : e5c8ac5 — 2026-08-09T04:44:19.512Z
+ * Build   : 9d5e549 — 2026-08-09T05:14:19.320Z
  */
-var BUILD_INFO = { sha: 'e5c8ac5', date: '2026-08-09T04:44:19.512Z' };
+var BUILD_INFO = { sha: '9d5e549', date: '2026-08-09T05:14:19.320Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -37,7 +37,8 @@ var App = (() => {
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
@@ -67,6 +68,7 @@ var App = (() => {
     const get = (key) => props.getProperty(prefixedKey_(key, environment));
     cached = {
       referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
+      indexSpreadsheetId: get("INDEX_SPREADSHEET_ID") || "",
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
@@ -519,6 +521,11 @@ var App = (() => {
     if (!id) throw new ReferentielError("REFERENTIEL_SPREADSHEET_ID not configured \u2014 see scripts/print-properties.mjs.");
     return id;
   }
+  function indexId() {
+    const id = getConfig().indexSpreadsheetId;
+    if (!id) throw new ReferentielError("INDEX_SPREADSHEET_ID not configured \u2014 see scripts/print-properties.mjs.");
+    return id;
+  }
   function coerce(raw, type) {
     if (type === "stringArray") {
       return String(raw != null ? raw : "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -646,13 +653,13 @@ var App = (() => {
     }
   };
   function documentsRepo() {
-    return new SheetRepository(referentielId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next("DOC"));
+    return new SheetRepository(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next("DOC"));
   }
   function threadsRepo() {
-    return new SheetRepository(referentielId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
+    return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
   }
   function emailsRepo() {
-    return new SheetRepository(referentielId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
+    return new SheetRepository(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
   }
 
   // ../core/src/jobs/index.ts

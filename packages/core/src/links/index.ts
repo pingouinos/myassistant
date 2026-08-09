@@ -1,13 +1,15 @@
 /**
  * Le graphe inter-entités (ARCHITECTURE.md §4.5) — feuille `LINKS` du
- * référentiel partagé. C'est la pièce qui casse les silos : une action
- * pointe vers le fil de mail qui l'a produite, une tâche de planning vers
- * la note qui justifie un report.
+ * classeur partagé `MyAssistant_Index` (§4.3bis, `indexSpreadsheetId` —
+ * pas le référentiel curaté `MyAssistant_Reference`). C'est la pièce qui
+ * casse les silos : une action pointe vers le fil de mail qui l'a produite,
+ * une tâche de planning vers la note qui justifie un report.
  *
  * Écrit par les trois modules (seule exception à la règle d'or #7 "un type
  * d'entité, un seul module écrivain") — voir core/ids pour pourquoi ça ne
  * collisionne jamais : l'identifiant est dérivé du triplet, pas une
- * séquence.
+ * séquence. L'ID de classeur est passé en paramètre par l'appelant (jamais
+ * résolu ici via core/config) pour garder ce module pur/testable hors GAS.
  */
 
 import { Ids } from '../ids';

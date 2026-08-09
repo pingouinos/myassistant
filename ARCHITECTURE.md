@@ -270,6 +270,7 @@ Zéro identifiant en dur. Tous les IDs en `ScriptProperties`, accesseur typé, v
 ```ts
 export interface AppConfig {
   referentielSpreadsheetId: string;
+  indexSpreadsheetId: string;       // classeur MyAssistant_Index — voir §4.3bis
   ragSpreadsheetId: string;
   backlogSpreadsheetId: string;
   plannerSpreadsheetId: string;
@@ -316,7 +317,7 @@ export class SheetRepository<T extends Entity> {
 
 ### 4.3 `referentiel`
 
-Classeur unique **`MyAssistant_Reference`**, source de vérité partagée.
+Classeur **`MyAssistant_Reference`** — config curatée à la main, source de vérité partagée. Les registres générés par les scans (`DOCUMENTS`, `MEETINGS`, `THREADS`, `EMAILS`, `LINKS`) vivent dans un second classeur, **`MyAssistant_Index`** — voir §4.3bis pour pourquoi les deux sont séparés.
 
 | Feuille | Rôle |
 |---|---|
@@ -328,14 +329,8 @@ Classeur unique **`MyAssistant_Reference`**, source de vérité partagée.
 | **`AFFECTATIONS`** | Gouvernance projet — §4.3.4 |
 | `STATUSES` | Machines à états par domaine |
 | `DOC_TYPES` | `code`, `label`, `mimeTypes`, `extractor` |
-| `DOCUMENTS` | Registre de tous les documents — §4.3.5 |
-| `MEETINGS` | Métadonnées de réunion — §4.3.6 |
-| **`THREADS`** | Registre des fils de discussion — §4.3.7 |
-| **`EMAILS`** | Messages, curseur d'incrémental — §4.3.8 |
-| `LINKS` | Graphe inter-entités — §4.5 |
 | `CLASSIFICATION_RULES` | Pré-classification par regex |
 | `CLEANING_RULES` | Motifs de coupure des mails — §5.2 |
-| **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.3 |
 
 **Règles impératives :**
 
@@ -467,9 +462,24 @@ export class Referentiel {
 
 **Alimentation assistée.** Même principe que la pré-classification : quand `backlog` constate qu'une personne revient régulièrement sur un projet sans y être affectée, il propose l'affectation dans la file de travail plutôt que de la faire saisir. L'humain valide.
 
+### 4.3bis `MyAssistant_Index` — les registres générés
+
+**Second classeur partagé, distinct de `MyAssistant_Reference`.** La règle qui place une entité dans un classeur partagé plutôt que dans celui d'un module reste celle du §4.3 : dès qu'une entité est lue par plus d'un module, deux registres signifieraient deux hashes et deux vérités sur le même fichier. Mais partagé ne veut pas dire même classeur que la config : `PROJECTS`/`THEMES`/`CLASSIFICATION_RULES` sont **curatés à la main**, changent rarement, et se relisent facilement d'un coup d'œil ; `DOCUMENTS`/`THREADS`/`EMAILS`/`LINKS` sont **générés à chaque scan**, ne sont jamais édités directement, et grossissent sans borne (§6.1 : des centaines, potentiellement des milliers de lignes). Les mélanger dans un seul classeur rend la config de plus en plus pénible à parcourir à mesure que l'index grossit — d'où la séparation, `INDEX_SPREADSHEET_ID` en plus de `REFERENTIEL_SPREADSHEET_ID`.
+
+| Feuille | Rôle |
+|---|---|
+| `DOCUMENTS` | Registre de tous les documents — §4.3.5 |
+| `MEETINGS` | Métadonnées de réunion — §4.3.6 |
+| **`THREADS`** | Registre des fils de discussion — §4.3.7 |
+| **`EMAILS`** | Messages, curseur d'incrémental — §4.3.8 |
+| `LINKS` | Graphe inter-entités — §4.5 |
+| **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.3 |
+
+`core/referentiel`'s `Referentiel` façade expose les deux classeurs de façon uniforme (`Referentiel.projects()` lit `MyAssistant_Reference`, `Referentiel.documents()` lit `MyAssistant_Index`) — l'appelant n'a jamais à savoir lequel, seul `core/config` connaît les deux IDs.
+
 #### 4.3.5 `DOCUMENTS`
 
-**Le registre vit dans le référentiel, pas dans le classeur de `rag`.** Dès qu'une entité est lue par plus d'un module, elle appartient au référentiel. Deux registres signifieraient deux hashes et deux vérités sur le même fichier.
+**Le registre vit dans `MyAssistant_Index`, pas dans le classeur de `rag`, ni dans `MyAssistant_Reference`.** Dès qu'une entité est lue par plus d'un module, elle appartient à un classeur partagé (§4.3bis). Deux registres signifieraient deux hashes et deux vérités sur le même fichier.
 
 | Colonne | Description |
 |---|---|
@@ -548,7 +558,7 @@ Format : {PREFIXE}-{SEQUENCE}       ex. DOC-000412, THR-000073, ACT-000087
 | `AFF` | Affectation | `backlog` |
 | `LNK` | Lien | **les trois** — voir ci-dessous |
 
-**Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles, alors même que les trois écrivent dans le classeur référentiel.
+**Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles, alors même que les trois peuvent écrire dans le même classeur partagé (`MyAssistant_Index`, pour `LINKS` — §4.3bis).
 
 **Règle — un type d'entité, un seul module écrivain.** Les séquences étant cloisonnées par préfixe, aucune collision n'est possible tant que la règle tient.
 
@@ -772,7 +782,7 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 
 **`planner` utilise `core/config` et `core/data` comme les deux autres modules.** Toute configuration locale (`service/config.ts` ou équivalent) est un résidu de portage à supprimer, pas un arbitrage.
 
-> Motif : §5.4 fait vivre les dépendances de tâches dans `LINKS`, feuille du référentiel. Un `planner` autonome devrait soit renoncer au graphe — donc à l'objectif central du §2 — soit redéclarer `referentielSpreadsheetId` de son côté, ce qui n'est pas de l'isolation mais de la duplication. Il consomme par ailleurs `PROJECTS`, `PEOPLE`, `AFFECTATIONS`, `SOFTWARE`, `THEMES`, `STATUSES`, les registres `DOCUMENTS` / `THREADS` / `ACTIONS`, et l'essentiel de la boîte à outils (`SheetRepository`, `IdGenerator`, `LinkGraph`, `JobRunner`, `log`, `errors`). Le besoin de partager `planner` sans ouvrir le référentiel se traite par une vue en lecture seule ou un export, pas par une amputation de l'architecture.
+> Motif : §5.4 fait vivre les dépendances de tâches dans `LINKS`, feuille de `MyAssistant_Index` (§4.3bis). Un `planner` autonome devrait soit renoncer au graphe — donc à l'objectif central du §2 — soit redéclarer `referentielSpreadsheetId` **et** `indexSpreadsheetId` de son côté, ce qui n'est pas de l'isolation mais de la duplication. Il consomme par ailleurs `PROJECTS`, `PEOPLE`, `AFFECTATIONS`, `SOFTWARE`, `THEMES`, `STATUSES` (référentiel), les registres `DOCUMENTS` / `THREADS` (index) / `ACTIONS` (backlog), et l'essentiel de la boîte à outils (`SheetRepository`, `IdGenerator`, `LinkGraph`, `JobRunner`, `log`, `errors`). Le besoin de partager `planner` sans ouvrir les classeurs partagés se traite par une vue en lecture seule ou un export, pas par une amputation de l'architecture.
 
 - Une tâche GANTT référence les actions, documents et fils qui la justifient via `LinkGraph`.
 - Au clic sur une tâche, panneau latéral : actions ouvertes rattachées, note de réunion fixant le jalon, fil de mail actant un report. C'est ce couplage qui justifie une webapp DHTMLX plutôt qu'un Sheet avec mise en forme conditionnelle.
@@ -988,7 +998,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 **Référentiel et Drive**
 
-- [ ] Le référentiel est créé et alimenté par script, jamais à la main.
+- [ ] Le référentiel et l'index sont créés par script (`scripts/seed-referentiel.mjs`), jamais à la main.
 - [ ] Une note de réunion déposée dans le dossier Drive est découverte par `rag` sans intervention.
 - [ ] `backlog` ne fait **aucun** appel de découverte : il lit `DOCUMENTS`.
 - [ ] L'écriture d'un named range par `backlog` ne déclenche **pas** de re-scan par `rag` (hash sur texte).

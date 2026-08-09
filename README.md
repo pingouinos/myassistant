@@ -49,6 +49,6 @@ Réécriture en cours vers l'architecture décrite dans `ARCHITECTURE.md` (monor
 
 - `packages/backlog/src/sync/index.ts` (connecteur notes de réunion, Docs API v1) : structure des checklists non confirmée contre un vrai document — préalable `scripts/dump-doc-structure.mjs` non encore fait.
 - `packages/rag/src/mail/` (ingestion Gmail par fils) : nouvelle fonctionnalité, jamais exécutée contre un vrai compte.
-- Le référentiel (`MyAssistant_Reference`) n'a pas encore été créé/peuplé sur un vrai classeur (`scripts/seed-referentiel.mjs`, ou `npm run templates` pour un import manuel).
+- Les deux classeurs partagés (`MyAssistant_Reference` — config curatée ; `MyAssistant_Index` — registres générés, voir `ARCHITECTURE.md` §4.3bis) n'ont pas encore été créés/peuplés sur de vrais classeurs (`scripts/seed-referentiel.mjs`, ou `npm run templates` pour un import manuel).
 
 Suivi détaillé des tâches restantes : voir le [GitHub Project](https://github.com/users/pingouinos/projects/3) du dépôt.

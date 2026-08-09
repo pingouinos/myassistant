@@ -26,6 +26,17 @@
 
 export interface AppConfig {
   referentielSpreadsheetId: string;
+  /**
+   * Classeur partagé `MyAssistant_Index` (§4.3bis) — les registres générés
+   * par un scan (`DOCUMENTS`, `MEETINGS`, `THREADS`, `EMAILS`, `LINKS`),
+   * séparés du référentiel proprement dit (config curatée à la main :
+   * `PROJECTS`, `THEMES`...). Même raison d'être que `referentielSpreadsheetId`
+   * (lu par plus d'un module) mais une nature d'écriture opposée — jamais
+   * édité à la main, grossit à chaque scan. Requis dès qu'un module lit ou
+   * écrit l'une de ces feuilles (`referentielId`-style : échoue bruyamment
+   * si absent, jamais de repli silencieux sur le référentiel).
+   */
+  indexSpreadsheetId: string;
   ragSpreadsheetId: string;
   backlogSpreadsheetId: string;
   plannerSpreadsheetId: string;
@@ -104,7 +115,8 @@ export interface ConfigFieldDescriptor {
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'ENVIRONMENT', label: 'Environnement', labelEn: 'Environment', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') — in dev, only DEV_-prefixed keys are read.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
-  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé (voir scripts/seed-referentiel.mjs).', descriptionEn: 'Shared MyAssistant_Reference workbook (see scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.', required: true, type: 'string', modules: ['rag', 'backlog'], section: 'general' },
   { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur propre', labelEn: 'rag — own workbook ID', description: "Classeur opérationnel de rag (feuille LOGS...), distinct du référentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: 'string', modules: ['rag'], section: 'general' },
   { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', labelEn: 'backlog — own workbook ID', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', labelEn: 'planner — active workbook ID', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", descriptionEn: "Tasks workbook currently served by this deployment — also editable from planner's own connection screen.", required: false, type: 'string', modules: ['planner'], section: 'general' },
@@ -140,6 +152,7 @@ export function getConfig(forceRefresh = false): AppConfig {
 
   cached = {
     referentielSpreadsheetId: get('REFERENTIEL_SPREADSHEET_ID') || '',
+    indexSpreadsheetId: get('INDEX_SPREADSHEET_ID') || '',
     ragSpreadsheetId: get('RAG_SPREADSHEET_ID') || '',
     backlogSpreadsheetId: get('BACKLOG_SPREADSHEET_ID') || '',
     plannerSpreadsheetId: get('PLANNER_SPREADSHEET_ID') || '',
