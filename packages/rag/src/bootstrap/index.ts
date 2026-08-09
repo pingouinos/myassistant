@@ -29,11 +29,11 @@ export interface BootstrapResult {
 
 const RAG_WORKBOOK_TITLE = 'MyAssistant_Rag';
 const ROOT_FOLDER_NAME = 'MyAssistant';
-const DOCUMENTS_FOLDER_NAME = 'Documents à scanner';
-const MEETING_NOTES_FOLDER_NAME = 'Notes de réunion';
-const CURATED_FOLDER_NAME = 'Sources individuelles';
+const DOCUMENTS_FOLDER_NAME = 'Documents to scan';
+const MEETING_NOTES_FOLDER_NAME = 'Meeting notes';
+const CURATED_FOLDER_NAME = 'Individual sources';
 const MARKDOWN_FOLDER_NAME = 'Markdown GEM';
-const CONTENT_FOLDER_NAME = 'Contenu extrait';
+const CONTENT_FOLDER_NAME = 'Extracted content';
 
 function toColumnSheets_(schemas: Array<[string, Record<string, { column: string }>]>): Array<[string, string[]]> {
   return schemas.map(([name, schema]): [string, string[]] => [name, schemaColumns(schema)]);
