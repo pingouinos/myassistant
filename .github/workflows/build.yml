@@ -21,6 +21,8 @@ jobs:
 
       - run: npm run typecheck
 
+      - run: npm run test
+
       - run: npm run build
 
       - name: Commit les bundles

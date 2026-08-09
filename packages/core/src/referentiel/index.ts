@@ -98,7 +98,8 @@ function indexId(): string {
   return id;
 }
 
-function coerce(raw: unknown, type: string): unknown {
+/** Exportée pour être testable directement (vitest) — reste un détail d'implémentation de readReferenceTable pour le reste du code. */
+export function coerce(raw: unknown, type: string): unknown {
   if (type === 'stringArray') {
     return String(raw ?? '')
       .split(',')

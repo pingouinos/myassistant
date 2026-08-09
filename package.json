@@ -9,13 +9,16 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc --build",
+    "test": "vitest run",
     "templates": "node scripts/generate-xlsx-templates.mjs"
   },
   "devDependencies": {
     "@google/clasp": "^2.4.2",
     "@types/google-apps-script": "^1.0.0",
+    "@types/node": "^26.2.0",
     "esbuild": "^0.24.0",
     "exceljs": "^4.4.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.10"
   }
 }

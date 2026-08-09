@@ -16,6 +16,7 @@ flowchart LR
         CHECKOUT["Checkout + Node.js 20"]
         INSTALL["npm ci"]
         TYPECHECK["npm run typecheck<br/>tsc --noEmit — strict"]
+        TEST["npm run test<br/>vitest — fonctions pures hors GAS"]
         BUILD["npm run build<br/>esbuild — IIFE / ES2019"]
         ARTIFACTS["3 bundles autonomes<br/>rag.gs<br/>backlog.gs<br/>planner.gs"]
         COMMIT["Commit automatique des bundles<br/>build: bundles [skip ci]"]
@@ -39,8 +40,9 @@ flowchart LR
 
     DEV -->|"commit + push"| SRC
     CFG --> SRC
-    SRC --> TRIGGER --> CHECKOUT --> INSTALL --> TYPECHECK --> BUILD
+    SRC --> TRIGGER --> CHECKOUT --> INSTALL --> TYPECHECK --> TEST --> BUILD
     TYPECHECK -->|"échec"| STOP["Pipeline bloqué"]
+    TEST -->|"échec"| STOP
     BUILD -->|"échec"| STOP
     BUILD -->|"succès"| ARTIFACTS --> COMMIT --> RAW
 
@@ -60,7 +62,7 @@ flowchart LR
     classDef runtime fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef failure fill:#fee2e2,stroke:#dc2626,color:#7f1d1d;
 
-    class TRIGGER,CHECKOUT,INSTALL,TYPECHECK,BUILD,ARTIFACTS,COMMIT,RAW automated;
+    class TRIGGER,CHECKOUT,INSTALL,TYPECHECK,TEST,BUILD,ARTIFACTS,COMMIT,RAW automated;
     class COPY,PASTE,MANIFEST,VERSION manual;
     class RAG,BACKLOG,PLANNER,USERS runtime;
     class STOP failure;

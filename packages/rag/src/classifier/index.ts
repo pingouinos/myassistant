@@ -5,7 +5,7 @@
  * main — aucune règle ne doit être vue comme définitive.
  */
 
-import { Referentiel } from '@myassistant/core';
+import { Referentiel, ClassificationRule } from '@myassistant/core';
 
 export interface ClassificationInput {
   title: string;
@@ -20,7 +20,16 @@ export interface ClassificationResult {
 }
 
 export function classifyDocument(input: ClassificationInput): ClassificationResult {
-  const rules = Referentiel.classificationRules();
+  return classifyDocumentWithRules(input, Referentiel.classificationRules());
+}
+
+/**
+ * Cœur pur de `classifyDocument`, séparé pour être testable (vitest) sans
+ * environnement Apps Script — `Referentiel.classificationRules()` dépend
+ * de `SpreadsheetApp`/`CacheService`, ce que cette fonction n'a jamais
+ * besoin de connaître. Extraction pure, comportement inchangé.
+ */
+export function classifyDocumentWithRules(input: ClassificationInput, rules: ClassificationRule[]): ClassificationResult {
   const haystack = `${input.title}\n${input.text}`;
 
   let projectCode = '';

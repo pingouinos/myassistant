@@ -71,7 +71,8 @@ export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Arr
   return ss.getId();
 }
 
-function serializeValue(value: unknown, type: FieldType): string | number | boolean {
+/** Exportée pour être testable directement (vitest) — reste un détail d'implémentation de SheetRepository pour le reste du code. */
+export function serializeValue(value: unknown, type: FieldType): string | number | boolean {
   if (value === undefined || value === null) return '';
   switch (type) {
     case 'stringArray':
@@ -89,7 +90,8 @@ function serializeValue(value: unknown, type: FieldType): string | number | bool
   }
 }
 
-function deserializeValue(raw: unknown, type: FieldType): unknown {
+/** Exportée pour être testable directement (vitest) — reste un détail d'implémentation de SheetRepository pour le reste du code. */
+export function deserializeValue(raw: unknown, type: FieldType): unknown {
   switch (type) {
     case 'stringArray':
       return String(raw ?? '')

@@ -7,10 +7,19 @@
  * perte de contenu).
  */
 
-import { Referentiel } from '@myassistant/core';
+import { Referentiel, CleaningRule } from '@myassistant/core';
 
 export function cleanMailBody(rawBody: string): string {
-  const rules = Referentiel.cleaningRules();
+  return cleanMailBodyWithRules(rawBody, Referentiel.cleaningRules());
+}
+
+/**
+ * Cœur pur de `cleanMailBody`, séparé pour être testable (vitest) sans
+ * environnement Apps Script — `Referentiel.cleaningRules()` dépend de
+ * `SpreadsheetApp`/`CacheService`, ce que cette fonction n'a jamais besoin
+ * de connaître. Extraction pure, comportement inchangé.
+ */
+export function cleanMailBodyWithRules(rawBody: string, rules: CleaningRule[]): string {
   let text = rawBody;
 
   rules

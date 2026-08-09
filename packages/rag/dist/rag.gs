@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 22ec824 — 2026-08-09T12:57:49.164Z
+ * Build   : c512ecb — 2026-08-09T13:51:55.891Z
  */
-var BUILD_INFO = { sha: '22ec824', date: '2026-08-09T12:57:49.164Z' };
+var BUILD_INFO = { sha: 'c512ecb', date: '2026-08-09T13:51:55.891Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1063,7 +1063,9 @@ ${stack}`
 
   // src/classifier/index.ts
   function classifyDocument(input) {
-    const rules = Referentiel.classificationRules();
+    return classifyDocumentWithRules(input, Referentiel.classificationRules());
+  }
+  function classifyDocumentWithRules(input, rules) {
     const haystack = `${input.title}
 ${input.text}`;
     let projectCode = "";
@@ -1209,7 +1211,9 @@ ${c.text}` : c.text).join("\n\n");
 
   // src/mail/clean.ts
   function cleanMailBody(rawBody) {
-    const rules = Referentiel.cleaningRules();
+    return cleanMailBodyWithRules(rawBody, Referentiel.cleaningRules());
+  }
+  function cleanMailBodyWithRules(rawBody, rules) {
     let text = rawBody;
     rules.filter((r) => r.type === "quote").forEach((rule) => {
       text = cutAtFirstMatch(text, rule.pattern);
