@@ -146,9 +146,13 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
-## D-011 — `clasp` non retenu pour l'instant, déploiement manuel maintenu
+## D-011 — `clasp` non retenu pour l'instant côté compte pro, déploiement manuel maintenu là — activé côté compte perso
 
-**Date** : 2026-08-09 · **Statut** : en attente d'un retour de l'architecte (IT) de l'utilisateur — pas abandonnée · **Réf.** : ARCHITECTURE.md §3.5, §3.7 · **Répond à** : O-1 (retiré des points ouverts)
+**Date** : 2026-08-09 · **Statut** : partiellement actée — activé pour le déploiement de test (compte Google perso), en attente d'un retour de l'architecte (IT) pour le déploiement réel (compte Workspace employeur) · **Réf.** : ARCHITECTURE.md §3.5, §3.7, §3.8bis · **Répond à** : O-1 (retiré des points ouverts)
+
+**Précision importante, ajoutée après une nouvelle discussion.** L'utilisateur opère **deux espaces cloisonnés** : un déploiement de test sous son compte Google personnel (PC perso), et le déploiement réel sous le compte Google Workspace de son employeur (poste professionnel) — deux comptes Google distincts, chacun avec ses propres projets Apps Script, jamais mélangés. La politique qui bloque potentiellement `clasp` (API activée, app cliente autorisée) **est attachée au compte**, pas à la machine : s'authentifier avec le compte perso depuis n'importe quelle machine n'active jamais de politique Workspace employeur. Ça change la portée de cette décision : rien n'empêche `clasp` côté compte perso, où aucune contrainte IT ne s'applique — seul le côté compte pro reste soumis au retour de l'architecte.
+
+**Décision.** Le flux de déploiement manuel (copier/coller `dist/*.gs` dans l'éditeur Apps Script, §3.5) est maintenu **pour le compte pro**. Pour le compte perso, `npm run push` (`clasp push` par module, voir CLAUDE.md) remplace le copier/coller — mis en place le 2026-08-09, sur la machine où Node/npm/`clasp` fonctionnaient déjà sans les frictions rencontrées sur le poste pro (voir plus bas).
 
 **Décision.** Le flux de déploiement manuel (copier/coller `dist/*.gs` dans l'éditeur Apps Script, §3.5) est maintenu. La vérification préalable du §3.7 a été menée sur le poste professionnel de l'utilisateur ; `clasp` n'est pas retenu pour l'instant.
 
@@ -160,7 +164,7 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 **Écarté — poursuivre les contournements (importer le certificat d'entreprise dans la config Node, ou désactiver `strict-ssl`) sans passer par l'IT.** Techniquement surmontable (voir ci-dessus). Mais l'utilisateur a jugé la démarche limite sur un poste professionnel sans validation de son service IT — jugement partagé : l'absence de droits admin et l'interception TLS sont vraisemblablement des contrôles volontaires, pas des oublis à contourner en silence. La dernière vérification du §3.7 (`npx clasp login`, qui aurait testé si l'organisation autorise l'app cliente `clasp` elle-même côté consentement OAuth) n'a donc pas été effectuée.
 
-**Conséquence.** §3.5 et l'inlining de l'UI (§4.9) restent la norme, pas facultatifs. `clasp` reste en dépendance du repo (`package.json`, hérité) mais n'est utilisé par personne — ne pas construire de flux qui en dépend tant que ce point n'est pas rouvert.
+**Conséquence.** Côté compte pro : §3.5 et l'inlining de l'UI (§4.9) restent la norme, pas facultatifs — ne pas construire de flux qui suppose `clasp` disponible là. Côté compte perso : `clasp` est maintenant réellement utilisé (`.clasp.json` par module, gitignoré — jamais l'ID de script de quiconque commité) ; `appsscript.json` est copié dans `dist/` au build spécifiquement pour que `clasp push` le pousse aussi, sans changer le flux manuel documenté pour le pro.
 
 **Prochaine étape.** L'utilisateur préfère en parler d'abord à son architecte plutôt que de relancer seul une démarche de contournement — décision explicitement mise en attente de ce retour, pas classée sans suite.
 

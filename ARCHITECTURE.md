@@ -268,6 +268,15 @@ Sans `clasp` (§3.7), les trois `ScriptProperties` restent à saisir à la main 
 
 **Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — la découverte élimine la création manuelle des classeurs et la recherche des IDs, pas le fait de cliquer "Enregistrer" dans les Réglages de chacun des trois projets. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre.
 
+### 3.8bis `clasp` — activé pour le déploiement de test (compte perso), pas pour le compte employeur
+
+DECISIONS.md D-011 : deux comptes Google cloisonnés, deux politiques différentes. Le déploiement de test (compte Google personnel) utilise `clasp push` depuis le 2026-08-09 ; le déploiement réel (compte Workspace de l'employeur) reste sur le flux manuel du §3.5/CLAUDE.md, en attente d'un retour architecte — la politique qui bloquerait `clasp` est attachée au **compte**, pas à la machine qui s'y connecte, donc rien ne raccourcit l'attente côté employeur en passant par un autre poste.
+
+- Un `.clasp.json` par module (`packages/<module>/.clasp.json`, gitignoré — jamais l'ID de script de quiconque commité), `rootDir: "./dist"`.
+- Chaque `build.mjs` copie désormais `appsscript.json` dans `dist/` (jamais lu par esbuild, seulement pour que `clasp push` le pousse en même temps que le bundle) — le flux manuel documenté dans `CLAUDE.md` continue, lui, de dire de le recopier à la main.
+- `npm run push` (racine) pousse les trois modules ; `npm run push` dans un module n'en pousse qu'un.
+- **Piège du premier push** : le fichier `.gs` unique déjà présent dans chaque projet (collé à la main jusqu'ici) doit être renommé pour correspondre au nom du bundle (`rag`/`backlog`/`planner`) *avant* le premier `clasp push`, sinon `clasp` crée un second fichier à côté de l'ancien — déclarations dupliquées (`doGet` et consorts), erreur à l'exécution. Un renommage, une seule fois par module.
+
 ---
 
 ## 4. Le module `core`

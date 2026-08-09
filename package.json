@@ -10,6 +10,7 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "tsc --build",
     "test": "vitest run",
+    "push": "npm run push --workspaces --if-present",
     "templates": "node scripts/generate-xlsx-templates.mjs"
   },
   "devDependencies": {

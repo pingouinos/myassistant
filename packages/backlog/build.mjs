@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
+import { copyFileSync } from 'node:fs';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
 const buildDate = new Date().toISOString();
@@ -36,5 +37,11 @@ var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
   },
   footer: { js: footerFunctions.join('\n') }
 });
+
+// Copié dans dist/ (jamais lu par esbuild) uniquement pour que `clasp push`
+// (déploiement test compte perso, DECISIONS.md D-011) puisse le pousser en
+// même temps que le bundle — le flux manuel (CLAUDE.md) continue de dire
+// de le recopier à la main, ceci ne le remplace que côté clasp.
+copyFileSync('appsscript.json', 'dist/appsscript.json');
 
 console.log(`Built dist/backlog.gs (${gitSha})`);
