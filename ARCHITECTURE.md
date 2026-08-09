@@ -871,6 +871,8 @@ Contrainte omise dans les révisions précédentes, et pourtant structurante : t
 
 Le passage `integral` → `synthese` est automatique par règle d'ancienneté, et **surchargeable manuellement** depuis le tableau de bord (§5.6). Même mécanisme de promotion que pour les fils de mail.
 
+**État d'implémentation** : le niveau « Contenu intégral » est en place côté `rag` (`packages/rag/src/discovery/index.ts` : chunks avec ancres pour Sheets/Slides — un chunk sans ancre pour Docs/PDF, faute de pagination exploitable à coût raisonnable — texte nettoyé déposé sur Drive via `CONTENT_FOLDER_ID`, pointeur `DOCUMENTS.contentFileId`, relu tel quel par `renderer/index.ts` sans ré-extraction). `summary` existe (`THREADS.summary`, saisie manuelle — aucun appel modèle, §1). **`synthese` et `niveauInjection` restent à faire** : toute entité est aujourd'hui injectée en intégral, sans dégressif par ancienneté ni garde-fou de budget par fichier (§6.3, feuille `VOLUMETRIE` comprise) — chantier « 8 bis » du §9, non commencé.
+
 ### 6.3 Mesure et garde-fous
 
 **Mesurer, pas supposer.** À chaque génération de Markdown :

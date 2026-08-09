@@ -170,6 +170,8 @@ export interface DocumentEntry extends Entity {
   documentDate: string;
   author: string;
   contentHash: string;
+  /** Pointeur vers le texte extrait/nettoyé, déposé sur Drive au scan (§6.2 "contenu intégral") — jamais en cellule (règle d'or #15). Vide tant qu'aucun scan n'a écrit de contenu (CONTENT_FOLDER_ID non configuré, ou document sans texte extractible). */
+  contentFileId: string;
   scanDate: string;
   scanStatus: string;
   documentStatus: DocumentStatus;
@@ -200,6 +202,7 @@ export const DOCUMENTS_SCHEMA: Schema<DocumentEntry> = {
   documentDate: { column: 'documentDate', type: 'string' },
   author: { column: 'author', type: 'string' },
   contentHash: { column: 'contentHash', type: 'string' },
+  contentFileId: { column: 'contentFileId', type: 'string' },
   scanDate: { column: 'scanDate', type: 'string' },
   scanStatus: { column: 'scanStatus', type: 'string' },
   documentStatus: { column: 'documentStatus', type: 'string' },

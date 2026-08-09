@@ -8,8 +8,22 @@
 
 import { ExtractionError } from '@myassistant/core';
 
-export interface ExtractionResult {
+/**
+ * Un chunk = une unité adressable du document (§6.2 "contenu intégral" —
+ * "chunks avec ancres"). `anchor` identifie l'unité pour un humain (n° de
+ * slide, nom d'onglet) ; `''` quand le format n'offre pas de découpage
+ * naturel moins cher qu'un rendu page-à-page (Docs, PDF) — un chunk unique
+ * couvre alors tout le document plutôt que d'inventer une pagination.
+ */
+export interface ExtractionChunk {
+  anchor: string;
   text: string;
+}
+
+export interface ExtractionResult {
+  /** Concaténation de tous les chunks — pour le hash (§4.7) et le classifieur (§5.1), qui n'ont besoin d'aucune structure. */
+  text: string;
+  chunks: ExtractionChunk[];
 }
 
 export function extractContent(fileId: string, mimeType: string): ExtractionResult {
@@ -18,43 +32,49 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
     // : sa cible a disparu ou est devenue inaccessible entre le balayage et
     // l'extraction (voir resolveShortcut dans core/drive, appelé depuis
     // discovery/index.ts). Lever ici — plutôt que de tomber dans le
-    // fallback silencieux `{text: ''}` ci-dessous — fait remonter l'échec
-    // dans le chemin déjà protégé/quarantiné de JobRunner via
-    // processDiscoveredFile, sans inventer de nouveau canal d'erreur.
+    // fallback silencieux `{text: '', chunks: []}` ci-dessous — fait
+    // remonter l'échec dans le chemin déjà protégé/quarantiné de JobRunner
+    // via processDiscoveredFile, sans inventer de nouveau canal d'erreur.
     if (mimeType === MimeType.SHORTCUT) {
       throw new Error('Unresolved Drive shortcut (target missing or inaccessible)');
     }
 
     if (mimeType === MimeType.GOOGLE_DOCS) {
-      return { text: DocumentApp.openById(fileId).getBody().getText() };
+      const text = DocumentApp.openById(fileId).getBody().getText();
+      return { text, chunks: [{ anchor: '', text }] };
     }
 
     if (mimeType === MimeType.GOOGLE_SHEETS) {
-      let text = '';
+      const chunks: ExtractionChunk[] = [];
       SpreadsheetApp.openById(fileId)
         .getSheets()
         .forEach(sheet => {
+          let sheetText = '';
           sheet.getDataRange().getDisplayValues().forEach(row => {
-            text += row.filter(String).join(' | ') + '\n';
+            const line = row.filter(String).join(' | ');
+            if (line) sheetText += line + '\n';
           });
+          if (sheetText) chunks.push({ anchor: sheet.getName(), text: sheetText });
         });
-      return { text };
+      return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
 
     if (mimeType === MimeType.GOOGLE_SLIDES) {
-      let text = '';
+      const chunks: ExtractionChunk[] = [];
       SlidesApp.openById(fileId)
         .getSlides()
-        .forEach(slide => {
+        .forEach((slide, index) => {
+          let slideText = '';
           slide.getShapes().forEach(shape => {
             try {
-              if (shape.getText) text += shape.getText().asString() + '\n';
+              if (shape.getText) slideText += shape.getText().asString() + '\n';
             } catch {
               // forme sans texte (image, ligne...) : ignorée.
             }
           });
+          if (slideText) chunks.push({ anchor: `Slide ${index + 1}`, text: slideText });
         });
-      return { text };
+      return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
 
     if (mimeType === MimeType.PDF) {
@@ -64,16 +84,19 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       // : ce chemin tourne déjà en production, on ne le "corrige" pas vers
       // la syntaxe v2 stricte sans preuve qu'il y a un vrai bug. `as any`
       // pour contourner un désaccord de typage avec @types/google-apps-script
-      // — à vérifier au premier `npm run typecheck` réel.
+      // — à vérifier au premier `npm run typecheck` réel. Un seul chunk :
+      // l'OCR de conversion insère des sauts de page dans le Doc temporaire,
+      // mais les détecter proprement (éléments PageBreak) reste à faire —
+      // pas de pagination inventée en attendant.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const tempFile = (Drive.Files as any).create({ name: 'Temp OCR', mimeType: MimeType.GOOGLE_DOCS }, blob);
       const text = DocumentApp.openById(tempFile.id).getBody().getText();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (Drive.Files as any).remove(tempFile.id);
-      return { text };
+      return { text, chunks: [{ anchor: '', text }] };
     }
 
-    return { text: '' };
+    return { text: '', chunks: [] };
   } catch (e) {
     throw new ExtractionError(`Failed to extract content from ${fileId} (${mimeType}): ${e instanceof Error ? e.message : String(e)}`);
   }

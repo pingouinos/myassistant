@@ -116,7 +116,7 @@ function renderThemeFile(projectLabel: string, themeCode: string, docs: Document
   docs.forEach(d => {
     md += frontMatterDocument(d) + '\n';
     md += `## ${d.title}\n\n🔗 [Ouvrir le document](${d.url})\n\n`;
-    md += `(Contenu extrait non dupliqué ici — voir DOCUMENTS.contentHash/scanDate dans le référentiel pour l'état du dernier scan.)\n\n---\n\n`;
+    md += documentContentBlock(d) + '\n\n---\n\n';
   });
 
   threads.forEach(t => {
@@ -126,6 +126,27 @@ function renderThemeFile(projectLabel: string, themeCode: string, docs: Document
   });
 
   return md;
+}
+
+/**
+ * "Contenu intégral" (§6.2) : simple lecture du fichier de contenu déjà
+ * extrait/nettoyé au scan (voir discovery/index.ts, DOCUMENTS.contentFileId)
+ * — jamais de ré-extraction ici. `renderMarkdown` n'est pas passé par
+ * `JobRunner` (§5.1) : rester sur une lecture Drive bon marché est ce qui
+ * lui permet de rester synchrone sans risquer la limite de 6 min. Pas
+ * encore de `niveauInjection`/`synthese` par ancienneté ni de garde-fou de
+ * budget par fichier (§6.3) — ce fichier injecte toujours l'intégral,
+ * volontairement, en attendant ce chantier séparé.
+ */
+function documentContentBlock(d: DocumentEntry): string {
+  if (!d.contentFileId) {
+    return '*(Contenu non disponible — relancer un scan Drive après avoir configuré CONTENT_FOLDER_ID.)*';
+  }
+  try {
+    return DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+  } catch {
+    return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
+  }
 }
 
 function frontMatterThread(t: ThreadEntry): string {

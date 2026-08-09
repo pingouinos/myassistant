@@ -7,7 +7,7 @@
  */
 
 import { getConfig, Referentiel, documentsRepo, DocumentEntry, DriveIndex } from '@myassistant/core';
-import { extractContent, cleanExtractedText } from '../extractors';
+import { extractContent, cleanExtractedText, ExtractionChunk } from '../extractors';
 import { classifyDocument } from '../classifier';
 
 export interface DiscoveredFile {
@@ -89,19 +89,34 @@ function resolveTypeCode(file: DiscoveredFile): string {
   return match ? match.code : 'AUTRE';
 }
 
+/** Un chunk par `### ancre` (Sheets/Slides) ; un seul chunk sans ancre (Docs/PDF) rendu tel quel — voir extractors/index.ts. */
+function formatChunksAsMarkdown_(chunks: ExtractionChunk[]): string {
+  if (chunks.length === 1 && !chunks[0].anchor) return chunks[0].text;
+  return chunks.map(c => (c.anchor ? `### ${c.anchor}\n\n${c.text}` : c.text)).join('\n\n');
+}
+
 /**
  * Traite un fichier découvert : extrait, hash le texte (jamais les
  * octets, §4.7), classe, upsert son entrée DOCUMENTS par `driveId`. Si le
  * hash n'a pas changé depuis le dernier scan, ne fait rien — un
  * reformatage sans changement de fond, ou une écriture de named range par
  * backlog, ne redéclenche jamais un re-scan.
+ *
+ * "Contenu intégral" (§6.2) : le texte nettoyé, chunké avec ancres quand
+ * le format le permet, est déposé dans un fichier Drive dédié plutôt que
+ * dans une cellule (règle d'or #15) — DOCUMENTS ne garde qu'un pointeur
+ * (`contentFileId`), lu tel quel par renderer/index.ts à la génération du
+ * Markdown (aucune ré-extraction à ce moment-là).
  */
 export function processDiscoveredFile(file: DiscoveredFile): void {
   const repo = documentsRepo();
   const existing = repo.findAll().find(d => d.driveId === file.fileId) || null;
 
-  const rawText = extractContent(file.fileId, file.mimeType).text;
-  const cleanedText = cleanExtractedText(rawText);
+  const extraction = extractContent(file.fileId, file.mimeType);
+  const cleanedChunks = extraction.chunks
+    .map(c => ({ anchor: c.anchor, text: cleanExtractedText(c.text) }))
+    .filter(c => c.text);
+  const cleanedText = cleanedChunks.map(c => c.text).join('\n\n');
   const newHash = DriveIndex.contentHash(cleanedText);
 
   if (existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText)) {
@@ -110,6 +125,15 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
 
   const typeCode = resolveTypeCode(file);
   const classification = classifyDocument({ title: file.name, text: cleanedText });
+
+  // Pas de CONTENT_FOLDER_ID configuré, ou rien d'extractible : pas
+  // d'écriture — le pointeur précédent (le cas échéant) est conservé tel
+  // quel plutôt qu'effacé, pour ne pas casser un Markdown déjà généré.
+  const config = getConfig();
+  let contentFileId = existing?.contentFileId || '';
+  if (cleanedChunks.length && config.contentFolderId) {
+    contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, formatChunksAsMarkdown_(cleanedChunks));
+  }
 
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,
@@ -123,6 +147,7 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
     software: classification.software,
     documentDate: file.lastUpdated.toISOString(),
     contentHash: newHash,
+    contentFileId,
     scanDate: new Date().toISOString(),
     scanStatus: 'scanned',
     documentStatus: 'active',

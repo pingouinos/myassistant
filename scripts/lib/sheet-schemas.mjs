@@ -26,7 +26,7 @@ export const REFERENTIEL_SHEETS_SPEC = [
     'DOCUMENTS',
     [
       'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
-      'documentDate', 'author', 'contentHash', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
+      'documentDate', 'author', 'contentHash', 'contentFileId', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
       'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
     ]
   ],

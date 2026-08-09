@@ -30,6 +30,14 @@ export interface AppConfig {
   backlogSpreadsheetId: string;
   plannerSpreadsheetId: string;
   markdownFolderId: string;
+  /**
+   * Dossier Drive où `rag` dépose le texte extrait/nettoyé (§6.2 "contenu
+   * intégral") de chaque fil Gmail (`THREADS.contentFileId`) et de chaque
+   * document scanné (`DOCUMENTS.contentFileId`) — jamais en cellule (règle
+   * d'or #15), `renderer/index.ts` se contente d'en relire le contenu.
+   * Optionnel : vide, les Markdown générés n'embarquent alors qu'un lien
+   * vers le fichier Drive original, sans son contenu.
+   */
   contentFolderId: string;
   scanFolderIds: string[];
   /**
@@ -101,7 +109,7 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', labelEn: 'backlog — own workbook ID', description: 'Classeur ACTIONS/DECISIONS/RAID de backlog.', descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', labelEn: 'planner — active workbook ID', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", descriptionEn: "Tasks workbook currently served by this deployment — also editable from planner's own connection screen.", required: false, type: 'string', modules: ['planner'], section: 'general' },
   { key: 'MARKDOWN_FOLDER_ID', label: 'Dossier Drive — Markdown GEM', labelEn: 'Drive folder — GEM Markdown', description: 'Dossier où rag écrit les INDEX_*.md et fichiers par thème.', descriptionEn: 'Folder where rag writes the INDEX_*.md and per-theme files.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
-  { key: 'CONTENT_FOLDER_ID', label: 'Dossier Drive — contenu mail nettoyé', labelEn: 'Drive folder — cleaned mail content', description: 'Dossier où rag écrit le contenu nettoyé de chaque fil Gmail.', descriptionEn: 'Folder where rag writes the cleaned content of each Gmail thread.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
+  { key: 'CONTENT_FOLDER_ID', label: 'Dossier Drive — contenu extrait', labelEn: 'Drive folder — extracted content', description: 'Dossier où rag écrit le contenu nettoyé de chaque fil Gmail et de chaque document scanné — repris tel quel dans les Markdown du GEM.', descriptionEn: 'Folder where rag writes the cleaned content of each Gmail thread and each scanned document — reused as-is in the GEM Markdown files.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
   { key: 'SCAN_FOLDER_IDS', label: 'Dossiers Drive scannés', labelEn: 'Scanned Drive folders', description: 'Dossiers balayés par la découverte rag.', descriptionEn: 'Folders scanned by rag discovery.', required: false, type: 'stringList', modules: ['rag'], section: 'sources' },
   { key: 'MEETING_NOTES_FOLDER_ID', label: 'Dossier des notes de réunion', labelEn: 'Meeting notes folder', description: "Un des dossiers scannés ci-dessus, désigné comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: 'One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).', required: false, type: 'string', modules: ['rag'], section: 'sources' },
   { key: 'CURATED_FOLDER_ID', label: 'Dossier des sources individuelles', labelEn: 'Individual sources folder', description: 'Dossier GDrive permettant de stocker des URLs de documents individuels.', descriptionEn: 'GDrive folder used to store URLs to individual documents.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
