@@ -146,11 +146,32 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-011 — `clasp` non retenu pour l'instant, déploiement manuel maintenu
+
+**Date** : 2026-08-09 · **Statut** : en attente d'un retour de l'architecte (IT) de l'utilisateur — pas abandonnée · **Réf.** : ARCHITECTURE.md §3.5, §3.7 · **Répond à** : O-1 (retiré des points ouverts)
+
+**Décision.** Le flux de déploiement manuel (copier/coller `dist/*.gs` dans l'éditeur Apps Script, §3.5) est maintenu. La vérification préalable du §3.7 a été menée sur le poste professionnel de l'utilisateur ; `clasp` n'est pas retenu pour l'instant.
+
+**Motivation à plus long terme, au-delà du confort personnel.** L'objectif affiché est de distribuer ce toolkit à d'autres chefs de projet. Le collage manuel dans trois éditeurs Apps Script, tolérable une fois pour soi-même, ne l'est plus dès qu'il faut le refaire à chaque nouvel utilisateur — l'utilisateur le formule comme "pas industriel" en l'état. `clasp` (création/push automatisés des projets Apps Script depuis le repo) est la voie identifiée pour lever ça. La faisabilité de principe n'est pas mise en doute — l'utilisateur a déjà vu `clasp` utilisé dans des ressources IT internes — seule la viabilité sur ce poste précis (droits, proxy) reste incertaine.
+
+**Ce qui a été vérifié, dans l'ordre.**
+1. API Apps Script activée côté compte Google utilisé — ✅.
+2. Node/npm absents du poste pro (pas de droits admin) — installables sans installeur via l'archive `.zip` officielle, décompressée dans l'espace utilisateur, `PATH` utilisateur (pas système). Fonctionne, avec deux frictions Windows standard rencontrées et résolues en cours de route : blocage SmartScreen/"Mark of the Web" sur les binaires téléchargés (`Unblock-File` en PowerShell), puis erreur `SELF_SIGNED_CERT_IN_CHAIN` côté `npm`/`npx` — le réseau de l'entreprise intercepte le HTTPS (proxy d'inspection), et Node ne fait pas automatiquement confiance au certificat racine que le navigateur accepte déjà.
+
+**Écarté — poursuivre les contournements (importer le certificat d'entreprise dans la config Node, ou désactiver `strict-ssl`) sans passer par l'IT.** Techniquement surmontable (voir ci-dessus). Mais l'utilisateur a jugé la démarche limite sur un poste professionnel sans validation de son service IT — jugement partagé : l'absence de droits admin et l'interception TLS sont vraisemblablement des contrôles volontaires, pas des oublis à contourner en silence. La dernière vérification du §3.7 (`npx clasp login`, qui aurait testé si l'organisation autorise l'app cliente `clasp` elle-même côté consentement OAuth) n'a donc pas été effectuée.
+
+**Conséquence.** §3.5 et l'inlining de l'UI (§4.9) restent la norme, pas facultatifs. `clasp` reste en dépendance du repo (`package.json`, hérité) mais n'est utilisé par personne — ne pas construire de flux qui en dépend tant que ce point n'est pas rouvert.
+
+**Prochaine étape.** L'utilisateur préfère en parler d'abord à son architecte plutôt que de relancer seul une démarche de contournement — décision explicitement mise en attente de ce retour, pas classée sans suite.
+
+**Réversibilité.** À rouvrir dès ce retour, ou si l'utilisateur obtient le certificat d'entreprise et/ou un feu vert IT pour l'usage de `clasp`, ou si le collage manuel des trois modules devient une friction avérée à mesure que le nombre d'utilisateurs grandit (voir O-5, qui reste ouvert indépendamment).
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
 |---|---|---|
-| O-1 | `clasp` est-il réellement inaccessible ? | ARCHITECTURE.md §3.7 — deux vérifications, une fois. Si oui, §3.5 et l'inlining UI deviennent facultatifs. |
 | O-2 | Quel est le flux de déploiement canonique ? | Dépend de la mise en place effective de la GitHub Action (§3.5). Aligner `README.md` et `CLAUDE.md` sur la réponse — ils décrivent aujourd'hui deux procédures différentes. |
 | O-3 | Un Gem charge-t-il tout son contexte ? | Test décrit en §6.1. Conditionne tout le dimensionnement de D-008. |
 | O-4 | Structure réelle des checklists dans `documents.get` | `scripts/dump-doc-structure.mjs` contre une note réelle. Préalable à D-005. |
