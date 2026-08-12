@@ -1000,6 +1000,12 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 9. `backlog` sur `core` + couche `ui/` inlinée.
 10. Connecteur notes de réunion : parser Docs v1, named ranges, résolution des personnes, fallback lecture seule.
 11. `planner` : **migration vers `core/config`**, mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique, filtrage par affectation.
+12. **`planner` — vue programme multi-sous-projets *(non traité, réflexion posée le 2026-08-12 suite retour Airbus)*.** Aujourd'hui `planner` ne lie qu'un seul classeur (`plannerSpreadsheetId`). Besoin exprimé : piloter un programme entier en agrégeant plusieurs sous-projets, chacun avec son propre classeur `Tasks`/`Resources` et ses propres admins — pas un classeur global partagé (irait contre le §1 : *« un classeur par domaine, pas de classeur global »* — et casserait l'isolation par admin déjà en place dans `service/config.ts`). Choix retenu pour quand ce sera traité : fédération de classeurs indépendants.
+    - `PROJECTS` (référentiel) gagne un champ `spreadsheetId` optionnel par sous-projet.
+    - `planner` passe d'un `plannerSpreadsheetId` unique à une liste de sous-projets enregistrés.
+    - Nouvelle vue « Programme » en lecture seule : ouvre chaque classeur enregistré, réutilise `getSchema`/`FIELD_SYNONYMS` existant (tolère des colonnes différentes par sous-projet), tague chaque tâche par son `projetCode`, un seul Gantt DHTMLX coloré par sous-projet.
+    - Dépendances inter-sous-projets via `LINKS`/`LinkGraph` existant — pas de risque de collision d'ID : `Ids.next` verrouille au niveau du projet Apps Script `planner` (`PropertiesService`), pas du classeur, donc les `TSK-xxxxxx` restent uniques globalement tant que tous les sous-projets sont édités via ce même déploiement `planner`.
+    - Écriture depuis la vue agrégée (proxy vers le bon classeur source) : hors scope de la première itération.
 
 **Attendus de qualité :**
 
