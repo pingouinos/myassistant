@@ -8,11 +8,13 @@
 import {
   Task,
   applyCascadeAndRollup,
+  computeCriticalPath,
   computeLockConflicts,
   taskDependsOn,
   wouldCreateParentCycle,
   collectDescendantIds,
-  CascadeResult
+  CascadeResult,
+  CriticalPathTaskResult
 } from '../scheduling';
 import { getSchema, getTasksSheet, getResourcesList, Schema } from './schema';
 import { assertIsAdmin } from './config';
@@ -40,6 +42,20 @@ export function getProjectData(forceRefresh: boolean): ProjectData {
   computeLockConflicts(tasks); // toujours recalculé, même en cache (coût négligeable)
 
   return { schema, tasks, resources, generatedAt: new Date().toISOString() };
+}
+
+/**
+ * Chemin critique — calculé À LA DEMANDE (DECISIONS.md D-012), jamais en
+ * continu à chaque cascade/sauvegarde : lecture seule, aucun verrou, coût
+ * CPU payé uniquement quand l'utilisateur clique le bouton dédié côté UI.
+ * Peut donc refléter un état légèrement périmé si des tâches ont été
+ * modifiées depuis le dernier clic — compromis assumé (voir D-012).
+ */
+export function getCriticalPath(): CriticalPathTaskResult[] {
+  const schema = getSchema(false);
+  let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
+  if (!tasks) tasks = readAllTasksFromSheet(schema);
+  return computeCriticalPath(tasks);
 }
 
 export interface TaskFormData {

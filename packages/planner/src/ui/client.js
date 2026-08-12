@@ -54,6 +54,8 @@ var STRINGS = {
     'toolbar.notes': 'Notes',
     'toolbar.taskListTitle': 'Afficher/masquer la liste des tâches',
     'toolbar.taskList': 'Liste des tâches',
+    'toolbar.criticalPathTitle': 'Calculer et afficher le chemin critique (à la demande)',
+    'toolbar.criticalPath': 'Chemin critique',
     'toolbar.columnsTitle': 'Choisir les colonnes affichées',
     'toolbar.columns': 'Colonnes',
     'toolbar.searchPlaceholder': 'Rechercher une tâche…',
@@ -151,6 +153,7 @@ var STRINGS = {
     'toast.dependencyRemoveFailed': 'Impossible de supprimer la dépendance : ',
     'toast.reorderFailed': 'Impossible de réordonner les tâches : ',
     'toast.loadError': 'Erreur de chargement : ',
+    'toast.criticalPathFailed': 'Impossible de calculer le chemin critique : ',
     'status.saving': 'Enregistrement…',
     'status.saved': 'Enregistré',
     'status.ready': 'Prêt',
@@ -172,6 +175,8 @@ var STRINGS = {
     'toolbar.notes': 'Notes',
     'toolbar.taskListTitle': 'Show/hide task list',
     'toolbar.taskList': 'Task List',
+    'toolbar.criticalPathTitle': 'Compute and show the critical path (on demand)',
+    'toolbar.criticalPath': 'Critical Path',
     'toolbar.columnsTitle': 'Choose displayed columns',
     'toolbar.columns': 'Columns',
     'toolbar.searchPlaceholder': 'Search tasks…',
@@ -269,6 +274,7 @@ var STRINGS = {
     'toast.dependencyRemoveFailed': 'Could not remove dependency: ',
     'toast.reorderFailed': 'Could not reorder tasks: ',
     'toast.loadError': 'Load error: ',
+    'toast.criticalPathFailed': 'Could not compute the critical path: ',
     'status.saving': 'Saving…',
     'status.saved': 'Saved',
     'status.ready': 'Ready',
@@ -403,6 +409,14 @@ var searchQuery = ''; // recherche par nom de tâche (minuscules)
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+
+// Chemin critique : calculé À LA DEMANDE (DECISIONS.md D-012), jamais
+// rafraîchi automatiquement après une édition — l'utilisateur reclique le
+// bouton pour recalculer. criticalPathById_ reste {} tant que le bouton
+// n'a pas été activé au moins une fois ; taskId -> résultat CPM
+// (voir CriticalPathTaskResult côté serveur, packages/planner/src/scheduling).
+var criticalPathVisible_ = false;
+var criticalPathById_ = {};
 
 // true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
 // les événements onAfterTaskMove/onAfterTaskDrag déclenchés pendant cette
@@ -561,7 +575,13 @@ function initGantt_() {
   // computeLockConflicts_ côté serveur, task.conflict côté client, et le
   // ⚠️ ajouté dans le libellé par buildTaskLabel_).
   gantt.templates.task_class = function (start, end, task) {
-    return task.conflict ? 'gantt-conflict' : '';
+    var classes = [];
+    if (task.conflict) classes.push('gantt-conflict');
+    // criticalPathById_ : voir toggleCriticalPath_ (bouton "Critical Path",
+    // calcul à la demande côté serveur, DECISIONS.md D-012).
+    var cp = criticalPathVisible_ && criticalPathById_[task.id];
+    if (cp && cp.critical) classes.push('gantt-critical');
+    return classes.join(' ');
   };
 
   applyZoom_();
@@ -1043,6 +1063,12 @@ function onProjectReady_(info) {
   nextPaletteIndex = 0;
   searchQuery = '';
   document.getElementById('searchInput').value = '';
+  // Le chemin critique est propre au projet précédent : le masquer plutôt
+  // que d'afficher un surlignage calculé sur des IDs de tâches qui n'ont
+  // plus rien à voir avec le nouveau projet chargé.
+  criticalPathVisible_ = false;
+  criticalPathById_ = {};
+  document.getElementById('btnToggleCriticalPath').classList.remove('active');
   gantt.clearAll();
 
   initFromCacheThenLoad_();
@@ -1574,6 +1600,41 @@ function toggleGridVisible_() {
   gantt.render();
 }
 
+/**
+ * Bouton "Critical Path" : calcul À LA DEMANDE (DECISIONS.md D-012), pas en
+ * continu à chaque sauvegarde. Un clic pour activer déclenche l'appel
+ * serveur getCriticalPath() et surligne les tâches sans marge (voir
+ * gantt.templates.task_class dans initGantt_) ; un second clic masque le
+ * surlignage sans appel serveur. L'affichage peut donc devenir périmé si
+ * des tâches sont modifiées après coup — recliquer recalcule.
+ */
+function toggleCriticalPath_() {
+  if (criticalPathVisible_) {
+    criticalPathVisible_ = false;
+    criticalPathById_ = {};
+    document.getElementById('btnToggleCriticalPath').classList.remove('active');
+    gantt.render();
+    return;
+  }
+
+  setSaveStatus_('saving');
+  google.script.run
+    .withSuccessHandler(function (results) {
+      var byId = {};
+      (results || []).forEach(function (r) { byId[r.id] = r; });
+      criticalPathById_ = byId;
+      criticalPathVisible_ = true;
+      document.getElementById('btnToggleCriticalPath').classList.add('active');
+      setSaveStatus_('saved');
+      gantt.render();
+    })
+    .withFailureHandler(function (err) {
+      setSaveStatus_('error');
+      showToast_(t('toast.criticalPathFailed') + errorMessage_(err), 'error');
+    })
+    .getCriticalPath();
+}
+
 // ----------------------------------------------------------------------
 // Modale de création / édition de tâche
 // ----------------------------------------------------------------------
@@ -2047,6 +2108,7 @@ function wireToolbarEvents_() {
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
   document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
+  document.getElementById('btnToggleCriticalPath').addEventListener('click', toggleCriticalPath_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
   document.getElementById('btnToday').addEventListener('click', function () {

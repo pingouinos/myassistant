@@ -5,6 +5,7 @@ import {
   cascadeSchedule,
   collectDescendantIds,
   collectParentSeeds,
+  computeCriticalPath,
   computeLockConflicts,
   computeTaskConflict,
   daysBetweenIso,
@@ -278,5 +279,58 @@ describe('wouldCreateParentCycle', () => {
   it('treats an empty new parent as never a cycle (unparenting)', () => {
     const tasks = [task({ id: 'A', parent: 'B' }), task({ id: 'B' })];
     expect(wouldCreateParentCycle(tasks, 'A', '')).toBe(false);
+  });
+});
+
+describe('computeCriticalPath', () => {
+  it('flags every task on a single dependency chain as critical, zero slack', () => {
+    const tasks = [
+      task({ id: 'A', start: '2026-01-01', end: '2026-01-10' }),
+      task({ id: 'B', start: '2026-01-05', end: '2026-01-08', dependencies: ['A'] }),
+      task({ id: 'C', start: '2026-01-08', end: '2026-01-09', dependencies: ['B'] })
+    ];
+
+    const result = computeCriticalPath(tasks);
+
+    expect(result.find(r => r.id === 'A')).toMatchObject({ earliestStart: '2026-01-01', latestStart: '2026-01-01', slackDays: 0, critical: true });
+    expect(result.find(r => r.id === 'B')).toMatchObject({ earliestStart: '2026-01-10', latestStart: '2026-01-10', slackDays: 0, critical: true });
+    expect(result.find(r => r.id === 'C')).toMatchObject({ earliestStart: '2026-01-13', latestStart: '2026-01-13', slackDays: 0, critical: true });
+  });
+
+  it('gives slack to a shorter branch feeding into the same successor as a longer one', () => {
+    const tasks = [
+      task({ id: 'A', start: '2026-01-01', end: '2026-01-10' }), // 9 jours, chemin long
+      task({ id: 'B', start: '2026-01-01', end: '2026-01-03' }), // 2 jours, chemin court
+      task({ id: 'F', start: '2026-01-10', end: '2026-01-12', dependencies: ['A', 'B'] })
+    ];
+
+    const result = computeCriticalPath(tasks);
+    const byId = Object.fromEntries(result.map(r => [r.id, r]));
+
+    expect(byId.A.critical).toBe(true);
+    expect(byId.A.slackDays).toBe(0);
+    expect(byId.F.critical).toBe(true);
+    expect(byId.B.critical).toBe(false);
+    expect(byId.B.slackDays).toBe(7); // peut glisser jusqu'à 7 jours sans retarder F
+  });
+
+  it('gives slack to a task with no dependents that finishes before the project end', () => {
+    const tasks = [
+      task({ id: 'A', start: '2026-01-01', end: '2026-01-10' }),
+      task({ id: 'X', start: '2026-01-01', end: '2026-01-02' }) // isolée, sans lien avec A
+    ];
+
+    const result = computeCriticalPath(tasks);
+    const x = result.find(r => r.id === 'X')!;
+
+    expect(x.critical).toBe(false);
+    expect(x.slackDays).toBe(8);
+  });
+
+  it('ignores a dependency pointing at an unknown task id instead of throwing', () => {
+    const tasks = [task({ id: 'A' }), task({ id: 'B', dependencies: ['MISSING', 'A'] })];
+    expect(() => computeCriticalPath(tasks)).not.toThrow();
+    const b = computeCriticalPath(tasks).find(r => r.id === 'B')!;
+    expect(b.earliestStart).toBe(tasks.find(t => t.id === 'A')!.end);
   });
 });

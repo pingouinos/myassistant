@@ -24,6 +24,7 @@ const footerFunctions = [
   'function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }',
   'function installPlanner() { return App.api.installPlanner(); }',
   'function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }',
+  'function getCriticalPath() { return App.api.getCriticalPath(); }',
   'function createTask(payload) { return App.api.createTask(payload); }',
   'function updateTask(payload) { return App.api.updateTask(payload); }',
   'function updateTaskSchedule(id, startISO, endISO) { return App.api.updateTaskSchedule(id, startISO, endISO); }',

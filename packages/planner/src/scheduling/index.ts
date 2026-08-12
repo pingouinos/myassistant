@@ -347,6 +347,124 @@ export function wouldCreateParentCycle(tasks: Task[], taskId: string, newParentI
   return false;
 }
 
+export interface CriticalPathTaskResult {
+  id: string;
+  earliestStart: string;
+  earliestFinish: string;
+  latestStart: string;
+  latestFinish: string;
+  slackDays: number;
+  critical: boolean;
+}
+
+/**
+ * Chemin critique (CPM) — calculé À LA DEMANDE (DECISIONS.md D-012), jamais
+ * après chaque cascade/rollup : contrairement à cascadeSchedule, cette
+ * fonction ne mute rien et ne s'appuie sur aucun état persisté, donc un
+ * recalcul supplémentaire par sauvegarde n'aurait apporté qu'un coût CPU
+ * GAS (quotas d'exécution stricts) sans bénéfice avant que l'utilisateur ne
+ * regarde effectivement le planning.
+ *
+ * Passe avant (dates au plus tôt) puis arrière (dates au plus tard) sur
+ * l'ensemble des tâches, sommaires comprises : une tâche sommaire peut être
+ * la source d'une dépendance (§ addDependency ne bloque que la cible, pas
+ * la source, d'avoir des enfants), et ses propres dates sont déjà tenues à
+ * jour par recomputeParentRollups — donc directement réutilisables ici
+ * comme n'importe quelle autre durée.
+ */
+export function computeCriticalPath(tasks: Task[]): CriticalPathTaskResult[] {
+  const byId: Record<string, Task> = {};
+  tasks.forEach(t => (byId[t.id] = t));
+
+  // Dépendances filtrées des références rompues (ID inconnu) : ignorées
+  // pour ce calcul plutôt que de faire échouer tout le chemin critique.
+  const validDeps: Record<string, string[]> = {};
+  tasks.forEach(t => {
+    validDeps[t.id] = (t.dependencies || []).filter(d => byId[d]);
+  });
+
+  const dependents: Record<string, string[]> = {};
+  tasks.forEach(t => {
+    validDeps[t.id].forEach(depId => {
+      if (!dependents[depId]) dependents[depId] = [];
+      dependents[depId].push(t.id);
+    });
+  });
+
+  // Tri topologique (Kahn). Un cycle résiduel (déjà bloqué à la création
+  // par taskDependsOn, mais possible sur des données antérieures à cette
+  // vérification) laisse des tâches non ordonnées : on les ajoute en fin
+  // d'ordre plutôt que de faire échouer tout le calcul.
+  const indegree: Record<string, number> = {};
+  tasks.forEach(t => (indegree[t.id] = validDeps[t.id].length));
+  const ready = tasks.filter(t => indegree[t.id] === 0).map(t => t.id);
+  const order: string[] = [];
+  while (ready.length) {
+    const id = ready.shift()!;
+    order.push(id);
+    (dependents[id] || []).forEach(nextId => {
+      indegree[nextId]--;
+      if (indegree[nextId] === 0) ready.push(nextId);
+    });
+  }
+  if (order.length < tasks.length) {
+    tasks.forEach(t => {
+      if (order.indexOf(t.id) === -1) order.push(t.id);
+    });
+  }
+
+  const durationDays: Record<string, number> = {};
+  tasks.forEach(t => (durationDays[t.id] = Math.max(daysBetweenIso(t.start, t.end), 0)));
+
+  const earliestStart: Record<string, string> = {};
+  const earliestFinish: Record<string, string> = {};
+  order.forEach(id => {
+    const t = byId[id];
+    let start = t.start;
+    validDeps[id].forEach(depId => {
+      const depFinish = earliestFinish[depId];
+      if (depFinish && depFinish > start) start = depFinish;
+    });
+    earliestStart[id] = start;
+    earliestFinish[id] = addDaysIso(start, durationDays[id]);
+  });
+
+  let projectEnd = '';
+  tasks.forEach(t => {
+    if (!projectEnd || earliestFinish[t.id] > projectEnd) projectEnd = earliestFinish[t.id];
+  });
+
+  const latestStart: Record<string, string> = {};
+  const latestFinish: Record<string, string> = {};
+  for (let i = order.length - 1; i >= 0; i--) {
+    const id = order[i];
+    // for...of plutôt que .forEach() : voir la remarque équivalente plus
+    // haut sur cascadeSchedule (limitation du rétrécissement de type de
+    // TypeScript à travers une fermeture de callback).
+    let finish: string | null = null;
+    for (const nextId of dependents[id] || []) {
+      const nextStart = latestStart[nextId];
+      if (nextStart && (!finish || nextStart < finish)) finish = nextStart;
+    }
+    if (!finish) finish = projectEnd;
+    latestFinish[id] = finish;
+    latestStart[id] = addDaysIso(finish, -durationDays[id]);
+  }
+
+  return tasks.map(t => {
+    const slackDays = daysBetweenIso(earliestStart[t.id], latestStart[t.id]);
+    return {
+      id: t.id,
+      earliestStart: earliestStart[t.id],
+      earliestFinish: earliestFinish[t.id],
+      latestStart: latestStart[t.id],
+      latestFinish: latestFinish[t.id],
+      slackDays,
+      critical: slackDays <= 0
+    };
+  });
+}
+
 function clamp(num: number, min: number, max: number): number {
   if (isNaN(num)) return min;
   return Math.max(min, Math.min(max, num));

@@ -172,6 +172,20 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-012 — Chemin critique du `planner` calculé à la demande, pas à chaque cascade
+
+**Date** : 2026-08-12 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §5.4
+
+**Décision.** `computeCriticalPath` (`packages/planner/src/scheduling/index.ts`) n'est jamais appelé automatiquement par `applyCascadeAndRollup` ni par aucune des opérations d'écriture (`createTask`, `updateTask`, `updateTaskSchedule`, `addDependency`...). Il est exposé en lecture seule côté serveur (`service/tasks.ts#getCriticalPath`, aucun `LockService`) et déclenché uniquement par un clic sur le bouton "Critical Path" du toolbar (`ui/client.js#toggleCriticalPath_`), qui surligne les tâches sans marge dans le Gantt jusqu'au prochain clic ou changement de projet.
+
+**Écarté — recalculer le chemin critique après chaque cascade/rollup**, comme le fait déjà `computeLockConflicts` (rappelé à chaque `getProjectData`, y compris en cache). Le chemin critique retraverse tout le graphe de dépendances (passe avant **et** arrière), contre un simple parcours des tâches verrouillées pour les conflits — un coût sensiblement plus élevé à payer sur *chaque* écriture (création, glissé de date, ajout de dépendance...), alors que Apps Script impose des quotas d'exécution stricts par requête et que l'information n'a de valeur que lorsque l'utilisateur regarde effectivement le planning.
+
+**Conséquence assumée.** L'affichage peut devenir périmé si des tâches sont modifiées après le dernier clic sur le bouton, sans qu'aucun signal ne le rappelle à l'écran — même logique de compromis que D-008 (tout garder à jour coûterait plus cher que ce que ça rapporte), mais sans le garde-fou de journalisation que D-008 s'impose : ici, se tromper affiche juste un surlignage obsolète, pas une perte de données. Un changement de projet actif remet l'affichage à zéro plutôt que de montrer un chemin critique calculé sur les ID d'un autre classeur.
+
+**Réversibilité.** Si l'usage montre que l'obsolescence silencieuse gêne en pratique, `applyCascadeAndRollup` pourra retourner le résultat de `computeCriticalPath` en plus de `cascaded`/`conflicts` sans changer la fonction pure elle-même — seul l'appelant (`service/tasks.ts`) changerait.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

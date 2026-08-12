@@ -257,6 +257,11 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
 
+/* Chemin critique (bouton "Critical Path", calcul à la demande —
+   DECISIONS.md D-012) : bordure pleine distincte du pointillé de conflit
+   ci-dessus, les deux pouvant s'appliquer simultanément à une même barre. */
+.gantt_task_line.gantt-critical { border: 2px solid var(--color-danger); }
+
 .gantt-links-hidden .gantt_task_link { display: none !important; }
 
 .gantt_task { cursor: grab; }

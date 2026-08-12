@@ -822,7 +822,7 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 - Le modèle DHTMLX est un **modèle de présentation** : ne jamais persister le format brut. Mapper explicite `TaskEntity ↔ DhtmlxTask` dans `ui/gantt-adapter.js`.
 - Dépendances dans `LINKS`, relation `blocks`.
 - **Détection de cycle obligatoire** avant enregistrement d'une dépendance.
-- Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
+- Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS. **Fait (2026-08-12)** : `computeCriticalPath` (passe avant/arrière, marge, `scheduling/index.ts`), exposé en lecture seule via `service/tasks.ts#getCriticalPath` et déclenché à la demande par le bouton "Critical Path" du toolbar (`ui/client.js`) — jamais recalculé automatiquement après une cascade/sauvegarde, voir DECISIONS.md D-012.
 
 ### 5.6 `rag` — webapp de contrôle et tableau de bord
 
@@ -999,7 +999,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 8 ter. Webapp de contrôle de `rag` : exploitation + tableau de bord de volumétrie.
 9. `backlog` sur `core` + couche `ui/` inlinée.
 10. Connecteur notes de réunion : parser Docs v1, named ranges, résolution des personnes, fallback lecture seule.
-11. `planner` : **migration vers `core/config`**, mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique, filtrage par affectation.
+11. `planner` : **migration vers `core/config`**, mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique **(fait, 2026-08-12 — voir §5.4)**, filtrage par affectation.
 
 **Attendus de qualité :**
 
