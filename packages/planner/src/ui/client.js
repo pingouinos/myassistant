@@ -134,6 +134,7 @@ var STRINGS = {
     'gantt.today': "Aujourd'hui",
     'gantt.todayTitlePrefix': "Aujourd'hui : ",
     'gantt.weekFormat': 'Semaine #%W',
+    'gantt.quarterFormat': 'T{q} {yyyy}',
     'toast.endBeforeStart': 'La date de fin doit être postérieure ou égale à la date de début.',
     'toast.createFailed': 'Échec de la création : ',
     'toast.updateFailed': 'Échec de la mise à jour : ',
@@ -252,6 +253,7 @@ var STRINGS = {
     'gantt.today': 'Today',
     'gantt.todayTitlePrefix': 'Today: ',
     'gantt.weekFormat': 'Week #%W',
+    'gantt.quarterFormat': 'Q{q} {yyyy}',
     'toast.endBeforeStart': 'The end date must be on or after the start date.',
     'toast.createFailed': 'Create failed: ',
     'toast.updateFailed': 'Update failed: ',
@@ -562,6 +564,18 @@ function initGantt_() {
   // ⚠️ ajouté dans le libellé par buildTaskLabel_).
   gantt.templates.task_class = function (start, end, task) {
     return task.conflict ? 'gantt-conflict' : '';
+  };
+
+  // Unité "quarter" (trimestre) : pas native à DHTMLX (day/week/month/year
+  // seulement) — on l'enregistre nous-mêmes pour que l'échelle s'aligne sur
+  // de vrais trimestres calendaires (janv-mars, avril-juin...) plutôt que
+  // sur des blocs de 3 mois calés sur le début de la vue affichée.
+  gantt.date.quarter_start = function (date) {
+    var month = date.getMonth() - (date.getMonth() % 3);
+    return new Date(date.getFullYear(), month, 1);
+  };
+  gantt.date.add_quarter = function (date, inc) {
+    return gantt.date.add(date, inc * 3, 'month');
   };
 
   applyZoom_();
@@ -2193,9 +2207,10 @@ function downloadCanvasAsPng_(canvas, filename) {
 
 // ----------------------------------------------------------------------
 // Échelle de temps / zoom : quelques niveaux prédéfinis (jour, semaine,
-// mois), plus simples et prévisibles qu'un zoom continu pour ce cas d'usage.
+// mois, trimestre), plus simples et prévisibles qu'un zoom continu pour ce
+// cas d'usage.
 // ----------------------------------------------------------------------
-var ZOOM_LEVELS = ['day', 'week', 'month'];
+var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter'];
 var currentZoomIndex = 0;
 
 function changeZoom_(delta) {
@@ -2216,10 +2231,22 @@ function applyZoom_() {
       { unit: 'month', step: 1, format: '%F %Y' },
       { unit: 'week', step: 1, format: t('gantt.weekFormat') }
     ];
-  } else {
+  } else if (unit === 'month') {
     gantt.config.scales = [
       { unit: 'year', step: 1, format: '%Y' },
       { unit: 'month', step: 1, format: '%M' }
+    ];
+  } else {
+    // "quarter" : vue la plus macro, pour un programme trop long pour tenir
+    // lisiblement au mois. Voir l'enregistrement de gantt.date.quarter_start
+    // / add_quarter dans initGantt_ — sans lui l'échelle "month" à step:3
+    // se recalerait sur le début de la vue affichée au lieu de trimestres
+    // calendaires réels.
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' },
+      { unit: 'quarter', step: 1, template: function (date) {
+          return t('gantt.quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
+        } }
     ];
   }
 }
