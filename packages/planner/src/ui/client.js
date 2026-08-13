@@ -413,6 +413,7 @@ var notesVisible = false; // affichage du texte de la colonne "Notes" sur les ba
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
 var criticalPathVisible = false; // affichage du chemin critique (bouton "Chemin critique")
 var criticalTaskIds_ = {}; // ids en surbrillance quand criticalPathVisible — recalculé côté serveur à chaque activation, jamais mis en cache côté client
+var criticalLinkKeys_ = {}; // clés "sourceId|targetId" des dépendances du chemin critique, même origine que criticalTaskIds_
 
 // true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
 // les événements onAfterTaskMove/onAfterTaskDrag déclenchés pendant cette
@@ -579,6 +580,11 @@ function initGantt_() {
     if (task.conflict) classes.push('gantt-conflict');
     if (criticalPathVisible && criticalTaskIds_[task.id]) classes.push('gantt-critical');
     return classes.join(' ');
+  };
+  // Même principe pour les flèches de dépendance qui composent le chemin
+  // critique (voir criticalLinkKeys_, alimenté par getCriticalPath).
+  gantt.templates.link_class = function (link) {
+    return criticalPathVisible && criticalLinkKeys_[link.source + '|' + link.target] ? 'gantt-critical-link' : '';
   };
 
   // Unité "quarter" (trimestre) : pas native à DHTMLX (day/week/month/year
@@ -1604,10 +1610,11 @@ function toggleNotesVisible_() {
 
 /**
  * Affiche/masque le chemin critique (scheduling.computeCriticalPath côté
- * serveur — voir gantt.templates.task_class pour la classe CSS appliquée).
- * Recalculé à chaque activation plutôt que mis en cache côté client : le
- * planning a pu changer depuis la dernière fois, et le calcul est bon
- * marché (fait déjà partie de ce que getProjectData charge en mémoire).
+ * serveur — voir gantt.templates.task_class/link_class pour les classes CSS
+ * appliquées aux tâches et aux flèches de dépendance). Recalculé à chaque
+ * activation plutôt que mis en cache côté client : le planning a pu changer
+ * depuis la dernière fois, et le calcul est bon marché (fait déjà partie de
+ * ce que getProjectData charge en mémoire).
  */
 function toggleCriticalPathVisible_() {
   criticalPathVisible = !criticalPathVisible;
@@ -1625,6 +1632,8 @@ function toggleCriticalPathVisible_() {
       btn.disabled = false;
       criticalTaskIds_ = {};
       (res.criticalTaskIds || []).forEach(function (id) { criticalTaskIds_[id] = true; });
+      criticalLinkKeys_ = {};
+      (res.criticalLinks || []).forEach(function (link) { criticalLinkKeys_[link.source + '|' + link.target] = true; });
       gantt.render();
     })
     .withFailureHandler(function (err) {

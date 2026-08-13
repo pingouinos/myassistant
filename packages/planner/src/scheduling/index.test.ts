@@ -261,7 +261,7 @@ describe('taskDependsOn', () => {
 
 describe('computeCriticalPath', () => {
   it('returns nothing for an empty task list', () => {
-    expect(computeCriticalPath([])).toEqual({ criticalTaskIds: [], projectEnd: null });
+    expect(computeCriticalPath([])).toEqual({ criticalTaskIds: [], criticalLinks: [], projectEnd: null });
   });
 
   it('flags a diamond graph\'s longer branch as critical, leaving slack on the shorter one', () => {
@@ -277,6 +277,12 @@ describe('computeCriticalPath', () => {
 
     expect(result.criticalTaskIds.sort()).toEqual(['A', 'B', 'D']);
     expect(result.projectEnd).toBe('2026-01-10');
+    // Seules les arêtes tendues A->B et B->D sont mises en évidence, pas C->D
+    // (C n'est pas critique) ni une A->D qui n'existe pas.
+    expect(result.criticalLinks.sort((x, y) => x.source.localeCompare(y.source))).toEqual([
+      { source: 'A', target: 'B' },
+      { source: 'B', target: 'D' }
+    ]);
   });
 
   it('excludes summary tasks (with children) from the graph entirely', () => {
