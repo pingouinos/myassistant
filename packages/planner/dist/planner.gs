@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 6e1b487 — 2026-08-13T06:46:41.137Z
+ * Build   : 3dc1320 — 2026-08-13T07:02:12.996Z
  */
-var BUILD_INFO = { sha: '6e1b487', date: '2026-08-13T06:46:41.137Z' };
+var BUILD_INFO = { sha: '3dc1320', date: '2026-08-13T07:02:12.996Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -143,7 +143,7 @@ var App = (() => {
       if (t.parent) hasChildrenIds[t.parent] = true;
     });
     const leaves = tasks.filter((t) => !hasChildrenIds[t.id]);
-    if (!leaves.length) return { criticalTaskIds: [], projectEnd: null };
+    if (!leaves.length) return { criticalTaskIds: [], criticalLinks: [], projectEnd: null };
     const byId = {};
     leaves.forEach((t) => byId[t.id] = t);
     const durationById = {};
@@ -189,8 +189,19 @@ var App = (() => {
       latestStart[id] = lf - durationById[id];
     }
     const criticalTaskIds = order.filter((id) => latestStart[id] - earliestStart[id] === 0);
+    const isCritical = {};
+    criticalTaskIds.forEach((id) => isCritical[id] = true);
+    const criticalLinks = [];
+    order.forEach((id) => {
+      if (!isCritical[id]) return;
+      (byId[id].dependencies || []).forEach((depId) => {
+        if (isCritical[depId] && earliestFinish[depId] === earliestStart[id]) {
+          criticalLinks.push({ source: depId, target: id });
+        }
+      });
+    });
     const projectEnd = order.length ? addDaysIso(origin, projectEndOffset) : null;
-    return { criticalTaskIds, projectEnd };
+    return { criticalTaskIds, criticalLinks, projectEnd };
   }
   function collectParentSeeds(tasks, ids) {
     const byId = {};
@@ -1987,9 +1998,30 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   font-weight: 600;
 }
 
-/* Trait plein orang\xE9 pour distinguer du conflit (rouge pointill\xE9, prioritaire si les deux s'appliquent \u2014 voir l'ordre des r\xE8gles). */
-.gantt_task_line.gantt-critical { outline: 2px solid var(--color-warning); outline-offset: 1px; }
+/* Trait plein orang\xE9 + halo, d\xE9coll\xE9 de la barre (outline-offset) pour rester
+   lisible quel que soit le fond (barre color\xE9e, sommaire vert, etc.) \u2014
+   distinct du conflit (rouge pointill\xE9, prioritaire si les deux s'appliquent,
+   voir l'ordre des r\xE8gles). Un simple outline de 2px passait inaper\xE7u sur
+   des barres satur\xE9es : \xE9paissi + halo pour qu'il se d\xE9tache vraiment. */
+.gantt_task_line.gantt-critical {
+  outline: 3px solid var(--color-warning);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 8px 1px rgba(250, 178, 25, 0.85);
+}
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
+
+/* Fl\xE8ches de d\xE9pendance appartenant au chemin critique (voir
+   gantt.templates.link_class) : m\xEAme orange que gantt-critical, sur le
+   segment de ligne ET la pointe de fl\xE8che (triangle CSS \xE0 4 orientations \u2014
+   noms de classe stables de DHTMLX depuis la v6). */
+.gantt_task_link.gantt-critical-link .gantt_line_wrapper div {
+  background-color: var(--color-warning);
+  box-shadow: 0 0 4px 1px rgba(250, 178, 25, 0.85);
+}
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_right { border-left-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_left { border-right-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_top { border-bottom-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_bottom { border-top-color: var(--color-warning); }
 
 .gantt-links-hidden .gantt_task_link { display: none !important; }
 
@@ -2680,6 +2712,7 @@ var notesVisible = false; // affichage du texte de la colonne "Notes" sur les ba
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
 var criticalPathVisible = false; // affichage du chemin critique (bouton "Chemin critique")
 var criticalTaskIds_ = {}; // ids en surbrillance quand criticalPathVisible \u2014 recalcul\xE9 c\xF4t\xE9 serveur \xE0 chaque activation, jamais mis en cache c\xF4t\xE9 client
+var criticalLinkKeys_ = {}; // cl\xE9s "sourceId|targetId" des d\xE9pendances du chemin critique, m\xEAme origine que criticalTaskIds_
 
 // true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
 // les \xE9v\xE9nements onAfterTaskMove/onAfterTaskDrag d\xE9clench\xE9s pendant cette
@@ -2846,6 +2879,11 @@ function initGantt_() {
     if (task.conflict) classes.push('gantt-conflict');
     if (criticalPathVisible && criticalTaskIds_[task.id]) classes.push('gantt-critical');
     return classes.join(' ');
+  };
+  // M\xEAme principe pour les fl\xE8ches de d\xE9pendance qui composent le chemin
+  // critique (voir criticalLinkKeys_, aliment\xE9 par getCriticalPath).
+  gantt.templates.link_class = function (link) {
+    return criticalPathVisible && criticalLinkKeys_[link.source + '|' + link.target] ? 'gantt-critical-link' : '';
   };
 
   // Unit\xE9 "quarter" (trimestre) : pas native \xE0 DHTMLX (day/week/month/year
@@ -3871,10 +3909,11 @@ function toggleNotesVisible_() {
 
 /**
  * Affiche/masque le chemin critique (scheduling.computeCriticalPath c\xF4t\xE9
- * serveur \u2014 voir gantt.templates.task_class pour la classe CSS appliqu\xE9e).
- * Recalcul\xE9 \xE0 chaque activation plut\xF4t que mis en cache c\xF4t\xE9 client : le
- * planning a pu changer depuis la derni\xE8re fois, et le calcul est bon
- * march\xE9 (fait d\xE9j\xE0 partie de ce que getProjectData charge en m\xE9moire).
+ * serveur \u2014 voir gantt.templates.task_class/link_class pour les classes CSS
+ * appliqu\xE9es aux t\xE2ches et aux fl\xE8ches de d\xE9pendance). Recalcul\xE9 \xE0 chaque
+ * activation plut\xF4t que mis en cache c\xF4t\xE9 client : le planning a pu changer
+ * depuis la derni\xE8re fois, et le calcul est bon march\xE9 (fait d\xE9j\xE0 partie de
+ * ce que getProjectData charge en m\xE9moire).
  */
 function toggleCriticalPathVisible_() {
   criticalPathVisible = !criticalPathVisible;
@@ -3892,6 +3931,8 @@ function toggleCriticalPathVisible_() {
       btn.disabled = false;
       criticalTaskIds_ = {};
       (res.criticalTaskIds || []).forEach(function (id) { criticalTaskIds_[id] = true; });
+      criticalLinkKeys_ = {};
+      (res.criticalLinks || []).forEach(function (link) { criticalLinkKeys_[link.source + '|' + link.target] = true; });
       gantt.render();
     })
     .withFailureHandler(function (err) {
