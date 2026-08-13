@@ -14,9 +14,10 @@
  * laissé sans les 4 ressources d'exemple.
  */
 
-import { getConfig, setConfigValue, ensureWorkbook, DriveIndex } from '@myassistant/core';
+import { setConfigValue, ensureWorkbook, DriveIndex } from '@myassistant/core';
 import { SHEET_NAME } from '../service/schema';
 import { setupSampleSheet } from '../service/setup';
+import { getActiveProjectInfo } from '../service/config';
 
 const PLANNER_WORKBOOK_TITLE = 'MyAssistant_Planner';
 const TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes'];
@@ -27,13 +28,20 @@ export interface InstallResult {
 }
 
 export function installPlanner(): InstallResult {
-  const config = getConfig();
-  const alreadyConfigured = !!config.plannerSpreadsheetId;
+  // `getConfig().plannerSpreadsheetId` seul ne suffit pas : la ScriptProperty
+  // peut rester renseignée alors que le classeur visé a été supprimé/est
+  // devenu inaccessible (ID mort). getActiveProjectInfo() est déjà le point
+  // qui vérifie l'accès réel (voir l'écran de connexion) — on s'appuie
+  // dessus pour ne traiter comme "déjà configuré" qu'un classeur réellement
+  // joignable, sinon on repart sur une installation neuve plutôt que de
+  // planter sur SpreadsheetApp.openById(id-mort) dans ensureWorkbook.
+  const info = getActiveProjectInfo();
+  const alreadyConfigured = info.configured;
 
   const shared = DriveIndex.discoverSharedConfig();
   const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : undefined;
 
-  const plannerSpreadsheetId = ensureWorkbook(config.plannerSpreadsheetId, PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+  const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? (info.id as string) : '', PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
 
   if (!alreadyConfigured) {
     setConfigValue('PLANNER_SPREADSHEET_ID', plannerSpreadsheetId);

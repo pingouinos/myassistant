@@ -103,7 +103,19 @@ export function getProjectAdmins(forceRefresh = false): string[] {
   const id = getActiveSpreadsheetId();
   if (!id) return [];
 
-  const ss = SpreadsheetApp.openById(id);
+  // Le classeur actif enregistré peut avoir été supprimé/perdu son accès
+  // entre-temps (ScriptProperty restée sur un ID mort) — sans ce catch,
+  // ça remonte comme une exception Apps Script brute et bloque au passage
+  // setActiveSpreadsheet (qui appelle cette fonction pour vérifier les
+  // droits AVANT même d'ouvrir le nouveau classeur qu'on cherche à lier).
+  // Un classeur inaccessible équivaut à "pas de liste d'admins" (même
+  // sémantique qu'une liste vide : voir isCurrentUserAdmin).
+  let ss: GoogleAppsScript.Spreadsheet.Spreadsheet;
+  try {
+    ss = SpreadsheetApp.openById(id);
+  } catch {
+    return [];
+  }
   const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
   if (!sheet) return [];
 

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : bf7d80b — 2026-08-09T17:21:13.304Z
+ * Build   : 610aa48 — 2026-08-13T23:08:44.005Z
  */
-var BUILD_INFO = { sha: 'bf7d80b', date: '2026-08-09T17:21:13.304Z' };
+var BUILD_INFO = { sha: '610aa48', date: '2026-08-13T23:08:44.005Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -861,7 +861,12 @@ ${stack}`
     }
     const id = getActiveSpreadsheetId();
     if (!id) return [];
-    const ss = SpreadsheetApp.openById(id);
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(id);
+    } catch {
+      return [];
+    }
     const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
     if (!sheet) return [];
     const lastRow = sheet.getLastRow();
@@ -1465,11 +1470,11 @@ ${stack}`
   var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
   var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes"];
   function installPlanner() {
-    const config = getConfig();
-    const alreadyConfigured = !!config.plannerSpreadsheetId;
+    const info = getActiveProjectInfo();
+    const alreadyConfigured = info.configured;
     const shared = DriveIndex.discoverSharedConfig();
     const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
-    const plannerSpreadsheetId = ensureWorkbook(config.plannerSpreadsheetId, PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+    const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
     if (!alreadyConfigured) {
       setConfigValue("PLANNER_SPREADSHEET_ID", plannerSpreadsheetId);
       setupSampleSheet(true);
