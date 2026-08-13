@@ -182,8 +182,14 @@ export function computeLockConflicts(tasks: Task[]): ConflictUpdate[] {
   return lockedStatus;
 }
 
+export interface CriticalLink {
+  source: string;
+  target: string;
+}
+
 export interface CriticalPathResult {
   criticalTaskIds: string[];
+  criticalLinks: CriticalLink[];
   projectEnd: string | null;
 }
 
@@ -204,7 +210,7 @@ export function computeCriticalPath(tasks: Task[]): CriticalPathResult {
   });
 
   const leaves = tasks.filter(t => !hasChildrenIds[t.id]);
-  if (!leaves.length) return { criticalTaskIds: [], projectEnd: null };
+  if (!leaves.length) return { criticalTaskIds: [], criticalLinks: [], projectEnd: null };
 
   const byId: Record<string, Task> = {};
   leaves.forEach(t => (byId[t.id] = t));
@@ -268,9 +274,26 @@ export function computeCriticalPath(tasks: Task[]): CriticalPathResult {
   }
 
   const criticalTaskIds = order.filter(id => latestStart[id] - earliestStart[id] === 0);
+  const isCritical: Record<string, boolean> = {};
+  criticalTaskIds.forEach(id => (isCritical[id] = true));
+
+  // Une arête n'est "critique" que si elle est tendue (la fin au plus tôt du
+  // prédécesseur EST le début au plus tôt du successeur, sans jeu) — deux
+  // tâches critiques reliées par une dépendance qui n'est pas celle qui
+  // fixe réellement la date ne doivent pas être mises en évidence ensemble.
+  const criticalLinks: CriticalLink[] = [];
+  order.forEach(id => {
+    if (!isCritical[id]) return;
+    (byId[id].dependencies || []).forEach(depId => {
+      if (isCritical[depId] && earliestFinish[depId] === earliestStart[id]) {
+        criticalLinks.push({ source: depId, target: id });
+      }
+    });
+  });
+
   const projectEnd = order.length ? addDaysIso(origin, projectEndOffset) : null;
 
-  return { criticalTaskIds, projectEnd };
+  return { criticalTaskIds, criticalLinks, projectEnd };
 }
 
 /** IDs des tâches parentes (directes) des tâches listées. */
