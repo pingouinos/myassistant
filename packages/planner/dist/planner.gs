@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 612b96e — 2026-08-13T06:26:30.480Z
+ * Build   : 6e1b487 — 2026-08-13T06:46:41.137Z
  */
-var BUILD_INFO = { sha: '612b96e', date: '2026-08-13T06:26:30.480Z' };
+var BUILD_INFO = { sha: '6e1b487', date: '2026-08-13T06:46:41.137Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -136,6 +136,61 @@ var App = (() => {
       if (t.locked) lockedStatus.push({ id: t.id, conflict: t.conflict });
     });
     return lockedStatus;
+  }
+  function computeCriticalPath(tasks) {
+    const hasChildrenIds = {};
+    tasks.forEach((t) => {
+      if (t.parent) hasChildrenIds[t.parent] = true;
+    });
+    const leaves = tasks.filter((t) => !hasChildrenIds[t.id]);
+    if (!leaves.length) return { criticalTaskIds: [], projectEnd: null };
+    const byId = {};
+    leaves.forEach((t) => byId[t.id] = t);
+    const durationById = {};
+    leaves.forEach((t) => durationById[t.id] = Math.max(0, daysBetweenIso(t.start, t.end)));
+    const dependents = {};
+    leaves.forEach((t) => {
+      (t.dependencies || []).forEach((depId) => {
+        if (!byId[depId]) return;
+        if (!dependents[depId]) dependents[depId] = [];
+        dependents[depId].push(t.id);
+      });
+    });
+    const indegree = {};
+    leaves.forEach((t) => indegree[t.id] = 0);
+    leaves.forEach((t) => (t.dependencies || []).forEach((depId) => {
+      if (byId[depId]) indegree[t.id]++;
+    }));
+    const ready = leaves.filter((t) => indegree[t.id] === 0).map((t) => t.id);
+    const order = [];
+    while (ready.length) {
+      const id = ready.shift();
+      order.push(id);
+      (dependents[id] || []).forEach((nextId) => {
+        indegree[nextId]--;
+        if (indegree[nextId] === 0) ready.push(nextId);
+      });
+    }
+    const origin = leaves.reduce((min, t) => t.start < min ? t.start : min, leaves[0].start);
+    const earliestStart = {};
+    const earliestFinish = {};
+    order.forEach((id) => {
+      const deps = (byId[id].dependencies || []).filter((d) => byId[d]);
+      const es = deps.length ? Math.max(...deps.map((d) => earliestFinish[d])) : daysBetweenIso(origin, byId[id].start);
+      earliestStart[id] = es;
+      earliestFinish[id] = es + durationById[id];
+    });
+    const projectEndOffset = order.length ? Math.max(...order.map((id) => earliestFinish[id])) : 0;
+    const latestStart = {};
+    for (let i = order.length - 1; i >= 0; i--) {
+      const id = order[i];
+      const succ = dependents[id] || [];
+      const lf = succ.length ? Math.min(...succ.map((s) => latestStart[s])) : projectEndOffset;
+      latestStart[id] = lf - durationById[id];
+    }
+    const criticalTaskIds = order.filter((id) => latestStart[id] - earliestStart[id] === 0);
+    const projectEnd = order.length ? addDaysIso(origin, projectEndOffset) : null;
+    return { criticalTaskIds, projectEnd };
   }
   function collectParentSeeds(tasks, ids) {
     const byId = {};
@@ -1038,6 +1093,16 @@ ${stack}`
     computeLockConflicts(tasks);
     return { schema, tasks, resources, generatedAt: (/* @__PURE__ */ new Date()).toISOString() };
   }
+  function getCriticalPath() {
+    const schema = getSchema(false);
+    let tasks = cacheGet(CACHE_KEYS.TASKS);
+    if (!tasks) {
+      tasks = readAllTasksFromSheet(schema);
+      cacheSet(CACHE_KEYS.TASKS, tasks);
+      rebuildIdRowMap(schema);
+    }
+    return computeCriticalPath(tasks);
+  }
   function createTask(taskFormData) {
     const id = Ids.next("TSK");
     const lock = LockService.getScriptLock();
@@ -1519,6 +1584,10 @@ ${stack}`
 
   <div class="toolbar-sep"></div>
 
+  <button id="btnToggleCriticalPath" class="btn" data-i18n-title="toolbar.criticalPathTitle"><span data-icon="flag"></span> <span data-i18n="toolbar.criticalPath">Critical Path</span></button>
+
+  <div class="toolbar-sep"></div>
+
   <button id="btnZoomOut" class="btn btn-icon" data-i18n-title="toolbar.zoomOutTitle"><span data-icon="minus"></span></button>
   <button id="btnZoomIn" class="btn btn-icon" data-i18n-title="toolbar.zoomInTitle"><span data-icon="plus"></span></button>
   <button id="btnToday" class="btn" data-i18n-title="toolbar.todayTitle"><span data-icon="target"></span> <span data-i18n="toolbar.today">Today</span></button>
@@ -1918,6 +1987,8 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   font-weight: 600;
 }
 
+/* Trait plein orang\xE9 pour distinguer du conflit (rouge pointill\xE9, prioritaire si les deux s'appliquent \u2014 voir l'ordre des r\xE8gles). */
+.gantt_task_line.gantt-critical { outline: 2px solid var(--color-warning); outline-offset: 1px; }
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
 
 .gantt-links-hidden .gantt_task_link { display: none !important; }
@@ -2255,6 +2326,8 @@ var STRINGS = {
     'toolbar.searchPlaceholder': 'Rechercher une t\xE2che\u2026',
     'toolbar.phasesTitle': 'Afficher/masquer des phases',
     'toolbar.phases': 'Phases',
+    'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
+    'toolbar.criticalPath': 'Chemin critique',
     'toolbar.zoomOutTitle': 'Zoom arri\xE8re',
     'toolbar.zoomInTitle': 'Zoom avant',
     'toolbar.todayTitle': "Aller \xE0 aujourd'hui",
@@ -2347,6 +2420,7 @@ var STRINGS = {
     'toast.dependencyCreateFailed': 'Impossible de cr\xE9er la d\xE9pendance : ',
     'toast.dependencyRemoveFailed': 'Impossible de supprimer la d\xE9pendance : ',
     'toast.reorderFailed': 'Impossible de r\xE9ordonner les t\xE2ches : ',
+    'toast.criticalPathFailed': 'Impossible de calculer le chemin critique : ',
     'toast.loadError': 'Erreur de chargement : ',
     'status.saving': 'Enregistrement\u2026',
     'status.saved': 'Enregistr\xE9',
@@ -2374,6 +2448,8 @@ var STRINGS = {
     'toolbar.searchPlaceholder': 'Search tasks\u2026',
     'toolbar.phasesTitle': 'Show/hide phases',
     'toolbar.phases': 'Phases',
+    'toolbar.criticalPathTitle': 'Show/hide the critical path',
+    'toolbar.criticalPath': 'Critical Path',
     'toolbar.zoomOutTitle': 'Zoom out',
     'toolbar.zoomInTitle': 'Zoom in',
     'toolbar.todayTitle': 'Jump to today',
@@ -2466,6 +2542,7 @@ var STRINGS = {
     'toast.dependencyCreateFailed': 'Could not create dependency: ',
     'toast.dependencyRemoveFailed': 'Could not remove dependency: ',
     'toast.reorderFailed': 'Could not reorder tasks: ',
+    'toast.criticalPathFailed': 'Could not compute the critical path: ',
     'toast.loadError': 'Load error: ',
     'status.saving': 'Saving\u2026',
     'status.saved': 'Saved',
@@ -2601,6 +2678,8 @@ var searchQuery = ''; // recherche par nom de t\xE2che (minuscules)
 var linksVisible = true; // affichage des fl\xE8ches de d\xE9pendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+var criticalPathVisible = false; // affichage du chemin critique (bouton "Chemin critique")
+var criticalTaskIds_ = {}; // ids en surbrillance quand criticalPathVisible \u2014 recalcul\xE9 c\xF4t\xE9 serveur \xE0 chaque activation, jamais mis en cache c\xF4t\xE9 client
 
 // true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
 // les \xE9v\xE9nements onAfterTaskMove/onAfterTaskDrag d\xE9clench\xE9s pendant cette
@@ -2658,7 +2737,8 @@ var ICON_PATHS = {
   search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
   sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
   columns: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>',
-  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>'
 };
 
 /** Construit le balisage SVG d'une ic\xF4ne (voir ICON_PATHS). */
@@ -2757,9 +2837,27 @@ function initGantt_() {
   };
   // Contour pointill\xE9 rouge sur une t\xE2che verrouill\xE9e en conflit (voir
   // computeLockConflicts_ c\xF4t\xE9 serveur, task.conflict c\xF4t\xE9 client, et le
-  // \u26A0\uFE0F ajout\xE9 dans le libell\xE9 par buildTaskLabel_).
+  // \u26A0\uFE0F ajout\xE9 dans le libell\xE9 par buildTaskLabel_) ; contour plein orang\xE9
+  // sur les t\xE2ches du chemin critique quand le bouton est activ\xE9 (voir
+  // toggleCriticalPathVisible_) \u2014 les deux peuvent coexister, le CSS donne
+  // la priorit\xE9 visuelle au conflit (plus urgent).
   gantt.templates.task_class = function (start, end, task) {
-    return task.conflict ? 'gantt-conflict' : '';
+    var classes = [];
+    if (task.conflict) classes.push('gantt-conflict');
+    if (criticalPathVisible && criticalTaskIds_[task.id]) classes.push('gantt-critical');
+    return classes.join(' ');
+  };
+
+  // Unit\xE9 "quarter" (trimestre) : pas native \xE0 DHTMLX (day/week/month/year
+  // seulement) \u2014 on l'enregistre nous-m\xEAmes pour que l'\xE9chelle s'aligne sur
+  // de vrais trimestres calendaires (janv-mars, avril-juin...) plut\xF4t que
+  // sur des blocs de 3 mois cal\xE9s sur le d\xE9but de la vue affich\xE9e.
+  gantt.date.quarter_start = function (date) {
+    var month = date.getMonth() - (date.getMonth() % 3);
+    return new Date(date.getFullYear(), month, 1);
+  };
+  gantt.date.add_quarter = function (date, inc) {
+    return gantt.date.add(date, inc * 3, 'month');
   };
 
   // Unit\xE9 "quarter" (trimestre) : pas native \xE0 DHTMLX (day/week/month/year
@@ -3772,6 +3870,40 @@ function toggleNotesVisible_() {
 }
 
 /**
+ * Affiche/masque le chemin critique (scheduling.computeCriticalPath c\xF4t\xE9
+ * serveur \u2014 voir gantt.templates.task_class pour la classe CSS appliqu\xE9e).
+ * Recalcul\xE9 \xE0 chaque activation plut\xF4t que mis en cache c\xF4t\xE9 client : le
+ * planning a pu changer depuis la derni\xE8re fois, et le calcul est bon
+ * march\xE9 (fait d\xE9j\xE0 partie de ce que getProjectData charge en m\xE9moire).
+ */
+function toggleCriticalPathVisible_() {
+  criticalPathVisible = !criticalPathVisible;
+  var btn = document.getElementById('btnToggleCriticalPath');
+  btn.classList.toggle('active', criticalPathVisible);
+
+  if (!criticalPathVisible) {
+    gantt.render();
+    return;
+  }
+
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.disabled = false;
+      criticalTaskIds_ = {};
+      (res.criticalTaskIds || []).forEach(function (id) { criticalTaskIds_[id] = true; });
+      gantt.render();
+    })
+    .withFailureHandler(function (err) {
+      btn.disabled = false;
+      criticalPathVisible = false;
+      btn.classList.remove('active');
+      showToast_(t('toast.criticalPathFailed') + errorMessage_(err), 'error');
+    })
+    .getCriticalPath();
+}
+
+/**
  * Affiche/masque tout le panneau de gauche (colonnes Task/Resource/Start/
  * Days d\xE9finies dans gantt.config.columns) pour lib\xE9rer toute la largeur
  * au profit du planning \u2014 option native DHTMLX (config.show_grid), pas
@@ -4256,6 +4388,7 @@ function wireToolbarEvents_() {
   applyReadOnlyMode_();
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
+  document.getElementById('btnToggleCriticalPath').addEventListener('click', toggleCriticalPathVisible_);
   document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });
@@ -4742,6 +4875,7 @@ function colorForRootAncestor_(rootId) {
     setupSampleSheet,
     installPlanner: () => installPlanner(),
     getProjectData,
+    getCriticalPath,
     createTask: (payload) => createTask(payload),
     updateTask: (payload) => updateTask(payload),
     updateTaskSchedule,
@@ -4764,6 +4898,7 @@ function discoverSharedConfig() { return App.api.discoverSharedConfig(); }
 function setupSampleSheet(overwrite) { return App.api.setupSampleSheet(overwrite); }
 function installPlanner() { return App.api.installPlanner(); }
 function getProjectData(forceRefresh) { return App.api.getProjectData(forceRefresh); }
+function getCriticalPath() { return App.api.getCriticalPath(); }
 function createTask(payload) { return App.api.createTask(payload); }
 function updateTask(payload) { return App.api.updateTask(payload); }
 function updateTaskSchedule(id, startISO, endISO) { return App.api.updateTaskSchedule(id, startISO, endISO); }
