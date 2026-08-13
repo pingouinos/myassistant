@@ -3,7 +3,7 @@
  * Toute fonction ici doit être répercutée dans le `footer` de build.mjs.
  */
 
-import { getProjectData, createTask, updateTask, updateTaskSchedule, deleteTask, addDependency, removeDependency, reorderTask } from './service/tasks';
+import { getProjectData, getCriticalPath, createTask, updateTask, updateTaskSchedule, deleteTask, addDependency, removeDependency, reorderTask } from './service/tasks';
 import {
   getActiveProjectInfo,
   setActiveSpreadsheet,
@@ -51,6 +51,7 @@ export const api = {
   setupSampleSheet,
   installPlanner: (): InstallResult => installPlanner(),
   getProjectData,
+  getCriticalPath,
   createTask: (payload: TaskFormData) => createTask(payload),
   updateTask: (payload: TaskFormData) => updateTask(payload),
   updateTaskSchedule,

@@ -255,6 +255,8 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   font-weight: 600;
 }
 
+/* Trait plein orangé pour distinguer du conflit (rouge pointillé, prioritaire si les deux s'appliquent — voir l'ordre des règles). */
+.gantt_task_line.gantt-critical { outline: 2px solid var(--color-warning); outline-offset: 1px; }
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
 
 .gantt-links-hidden .gantt_task_link { display: none !important; }

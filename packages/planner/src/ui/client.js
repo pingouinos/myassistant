@@ -59,6 +59,8 @@ var STRINGS = {
     'toolbar.searchPlaceholder': 'Rechercher une tâche…',
     'toolbar.phasesTitle': 'Afficher/masquer des phases',
     'toolbar.phases': 'Phases',
+    'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
+    'toolbar.criticalPath': 'Chemin critique',
     'toolbar.zoomOutTitle': 'Zoom arrière',
     'toolbar.zoomInTitle': 'Zoom avant',
     'toolbar.todayTitle': "Aller à aujourd'hui",
@@ -151,6 +153,7 @@ var STRINGS = {
     'toast.dependencyCreateFailed': 'Impossible de créer la dépendance : ',
     'toast.dependencyRemoveFailed': 'Impossible de supprimer la dépendance : ',
     'toast.reorderFailed': 'Impossible de réordonner les tâches : ',
+    'toast.criticalPathFailed': 'Impossible de calculer le chemin critique : ',
     'toast.loadError': 'Erreur de chargement : ',
     'status.saving': 'Enregistrement…',
     'status.saved': 'Enregistré',
@@ -178,6 +181,8 @@ var STRINGS = {
     'toolbar.searchPlaceholder': 'Search tasks…',
     'toolbar.phasesTitle': 'Show/hide phases',
     'toolbar.phases': 'Phases',
+    'toolbar.criticalPathTitle': 'Show/hide the critical path',
+    'toolbar.criticalPath': 'Critical Path',
     'toolbar.zoomOutTitle': 'Zoom out',
     'toolbar.zoomInTitle': 'Zoom in',
     'toolbar.todayTitle': 'Jump to today',
@@ -270,6 +275,7 @@ var STRINGS = {
     'toast.dependencyCreateFailed': 'Could not create dependency: ',
     'toast.dependencyRemoveFailed': 'Could not remove dependency: ',
     'toast.reorderFailed': 'Could not reorder tasks: ',
+    'toast.criticalPathFailed': 'Could not compute the critical path: ',
     'toast.loadError': 'Load error: ',
     'status.saving': 'Saving…',
     'status.saved': 'Saved',
@@ -405,6 +411,8 @@ var searchQuery = ''; // recherche par nom de tâche (minuscules)
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
+var criticalPathVisible = false; // affichage du chemin critique (bouton "Chemin critique")
+var criticalTaskIds_ = {}; // ids en surbrillance quand criticalPathVisible — recalculé côté serveur à chaque activation, jamais mis en cache côté client
 
 // true pendant un gantt.parse() programmatique (voir renderGanttFromState_) :
 // les événements onAfterTaskMove/onAfterTaskDrag déclenchés pendant cette
@@ -462,7 +470,8 @@ var ICON_PATHS = {
   search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
   sidebar: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line>',
   columns: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>',
-  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>'
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>'
 };
 
 /** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
@@ -561,9 +570,27 @@ function initGantt_() {
   };
   // Contour pointillé rouge sur une tâche verrouillée en conflit (voir
   // computeLockConflicts_ côté serveur, task.conflict côté client, et le
-  // ⚠️ ajouté dans le libellé par buildTaskLabel_).
+  // ⚠️ ajouté dans le libellé par buildTaskLabel_) ; contour plein orangé
+  // sur les tâches du chemin critique quand le bouton est activé (voir
+  // toggleCriticalPathVisible_) — les deux peuvent coexister, le CSS donne
+  // la priorité visuelle au conflit (plus urgent).
   gantt.templates.task_class = function (start, end, task) {
-    return task.conflict ? 'gantt-conflict' : '';
+    var classes = [];
+    if (task.conflict) classes.push('gantt-conflict');
+    if (criticalPathVisible && criticalTaskIds_[task.id]) classes.push('gantt-critical');
+    return classes.join(' ');
+  };
+
+  // Unité "quarter" (trimestre) : pas native à DHTMLX (day/week/month/year
+  // seulement) — on l'enregistre nous-mêmes pour que l'échelle s'aligne sur
+  // de vrais trimestres calendaires (janv-mars, avril-juin...) plutôt que
+  // sur des blocs de 3 mois calés sur le début de la vue affichée.
+  gantt.date.quarter_start = function (date) {
+    var month = date.getMonth() - (date.getMonth() % 3);
+    return new Date(date.getFullYear(), month, 1);
+  };
+  gantt.date.add_quarter = function (date, inc) {
+    return gantt.date.add(date, inc * 3, 'month');
   };
 
   // Unité "quarter" (trimestre) : pas native à DHTMLX (day/week/month/year
@@ -1576,6 +1603,40 @@ function toggleNotesVisible_() {
 }
 
 /**
+ * Affiche/masque le chemin critique (scheduling.computeCriticalPath côté
+ * serveur — voir gantt.templates.task_class pour la classe CSS appliquée).
+ * Recalculé à chaque activation plutôt que mis en cache côté client : le
+ * planning a pu changer depuis la dernière fois, et le calcul est bon
+ * marché (fait déjà partie de ce que getProjectData charge en mémoire).
+ */
+function toggleCriticalPathVisible_() {
+  criticalPathVisible = !criticalPathVisible;
+  var btn = document.getElementById('btnToggleCriticalPath');
+  btn.classList.toggle('active', criticalPathVisible);
+
+  if (!criticalPathVisible) {
+    gantt.render();
+    return;
+  }
+
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.disabled = false;
+      criticalTaskIds_ = {};
+      (res.criticalTaskIds || []).forEach(function (id) { criticalTaskIds_[id] = true; });
+      gantt.render();
+    })
+    .withFailureHandler(function (err) {
+      btn.disabled = false;
+      criticalPathVisible = false;
+      btn.classList.remove('active');
+      showToast_(t('toast.criticalPathFailed') + errorMessage_(err), 'error');
+    })
+    .getCriticalPath();
+}
+
+/**
  * Affiche/masque tout le panneau de gauche (colonnes Task/Resource/Start/
  * Days définies dans gantt.config.columns) pour libérer toute la largeur
  * au profit du planning — option native DHTMLX (config.show_grid), pas
@@ -2060,6 +2121,7 @@ function wireToolbarEvents_() {
   applyReadOnlyMode_();
   document.getElementById('btnToggleArrows').addEventListener('click', toggleArrowsVisible_);
   document.getElementById('btnToggleNotes').addEventListener('click', toggleNotesVisible_);
+  document.getElementById('btnToggleCriticalPath').addEventListener('click', toggleCriticalPathVisible_);
   document.getElementById('btnToggleGrid').addEventListener('click', toggleGridVisible_);
   document.getElementById('btnZoomIn').addEventListener('click', function () { changeZoom_(-1); });
   document.getElementById('btnZoomOut').addEventListener('click', function () { changeZoom_(1); });

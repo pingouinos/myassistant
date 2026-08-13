@@ -182,6 +182,97 @@ export function computeLockConflicts(tasks: Task[]): ConflictUpdate[] {
   return lockedStatus;
 }
 
+export interface CriticalPathResult {
+  criticalTaskIds: string[];
+  projectEnd: string | null;
+}
+
+/**
+ * Chemin critique (méthode du chemin critique / CPM) sur les tâches
+ * "feuilles" (sans enfants) — une tâche sommaire ne peut pas porter de
+ * dépendance directe (ses dates dérivent de ses enfants, cf.
+ * hint.summaryDependencies côté client), elle n'entre donc pas dans le
+ * graphe. Chaque racine (sans dépendance) est ancrée sur sa propre date de
+ * début réelle plutôt que sur un jour 0 commun arbitraire, pour que les
+ * chaînes indépendantes restent comparables entre elles sur le calendrier
+ * réel du planning.
+ */
+export function computeCriticalPath(tasks: Task[]): CriticalPathResult {
+  const hasChildrenIds: Record<string, boolean> = {};
+  tasks.forEach(t => {
+    if (t.parent) hasChildrenIds[t.parent] = true;
+  });
+
+  const leaves = tasks.filter(t => !hasChildrenIds[t.id]);
+  if (!leaves.length) return { criticalTaskIds: [], projectEnd: null };
+
+  const byId: Record<string, Task> = {};
+  leaves.forEach(t => (byId[t.id] = t));
+
+  const durationById: Record<string, number> = {};
+  leaves.forEach(t => (durationById[t.id] = Math.max(0, daysBetweenIso(t.start, t.end))));
+
+  const dependents: Record<string, string[]> = {};
+  leaves.forEach(t => {
+    (t.dependencies || []).forEach(depId => {
+      if (!byId[depId]) return; // dépendance vers une tâche sommaire ou disparue : ignorée
+      if (!dependents[depId]) dependents[depId] = [];
+      dependents[depId].push(t.id);
+    });
+  });
+
+  // Tri topologique (Kahn), même construction que cascadeSchedule. Un cycle
+  // éventuel (ne devrait jamais arriver — voir taskDependsOn, appelé avant
+  // toute création de dépendance) laisse simplement les tâches non
+  // atteintes hors du calcul plutôt que de boucler indéfiniment.
+  const indegree: Record<string, number> = {};
+  leaves.forEach(t => (indegree[t.id] = 0));
+  leaves.forEach(t => (t.dependencies || []).forEach(depId => { if (byId[depId]) indegree[t.id]++; }));
+  const ready = leaves.filter(t => indegree[t.id] === 0).map(t => t.id);
+  const order: string[] = [];
+  while (ready.length) {
+    const id = ready.shift()!;
+    order.push(id);
+    (dependents[id] || []).forEach(nextId => {
+      indegree[nextId]--;
+      if (indegree[nextId] === 0) ready.push(nextId);
+    });
+  }
+
+  // Passe avant (dates au plus tôt) : jours écoulés depuis l'origine commune
+  // (la plus précoce des dates de début) — un simple décalage entier, pas un
+  // timestamp, pour rester sur l'arithmétique de jours déjà utilisée partout
+  // ailleurs dans ce fichier (daysBetweenIso/addDaysIso).
+  const origin = leaves.reduce((min, t) => (t.start < min ? t.start : min), leaves[0].start);
+
+  const earliestStart: Record<string, number> = {};
+  const earliestFinish: Record<string, number> = {};
+  order.forEach(id => {
+    const deps = (byId[id].dependencies || []).filter(d => byId[d]);
+    const es = deps.length ? Math.max(...deps.map(d => earliestFinish[d])) : daysBetweenIso(origin, byId[id].start);
+    earliestStart[id] = es;
+    earliestFinish[id] = es + durationById[id];
+  });
+
+  const projectEndOffset = order.length ? Math.max(...order.map(id => earliestFinish[id])) : 0;
+
+  // Passe arrière (dates au plus tard), de la fin vers le début — les
+  // successeurs d'une tâche apparaissent toujours plus loin dans `order`
+  // qu'elle (tri topologique), donc leur latestStart est déjà connu.
+  const latestStart: Record<string, number> = {};
+  for (let i = order.length - 1; i >= 0; i--) {
+    const id = order[i];
+    const succ = dependents[id] || [];
+    const lf = succ.length ? Math.min(...succ.map(s => latestStart[s])) : projectEndOffset;
+    latestStart[id] = lf - durationById[id];
+  }
+
+  const criticalTaskIds = order.filter(id => latestStart[id] - earliestStart[id] === 0);
+  const projectEnd = order.length ? addDaysIso(origin, projectEndOffset) : null;
+
+  return { criticalTaskIds, projectEnd };
+}
+
 /** IDs des tâches parentes (directes) des tâches listées. */
 export function collectParentSeeds(tasks: Task[], ids: string[]): string[] {
   const byId: Record<string, Task> = {};
