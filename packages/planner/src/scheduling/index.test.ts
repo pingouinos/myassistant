@@ -5,6 +5,7 @@ import {
   cascadeSchedule,
   collectDescendantIds,
   collectParentSeeds,
+  computeCriticalPath,
   computeLockConflicts,
   computeTaskConflict,
   daysBetweenIso,
@@ -255,6 +256,54 @@ describe('taskDependsOn', () => {
 
   it('is false when there is no dependency path', () => {
     expect(taskDependsOn(tasks, 'A', 'C')).toBe(false);
+  });
+});
+
+describe('computeCriticalPath', () => {
+  it('returns nothing for an empty task list', () => {
+    expect(computeCriticalPath([])).toEqual({ criticalTaskIds: [], criticalLinks: [], projectEnd: null });
+  });
+
+  it('flags a diamond graph\'s longer branch as critical, leaving slack on the shorter one', () => {
+    // A -> B (3j) -> D
+    // A -> C (1j) -> D   : C a 2 jours de marge par rapport à B, jamais critique.
+    const a = task({ id: 'A', start: '2026-01-01', end: '2026-01-05' }); // 4j
+    const b = task({ id: 'B', start: '2026-01-05', end: '2026-01-08', dependencies: ['A'] }); // 3j
+    const c = task({ id: 'C', start: '2026-01-05', end: '2026-01-06', dependencies: ['A'] }); // 1j
+    const d = task({ id: 'D', start: '2026-01-08', end: '2026-01-10', dependencies: ['B', 'C'] }); // 2j
+    const tasks = [a, b, c, d];
+
+    const result = computeCriticalPath(tasks);
+
+    expect(result.criticalTaskIds.sort()).toEqual(['A', 'B', 'D']);
+    expect(result.projectEnd).toBe('2026-01-10');
+    // Seules les arêtes tendues A->B et B->D sont mises en évidence, pas C->D
+    // (C n'est pas critique) ni une A->D qui n'existe pas.
+    expect(result.criticalLinks.sort((x, y) => x.source.localeCompare(y.source))).toEqual([
+      { source: 'A', target: 'B' },
+      { source: 'B', target: 'D' }
+    ]);
+  });
+
+  it('excludes summary tasks (with children) from the graph entirely', () => {
+    const parent = task({ id: 'P', start: '2026-01-01', end: '2026-01-10' });
+    const child = task({ id: 'C', parent: 'P', start: '2026-01-01', end: '2026-01-10' });
+    const tasks = [parent, child];
+
+    const result = computeCriticalPath(tasks);
+
+    expect(result.criticalTaskIds).toEqual(['C']);
+  });
+
+  it('does not mark an isolated task as critical when a longer chain determines the project end', () => {
+    const a = task({ id: 'A', start: '2026-01-01', end: '2026-01-10' }); // 9j, seule sur sa chaîne
+    const isolated = task({ id: 'ISO', start: '2026-01-01', end: '2026-01-03' }); // 2j, aucune dépendance
+    const tasks = [a, isolated];
+
+    const result = computeCriticalPath(tasks);
+
+    expect(result.criticalTaskIds).toEqual(['A']);
+    expect(result.projectEnd).toBe('2026-01-10');
   });
 });
 

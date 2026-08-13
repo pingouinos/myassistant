@@ -255,7 +255,30 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   font-weight: 600;
 }
 
+/* Trait plein orangé + halo, décollé de la barre (outline-offset) pour rester
+   lisible quel que soit le fond (barre colorée, sommaire vert, etc.) —
+   distinct du conflit (rouge pointillé, prioritaire si les deux s'appliquent,
+   voir l'ordre des règles). Un simple outline de 2px passait inaperçu sur
+   des barres saturées : épaissi + halo pour qu'il se détache vraiment. */
+.gantt_task_line.gantt-critical {
+  outline: 3px solid var(--color-warning);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 8px 1px rgba(250, 178, 25, 0.85);
+}
 .gantt_task_line.gantt-conflict { outline: 2px dashed var(--color-danger); outline-offset: 1px; }
+
+/* Flèches de dépendance appartenant au chemin critique (voir
+   gantt.templates.link_class) : même orange que gantt-critical, sur le
+   segment de ligne ET la pointe de flèche (triangle CSS à 4 orientations —
+   noms de classe stables de DHTMLX depuis la v6). */
+.gantt_task_link.gantt-critical-link .gantt_line_wrapper div {
+  background-color: var(--color-warning);
+  box-shadow: 0 0 4px 1px rgba(250, 178, 25, 0.85);
+}
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_right { border-left-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_left { border-right-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_top { border-bottom-color: var(--color-warning); }
+.gantt_task_link.gantt-critical-link .gantt_link_arrow_bottom { border-top-color: var(--color-warning); }
 
 .gantt-links-hidden .gantt_task_link { display: none !important; }
 

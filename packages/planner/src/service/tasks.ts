@@ -8,11 +8,13 @@
 import {
   Task,
   applyCascadeAndRollup,
+  computeCriticalPath,
   computeLockConflicts,
   taskDependsOn,
   wouldCreateParentCycle,
   collectDescendantIds,
-  CascadeResult
+  CascadeResult,
+  CriticalPathResult
 } from '../scheduling';
 import { getSchema, getTasksSheet, getResourcesList, Schema } from './schema';
 import { assertIsAdmin } from './config';
@@ -40,6 +42,18 @@ export function getProjectData(forceRefresh: boolean): ProjectData {
   computeLockConflicts(tasks); // toujours recalculé, même en cache (coût négligeable)
 
   return { schema, tasks, resources, generatedAt: new Date().toISOString() };
+}
+
+/** Chemin critique du planning courant — voir scheduling/computeCriticalPath. Lit le cache déjà chargé par getProjectData, jamais la feuille elle-même. */
+export function getCriticalPath(): CriticalPathResult {
+  const schema = getSchema(false);
+  let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
+  if (!tasks) {
+    tasks = readAllTasksFromSheet(schema);
+    cacheSet(CACHE_KEYS.TASKS, tasks);
+    rebuildIdRowMap(schema);
+  }
+  return computeCriticalPath(tasks);
 }
 
 export interface TaskFormData {
