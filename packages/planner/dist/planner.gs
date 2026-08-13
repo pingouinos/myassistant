@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 610aa48 — 2026-08-09T17:21:48.574Z
+ * Build   : 612b96e — 2026-08-13T06:26:30.480Z
  */
-var BUILD_INFO = { sha: '610aa48', date: '2026-08-09T17:21:48.574Z' };
+var BUILD_INFO = { sha: '612b96e', date: '2026-08-13T06:26:30.480Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2330,6 +2330,7 @@ var STRINGS = {
     'gantt.today': "Aujourd'hui",
     'gantt.todayTitlePrefix': "Aujourd'hui : ",
     'gantt.weekFormat': 'Semaine #%W',
+    'gantt.quarterFormat': 'T{q} {yyyy}',
     'toast.endBeforeStart': 'La date de fin doit \xEAtre post\xE9rieure ou \xE9gale \xE0 la date de d\xE9but.',
     'toast.createFailed': '\xC9chec de la cr\xE9ation : ',
     'toast.updateFailed': '\xC9chec de la mise \xE0 jour : ',
@@ -2448,6 +2449,7 @@ var STRINGS = {
     'gantt.today': 'Today',
     'gantt.todayTitlePrefix': 'Today: ',
     'gantt.weekFormat': 'Week #%W',
+    'gantt.quarterFormat': 'Q{q} {yyyy}',
     'toast.endBeforeStart': 'The end date must be on or after the start date.',
     'toast.createFailed': 'Create failed: ',
     'toast.updateFailed': 'Update failed: ',
@@ -2758,6 +2760,18 @@ function initGantt_() {
   // \u26A0\uFE0F ajout\xE9 dans le libell\xE9 par buildTaskLabel_).
   gantt.templates.task_class = function (start, end, task) {
     return task.conflict ? 'gantt-conflict' : '';
+  };
+
+  // Unit\xE9 "quarter" (trimestre) : pas native \xE0 DHTMLX (day/week/month/year
+  // seulement) \u2014 on l'enregistre nous-m\xEAmes pour que l'\xE9chelle s'aligne sur
+  // de vrais trimestres calendaires (janv-mars, avril-juin...) plut\xF4t que
+  // sur des blocs de 3 mois cal\xE9s sur le d\xE9but de la vue affich\xE9e.
+  gantt.date.quarter_start = function (date) {
+    var month = date.getMonth() - (date.getMonth() % 3);
+    return new Date(date.getFullYear(), month, 1);
+  };
+  gantt.date.add_quarter = function (date, inc) {
+    return gantt.date.add(date, inc * 3, 'month');
   };
 
   applyZoom_();
@@ -4389,9 +4403,10 @@ function downloadCanvasAsPng_(canvas, filename) {
 
 // ----------------------------------------------------------------------
 // \xC9chelle de temps / zoom : quelques niveaux pr\xE9d\xE9finis (jour, semaine,
-// mois), plus simples et pr\xE9visibles qu'un zoom continu pour ce cas d'usage.
+// mois, trimestre), plus simples et pr\xE9visibles qu'un zoom continu pour ce
+// cas d'usage.
 // ----------------------------------------------------------------------
-var ZOOM_LEVELS = ['day', 'week', 'month'];
+var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter'];
 var currentZoomIndex = 0;
 
 function changeZoom_(delta) {
@@ -4412,10 +4427,22 @@ function applyZoom_() {
       { unit: 'month', step: 1, format: '%F %Y' },
       { unit: 'week', step: 1, format: t('gantt.weekFormat') }
     ];
-  } else {
+  } else if (unit === 'month') {
     gantt.config.scales = [
       { unit: 'year', step: 1, format: '%Y' },
       { unit: 'month', step: 1, format: '%M' }
+    ];
+  } else {
+    // "quarter" : vue la plus macro, pour un programme trop long pour tenir
+    // lisiblement au mois. Voir l'enregistrement de gantt.date.quarter_start
+    // / add_quarter dans initGantt_ \u2014 sans lui l'\xE9chelle "month" \xE0 step:3
+    // se recalerait sur le d\xE9but de la vue affich\xE9e au lieu de trimestres
+    // calendaires r\xE9els.
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' },
+      { unit: 'quarter', step: 1, template: function (date) {
+          return t('gantt.quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
+        } }
     ];
   }
 }
