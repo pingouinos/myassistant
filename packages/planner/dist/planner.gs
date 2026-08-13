@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : e8d5a29 — 2026-08-13T23:16:06.424Z
+ * Build   : ea674b8 — 2026-08-13T23:27:05.961Z
  */
-var BUILD_INFO = { sha: 'e8d5a29', date: '2026-08-13T23:16:06.424Z' };
+var BUILD_INFO = { sha: 'ea674b8', date: '2026-08-13T23:27:05.961Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1503,7 +1503,7 @@ ${stack}`
     } else {
       sheet = ss.insertSheet(SHEET_NAME);
     }
-    const headers = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes"];
+    const headers = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
     const today = /* @__PURE__ */ new Date();
     const d = (offsetDays) => {
       const dt = new Date(today);
@@ -1511,20 +1511,20 @@ ${stack}`
       return dt;
     };
     const rows = [
-      ["TSK-000001", "Phase 1 - Preparation", "", d(0), d(5), 63, "", "", "", ""],
-      ["TSK-000002", "Project scoping", "TSK-000001", d(0), d(2), 100, "", "Alice", "#4f8cff", ""],
-      ["TSK-000003", "Requirements document", "TSK-000001", d(2), d(5), 60, "TSK-000002", "Alice", "#4f8cff", ""],
-      ["TSK-000004", "Client sign-off", "TSK-000001", d(5), d(5), 0, "TSK-000003", "Bob", "#4f8cff", ""],
-      ["TSK-000005", "Phase 2 - Design", "", d(5), d(9), 0, "", "", "", ""],
-      ["TSK-000006", "UI mockups", "TSK-000005", d(5), d(9), 0, "TSK-000004", "Chloe", "#f5a623", ""],
-      ["TSK-000007", "Technical architecture", "TSK-000005", d(5), d(8), 0, "TSK-000004", "David", "#f5a623", ""],
-      ["TSK-000008", "Phase 3 - Build", "", d(9), d(23), 0, "", "", "", ""],
-      ["TSK-000009", "Development", "TSK-000008", d(9), d(19), 0, "", "", "", ""],
-      ["TSK-000010", "Backend implementation", "TSK-000009", d(9), d(15), 0, "TSK-000006,TSK-000007", "David", "#7ed321", ""],
-      ["TSK-000011", "Frontend implementation", "TSK-000009", d(9), d(19), 0, "TSK-000006,TSK-000007", "David", "#7ed321", ""],
-      ["TSK-000012", "Testing & QA", "TSK-000008", d(19), d(23), 0, "TSK-000009", "Bob, Chloe", "#7ed321", ""],
-      ["TSK-000013", "Phase 4 - Launch", "", d(23), d(23), 0, "", "", "", ""],
-      ["TSK-000014", "Go live", "TSK-000013", d(23), d(23), 0, "TSK-000012", "Alice", "#d0021b", ""]
+      ["TSK-000001", "Phase 1 - Preparation", "", d(0), d(5), 63, "", "", "", "", false],
+      ["TSK-000002", "Project scoping", "TSK-000001", d(0), d(2), 100, "", "Alice", "#4f8cff", "", false],
+      ["TSK-000003", "Requirements document", "TSK-000001", d(2), d(5), 60, "TSK-000002", "Alice", "#4f8cff", "", false],
+      ["TSK-000004", "Client sign-off", "TSK-000001", d(5), d(5), 0, "TSK-000003", "Bob", "#4f8cff", "", false],
+      ["TSK-000005", "Phase 2 - Design", "", d(5), d(9), 0, "", "", "", "", false],
+      ["TSK-000006", "UI mockups", "TSK-000005", d(5), d(9), 0, "TSK-000004", "Chloe", "#f5a623", "", false],
+      ["TSK-000007", "Technical architecture", "TSK-000005", d(5), d(8), 0, "TSK-000004", "David", "#f5a623", "", false],
+      ["TSK-000008", "Phase 3 - Build", "", d(9), d(23), 0, "", "", "", "", false],
+      ["TSK-000009", "Development", "TSK-000008", d(9), d(19), 0, "", "", "", "", false],
+      ["TSK-000010", "Backend implementation", "TSK-000009", d(9), d(15), 0, "TSK-000006,TSK-000007", "David", "#7ed321", "", false],
+      ["TSK-000011", "Frontend implementation", "TSK-000009", d(9), d(19), 0, "TSK-000006,TSK-000007", "David", "#7ed321", "", false],
+      ["TSK-000012", "Testing & QA", "TSK-000008", d(19), d(23), 0, "TSK-000009", "Bob, Chloe", "#7ed321", "", false],
+      ["TSK-000013", "Phase 4 - Launch", "", d(23), d(23), 0, "", "", "", "", false],
+      ["TSK-000014", "Go live", "TSK-000013", d(23), d(23), 0, "TSK-000012", "Alice", "#d0021b", "", false]
     ];
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#f1f3f4");
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
@@ -1544,7 +1544,7 @@ ${stack}`
 
   // src/install/index.ts
   var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
-  var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes"];
+  var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
   function installPlanner() {
     const info = getActiveProjectInfo();
     const alreadyConfigured = info.configured;

@@ -20,7 +20,7 @@ import { setupSampleSheet } from '../service/setup';
 import { getActiveProjectInfo } from '../service/config';
 
 const PLANNER_WORKBOOK_TITLE = 'MyAssistant_Planner';
-const TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes'];
+const TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes', 'Locked'];
 
 export interface InstallResult {
   plannerSpreadsheetId: string;
