@@ -14,13 +14,12 @@
  * laissé sans les 4 ressources d'exemple.
  */
 
-import { setConfigValue, ensureWorkbook, DriveIndex } from '@myassistant/core';
+import { setConfigValue, ensureWorkbook, DriveIndex, PLANNER_TASKS_HEADERS } from '@myassistant/core';
 import { SHEET_NAME } from '../service/schema';
 import { setupSampleSheet } from '../service/setup';
 import { getActiveProjectInfo } from '../service/config';
 
 const PLANNER_WORKBOOK_TITLE = 'MyAssistant_Planner';
-const TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes', 'Locked'];
 
 export interface InstallResult {
   plannerSpreadsheetId: string;
@@ -41,7 +40,7 @@ export function installPlanner(): InstallResult {
   const shared = DriveIndex.discoverSharedConfig();
   const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : undefined;
 
-  const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? (info.id as string) : '', PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+  const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? (info.id as string) : '', PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, PLANNER_TASKS_HEADERS]], parentFolderId);
 
   if (!alreadyConfigured) {
     setConfigValue('PLANNER_SPREADSHEET_ID', plannerSpreadsheetId);
