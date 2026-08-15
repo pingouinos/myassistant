@@ -24,8 +24,15 @@
  *   "mailLabelPrefix": "PLM/",
  *   "mailSenderWhitelist": ["@entreprise.com", "quelquun@partenaire.com"],
  *   "notifyEmail": "vous@exemple.com",
- *   "environment": "prod"
+ *   "environment": "prod",
+ *   "gmailLabelMapping": { "CODE_PROJET": "Label Gmail existant/Sous-label" }
  * }
+ *
+ * `gmailLabelMapping` est optionnel, lu par scripts/sync-gmail-labels.mjs
+ * uniquement (voir son en-tête) : associe un label Gmail déjà existant à un
+ * projet sans le créer ni le renommer — un projet absent de ce mapping
+ * garde le comportement par défaut (création/renommage selon la convention
+ * mailLabelPrefix + code).
  *
  * Usage : node scripts/print-properties.mjs [rag|backlog|planner]
  * (sans argument : affiche les trois blocs)
