@@ -1,0 +1,70 @@
+/**
+ * Administration des projets (issue #9) — CRUD sur la table `PROJECTS` du
+ * référentiel partagé, exposé par la webapp de contrôle plutôt qu'à la main
+ * dans la Sheet ou via `scripts/seed-referentiel.mjs` (qui exigent un poste
+ * avec Node + un Client ID OAuth, hors de portée d'un poste d'entreprise
+ * verrouillé).
+ *
+ * Ce module ne fait que valider et déléguer à `core/referentiel` — il
+ * n'ouvre jamais de classeur lui-même (règle d'or #2). Les automatismes
+ * associés au projet (classeur planner dédié, label Gmail, jalons) viendront
+ * s'ajouter ici, chacun optionnel et indépendant : un projet reste valide
+ * sans aucun d'eux.
+ */
+
+import { Referentiel, Project, ValidationError } from '@myassistant/core';
+
+/** Code projet : majuscules/chiffres/underscore — c'est une clé étrangère lisible (référencée par DOCUMENTS, THREADS, ACTIONS...), pas un libellé. */
+const CODE_PATTERN = /^[A-Z0-9_]{2,40}$/;
+
+export interface ProjectInput {
+  code: string;
+  label?: string;
+  scope?: string;
+  projectStatus?: string;
+  lead?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export function listProjects(): Project[] {
+  return Referentiel.projects();
+}
+
+/** Création : refuse un code déjà pris, pour ne pas écraser silencieusement un projet existant depuis un écran de création. */
+export function createProject(input: ProjectInput): Project {
+  const code = normalizeCode(input.code);
+  if (Referentiel.projects().some(p => p.code === code)) {
+    throw new ValidationError(`Project code "${code}" already exists.`);
+  }
+  return Referentiel.upsertProject({ ...sanitize(input), code });
+}
+
+/** Mise à jour : le code identifie la ligne, il n'est jamais modifiable (des entités d'autres modules le référencent déjà). */
+export function updateProject(input: ProjectInput): Project {
+  const code = normalizeCode(input.code);
+  if (!Referentiel.projects().some(p => p.code === code)) {
+    throw new ValidationError(`Unknown project code "${code}".`);
+  }
+  return Referentiel.upsertProject({ ...sanitize(input), code });
+}
+
+function normalizeCode(raw: string): string {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!CODE_PATTERN.test(code)) {
+    throw new ValidationError(`Invalid project code "${raw}" — use 2 to 40 characters among A-Z, 0-9 and underscore.`);
+  }
+  return code;
+}
+
+/** N'expose que les champs d'identité : les champs d'association (spreadsheetId, gmailLabelId, milestonesSpreadsheetId...) sont écrits par leurs propres flux, jamais par ce formulaire. */
+function sanitize(input: ProjectInput): Partial<Project> {
+  const patch: Partial<Project> = {};
+  if (input.label !== undefined) patch.label = String(input.label).trim();
+  if (input.scope !== undefined) patch.scope = String(input.scope).trim();
+  if (input.projectStatus !== undefined) patch.projectStatus = String(input.projectStatus).trim();
+  if (input.lead !== undefined) patch.lead = String(input.lead).trim();
+  if (input.startDate !== undefined) patch.startDate = String(input.startDate).trim();
+  if (input.endDate !== undefined) patch.endDate = String(input.endDate).trim();
+  return patch;
+}

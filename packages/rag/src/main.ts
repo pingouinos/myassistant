@@ -17,6 +17,8 @@ import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
+import { listProjects, createProject, updateProject, ProjectInput } from './admin';
+import type { Project } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -215,5 +217,14 @@ export const api = {
   },
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();
+  },
+  listProjects(): Project[] {
+    return listProjects();
+  },
+  createProject(input: ProjectInput): Project {
+    return createProject(input);
+  },
+  updateProject(input: ProjectInput): Project {
+    return updateProject(input);
   }
 };

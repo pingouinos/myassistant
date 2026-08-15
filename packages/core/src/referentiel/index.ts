@@ -23,7 +23,7 @@
  * l'éditeur Apps Script de chaque module (ou attendre l'expiration du TTL).
  */
 
-import { SheetRepository } from '../data';
+import { SheetRepository, serializeValue, FieldType } from '../data';
 import { getConfig } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
@@ -156,6 +156,67 @@ function readReferenceTable<T>(sheetName: string, columnMap: Record<string, { co
   return rows;
 }
 
+/**
+ * Écriture générique dans une table de référence à clé naturelle `code` —
+ * crée une ligne si `code` est inconnu, sinon met à jour uniquement les
+ * champs présents dans `patch` (les autres colonnes de la ligne existante
+ * sont préservées telles quelles). Ajoute à la volée les colonnes du
+ * schéma absentes de la feuille (§4.3 : un classeur référentiel déjà en
+ * production n'a pas forcément encore les champs ajoutés récemment au
+ * schéma) — pas de script de migration à faire tourner avant la première
+ * écriture d'un nouveau champ, cette fonction pose la colonne elle-même.
+ * L'appelant reste responsable d'appeler `Referentiel.invalidateCache()`
+ * ensuite (voir `upsertProject`).
+ */
+function upsertReferenceRow<T extends { code: string }>(
+  sheetName: string,
+  columnMap: Record<string, { column: string; type: string }>,
+  patch: Partial<T> & { code: string }
+): T {
+  const ss = SpreadsheetApp.openById(referentielId());
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+
+  const lastCol = sheet.getLastColumn();
+  let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim()) : [];
+
+  const missingColumns = Object.values(columnMap)
+    .map(c => c.column)
+    .filter(c => !headers.includes(c));
+  if (missingColumns.length) {
+    headers = headers.concat(missingColumns);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+
+  const fieldByColumn: Record<string, string> = {};
+  Object.entries(columnMap).forEach(([field, def]) => (fieldByColumn[def.column] = field));
+
+  const codeColumn = columnMap.code?.column;
+  if (!codeColumn) throw new ReferentielError(`No "code" field declared for "${sheetName}".`);
+  const codeColIndex = headers.indexOf(codeColumn);
+
+  const lastRow = sheet.getLastRow();
+  const existingCodes = lastRow >= 2 ? sheet.getRange(2, codeColIndex + 1, lastRow - 1, 1).getValues().map(r => String(r[0] || '')) : [];
+  const dataRowIndex = existingCodes.indexOf(patch.code);
+  const targetRow = dataRowIndex === -1 ? lastRow + 1 : dataRowIndex + 2;
+  const currentValues = dataRowIndex === -1 ? headers.map(() => '') : sheet.getRange(targetRow, 1, 1, headers.length).getValues()[0];
+
+  const newValues = headers.map((header, i) => {
+    const field = fieldByColumn[header];
+    if (field && field in patch) return serializeValue((patch as Record<string, unknown>)[field], columnMap[field].type as FieldType);
+    return currentValues[i];
+  });
+
+  sheet.getRange(targetRow, 1, 1, headers.length).setValues([newValues]);
+
+  const result: Record<string, unknown> = {};
+  headers.forEach((header, i) => {
+    const field = fieldByColumn[header];
+    if (field) result[field] = coerce(newValues[i], columnMap[field].type);
+  });
+  return result as T;
+}
+
 export class Referentiel {
   static projects(): Project[] {
     return readReferenceTable<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, 'projects');
@@ -164,6 +225,18 @@ export class Referentiel {
   /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
   static projectByGmailLabelId(labelId: string): Project | null {
     return Referentiel.projects().find(p => p.gmailLabelId === labelId) || null;
+  }
+
+  /**
+   * Crée ou met à jour un projet — seuls les champs présents dans `patch`
+   * sont écrits, les autres colonnes d'une ligne existante sont préservées
+   * (l'écran d'administration modifie une section à la fois, jamais la ligne
+   * entière). Invalide le cache pour que la lecture suivante voie l'écriture.
+   */
+  static upsertProject(patch: Partial<Project> & { code: string }): Project {
+    const saved = upsertReferenceRow<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
+    Referentiel.invalidateCache();
+    return saved;
   }
 
   static themes(): Theme[] {

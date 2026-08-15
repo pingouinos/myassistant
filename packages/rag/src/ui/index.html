@@ -22,6 +22,7 @@
   <nav class="tabs">
     <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>
     <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>
+    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>
     <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>
   </nav>
 
@@ -121,6 +122,82 @@
           </table>
         </div>
         <div id="documents-result" class="stat-list"></div>
+      </article>
+    </section>
+
+    <section id="tab-projects" class="tab-panel">
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="layers"></span>
+          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>
+        </div>
+        <p data-i18n="projects.desc"></p>
+
+        <form id="projects-form">
+          <div class="form-row">
+            <div class="form-field">
+              <label data-i18n="projects.field.code"></label>
+              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>
+              <div class="field-hint" data-i18n="projects.field.codeHint"></div>
+            </div>
+            <div class="form-field">
+              <label data-i18n="projects.field.label"></label>
+              <input type="text" id="projects-input-label">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label data-i18n="projects.field.scope"></label>
+              <input type="text" id="projects-input-scope">
+            </div>
+            <div class="form-field">
+              <label data-i18n="projects.field.status"></label>
+              <input type="text" id="projects-input-status">
+            </div>
+            <div class="form-field">
+              <label data-i18n="projects.field.lead"></label>
+              <input type="text" id="projects-input-lead" data-i18n-placeholder="projects.field.leadPlaceholder">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-field">
+              <label data-i18n="projects.field.startDate"></label>
+              <input type="date" id="projects-input-startDate">
+            </div>
+            <div class="form-field">
+              <label data-i18n="projects.field.endDate"></label>
+              <input type="date" id="projects-input-endDate">
+            </div>
+          </div>
+          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>
+          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel" hidden></button>
+        </form>
+        <div id="projects-form-result" class="stat-list"></div>
+      </article>
+
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="layers"></span>
+          <h2 data-i18n="projects.listTitle"></h2>
+          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
+        </div>
+        <div id="projects-count" class="empty-hint"></div>
+        <div class="table-scroll">
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th data-i18n="projects.table.code"></th>
+                <th data-i18n="projects.field.label"></th>
+                <th data-i18n="projects.field.scope"></th>
+                <th data-i18n="projects.field.status"></th>
+                <th data-i18n="projects.field.lead"></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="projects-tbody"></tbody>
+          </table>
+        </div>
+        <div id="projects-result" class="stat-list"></div>
       </article>
     </section>
 

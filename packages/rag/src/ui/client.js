@@ -12,6 +12,7 @@ var STRINGS = {
     'app.subtitle': 'Découverte Drive & Gmail, génération Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
     'nav.documents': 'Documents',
+    'nav.projects': 'Projets',
     'nav.settings': 'Réglages',
     'drive.title': 'Découverte Drive',
     'drive.desc': 'Balaie les dossiers configurés, extrait, classe, met à jour DOCUMENTS.',
@@ -120,12 +121,38 @@ var STRINGS = {
     'documents.curatedSources.brokenBadge': 'cible introuvable',
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
-    'documents.curatedSources.loadError': 'Erreur de chargement : '
+    'documents.curatedSources.loadError': 'Erreur de chargement : ',
+    'projects.desc': "Créer/éditer une ligne PROJECTS du référentiel — remplace l'édition à la main dans la Sheet pour les champs d'identité. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
+    'projects.formTitleNew': 'Nouveau projet',
+    'projects.formTitleEdit': 'Éditer {code}',
+    'projects.create': 'Créer le projet',
+    'projects.save': 'Enregistrer',
+    'projects.listTitle': 'Projets',
+    'projects.countSuffix': ' projet(s)',
+    'projects.empty': 'Aucun projet — crée le premier ci-dessus.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': 'Éditer',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'ex. ATA92_ELEC',
+    'projects.field.codeHint': 'Majuscules/chiffres/underscore, 2 à 40 caractères — jamais modifiable après création (référencé par les documents/fils/actions).',
+    'projects.field.label': 'Libellé',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Statut',
+    'projects.field.lead': 'Lead',
+    'projects.field.leadPlaceholder': 'Code PEOPLE, ex. PER-000012',
+    'projects.field.startDate': 'Date de début',
+    'projects.field.endDate': 'Date de fin',
+    'projects.createError': 'Échec de la création : ',
+    'projects.saveError': "Échec de l'enregistrement : ",
+    'projects.loadError': 'Erreur de chargement : ',
+    'projects.created': 'Projet créé.',
+    'projects.saved': 'Projet enregistré.'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
     'nav.documents': 'Documents',
+    'nav.projects': 'Projects',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
     'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
@@ -234,7 +261,32 @@ var STRINGS = {
     'documents.curatedSources.brokenBadge': 'target not found',
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
-    'documents.curatedSources.loadError': 'Load error: '
+    'documents.curatedSources.loadError': 'Load error: ',
+    'projects.desc': "Create/edit a PROJECTS row in the referentiel — replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
+    'projects.formTitleNew': 'New project',
+    'projects.formTitleEdit': 'Edit {code}',
+    'projects.create': 'Create project',
+    'projects.save': 'Save',
+    'projects.listTitle': 'Projects',
+    'projects.countSuffix': ' project(s)',
+    'projects.empty': 'No projects yet — create the first one above.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': 'Edit',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'e.g. ATA92_ELEC',
+    'projects.field.codeHint': 'Uppercase/digits/underscore, 2 to 40 characters — never editable after creation (referenced by documents/threads/actions).',
+    'projects.field.label': 'Label',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Status',
+    'projects.field.lead': 'Lead',
+    'projects.field.leadPlaceholder': 'PEOPLE code, e.g. PER-000012',
+    'projects.field.startDate': 'Start date',
+    'projects.field.endDate': 'End date',
+    'projects.createError': 'Create failed: ',
+    'projects.saveError': 'Save failed: ',
+    'projects.loadError': 'Load error: ',
+    'projects.created': 'Project created.',
+    'projects.saved': 'Project saved.'
   }
 };
 
@@ -350,6 +402,7 @@ function wireTabs() {
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
       if (tab.dataset.tab === 'documents') { loadDocuments(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
 }
@@ -1013,6 +1066,128 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
     .api_addCuratedSource(url, kind);
+});
+
+// ----------------------------------------------------------------------
+// Projets (issue #9) — CRUD PROJECTS depuis la webapp, plutôt qu'à la main
+// dans la Sheet ou via un script Node (scripts/*.mjs demandent Node + un
+// Client ID OAuth, hors de portée d'un poste d'entreprise verrouillé). Un
+// seul formulaire pour créer et éditer — comme la modale de tâche de
+// `planner` — plutôt que deux écrans qui divergeraient avec le temps.
+// N'écrit que les champs d'identité ; les associations (classeur planning,
+// label Gmail, jalons) viendront s'ajouter à la fiche projet plus tard,
+// chacune indépendante (voir issue #9).
+// ----------------------------------------------------------------------
+var projectsLoaded = false;
+var allProjects = [];
+var editingProjectCode = null; // null = mode création, sinon code du projet en cours d'édition
+
+function renderProjectsTable(projects) {
+  document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
+  var tbody = document.getElementById('projects-tbody');
+  var result = document.getElementById('projects-result');
+
+  if (!projects.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = projects.map(function (p) {
+    return '<tr>' +
+      '<td>' + escapeHtml(p.code) + '</td>' +
+      '<td>' + escapeHtml(p.label) + '</td>' +
+      '<td>' + escapeHtml(p.scope) + '</td>' +
+      '<td>' + escapeHtml(p.projectStatus) + '</td>' +
+      '<td>' + escapeHtml(p.lead) + '</td>' +
+      '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
+      '</tr>';
+  }).join('');
+  tbody.querySelectorAll('.project-edit-btn').forEach(function (button) {
+    button.addEventListener('click', function () { startEditProject(button.dataset.code); });
+  });
+}
+
+function loadProjects() {
+  if (projectsLoaded) return;
+  projectsLoaded = true;
+  document.getElementById('projects-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (projects) {
+      allProjects = projects;
+      renderProjectsTable(projects);
+    })
+    .withFailureHandler(function (err) {
+      projectsLoaded = false;
+      document.getElementById('projects-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listProjects();
+}
+
+function startEditProject(code) {
+  var project = allProjects.filter(function (p) { return p.code === code; })[0];
+  if (!project) return;
+  editingProjectCode = code;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleEdit').replace('{code}', code);
+  document.getElementById('projects-input-code').value = project.code;
+  document.getElementById('projects-input-code').disabled = true;
+  document.getElementById('projects-input-label').value = project.label || '';
+  document.getElementById('projects-input-scope').value = project.scope || '';
+  document.getElementById('projects-input-status').value = project.projectStatus || '';
+  document.getElementById('projects-input-lead').value = project.lead || '';
+  document.getElementById('projects-input-startDate').value = project.startDate || '';
+  document.getElementById('projects-input-endDate').value = project.endDate || '';
+  document.getElementById('projects-form-submit').textContent = t('projects.save');
+  document.getElementById('projects-form-cancel').hidden = false;
+  document.getElementById('projects-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetProjectForm() {
+  editingProjectCode = null;
+  document.getElementById('projects-form').reset();
+  document.getElementById('projects-input-code').disabled = false;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
+  document.getElementById('projects-form-submit').textContent = t('projects.create');
+  document.getElementById('projects-form-cancel').hidden = true;
+}
+
+document.getElementById('projects-form-cancel').addEventListener('click', resetProjectForm);
+
+document.getElementById('btn-projects-refresh').addEventListener('click', function () {
+  projectsLoaded = false;
+  loadProjects();
+});
+
+document.getElementById('projects-form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var payload = {
+    code: document.getElementById('projects-input-code').value,
+    label: document.getElementById('projects-input-label').value,
+    scope: document.getElementById('projects-input-scope').value,
+    projectStatus: document.getElementById('projects-input-status').value,
+    lead: document.getElementById('projects-input-lead').value,
+    startDate: document.getElementById('projects-input-startDate').value,
+    endDate: document.getElementById('projects-input-endDate').value
+  };
+  var isEdit = !!editingProjectCode;
+  var submitBtn = document.getElementById('projects-form-submit');
+  var result = document.getElementById('projects-form-result');
+  submitBtn.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+
+  var runner = google.script.run
+    .withSuccessHandler(function () {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
+      resetProjectForm();
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(isEdit ? 'projects.saveError' : 'projects.createError') + errorMessage(err)) + '</div>';
+    });
+  if (isEdit) runner.api_updateProject(payload); else runner.api_createProject(payload);
 });
 
 document.getElementById('btn-install').addEventListener('click', function () {
