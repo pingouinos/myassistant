@@ -23,7 +23,6 @@ export interface ProjectInput {
   label?: string;
   scope?: string;
   projectStatus?: string;
-  lead?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -64,7 +63,6 @@ function sanitize(input: ProjectInput): Partial<Project> {
   if (input.label !== undefined) patch.label = String(input.label).trim();
   if (input.scope !== undefined) patch.scope = String(input.scope).trim();
   if (input.projectStatus !== undefined) patch.projectStatus = String(input.projectStatus).trim();
-  if (input.lead !== undefined) patch.lead = String(input.lead).trim();
   if (input.startDate !== undefined) patch.startDate = String(input.startDate).trim();
   if (input.endDate !== undefined) patch.endDate = String(input.endDate).trim();
   return patch;

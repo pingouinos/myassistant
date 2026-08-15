@@ -17,7 +17,6 @@ export interface Project {
   label: string;
   scope: string;
   projectStatus: string;
-  lead: string;
   startDate: string;
   endDate: string;
   /** ID du label Gmail — jamais son nom, qui peut être renommé sans casser le rattachement (règle d'or #4). */
@@ -33,20 +32,17 @@ export interface Project {
 
 export const PROJECTS_SHEET_NAME = 'PROJECTS';
 /**
- * Schéma strict (`SheetRepository.getColumnMap` lève une `SchemaError` si
- * une colonne déclarée ici manque dans la feuille réelle) — les trois
- * derniers champs (`spreadsheetId`/`parentCode`/`milestonesSpreadsheetId`,
- * ajoutés le 2026-08-15) exigent d'avoir fait tourner
- * `scripts/migrate-projects-columns.mjs --apply` sur le classeur référentiel
- * de production AVANT de déployer un `.gs` construit avec ce schéma, sous
- * peine de casser tout accès à `PROJECTS` en direct.
+ * Lue par `readReferenceTable` (tolérante : une colonne déclarée ici mais
+ * absente de la feuille réelle est simplement ignorée, jamais d'erreur),
+ * et écrite par `upsertReferenceRow` (qui, lui, ajoute la colonne à la
+ * volée si besoin) — voir `core/referentiel/index.ts`. `PROJECTS` ne passe
+ * jamais par `SheetRepository` (clé naturelle `code`, pas d'ID généré).
  */
 export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
   label: { column: 'label', type: 'string' },
   scope: { column: 'scope', type: 'string' },
   projectStatus: { column: 'projectStatus', type: 'string' },
-  lead: { column: 'lead', type: 'string' },
   startDate: { column: 'startDate', type: 'string' },
   endDate: { column: 'endDate', type: 'string' },
   gmailLabelId: { column: 'gmailLabelId', type: 'string' },

@@ -38,7 +38,7 @@ function loadLocalConfig() {
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 }
 
-const PROJECTS_HEADERS = ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName'];
+const PROJECTS_HEADERS = ['code', 'label', 'scope', 'projectStatus', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName'];
 
 async function readProjects(sheets, spreadsheetId) {
   const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'PROJECTS!A1:Z' });

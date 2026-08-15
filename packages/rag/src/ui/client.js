@@ -125,11 +125,12 @@ var STRINGS = {
     'projects.desc': "Créer/éditer une ligne PROJECTS du référentiel — remplace l'édition à la main dans la Sheet pour les champs d'identité. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
     'projects.formTitleNew': 'Nouveau projet',
     'projects.formTitleEdit': 'Éditer {code}',
+    'projects.newProject': 'Nouveau projet',
     'projects.create': 'Créer le projet',
     'projects.save': 'Enregistrer',
     'projects.listTitle': 'Projets',
     'projects.countSuffix': ' projet(s)',
-    'projects.empty': 'Aucun projet — crée le premier ci-dessus.',
+    'projects.empty': 'Aucun projet — clique sur "Nouveau projet" pour créer le premier.',
     'projects.table.code': 'Code',
     'projects.table.edit': 'Éditer',
     'projects.field.code': 'Code *',
@@ -138,8 +139,6 @@ var STRINGS = {
     'projects.field.label': 'Libellé',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Statut',
-    'projects.field.lead': 'Lead',
-    'projects.field.leadPlaceholder': 'Code PEOPLE, ex. PER-000012',
     'projects.field.startDate': 'Date de début',
     'projects.field.endDate': 'Date de fin',
     'projects.createError': 'Échec de la création : ',
@@ -279,11 +278,12 @@ var STRINGS = {
     'projects.desc': "Create/edit a PROJECTS row in the referentiel — replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
     'projects.formTitleNew': 'New project',
     'projects.formTitleEdit': 'Edit {code}',
+    'projects.newProject': 'New project',
     'projects.create': 'Create project',
     'projects.save': 'Save',
     'projects.listTitle': 'Projects',
     'projects.countSuffix': ' project(s)',
-    'projects.empty': 'No projects yet — create the first one above.',
+    'projects.empty': 'No projects yet — click "New project" to create the first one.',
     'projects.table.code': 'Code',
     'projects.table.edit': 'Edit',
     'projects.field.code': 'Code *',
@@ -292,8 +292,6 @@ var STRINGS = {
     'projects.field.label': 'Label',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Status',
-    'projects.field.lead': 'Lead',
-    'projects.field.leadPlaceholder': 'PEOPLE code, e.g. PER-000012',
     'projects.field.startDate': 'Start date',
     'projects.field.endDate': 'End date',
     'projects.createError': 'Create failed: ',
@@ -1127,7 +1125,6 @@ function renderProjectsTable(projects) {
       '<td>' + escapeHtml(p.label) + '</td>' +
       '<td>' + escapeHtml(p.scope) + '</td>' +
       '<td>' + escapeHtml(p.projectStatus) + '</td>' +
-      '<td>' + escapeHtml(p.lead) + '</td>' +
       '<td>' + (p.gmailLabelName ? escapeHtml(p.gmailLabelName) : '<span class="empty-hint">—</span>') + '</td>' +
       '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
       '</tr>';
@@ -1163,12 +1160,10 @@ function startEditProject(code) {
   document.getElementById('projects-input-label').value = project.label || '';
   document.getElementById('projects-input-scope').value = project.scope || '';
   document.getElementById('projects-input-status').value = project.projectStatus || '';
-  document.getElementById('projects-input-lead').value = project.lead || '';
   document.getElementById('projects-input-startDate').value = project.startDate || '';
   document.getElementById('projects-input-endDate').value = project.endDate || '';
   document.getElementById('projects-form-submit').textContent = t('projects.save');
-  document.getElementById('projects-form-cancel').hidden = false;
-  document.getElementById('projects-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showProjectForm();
 
   document.getElementById('projects-gmail-section').hidden = false;
   document.getElementById('projects-gmail-select').value = '';
@@ -1177,17 +1172,36 @@ function startEditProject(code) {
   loadGmailLabelOptions();
 }
 
+/** N'affiche/masque pas la carte elle-même (voir showProjectForm/hideProjectForm) — appelée aussi bien pour repartir sur un nouveau projet (carte qu'on va ouvrir) que pour annuler (carte qu'on va fermer). */
 function resetProjectForm() {
   editingProjectCode = null;
   document.getElementById('projects-form').reset();
   document.getElementById('projects-input-code').disabled = false;
   document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
   document.getElementById('projects-form-submit').textContent = t('projects.create');
-  document.getElementById('projects-form-cancel').hidden = true;
+  document.getElementById('projects-form-result').innerHTML = '';
   document.getElementById('projects-gmail-section').hidden = true;
 }
 
-document.getElementById('projects-form-cancel').addEventListener('click', resetProjectForm);
+function showProjectForm() {
+  var card = document.getElementById('projects-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideProjectForm() {
+  document.getElementById('projects-form-card').hidden = true;
+}
+
+document.getElementById('btn-projects-new').addEventListener('click', function () {
+  resetProjectForm();
+  showProjectForm();
+});
+
+document.getElementById('projects-form-cancel').addEventListener('click', function () {
+  resetProjectForm();
+  hideProjectForm();
+});
 
 document.getElementById('btn-projects-refresh').addEventListener('click', function () {
   projectsLoaded = false;
@@ -1201,7 +1215,6 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
     label: document.getElementById('projects-input-label').value,
     scope: document.getElementById('projects-input-scope').value,
     projectStatus: document.getElementById('projects-input-status').value,
-    lead: document.getElementById('projects-input-lead').value,
     startDate: document.getElementById('projects-input-startDate').value,
     endDate: document.getElementById('projects-input-endDate').value
   };
@@ -1215,9 +1228,15 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
     .withSuccessHandler(function () {
       submitBtn.disabled = false;
       result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
-      resetProjectForm();
       projectsLoaded = false;
       loadProjects();
+      // Laisse le message de succès visible un instant avant de refermer —
+      // loadProjects() écrase #projects-result immédiatement (indicateur de
+      // chargement), donc la confirmation reste sur #projects-form-result.
+      setTimeout(function () {
+        resetProjectForm();
+        hideProjectForm();
+      }, 900);
     })
     .withFailureHandler(function (err) {
       submitBtn.disabled = false;
