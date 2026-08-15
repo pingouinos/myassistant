@@ -146,7 +146,21 @@ var STRINGS = {
     'projects.saveError': "Échec de l'enregistrement : ",
     'projects.loadError': 'Erreur de chargement : ',
     'projects.created': 'Projet créé.',
-    'projects.saved': 'Projet enregistré.'
+    'projects.saved': 'Projet enregistré.',
+    'projects.gmail.title': 'Label Gmail',
+    'projects.gmail.desc': "Associe un label Gmail existant, ou en crée un nouveau selon la convention ({préfixe}{code}). Dissocier n'efface jamais le label lui-même.",
+    'projects.gmail.selectPlaceholder': '— Choisir un label existant —',
+    'projects.gmail.associate': 'Associer',
+    'projects.gmail.createNew': 'Créer un nouveau label',
+    'projects.gmail.remove': 'Dissocier',
+    'projects.gmail.none': 'Aucun label associé.',
+    'projects.gmail.current': 'Associé : {name}',
+    'projects.gmail.loadError': 'Erreur de chargement des labels : ',
+    'projects.gmail.associateError': "Échec de l'association : ",
+    'projects.gmail.createError': 'Échec de la création : ',
+    'projects.gmail.removeError': 'Échec de la dissociation : ',
+    'projects.gmail.associated': 'Label associé.',
+    'projects.gmail.removed': 'Label dissocié.'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
@@ -286,7 +300,21 @@ var STRINGS = {
     'projects.saveError': 'Save failed: ',
     'projects.loadError': 'Load error: ',
     'projects.created': 'Project created.',
-    'projects.saved': 'Project saved.'
+    'projects.saved': 'Project saved.',
+    'projects.gmail.title': 'Gmail label',
+    'projects.gmail.desc': 'Associate an existing Gmail label, or create a new one following the convention ({prefix}{code}). Removing the association never deletes the label itself.',
+    'projects.gmail.selectPlaceholder': '— Choose an existing label —',
+    'projects.gmail.associate': 'Associate',
+    'projects.gmail.createNew': 'Create a new label',
+    'projects.gmail.remove': 'Remove',
+    'projects.gmail.none': 'No label associated.',
+    'projects.gmail.current': 'Associated: {name}',
+    'projects.gmail.loadError': 'Error loading labels: ',
+    'projects.gmail.associateError': 'Association failed: ',
+    'projects.gmail.createError': 'Create failed: ',
+    'projects.gmail.removeError': 'Removal failed: ',
+    'projects.gmail.associated': 'Label associated.',
+    'projects.gmail.removed': 'Label removed.'
   }
 };
 
@@ -1100,6 +1128,7 @@ function renderProjectsTable(projects) {
       '<td>' + escapeHtml(p.scope) + '</td>' +
       '<td>' + escapeHtml(p.projectStatus) + '</td>' +
       '<td>' + escapeHtml(p.lead) + '</td>' +
+      '<td>' + (p.gmailLabelName ? escapeHtml(p.gmailLabelName) : '<span class="empty-hint">—</span>') + '</td>' +
       '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
       '</tr>';
   }).join('');
@@ -1140,6 +1169,12 @@ function startEditProject(code) {
   document.getElementById('projects-form-submit').textContent = t('projects.save');
   document.getElementById('projects-form-cancel').hidden = false;
   document.getElementById('projects-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  document.getElementById('projects-gmail-section').hidden = false;
+  document.getElementById('projects-gmail-select').value = '';
+  document.getElementById('projects-gmail-result').innerHTML = '';
+  renderGmailAssociation(project);
+  loadGmailLabelOptions();
 }
 
 function resetProjectForm() {
@@ -1149,6 +1184,7 @@ function resetProjectForm() {
   document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
   document.getElementById('projects-form-submit').textContent = t('projects.create');
   document.getElementById('projects-form-cancel').hidden = true;
+  document.getElementById('projects-gmail-section').hidden = true;
 }
 
 document.getElementById('projects-form-cancel').addEventListener('click', resetProjectForm);
@@ -1188,6 +1224,79 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
       result.innerHTML = '<div class="error-text">' + escapeHtml(t(isEdit ? 'projects.saveError' : 'projects.createError') + errorMessage(err)) + '</div>';
     });
   if (isEdit) runner.api_updateProject(payload); else runner.api_createProject(payload);
+});
+
+// ----------------------------------------------------------------------
+// Association label Gmail (issue #9, étape 2 du parcours) — visible
+// seulement en mode édition (startEditProject/resetProjectForm), un
+// nouveau projet n'a pas encore de ligne à associer.
+// ----------------------------------------------------------------------
+var gmailLabelsLoaded = false;
+var allGmailLabels = [];
+
+function renderGmailAssociation(project) {
+  var current = document.getElementById('projects-gmail-current');
+  if (!project.gmailLabelId) {
+    current.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.gmail.none')) + '</div>';
+    return;
+  }
+  current.innerHTML = '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('mail') +
+    escapeHtml(t('projects.gmail.current').replace('{name}', project.gmailLabelName || project.gmailLabelId)) + '</span>' +
+    '<button type="button" class="btn-ghost btn-icon" id="projects-gmail-remove-btn" title="' + escapeHtml(t('projects.gmail.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+  document.getElementById('projects-gmail-remove-btn').addEventListener('click', function () {
+    runGmailAction(function (runner) { runner.api_removeGmailLabel(editingProjectCode); }, 'projects.gmail.removed', 'projects.gmail.removeError');
+  });
+}
+
+function loadGmailLabelOptions() {
+  if (gmailLabelsLoaded) return;
+  gmailLabelsLoaded = true;
+  var select = document.getElementById('projects-gmail-select');
+  google.script.run
+    .withSuccessHandler(function (labels) {
+      allGmailLabels = labels;
+      labels.forEach(function (label) {
+        var option = document.createElement('option');
+        option.value = label.id;
+        option.textContent = label.name;
+        select.appendChild(option);
+      });
+    })
+    .withFailureHandler(function (err) {
+      gmailLabelsLoaded = false;
+      document.getElementById('projects-gmail-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.gmail.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listGmailLabels();
+}
+
+/** Factorise le call/succès/échec commun aux trois actions (associer/créer/dissocier) — seule la fonction qui déclenche l'appel serveur diffère. */
+function runGmailAction(invoke, successKey, errorKey) {
+  var result = document.getElementById('projects-gmail-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  var runner = google.script.run
+    .withSuccessHandler(function (project) {
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
+      renderGmailAssociation(project);
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+    });
+  invoke(runner);
+}
+
+document.getElementById('projects-gmail-associate-btn').addEventListener('click', function () {
+  var select = document.getElementById('projects-gmail-select');
+  var labelId = select.value;
+  if (!labelId) return;
+  var label = allGmailLabels.filter(function (l) { return l.id === labelId; })[0];
+  if (!label) return;
+  runGmailAction(function (runner) { runner.api_associateGmailLabel(editingProjectCode, label); }, 'projects.gmail.associated', 'projects.gmail.associateError');
+});
+
+document.getElementById('projects-gmail-create-btn').addEventListener('click', function () {
+  runGmailAction(function (runner) { runner.api_createAndAssociateGmailLabel(editingProjectCode); }, 'projects.gmail.associated', 'projects.gmail.createError');
 });
 
 document.getElementById('btn-install').addEventListener('click', function () {

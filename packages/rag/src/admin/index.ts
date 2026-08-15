@@ -12,7 +12,8 @@
  * sans aucun d'eux.
  */
 
-import { Referentiel, Project, ValidationError } from '@myassistant/core';
+import { Referentiel, Project, ValidationError, getConfig } from '@myassistant/core';
+import { listUserGmailLabels, createProjectGmailLabel, GmailLabelInfo } from '../mail/labels';
 
 /** Code projet : majuscules/chiffres/underscore — c'est une clé étrangère lisible (référencée par DOCUMENTS, THREADS, ACTIONS...), pas un libellé. */
 const CODE_PATTERN = /^[A-Z0-9_]{2,40}$/;
@@ -67,4 +68,38 @@ function sanitize(input: ProjectInput): Partial<Project> {
   if (input.startDate !== undefined) patch.startDate = String(input.startDate).trim();
   if (input.endDate !== undefined) patch.endDate = String(input.endDate).trim();
   return patch;
+}
+
+// ---------------------------------------------------------------------------
+// Association label Gmail (issue #9, étape 2 du parcours "empaqueter un
+// projet") — le label Gmail existe toujours indépendamment de ce qu'on en
+// fait ici : associer/dissocier ne crée ni ne supprime jamais le label
+// lui-même, sauf le cas explicite de "créer un nouveau label".
+// ---------------------------------------------------------------------------
+
+export function listGmailLabels(): GmailLabelInfo[] {
+  return listUserGmailLabels();
+}
+
+function requireProject(code: string): Project {
+  const project = Referentiel.projects().find(p => p.code === normalizeCode(code));
+  if (!project) throw new ValidationError(`Unknown project code "${code}".`);
+  return project;
+}
+
+export function associateGmailLabel(code: string, label: GmailLabelInfo): Project {
+  requireProject(code);
+  return Referentiel.upsertProject({ code: normalizeCode(code), gmailLabelId: label.id, gmailLabelName: label.name });
+}
+
+export function createAndAssociateGmailLabel(code: string): Project {
+  const project = requireProject(code);
+  const label = createProjectGmailLabel(project.code, getConfig().mailLabelPrefix || 'PLM/');
+  return Referentiel.upsertProject({ code: project.code, gmailLabelId: label.id, gmailLabelName: label.name });
+}
+
+/** Dissocie sans jamais supprimer le label Gmail lui-même (même principe que les labels orphelins de scripts/sync-gmail-labels.mjs — jamais détruits). */
+export function removeGmailLabel(code: string): Project {
+  requireProject(code);
+  return Referentiel.upsertProject({ code: normalizeCode(code), gmailLabelId: '', gmailLabelName: '' });
 }

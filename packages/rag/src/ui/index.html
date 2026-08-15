@@ -173,6 +173,18 @@
           <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel" hidden></button>
         </form>
         <div id="projects-form-result" class="stat-list"></div>
+
+        <div id="projects-gmail-section" class="curated-sources-panel" hidden>
+          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>
+          <p class="field-hint" data-i18n="projects.gmail.desc"></p>
+          <div id="projects-gmail-current"></div>
+          <div class="curated-add-row">
+            <select id="projects-gmail-select"><option value="" data-i18n="projects.gmail.selectPlaceholder"></option></select>
+            <button type="button" id="projects-gmail-associate-btn" class="btn-primary" data-i18n="projects.gmail.associate"></button>
+            <button type="button" id="projects-gmail-create-btn" class="btn-ghost" data-i18n="projects.gmail.createNew"></button>
+          </div>
+          <div id="projects-gmail-result" class="stat-list"></div>
+        </div>
       </article>
 
       <article class="card card-wide">
@@ -191,6 +203,7 @@
                 <th data-i18n="projects.field.scope"></th>
                 <th data-i18n="projects.field.status"></th>
                 <th data-i18n="projects.field.lead"></th>
+                <th data-i18n="projects.gmail.title"></th>
                 <th></th>
               </tr>
             </thead>

@@ -17,8 +17,12 @@ import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
-import { listProjects, createProject, updateProject, ProjectInput } from './admin';
+import {
+  listProjects, createProject, updateProject, ProjectInput,
+  listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel
+} from './admin';
 import type { Project } from '@myassistant/core';
+import type { GmailLabelInfo } from './mail/labels';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -226,5 +230,17 @@ export const api = {
   },
   updateProject(input: ProjectInput): Project {
     return updateProject(input);
+  },
+  listGmailLabels(): GmailLabelInfo[] {
+    return listGmailLabels();
+  },
+  associateGmailLabel(code: string, label: GmailLabelInfo): Project {
+    return associateGmailLabel(code, label);
+  },
+  createAndAssociateGmailLabel(code: string): Project {
+    return createAndAssociateGmailLabel(code);
+  },
+  removeGmailLabel(code: string): Project {
+    return removeGmailLabel(code);
   }
 };
