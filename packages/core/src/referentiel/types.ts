@@ -23,9 +23,24 @@ export interface Project {
   /** ID du label Gmail — jamais son nom, qui peut être renommé sans casser le rattachement (règle d'or #4). */
   gmailLabelId: string;
   gmailLabelName: string;
+  /** Classeur `Tasks`/`Resources` `planner` dédié à ce (sous-)projet — vide tant qu'aucun n'est associé (issue #22/#9). */
+  spreadsheetId: string;
+  /** Code d'un autre `PROJECTS` dont celui-ci est le sous-projet — vide = projet racine (issue #22, "poupées russes"). */
+  parentCode: string;
+  /** Fichier externe des jalons directeurs, porté par la ligne du master project uniquement — jamais créé/possédé par myassistant (issue #22). */
+  milestonesSpreadsheetId: string;
 }
 
 export const PROJECTS_SHEET_NAME = 'PROJECTS';
+/**
+ * Schéma strict (`SheetRepository.getColumnMap` lève une `SchemaError` si
+ * une colonne déclarée ici manque dans la feuille réelle) — les trois
+ * derniers champs (`spreadsheetId`/`parentCode`/`milestonesSpreadsheetId`,
+ * ajoutés le 2026-08-15) exigent d'avoir fait tourner
+ * `scripts/migrate-projects-columns.mjs --apply` sur le classeur référentiel
+ * de production AVANT de déployer un `.gs` construit avec ce schéma, sous
+ * peine de casser tout accès à `PROJECTS` en direct.
+ */
 export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
   label: { column: 'label', type: 'string' },
@@ -35,7 +50,10 @@ export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'str
   startDate: { column: 'startDate', type: 'string' },
   endDate: { column: 'endDate', type: 'string' },
   gmailLabelId: { column: 'gmailLabelId', type: 'string' },
-  gmailLabelName: { column: 'gmailLabelName', type: 'string' }
+  gmailLabelName: { column: 'gmailLabelName', type: 'string' },
+  spreadsheetId: { column: 'spreadsheetId', type: 'string' },
+  parentCode: { column: 'parentCode', type: 'string' },
+  milestonesSpreadsheetId: { column: 'milestonesSpreadsheetId', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------

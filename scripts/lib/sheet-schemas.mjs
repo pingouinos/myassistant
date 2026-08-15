@@ -19,7 +19,7 @@ export const PLANNER_TITLE = 'MyAssistant_Planner';
 // (REFERENTIEL_SPREADSHEET_ID). Les registres générés par un scan vivent à
 // part, voir INDEX_SHEETS_SPEC ci-dessous (ARCHITECTURE.md §4.3bis).
 export const REFERENTIEL_SHEETS_SPEC = [
-  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName']],
+  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName', 'spreadsheetId', 'parentCode', 'milestonesSpreadsheetId']],
   ['THEMES', ['code', 'label']],
   ['SUBTHEMES', ['code', 'label', 'themeCode']],
   ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
