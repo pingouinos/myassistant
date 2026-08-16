@@ -56,6 +56,8 @@ function individualSource(targetId: string, projectCodes: string[]): CuratedSour
     addedAt: '2026-08-16T09:00:00.000Z',
     kind: 'document',
     projectCodes,
+    themeCodes: [],
+    subThemeCodes: [],
     assigned: projectCodes.length > 0,
     broken: false,
     shortcutMissing: false

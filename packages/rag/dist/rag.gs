@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : dda6eaf — 2026-08-16T13:56:19.687Z
+ * Build   : d80deb7 — 2026-08-16T14:46:58.241Z
  */
-var BUILD_INFO = { sha: 'dda6eaf', date: '2026-08-16T13:56:19.687Z' };
+var BUILD_INFO = { sha: 'd80deb7', date: '2026-08-16T14:46:58.241Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -523,6 +523,8 @@ var App = (() => {
     kind: { column: "kind", type: "string" },
     displayName: { column: "displayName", type: "string" },
     projectCodes: { column: "projectCodes", type: "stringArray" },
+    themeCodes: { column: "themeCodes", type: "stringArray" },
+    subThemeCodes: { column: "subThemeCodes", type: "stringArray" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
@@ -1959,6 +1961,20 @@ ${line.text}` : line.text).join("\n\n");
   function validatedProjectCodes_(projectCodes) {
     return validateSourceProjectCodes(projectCodes, Referentiel.projects().map((project) => project.code));
   }
+  function validateSourceThemeCodes(codes, knownCodes) {
+    if (!codes || !codes.length) return [];
+    const normalized = Array.from(new Set(codes.map((code) => String(code || "").trim().toUpperCase()).filter(Boolean))).sort();
+    const known = new Set(knownCodes.map((code) => code.trim().toUpperCase()));
+    const unknown = normalized.filter((code) => !known.has(code));
+    if (unknown.length) throw new ValidationError(`Unknown code(s): ${unknown.join(", ")}.`);
+    return normalized;
+  }
+  function validatedThemeCodes_(themeCodes) {
+    return validateSourceThemeCodes(themeCodes, Referentiel.themes().map((theme) => theme.code));
+  }
+  function validatedSubThemeCodes_(subThemeCodes) {
+    return validateSourceThemeCodes(subThemeCodes, Referentiel.subThemes().map((subTheme) => subTheme.code));
+  }
   function activeBinding_(binding) {
     return binding && binding.status !== "deleted" ? binding : void 0;
   }
@@ -1975,6 +1991,8 @@ ${line.text}` : line.text).join("\n\n");
       addedAt: (active == null ? void 0 : active.createdAt) || shortcut.getDateCreated().toISOString(),
       kind: (active == null ? void 0 : active.kind) || fallbackKind,
       projectCodes: (active == null ? void 0 : active.projectCodes) || [],
+      themeCodes: (active == null ? void 0 : active.themeCodes) || [],
+      subThemeCodes: (active == null ? void 0 : active.subThemeCodes) || [],
       assigned: !!(active == null ? void 0 : active.projectCodes.length),
       broken: !targetId,
       shortcutMissing: false
@@ -1991,6 +2009,8 @@ ${line.text}` : line.text).join("\n\n");
       addedAt: binding.createdAt,
       kind: binding.kind,
       projectCodes: binding.projectCodes,
+      themeCodes: binding.themeCodes,
+      subThemeCodes: binding.subThemeCodes,
       assigned: binding.projectCodes.length > 0,
       broken: false,
       shortcutMissing: true
@@ -2033,7 +2053,7 @@ ${line.text}` : line.text).join("\n\n");
     });
     return Array.from(targets).sort();
   }
-  function upsertBinding_(targetId, shortcutId, targetName, kind, projectCodes) {
+  function upsertBinding_(targetId, shortcutId, targetName, kind, projectCodes, themeCodes, subThemeCodes) {
     const repo = driveSourcesRepo();
     const patch = {
       driveId: targetId,
@@ -2042,6 +2062,8 @@ ${line.text}` : line.text).join("\n\n");
       kind,
       displayName: targetName,
       projectCodes,
+      themeCodes,
+      subThemeCodes,
       status: "active"
     };
     const initialMatches = repo.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
@@ -2058,16 +2080,22 @@ ${line.text}` : line.text).join("\n\n");
       lock.releaseLock();
     }
   }
-  function updateLegacyDocumentProjection_(targetId, projectCodes) {
+  function updateLegacyDocumentProjection_(targetId, projectCodes, themeCodes, subThemeCodes, kind) {
     const repo = documentsRepo();
     const document = repo.findAll(true).find((entry) => entry.driveId === targetId);
-    if (document && projectCodes.length) repo.update(document.id, { projectCode: projectCodes[0] });
+    if (!document) return;
+    const patch = { themes: themeCodes, subThemes: subThemeCodes };
+    if (projectCodes.length) patch.projectCode = projectCodes[0];
+    if (kind === "meetingNote") patch.typeCode = "NOTE_REUNION";
+    repo.update(document.id, patch);
   }
   function resetDriveCursor_() {
     JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
   }
-  function addCuratedSource(urlOrId, kind = "document", projectCodes = []) {
+  function addCuratedSource(urlOrId, kind = "document", projectCodes = [], themeCodes = [], subThemeCodes = []) {
     const normalizedProjects = validatedProjectCodes_(projectCodes);
+    const normalizedThemes = validatedThemeCodes_(themeCodes);
+    const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
     const folderId = folderIdForKind_(kind);
     const targetId = parseDriveFileId(urlOrId);
     if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
@@ -2084,19 +2112,22 @@ ${line.text}` : line.text).join("\n\n");
       targetName = target.getName();
       shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
     }
-    upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects);
-    updateLegacyDocumentProjection_(targetId, normalizedProjects);
+    upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedThemes, normalizedSubThemes);
+    updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, kind);
     resetDriveCursor_();
     return listCuratedSources().find((source) => source.targetId === targetId);
   }
-  function updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes) {
+  function updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes = [], subThemeCodes = []) {
+    const normalizedKind = kind === "meetingNote" ? "meetingNote" : "document";
     const normalizedProjects = validatedProjectCodes_(projectCodes);
+    const normalizedThemes = validatedThemeCodes_(themeCodes);
+    const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
     const source = listCuratedSources().find(
       (candidate) => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
     );
     if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
-    upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, normalizedProjects);
-    updateLegacyDocumentProjection_(source.targetId, normalizedProjects);
+    upsertBinding_(source.targetId, source.shortcutId, source.targetName, normalizedKind, normalizedProjects, normalizedThemes, normalizedSubThemes);
+    updateLegacyDocumentProjection_(source.targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, normalizedKind);
     resetDriveCursor_();
     return listCuratedSources().find((candidate) => candidate.targetId === source.targetId);
   }
@@ -2108,7 +2139,7 @@ ${line.text}` : line.text).join("\n\n");
     const repo = driveSourcesRepo();
     let binding = source.sourceId ? repo.findById(source.sourceId) : repo.findAll(true).find((row) => row.driveId === source.targetId);
     if (!binding && source.targetId) {
-      binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, []);
+      binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], [], []);
     }
     if (binding && binding.status !== "deleted") repo.softDelete(binding.id);
     if (source.shortcutId) {
@@ -2379,6 +2410,8 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       const curatedSource = curatedSources.get(doc.driveId);
       const governedSource = governedSources.get(doc.driveId);
       const effectiveProjectCodes = governedSource ? governedSource.status === "deleted" ? [] : governedSource.projectCodes : curatedSource ? curatedSource.projectCodes : doc.projectCode ? [doc.projectCode] : [];
+      const effectiveThemeCodes = governedSource ? governedSource.status === "deleted" ? [] : governedSource.themeCodes : curatedSource ? curatedSource.themeCodes : doc.themes;
+      const effectiveSubThemeCodes = governedSource ? governedSource.status === "deleted" ? [] : governedSource.subThemeCodes : curatedSource ? curatedSource.subThemeCodes : doc.subThemes;
       return {
         id: doc.id,
         driveId: doc.driveId,
@@ -2390,10 +2423,10 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
         projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
         projectCodes: effectiveProjectCodes,
         projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
-        themes: doc.themes,
-        themeLabels: labelsFor_(doc.themes, themeLabels),
-        subThemes: doc.subThemes,
-        subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
+        themes: effectiveThemeCodes,
+        themeLabels: labelsFor_(effectiveThemeCodes, themeLabels),
+        subThemes: effectiveSubThemeCodes,
+        subThemeLabels: labelsFor_(effectiveSubThemeCodes, subThemeLabels),
         software: doc.software,
         softwareLabels: labelsFor_(doc.software, softwareLabels),
         documentStatus: doc.documentStatus,
@@ -2424,10 +2457,10 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
         projectLabel: projectCodes.length ? projectLabels.get(projectCodes[0]) || projectCodes[0] : "",
         projectCodes,
         projectLabels: labelsFor_(projectCodes, projectLabels),
-        themes: [],
-        themeLabels: [],
-        subThemes: [],
-        subThemeLabels: [],
+        themes: source.themeCodes,
+        themeLabels: labelsFor_(source.themeCodes, themeLabels),
+        subThemes: source.subThemeCodes,
+        subThemeLabels: labelsFor_(source.subThemeCodes, subThemeLabels),
         software: [],
         softwareLabels: [],
         documentStatus: "active",
@@ -2610,7 +2643,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   }
 
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Admin</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <div class="app-body">\n  <nav class="sidebar">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n          </div>\n          <div class="source-project-field">\n            <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>\n            <div id="curated-add-projects" class="chip-group"></div>\n            <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>\n          </div>\n          <div class="curated-add-actions">\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-source"></select>\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.source"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n                <th data-i18n="documents.table.actions"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-projects" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 data-i18n="projects.listTitle"></h2>\n          <button id="btn-projects-new" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="projects.newProject"></span></button>\n          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="projects.desc"></p>\n        <div id="projects-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="projects.table.code"></th>\n                <th data-i18n="projects.field.label"></th>\n                <th data-i18n="projects.field.scope"></th>\n                <th data-i18n="projects.field.status"></th>\n                <th data-i18n="projects.gmail.title"></th>\n                <th data-i18n="projects.planning.title"></th>\n                <th></th>\n              </tr>\n            </thead>\n            <tbody id="projects-tbody"></tbody>\n          </table>\n        </div>\n        <div id="projects-result" class="stat-list"></div>\n      </article>\n\n      <article id="projects-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>\n        </div>\n\n        <form id="projects-form">\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.code"></label>\n              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>\n              <div class="field-hint" data-i18n="projects.field.codeHint"></div>\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.label"></label>\n              <input type="text" id="projects-input-label">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.scope"></label>\n              <input type="text" id="projects-input-scope">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.status"></label>\n              <select id="projects-input-status" required>\n                <option value="" disabled data-i18n="projects.status.choose"></option>\n                <option value="in_progress" data-i18n="projects.status.inProgress"></option>\n                <option value="paused" data-i18n="projects.status.paused"></option>\n                <option value="completed" data-i18n="projects.status.completed"></option>\n                <option value="cancelled" data-i18n="projects.status.cancelled"></option>\n              </select>\n              <div class="field-hint" data-i18n="projects.field.statusHint"></div>\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.startDate"></label>\n              <input type="date" id="projects-input-startDate">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.endDate"></label>\n              <input type="date" id="projects-input-endDate">\n            </div>\n          </div>\n          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>\n          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </form>\n        <div id="projects-form-result" class="stat-list"></div>\n\n        <div id="projects-gmail-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.gmail.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">\n            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>\n          </div>\n          <div id="projects-gmail-chips" class="chip-group"></div>\n          <div id="projects-gmail-result" class="stat-list"></div>\n        </div>\n\n        <div id="projects-planning-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.planning.desc"></p>\n          <div id="projects-planning-current"></div>\n          <div class="curated-add-row">\n            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">\n            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>\n            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>\n          </div>\n          <div id="projects-planning-result" class="stat-list"></div>\n        </div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n  </div>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Admin</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <div class="app-body">\n  <nav class="sidebar">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-add-individual-source" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="documents.curatedSources.addButton"></span></button>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-source"></select>\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.source"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.subThemes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n                <th data-i18n="documents.table.actions"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n\n      <article id="curated-source-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="link"></span>\n          <h2 data-i18n="documents.curatedSources.title"></h2>\n        </div>\n        <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n        <div class="curated-add-row">\n          <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n          <select id="curated-add-kind">\n            <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n            <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n          </select>\n        </div>\n        <div class="source-project-field">\n          <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>\n          <div id="curated-add-projects" class="chip-group"></div>\n          <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>\n        </div>\n        <div class="source-project-field">\n          <div class="source-project-label" data-i18n="documents.curatedSources.themes"></div>\n          <div id="curated-add-themes" class="chip-group"></div>\n        </div>\n        <div class="source-project-field">\n          <div class="source-project-label" data-i18n="documents.curatedSources.subThemes"></div>\n          <div id="curated-add-subthemes" class="chip-group"></div>\n        </div>\n        <div class="curated-add-actions">\n          <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          <button type="button" id="curated-add-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </div>\n        <div id="curated-sources-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-projects" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 data-i18n="projects.listTitle"></h2>\n          <button id="btn-projects-new" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="projects.newProject"></span></button>\n          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="projects.desc"></p>\n        <div id="projects-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="projects.table.code"></th>\n                <th data-i18n="projects.field.label"></th>\n                <th data-i18n="projects.field.scope"></th>\n                <th data-i18n="projects.field.status"></th>\n                <th data-i18n="projects.gmail.title"></th>\n                <th data-i18n="projects.planning.title"></th>\n                <th></th>\n              </tr>\n            </thead>\n            <tbody id="projects-tbody"></tbody>\n          </table>\n        </div>\n        <div id="projects-result" class="stat-list"></div>\n      </article>\n\n      <article id="projects-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>\n        </div>\n\n        <form id="projects-form">\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.code"></label>\n              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>\n              <div class="field-hint" data-i18n="projects.field.codeHint"></div>\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.label"></label>\n              <input type="text" id="projects-input-label">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.scope"></label>\n              <input type="text" id="projects-input-scope">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.status"></label>\n              <select id="projects-input-status" required>\n                <option value="" disabled data-i18n="projects.status.choose"></option>\n                <option value="in_progress" data-i18n="projects.status.inProgress"></option>\n                <option value="paused" data-i18n="projects.status.paused"></option>\n                <option value="completed" data-i18n="projects.status.completed"></option>\n                <option value="cancelled" data-i18n="projects.status.cancelled"></option>\n              </select>\n              <div class="field-hint" data-i18n="projects.field.statusHint"></div>\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.startDate"></label>\n              <input type="date" id="projects-input-startDate">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.endDate"></label>\n              <input type="date" id="projects-input-endDate">\n            </div>\n          </div>\n          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>\n          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </form>\n        <div id="projects-form-result" class="stat-list"></div>\n\n        <div id="projects-gmail-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.gmail.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">\n            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>\n          </div>\n          <div id="projects-gmail-chips" class="chip-group"></div>\n          <div id="projects-gmail-result" class="stat-list"></div>\n        </div>\n\n        <div id="projects-planning-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.planning.desc"></p>\n          <div id="projects-planning-current"></div>\n          <div class="curated-add-row">\n            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">\n            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>\n            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>\n          </div>\n          <div id="projects-planning-result" class="stat-list"></div>\n        </div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n  </div>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
   var styles_default = `:root {
@@ -3015,7 +3048,7 @@ button {
   color: var(--text);
 }
 .curated-add-row input[type="text"] { flex: 1; min-width: 220px; }
-.curated-add-actions { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.curated-add-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
 .curated-sources-panel .folder-selection-row { background: var(--panel); }
 .source-project-field { margin: 2px 0 12px; }
 .source-project-label { margin-bottom: 7px; color: var(--text); font-size: 12.5px; font-weight: 600; }
@@ -3067,23 +3100,25 @@ button {
 .doc-table td a { color: var(--primary); }
 .doc-table tbody tr:last-child td { border-bottom: none; }
 .doc-table td .pill { margin: 1px 3px 1px 0; }
-.document-project-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.document-project-summary .btn-small { margin-left: 2px; }
+.document-actions-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.document-kind-select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+  min-width: 220px;
+}
 .document-project-editor-row td { padding: 0; background: #f8fafc; white-space: normal; }
 .document-project-editor {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 14px;
   padding: 14px 16px;
   border-left: 3px solid var(--primary);
 }
-.document-project-editor > div:first-child { flex: 1; min-width: 0; }
-.document-project-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-
-@media (max-width: 760px) {
-  .document-project-editor { align-items: stretch; flex-direction: column; }
-}
+.document-project-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 @media (max-width: 760px) {
   .app-body { flex-direction: column; }
@@ -3216,13 +3251,16 @@ var STRINGS = {
     'documents.restrictedBadge': 'restreint',
     'documents.curatedBadge': 'Explor\xE9',
     'documents.countSuffix': ' \xE9l\xE9ment(s)',
-    'documents.filter.all': 'Tous',
     'documents.filter.sourceAll': 'Toutes les sources',
+    'documents.filter.allProjects': 'Tous les projets',
+    'documents.filter.allTypes': 'Tous les types',
+    'documents.filter.allStatus': 'Tous les statuts',
     'documents.table.title': 'Titre',
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Projet',
     'documents.table.themes': 'Th\xE8mes',
+    'documents.table.subThemes': 'Sous-th\xE8mes',
     'documents.table.status': 'Statut',
     'documents.table.date': 'Scann\xE9 le',
     'documents.table.actions': 'Actions',
@@ -3234,21 +3272,25 @@ var STRINGS = {
     'documents.status.inactive': 'Aucun projet actif',
     'documents.status.broken': 'Source inaccessible',
     'documents.curatedSources.title': 'Sources individuelles',
-    'documents.curatedSources.desc': 'Ajoutez un document ou une note et choisissez ses projets. La source appara\xEEtra ensuite dans le tableau, o\xF9 cette affectation restera modifiable.',
+    'documents.curatedSources.desc': 'Ajoutez un document ou une note, choisissez ses projets et, si besoin, ses th\xE8mes/sous-th\xE8mes. La source appara\xEEtra ensuite dans le tableau, o\xF9 cette affectation restera modifiable.',
+    'documents.curatedSources.addButton': 'Ajouter une source individuelle',
     'documents.curatedSources.urlPlaceholder': 'URL ou ID Google Drive\u2026',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Note de r\xE9union',
     'documents.curatedSources.add': 'Ajouter',
+    'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Projets autoris\xE9s *',
+    'documents.curatedSources.themes': 'Th\xE8mes',
+    'documents.curatedSources.subThemes': 'Sous-th\xE8mes',
+    'documents.curatedSources.noThemes': 'Aucun th\xE8me configur\xE9.',
     'documents.curatedSources.scopeWarning': 'Le document complet sera partag\xE9 avec chacun des projets s\xE9lectionn\xE9s. L\u2019isolation par section viendra avec le d\xE9coupage en chunks.',
     'documents.curatedSources.projectRequired': 'S\xE9lectionnez au moins un projet.',
     'documents.curatedSources.noProjects': 'Cr\xE9ez d\u2019abord un projet.',
     'documents.curatedSources.unassignedBadge': '\xE0 affecter \u2014 non scann\xE9e',
     'documents.curatedSources.inactiveBadge': 'aucun projet actif \u2014 non scann\xE9e',
     'documents.curatedSources.shortcutMissingBadge': 'raccourci manquant',
-    'documents.curatedSources.saveProjects': 'Enregistrer les projets',
-    'documents.curatedSources.editProjects': 'Modifier les projets',
-    'documents.curatedSources.assignProjects': 'Associer un projet',
+    'documents.curatedSources.saveProjects': 'Enregistrer',
+    'documents.curatedSources.editProjects': 'Modifier l\u2019affectation',
     'documents.curatedSources.cancelProjects': 'Annuler',
     'documents.curatedSources.saved': 'Affectation enregistr\xE9e.',
     'documents.curatedSources.empty': 'Aucune source individuelle.',
@@ -3412,13 +3454,16 @@ var STRINGS = {
     'documents.restrictedBadge': 'restricted',
     'documents.curatedBadge': 'Explored',
     'documents.countSuffix': ' item(s)',
-    'documents.filter.all': 'All',
     'documents.filter.sourceAll': 'All sources',
+    'documents.filter.allProjects': 'All projects',
+    'documents.filter.allTypes': 'All types',
+    'documents.filter.allStatus': 'All statuses',
     'documents.table.title': 'Title',
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Project',
     'documents.table.themes': 'Themes',
+    'documents.table.subThemes': 'Sub-themes',
     'documents.table.status': 'Status',
     'documents.table.date': 'Scanned on',
     'documents.table.actions': 'Actions',
@@ -3430,21 +3475,25 @@ var STRINGS = {
     'documents.status.inactive': 'No active project',
     'documents.status.broken': 'Source unavailable',
     'documents.curatedSources.title': 'Individual sources',
-    'documents.curatedSources.desc': 'Add a document or note and choose its projects. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.desc': 'Add a document or note, choose its projects and, optionally, its themes/sub-themes. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.addButton': 'Add individual source',
     'documents.curatedSources.urlPlaceholder': 'Google Drive URL or ID\u2026',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Meeting notes',
     'documents.curatedSources.add': 'Add',
+    'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Authorized projects *',
+    'documents.curatedSources.themes': 'Themes',
+    'documents.curatedSources.subThemes': 'Sub-themes',
+    'documents.curatedSources.noThemes': 'No theme configured.',
     'documents.curatedSources.scopeWarning': 'The whole document will be shared with every selected project. Section-level isolation will require chunking.',
     'documents.curatedSources.projectRequired': 'Select at least one project.',
     'documents.curatedSources.noProjects': 'Create a project first.',
     'documents.curatedSources.unassignedBadge': 'assignment required \u2014 not scanned',
     'documents.curatedSources.inactiveBadge': 'no active project \u2014 not scanned',
     'documents.curatedSources.shortcutMissingBadge': 'shortcut missing',
-    'documents.curatedSources.saveProjects': 'Save projects',
-    'documents.curatedSources.editProjects': 'Edit projects',
-    'documents.curatedSources.assignProjects': 'Assign a project',
+    'documents.curatedSources.saveProjects': 'Save',
+    'documents.curatedSources.editProjects': 'Edit assignment',
     'documents.curatedSources.cancelProjects': 'Cancel',
     'documents.curatedSources.saved': 'Assignment saved.',
     'documents.curatedSources.empty': 'No individual sources.',
@@ -3580,7 +3629,8 @@ var ICON_PATHS = {
   checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
   trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
   link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>'
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  edit: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>'
 };
 
 function iconSvg(name) {
@@ -3626,7 +3676,7 @@ function wireTabs() {
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
-      if (tab.dataset.tab === 'documents') { loadProjects(); loadDocuments(); }
+      if (tab.dataset.tab === 'documents') { loadProjects(); loadThemesAndSubThemes(); loadDocuments(); }
       if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
@@ -4111,9 +4161,9 @@ function uniqueSorted(values) {
   return Array.from(new Set(values)).sort();
 }
 
-function populateSelectOptions(selectEl, values) {
+function populateSelectOptions(selectEl, values, allLabelKey) {
   var current = selectEl.value;
-  var options = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+  var options = ['<option value="">' + escapeHtml(t(allLabelKey)) + '</option>']
     .concat(uniqueSorted(values).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }));
   selectEl.innerHTML = options.join('');
   selectEl.value = current;
@@ -4167,13 +4217,14 @@ function populateDocumentFilters(docs) {
   sourceSelect.value = currentSource;
   populateSelectOptions(
     document.getElementById('documents-filter-project'),
-    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, [])
+    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, []),
+    'documents.filter.allProjects'
   );
-  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(documentTypeLabel).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(documentTypeLabel).filter(Boolean), 'documents.filter.allTypes');
 
   var statusSelect = document.getElementById('documents-filter-status');
   var currentStatus = statusSelect.value;
-  statusSelect.innerHTML = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+  statusSelect.innerHTML = ['<option value="">' + escapeHtml(t('documents.filter.allStatus')) + '</option>']
     .concat(uniqueSorted(docs.reduce(function (keys, doc) { return keys.concat(documentStatusKeys(doc)); }, [])).map(function (statusKey) {
       return '<option value="' + escapeHtml(statusKey) + '">' + escapeHtml(documentStatusLabel(statusKey)) + '</option>';
     })).join('');
@@ -4194,21 +4245,20 @@ function documentStatusBadgesHtml(doc) {
   return badges.join(' ');
 }
 
-function documentTagsHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
+function documentThemesHtml(doc) {
+  var labels = doc.themeLabels.concat(doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function documentSubThemesHtml(doc) {
+  return (doc.subThemeLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
 function documentProjectsHtml(doc) {
   var labels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
-  var labelsHtml = labels.length
+  return labels.length
     ? labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ')
     : '<span class="empty-hint">\u2014</span>';
-  if (doc.sourceOrigin !== 'individual') return labelsHtml;
-  var actionKey = doc.assigned ? 'documents.curatedSources.editProjects' : 'documents.curatedSources.assignProjects';
-  return '<div class="document-project-summary">' + labelsHtml +
-    '<button type="button" class="btn-ghost btn-small document-project-toggle" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
-    escapeHtml(t(actionKey)) + '</button></div>';
 }
 
 function documentSourceHtml(doc) {
@@ -4216,17 +4266,37 @@ function documentSourceHtml(doc) {
   return '<span class="pill ' + (doc.sourceOrigin === 'individual' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(t(key)) + '</span>';
 }
 
-function documentProjectEditorHtml(doc) {
+function documentKindOptionHtml(value, labelKey, selectedValue) {
+  return '<option value="' + escapeHtml(value) + '"' + (value === selectedValue ? ' selected' : '') + '>' + escapeHtml(t(labelKey)) + '</option>';
+}
+
+/** \xC9diteur complet d'une source individuelle (type, projets, th\xE8mes, sous-th\xE8mes) \u2014 ouvert via le crayon de la colonne Actions. */
+function documentAssignmentEditorHtml(doc) {
   if (expandedSourceKey !== doc.sourceKey || doc.sourceOrigin !== 'individual') return '';
   var projectChoices = allProjects.length
     ? allProjects.map(function (project) {
       return projectChoiceHtml(project, (doc.projectCodes || []).indexOf(project.code) !== -1);
     }).join('')
     : '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
-  return '<tr class="document-project-editor-row"><td colspan="8"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+  var themeChoices = allThemes.length
+    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, (doc.themes || []).indexOf(theme.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  var subThemeChoices = allSubThemes.length
+    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, (doc.subThemes || []).indexOf(subTheme.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  return '<tr class="document-project-editor-row"><td colspan="9"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.type')) + '</div>' +
+    '<select class="document-kind-select">' +
+    documentKindOptionHtml('document', 'documents.curatedSources.kindDocument', doc.sourceKind) +
+    documentKindOptionHtml('meetingNote', 'documents.curatedSources.kindMeetingNote', doc.sourceKind) +
+    '</select></div>' +
     '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.projects')) + '</div>' +
-    '<div class="chip-group">' + projectChoices + '</div>' +
+    '<div class="chip-group document-project-chips">' + projectChoices + '</div>' +
     '<p class="field-hint source-scope-warning">' + escapeHtml(t('documents.curatedSources.scopeWarning')) + '</p></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.themes')) + '</div>' +
+    '<div class="chip-group document-theme-chips">' + themeChoices + '</div></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.subThemes')) + '</div>' +
+    '<div class="chip-group document-subtheme-chips">' + subThemeChoices + '</div></div>' +
     '<div class="document-project-editor-actions">' +
     '<button type="button" class="btn-primary btn-small document-project-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
     '<button type="button" class="btn-ghost btn-small document-project-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
@@ -4235,7 +4305,7 @@ function documentProjectEditorHtml(doc) {
 
 function wireDocumentTableActions() {
   var tbody = document.getElementById('documents-tbody');
-  tbody.querySelectorAll('.document-project-toggle').forEach(function (button) {
+  tbody.querySelectorAll('.document-edit-toggle').forEach(function (button) {
     button.addEventListener('click', function () {
       expandedSourceKey = expandedSourceKey === button.dataset.sourceKey ? '' : button.dataset.sourceKey;
       applyDocumentFilters();
@@ -4251,7 +4321,13 @@ function wireDocumentTableActions() {
   tbody.querySelectorAll('.document-project-save').forEach(function (button) {
     button.addEventListener('click', function () {
       var editor = button.closest('.document-project-editor');
-      saveCuratedSourceProjects(editor.dataset.sourceKey, checkedProjectCodes(editor));
+      saveCuratedSourceAssignment(
+        editor.dataset.sourceKey,
+        editor.querySelector('.document-kind-select').value,
+        checkedProjectCodes(editor.querySelector('.document-project-chips')),
+        checkedChipCodes(editor.querySelector('.document-theme-chips')),
+        checkedChipCodes(editor.querySelector('.document-subtheme-chips'))
+      );
     });
   });
   tbody.querySelectorAll('.document-source-remove').forEach(function (button) {
@@ -4271,18 +4347,21 @@ function renderDocumentsTable(docs) {
   }
   result.innerHTML = '';
   tbody.innerHTML = docs.map(function (doc) {
+    var actionsHtml = doc.sourceOrigin === 'individual'
+      ? '<button type="button" class="btn-ghost btn-icon document-edit-toggle" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.editProjects')) + '">' + iconSvg('edit') + '</button>' +
+        '<button type="button" class="btn-ghost btn-icon document-source-remove" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button>'
+      : '';
     return '<tr>' +
       '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
       '<td>' + documentSourceHtml(doc) + '</td>' +
       '<td>' + escapeHtml(documentTypeLabel(doc)) + '</td>' +
       '<td class="document-project-cell">' + documentProjectsHtml(doc) + '</td>' +
-      '<td class="tags-cell">' + documentTagsHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentThemesHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentSubThemesHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
       '<td>' + (doc.scanDate ? escapeHtml(doc.scanDate.slice(0, 10)) : '<span class="empty-hint">\u2014</span>') + '</td>' +
-      '<td>' + (doc.sourceOrigin === 'individual'
-        ? '<button type="button" class="btn-ghost btn-icon document-source-remove" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button>'
-        : '') + '</td>' +
-      '</tr>' + documentProjectEditorHtml(doc);
+      '<td class="document-actions-cell">' + actionsHtml + '</td>' +
+      '</tr>' + documentAssignmentEditorHtml(doc);
   }).join('');
   wireDocumentTableActions();
 }
@@ -4360,6 +4439,19 @@ function checkedProjectCodes(container) {
   });
 }
 
+/** Puce g\xE9n\xE9rique {code, label} \u2014 th\xE8mes/sous-th\xE8mes, contrairement aux projets, n'ont ni statut ni association requise. */
+function chipChoiceHtml(code, label, checked) {
+  return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-code="' + escapeHtml(code) + '">' +
+    '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(label || code) + '</label>';
+}
+
+function checkedChipCodes(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('.chip input[type="checkbox"]:checked')).map(function (checkbox) {
+    return checkbox.closest('.chip').dataset.code;
+  });
+}
+
 function renderCuratedAddProjects() {
   var container = document.getElementById('curated-add-projects');
   if (!container) return;
@@ -4369,6 +4461,54 @@ function renderCuratedAddProjects() {
   }
   container.innerHTML = allProjects.map(function (project) { return projectChoiceHtml(project, false); }).join('');
   wireProjectChoiceChips(container);
+}
+
+// ----------------------------------------------------------------------
+// Th\xE8mes/sous-th\xE8mes \u2014 affectation \xE9ditoriale optionnelle des sources
+// individuelles (issue Documents/Sources : associable \xE0 l'ajout, \xE9ditable
+// dans la liste, m\xEAme pattern que les projets ci-dessus).
+// ----------------------------------------------------------------------
+var themesLoaded = false;
+var allThemes = [];
+var allSubThemes = [];
+
+function renderCuratedAddThemes() {
+  var container = document.getElementById('curated-add-themes');
+  if (!container) return;
+  container.innerHTML = allThemes.length
+    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, false); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  wireProjectChoiceChips(container);
+}
+
+function renderCuratedAddSubThemes() {
+  var container = document.getElementById('curated-add-subthemes');
+  if (!container) return;
+  container.innerHTML = allSubThemes.length
+    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, false); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  wireProjectChoiceChips(container);
+}
+
+function loadThemesAndSubThemes() {
+  if (themesLoaded) return;
+  themesLoaded = true;
+  google.script.run
+    .withSuccessHandler(function (themes) {
+      allThemes = themes;
+      renderCuratedAddThemes();
+      if (expandedSourceKey) applyDocumentFilters();
+    })
+    .withFailureHandler(function () { themesLoaded = false; })
+    .api_listThemes();
+  google.script.run
+    .withSuccessHandler(function (subThemes) {
+      allSubThemes = subThemes;
+      renderCuratedAddSubThemes();
+      if (expandedSourceKey) applyDocumentFilters();
+    })
+    .withFailureHandler(function () { themesLoaded = false; })
+    .api_listSubThemes();
 }
 
 function removeCuratedSourceAction(sourceKey) {
@@ -4387,7 +4527,7 @@ function removeCuratedSourceAction(sourceKey) {
     .api_removeCuratedSource(sourceKey);
 }
 
-function saveCuratedSourceProjects(sourceKey, projectCodes) {
+function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes) {
   var result = document.getElementById('curated-sources-result');
   if (!projectCodes.length) {
     result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
@@ -4404,8 +4544,36 @@ function saveCuratedSourceProjects(sourceKey, projectCodes) {
     .withFailureHandler(function (err) {
       result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_updateCuratedSourceProjects(sourceKey, projectCodes);
+    .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes);
 }
+
+function showCuratedSourceForm() {
+  var card = document.getElementById('curated-source-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCuratedSourceForm() {
+  document.getElementById('curated-source-form-card').hidden = true;
+}
+
+function resetCuratedSourceForm() {
+  document.getElementById('curated-add-url').value = '';
+  document.getElementById('curated-add-kind').value = 'document';
+  renderCuratedAddProjects();
+  renderCuratedAddThemes();
+  renderCuratedAddSubThemes();
+  document.getElementById('curated-sources-result').innerHTML = '';
+}
+
+document.getElementById('btn-add-individual-source').addEventListener('click', function () {
+  showCuratedSourceForm();
+});
+
+document.getElementById('curated-add-cancel').addEventListener('click', function () {
+  resetCuratedSourceForm();
+  hideCuratedSourceForm();
+});
 
 document.getElementById('curated-add-btn').addEventListener('click', function () {
   var input = document.getElementById('curated-add-url');
@@ -4413,6 +4581,8 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
   if (!url) return;
   var kind = document.getElementById('curated-add-kind').value;
   var projectCodes = checkedProjectCodes(document.getElementById('curated-add-projects'));
+  var themeCodes = checkedChipCodes(document.getElementById('curated-add-themes'));
+  var subThemeCodes = checkedChipCodes(document.getElementById('curated-add-subthemes'));
   if (!projectCodes.length) {
     document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
     return;
@@ -4423,17 +4593,16 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
   google.script.run
     .withSuccessHandler(function () {
       button.disabled = false;
-      input.value = '';
-      renderCuratedAddProjects();
-      document.getElementById('curated-sources-result').innerHTML = '';
       documentsLoaded = false;
       loadDocuments();
+      resetCuratedSourceForm();
+      hideCuratedSourceForm();
     })
     .withFailureHandler(function (err) {
       button.disabled = false;
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_addCuratedSource(url, kind, projectCodes);
+    .api_addCuratedSource(url, kind, projectCodes, themeCodes, subThemeCodes);
 });
 
 // ----------------------------------------------------------------------
@@ -5002,17 +5171,23 @@ google.script.run
     listCuratedSources() {
       return listCuratedSources();
     },
-    addCuratedSource(urlOrId, kind, projectCodes) {
-      return addCuratedSource(urlOrId, kind, projectCodes);
+    addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes) {
+      return addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes);
     },
-    updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes) {
-      return updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes);
+    updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes) {
+      return updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes);
     },
     removeCuratedSource(sourceIdOrShortcutId) {
       removeCuratedSource(sourceIdOrShortcutId);
     },
     getDocuments() {
       return buildDocumentSummaries();
+    },
+    listThemes() {
+      return Referentiel.themes();
+    },
+    listSubThemes() {
+      return Referentiel.subThemes();
     },
     listProjects() {
       return listProjects();
@@ -5070,10 +5245,12 @@ function api_resolveDriveFiles(ids) { return App.api.resolveDriveFiles(ids); }
 function api_getAutomationSettings() { return App.api.getAutomationSettings(); }
 function api_setAutomationSettings(values) { return App.api.setAutomationSettings(values); }
 function api_listCuratedSources() { return App.api.listCuratedSources(); }
-function api_addCuratedSource(urlOrId, kind, projectCodes) { return App.api.addCuratedSource(urlOrId, kind, projectCodes); }
-function api_updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes) { return App.api.updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes); }
+function api_addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes) { return App.api.addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes); }
+function api_updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes) { return App.api.updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes); }
 function api_removeCuratedSource(sourceIdOrShortcutId) { return App.api.removeCuratedSource(sourceIdOrShortcutId); }
 function api_getDocuments() { return App.api.getDocuments(); }
+function api_listThemes() { return App.api.listThemes(); }
+function api_listSubThemes() { return App.api.listSubThemes(); }
 function api_listProjects() { return App.api.listProjects(); }
 function api_createProject(input) { return App.api.createProject(input); }
 function api_updateProject(input) { return App.api.updateProject(input); }

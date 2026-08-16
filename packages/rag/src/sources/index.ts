@@ -36,6 +36,9 @@ export interface CuratedSource {
   addedAt: string;
   kind: CuratedSourceKind;
   projectCodes: string[];
+  /** Affectation éditoriale optionnelle — jamais requise, contrairement à projectCodes. */
+  themeCodes: string[];
+  subThemeCodes: string[];
   /** false pour toute source héritée sans affectation explicite. */
   assigned: boolean;
   /** true si le raccourci ne porte plus aucun ID de cible. */
@@ -82,6 +85,24 @@ function validatedProjectCodes_(projectCodes: string[]): string[] {
   return validateSourceProjectCodes(projectCodes, Referentiel.projects().map(project => project.code));
 }
 
+/** Normalisation/validation d'une affectation éditoriale optionnelle (thèmes/sous-thèmes) — jamais requise, contrairement aux projets. */
+export function validateSourceThemeCodes(codes: string[] | undefined, knownCodes: string[]): string[] {
+  if (!codes || !codes.length) return [];
+  const normalized = Array.from(new Set(codes.map(code => String(code || '').trim().toUpperCase()).filter(Boolean))).sort();
+  const known = new Set(knownCodes.map(code => code.trim().toUpperCase()));
+  const unknown = normalized.filter(code => !known.has(code));
+  if (unknown.length) throw new ValidationError(`Unknown code(s): ${unknown.join(', ')}.`);
+  return normalized;
+}
+
+function validatedThemeCodes_(themeCodes: string[] | undefined): string[] {
+  return validateSourceThemeCodes(themeCodes, Referentiel.themes().map(theme => theme.code));
+}
+
+function validatedSubThemeCodes_(subThemeCodes: string[] | undefined): string[] {
+  return validateSourceThemeCodes(subThemeCodes, Referentiel.subThemes().map(subTheme => subTheme.code));
+}
+
 function activeBinding_(binding: DriveSourceEntry | undefined): DriveSourceEntry | undefined {
   return binding && binding.status !== 'deleted' ? binding : undefined;
 }
@@ -103,6 +124,8 @@ function toCuratedSource_(
     addedAt: active?.createdAt || shortcut.getDateCreated().toISOString(),
     kind: (active?.kind as CuratedSourceKind | undefined) || fallbackKind,
     projectCodes: active?.projectCodes || [],
+    themeCodes: active?.themeCodes || [],
+    subThemeCodes: active?.subThemeCodes || [],
     assigned: !!active?.projectCodes.length,
     broken: !targetId,
     shortcutMissing: false
@@ -120,6 +143,8 @@ function registryOnlySource_(binding: DriveSourceEntry): CuratedSource {
     addedAt: binding.createdAt,
     kind: binding.kind as CuratedSourceKind,
     projectCodes: binding.projectCodes,
+    themeCodes: binding.themeCodes,
+    subThemeCodes: binding.subThemeCodes,
     assigned: binding.projectCodes.length > 0,
     broken: false,
     shortcutMissing: true
@@ -185,7 +210,9 @@ function upsertBinding_(
   shortcutId: string,
   targetName: string,
   kind: CuratedSourceKind,
-  projectCodes: string[]
+  projectCodes: string[],
+  themeCodes: string[],
+  subThemeCodes: string[]
 ): DriveSourceEntry {
   const repo = driveSourcesRepo();
   const patch = {
@@ -195,6 +222,8 @@ function upsertBinding_(
     kind,
     displayName: targetName,
     projectCodes,
+    themeCodes,
+    subThemeCodes,
     status: 'active' as const
   };
 
@@ -218,10 +247,23 @@ function upsertBinding_(
   }
 }
 
-function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[]): void {
+function updateLegacyDocumentProjection_(
+  targetId: string,
+  projectCodes: string[],
+  themeCodes: string[],
+  subThemeCodes: string[],
+  kind: CuratedSourceKind
+): void {
   const repo = documentsRepo();
   const document = repo.findAll(true).find(entry => entry.driveId === targetId);
-  if (document && projectCodes.length) repo.update(document.id, { projectCode: projectCodes[0] });
+  if (!document) return;
+  const patch: { projectCode?: string; themes?: string[]; subThemes?: string[]; typeCode?: string } = { themes: themeCodes, subThemes: subThemeCodes };
+  if (projectCodes.length) patch.projectCode = projectCodes[0];
+  // Le type d'une note de réunion est déterministe (voir resolveTypeCode,
+  // discovery/index.ts) ; celui d'un document ordinaire dépend du MIME type
+  // et ne peut pas être ré-inféré sans re-scanner — laissé inchangé dans ce cas.
+  if (kind === 'meetingNote') patch.typeCode = 'NOTE_REUNION';
+  repo.update(document.id, patch);
 }
 
 function resetDriveCursor_(): void {
@@ -235,9 +277,13 @@ function resetDriveCursor_(): void {
 export function addCuratedSource(
   urlOrId: string,
   kind: CuratedSourceKind = 'document',
-  projectCodes: string[] = []
+  projectCodes: string[] = [],
+  themeCodes: string[] = [],
+  subThemeCodes: string[] = []
 ): CuratedSource {
   const normalizedProjects = validatedProjectCodes_(projectCodes);
+  const normalizedThemes = validatedThemeCodes_(themeCodes);
+  const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
   const folderId = folderIdForKind_(kind);
   const targetId = parseDriveFileId(urlOrId);
   if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
@@ -257,22 +303,35 @@ export function addCuratedSource(
     shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
   }
 
-  upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects);
-  updateLegacyDocumentProjection_(targetId, normalizedProjects);
+  upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedThemes, normalizedSubThemes);
+  updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, kind);
   resetDriveCursor_();
   return listCuratedSources().find(source => source.targetId === targetId)!;
 }
 
-/** Modifie l'affectation sans attendre un nouveau scan ni un changement de hash. */
-export function updateCuratedSourceProjects(sourceIdOrShortcutId: string, projectCodes: string[]): CuratedSource {
+/** Modifie l'affectation complète (type + projets + thèmes/sous-thèmes) sans attendre un nouveau scan ni un changement de hash. */
+export function updateCuratedSourceAssignment(
+  sourceIdOrShortcutId: string,
+  kind: CuratedSourceKind,
+  projectCodes: string[],
+  themeCodes: string[] = [],
+  subThemeCodes: string[] = []
+): CuratedSource {
+  const normalizedKind: CuratedSourceKind = kind === 'meetingNote' ? 'meetingNote' : 'document';
   const normalizedProjects = validatedProjectCodes_(projectCodes);
+  const normalizedThemes = validatedThemeCodes_(themeCodes);
+  const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
   const source = listCuratedSources().find(
     candidate => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
   );
   if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
 
-  upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, normalizedProjects);
-  updateLegacyDocumentProjection_(source.targetId, normalizedProjects);
+  // Le raccourci de navigation n'est pas déplacé entre Documents to scan/
+  // Meeting notes quand le type change : le scan gouverné lit DRIVE_SOURCES
+  // directement (enumerateScanFolderFiles), jamais l'emplacement physique du
+  // raccourci — un déplacement resterait cosmétique, pas fonctionnel.
+  upsertBinding_(source.targetId, source.shortcutId, source.targetName, normalizedKind, normalizedProjects, normalizedThemes, normalizedSubThemes);
+  updateLegacyDocumentProjection_(source.targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, normalizedKind);
   resetDriveCursor_();
   return listCuratedSources().find(candidate => candidate.targetId === source.targetId)!;
 }
@@ -290,7 +349,7 @@ export function removeCuratedSource(sourceIdOrShortcutId: string): void {
   // si sa cible existe aussi dans un dossier global, ce chemin ne pourra
   // pas la réintroduire après la disparition du raccourci.
   if (!binding && source.targetId) {
-    binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, []);
+    binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], [], []);
   }
   if (binding && binding.status !== 'deleted') repo.softDelete(binding.id);
   if (source.shortcutId) {

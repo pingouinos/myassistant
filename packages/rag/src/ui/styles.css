@@ -400,7 +400,7 @@ button {
   color: var(--text);
 }
 .curated-add-row input[type="text"] { flex: 1; min-width: 220px; }
-.curated-add-actions { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.curated-add-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
 .curated-sources-panel .folder-selection-row { background: var(--panel); }
 .source-project-field { margin: 2px 0 12px; }
 .source-project-label { margin-bottom: 7px; color: var(--text); font-size: 12.5px; font-weight: 600; }
@@ -452,23 +452,25 @@ button {
 .doc-table td a { color: var(--primary); }
 .doc-table tbody tr:last-child td { border-bottom: none; }
 .doc-table td .pill { margin: 1px 3px 1px 0; }
-.document-project-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-.document-project-summary .btn-small { margin-left: 2px; }
+.document-actions-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.document-kind-select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+  min-width: 220px;
+}
 .document-project-editor-row td { padding: 0; background: #f8fafc; white-space: normal; }
 .document-project-editor {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 14px;
   padding: 14px 16px;
   border-left: 3px solid var(--primary);
 }
-.document-project-editor > div:first-child { flex: 1; min-width: 0; }
-.document-project-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-
-@media (max-width: 760px) {
-  .document-project-editor { align-items: stretch; flex-direction: column; }
-}
+.document-project-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 @media (max-width: 760px) {
   .app-body { flex-direction: column; }
