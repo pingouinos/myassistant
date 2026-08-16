@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 41359f1 — 2026-08-16T18:54:39.512Z
+ * Build   : 81b37cb — 2026-08-16T19:47:58.160Z
  */
-var BUILD_INFO = { sha: '41359f1', date: '2026-08-16T18:54:39.512Z' };
+var BUILD_INFO = { sha: '81b37cb', date: '2026-08-16T19:47:58.160Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -491,9 +491,9 @@ var App = (() => {
   function canOverwriteWithSuggestion(existing) {
     return !existing || existing.validationStatus === "suggested";
   }
-  function manualLabelsToRetire(rows, keepCodes) {
+  function labelsToRetireByOrigin(rows, origin, keepCodes) {
     const keep = new Set(keepCodes);
-    return rows.filter((row) => row.origin === "manual" && !keep.has(row.labelCode));
+    return rows.filter((row) => row.origin === origin && !keep.has(row.labelCode));
   }
   function computeEffectiveCodes(rows) {
     const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
@@ -535,10 +535,13 @@ var App = (() => {
       });
     }
     /**
-     * Validation gouvernée/manuelle (`origin:'manual'`) — l'action humaine
-     * est toujours autoritaire, contrairement à `suggest()`.
+     * Validation gouvernée (`origin:'manual'` saisi dans l'app, ou
+     * `origin:'gmail'` lu depuis un label Gmail réellement appliqué) —
+     * l'action humaine est toujours autoritaire, contrairement à `suggest()`.
+     * Les deux origines coexistent par union (`computeEffectiveCodes`) plutôt
+     * que de s'écraser l'une l'autre.
      */
-    static setManualValidated(indexSpreadsheetId, entityId, labelCode, validatedBy = "") {
+    static setValidated(indexSpreadsheetId, entityId, labelCode, origin, validatedBy = "") {
       const r = repo(indexSpreadsheetId);
       const id = Ids.labelId(entityId, labelCode);
       const existing = r.findById(id);
@@ -548,7 +551,7 @@ var App = (() => {
           id,
           entityId,
           labelCode,
-          origin: "manual",
+          origin,
           disposition: "include",
           propagation: "to_chunks",
           ruleIds: [],
@@ -562,7 +565,7 @@ var App = (() => {
       }
       r.update(id, {
         status: "active",
-        origin: "manual",
+        origin,
         disposition: "include",
         propagation: "to_chunks",
         validationStatus: "validated",
@@ -571,15 +574,16 @@ var App = (() => {
       });
     }
     /**
-     * Retire les labels `origin:'manual'` de cet entityId dont le code n'est
-     * plus dans `keepCodes` (suppression logique, jamais physique — règle
-     * d'or #13). Ne touche jamais les suggestions du classifieur
-     * (`origin:'rule'`).
+     * Retire les labels de cette origine (`manual` ou `gmail`) pour cet
+     * entityId dont le code n'est plus dans `keepCodes` (suppression
+     * logique, jamais physique — règle d'or #13). Ne touche jamais une autre
+     * origine — une réconciliation Gmail au scan suivant ne retire jamais un
+     * label saisi à la main dans l'app, et réciproquement.
      */
-    static retireManual(indexSpreadsheetId, entityId, keepCodes) {
+    static retireOrigin(indexSpreadsheetId, entityId, origin, keepCodes) {
       const r = repo(indexSpreadsheetId);
       const rows = r.findBy((row) => row.entityId === entityId);
-      const toRetire = manualLabelsToRetire(rows, keepCodes);
+      const toRetire = labelsToRetireByOrigin(rows, origin, keepCodes);
       if (!toRetire.length) return;
       r.updateMany(toRetire.map((row) => ({ id: row.id, status: "deleted" })));
     }

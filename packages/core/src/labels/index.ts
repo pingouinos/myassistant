@@ -26,7 +26,9 @@
 import { Ids } from '../ids';
 import { SheetRepository, Entity, Schema, ensureWorkbook, schemaColumns } from '../data';
 
-export type LabelOrigin = 'rule' | 'manual';
+/** 'manual' = saisi dans l'app ; 'gmail' = lu depuis les labels réellement appliqués à un thread Gmail — les deux sont validés d'emblée et coexistent (union), chacun ne retirant que ses propres lignes au fil des scans/éditions. */
+export type LabelOrigin = 'rule' | 'manual' | 'gmail';
+export type ValidatedLabelOrigin = 'manual' | 'gmail';
 export type LabelDisposition = 'include' | 'exclude';
 export type LabelPropagation = 'self_only' | 'to_chunks';
 export type LabelValidationStatus = 'suggested' | 'validated' | 'rejected';
@@ -103,10 +105,10 @@ export function canOverwriteWithSuggestion(existing: EntityLabel | undefined): b
   return !existing || existing.validationStatus === 'suggested';
 }
 
-/** Lignes `origin:'manual'` à retirer (soft-delete) car leur code n'est plus dans `keepCodes` — ne retourne jamais une ligne `origin:'rule'`. Cœur pur de `EntityLabels.retireManual`. */
-export function manualLabelsToRetire(rows: EntityLabel[], keepCodes: string[]): EntityLabel[] {
+/** Lignes de cette origine à retirer (soft-delete) car leur code n'est plus dans `keepCodes` — ne touche jamais une autre origine (une réconciliation Gmail ne retire jamais un label saisi manuellement, et réciproquement). Cœur pur de `EntityLabels.retireOrigin`. */
+export function labelsToRetireByOrigin(rows: EntityLabel[], origin: ValidatedLabelOrigin, keepCodes: string[]): EntityLabel[] {
   const keep = new Set(keepCodes);
-  return rows.filter(row => row.origin === 'manual' && !keep.has(row.labelCode));
+  return rows.filter(row => row.origin === origin && !keep.has(row.labelCode));
 }
 
 /**
@@ -161,10 +163,13 @@ export class EntityLabels {
   }
 
   /**
-   * Validation gouvernée/manuelle (`origin:'manual'`) — l'action humaine
-   * est toujours autoritaire, contrairement à `suggest()`.
+   * Validation gouvernée (`origin:'manual'` saisi dans l'app, ou
+   * `origin:'gmail'` lu depuis un label Gmail réellement appliqué) —
+   * l'action humaine est toujours autoritaire, contrairement à `suggest()`.
+   * Les deux origines coexistent par union (`computeEffectiveCodes`) plutôt
+   * que de s'écraser l'une l'autre.
    */
-  static setManualValidated(indexSpreadsheetId: string, entityId: string, labelCode: string, validatedBy = ''): void {
+  static setValidated(indexSpreadsheetId: string, entityId: string, labelCode: string, origin: ValidatedLabelOrigin, validatedBy = ''): void {
     const r = repo(indexSpreadsheetId);
     const id = Ids.labelId(entityId, labelCode);
     const existing = r.findById(id);
@@ -175,7 +180,7 @@ export class EntityLabels {
         id,
         entityId,
         labelCode,
-        origin: 'manual',
+        origin,
         disposition: 'include',
         propagation: 'to_chunks',
         ruleIds: [],
@@ -190,7 +195,7 @@ export class EntityLabels {
 
     r.update(id, {
       status: 'active',
-      origin: 'manual',
+      origin,
       disposition: 'include',
       propagation: 'to_chunks',
       validationStatus: 'validated',
@@ -200,15 +205,16 @@ export class EntityLabels {
   }
 
   /**
-   * Retire les labels `origin:'manual'` de cet entityId dont le code n'est
-   * plus dans `keepCodes` (suppression logique, jamais physique — règle
-   * d'or #13). Ne touche jamais les suggestions du classifieur
-   * (`origin:'rule'`).
+   * Retire les labels de cette origine (`manual` ou `gmail`) pour cet
+   * entityId dont le code n'est plus dans `keepCodes` (suppression
+   * logique, jamais physique — règle d'or #13). Ne touche jamais une autre
+   * origine — une réconciliation Gmail au scan suivant ne retire jamais un
+   * label saisi à la main dans l'app, et réciproquement.
    */
-  static retireManual(indexSpreadsheetId: string, entityId: string, keepCodes: string[]): void {
+  static retireOrigin(indexSpreadsheetId: string, entityId: string, origin: ValidatedLabelOrigin, keepCodes: string[]): void {
     const r = repo(indexSpreadsheetId);
     const rows = r.findBy(row => row.entityId === entityId);
-    const toRetire = manualLabelsToRetire(rows, keepCodes);
+    const toRetire = labelsToRetireByOrigin(rows, origin, keepCodes);
     if (!toRetire.length) return;
     r.updateMany(toRetire.map(row => ({ id: row.id, status: 'deleted' } as { id: string } & Partial<EntityLabel>)));
   }

@@ -24,7 +24,7 @@ import {
 } from './sources';
 import { DRIVE_SCAN_JOB_NAME } from './jobs';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
-import { buildThreadSummaries, updateThreadLabels, ThreadSummary } from './threads';
+import { buildThreadSummaries, ThreadSummary } from './threads';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 import {
   listProjects, createProject, updateProject, ProjectInput,
@@ -32,6 +32,7 @@ import {
   createProjectPlannerWorkbook, associateProjectPlannerWorkbook, removeProjectPlannerWorkbook
 } from './admin';
 import type { Project, Label } from '@myassistant/core';
+import { importGmailLabelsAsClassificationLabels, GmailLabelImportResult } from './mail/labels';
 import type { GmailLabelInfo } from './mail/labels';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
@@ -257,14 +258,11 @@ export const api = {
   listLabels(): Label[] {
     return Referentiel.labels();
   },
-  upsertLabel(patch: Label): Label {
-    return Referentiel.upsertLabel(patch);
+  importGmailLabels(): GmailLabelImportResult {
+    return importGmailLabelsAsClassificationLabels();
   },
   getThreads(): ThreadSummary[] {
     return buildThreadSummaries();
-  },
-  updateThreadLabels(threadId: string, labelCodes: string[]): void {
-    updateThreadLabels(threadId, labelCodes);
   },
   listProjects(): Project[] {
     return listProjects();

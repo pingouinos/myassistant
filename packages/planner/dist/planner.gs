@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 41359f1 — 2026-08-16T18:54:39.622Z
+ * Build   : 81b37cb — 2026-08-16T19:47:58.263Z
  */
-var BUILD_INFO = { sha: '41359f1', date: '2026-08-16T18:54:39.622Z' };
+var BUILD_INFO = { sha: '81b37cb', date: '2026-08-16T19:47:58.263Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;

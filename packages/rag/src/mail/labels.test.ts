@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, ProjectStatus } from '@myassistant/core';
-import { activeProjectLabels } from './labels';
+import { activeProjectLabels, sanitizeLabelCode } from './labels';
 
 function project(code: string, projectStatus: ProjectStatus, gmailLabelIds: string[]): Project {
   return {
@@ -42,5 +42,23 @@ describe('activeProjectLabels', () => {
     const legacy = project('LEGACY', 'in_progress', ['Label_1']);
     (legacy as unknown as { projectStatus: string }).projectStatus = 'active';
     expect(activeProjectLabels([legacy])).toEqual([]);
+  });
+});
+
+describe('sanitizeLabelCode', () => {
+  it('flattens a nested Gmail label into one code', () => {
+    expect(sanitizeLabelCode('Projets/Migration')).toBe('PROJETS_MIGRATION');
+  });
+
+  it('strips accents', () => {
+    expect(sanitizeLabelCode('Réunions équipe')).toBe('REUNIONS_EQUIPE');
+  });
+
+  it('collapses punctuation/whitespace runs and trims leading/trailing underscores', () => {
+    expect(sanitizeLabelCode('  weird!! name__')).toBe('WEIRD_NAME');
+  });
+
+  it('returns an empty string for a name with no usable character', () => {
+    expect(sanitizeLabelCode('###')).toBe('');
   });
 });

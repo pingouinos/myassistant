@@ -69,6 +69,46 @@ export function createProjectGmailLabel(code: string, prefix: string): GmailLabe
   return { id: created.id!, name: created.name! };
 }
 
+/** Code de vocabulaire à partir d'un nom de label Gmail (espaces/accents/hiérarchie "/" → underscore) — export pour être testable directement. */
+export function sanitizeLabelCode(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '') // diacritiques isolés par la décomposition NFD (é → e + U+0301)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
+export interface GmailLabelImportResult {
+  imported: number;
+  skipped: number;
+}
+
+/**
+ * Importe les labels Gmail créés par l'utilisateur dans le référentiel
+ * `LABELS` (classification de contenu, voir core/labels) — additif
+ * uniquement, jamais de suppression d'un label déjà présent. Gmail sert de
+ * référentiel : un label renommé dans Gmail après un premier import produit
+ * une nouvelle ligne au prochain import plutôt qu'un renommage en place —
+ * un suivi par ID Gmail (vraie synchronisation bidirectionnelle) est un
+ * chantier séparé, volontairement pas fait ici.
+ */
+export function importGmailLabelsAsClassificationLabels(): GmailLabelImportResult {
+  const gmailLabels = listUserGmailLabels();
+  let imported = 0;
+  let skipped = 0;
+  gmailLabels.forEach(gmailLabel => {
+    const code = sanitizeLabelCode(gmailLabel.name);
+    if (!code) {
+      skipped++;
+      return;
+    }
+    Referentiel.upsertLabel({ code, label: gmailLabel.name });
+    imported++;
+  });
+  return { imported, skipped };
+}
+
 let permanentLabelIdCache: string | null | undefined;
 
 /** ID Gmail du label "permanent" (ex. PLM/Permanent) — résolu par nom une fois par exécution, puis mis en cache en mémoire (pas CacheService : la durée de vie d'une exécution suffit). */

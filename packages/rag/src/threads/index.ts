@@ -1,12 +1,12 @@
 /**
- * Vue et édition des labels des fils Gmail — miroir de `documents/index.ts`
- * pour les threads. Contrairement aux documents, un thread n'a ni source
- * gouvernée ni classification automatique (voir mail/fetch.ts) : ses
- * labels sont toujours `origin:'manual'`, saisis ici plutôt que dans la
- * feuille THREADS directement.
+ * Vue en lecture seule des fils Gmail et de leurs labels. Contrairement
+ * aux documents, un thread n'a pas de gestion de label côté MyAssistant :
+ * Gmail est l'unique référentiel — ses labels réellement appliqués sont
+ * importés tels quels au scan mail (voir mail/fetch.ts, origin:'gmail'),
+ * jamais édités ici.
  */
 
-import { Referentiel, getConfig, threadsRepo, EntityLabels, ValidationError } from '@myassistant/core';
+import { Referentiel } from '@myassistant/core';
 
 export interface ThreadSummary {
   id: string;
@@ -49,18 +49,4 @@ export function buildThreadSummaries(): ThreadSummary[] {
       confidentiality: thread.confidentiality
     }))
     .sort((a, b) => b.lastMessageDate.localeCompare(a.lastMessageDate));
-}
-
-/** Édition manuelle des labels d'un thread — toujours `origin:'manual'`, jamais écrasée par un mécanisme automatique (aucun n'existe pour les threads). */
-export function updateThreadLabels(threadId: string, labelCodes: string[]): void {
-  const knownCodes = new Set(Referentiel.labels().map(label => label.code));
-  const normalized = Array.from(new Set(labelCodes.map(code => String(code || '').trim().toUpperCase()).filter(Boolean))).sort();
-  const unknown = normalized.filter(code => !knownCodes.has(code));
-  if (unknown.length) throw new ValidationError(`Unknown code(s): ${unknown.join(', ')}.`);
-
-  const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-  normalized.forEach(code => EntityLabels.setManualValidated(indexSpreadsheetId, threadId, code));
-  EntityLabels.retireManual(indexSpreadsheetId, threadId, normalized);
-
-  threadsRepo().update(threadId, { labels: EntityLabels.effectiveCodes(indexSpreadsheetId, threadId) });
 }
