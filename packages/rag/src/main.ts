@@ -80,6 +80,13 @@ export function onRenderMarkdownTrigger(): void {
   Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onRenderMarkdownTrigger', getConfig().notifyEmail, () => {
     const result = renderMarkdown();
     Logger_.info('rag.onRenderMarkdownTrigger', `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
+    if (result.cancelledProjectCodes.length > 0) {
+      Logger_.warn(
+        'rag.onRenderMarkdownTrigger',
+        'Cancelled project corpora require manual removal from their Gems',
+        result.cancelledProjectCodes.join(', ')
+      );
+    }
   });
 }
 

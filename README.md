@@ -35,11 +35,13 @@ npm run build        # produit packages/*/dist/*.gs
 2. Ouvrir ce fichier, tout sélectionner, tout copier.
 3. Dans l'éditeur Apps Script du module concerné (`script.google.com`), coller dans l'unique fichier `.gs` du projet (en remplaçant son contenu), enregistrer.
 4. Si `packages/<module>/appsscript.json` a changé : le recopier à la main dans le manifeste (**Paramètres du projet > afficher le fichier manifeste**) — il n'est jamais transporté par le build.
-5. Pour une webapp (`backlog`, `planner`) : **Déployer > Gérer les déploiements > créer une nouvelle version**, sinon les visiteurs continuent de voir l'ancien code.
+5. Pour une webapp (`rag`, `backlog`, `planner`) : **Déployer > Gérer les déploiements > créer une nouvelle version**, sinon les visiteurs continuent de voir l'ancien code. Cette étape est notamment indispensable pour publier le sélecteur fermé de statut dans l'UI RAG.
 
 **Règle absolue : le flux est à sens unique.** Ne jamais modifier le code directement dans l'éditeur Apps Script — le prochain collage l'écraserait silencieusement. Un correctif se fait dans le repo, puis se recompile/recolle.
 
 `ScriptProperties` (IDs de classeurs/dossiers, jamais en dur dans le code) : à saisir une fois par projet, dans **Paramètres du projet > Propriétés du script** — `scripts/print-properties.mjs` génère le bloc exact à partir d'un `plm-toolkit.local.json` local (jamais commité, voir son en-tête pour le format).
+
+**Migration du statut des projets.** Avant de déployer une version qui applique le vocabulaire fermé de l'issue #33, exécuter `npm run migrate:project-status` pour auditer `PROJECTS.projectStatus`, puis `npm run migrate:project-status -- --apply` pour appliquer les conversions annoncées et la liste déroulante de validation dans la Sheet. Le second appel considère explicitement les cellules vides comme des projets `in_progress`, crée une sauvegarde locale ignorée par Git et refuse toute écriture si une valeur inconnue exige une décision humaine. Déployer ensuite les nouveaux bundles : leur clé de cache du référentiel est différente, les anciennes valeurs en cache ne restent donc pas actives pendant six heures.
 
 **Ce qui n'est *pas* encore en place** (décrit dans `ARCHITECTURE.md` §3.5/§3.7 comme la cible, mais pas câblé) : la GitHub Action qui compilerait et commiterait les bundles à chaque push (donnerait des URLs `raw.githubusercontent.com` stables à copier), et `clasp` (présent en dépendance, mais aucun `.clasp.json` ne relie encore les trois projets Apps Script existants). Ni l'un ni l'autre n'est nécessaire pour déployer aujourd'hui — l'étape manuelle ci-dessus suffit.
 

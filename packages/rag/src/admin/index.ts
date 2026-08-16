@@ -12,7 +12,18 @@
  * sans aucun d'eux.
  */
 
-import { Referentiel, Project, ValidationError, getConfig, ensurePlannerWorkbook, parseDriveFileId, DriveIndex } from '@myassistant/core';
+import {
+  Referentiel,
+  Project,
+  ProjectStatus,
+  PROJECT_STATUS_VALUES,
+  isValidProjectStatus,
+  ValidationError,
+  getConfig,
+  ensurePlannerWorkbook,
+  parseDriveFileId,
+  DriveIndex
+} from '@myassistant/core';
 import { listUserGmailLabels, createProjectGmailLabel, GmailLabelInfo } from '../mail/labels';
 
 /** Code projet : majuscules/chiffres/underscore — c'est une clé étrangère lisible (référencée par DOCUMENTS, THREADS, ACTIONS...), pas un libellé. */
@@ -27,6 +38,8 @@ export interface ProjectInput {
   endDate?: string;
 }
 
+type ProjectPatch = Omit<Partial<Project>, 'projectStatus'> & { projectStatus?: ProjectStatus };
+
 export function listProjects(): Project[] {
   return Referentiel.projects();
 }
@@ -37,7 +50,7 @@ export function createProject(input: ProjectInput): Project {
   if (Referentiel.projects().some(p => p.code === code)) {
     throw new ValidationError(`Project code "${code}" already exists.`);
   }
-  return Referentiel.upsertProject({ ...sanitize(input), code });
+  return Referentiel.upsertProject({ ...sanitizeProjectInput(input, 'in_progress'), code });
 }
 
 /** Mise à jour : le code identifie la ligne, il n'est jamais modifiable (des entités d'autres modules le référencent déjà). */
@@ -46,7 +59,7 @@ export function updateProject(input: ProjectInput): Project {
   if (!Referentiel.projects().some(p => p.code === code)) {
     throw new ValidationError(`Unknown project code "${code}".`);
   }
-  return Referentiel.upsertProject({ ...sanitize(input), code });
+  return Referentiel.upsertProject({ ...sanitizeProjectInput(input), code });
 }
 
 function normalizeCode(raw: string): string {
@@ -57,12 +70,29 @@ function normalizeCode(raw: string): string {
   return code;
 }
 
-/** N'expose que les champs d'identité : les champs d'association (spreadsheetId, gmailLabelIds, milestonesSpreadsheetId...) sont écrits par leurs propres flux, jamais par ce formulaire. */
-function sanitize(input: ProjectInput): Partial<Project> {
-  const patch: Partial<Project> = {};
+function normalizeProjectStatus(raw: string): ProjectStatus {
+  const status = String(raw).trim();
+  if (!isValidProjectStatus(status)) {
+    throw new ValidationError(
+      `Invalid project status "${raw}" — expected one of: ${PROJECT_STATUS_VALUES.join(', ')}.`
+    );
+  }
+  return status;
+}
+
+/**
+ * N'expose que les champs d'identité : les champs d'association
+ * (spreadsheetId, gmailLabelIds, milestonesSpreadsheetId...) sont écrits
+ * par leurs propres flux, jamais par ce formulaire. Le défaut n'est fourni
+ * que par createProject ; une mise à jour partielle sans statut préserve la
+ * valeur existante, tandis qu'une valeur explicite vide/inconnue est rejetée.
+ */
+export function sanitizeProjectInput(input: ProjectInput, defaultStatus?: ProjectStatus): ProjectPatch {
+  const patch: ProjectPatch = {};
   if (input.label !== undefined) patch.label = String(input.label).trim();
   if (input.scope !== undefined) patch.scope = String(input.scope).trim();
-  if (input.projectStatus !== undefined) patch.projectStatus = String(input.projectStatus).trim();
+  if (input.projectStatus !== undefined) patch.projectStatus = normalizeProjectStatus(input.projectStatus);
+  else if (defaultStatus !== undefined) patch.projectStatus = defaultStatus;
   if (input.startDate !== undefined) patch.startDate = String(input.startDate).trim();
   if (input.endDate !== undefined) patch.endDate = String(input.endDate).trim();
   return patch;

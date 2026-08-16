@@ -240,6 +240,20 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-017 — Statut projet fermé et garde unique des automatismes
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.3.1 · **Issue** : #33
+
+**Décision.** `PROJECTS.projectStatus` n'est plus un texte libre. Les seuls codes persistés sont `in_progress`, `paused`, `completed` et `cancelled`. Seul `in_progress` autorise le scan Gmail, le scan Drive gouverné par le projet et la génération de son corpus GEM. Une valeur absente, historique ou inconnue échoue fermée et n'active aucun automatisme.
+
+**Cycle du corpus.** `paused` et `completed` conservent le dernier corpus comme instantané figé, sans nouvelle génération. `cancelled` l'archive logiquement et déclenche dès l'enregistrement une alerte demandant le retrait manuel des fichiers Knowledge déjà attachés : ne plus écrire un fichier Drive ne le détache pas du Gem. L'archivage physique attend le registre `GEM_FILES`. Les codes métier sont distincts du `status: active | deleted` technique commun.
+
+**Sources partagées.** Une source associée à plusieurs projets continue d'être scannée si au moins un projet est `in_progress`, puis le renderer l'exclut de tous les scopes inactifs. Le déploiement intermédiaire, où `scanFolderIds` reste global et sans association projet, ne peut garantir qu'une coupure globale lorsque aucun projet n'est actif ; le filtrage Drive par projet dépend des sources gouvernées prévues par D-013/D-016.
+
+**Migration.** Les créations explicites prennent `in_progress` par défaut. Les mises à jour refusent toute valeur non canonique. Les cellules existantes vides ou historiques sont migrées par un outil idempotent avant activation stricte ; cet outil pose aussi une validation de données fermée sur la colonne et le déploiement change la version du cache. Aucun alias historique ne reste accepté au runtime.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

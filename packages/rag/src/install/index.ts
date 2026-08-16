@@ -25,9 +25,10 @@
  */
 
 import {
-  getConfig, setConfigValues, ensureWorkbook, schemaColumns, DriveIndex,
+  getConfig, setConfigValues, ensureWorkbook, ensureColumnListValidation, schemaColumns, DriveIndex,
   REFERENTIEL_WORKBOOK_TITLE, INDEX_WORKBOOK_TITLE, REFERENTIEL_SHEET_SCHEMAS, INDEX_SHEET_SCHEMAS,
-  LINKS_SHEET_NAME, LINKS_SCHEMA, LOG_SHEET_NAME, LOG_HEADERS
+  LINKS_SHEET_NAME, LINKS_SCHEMA, LOG_SHEET_NAME, LOG_HEADERS,
+  PROJECTS_SHEET_NAME, PROJECT_STATUS_VALUES
 } from '@myassistant/core';
 
 export interface InstallResult {
@@ -61,6 +62,13 @@ export function installMyAssistant(): InstallResult {
   const rootFolderId = DriveIndex.ensureFolder(ROOT_FOLDER_NAME);
 
   const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS), rootFolderId);
+  ensureColumnListValidation(
+    referentielSpreadsheetId,
+    PROJECTS_SHEET_NAME,
+    'projectStatus',
+    PROJECT_STATUS_VALUES,
+    'Valeurs autorisées : in_progress, paused, completed, cancelled.'
+  );
   const indexSpreadsheetId = ensureWorkbook(
     config.indexSpreadsheetId,
     INDEX_WORKBOOK_TITLE,

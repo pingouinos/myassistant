@@ -94,6 +94,39 @@ export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Arr
   return ss.getId();
 }
 
+/**
+ * Pose (ou remplace) une liste fermée sur une colonne identifiée par son
+ * en-tête. La validation commence à la ligne 2 et couvre aussi les lignes
+ * encore vides, afin que les éditions manuelles du référentiel respectent le
+ * même contrat que les formulaires applicatifs.
+ */
+export function ensureColumnListValidation(
+  spreadsheetId: string,
+  sheetName: string,
+  headerName: string,
+  allowedValues: readonly string[],
+  helpText?: string
+): void {
+  if (!allowedValues.length) throw new ValidationError(`No allowed values configured for ${sheetName}.${headerName}.`);
+
+  const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+  if (!sheet) throw new SchemaError(`Sheet "${sheetName}" not found.`);
+
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn === 0) throw new SchemaError(`Sheet "${sheetName}" has no headers.`);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(value => String(value).trim());
+  const columnIndex = headers.indexOf(headerName);
+  if (columnIndex === -1) throw new SchemaError(`Column "${headerName}" not found in sheet "${sheetName}".`);
+
+  let builder = SpreadsheetApp.newDataValidation()
+    .requireValueInList([...allowedValues], true)
+    .setAllowInvalid(false);
+  if (helpText) builder = builder.setHelpText(helpText);
+
+  const dataRowCount = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, columnIndex + 1, dataRowCount, 1).setDataValidation(builder.build());
+}
+
 interface MappedColumn {
   column: string;
   index: number;

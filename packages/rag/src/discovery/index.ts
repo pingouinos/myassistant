@@ -6,7 +6,15 @@
  * positionnel entre deux exécutions (voir core/jobs).
  */
 
-import { getConfig, Referentiel, documentsRepo, DocumentEntry, DriveIndex } from '@myassistant/core';
+import {
+  getConfig,
+  Referentiel,
+  documentsRepo,
+  DocumentEntry,
+  Project,
+  DriveIndex,
+  isProjectAutomationEnabled
+} from '@myassistant/core';
 import { extractContent, cleanExtractedText, ExtractionChunk } from '../extractors';
 import { classifyDocument } from '../classifier';
 
@@ -21,6 +29,15 @@ export interface DiscoveredFile {
 }
 
 export function enumerateScanFolderFiles(): DiscoveredFile[] {
+  // Les dossiers Drive sont encore configurés globalement, sans association
+  // projet. On peut donc couper le scan sans ambiguïté lorsqu'aucun projet
+  // n'est actif. Le filtrage projet par projet nécessitera des sources
+  // gouvernées (dossier -> projet(s)) ; le renderer applique déjà le garde
+  // complet en aval pour qu'aucun corpus inactif ne soit régénéré.
+  if (!isDriveScanEnabled(Referentiel.projects())) {
+    return [];
+  }
+
   const config = getConfig();
   const files: DiscoveredFile[] = [];
   const seenFolderIds = new Set<string>();
@@ -81,6 +98,11 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
   }
 
   return files.sort((a, b) => (a.fileId < b.fileId ? -1 : a.fileId > b.fileId ? 1 : 0));
+}
+
+/** Garde global sûr tant que les dossiers Drive ne sont pas associés à des projets. */
+export function isDriveScanEnabled(projects: Project[]): boolean {
+  return projects.some(project => isProjectAutomationEnabled(project.projectStatus));
 }
 
 function resolveTypeCode(file: DiscoveredFile): string {

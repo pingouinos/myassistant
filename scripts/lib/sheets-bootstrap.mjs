@@ -3,7 +3,7 @@
  * Sheets — logique utilisée par `scripts/seed-referentiel.mjs` (référentiel/
  * index, isolément). La création de dossiers/classeurs des trois modules
  * (arborescence Drive complète) vit désormais dans Apps Script même : un
- * bouton "Installation" par module (`packages/*/src/install/`), voir
+ * bouton "Installation" par module (`packages/<module>/src/install/`), voir
  * ARCHITECTURE.md §3.8 — plus de script Node centralisé.
  */
 
@@ -97,4 +97,46 @@ export async function ensureWorkbook(sheets, drive, { targetId, title, sheetsSpe
   }
 
   return spreadsheetId;
+}
+
+/**
+ * Pose une validation de données fermée sur toute une colonne (hors
+ * en-tête). L'absence de endRowIndex fait aussi couvrir les futures lignes.
+ */
+export async function ensureColumnListValidation(
+  sheets,
+  { spreadsheetId, sheetName, columnIndex, allowedValues }
+) {
+  if (!allowedValues.length) throw new Error(`Aucune valeur autorisée pour ${sheetName}.`);
+  if (!Number.isInteger(columnIndex) || columnIndex < 0) {
+    throw new Error(`Index de colonne invalide pour ${sheetName} : ${columnIndex}.`);
+  }
+
+  const metadata = await sheets.spreadsheets.get({ spreadsheetId });
+  const sheet = metadata.data.sheets.find(entry => entry.properties.title === sheetName);
+  if (!sheet) throw new Error(`Onglet introuvable : ${sheetName}.`);
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [{
+        setDataValidation: {
+          range: {
+            sheetId: sheet.properties.sheetId,
+            startRowIndex: 1,
+            startColumnIndex: columnIndex,
+            endColumnIndex: columnIndex + 1
+          },
+          rule: {
+            condition: {
+              type: 'ONE_OF_LIST',
+              values: allowedValues.map(value => ({ userEnteredValue: value }))
+            },
+            strict: true,
+            showCustomUi: true
+          }
+        }
+      }]
+    }
+  });
 }

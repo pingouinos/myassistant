@@ -14,6 +14,11 @@ export const INDEX_TITLE = 'MyAssistant_Index';
 export const BACKLOG_TITLE = 'MyAssistant_Backlog';
 export const PLANNER_TITLE = 'MyAssistant_Planner';
 
+// Garder synchronisé avec PROJECT_STATUS_VALUES dans
+// packages/core/src/referentiel/types.ts (les scripts Node ne peuvent pas
+// importer directement le TypeScript destiné à Apps Script).
+export const PROJECT_STATUS_VALUES = ['in_progress', 'paused', 'completed', 'cancelled'];
+
 // (nom d'onglet, en-têtes) — voir packages/core/src/referentiel/types.ts.
 // Config curatée à la main, change rarement — classeur MyAssistant_Reference
 // (REFERENTIEL_SPREADSHEET_ID). Les registres générés par un scan vivent à
