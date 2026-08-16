@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 74c37a7 — 2026-08-16T19:53:54.029Z
+ * Build   : 9d5f898 — 2026-08-16T20:06:25.729Z
  */
-var BUILD_INFO = { sha: '74c37a7', date: '2026-08-16T19:53:54.029Z' };
+var BUILD_INFO = { sha: '9d5f898', date: '2026-08-16T20:06:25.729Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -506,54 +506,44 @@ var App = (() => {
     if (validated.length) return validated;
     return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
   }
-  var EntityLabels = class {
-    /**
-     * Suggestion automatique (`origin:'rule'`) — idempotente, ne touche
-     * jamais une ligne existante déjà `validated` ou `rejected`.
-     */
-    static suggest(indexSpreadsheetId, entityId, labelCode, opts = {}) {
-      var _a, _b;
-      const r = repo(indexSpreadsheetId);
+  function planEntityLabelWrites(entityId, existingRows, plan, now) {
+    const byId = new Map(existingRows.map((row) => [row.id, row]));
+    const toInsert = [];
+    const toUpdate = [];
+    (plan.suggested || []).forEach(({ labelCode, ruleIds, confidence }) => {
       const id = Ids.labelId(entityId, labelCode);
-      const existing = r.findById(id) || void 0;
+      const existing = byId.get(id);
       if (!canOverwriteWithSuggestion(existing)) return;
+      const normalizedRuleIds = ruleIds || [];
+      const normalizedConfidence = confidence != null ? confidence : null;
       if (!existing) {
-        r.insertWithId({
+        toInsert.push({
           id,
           entityId,
           labelCode,
           origin: "rule",
           disposition: "include",
           propagation: "self_only",
-          ruleIds: opts.ruleIds || [],
-          confidence: (_a = opts.confidence) != null ? _a : null,
+          ruleIds: normalizedRuleIds,
+          confidence: normalizedConfidence,
           validationStatus: "suggested",
           evidenceRevisionIds: [],
           validatedBy: "",
-          validatedAt: ""
+          validatedAt: "",
+          status: "active"
         });
         return;
       }
-      r.update(id, {
-        status: "active",
-        ruleIds: opts.ruleIds || [],
-        confidence: (_b = opts.confidence) != null ? _b : null
-      });
-    }
-    /**
-     * Validation gouvernée (`origin:'manual'` saisi dans l'app, ou
-     * `origin:'gmail'` lu depuis un label Gmail réellement appliqué) —
-     * l'action humaine est toujours autoritaire, contrairement à `suggest()`.
-     * Les deux origines coexistent par union (`computeEffectiveCodes`) plutôt
-     * que de s'écraser l'une l'autre.
-     */
-    static setValidated(indexSpreadsheetId, entityId, labelCode, origin, validatedBy = "") {
-      const r = repo(indexSpreadsheetId);
+      const unchanged = existing.status === "active" && sameStringArray(existing.ruleIds, normalizedRuleIds) && existing.confidence === normalizedConfidence;
+      if (unchanged) return;
+      toUpdate.push({ id, status: "active", ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
+    });
+    (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
       const id = Ids.labelId(entityId, labelCode);
-      const existing = r.findById(id);
-      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const existing = byId.get(id);
+      const normalizedValidatedBy = validatedBy || "";
       if (!existing) {
-        r.insertWithId({
+        toInsert.push({
           id,
           entityId,
           labelCode,
@@ -564,34 +554,54 @@ var App = (() => {
           confidence: null,
           validationStatus: "validated",
           evidenceRevisionIds: [],
-          validatedBy,
-          validatedAt: now
+          validatedBy: normalizedValidatedBy,
+          validatedAt: now,
+          status: "active"
         });
         return;
       }
-      r.update(id, {
+      const unchanged = existing.status === "active" && existing.origin === origin && existing.disposition === "include" && existing.propagation === "to_chunks" && existing.validationStatus === "validated" && existing.validatedBy === normalizedValidatedBy;
+      if (unchanged) return;
+      toUpdate.push({
+        id,
         status: "active",
         origin,
         disposition: "include",
         propagation: "to_chunks",
         validationStatus: "validated",
-        validatedBy,
+        validatedBy: normalizedValidatedBy,
         validatedAt: now
       });
-    }
+    });
+    const keepByOrigin = /* @__PURE__ */ new Map();
+    (plan.validated || []).forEach(({ labelCode, origin }) => {
+      if (!keepByOrigin.has(origin)) keepByOrigin.set(origin, []);
+      keepByOrigin.get(origin).push(labelCode);
+    });
+    (plan.reconcileOrigins || []).forEach((origin) => {
+      const alreadyQueued = new Set(toUpdate.map((u) => u.id));
+      labelsToRetireByOrigin(existingRows, origin, keepByOrigin.get(origin) || []).forEach((row) => {
+        if (!alreadyQueued.has(row.id)) toUpdate.push({ id: row.id, status: "deleted" });
+      });
+    });
+    return { toInsert, toUpdate };
+  }
+  var EntityLabels = class {
     /**
-     * Retire les labels de cette origine (`manual` ou `gmail`) pour cet
-     * entityId dont le code n'est plus dans `keepCodes` (suppression
-     * logique, jamais physique — règle d'or #13). Ne touche jamais une autre
-     * origine — une réconciliation Gmail au scan suivant ne retire jamais un
-     * label saisi à la main dans l'app, et réciproquement.
+     * Réconciliation en un lot pour une entité : une lecture, puis les
+     * insertions/mises à jour nécessaires (souvent aucune, sur un re-scan
+     * sans changement — alors aucune écriture ni relecture). Remplace un
+     * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
+     * relisant toute la feuille sans cache.
      */
-    static retireOrigin(indexSpreadsheetId, entityId, origin, keepCodes) {
+    static reconcile(indexSpreadsheetId, entityId, plan) {
       const r = repo(indexSpreadsheetId);
-      const rows = r.findBy((row) => row.entityId === entityId);
-      const toRetire = labelsToRetireByOrigin(rows, origin, keepCodes);
-      if (!toRetire.length) return;
-      r.updateMany(toRetire.map((row) => ({ id: row.id, status: "deleted" })));
+      const existingRows = r.findBy((row) => row.entityId === entityId);
+      const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
+      if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
+      if (toInsert.length) r.insertManyWithId(toInsert);
+      if (toUpdate.length) r.updateMany(toUpdate);
+      return computeEffectiveCodes(r.findBy((row) => row.entityId === entityId));
     }
     static forEntity(indexSpreadsheetId, entityId) {
       return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
@@ -599,12 +609,12 @@ var App = (() => {
     static list(indexSpreadsheetId, filter) {
       return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
     }
-    static effectiveCodes(indexSpreadsheetId, entityId) {
-      return computeEffectiveCodes(repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId));
-    }
   };
   function dedupe(codes) {
     return Array.from(new Set(codes)).sort();
+  }
+  function sameStringArray(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
   }
 
   // ../core/src/referentiel/types.ts
@@ -1849,9 +1859,11 @@ ${line.text}` : line.text).join("\n\n");
     if (plan.revisionsToInsert.length) {
       chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map((revision) => ({ ...revision, contentFileId })));
     }
-    classification.labels.forEach((code) => EntityLabels.suggest(config.indexSpreadsheetId, documentId, code));
-    governedLabelCodes.forEach((code) => EntityLabels.setValidated(config.indexSpreadsheetId, documentId, code, "manual"));
-    EntityLabels.retireOrigin(config.indexSpreadsheetId, documentId, "manual", governedLabelCodes);
+    const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+      suggested: classification.labels.map((labelCode) => ({ labelCode })),
+      validated: governedLabelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
+      reconcileOrigins: ["manual"]
+    });
     const patch = {
       driveId: file.fileId,
       url: file.url,
@@ -1859,7 +1871,7 @@ ${line.text}` : line.text).join("\n\n");
       mimeType: file.mimeType,
       typeCode,
       projectCode: projectedProjectCode || classification.projectCode,
-      labels: EntityLabels.effectiveCodes(config.indexSpreadsheetId, documentId),
+      labels: effectiveLabels,
       software: classification.software,
       documentDate: file.lastUpdated.toISOString(),
       contentHash: DriveIndex.contentHash(cleanedText),
@@ -2046,15 +2058,17 @@ ${line.text}` : line.text).join("\n\n");
     const appliedGmailLabelIds = /* @__PURE__ */ new Set();
     messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
     const contentLabelCodes = Array.from(appliedGmailLabelIds).filter((id) => gmailLabelById.has(id) && !routingLabelIds.has(id)).map((id) => sanitizeLabelCode(gmailLabelById.get(id))).filter(Boolean);
-    contentLabelCodes.forEach((code) => EntityLabels.setValidated(indexSpreadsheetId, threadId, code, "gmail"));
-    EntityLabels.retireOrigin(indexSpreadsheetId, threadId, "gmail", contentLabelCodes);
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+      validated: contentLabelCodes.map((labelCode) => ({ labelCode, origin: "gmail" })),
+      reconcileOrigins: ["gmail"]
+    });
     const threadPatch = {
       gmailThreadId,
       subject: headerValue(lastMessage, "Subject") || (existing == null ? void 0 : existing.subject) || "",
       // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
       summary: (existing == null ? void 0 : existing.summary) || "",
       projectCode,
-      labels: EntityLabels.effectiveCodes(indexSpreadsheetId, threadId),
+      labels: effectiveLabels,
       software: (existing == null ? void 0 : existing.software) || [],
       participants: (existing == null ? void 0 : existing.participants) || resolveParticipants(messages),
       startDate: (existing == null ? void 0 : existing.startDate) || new Date(Number(messages[0].internalDate)).toISOString(),
@@ -2270,10 +2284,12 @@ ${line.text}` : line.text).join("\n\n");
     const document = repo2.findAll(true).find((entry) => entry.driveId === targetId);
     if (!document) return;
     const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-    labelCodes.forEach((code) => EntityLabels.setValidated(indexSpreadsheetId, document.id, code, "manual"));
-    EntityLabels.retireOrigin(indexSpreadsheetId, document.id, "manual", labelCodes);
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, document.id, {
+      validated: labelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
+      reconcileOrigins: ["manual"]
+    });
     const patch = {
-      labels: EntityLabels.effectiveCodes(indexSpreadsheetId, document.id)
+      labels: effectiveLabels
     };
     if (projectCodes.length) patch.projectCode = projectCodes[0];
     if (kind === "meetingNote") patch.typeCode = "NOTE_REUNION";

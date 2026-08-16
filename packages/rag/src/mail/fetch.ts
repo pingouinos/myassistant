@@ -155,8 +155,10 @@ function processThread(
     .filter(id => gmailLabelById.has(id) && !routingLabelIds.has(id))
     .map(id => sanitizeLabelCode(gmailLabelById.get(id)!))
     .filter(Boolean);
-  contentLabelCodes.forEach(code => EntityLabels.setValidated(indexSpreadsheetId, threadId, code, 'gmail'));
-  EntityLabels.retireOrigin(indexSpreadsheetId, threadId, 'gmail', contentLabelCodes);
+  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+    validated: contentLabelCodes.map(labelCode => ({ labelCode, origin: 'gmail' as const })),
+    reconcileOrigins: ['gmail']
+  });
 
   const threadPatch: Omit<ThreadEntry, 'id' | 'createdAt' | 'updatedAt'> = {
     gmailThreadId,
@@ -164,7 +166,7 @@ function processThread(
     // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
     summary: existing?.summary || '',
     projectCode,
-    labels: EntityLabels.effectiveCodes(indexSpreadsheetId, threadId),
+    labels: effectiveLabels,
     software: existing?.software || [],
     participants: existing?.participants || resolveParticipants(messages),
     startDate: existing?.startDate || new Date(Number(messages[0].internalDate)).toISOString(),

@@ -21,6 +21,14 @@
  * — l'ID étant dérivé du couple (entityId, labelCode), une règle qui
  * re-matche après un rejet humain retombe toujours sur la même ligne au
  * lieu d'en recréer une.
+ *
+ * `EntityLabels.reconcile()` est le seul point d'écriture : une lecture de
+ * la feuille pour cette entité, puis un lot d'insertions/mises à jour, au
+ * lieu d'un appel séparé par label (chacun relisant toute la feuille via
+ * `SheetRepository.findById`/`findBy`, qui n'ont pas de cache). Un document
+ * ou un thread avec plusieurs labels ne coûte plus qu'une poignée d'appels
+ * Sheets au lieu d'une dizaine — c'est ce qui rendait un scan perceptiblement
+ * lent une fois la feuille non-triviale.
  */
 
 import { Ids } from '../ids';
@@ -95,17 +103,43 @@ export interface EntityLabelFilter {
   entityId?: string;
 }
 
+export interface EntityLabelSuggestion {
+  labelCode: string;
+  ruleIds?: string[];
+  confidence?: number;
+}
+
+export interface EntityLabelValidation {
+  labelCode: string;
+  origin: ValidatedLabelOrigin;
+  validatedBy?: string;
+}
+
+export interface EntityLabelReconciliationPlan {
+  /** Propositions du classifieur (`origin:'rule'`) — jamais appliquées sur une ligne déjà validated/rejected. */
+  suggested?: EntityLabelSuggestion[];
+  /** Labels gouvernés/manuels ou lus depuis Gmail — toujours `validated`, l'action humaine (dans l'app ou dans Gmail) est autoritaire. */
+  validated?: EntityLabelValidation[];
+  /** Origines à réconcilier : tout label déjà `validated` de cette origine absent de `validated` (pour cette même origine) est retiré. */
+  reconcileOrigins?: ValidatedLabelOrigin[];
+}
+
+export interface EntityLabelWritePlan {
+  toInsert: Array<Omit<EntityLabel, 'createdAt' | 'updatedAt'>>;
+  toUpdate: Array<{ id: string } & Partial<EntityLabel>>;
+}
+
 /**
  * Une suggestion automatique ne remplace jamais silencieusement un label
- * déjà `validated` ou `rejected` — cœur pur de `EntityLabels.suggest`,
- * séparé pour être testable sans environnement Apps Script, même principe
- * que `reconcileChunks` (packages/rag/src/chunker).
+ * déjà `validated` ou `rejected` — cœur pur, séparé pour être testable sans
+ * environnement Apps Script, même principe que `reconcileChunks`
+ * (packages/rag/src/chunker).
  */
 export function canOverwriteWithSuggestion(existing: EntityLabel | undefined): boolean {
   return !existing || existing.validationStatus === 'suggested';
 }
 
-/** Lignes de cette origine à retirer (soft-delete) car leur code n'est plus dans `keepCodes` — ne touche jamais une autre origine (une réconciliation Gmail ne retire jamais un label saisi manuellement, et réciproquement). Cœur pur de `EntityLabels.retireOrigin`. */
+/** Lignes de cette origine à retirer (soft-delete) car leur code n'est plus dans `keepCodes` — ne touche jamais une autre origine (une réconciliation Gmail ne retire jamais un label saisi manuellement, et réciproquement). */
 export function labelsToRetireByOrigin(rows: EntityLabel[], origin: ValidatedLabelOrigin, keepCodes: string[]): EntityLabel[] {
   const keep = new Set(keepCodes);
   return rows.filter(row => row.origin === origin && !keep.has(row.labelCode));
@@ -116,8 +150,7 @@ export function labelsToRetireByOrigin(rows: EntityLabel[], origin: ValidatedLab
  * vérité) — validated (non exclu) s'il y en a, sinon suggested. Aucune
  * file de validation n'existe encore, donc rien ne doit régresser par
  * rapport au comportement actuel (le classifieur alimente déjà l'affichage
- * sans geste humain). Cœur pur de `EntityLabels.effectiveCodes` — `rows`
- * déjà filtrées à une seule entité par l'appelant.
+ * sans geste humain).
  */
 export function computeEffectiveCodes(rows: EntityLabel[]): string[] {
   const validated = dedupe(rows.filter(r => r.validationStatus === 'validated' && r.disposition !== 'exclude').map(r => r.labelCode));
@@ -125,58 +158,58 @@ export function computeEffectiveCodes(rows: EntityLabel[]): string[] {
   return dedupe(rows.filter(r => r.validationStatus === 'suggested' && r.disposition !== 'exclude').map(r => r.labelCode));
 }
 
-export class EntityLabels {
-  /**
-   * Suggestion automatique (`origin:'rule'`) — idempotente, ne touche
-   * jamais une ligne existante déjà `validated` ou `rejected`.
-   */
-  static suggest(indexSpreadsheetId: string, entityId: string, labelCode: string, opts: { ruleIds?: string[]; confidence?: number } = {}): void {
-    const r = repo(indexSpreadsheetId);
+/**
+ * Cœur pur de `EntityLabels.reconcile` — calcule le lot d'insertions/mises
+ * à jour à partir des lignes déjà lues (`existingRows`), sans jamais
+ * retoucher Sheets. Séparé pour être testable directement.
+ */
+export function planEntityLabelWrites(
+  entityId: string,
+  existingRows: EntityLabel[],
+  plan: EntityLabelReconciliationPlan,
+  now: string
+): EntityLabelWritePlan {
+  const byId = new Map(existingRows.map(row => [row.id, row]));
+  const toInsert: Array<Omit<EntityLabel, 'createdAt' | 'updatedAt'>> = [];
+  const toUpdate: Array<{ id: string } & Partial<EntityLabel>> = [];
+
+  (plan.suggested || []).forEach(({ labelCode, ruleIds, confidence }) => {
     const id = Ids.labelId(entityId, labelCode);
-    const existing = r.findById(id) || undefined;
-
+    const existing = byId.get(id);
     if (!canOverwriteWithSuggestion(existing)) return;
-
+    const normalizedRuleIds = ruleIds || [];
+    const normalizedConfidence = confidence ?? null;
     if (!existing) {
-      r.insertWithId({
+      toInsert.push({
         id,
         entityId,
         labelCode,
         origin: 'rule',
         disposition: 'include',
         propagation: 'self_only',
-        ruleIds: opts.ruleIds || [],
-        confidence: opts.confidence ?? null,
+        ruleIds: normalizedRuleIds,
+        confidence: normalizedConfidence,
         validationStatus: 'suggested',
         evidenceRevisionIds: [],
         validatedBy: '',
-        validatedAt: ''
+        validatedAt: '',
+        status: 'active'
       });
       return;
     }
+    // Vrai no-op sur un re-scan sans changement : ni ruleIds ni confidence
+    // n'ont bougé, la ligne est déjà active — aucune écriture nécessaire.
+    const unchanged = existing.status === 'active' && sameStringArray(existing.ruleIds, normalizedRuleIds) && existing.confidence === normalizedConfidence;
+    if (unchanged) return;
+    toUpdate.push({ id, status: 'active', ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
+  });
 
-    r.update(id, {
-      status: 'active',
-      ruleIds: opts.ruleIds || [],
-      confidence: opts.confidence ?? null
-    } as Partial<EntityLabel>);
-  }
-
-  /**
-   * Validation gouvernée (`origin:'manual'` saisi dans l'app, ou
-   * `origin:'gmail'` lu depuis un label Gmail réellement appliqué) —
-   * l'action humaine est toujours autoritaire, contrairement à `suggest()`.
-   * Les deux origines coexistent par union (`computeEffectiveCodes`) plutôt
-   * que de s'écraser l'une l'autre.
-   */
-  static setValidated(indexSpreadsheetId: string, entityId: string, labelCode: string, origin: ValidatedLabelOrigin, validatedBy = ''): void {
-    const r = repo(indexSpreadsheetId);
+  (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
     const id = Ids.labelId(entityId, labelCode);
-    const existing = r.findById(id);
-    const now = new Date().toISOString();
-
+    const existing = byId.get(id);
+    const normalizedValidatedBy = validatedBy || '';
     if (!existing) {
-      r.insertWithId({
+      toInsert.push({
         id,
         entityId,
         labelCode,
@@ -187,36 +220,67 @@ export class EntityLabels {
         confidence: null,
         validationStatus: 'validated',
         evidenceRevisionIds: [],
-        validatedBy,
-        validatedAt: now
+        validatedBy: normalizedValidatedBy,
+        validatedAt: now,
+        status: 'active'
       });
       return;
     }
-
-    r.update(id, {
+    // Vrai no-op : déjà validated, même origine, même disposition/propagation
+    // (celles qu'on écrirait), même validatedBy, déjà active.
+    const unchanged =
+      existing.status === 'active' &&
+      existing.origin === origin &&
+      existing.disposition === 'include' &&
+      existing.propagation === 'to_chunks' &&
+      existing.validationStatus === 'validated' &&
+      existing.validatedBy === normalizedValidatedBy;
+    if (unchanged) return;
+    toUpdate.push({
+      id,
       status: 'active',
       origin,
       disposition: 'include',
       propagation: 'to_chunks',
       validationStatus: 'validated',
-      validatedBy,
+      validatedBy: normalizedValidatedBy,
       validatedAt: now
-    } as Partial<EntityLabel>);
-  }
+    });
+  });
 
+  const keepByOrigin = new Map<ValidatedLabelOrigin, string[]>();
+  (plan.validated || []).forEach(({ labelCode, origin }) => {
+    if (!keepByOrigin.has(origin)) keepByOrigin.set(origin, []);
+    keepByOrigin.get(origin)!.push(labelCode);
+  });
+  (plan.reconcileOrigins || []).forEach(origin => {
+    const alreadyQueued = new Set(toUpdate.map(u => u.id));
+    labelsToRetireByOrigin(existingRows, origin, keepByOrigin.get(origin) || []).forEach(row => {
+      if (!alreadyQueued.has(row.id)) toUpdate.push({ id: row.id, status: 'deleted' });
+    });
+  });
+
+  return { toInsert, toUpdate };
+}
+
+export class EntityLabels {
   /**
-   * Retire les labels de cette origine (`manual` ou `gmail`) pour cet
-   * entityId dont le code n'est plus dans `keepCodes` (suppression
-   * logique, jamais physique — règle d'or #13). Ne touche jamais une autre
-   * origine — une réconciliation Gmail au scan suivant ne retire jamais un
-   * label saisi à la main dans l'app, et réciproquement.
+   * Réconciliation en un lot pour une entité : une lecture, puis les
+   * insertions/mises à jour nécessaires (souvent aucune, sur un re-scan
+   * sans changement — alors aucune écriture ni relecture). Remplace un
+   * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
+   * relisant toute la feuille sans cache.
    */
-  static retireOrigin(indexSpreadsheetId: string, entityId: string, origin: ValidatedLabelOrigin, keepCodes: string[]): void {
+  static reconcile(indexSpreadsheetId: string, entityId: string, plan: EntityLabelReconciliationPlan): string[] {
     const r = repo(indexSpreadsheetId);
-    const rows = r.findBy(row => row.entityId === entityId);
-    const toRetire = labelsToRetireByOrigin(rows, origin, keepCodes);
-    if (!toRetire.length) return;
-    r.updateMany(toRetire.map(row => ({ id: row.id, status: 'deleted' } as { id: string } & Partial<EntityLabel>)));
+    const existingRows = r.findBy(row => row.entityId === entityId);
+    const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, new Date().toISOString());
+
+    if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
+
+    if (toInsert.length) r.insertManyWithId(toInsert);
+    if (toUpdate.length) r.updateMany(toUpdate);
+    return computeEffectiveCodes(r.findBy(row => row.entityId === entityId));
   }
 
   static forEntity(indexSpreadsheetId: string, entityId: string): EntityLabel[] {
@@ -226,12 +290,12 @@ export class EntityLabels {
   static list(indexSpreadsheetId: string, filter?: EntityLabelFilter): EntityLabel[] {
     return repo(indexSpreadsheetId).findBy(row => !filter?.entityId || row.entityId === filter.entityId);
   }
-
-  static effectiveCodes(indexSpreadsheetId: string, entityId: string): string[] {
-    return computeEffectiveCodes(repo(indexSpreadsheetId).findBy(row => row.entityId === entityId));
-  }
 }
 
 function dedupe(codes: string[]): string[] {
   return Array.from(new Set(codes)).sort();
+}
+
+function sameStringArray(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
 }
