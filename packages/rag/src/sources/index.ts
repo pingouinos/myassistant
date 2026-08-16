@@ -1,33 +1,33 @@
 /**
- * Gestion des raccourcis Drive "sources curées" (ARCHITECTURE.md §5.1 —
- * "un raccourci dans le dossier de notes", généralisé ici à toute source
- * curée) — CRUD pour le panneau "Sources individuelles" de l'onglet
- * Documents de rag. Ce module ne gère que les raccourcis eux-mêmes ;
- * l'extraction/classification/upsert dans DOCUMENTS reste géré par
- * discovery/index.ts au scan suivant.
+ * Sources Drive individuelles gouvernées.
  *
- * Deux destinations possibles, un `kind` par source (jamais par dossier
- * entier) :
- * - `document`  : raccourci dans `curatedFolderId` — n'importe quel fichier
- *   Drive que le scan par dossier ne peut pas voir (dossier auquel
- *   l'utilisateur n'a pas accès, mais dont il peut voir le fichier lui-même
- *   — un raccourci ne nécessite qu'un accès lecture sur la cible, jamais
- *   sur son dossier parent : c'est une limite de l'UI Drive elle-même,
- *   "Ajouter un raccourci", pas de l'API).
- * - `meetingNote` : raccourci dans `meetingNotesFolderId` — même parade,
- *   pour une note prise par un tiers dans son propre Drive (cas déjà décrit
- *   par ARCHITECTURE.md §5.1). `meetingNotesFolderId` doit déjà être l'un
- *   des `scanFolderIds` (c'est aussi un dossier de notes "en direct", pas
- *   seulement un conteneur de raccourcis) — vérifié ici pour ne jamais
- *   laisser un raccourci fraîchement créé dormir dans un dossier jamais
- *   balayé.
+ * Le raccourci Drive reste un artefact de navigation pratique, mais la
+ * source de vérité est la ligne DRIVE_SOURCES dans MyAssistant_Index. Elle
+ * associe explicitement une cible Drive à un ou plusieurs projets AVANT
+ * toute lecture de son contenu. La classification automatique ne peut donc
+ * jamais élargir le périmètre autorisé.
  */
 
-import { getConfig, DriveIndex, parseDriveFileId, ConfigError, ValidationError } from '@myassistant/core';
+import {
+  getConfig,
+  DriveIndex,
+  parseDriveFileId,
+  ConfigError,
+  ValidationError,
+  Referentiel,
+  driveSourcesRepo,
+  documentsRepo,
+  DriveSourceEntry,
+  JobRunner,
+  Ids
+} from '@myassistant/core';
+import { DRIVE_SCAN_JOB_NAME } from '../jobs';
 
 export type CuratedSourceKind = 'document' | 'meetingNote';
 
 export interface CuratedSource {
+  /** Identifiant canonique du registre ; vide pour un raccourci hérité non affecté. */
+  sourceId: string;
   shortcutId: string;
   targetId: string;
   targetName: string;
@@ -35,8 +35,13 @@ export interface CuratedSource {
   targetUrl: string;
   addedAt: string;
   kind: CuratedSourceKind;
-  /** true si la cible du raccourci a disparu ou est devenue inaccessible. */
+  projectCodes: string[];
+  /** false pour toute source héritée sans affectation explicite. */
+  assigned: boolean;
+  /** true si le raccourci ne porte plus aucun ID de cible. */
   broken: boolean;
+  /** true si le registre existe mais que son raccourci de navigation manque. */
+  shortcutMissing: boolean;
 }
 
 function curatedFolderId_(): string {
@@ -50,7 +55,7 @@ function meetingNotesFolderId_(): string {
   const folderId = config.meetingNotesFolderId;
   if (!folderId) throw new ConfigError('MEETING_NOTES_FOLDER_ID is not configured — set it in Settings first.');
   if (config.scanFolderIds.indexOf(folderId) === -1) {
-    throw new ValidationError('MEETING_NOTES_FOLDER_ID must also be one of the scanned Drive folders (Settings → Sources), otherwise curated meeting notes are never picked up by the scan.');
+    throw new ValidationError('MEETING_NOTES_FOLDER_ID must also be one of the scanned Drive folders (Settings → Sources).');
   }
   return folderId;
 }
@@ -59,59 +64,242 @@ function folderIdForKind_(kind: CuratedSourceKind): string {
   return kind === 'meetingNote' ? meetingNotesFolderId_() : curatedFolderId_();
 }
 
-function toCuratedSource_(shortcut: GoogleAppsScript.Drive.File, kind: CuratedSourceKind): CuratedSource {
-  const target = DriveIndex.resolveShortcut(shortcut);
+/** Normalisation/validation fail-closed de l'autorisation source → projets. */
+export function validateSourceProjectCodes(projectCodes: string[], knownProjectCodes: string[]): string[] {
+  if (!Array.isArray(projectCodes)) throw new ValidationError('At least one project must be assigned to the Drive source.');
+  const normalized = Array.from(
+    new Set(projectCodes.map(code => String(code || '').trim().toUpperCase()).filter(Boolean))
+  ).sort();
+  if (!normalized.length) throw new ValidationError('At least one project must be assigned to the Drive source.');
+
+  const known = new Set(knownProjectCodes.map(code => code.trim().toUpperCase()));
+  const unknown = normalized.filter(code => !known.has(code));
+  if (unknown.length) throw new ValidationError(`Unknown project code(s): ${unknown.join(', ')}.`);
+  return normalized;
+}
+
+function validatedProjectCodes_(projectCodes: string[]): string[] {
+  return validateSourceProjectCodes(projectCodes, Referentiel.projects().map(project => project.code));
+}
+
+function activeBinding_(binding: DriveSourceEntry | undefined): DriveSourceEntry | undefined {
+  return binding && binding.status !== 'deleted' ? binding : undefined;
+}
+
+function toCuratedSource_(
+  shortcut: GoogleAppsScript.Drive.File,
+  fallbackKind: CuratedSourceKind,
+  binding?: DriveSourceEntry
+): CuratedSource {
+  const active = activeBinding_(binding);
+  const targetId = shortcut.getTargetId() || active?.driveId || '';
   return {
+    sourceId: active?.id || '',
     shortcutId: shortcut.getId(),
-    targetId: target ? target.getId() : (shortcut.getTargetId() || ''),
-    targetName: target ? target.getName() : shortcut.getName(),
-    targetMimeType: target ? target.getMimeType() : '',
-    targetUrl: target ? target.getUrl() : shortcut.getUrl(),
-    addedAt: shortcut.getDateCreated().toISOString(),
-    kind,
-    broken: !target
+    targetId,
+    targetName: active?.displayName || shortcut.getName(),
+    targetMimeType: shortcut.getTargetMimeType() || '',
+    targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.getUrl(),
+    addedAt: active?.createdAt || shortcut.getDateCreated().toISOString(),
+    kind: (active?.kind as CuratedSourceKind | undefined) || fallbackKind,
+    projectCodes: active?.projectCodes || [],
+    assigned: !!active?.projectCodes.length,
+    broken: !targetId,
+    shortcutMissing: false
   };
 }
 
-/** Tous les raccourcis des deux dossiers de sources curées, cible résolue. `[]` si aucun dossier configuré (jamais d'erreur pour une simple lecture). */
-export function listCuratedSources(): CuratedSource[] {
-  const config = getConfig();
-  const sources: CuratedSource[] = [];
-  if (config.curatedFolderId) {
-    sources.push(...DriveIndex.listShortcuts(config.curatedFolderId).map(s => toCuratedSource_(s, 'document')));
-  }
-  // Si les deux clés pointent vers le même dossier (configuration héritée),
-  // ne pas lister ses raccourcis deux fois.
-  if (config.meetingNotesFolderId && config.meetingNotesFolderId !== config.curatedFolderId) {
-    sources.push(...DriveIndex.listShortcuts(config.meetingNotesFolderId).map(s => toCuratedSource_(s, 'meetingNote')));
-  }
-  return sources;
+function registryOnlySource_(binding: DriveSourceEntry): CuratedSource {
+  return {
+    sourceId: binding.id,
+    shortcutId: binding.shortcutId,
+    targetId: binding.driveId,
+    targetName: binding.displayName || binding.driveId,
+    targetMimeType: '',
+    targetUrl: `https://drive.google.com/open?id=${encodeURIComponent(binding.driveId)}`,
+    addedAt: binding.createdAt,
+    kind: binding.kind as CuratedSourceKind,
+    projectCodes: binding.projectCodes,
+    assigned: binding.projectCodes.length > 0,
+    broken: false,
+    shortcutMissing: true
+  };
 }
 
-/** Crée un raccourci vers `urlOrId` dans le dossier correspondant à `kind` — idempotent (retourne l'entrée existante si déjà curée, quel que soit son kind d'origine). */
-export function addCuratedSource(urlOrId: string, kind: CuratedSourceKind = 'document'): CuratedSource {
+/**
+ * Union des raccourcis réels et du registre. Un raccourci historique sans
+ * ligne DRIVE_SOURCES reste visible mais `assigned=false` et ne sera jamais
+ * lu par le scan automatique.
+ */
+export function listCuratedSources(): CuratedSource[] {
+  const config = getConfig();
+  const bindings = driveSourcesRepo().findAll(true).filter(source => source.itemType === 'file');
+  const bindingByDriveId = new Map(bindings.map(source => [source.driveId, source]));
+  const seenBindingIds = new Set<string>();
+  const seenTargets = new Set<string>();
+  const sources: CuratedSource[] = [];
+
+  const appendShortcuts = (folderId: string, fallbackKind: CuratedSourceKind): void => {
+    DriveIndex.listShortcuts(folderId).forEach(shortcut => {
+      const targetId = shortcut.getTargetId() || '';
+      if (targetId && seenTargets.has(targetId)) return;
+      const binding = bindingByDriveId.get(targetId);
+      const source = toCuratedSource_(shortcut, fallbackKind, binding);
+      if (source.targetId) seenTargets.add(source.targetId);
+      if (binding) seenBindingIds.add(binding.id);
+      sources.push(source);
+    });
+  };
+
+  if (config.curatedFolderId) appendShortcuts(config.curatedFolderId, 'document');
+  if (config.meetingNotesFolderId && config.meetingNotesFolderId !== config.curatedFolderId) {
+    appendShortcuts(config.meetingNotesFolderId, 'meetingNote');
+  }
+
+  bindings
+    .filter(binding => binding.status !== 'deleted' && !seenBindingIds.has(binding.id))
+    .forEach(binding => sources.push(registryOnlySource_(binding)));
+
+  return sources.sort((a, b) => (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId));
+}
+
+/**
+ * IDs de cible des raccourcis, sans les résoudre ni ouvrir leurs fichiers.
+ * Sert au renderer à exclure les sources héritées non encore affectées.
+ */
+export function listCuratedShortcutTargetIds(): string[] {
+  const config = getConfig();
+  const folderIds = Array.from(new Set([config.curatedFolderId, config.meetingNotesFolderId].filter(Boolean)));
+  const targets = new Set<string>();
+  folderIds.forEach(folderId => {
+    DriveIndex.listShortcuts(folderId).forEach(shortcut => {
+      const targetId = shortcut.getTargetId();
+      if (targetId) targets.add(targetId);
+    });
+  });
+  return Array.from(targets).sort();
+}
+
+function upsertBinding_(
+  targetId: string,
+  shortcutId: string,
+  targetName: string,
+  kind: CuratedSourceKind,
+  projectCodes: string[]
+): DriveSourceEntry {
+  const repo = driveSourcesRepo();
+  const patch = {
+    driveId: targetId,
+    shortcutId,
+    itemType: 'file' as const,
+    kind,
+    displayName: targetName,
+    projectCodes,
+    status: 'active' as const
+  };
+
+  // Réserver avant de prendre le verrou : Ids.next() prend lui-même le
+  // ScriptLock et celui-ci n'est pas réentrant. Un trou de séquence lors
+  // d'une course est acceptable ; un doublon de binding ne l'est pas.
+  const initialMatches = repo.findAll(true).filter(source => source.itemType === 'file' && source.driveId === targetId);
+  if (initialMatches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
+  const reservedId = initialMatches.length ? '' : Ids.next('SRC');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const matches = repo.findAll(true).filter(source => source.itemType === 'file' && source.driveId === targetId);
+    if (matches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
+    const existing = matches[0];
+    return existing
+      ? repo.update(existing.id, patch)
+      : repo.insertWithId({ id: reservedId, ...patch });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[]): void {
+  const repo = documentsRepo();
+  const document = repo.findAll(true).find(entry => entry.driveId === targetId);
+  if (document && projectCodes.length) repo.update(document.id, { projectCode: projectCodes[0] });
+}
+
+function resetDriveCursor_(): void {
+  JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+}
+
+/**
+ * Crée/réutilise un raccourci puis persiste son affectation multi-projet.
+ * Le document complet est autorisé pour chacun des projets sélectionnés.
+ */
+export function addCuratedSource(
+  urlOrId: string,
+  kind: CuratedSourceKind = 'document',
+  projectCodes: string[] = []
+): CuratedSource {
+  const normalizedProjects = validatedProjectCodes_(projectCodes);
   const folderId = folderIdForKind_(kind);
   const targetId = parseDriveFileId(urlOrId);
   if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
 
-  const existing = listCuratedSources().find(s => s.targetId === targetId);
-  if (existing) return existing;
+  const existingShortcut = listCuratedSources().find(source => source.targetId === targetId && !!source.shortcutId && !source.shortcutMissing);
+  let shortcutId = existingShortcut?.shortcutId || '';
+  let targetName = existingShortcut?.targetName || targetId;
 
-  // Échoue vite si l'ID ne correspond à rien/n'est pas accessible, plutôt
-  // que de créer un raccourci cassé dès sa création.
-  try {
-    DriveApp.getFileById(targetId);
-  } catch (e) {
-    throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
+  if (!shortcutId) {
+    let target: GoogleAppsScript.Drive.File;
+    try {
+      target = DriveApp.getFileById(targetId);
+    } catch (e) {
+      throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    targetName = target.getName();
+    shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
   }
 
-  const shortcut = DriveIndex.createShortcut(folderId, targetId);
-  return toCuratedSource_(shortcut, kind);
+  upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects);
+  updateLegacyDocumentProjection_(targetId, normalizedProjects);
+  resetDriveCursor_();
+  return listCuratedSources().find(source => source.targetId === targetId)!;
 }
 
-/** Retire une source curée (corbeille Drive, réversible — jamais de suppression physique). */
-export function removeCuratedSource(shortcutId: string): void {
-  const source = listCuratedSources().find(s => s.shortcutId === shortcutId);
-  if (!source) throw new ValidationError(`"${shortcutId}" is not a curated shortcut in either configured folder.`);
-  DriveIndex.trashFile(shortcutId);
+/** Modifie l'affectation sans attendre un nouveau scan ni un changement de hash. */
+export function updateCuratedSourceProjects(sourceIdOrShortcutId: string, projectCodes: string[]): CuratedSource {
+  const normalizedProjects = validatedProjectCodes_(projectCodes);
+  const source = listCuratedSources().find(
+    candidate => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
+  );
+  if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
+
+  upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, normalizedProjects);
+  updateLegacyDocumentProjection_(source.targetId, normalizedProjects);
+  resetDriveCursor_();
+  return listCuratedSources().find(candidate => candidate.targetId === source.targetId)!;
+}
+
+/** Retrait réversible : soft-delete du registre puis mise à la corbeille du raccourci. */
+export function removeCuratedSource(sourceIdOrShortcutId: string): void {
+  const source = listCuratedSources().find(
+    candidate => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
+  );
+  if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
+
+  const repo = driveSourcesRepo();
+  let binding = source.sourceId ? repo.findById(source.sourceId) : repo.findAll(true).find(row => row.driveId === source.targetId);
+  // Même une source héritée non affectée reçoit un tombstone au retrait :
+  // si sa cible existe aussi dans un dossier global, ce chemin ne pourra
+  // pas la réintroduire après la disparition du raccourci.
+  if (!binding && source.targetId) {
+    binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, []);
+  }
+  if (binding && binding.status !== 'deleted') repo.softDelete(binding.id);
+  if (source.shortcutId) {
+    try {
+      DriveIndex.trashFile(source.shortcutId);
+    } catch {
+      // Le registre est canonique : un raccourci déjà supprimé ne doit pas
+      // empêcher la révocation de la source.
+    }
+  }
+  resetDriveCursor_();
 }

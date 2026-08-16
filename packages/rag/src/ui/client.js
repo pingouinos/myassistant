@@ -47,6 +47,7 @@ var STRINGS = {
     'stat.windowExits': 'Sortis de la fenêtre',
     'stat.skippedWhitelist': 'Ignorés (liste blanche)',
     'stat.filesWritten': 'Fichiers écrits',
+    'stat.filesRetired': 'Anciens fichiers neutralisés',
     'stat.projectsSkipped': 'Projets non actifs ignorés',
     'stat.tokensEstimated': 'Tokens estimés',
     'stat.budget': 'Budget GEM',
@@ -113,11 +114,20 @@ var STRINGS = {
     'documents.table.status': 'Statut',
     'documents.table.date': 'Scanné le',
     'documents.curatedSources.title': 'Sources individuelles',
-    'documents.curatedSources.desc': 'Ajoutez un document ou une note que le balayage de dossiers ne peut pas voir (dossier auquel vous n’avez pas accès, note prise par un tiers dans son propre Drive…) — un accès en lecture sur le fichier lui-même suffit. Repris au prochain scan Drive.',
+    'documents.curatedSources.desc': 'Ajoutez un document ou une note et affectez explicitement les projets autorisés à le lire. Une source sans projet n’est jamais scannée.',
     'documents.curatedSources.urlPlaceholder': 'URL ou ID Google Drive…',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Note de réunion',
     'documents.curatedSources.add': 'Ajouter',
+    'documents.curatedSources.projects': 'Projets autorisés *',
+    'documents.curatedSources.scopeWarning': 'Le document complet sera partagé avec chacun des projets sélectionnés. L’isolation par section viendra avec le découpage en chunks.',
+    'documents.curatedSources.projectRequired': 'Sélectionnez au moins un projet.',
+    'documents.curatedSources.noProjects': 'Créez d’abord un projet.',
+    'documents.curatedSources.unassignedBadge': 'à affecter — non scannée',
+    'documents.curatedSources.inactiveBadge': 'aucun projet actif — non scannée',
+    'documents.curatedSources.shortcutMissingBadge': 'raccourci manquant',
+    'documents.curatedSources.saveProjects': 'Enregistrer les projets',
+    'documents.curatedSources.saved': 'Affectation enregistrée.',
     'documents.curatedSources.empty': 'Aucune source individuelle.',
     'documents.curatedSources.pendingBadge': 'en attente de scan',
     'documents.curatedSources.brokenBadge': 'cible introuvable',
@@ -221,6 +231,7 @@ var STRINGS = {
     'stat.windowExits': 'Dropped out of window',
     'stat.skippedWhitelist': 'Skipped (whitelist)',
     'stat.filesWritten': 'Files written',
+    'stat.filesRetired': 'Stale files retired',
     'stat.projectsSkipped': 'Inactive projects skipped',
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
@@ -287,11 +298,20 @@ var STRINGS = {
     'documents.table.status': 'Status',
     'documents.table.date': 'Scanned on',
     'documents.curatedSources.title': 'Individual sources',
-    'documents.curatedSources.desc': 'Add a document or note that folder scanning can\'t see (a folder you don\'t have access to, a note taken by someone else in their own Drive…) — read access to the file itself is enough. Picked up on the next Drive scan.',
+    'documents.curatedSources.desc': 'Add a document or note and explicitly assign the projects allowed to read it. A source without a project is never scanned.',
     'documents.curatedSources.urlPlaceholder': 'Google Drive URL or ID…',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Meeting notes',
     'documents.curatedSources.add': 'Add',
+    'documents.curatedSources.projects': 'Authorized projects *',
+    'documents.curatedSources.scopeWarning': 'The whole document will be shared with every selected project. Section-level isolation will require chunking.',
+    'documents.curatedSources.projectRequired': 'Select at least one project.',
+    'documents.curatedSources.noProjects': 'Create a project first.',
+    'documents.curatedSources.unassignedBadge': 'assignment required — not scanned',
+    'documents.curatedSources.inactiveBadge': 'no active project — not scanned',
+    'documents.curatedSources.shortcutMissingBadge': 'shortcut missing',
+    'documents.curatedSources.saveProjects': 'Save projects',
+    'documents.curatedSources.saved': 'Assignment saved.',
     'documents.curatedSources.empty': 'No individual sources.',
     'documents.curatedSources.pendingBadge': 'pending scan',
     'documents.curatedSources.brokenBadge': 'target not found',
@@ -400,6 +420,7 @@ function setLang(lang) {
     applyDocumentFilters();
   }
   if (projectsLoaded) renderProjectsTable(allProjects);
+  renderCuratedAddProjects();
   if (curatedSourcesLoaded) renderCuratedSourcesList();
 }
 
@@ -471,7 +492,7 @@ function wireTabs() {
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
-      if (tab.dataset.tab === 'documents') { loadDocuments(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'documents') { loadProjects(); loadDocuments(); loadCuratedSources(); }
       if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
@@ -531,6 +552,7 @@ function renderMarkdownResult(r, err) {
   var pct = Math.min(r.budgetUsedPercent, 100);
   var tone = r.budgetUsedPercent >= 90 ? 'danger' : r.budgetUsedPercent >= 70 ? 'warn' : 'ok';
   var html = statRow('stat.filesWritten', r.filesWritten.length) +
+    statRow('stat.filesRetired', (r.filesRetired || []).length, (r.filesRetired || []).length ? 'warning' : null) +
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
@@ -963,7 +985,10 @@ function populateSelectOptions(selectEl, values) {
 }
 
 function populateDocumentFilters(docs) {
-  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projectLabel; }).filter(Boolean));
+  populateSelectOptions(
+    document.getElementById('documents-filter-project'),
+    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, [])
+  );
   populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
   populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.documentStatus; }).filter(Boolean));
 }
@@ -978,6 +1003,12 @@ function documentStatusBadgesHtml(doc) {
 
 function documentTagsHtml(doc) {
   var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
+  return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function documentProjectsHtml(doc) {
+  var labels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
+  if (!labels.length) return '<span class="pill pill-danger">' + escapeHtml(t('documents.curatedSources.unassignedBadge')) + '</span>';
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
@@ -996,7 +1027,7 @@ function renderDocumentsTable(docs) {
     return '<tr>' +
       '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
       '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
-      '<td>' + escapeHtml(doc.projectLabel) + '</td>' +
+      '<td>' + documentProjectsHtml(doc) + '</td>' +
       '<td>' + documentTagsHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
       '<td>' + escapeHtml((doc.scanDate || '').slice(0, 10)) + '</td>' +
@@ -1013,7 +1044,8 @@ function applyDocumentFilters() {
 
   var filtered = allDocuments.filter(function (doc) {
     if (search && doc.title.toLowerCase().indexOf(search) === -1) return false;
-    if (project && doc.projectLabel !== project) return false;
+    var projectLabels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
+    if (project && projectLabels.indexOf(project) === -1) return false;
     if (type && doc.typeLabel !== type) return false;
     if (status && doc.documentStatus !== status) return false;
     if (curatedOnly && !doc.curated) return false;
@@ -1053,22 +1085,55 @@ document.getElementById('btn-documents-refresh').addEventListener('click', funct
 });
 
 // ----------------------------------------------------------------------
-// Sources individuelles ("curated sources") : raccourcis Drive vers des
-// fichiers que le balayage par dossier ne peut pas voir — dossier auquel
-// l'utilisateur n'a pas accès, note prise par un tiers dans son propre
-// Drive (voir sources/index.ts). Deux destinations possibles (kind),
-// choisies à l'ajout, jamais devinées : "document" (dossier des sources
-// curées) ou "meetingNote" (dossier des notes de réunion, même mécanique
-// que pour un fichier réel qui y serait déposé). Repris au prochain scan
-// Drive — cette liste ne fait qu'ajouter/retirer le raccourci lui-même.
+// Sources individuelles gouvernées : le raccourci Drive n'est qu'une aide
+// de navigation. L'autorisation réelle est l'affectation explicite à un ou
+// plusieurs projets, persistée dans DRIVE_SOURCES avant tout scan.
 // ----------------------------------------------------------------------
 var curatedSourcesLoaded = false;
 var allCuratedSources = [];
 
 function curatedSourceStatusBadgeHtml(source) {
   if (source.broken) return '<span class="pill pill-danger">' + escapeHtml(t('documents.curatedSources.brokenBadge')) + '</span>';
+  if (!source.assigned) return '<span class="pill pill-danger">' + escapeHtml(t('documents.curatedSources.unassignedBadge')) + '</span>';
+  var hasActiveProject = source.projectCodes.some(function (code) {
+    return allProjects.some(function (project) { return project.code === code && project.projectStatus === 'in_progress'; });
+  });
+  if (!hasActiveProject) return '<span class="pill pill-muted">' + escapeHtml(t('documents.curatedSources.inactiveBadge')) + '</span>';
+  if (source.shortcutMissing) return '<span class="pill pill-warning">' + escapeHtml(t('documents.curatedSources.shortcutMissingBadge')) + '</span>';
   var alreadyScanned = allDocuments.some(function (doc) { return doc.driveId === source.targetId; });
   return alreadyScanned ? '' : '<span class="pill pill-warning">' + escapeHtml(t('documents.curatedSources.pendingBadge')) + '</span>';
+}
+
+function projectChoiceHtml(project, checked) {
+  var status = projectStatusLabel(project.projectStatus);
+  return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-project-code="' + escapeHtml(project.code) + '">' +
+    '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(project.label || project.code) +
+    ' <span class="project-choice-status">(' + escapeHtml(status) + ')</span></label>';
+}
+
+function wireProjectChoiceChips(container) {
+  container.querySelectorAll('.chip input[type="checkbox"]').forEach(function (checkbox) {
+    checkbox.addEventListener('change', function () {
+      checkbox.closest('.chip').classList.toggle('chip-checked', checkbox.checked);
+    });
+  });
+}
+
+function checkedProjectCodes(container) {
+  return Array.from(container.querySelectorAll('.chip input[type="checkbox"]:checked')).map(function (checkbox) {
+    return checkbox.closest('.chip').dataset.projectCode;
+  });
+}
+
+function renderCuratedAddProjects() {
+  var container = document.getElementById('curated-add-projects');
+  if (!container) return;
+  if (!allProjects.length) {
+    container.innerHTML = '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
+    return;
+  }
+  container.innerHTML = allProjects.map(function (project) { return projectChoiceHtml(project, false); }).join('');
+  wireProjectChoiceChips(container);
 }
 
 function renderCuratedSourcesList() {
@@ -1082,13 +1147,28 @@ function renderCuratedSourcesList() {
     var name = source.targetUrl
       ? '<a href="' + escapeHtml(source.targetUrl) + '" target="_blank" rel="noopener">' + escapeHtml(source.targetName || source.targetId) + '</a>'
       : '<span>' + escapeHtml(source.targetName || source.targetId) + '</span>';
-    return '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('fileText') + name +
+    var projectChoices = allProjects.length
+      ? allProjects.map(function (project) { return projectChoiceHtml(project, source.projectCodes.indexOf(project.code) !== -1); }).join('')
+      : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noProjects')) + '</div>';
+    var sourceKey = source.sourceId || source.shortcutId;
+    return '<div class="curated-source-card" data-source-key="' + escapeHtml(sourceKey) + '">' +
+      '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('fileText') + name +
       '<span class="pill pill-muted">' + escapeHtml(kindLabel) + '</span>' + curatedSourceStatusBadgeHtml(source) + '</span>' +
-      '<button type="button" class="btn-ghost btn-icon folder-selection-remove curated-source-remove" data-shortcut-id="' + escapeHtml(source.shortcutId) +
-      '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+      '<button type="button" class="btn-ghost btn-icon folder-selection-remove curated-source-remove" data-source-key="' + escapeHtml(sourceKey) +
+      '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button></div>' +
+      '<div class="curated-source-projects"><div class="chip-group">' + projectChoices + '</div>' +
+      '<button type="button" class="btn-ghost btn-small curated-source-save" data-source-key="' + escapeHtml(sourceKey) + '">' +
+      escapeHtml(t('documents.curatedSources.saveProjects')) + '</button></div></div>';
   }).join('');
+  listEl.querySelectorAll('.curated-source-card').forEach(function (card) { wireProjectChoiceChips(card); });
   listEl.querySelectorAll('.curated-source-remove').forEach(function (button) {
-    button.addEventListener('click', function () { removeCuratedSourceAction(button.dataset.shortcutId); });
+    button.addEventListener('click', function () { removeCuratedSourceAction(button.dataset.sourceKey); });
+  });
+  listEl.querySelectorAll('.curated-source-save').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var card = button.closest('.curated-source-card');
+      saveCuratedSourceProjects(button.dataset.sourceKey, checkedProjectCodes(card));
+    });
   });
 }
 
@@ -1109,17 +1189,40 @@ function loadCuratedSources() {
     .api_listCuratedSources();
 }
 
-function removeCuratedSourceAction(shortcutId) {
+function removeCuratedSourceAction(sourceKey) {
   document.getElementById('curated-sources-result').innerHTML = '';
   google.script.run
     .withSuccessHandler(function () {
       curatedSourcesLoaded = false;
+      documentsLoaded = false;
       loadCuratedSources();
+      loadDocuments();
     })
     .withFailureHandler(function (err) {
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_removeCuratedSource(shortcutId);
+    .api_removeCuratedSource(sourceKey);
+}
+
+function saveCuratedSourceProjects(sourceKey, projectCodes) {
+  var result = document.getElementById('curated-sources-result');
+  if (!projectCodes.length) {
+    result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
+    return;
+  }
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function () {
+      result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('documents.curatedSources.saved')) + '</div>';
+      curatedSourcesLoaded = false;
+      documentsLoaded = false;
+      loadCuratedSources();
+      loadDocuments();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
+    })
+    .api_updateCuratedSourceProjects(sourceKey, projectCodes);
 }
 
 document.getElementById('curated-add-btn').addEventListener('click', function () {
@@ -1127,6 +1230,11 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
   var url = input.value.trim();
   if (!url) return;
   var kind = document.getElementById('curated-add-kind').value;
+  var projectCodes = checkedProjectCodes(document.getElementById('curated-add-projects'));
+  if (!projectCodes.length) {
+    document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
+    return;
+  }
   var button = document.getElementById('curated-add-btn');
   button.disabled = true;
   document.getElementById('curated-sources-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
@@ -1134,6 +1242,7 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
     .withSuccessHandler(function () {
       button.disabled = false;
       input.value = '';
+      renderCuratedAddProjects();
       document.getElementById('curated-sources-result').innerHTML = '';
       curatedSourcesLoaded = false;
       loadCuratedSources();
@@ -1142,7 +1251,7 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       button.disabled = false;
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_addCuratedSource(url, kind);
+    .api_addCuratedSource(url, kind, projectCodes);
 });
 
 // ----------------------------------------------------------------------
@@ -1211,6 +1320,8 @@ function loadProjects() {
     .withSuccessHandler(function (projects) {
       allProjects = projects;
       renderProjectsTable(projects);
+      renderCuratedAddProjects();
+      if (curatedSourcesLoaded) renderCuratedSourcesList();
     })
     .withFailureHandler(function (err) {
       projectsLoaded = false;

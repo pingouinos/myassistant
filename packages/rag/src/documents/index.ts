@@ -17,8 +17,12 @@ export interface DocumentSummary {
   title: string;
   typeCode: string;
   typeLabel: string;
+  /** Projection historique conservée pour compatibilité. */
   projectCode: string;
   projectLabel: string;
+  /** Affectation gouvernée multi-projet pour une source individuelle. */
+  projectCodes: string[];
+  projectLabels: string[];
   themes: string[];
   themeLabels: string[];
   subThemes: string[];
@@ -46,30 +50,36 @@ export function buildDocumentSummaries(): DocumentSummary[] {
   const projectLabels = labelMap_(Referentiel.projects());
   const typeLabels = labelMap_(Referentiel.docTypes());
 
-  const curatedTargetIds = new Set(
-    listCuratedSources()
-      .filter(source => !source.broken)
-      .map(source => source.targetId)
-  );
+  const curatedSources = new Map(listCuratedSources().map(source => [source.targetId, source]));
+  const governedSources = new Map(Referentiel.driveSources(true).map(source => [source.driveId, source]));
 
-  return Referentiel.documents().map(doc => ({
-    id: doc.id,
-    driveId: doc.driveId,
-    url: doc.url,
-    title: doc.title,
-    typeCode: doc.typeCode,
-    typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
-    projectCode: doc.projectCode,
-    projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
-    themes: doc.themes,
-    themeLabels: labelsFor_(doc.themes, themeLabels),
-    subThemes: doc.subThemes,
-    subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
-    software: doc.software,
-    softwareLabels: labelsFor_(doc.software, softwareLabels),
-    documentStatus: doc.documentStatus,
-    confidentiality: doc.confidentiality,
-    scanDate: doc.scanDate,
-    curated: curatedTargetIds.has(doc.driveId)
-  }));
+  return Referentiel.documents().map(doc => {
+    const curatedSource = curatedSources.get(doc.driveId);
+    const governedSource = governedSources.get(doc.driveId);
+    const effectiveProjectCodes = governedSource
+      ? (governedSource.status === 'deleted' ? [] : governedSource.projectCodes)
+      : (curatedSource ? curatedSource.projectCodes : (doc.projectCode ? [doc.projectCode] : []));
+    return {
+      id: doc.id,
+      driveId: doc.driveId,
+      url: doc.url,
+      title: doc.title,
+      typeCode: doc.typeCode,
+      typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
+      projectCode: doc.projectCode,
+      projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
+      projectCodes: effectiveProjectCodes,
+      projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
+      themes: doc.themes,
+      themeLabels: labelsFor_(doc.themes, themeLabels),
+      subThemes: doc.subThemes,
+      subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
+      software: doc.software,
+      softwareLabels: labelsFor_(doc.software, softwareLabels),
+      documentStatus: doc.documentStatus,
+      confidentiality: doc.confidentiality,
+      scanDate: doc.scanDate,
+      curated: !!curatedSource || (!!governedSource && governedSource.status !== 'deleted')
+    };
+  });
 }

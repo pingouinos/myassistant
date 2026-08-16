@@ -196,6 +196,46 @@ export const DOC_TYPES_SCHEMA: { code: { column: string; type: 'string' }; label
 };
 
 // ---------------------------------------------------------------------------
+// DRIVE_SOURCES — sources Drive explicitement gouvernees avant leur scan.
+// ---------------------------------------------------------------------------
+
+export const DRIVE_SOURCE_ITEM_TYPES = ['file', 'folder'] as const;
+export type DriveSourceItemType = typeof DRIVE_SOURCE_ITEM_TYPES[number];
+
+export const DRIVE_SOURCE_KINDS = ['document', 'meetingNote'] as const;
+export type DriveSourceKind = typeof DRIVE_SOURCE_KINDS[number];
+
+/**
+ * Registre canonique des entrees Drive configurees par l'operateur. `driveId`
+ * designe toujours la cible (fichier ou dossier) ; `shortcutId` n'est que la
+ * projection Drive optionnelle utilisee pour les sources individuelles.
+ * L'association multi-projets existe avant le premier scan afin que `rag`
+ * puisse echouer ferme sans ouvrir une cible gouvernee par un projet inactif.
+ */
+export interface DriveSourceEntry extends Entity {
+  driveId: string;
+  shortcutId: string;
+  itemType: DriveSourceItemType;
+  kind: DriveSourceKind;
+  displayName: string;
+  projectCodes: string[];
+}
+
+export const DRIVE_SOURCES_SHEET_NAME = 'DRIVE_SOURCES';
+export const DRIVE_SOURCES_SCHEMA: Schema<DriveSourceEntry> = {
+  id: { column: 'id', type: 'string' },
+  driveId: { column: 'driveId', type: 'string' },
+  shortcutId: { column: 'shortcutId', type: 'string' },
+  itemType: { column: 'itemType', type: 'string' },
+  kind: { column: 'kind', type: 'string' },
+  displayName: { column: 'displayName', type: 'string' },
+  projectCodes: { column: 'projectCodes', type: 'stringArray' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+// ---------------------------------------------------------------------------
 // DOCUMENTS (§4.3.2) — le registre vit ici, pas dans le classeur de rag.
 // ---------------------------------------------------------------------------
 

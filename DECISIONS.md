@@ -254,6 +254,26 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-018 — Registre `DRIVE_SOURCES` et autorisation multi-projets avant ingestion
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.3.11, §5.1, §6.5 · **Complète et précise** : D-013, D-016, D-017
+
+**Décision.** `MyAssistant_Index` reçoit un registre `DRIVE_SOURCES`, écrit uniquement par `rag`. Une ligne identifie la cible Drive entière par `driveId`, indique son `itemType` (`file` ou `folder`), son `kind` et porte un ensemble `projectCodes[]`. Pour une source gouvernée, avant tout appel de lecture ou d'extraction, la ligne doit être active, non vide et tous ses codes doivent se résoudre dans `PROJECTS`. Un raccourci n'est qu'une projection de navigation : son emplacement, son nom et son propre ID ne sont jamais l'autorité ; l'identité canonique est celle de sa cible.
+
+**Fail-closed et cycle projet.** Une source individuelle héritée sans affectation, une ligne supprimée/vide, un code inconnu ou l'absence de projet `in_progress` interdit l'ouverture de la cible, son extraction, son reclassement et son rendu. Une source partagée A+B est lue une seule fois dès qu'au moins A ou B est `in_progress`, puis rendue seulement dans chacun de ses projets associés actuellement `in_progress`. Les corpus `paused`/`completed` restent figés et `cancelled` suit l'archivage logique de D-017.
+
+**Autorisation, pas classification.** `projectCodes[]` répond à « quels projets ont le droit de lire cette source ? », pas à « de quoi parle ce passage ? ». `rag` projette cette autorisation en labels `project` validés d'origine `source_authorization`, propagés à tous les chunks. Les règles et validations de classification continuent à décrire thèmes, logiciels, personnes et contenu des chunks, mais elles ne peuvent ni accorder un projet absent de `DRIVE_SOURCES`, ni retirer l'autorisation de la source entière dans cette première phase. La confidentialité est orthogonale et prioritaire : une affectation projet ne déclassifie jamais une source `restricted`.
+
+**Granularité assumée.** Une source autorisée pour A+B est publiée **en entier** dans les GEMs A et B lorsqu'ils sont actifs, même si certains chunks parlent sémantiquement davantage de A ou de B. Le chunking évite les doublons à l'intérieur d'un scope et conserve la classification fine, mais l'autorisation projet par chunk n'est pas livrée dans cette phase. D-016 reste applicable au sharding et aux autres facettes ; D-018 précise que, pour Drive, le registre de source entière est le garde externe préalable au scoping.
+
+**Dossiers.** Le schéma réserve `itemType: folder`, mais la première phase ne rend éligibles que les lignes `file`. Les fichiers directs des `scanFolderIds` restent dans le mode global historique. L'héritage d'une autorisation vers les descendants, les dossiers imbriqués, les chevauchements, les déplacements et la révocation d'un fichier sorti d'un dossier constituent une phase suivante. Une ligne `folder` doit donc échouer explicitement et ne jamais donner l'illusion que l'isolation par dossier est déjà assurée.
+
+**Écarté — porter les sources dans `PROJECTS`.** Une source partagée serait dupliquée sur plusieurs lignes projet et ses affectations pourraient diverger. **Écarté — utiliser `DOCUMENTS.projectCode`.** Cette donnée n'existe qu'après ingestion, arrive trop tard pour protéger l'appel d'extraction et reste une vue de compatibilité singulière. **Écarté — déduire le projet du dossier, du nom ou du raccourci.** Ces métadonnées sont mutables et ne constituent ni une validation ni une frontière de confidentialité.
+
+**Migration.** Les raccourcis individuels hérités restent visibles comme « à affecter » mais ne créent pas de ligne tant que l'humain n'a pas choisi au moins un projet ; aucun projet n'est inféré du dossier, du raccourci ou de l'ancien `DOCUMENTS.projectCode`. Le contenu et les caches existants ne sont pas supprimés, mais le renderer exclut ces sources jusqu'à leur affectation. L'onglet est créé de façon additive à la première utilisation et fait aussi partie de l'installation, du seed et des modèles `.xlsx`. La bascule du corpus conserve le remplacement manuel des pièces Knowledge prévu par D-013.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

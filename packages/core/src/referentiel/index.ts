@@ -23,7 +23,7 @@
  * l'éditeur Apps Script de chaque module (ou attendre l'expiration du TTL).
  */
 
-import { SheetRepository, serializeValue, FieldType } from '../data';
+import { SheetRepository, serializeValue, FieldType, ensureWorkbook, schemaColumns } from '../data';
 import { getConfig } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
@@ -35,6 +35,7 @@ import {
   Person, PEOPLE_SHEET_NAME, PEOPLE_SCHEMA,
   Status, Domain, STATUSES_SHEET_NAME, STATUSES_SCHEMA,
   DocType, DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA,
+  DriveSourceEntry, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA,
   DocumentEntry, DocFilter, DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA,
   MeetingEntry, MEETINGS_SHEET_NAME, MEETINGS_SCHEMA,
   ThreadEntry, ThreadFilter, THREADS_SHEET_NAME, THREADS_SCHEMA,
@@ -73,6 +74,7 @@ export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: 
 
 /** Registres générés par les scans — voir §4.3bis. `LINKS_SCHEMA` vit dans core/links (importé séparément par l'appelant) pour ne pas faire dépendre core/referentiel de core/links. */
 export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
+  [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
   [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
   [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
   [THREADS_SHEET_NAME, THREADS_SCHEMA],
@@ -293,6 +295,11 @@ export class Referentiel {
     return readReferenceTable<DocType>(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, 'docTypes');
   }
 
+  /** Sources Drive gouvernées ; les tombstones ne sont exposés que sur demande explicite. */
+  static driveSources(includeDeleted = false): DriveSourceEntry[] {
+    return driveSourcesRepo().findAll(includeDeleted);
+  }
+
   /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
   static classificationRules(): ClassificationRule[] {
     return readReferenceTable<ClassificationRule>(CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA, 'classificationRules').filter(
@@ -359,6 +366,36 @@ export class Referentiel {
 
 export function documentsRepo(): SheetRepository<DocumentEntry> {
   return new SheetRepository<DocumentEntry>(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next('DOC'));
+}
+
+let ensuredDriveSourcesSpreadsheetId = '';
+
+/**
+ * Registre mono-écrivain de `rag`. L'assurance additive rend la première
+ * lecture/écriture compatible avec un index existant : seul l'onglet absent
+ * (ou entièrement vide) est créé/initialisé, sans toucher aux autres onglets.
+ * Le chemin normal reste l'installation, qui consomme aussi
+ * `INDEX_SHEET_SCHEMAS` et pose la même structure.
+ */
+export function driveSourcesRepo(): SheetRepository<DriveSourceEntry> {
+  const spreadsheetId = indexId();
+  if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try {
+      if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(
+          spreadsheetId,
+          INDEX_WORKBOOK_TITLE,
+          [[DRIVE_SOURCES_SHEET_NAME, schemaColumns(DRIVE_SOURCES_SCHEMA)]]
+        );
+        ensuredDriveSourcesSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return new SheetRepository<DriveSourceEntry>(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next('SRC'));
 }
 
 export function meetingsRepo(): SheetRepository<MeetingEntry> {

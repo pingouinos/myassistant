@@ -1,10 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DRIVE_SOURCE_ITEM_TYPES,
+  DRIVE_SOURCE_KINDS,
+  DRIVE_SOURCES_SCHEMA,
   PROJECT_STATUS_VALUES,
   isProjectAutomationEnabled,
   isValidProjectStatus,
   projectStatusOrNull
 } from './types';
+
+describe('Drive source contract', () => {
+  it('exposes the supported item types and content kinds', () => {
+    expect(DRIVE_SOURCE_ITEM_TYPES).toEqual(['file', 'folder']);
+    expect(DRIVE_SOURCE_KINDS).toEqual(['document', 'meetingNote']);
+  });
+
+  it('persists project associations as a multi-valued field', () => {
+    expect(DRIVE_SOURCES_SCHEMA.projectCodes).toEqual({
+      column: 'projectCodes',
+      type: 'stringArray'
+    });
+    expect(Object.values(DRIVE_SOURCES_SCHEMA).map(field => field.column)).toEqual([
+      'id',
+      'driveId',
+      'shortcutId',
+      'itemType',
+      'kind',
+      'displayName',
+      'projectCodes',
+      'createdAt',
+      'updatedAt',
+      'status'
+    ]);
+  });
+});
 
 describe('project status contract', () => {
   it('exposes the complete set of stored status codes', () => {
