@@ -201,12 +201,11 @@
         <div id="projects-gmail-section" class="curated-sources-panel" hidden>
           <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>
           <p class="field-hint" data-i18n="projects.gmail.desc"></p>
-          <div id="projects-gmail-current"></div>
           <div class="curated-add-row">
-            <select id="projects-gmail-select"><option value="" data-i18n="projects.gmail.selectPlaceholder"></option></select>
-            <button type="button" id="projects-gmail-associate-btn" class="btn-primary" data-i18n="projects.gmail.associate"></button>
-            <button type="button" id="projects-gmail-create-btn" class="btn-ghost" data-i18n="projects.gmail.createNew"></button>
+            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">
+            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>
           </div>
+          <div id="projects-gmail-chips" class="chip-group"></div>
           <div id="projects-gmail-result" class="stat-list"></div>
         </div>
 

@@ -396,16 +396,20 @@ export class Referentiel {
 |---|---|
 | `code` | `ESI_TRANSFO_STEP_2` |
 | `label` | « ESI TRANSFO STEP 2 » |
-| `scope`, `projectStatus`, `lead`, `startDate`, `endDate` | Métadonnées |
-| **`gmailLabelId`** | ID du label Gmail correspondant |
-| `gmailLabelName` | Nom courant, pour information |
+| `scope`, `projectStatus`, `startDate`, `endDate` | Métadonnées |
+| **`gmailLabelId`** | ID(s) du/des label(s) Gmail associé(s) au projet — colonne texte, plusieurs IDs séparés par des virgules (un projet peut avoir plusieurs labels, issue #9) ; un ID seul reste le cas particulier d'une liste à un élément, aucune migration de colonne n'a été nécessaire pour passer de l'un à l'autre |
+| `gmailLabelName` | Nom(s) courant(s), pour information, même ordre/format que `gmailLabelId` |
+| `spreadsheetId` | Classeur `Tasks`/`Resources` `planner` dédié à ce (sous-)projet — vide tant qu'aucun n'est associé (issue #9/#22) |
+| `parentCode` | Code d'un autre `PROJECTS` dont celui-ci est le sous-projet — vide = projet racine (issue #22) |
+| `milestonesSpreadsheetId` | Fichier externe des jalons directeurs, porté par la ligne du master project uniquement (issue #22) |
 
-**Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJECTS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
+**Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJECTS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer). Il ne gère jamais qu'UNE entrée de la liste — celle qu'il reconnaît comme la sienne (nom mappé exact, ou préfixe `mailLabelPrefix`) — pour ne jamais écraser un label associé à la main depuis l'écran d'administration.
 
-Deux points d'implémentation :
+Trois points d'implémentation :
 
 - **Stocker l'`id` du label, pas son nom** : l'ID survit au renommage. Un rattachement fondé sur le nom casserait silencieusement le jour où « ESI TRANSFO STEP 2 » devient « ESI TRANSFO — Étape 2 ».
 - **Hiérarchie `PLM/{code}`** pour ne pas polluer la liste de labels personnels.
+- **Plusieurs labels par projet** : `Referentiel.projectByGmailLabelId` cherche l'ID dans la liste de chaque projet, et `rag/mail/fetch.ts` interroge Gmail une fois par (projet, label) — pas de limite à un label géré par convention.
 
 #### 4.3.2 `DEPARTEMENTS` — sigles organisationnels
 

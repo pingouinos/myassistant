@@ -19,9 +19,9 @@ export interface Project {
   projectStatus: string;
   startDate: string;
   endDate: string;
-  /** ID du label Gmail — jamais son nom, qui peut être renommé sans casser le rattachement (règle d'or #4). */
-  gmailLabelId: string;
-  gmailLabelName: string;
+  /** IDs des labels Gmail associés — jamais leurs noms, qui peuvent être renommés sans casser le rattachement (règle d'or #4). Un projet peut en avoir plusieurs (label principal + labels préexistants repris tels quels, voir issue #9). */
+  gmailLabelIds: string[];
+  gmailLabelNames: string[];
   /** Classeur `Tasks`/`Resources` `planner` dédié à ce (sous-)projet — vide tant qu'aucun n'est associé (issue #22/#9). */
   spreadsheetId: string;
   /** Code d'un autre `PROJECTS` dont celui-ci est le sous-projet — vide = projet racine (issue #22, "poupées russes"). */
@@ -38,15 +38,18 @@ export const PROJECTS_SHEET_NAME = 'PROJECTS';
  * volée si besoin) — voir `core/referentiel/index.ts`. `PROJECTS` ne passe
  * jamais par `SheetRepository` (clé naturelle `code`, pas d'ID généré).
  */
-export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' }> = {
+export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' | 'stringArray' }> = {
   code: { column: 'code', type: 'string' },
   label: { column: 'label', type: 'string' },
   scope: { column: 'scope', type: 'string' },
   projectStatus: { column: 'projectStatus', type: 'string' },
   startDate: { column: 'startDate', type: 'string' },
   endDate: { column: 'endDate', type: 'string' },
-  gmailLabelId: { column: 'gmailLabelId', type: 'string' },
-  gmailLabelName: { column: 'gmailLabelName', type: 'string' },
+  // Colonnes restées au nom singulier (compat avec les classeurs déjà en
+  // production, contenant un ID/nom seuls) — un ID isolé se relit comme une
+  // liste à un élément, aucune migration de colonne nécessaire.
+  gmailLabelIds: { column: 'gmailLabelId', type: 'stringArray' },
+  gmailLabelNames: { column: 'gmailLabelName', type: 'stringArray' },
   spreadsheetId: { column: 'spreadsheetId', type: 'string' },
   parentCode: { column: 'parentCode', type: 'string' },
   milestonesSpreadsheetId: { column: 'milestonesSpreadsheetId', type: 'string' }

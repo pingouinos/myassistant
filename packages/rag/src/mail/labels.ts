@@ -16,11 +16,11 @@ export interface ProjectLabel {
 
 const INACTIVE_STATUSES = new Set(['inactive', 'done', 'completed', 'cancelled', 'abandoned']);
 
-/** Projets ayant un label Gmail configuré et un statut actif — voir PROJECTS.projectStatus. */
+/** Une entrée par (projet, label Gmail associé) — un projet actif avec plusieurs labels produit plusieurs entrées, chacune interrogée séparément (voir mail/fetch.ts). */
 export function listActiveProjectLabels(): ProjectLabel[] {
   return Referentiel.projects()
-    .filter(p => p.gmailLabelId && !INACTIVE_STATUSES.has((p.projectStatus || '').trim().toLowerCase()))
-    .map(p => ({ project: p, labelId: p.gmailLabelId }));
+    .filter(p => p.gmailLabelIds.length && !INACTIVE_STATUSES.has((p.projectStatus || '').trim().toLowerCase()))
+    .flatMap(p => p.gmailLabelIds.map(labelId => ({ project: p, labelId })));
 }
 
 /** Résout le projet correspondant à un ensemble de labelIds Gmail portés par un message (il peut en avoir plusieurs). */
