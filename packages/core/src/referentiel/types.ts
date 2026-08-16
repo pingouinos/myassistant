@@ -94,13 +94,57 @@ export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'str
 export interface Label {
   code: string;
   label: string;
+  /** ID du label Gmail source (vide pour un label créé à la main) — permet à un import Gmail de renommer une ligne déjà importée plutôt que d'en dupliquer une, un label étant retrouvé par cet ID (jamais par nom, qui peut changer — même règle que les labels Gmail projet). */
+  gmailLabelId: string;
 }
 
 export const LABELS_SHEET_NAME = 'LABELS';
 export const LABELS_SCHEMA: Record<keyof Label, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
-  label: { column: 'label', type: 'string' }
+  label: { column: 'label', type: 'string' },
+  gmailLabelId: { column: 'gmailLabelId', type: 'string' }
 };
+
+/**
+ * Cœur pur de `Referentiel.syncLabelsFromGmail` — décide quelles lignes
+ * renommer en place (retrouvées par `gmailLabelId`, jamais par code/nom)
+ * et lesquelles insérer, sans jamais toucher Sheets. Séparé pour être
+ * testable directement.
+ */
+export interface LabelRename {
+  rowIndex: number;
+  code: string;
+  label: string;
+}
+
+export interface LabelSyncPlan {
+  toRename: LabelRename[];
+  toInsert: Label[];
+}
+
+export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label[]): LabelSyncPlan {
+  const indexByGmailId = new Map<string, number>();
+  existingRows.forEach((row, i) => {
+    if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+  });
+
+  const toRename: LabelRename[] = [];
+  const toInsert: Label[] = [];
+
+  gmailLabels.forEach(({ gmailLabelId, code, label }) => {
+    const rowIndex = indexByGmailId.get(gmailLabelId);
+    if (rowIndex === undefined) {
+      toInsert.push({ code, label, gmailLabelId });
+      return;
+    }
+    const existing = existingRows[rowIndex];
+    if (existing.code !== code || existing.label !== label) {
+      toRename.push({ rowIndex, code, label });
+    }
+  });
+
+  return { toRename, toInsert };
+}
 
 // ---------------------------------------------------------------------------
 // SOFTWARE

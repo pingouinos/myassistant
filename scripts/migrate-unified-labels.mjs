@@ -7,8 +7,14 @@
  *
  * Deux classeurs, quatre changements, tous additifs :
  *  - `MyAssistant_Reference` (referentielSpreadsheetId) : crée l'onglet
- *    `LABELS` (code, label) s'il n'existe pas encore. `THEMES`/`SUBTHEMES`
- *    ne sont jamais supprimés — onglets morts inoffensifs si présents.
+ *    `LABELS` (code, label, gmailLabelId) s'il n'existe pas encore, ou
+ *    ajoute `gmailLabelId` s'il existe déjà sans (relance de cette
+ *    migration après une première passe plus ancienne). `gmailLabelId`
+ *    permet à l'import Gmail de renommer une ligne déjà importée au lieu
+ *    d'en créer une seconde — sans cette colonne, chaque renommage de
+ *    label dans Gmail duplique l'entrée au prochain import.
+ *    `THEMES`/`SUBTHEMES` ne sont jamais supprimés — onglets morts
+ *    inoffensifs si présents.
  *  - `MyAssistant_Index` (indexSpreadsheetId) : ajoute la colonne
  *    `labelCodes` à DRIVE_SOURCES et `labels` à DOCUMENTS/THREADS si
  *    absentes. Aucune colonne existante déplacée, aucune ligne de données
@@ -98,7 +104,7 @@ async function ensureLabelsSheet(sheets, spreadsheetId, apply) {
     console.log('[LABELS] Onglet déjà présent — rien à migrer.');
     return;
   }
-  console.log('[LABELS] Onglet absent — sera créé avec les en-têtes code, label.');
+  console.log('[LABELS] Onglet absent — sera créé avec les en-têtes code, label, gmailLabelId.');
   if (!apply) return;
 
   await sheets.spreadsheets.batchUpdate({
@@ -107,9 +113,9 @@ async function ensureLabelsSheet(sheets, spreadsheetId, apply) {
   });
   await sheets.spreadsheets.values.update({
     spreadsheetId,
-    range: 'LABELS!A1:B1',
+    range: 'LABELS!A1:C1',
     valueInputOption: 'RAW',
-    requestBody: { values: [['code', 'label']] }
+    requestBody: { values: [['code', 'label', 'gmailLabelId']] }
   });
   console.log('[LABELS] OK — onglet créé.');
 }
@@ -131,9 +137,11 @@ async function main() {
 
   console.log(`\n${apply ? 'APPLICATION' : 'DRY-RUN (aucune écriture — relancer avec --apply pour appliquer)'}\n`);
 
-  await ensureLabelsSheet(sheets, config.referentielSpreadsheetId, apply);
-
   const backups = [];
+  await ensureLabelsSheet(sheets, config.referentielSpreadsheetId, apply);
+  // Onglet déjà existant depuis une passe plus ancienne de cette migration : ajoute gmailLabelId s'il manque encore.
+  await addMissingColumns(sheets, config.referentielSpreadsheetId, 'LABELS', ['gmailLabelId'], apply, backups);
+
   for (const { sheet, columns } of COLUMN_ADDITIONS) {
     await addMissingColumns(sheets, config.indexSpreadsheetId, sheet, columns, apply, backups);
   }

@@ -30,7 +30,7 @@ import { Ids } from '../ids';
 import { EntityLabels, EntityLabel, EntityLabelFilter } from '../labels';
 import {
   Project, ProjectStatus, projectStatusOrNull, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
-  Label, LABELS_SHEET_NAME, LABELS_SCHEMA,
+  Label, LABELS_SHEET_NAME, LABELS_SCHEMA, planLabelSyncFromGmail,
   Software, SoftwareRole, SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA,
   Person, PEOPLE_SHEET_NAME, PEOPLE_SCHEMA,
   Status, Domain, STATUSES_SHEET_NAME, STATUSES_SCHEMA,
@@ -276,6 +276,61 @@ export class Referentiel {
     const saved = upsertReferenceRow<Label>(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
     Referentiel.invalidateCache();
     return saved;
+  }
+
+  /**
+   * Synchronise LABELS depuis Gmail (source de vérité, voir mail/labels.ts)
+   * en un seul passage — une lecture, un lot de renommages en place, un lot
+   * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
+   * jamais par code/nom : un renommage dans Gmail renomme la ligne
+   * existante au prochain import au lieu d'en créer une seconde.
+   */
+  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number } {
+    const ss = SpreadsheetApp.openById(referentielId());
+    const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
+    if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
+
+    const lastCol = sheet.getLastColumn();
+    let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim()) : [];
+    const missingColumns = Object.values(LABELS_SCHEMA).map(c => c.column).filter(c => !headers.includes(c));
+    if (missingColumns.length) {
+      headers = headers.concat(missingColumns);
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+
+    const codeColIndex = headers.indexOf(LABELS_SCHEMA.code.column);
+    const labelColIndex = headers.indexOf(LABELS_SCHEMA.label.column);
+    const gmailIdColIndex = headers.indexOf(LABELS_SCHEMA.gmailLabelId.column);
+
+    const lastRow = sheet.getLastRow();
+    const values = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+    const existingRows: Label[] = values.map(row => ({
+      code: String(row[codeColIndex] || ''),
+      label: String(row[labelColIndex] || ''),
+      gmailLabelId: String(row[gmailIdColIndex] || '')
+    }));
+
+    const { toRename, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+
+    toRename.forEach(({ rowIndex, code, label }) => {
+      values[rowIndex][codeColIndex] = code;
+      values[rowIndex][labelColIndex] = label;
+    });
+    if (toRename.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
+
+    if (toInsert.length) {
+      const newRows = toInsert.map(entry => {
+        const row = headers.map(() => '');
+        row[codeColIndex] = entry.code;
+        row[labelColIndex] = entry.label;
+        row[gmailIdColIndex] = entry.gmailLabelId;
+        return row;
+      });
+      sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
+    }
+
+    if (toRename.length || toInsert.length) Referentiel.invalidateCache();
+    return { imported: toInsert.length, renamed: toRename.length };
   }
 
   static software(role?: SoftwareRole): Software[] {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 6677195 — 2026-08-16T20:08:20.987Z
+ * Build   : bbd8386 — 2026-08-16T20:14:12.915Z
  */
-var BUILD_INFO = { sha: '6677195', date: '2026-08-16T20:08:20.987Z' };
+var BUILD_INFO = { sha: 'bbd8386', date: '2026-08-16T20:14:12.915Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -648,8 +648,29 @@ var App = (() => {
   var LABELS_SHEET_NAME = "LABELS";
   var LABELS_SCHEMA = {
     code: { column: "code", type: "string" },
-    label: { column: "label", type: "string" }
+    label: { column: "label", type: "string" },
+    gmailLabelId: { column: "gmailLabelId", type: "string" }
   };
+  function planLabelSyncFromGmail(existingRows, gmailLabels) {
+    const indexByGmailId = /* @__PURE__ */ new Map();
+    existingRows.forEach((row, i) => {
+      if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+    });
+    const toRename = [];
+    const toInsert = [];
+    gmailLabels.forEach(({ gmailLabelId, code, label }) => {
+      const rowIndex = indexByGmailId.get(gmailLabelId);
+      if (rowIndex === void 0) {
+        toInsert.push({ code, label, gmailLabelId });
+        return;
+      }
+      const existing = existingRows[rowIndex];
+      if (existing.code !== code || existing.label !== label) {
+        toRename.push({ rowIndex, code, label });
+      }
+    });
+    return { toRename, toInsert };
+  }
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -982,6 +1003,53 @@ var App = (() => {
       const saved = upsertReferenceRow(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
       _Referentiel.invalidateCache();
       return saved;
+    }
+    /**
+     * Synchronise LABELS depuis Gmail (source de vérité, voir mail/labels.ts)
+     * en un seul passage — une lecture, un lot de renommages en place, un lot
+     * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
+     * jamais par code/nom : un renommage dans Gmail renomme la ligne
+     * existante au prochain import au lieu d'en créer une seconde.
+     */
+    static syncLabelsFromGmail(gmailLabels) {
+      const ss = SpreadsheetApp.openById(referentielId());
+      const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
+      if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
+      const lastCol = sheet.getLastColumn();
+      let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+      const missingColumns = Object.values(LABELS_SCHEMA).map((c) => c.column).filter((c) => !headers.includes(c));
+      if (missingColumns.length) {
+        headers = headers.concat(missingColumns);
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+      const codeColIndex = headers.indexOf(LABELS_SCHEMA.code.column);
+      const labelColIndex = headers.indexOf(LABELS_SCHEMA.label.column);
+      const gmailIdColIndex = headers.indexOf(LABELS_SCHEMA.gmailLabelId.column);
+      const lastRow = sheet.getLastRow();
+      const values = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+      const existingRows = values.map((row) => ({
+        code: String(row[codeColIndex] || ""),
+        label: String(row[labelColIndex] || ""),
+        gmailLabelId: String(row[gmailIdColIndex] || "")
+      }));
+      const { toRename, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+      toRename.forEach(({ rowIndex, code, label }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+      });
+      if (toRename.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
+      if (toInsert.length) {
+        const newRows = toInsert.map((entry) => {
+          const row = headers.map(() => "");
+          row[codeColIndex] = entry.code;
+          row[labelColIndex] = entry.label;
+          row[gmailIdColIndex] = entry.gmailLabelId;
+          return row;
+        });
+        sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
+      }
+      if (toRename.length || toInsert.length) _Referentiel.invalidateCache();
+      return { imported: toInsert.length, renamed: toRename.length };
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
@@ -1915,18 +1983,14 @@ ${line.text}` : line.text).join("\n\n");
   }
   function importGmailLabelsAsClassificationLabels() {
     const gmailLabels = listUserGmailLabels();
-    let imported = 0;
     let skipped = 0;
-    gmailLabels.forEach((gmailLabel) => {
-      const code = sanitizeLabelCode(gmailLabel.name);
-      if (!code) {
-        skipped++;
-        return;
-      }
-      Referentiel.upsertLabel({ code, label: gmailLabel.name });
-      imported++;
+    const entries = gmailLabels.map((gmailLabel) => ({ gmailLabelId: gmailLabel.id, code: sanitizeLabelCode(gmailLabel.name), label: gmailLabel.name })).filter((entry) => {
+      if (entry.code) return true;
+      skipped++;
+      return false;
     });
-    return { imported, skipped };
+    const { imported, renamed } = Referentiel.syncLabelsFromGmail(entries);
+    return { imported, renamed, skipped };
   }
   var permanentLabelIdCache;
   function resolvePermanentLabelId(permanentLabelName) {
@@ -3517,7 +3581,7 @@ var STRINGS = {
     'labels.title': 'Labels',
     'labels.desc': 'Gmail sert de r\xE9f\xE9rentiel : cr\xE9ez/renommez vos labels directement dans Gmail, puis importez-les ici pour classer documents et fils de discussion. Aucune cr\xE9ation manuelle c\xF4t\xE9 MyAssistant.',
     'labels.importButton': 'Importer depuis Gmail',
-    'labels.importResult': '{imported} label(s) import\xE9(s).',
+    'labels.importResult': '{imported} nouveau(x), {renamed} renomm\xE9(s).',
     'labels.importError': 'Erreur : ',
     'labels.empty': 'Aucun label \u2014 importez-en depuis Gmail.',
     'threads.title': 'Fils de discussion',
@@ -3734,7 +3798,7 @@ var STRINGS = {
     'labels.title': 'Labels',
     'labels.desc': 'Gmail is the source of truth: create/rename labels directly in Gmail, then import them here to classify documents and threads. No manual creation on the MyAssistant side.',
     'labels.importButton': 'Import from Gmail',
-    'labels.importResult': '{imported} label(s) imported.',
+    'labels.importResult': '{imported} new, {renamed} renamed.',
     'labels.importError': 'Error: ',
     'labels.empty': 'No labels \u2014 import some from Gmail.',
     'threads.title': 'Threads',
@@ -4147,7 +4211,7 @@ function wireLabelsImportButton() {
     google.script.run
       .withSuccessHandler(function (r) {
         button.disabled = false;
-        result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported)) + '</div>';
+        result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported).replace('{renamed}', r.renamed)) + '</div>';
         reloadLabels();
       })
       .withFailureHandler(function (err) {
