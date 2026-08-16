@@ -19,6 +19,7 @@ import {
   isProjectAutomationEnabled
 } from '@myassistant/core';
 import { listCuratedShortcutTargetIds } from '../sources';
+import { parseJsonlCache, renderChunkLinesAsText } from '../chunker';
 
 export interface RenderResult {
   filesWritten: string[];
@@ -234,7 +235,16 @@ function documentContentBlock(d: DocumentEntry): string {
     return '*(Contenu non disponible — relancer un scan Drive après avoir configuré CONTENT_FOLDER_ID.)*';
   }
   try {
-    return DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+    const raw = DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+    try {
+      return renderChunkLinesAsText(parseJsonlCache(raw));
+    } catch {
+      // Fenêtre de migration : document pas encore rescanné sous le nouveau
+      // format JSONL (voir discovery/index.ts, ChunkEntry) — le fichier est
+      // encore l'ancien Markdown à plat. Passthrough brut plutôt que
+      // "introuvable", le temps que le scan complet rattrape ce document.
+      return raw;
+    }
   } catch {
     return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
   }

@@ -48,9 +48,21 @@ export const INDEX_SHEETS_SPEC = [
     'DOCUMENTS',
     [
       'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
-      'documentDate', 'author', 'contentHash', 'contentFileId', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
-      'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
+      'documentDate', 'author', 'contentHash', 'contentFileId', 'extractorVersion', 'chunkerVersion', 'contentFormatVersion',
+      'scanDate', 'scanStatus', 'documentStatus', 'replacedBy', 'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
     ]
+  ],
+  [
+    'CHUNKS',
+    [
+      'id', 'sourceId', 'stableKey', 'ordinal', 'anchor', 'currentRevisionId', 'contentFileId', 'contentKey', 'contentHash',
+      'classificationRulesHash', 'summary', 'synthese', 'injectionLevelOverride', 'tokensIntegral', 'tokensSynthese',
+      'chunkStatus', 'createdAt', 'updatedAt', 'status'
+    ]
+  ],
+  [
+    'CHUNK_REVISIONS',
+    ['id', 'chunkId', 'sourceId', 'contentHash', 'contentFileId', 'contentKey', 'anchor', 'createdAt', 'updatedAt', 'status']
   ],
   ['MEETINGS', ['id', 'docId', 'series', 'date', 'participants', 'projectCode', 'eventId', 'createdAt', 'updatedAt', 'status']],
   [

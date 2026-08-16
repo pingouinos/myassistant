@@ -306,6 +306,31 @@ export class SheetRepository<T extends Entity> {
     return fullEntities;
   }
 
+  /**
+   * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+   * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+   * jamais l'idGenerator, une seule écriture pour tout le lot comme
+   * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+   * évite N allers-retours Sheets quand une seule source produit plusieurs
+   * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+   */
+  insertManyWithId(entities: Array<Omit<T, 'createdAt' | 'updatedAt'>>): T[] {
+    if (entities.length === 0) return [];
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const columnCount = sheet.getLastColumn();
+    const now = new Date().toISOString();
+
+    const fullEntities: T[] = entities.map(
+      e => ({ ...(e as Record<string, unknown>), createdAt: now, updatedAt: now, status: 'active' } as unknown as T)
+    );
+
+    const rows = fullEntities.map(e => this.entityToRow(e as unknown as Record<string, unknown>, map, columnCount));
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+    return fullEntities;
+  }
+
   update(id: string, patch: Partial<T>): T {
     this.updateMany([{ id, ...patch } as { id: string } & Partial<T>]);
     const updated = this.findById(id);

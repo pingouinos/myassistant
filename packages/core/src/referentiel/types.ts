@@ -255,8 +255,25 @@ export interface DocumentEntry extends Entity {
   documentDate: string;
   author: string;
   contentHash: string;
-  /** Pointeur vers le texte extrait/nettoyé, déposé sur Drive au scan (§6.2 "contenu intégral") — jamais en cellule (règle d'or #15). Vide tant qu'aucun scan n'a écrit de contenu (CONTENT_FOLDER_ID non configuré, ou document sans texte extractible). */
+  /** Pointeur vers le cache JSONL extrait/nettoyé, déposé sur Drive au scan (§4.3.9 "CHUNKS", §6.2 "contenu intégral") — jamais en cellule (règle d'or #15). Vide tant qu'aucun scan n'a écrit de contenu (CONTENT_FOLDER_ID non configuré, ou document sans texte extractible). */
   contentFileId: string;
+  /**
+   * Versions techniques de l'extracteur/du chunker ayant produit le cache
+   * courant, et version du format du fichier JSONL lui-même —
+   * `contentFormatVersion` n'est pas encore comparée par le scan (aucun
+   * changement de format depuis son introduction), mais existe dès
+   * maintenant pour ne pas avoir à retoucher le schéma le jour où il faudra
+   * la comparer. Un changement d'`extractorVersion`/`chunkerVersion` force
+   * une reconstruction complète au prochain scan, même si `contentHash` n'a
+   * pas bougé (voir discovery/index.ts) — c'est ce qui rend la migration
+   * vers le modèle CHUNKS auto-pilotée : une valeur vide (ligne DOCUMENTS
+   * pré-existante, jamais encore rescannée sous ce schéma) ne correspond
+   * jamais à EXTRACTOR_VERSION/CHUNKER_VERSION, donc chaque document est
+   * reconstruit une fois, à son prochain passage dans le job de scan.
+   */
+  extractorVersion: string;
+  chunkerVersion: string;
+  contentFormatVersion: string;
   scanDate: string;
   scanStatus: string;
   documentStatus: DocumentStatus;
@@ -288,12 +305,119 @@ export const DOCUMENTS_SCHEMA: Schema<DocumentEntry> = {
   author: { column: 'author', type: 'string' },
   contentHash: { column: 'contentHash', type: 'string' },
   contentFileId: { column: 'contentFileId', type: 'string' },
+  extractorVersion: { column: 'extractorVersion', type: 'string' },
+  chunkerVersion: { column: 'chunkerVersion', type: 'string' },
+  contentFormatVersion: { column: 'contentFormatVersion', type: 'string' },
   scanDate: { column: 'scanDate', type: 'string' },
   scanStatus: { column: 'scanStatus', type: 'string' },
   documentStatus: { column: 'documentStatus', type: 'string' },
   replacedBy: { column: 'replacedBy', type: 'string' },
   confidentiality: { column: 'confidentiality', type: 'string' },
   writable: { column: 'writable', type: 'boolean' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+// ---------------------------------------------------------------------------
+// CHUNKS / CHUNK_REVISIONS (§4.3.9) — unité minimale adressable, classable et
+// publiable ; un document/fil reste l'unité source, ses chunks permettent de
+// représenter plusieurs sujets sans recopier la source dans chaque vue.
+// Écrivain : rag, exclusivement. Phase courante : ingestion Drive seule,
+// les fils Gmail n'écrivent pas encore ici (ARCHITECTURE.md §9 item 7).
+// ---------------------------------------------------------------------------
+
+export type ChunkStatus = 'active' | 'superseded';
+export type InjectionLevel = 'integral' | 'synthese' | 'index_seul';
+
+/**
+ * `stableKey` est la clé de réconciliation au re-scan (avec `sourceId`) —
+ * native quand la source en fournit une (`sheetId` Sheets, `objectId`
+ * Slides), sinon une valeur constante à défaut de structure exploitable
+ * (`'body'` pour Docs/PDF, un seul chunk pour toute la source). `ordinal`
+ * est la position, `anchor` le libellé humain — aucun des deux n'est une
+ * clé de réconciliation, seulement de l'affichage.
+ *
+ * `contentFileId`/`contentKey` retrouvent la révision courante dans le
+ * cache JSONL partagé par tous les chunks de la même source :
+ * `contentKey` vaut toujours `currentRevisionId` sur cette table (recopié
+ * pour que le mécanisme de lookup (contentFileId, contentKey) soit
+ * identique qu'on parte d'une ligne CHUNKS ou CHUNK_REVISIONS).
+ *
+ * `classificationRulesHash`/`summary`/`synthese`/`injectionLevelOverride`/
+ * `tokensIntegral`/`tokensSynthese` restent vides/nuls tant que la
+ * classification par chunk et les niveaux d'injection ne sont pas
+ * implémentés (phases suivantes) — colonnes posées maintenant pour ne pas
+ * migrer le schéma une seconde fois.
+ */
+export interface ChunkEntry extends Entity {
+  sourceId: string;
+  stableKey: string;
+  ordinal: number;
+  anchor: string;
+  currentRevisionId: string;
+  contentFileId: string;
+  contentKey: string;
+  contentHash: string;
+  classificationRulesHash: string;
+  summary: string;
+  synthese: string;
+  injectionLevelOverride: InjectionLevel | '';
+  tokensIntegral: number;
+  tokensSynthese: number;
+  /** Cycle de vie fonctionnel du passage — distinct de `status` (soft-delete technique standard, hérité d'Entity). Une disparition au re-scan passe à `superseded`, jamais de suppression physique. */
+  chunkStatus: ChunkStatus;
+}
+
+export const CHUNKS_SHEET_NAME = 'CHUNKS';
+export const CHUNKS_SCHEMA: Schema<ChunkEntry> = {
+  id: { column: 'id', type: 'string' },
+  sourceId: { column: 'sourceId', type: 'string' },
+  stableKey: { column: 'stableKey', type: 'string' },
+  ordinal: { column: 'ordinal', type: 'number' },
+  anchor: { column: 'anchor', type: 'string' },
+  currentRevisionId: { column: 'currentRevisionId', type: 'string' },
+  contentFileId: { column: 'contentFileId', type: 'string' },
+  contentKey: { column: 'contentKey', type: 'string' },
+  contentHash: { column: 'contentHash', type: 'string' },
+  classificationRulesHash: { column: 'classificationRulesHash', type: 'string' },
+  summary: { column: 'summary', type: 'string' },
+  synthese: { column: 'synthese', type: 'string' },
+  injectionLevelOverride: { column: 'injectionLevelOverride', type: 'string' },
+  tokensIntegral: { column: 'tokensIntegral', type: 'number' },
+  tokensSynthese: { column: 'tokensSynthese', type: 'number' },
+  chunkStatus: { column: 'chunkStatus', type: 'string' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+/**
+ * Révision immuable d'un chunk — fige le contenu qui a servi ou pourra
+ * servir de preuve. `id` = `CRV-{hash(chunkId|contentHash)}` (dérivé, pas
+ * séquentiel, voir `Ids.chunkRevisionId`). Contenu et ancrage sont
+ * immuables une fois créés ; seul `status` (soft-delete technique) peut
+ * évoluer. `contentKey` vaut toujours `id` sur cette table (même
+ * mécanisme de lookup que sur CHUNKS, voir plus haut).
+ */
+export interface ChunkRevisionEntry extends Entity {
+  chunkId: string;
+  sourceId: string;
+  contentHash: string;
+  contentFileId: string;
+  contentKey: string;
+  anchor: string;
+}
+
+export const CHUNK_REVISIONS_SHEET_NAME = 'CHUNK_REVISIONS';
+export const CHUNK_REVISIONS_SCHEMA: Schema<ChunkRevisionEntry> = {
+  id: { column: 'id', type: 'string' },
+  chunkId: { column: 'chunkId', type: 'string' },
+  sourceId: { column: 'sourceId', type: 'string' },
+  contentHash: { column: 'contentHash', type: 'string' },
+  contentFileId: { column: 'contentFileId', type: 'string' },
+  contentKey: { column: 'contentKey', type: 'string' },
+  anchor: { column: 'anchor', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }

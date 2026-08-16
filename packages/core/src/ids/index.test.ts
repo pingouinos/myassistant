@@ -21,6 +21,25 @@ describe('Ids.linkId', () => {
   });
 });
 
+describe('Ids.chunkRevisionId', () => {
+  it('is deterministic — the same chunk + content hash always produces the same id', () => {
+    const first = Ids.chunkRevisionId('CHK-000001', 'abc123');
+    const second = Ids.chunkRevisionId('CHK-000001', 'abc123');
+    expect(first).toBe(second);
+  });
+
+  it('is prefixed with CRV- followed by 12 hex characters', () => {
+    const id = Ids.chunkRevisionId('CHK-000001', 'abc123');
+    expect(id).toMatch(/^CRV-[0-9a-f]{12}$/);
+  });
+
+  it('produces a different id when either the chunk id or the content hash changes', () => {
+    const base = Ids.chunkRevisionId('CHK-000001', 'abc123');
+    expect(Ids.chunkRevisionId('CHK-000002', 'abc123')).not.toBe(base);
+    expect(Ids.chunkRevisionId('CHK-000001', 'def456')).not.toBe(base);
+  });
+});
+
 describe('Ids.next for governed Drive sources', () => {
   it('allocates sequential SRC identifiers', () => {
     const globals = globalThis as unknown as {

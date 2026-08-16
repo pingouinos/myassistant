@@ -9,15 +9,19 @@ import {
   getConfig,
   Referentiel,
   documentsRepo,
+  chunksRepo,
+  chunkRevisionsRepo,
   DocumentEntry,
   DriveSourceEntry,
   Project,
   DriveIndex,
   ValidationError,
-  isProjectAutomationEnabled
+  isProjectAutomationEnabled,
+  Ids
 } from '@myassistant/core';
-import { extractContent, cleanExtractedText, ExtractionChunk } from '../extractors';
+import { extractContent, cleanExtractedText, EXTRACTOR_VERSION } from '../extractors';
 import { classifyDocument } from '../classifier';
+import { reconcileChunks, serializeJsonlCache, CHUNKER_VERSION, CONTENT_FORMAT_VERSION } from '../chunker';
 
 export interface DiscoveredFile {
   /** Clé stable utilisée par JobRunner, indépendante des métadonnées Drive. */
@@ -135,11 +139,6 @@ function resolveTypeCode(file: DiscoveredFile): string {
   return match ? match.code : 'AUTRE';
 }
 
-function formatChunksAsMarkdown_(chunks: ExtractionChunk[]): string {
-  if (chunks.length === 1 && !chunks[0].anchor) return chunks[0].text;
-  return chunks.map(chunk => (chunk.anchor ? `### ${chunk.anchor}\n\n${chunk.text}` : chunk.text)).join('\n\n');
-}
-
 /**
  * Résout une source gouvernée au dernier moment. Aucun appel à la cible
  * n'est effectué si l'affectation est absente, supprimée, inconnue ou sans
@@ -196,7 +195,7 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
 
   const extraction = extractContent(file.fileId, file.mimeType);
   const cleanedChunks = extraction.chunks
-    .map(chunk => ({ anchor: chunk.anchor, text: cleanExtractedText(chunk.text) }))
+    .map(chunk => ({ stableKey: chunk.stableKey, anchor: chunk.anchor, text: cleanExtractedText(chunk.text) }))
     .filter(chunk => chunk.text);
   const cleanedText = cleanedChunks.map(chunk => chunk.text).join('\n\n');
 
@@ -204,9 +203,14 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   // changé. Le renderer joint néanmoins DRIVE_SOURCES en direct et reste le
   // garde canonique ; cette colonne n'est qu'une projection de compatibilité.
   const projectedProjectCode = governedProjectCodes[0] || '';
-  if (existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText)) {
-    if (projectedProjectCode && existing.projectCode !== projectedProjectCode) {
-      repo.update(existing.id, { projectCode: projectedProjectCode });
+  const unchanged =
+    existing &&
+    !DriveIndex.hasChanged(existing.contentHash, cleanedText) &&
+    existing.extractorVersion === EXTRACTOR_VERSION &&
+    existing.chunkerVersion === CHUNKER_VERSION;
+  if (unchanged) {
+    if (projectedProjectCode && existing!.projectCode !== projectedProjectCode) {
+      repo.update(existing!.id, { projectCode: projectedProjectCode });
     }
     return;
   }
@@ -214,9 +218,30 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   const classification = classifyDocument({ title: file.name, text: cleanedText });
   const typeCode = resolveTypeCode(file);
   const config = getConfig();
+
+  // Alloué avant toute écriture chunk/révision : CHUNKS.sourceId en a
+  // besoin, et l'allouer tôt permet d'insérer directement le document via
+  // insertWithId plus bas (au lieu d'un insert() suivi d'un second appel).
+  const documentId = existing?.id || Ids.next('DOC');
+
+  const existingChunks = chunksRepo().findBy(chunk => chunk.sourceId === documentId);
+  const plan = reconcileChunks(documentId, cleanedChunks, existingChunks, count => Ids.nextBatch('CHK', count));
+
   let contentFileId = existing?.contentFileId || '';
   if (cleanedChunks.length && config.contentFolderId) {
-    contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, formatChunksAsMarkdown_(cleanedChunks));
+    // Nom de fichier inchangé (garde l'URL Drive stable, voir DriveIndex.writeContent)
+    // même si le contenu est désormais du JSONL — l'extension ".md" est cosmétique.
+    contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, serializeJsonlCache(plan.jsonlLines));
+  }
+
+  if (plan.chunksToInsert.length) {
+    chunksRepo().insertManyWithId(plan.chunksToInsert.map(chunk => ({ ...chunk, contentFileId })));
+  }
+  if (plan.chunksToUpdate.length) {
+    chunksRepo().updateMany(plan.chunksToUpdate);
+  }
+  if (plan.revisionsToInsert.length) {
+    chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map(revision => ({ ...revision, contentFileId })));
   }
 
   const patch: Partial<DocumentEntry> = {
@@ -232,6 +257,9 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
     documentDate: file.lastUpdated.toISOString(),
     contentHash: DriveIndex.contentHash(cleanedText),
     contentFileId,
+    extractorVersion: EXTRACTOR_VERSION,
+    chunkerVersion: CHUNKER_VERSION,
+    contentFormatVersion: CONTENT_FORMAT_VERSION,
     scanDate: new Date().toISOString(),
     scanStatus: 'scanned',
     documentStatus: 'active',
@@ -242,6 +270,6 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   if (existing) {
     repo.update(existing.id, patch);
   } else {
-    repo.insert({ ...patch, author: '', replacedBy: '' } as Omit<DocumentEntry, 'id' | 'createdAt' | 'updatedAt'>);
+    repo.insertWithId({ ...patch, id: documentId, author: '', replacedBy: '' } as Omit<DocumentEntry, 'createdAt' | 'updatedAt'>);
   }
 }
