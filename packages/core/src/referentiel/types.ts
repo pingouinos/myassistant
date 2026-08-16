@@ -17,25 +17,39 @@ export interface Project {
   label: string;
   scope: string;
   projectStatus: string;
-  lead: string;
   startDate: string;
   endDate: string;
   /** ID du label Gmail — jamais son nom, qui peut être renommé sans casser le rattachement (règle d'or #4). */
   gmailLabelId: string;
   gmailLabelName: string;
+  /** Classeur `Tasks`/`Resources` `planner` dédié à ce (sous-)projet — vide tant qu'aucun n'est associé (issue #22/#9). */
+  spreadsheetId: string;
+  /** Code d'un autre `PROJECTS` dont celui-ci est le sous-projet — vide = projet racine (issue #22, "poupées russes"). */
+  parentCode: string;
+  /** Fichier externe des jalons directeurs, porté par la ligne du master project uniquement — jamais créé/possédé par myassistant (issue #22). */
+  milestonesSpreadsheetId: string;
 }
 
 export const PROJECTS_SHEET_NAME = 'PROJECTS';
+/**
+ * Lue par `readReferenceTable` (tolérante : une colonne déclarée ici mais
+ * absente de la feuille réelle est simplement ignorée, jamais d'erreur),
+ * et écrite par `upsertReferenceRow` (qui, lui, ajoute la colonne à la
+ * volée si besoin) — voir `core/referentiel/index.ts`. `PROJECTS` ne passe
+ * jamais par `SheetRepository` (clé naturelle `code`, pas d'ID généré).
+ */
 export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
   label: { column: 'label', type: 'string' },
   scope: { column: 'scope', type: 'string' },
   projectStatus: { column: 'projectStatus', type: 'string' },
-  lead: { column: 'lead', type: 'string' },
   startDate: { column: 'startDate', type: 'string' },
   endDate: { column: 'endDate', type: 'string' },
   gmailLabelId: { column: 'gmailLabelId', type: 'string' },
-  gmailLabelName: { column: 'gmailLabelName', type: 'string' }
+  gmailLabelName: { column: 'gmailLabelName', type: 'string' },
+  spreadsheetId: { column: 'spreadsheetId', type: 'string' },
+  parentCode: { column: 'parentCode', type: 'string' },
+  milestonesSpreadsheetId: { column: 'milestonesSpreadsheetId', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------

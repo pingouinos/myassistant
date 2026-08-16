@@ -32,6 +32,40 @@ export function resolveProjetForLabelIds(labelIds: string[]): Project | null {
   return null;
 }
 
+export interface GmailLabelInfo {
+  id: string;
+  name: string;
+}
+
+/**
+ * Labels créés par l'utilisateur, triés par nom — exclut les labels
+ * système Gmail (INBOX, SENT, CATEGORY_*...), sans intérêt pour une
+ * association projet (issue #9, écran d'administration).
+ */
+export function listUserGmailLabels(): GmailLabelInfo[] {
+  const list = Gmail.Users!.Labels!.list('me');
+  return (list.labels || [])
+    .filter(l => l.type === 'user')
+    .map(l => ({ id: l.id!, name: l.name! }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Crée `{prefix}{code}` s'il n'existe pas déjà sous ce nom exact —
+ * jamais de renommage ici, contrairement à `scripts/sync-gmail-labels.mjs`
+ * (script Node, plus permissif car lancé explicitement par un humain qui
+ * en accepte les conséquences ; cet appel-ci part d'un clic dans l'écran
+ * d'administration, on reste prudent).
+ */
+export function createProjectGmailLabel(code: string, prefix: string): GmailLabelInfo {
+  const desiredName = `${prefix}${code}`;
+  const existing = listUserGmailLabels().find(l => l.name === desiredName);
+  if (existing) return existing;
+
+  const created = Gmail.Users!.Labels!.create({ name: desiredName, labelListVisibility: 'labelShow', messageListVisibility: 'show' }, 'me');
+  return { id: created.id!, name: created.name! };
+}
+
 let permanentLabelIdCache: string | null | undefined;
 
 /** ID Gmail du label "permanent" (ex. PLM/Permanent) — résolu par nom une fois par exécution, puis mis en cache en mémoire (pas CacheService : la durée de vie d'une exécution suffit). */

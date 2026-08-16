@@ -17,6 +17,13 @@ import { renderMarkdown, RenderResult } from './renderer';
 import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
+import {
+  listProjects, createProject, updateProject, ProjectInput,
+  listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel,
+  createProjectPlannerWorkbook, associateProjectPlannerWorkbook, removeProjectPlannerWorkbook
+} from './admin';
+import type { Project } from '@myassistant/core';
+import type { GmailLabelInfo } from './mail/labels';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import controlPageHtml from './ui/index.html';
@@ -215,5 +222,35 @@ export const api = {
   },
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();
+  },
+  listProjects(): Project[] {
+    return listProjects();
+  },
+  createProject(input: ProjectInput): Project {
+    return createProject(input);
+  },
+  updateProject(input: ProjectInput): Project {
+    return updateProject(input);
+  },
+  listGmailLabels(): GmailLabelInfo[] {
+    return listGmailLabels();
+  },
+  associateGmailLabel(code: string, label: GmailLabelInfo): Project {
+    return associateGmailLabel(code, label);
+  },
+  createAndAssociateGmailLabel(code: string): Project {
+    return createAndAssociateGmailLabel(code);
+  },
+  removeGmailLabel(code: string): Project {
+    return removeGmailLabel(code);
+  },
+  createProjectPlannerWorkbook(code: string): Project {
+    return createProjectPlannerWorkbook(code);
+  },
+  associateProjectPlannerWorkbook(code: string, urlOrId: string): Project {
+    return associateProjectPlannerWorkbook(code, urlOrId);
+  },
+  removeProjectPlannerWorkbook(code: string): Project {
+    return removeProjectPlannerWorkbook(code);
   }
 };

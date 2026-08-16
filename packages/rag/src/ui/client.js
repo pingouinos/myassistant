@@ -12,6 +12,7 @@ var STRINGS = {
     'app.subtitle': 'Découverte Drive & Gmail, génération Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
     'nav.documents': 'Documents',
+    'nav.projects': 'Projets',
     'nav.settings': 'Réglages',
     'drive.title': 'Découverte Drive',
     'drive.desc': 'Balaie les dossiers configurés, extrait, classe, met à jour DOCUMENTS.',
@@ -120,12 +121,64 @@ var STRINGS = {
     'documents.curatedSources.brokenBadge': 'cible introuvable',
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
-    'documents.curatedSources.loadError': 'Erreur de chargement : '
+    'documents.curatedSources.loadError': 'Erreur de chargement : ',
+    'projects.desc': "Créer/éditer une ligne PROJECTS du référentiel — remplace l'édition à la main dans la Sheet pour les champs d'identité. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
+    'projects.formTitleNew': 'Nouveau projet',
+    'projects.formTitleEdit': 'Éditer {code}',
+    'projects.newProject': 'Nouveau projet',
+    'projects.create': 'Créer le projet',
+    'projects.save': 'Enregistrer',
+    'projects.listTitle': 'Projets',
+    'projects.countSuffix': ' projet(s)',
+    'projects.empty': 'Aucun projet — clique sur "Nouveau projet" pour créer le premier.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': 'Éditer',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'ex. ATA92_ELEC',
+    'projects.field.codeHint': 'Majuscules/chiffres/underscore, 2 à 40 caractères — jamais modifiable après création (référencé par les documents/fils/actions).',
+    'projects.field.label': 'Libellé',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Statut',
+    'projects.field.startDate': 'Date de début',
+    'projects.field.endDate': 'Date de fin',
+    'projects.createError': 'Échec de la création : ',
+    'projects.saveError': "Échec de l'enregistrement : ",
+    'projects.loadError': 'Erreur de chargement : ',
+    'projects.created': 'Projet créé.',
+    'projects.saved': 'Projet enregistré.',
+    'projects.gmail.title': 'Label Gmail',
+    'projects.gmail.desc': "Associe un label Gmail existant, ou en crée un nouveau selon la convention ({préfixe}{code}). Dissocier n'efface jamais le label lui-même.",
+    'projects.gmail.selectPlaceholder': '— Choisir un label existant —',
+    'projects.gmail.associate': 'Associer',
+    'projects.gmail.createNew': 'Créer un nouveau label',
+    'projects.gmail.remove': 'Dissocier',
+    'projects.gmail.none': 'Aucun label associé.',
+    'projects.gmail.current': 'Associé : {name}',
+    'projects.gmail.loadError': 'Erreur de chargement des labels : ',
+    'projects.gmail.associateError': "Échec de l'association : ",
+    'projects.gmail.createError': 'Échec de la création : ',
+    'projects.gmail.removeError': 'Échec de la dissociation : ',
+    'projects.gmail.associated': 'Label associé.',
+    'projects.gmail.removed': 'Label dissocié.',
+    'projects.planning.title': 'Classeur planning',
+    'projects.planning.desc': "Crée un classeur Tasks/Resources dédié dans le dossier Planner/, ou associe un classeur déjà existant en collant son URL. Dissocier n'efface jamais le classeur lui-même.",
+    'projects.planning.urlPlaceholder': 'URL ou ID du classeur planner',
+    'projects.planning.associate': 'Associer',
+    'projects.planning.createNew': 'Créer un nouveau classeur',
+    'projects.planning.remove': 'Dissocier',
+    'projects.planning.none': 'Aucun classeur associé.',
+    'projects.planning.current': 'Ouvrir le classeur associé',
+    'projects.planning.associateError': "Échec de l'association : ",
+    'projects.planning.createError': 'Échec de la création : ',
+    'projects.planning.removeError': 'Échec de la dissociation : ',
+    'projects.planning.associated': 'Classeur associé.',
+    'projects.planning.removed': 'Classeur dissocié.'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
     'nav.documents': 'Documents',
+    'nav.projects': 'Projects',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
     'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
@@ -234,7 +287,58 @@ var STRINGS = {
     'documents.curatedSources.brokenBadge': 'target not found',
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
-    'documents.curatedSources.loadError': 'Load error: '
+    'documents.curatedSources.loadError': 'Load error: ',
+    'projects.desc': "Create/edit a PROJECTS row in the referentiel — replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
+    'projects.formTitleNew': 'New project',
+    'projects.formTitleEdit': 'Edit {code}',
+    'projects.newProject': 'New project',
+    'projects.create': 'Create project',
+    'projects.save': 'Save',
+    'projects.listTitle': 'Projects',
+    'projects.countSuffix': ' project(s)',
+    'projects.empty': 'No projects yet — click "New project" to create the first one.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': 'Edit',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'e.g. ATA92_ELEC',
+    'projects.field.codeHint': 'Uppercase/digits/underscore, 2 to 40 characters — never editable after creation (referenced by documents/threads/actions).',
+    'projects.field.label': 'Label',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Status',
+    'projects.field.startDate': 'Start date',
+    'projects.field.endDate': 'End date',
+    'projects.createError': 'Create failed: ',
+    'projects.saveError': 'Save failed: ',
+    'projects.loadError': 'Load error: ',
+    'projects.created': 'Project created.',
+    'projects.saved': 'Project saved.',
+    'projects.gmail.title': 'Gmail label',
+    'projects.gmail.desc': 'Associate an existing Gmail label, or create a new one following the convention ({prefix}{code}). Removing the association never deletes the label itself.',
+    'projects.gmail.selectPlaceholder': '— Choose an existing label —',
+    'projects.gmail.associate': 'Associate',
+    'projects.gmail.createNew': 'Create a new label',
+    'projects.gmail.remove': 'Remove',
+    'projects.gmail.none': 'No label associated.',
+    'projects.gmail.current': 'Associated: {name}',
+    'projects.gmail.loadError': 'Error loading labels: ',
+    'projects.gmail.associateError': 'Association failed: ',
+    'projects.gmail.createError': 'Create failed: ',
+    'projects.gmail.removeError': 'Removal failed: ',
+    'projects.gmail.associated': 'Label associated.',
+    'projects.gmail.removed': 'Label removed.',
+    'projects.planning.title': 'Planning workbook',
+    'projects.planning.desc': 'Creates a dedicated Tasks/Resources workbook in the Planner/ folder, or associates an existing one by pasting its URL. Removing the association never deletes the workbook itself.',
+    'projects.planning.urlPlaceholder': 'Planner workbook URL or ID',
+    'projects.planning.associate': 'Associate',
+    'projects.planning.createNew': 'Create a new workbook',
+    'projects.planning.remove': 'Remove',
+    'projects.planning.none': 'No workbook associated.',
+    'projects.planning.current': 'Open the associated workbook',
+    'projects.planning.associateError': 'Association failed: ',
+    'projects.planning.createError': 'Create failed: ',
+    'projects.planning.removeError': 'Removal failed: ',
+    'projects.planning.associated': 'Workbook associated.',
+    'projects.planning.removed': 'Workbook removed.'
   }
 };
 
@@ -303,7 +407,8 @@ var ICON_PATHS = {
   refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
   checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
   trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
-  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>'
+  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>'
 };
 
 function iconSvg(name) {
@@ -350,6 +455,7 @@ function wireTabs() {
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
       if (tab.dataset.tab === 'documents') { loadDocuments(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
 }
@@ -1013,6 +1119,288 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
     .api_addCuratedSource(url, kind);
+});
+
+// ----------------------------------------------------------------------
+// Projets (issue #9) — CRUD PROJECTS depuis la webapp, plutôt qu'à la main
+// dans la Sheet ou via un script Node (scripts/*.mjs demandent Node + un
+// Client ID OAuth, hors de portée d'un poste d'entreprise verrouillé). Un
+// seul formulaire pour créer et éditer — comme la modale de tâche de
+// `planner` — plutôt que deux écrans qui divergeraient avec le temps.
+// N'écrit que les champs d'identité ; les associations (classeur planning,
+// label Gmail, jalons) viendront s'ajouter à la fiche projet plus tard,
+// chacune indépendante (voir issue #9).
+// ----------------------------------------------------------------------
+var projectsLoaded = false;
+var allProjects = [];
+var editingProjectCode = null; // null = mode création, sinon code du projet en cours d'édition
+
+function renderProjectsTable(projects) {
+  document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
+  var tbody = document.getElementById('projects-tbody');
+  var result = document.getElementById('projects-result');
+
+  if (!projects.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = projects.map(function (p) {
+    return '<tr>' +
+      '<td>' + escapeHtml(p.code) + '</td>' +
+      '<td>' + escapeHtml(p.label) + '</td>' +
+      '<td>' + escapeHtml(p.scope) + '</td>' +
+      '<td>' + escapeHtml(p.projectStatus) + '</td>' +
+      '<td>' + (p.gmailLabelName ? escapeHtml(p.gmailLabelName) : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td>' + (p.spreadsheetId ? '<a href="' + escapeHtml(plannerWorkbookUrl(p.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a>' : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
+      '</tr>';
+  }).join('');
+  tbody.querySelectorAll('.project-edit-btn').forEach(function (button) {
+    button.addEventListener('click', function () { startEditProject(button.dataset.code); });
+  });
+}
+
+function loadProjects() {
+  if (projectsLoaded) return;
+  projectsLoaded = true;
+  document.getElementById('projects-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (projects) {
+      allProjects = projects;
+      renderProjectsTable(projects);
+    })
+    .withFailureHandler(function (err) {
+      projectsLoaded = false;
+      document.getElementById('projects-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listProjects();
+}
+
+function startEditProject(code) {
+  var project = allProjects.filter(function (p) { return p.code === code; })[0];
+  if (!project) return;
+  editingProjectCode = code;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleEdit').replace('{code}', code);
+  document.getElementById('projects-input-code').value = project.code;
+  document.getElementById('projects-input-code').disabled = true;
+  document.getElementById('projects-input-label').value = project.label || '';
+  document.getElementById('projects-input-scope').value = project.scope || '';
+  document.getElementById('projects-input-status').value = project.projectStatus || '';
+  document.getElementById('projects-input-startDate').value = project.startDate || '';
+  document.getElementById('projects-input-endDate').value = project.endDate || '';
+  document.getElementById('projects-form-submit').textContent = t('projects.save');
+  showProjectForm();
+
+  document.getElementById('projects-gmail-section').hidden = false;
+  document.getElementById('projects-gmail-select').value = '';
+  document.getElementById('projects-gmail-result').innerHTML = '';
+  renderGmailAssociation(project);
+  loadGmailLabelOptions();
+
+  document.getElementById('projects-planning-section').hidden = false;
+  document.getElementById('projects-planning-url').value = '';
+  document.getElementById('projects-planning-result').innerHTML = '';
+  renderPlanningAssociation(project);
+}
+
+/** N'affiche/masque pas la carte elle-même (voir showProjectForm/hideProjectForm) — appelée aussi bien pour repartir sur un nouveau projet (carte qu'on va ouvrir) que pour annuler (carte qu'on va fermer). */
+function resetProjectForm() {
+  editingProjectCode = null;
+  document.getElementById('projects-form').reset();
+  document.getElementById('projects-input-code').disabled = false;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
+  document.getElementById('projects-form-submit').textContent = t('projects.create');
+  document.getElementById('projects-form-result').innerHTML = '';
+  document.getElementById('projects-gmail-section').hidden = true;
+  document.getElementById('projects-planning-section').hidden = true;
+}
+
+function showProjectForm() {
+  var card = document.getElementById('projects-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideProjectForm() {
+  document.getElementById('projects-form-card').hidden = true;
+}
+
+document.getElementById('btn-projects-new').addEventListener('click', function () {
+  resetProjectForm();
+  showProjectForm();
+});
+
+document.getElementById('projects-form-cancel').addEventListener('click', function () {
+  resetProjectForm();
+  hideProjectForm();
+});
+
+document.getElementById('btn-projects-refresh').addEventListener('click', function () {
+  projectsLoaded = false;
+  loadProjects();
+});
+
+document.getElementById('projects-form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var payload = {
+    code: document.getElementById('projects-input-code').value,
+    label: document.getElementById('projects-input-label').value,
+    scope: document.getElementById('projects-input-scope').value,
+    projectStatus: document.getElementById('projects-input-status').value,
+    startDate: document.getElementById('projects-input-startDate').value,
+    endDate: document.getElementById('projects-input-endDate').value
+  };
+  var isEdit = !!editingProjectCode;
+  var submitBtn = document.getElementById('projects-form-submit');
+  var result = document.getElementById('projects-form-result');
+  submitBtn.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+
+  var runner = google.script.run
+    .withSuccessHandler(function () {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
+      projectsLoaded = false;
+      loadProjects();
+      // Laisse le message de succès visible un instant avant de refermer —
+      // loadProjects() écrase #projects-result immédiatement (indicateur de
+      // chargement), donc la confirmation reste sur #projects-form-result.
+      setTimeout(function () {
+        resetProjectForm();
+        hideProjectForm();
+      }, 900);
+    })
+    .withFailureHandler(function (err) {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(isEdit ? 'projects.saveError' : 'projects.createError') + errorMessage(err)) + '</div>';
+    });
+  if (isEdit) runner.api_updateProject(payload); else runner.api_createProject(payload);
+});
+
+// ----------------------------------------------------------------------
+// Association label Gmail (issue #9, étape 2 du parcours) — visible
+// seulement en mode édition (startEditProject/resetProjectForm), un
+// nouveau projet n'a pas encore de ligne à associer.
+// ----------------------------------------------------------------------
+var gmailLabelsLoaded = false;
+var allGmailLabels = [];
+
+function renderGmailAssociation(project) {
+  var current = document.getElementById('projects-gmail-current');
+  if (!project.gmailLabelId) {
+    current.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.gmail.none')) + '</div>';
+    return;
+  }
+  current.innerHTML = '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('mail') +
+    escapeHtml(t('projects.gmail.current').replace('{name}', project.gmailLabelName || project.gmailLabelId)) + '</span>' +
+    '<button type="button" class="btn-ghost btn-icon" id="projects-gmail-remove-btn" title="' + escapeHtml(t('projects.gmail.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+  document.getElementById('projects-gmail-remove-btn').addEventListener('click', function () {
+    runGmailAction(function (runner) { runner.api_removeGmailLabel(editingProjectCode); }, 'projects.gmail.removed', 'projects.gmail.removeError');
+  });
+}
+
+function loadGmailLabelOptions() {
+  if (gmailLabelsLoaded) return;
+  gmailLabelsLoaded = true;
+  var select = document.getElementById('projects-gmail-select');
+  google.script.run
+    .withSuccessHandler(function (labels) {
+      allGmailLabels = labels;
+      labels.forEach(function (label) {
+        var option = document.createElement('option');
+        option.value = label.id;
+        option.textContent = label.name;
+        select.appendChild(option);
+      });
+    })
+    .withFailureHandler(function (err) {
+      gmailLabelsLoaded = false;
+      document.getElementById('projects-gmail-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.gmail.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listGmailLabels();
+}
+
+/** Factorise le call/succès/échec commun aux trois actions (associer/créer/dissocier) — seule la fonction qui déclenche l'appel serveur diffère. */
+function runGmailAction(invoke, successKey, errorKey) {
+  var result = document.getElementById('projects-gmail-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  var runner = google.script.run
+    .withSuccessHandler(function (project) {
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
+      renderGmailAssociation(project);
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+    });
+  invoke(runner);
+}
+
+document.getElementById('projects-gmail-associate-btn').addEventListener('click', function () {
+  var select = document.getElementById('projects-gmail-select');
+  var labelId = select.value;
+  if (!labelId) return;
+  var label = allGmailLabels.filter(function (l) { return l.id === labelId; })[0];
+  if (!label) return;
+  runGmailAction(function (runner) { runner.api_associateGmailLabel(editingProjectCode, label); }, 'projects.gmail.associated', 'projects.gmail.associateError');
+});
+
+document.getElementById('projects-gmail-create-btn').addEventListener('click', function () {
+  runGmailAction(function (runner) { runner.api_createAndAssociateGmailLabel(editingProjectCode); }, 'projects.gmail.associated', 'projects.gmail.createError');
+});
+
+// ----------------------------------------------------------------------
+// Association classeur planner dédié (issue #9, étape 3 du parcours) —
+// même principe que la section Gmail ci-dessus : visible seulement en
+// mode édition, jamais destructif (dissocier ne supprime jamais le
+// classeur lui-même, voir admin/index.ts).
+// ----------------------------------------------------------------------
+function plannerWorkbookUrl(id) {
+  return 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit';
+}
+
+function renderPlanningAssociation(project) {
+  var current = document.getElementById('projects-planning-current');
+  if (!project.spreadsheetId) {
+    current.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.planning.none')) + '</div>';
+    return;
+  }
+  current.innerHTML = '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('calendar') +
+    '<a href="' + escapeHtml(plannerWorkbookUrl(project.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a></span>' +
+    '<button type="button" class="btn-ghost btn-icon" id="projects-planning-remove-btn" title="' + escapeHtml(t('projects.planning.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+  document.getElementById('projects-planning-remove-btn').addEventListener('click', function () {
+    runPlanningAction(function (runner) { runner.api_removeProjectPlannerWorkbook(editingProjectCode); }, 'projects.planning.removed', 'projects.planning.removeError');
+  });
+}
+
+/** Factorise le call/succès/échec commun aux trois actions (créer/associer/dissocier) — même principe que runGmailAction. */
+function runPlanningAction(invoke, successKey, errorKey) {
+  var result = document.getElementById('projects-planning-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  var runner = google.script.run
+    .withSuccessHandler(function (project) {
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
+      renderPlanningAssociation(project);
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+    });
+  invoke(runner);
+}
+
+document.getElementById('projects-planning-associate-btn').addEventListener('click', function () {
+  var url = document.getElementById('projects-planning-url').value.trim();
+  if (!url) return;
+  runPlanningAction(function (runner) { runner.api_associateProjectPlannerWorkbook(editingProjectCode, url); }, 'projects.planning.associated', 'projects.planning.associateError');
+});
+
+document.getElementById('projects-planning-create-btn').addEventListener('click', function () {
+  runPlanningAction(function (runner) { runner.api_createProjectPlannerWorkbook(editingProjectCode); }, 'projects.planning.associated', 'projects.planning.createError');
 });
 
 document.getElementById('btn-install').addEventListener('click', function () {

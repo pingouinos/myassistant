@@ -28,6 +28,16 @@ const footerFunctions = [
   'function api_addCuratedSource(urlOrId, kind) { return App.api.addCuratedSource(urlOrId, kind); }',
   'function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }',
   'function api_getDocuments() { return App.api.getDocuments(); }',
+  'function api_listProjects() { return App.api.listProjects(); }',
+  'function api_createProject(input) { return App.api.createProject(input); }',
+  'function api_updateProject(input) { return App.api.updateProject(input); }',
+  'function api_listGmailLabels() { return App.api.listGmailLabels(); }',
+  'function api_associateGmailLabel(code, label) { return App.api.associateGmailLabel(code, label); }',
+  'function api_createAndAssociateGmailLabel(code) { return App.api.createAndAssociateGmailLabel(code); }',
+  'function api_removeGmailLabel(code) { return App.api.removeGmailLabel(code); }',
+  'function api_createProjectPlannerWorkbook(code) { return App.api.createProjectPlannerWorkbook(code); }',
+  'function api_associateProjectPlannerWorkbook(code, urlOrId) { return App.api.associateProjectPlannerWorkbook(code, urlOrId); }',
+  'function api_removeProjectPlannerWorkbook(code) { return App.api.removeProjectPlannerWorkbook(code); }',
   'function version() { return BUILD_INFO; }'
 ];
 

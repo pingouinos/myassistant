@@ -5,6 +5,7 @@
  * plutôt que l'ancien T1/T2/T3...
  */
 
+import { PLANNER_TASKS_HEADERS } from '@myassistant/core';
 import { getActiveSpreadsheetId, assertIsAdmin } from './config';
 import { SHEET_NAME, RESOURCES_SHEET_NAME } from './schema';
 import { clearAllCaches } from './cache';
@@ -33,7 +34,7 @@ export function setupSampleSheet(overwrite: boolean): SetupResult {
     sheet = ss.insertSheet(SHEET_NAME);
   }
 
-  const headers = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes', 'Locked'];
+  const headers = PLANNER_TASKS_HEADERS;
 
   const today = new Date();
   const d = (offsetDays: number): Date => {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : e206686 — 2026-08-13T23:29:22.403Z
+ * Build   : f48efc7 — 2026-08-16T07:54:17.115Z
  */
-var BUILD_INFO = { sha: 'e206686', date: '2026-08-13T23:29:22.403Z' };
+var BUILD_INFO = { sha: 'f48efc7', date: '2026-08-16T07:54:17.115Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -802,6 +802,9 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
+  // ../core/src/planner-workbook/index.ts
+  var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
+
   // src/service/cache.ts
   var CACHE_CHUNK_SIZE = 4e4;
   var CACHE_TTL_SECONDS = 21600;
@@ -1503,7 +1506,7 @@ ${stack}`
     } else {
       sheet = ss.insertSheet(SHEET_NAME);
     }
-    const headers = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
+    const headers = PLANNER_TASKS_HEADERS;
     const today = /* @__PURE__ */ new Date();
     const d = (offsetDays) => {
       const dt = new Date(today);
@@ -1544,13 +1547,12 @@ ${stack}`
 
   // src/install/index.ts
   var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
-  var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
   function installPlanner() {
     const info = getActiveProjectInfo();
     const alreadyConfigured = info.configured;
     const shared = DriveIndex.discoverSharedConfig();
     const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
-    const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+    const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, PLANNER_TASKS_HEADERS]], parentFolderId);
     if (!alreadyConfigured) {
       setConfigValue("PLANNER_SPREADSHEET_ID", plannerSpreadsheetId);
       setupSampleSheet(true);
