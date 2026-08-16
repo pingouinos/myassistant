@@ -252,11 +252,11 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   // ENTITY_LABELS devient le point de vérité pour la classification — le
   // classifieur propose (origin:'rule', toujours 'suggested'), la source
   // gouvernée valide (origin:'manual', ne recrée jamais une suggestion
-  // écrasée). `retireManual` réconcilie un label gouverné retiré sans
+  // écrasée). `retireOrigin` réconcilie un label gouverné retiré sans
   // jamais toucher aux suggestions du classifieur.
   classification.labels.forEach(code => EntityLabels.suggest(config.indexSpreadsheetId, documentId, code));
-  governedLabelCodes.forEach(code => EntityLabels.setManualValidated(config.indexSpreadsheetId, documentId, code));
-  EntityLabels.retireManual(config.indexSpreadsheetId, documentId, governedLabelCodes);
+  governedLabelCodes.forEach(code => EntityLabels.setValidated(config.indexSpreadsheetId, documentId, code, 'manual'));
+  EntityLabels.retireOrigin(config.indexSpreadsheetId, documentId, 'manual', governedLabelCodes);
 
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,

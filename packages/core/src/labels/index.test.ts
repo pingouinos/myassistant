@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canOverwriteWithSuggestion, manualLabelsToRetire, computeEffectiveCodes, EntityLabel } from './index';
+import { canOverwriteWithSuggestion, labelsToRetireByOrigin, computeEffectiveCodes, EntityLabel } from './index';
 
 function label(overrides: Partial<EntityLabel> & Pick<EntityLabel, 'labelCode'>): EntityLabel {
   return {
@@ -39,20 +39,26 @@ describe('canOverwriteWithSuggestion', () => {
   });
 });
 
-describe('manualLabelsToRetire', () => {
+describe('labelsToRetireByOrigin', () => {
   it('retires a manual label whose code is no longer kept', () => {
     const rows = [label({ labelCode: 'MIGRATION', origin: 'manual' }), label({ labelCode: 'CUTOVER', origin: 'manual' })];
-    expect(manualLabelsToRetire(rows, ['CUTOVER'])).toEqual([rows[0]]);
+    expect(labelsToRetireByOrigin(rows, 'manual', ['CUTOVER'])).toEqual([rows[0]]);
   });
 
   it('never retires a classifier suggestion, even one absent from keepCodes', () => {
     const rows = [label({ labelCode: 'MIGRATION', origin: 'rule' })];
-    expect(manualLabelsToRetire(rows, [])).toEqual([]);
+    expect(labelsToRetireByOrigin(rows, 'manual', [])).toEqual([]);
   });
 
   it('retires nothing when every manual code is still kept', () => {
     const rows = [label({ labelCode: 'MIGRATION', origin: 'manual' })];
-    expect(manualLabelsToRetire(rows, ['MIGRATION'])).toEqual([]);
+    expect(labelsToRetireByOrigin(rows, 'manual', ['MIGRATION'])).toEqual([]);
+  });
+
+  it('a gmail-origin reconciliation never touches a manually-entered label, and vice versa', () => {
+    const rows = [label({ labelCode: 'MIGRATION', origin: 'manual' }), label({ labelCode: 'CUTOVER', origin: 'gmail' })];
+    expect(labelsToRetireByOrigin(rows, 'gmail', [])).toEqual([rows[1]]);
+    expect(labelsToRetireByOrigin(rows, 'manual', [])).toEqual([rows[0]]);
   });
 });
 
@@ -83,5 +89,13 @@ describe('computeEffectiveCodes', () => {
   it('deduplicates and sorts codes', () => {
     const rows = [label({ labelCode: 'CUTOVER', validationStatus: 'suggested' }), label({ labelCode: 'CUTOVER', id: 'LBL-dup', validationStatus: 'suggested' })];
     expect(computeEffectiveCodes(rows)).toEqual(['CUTOVER']);
+  });
+
+  it('unions manual and gmail-origin validated labels rather than one overriding the other', () => {
+    const rows = [
+      label({ labelCode: 'MIGRATION', validationStatus: 'validated', origin: 'manual' }),
+      label({ labelCode: 'GOUVERNANCE', validationStatus: 'validated', origin: 'gmail' })
+    ];
+    expect(computeEffectiveCodes(rows)).toEqual(['GOUVERNANCE', 'MIGRATION']);
   });
 });

@@ -152,12 +152,14 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
     'documents.curatedSources.loadError': 'Erreur de chargement : ',
-    'documents.curatedSources.newLabelCode': 'Code (ex. MIGRATION)',
-    'documents.curatedSources.newLabelText': 'Libellé',
-    'documents.curatedSources.newLabel': '+ Nouveau label',
-    'documents.curatedSources.newLabelSaved': 'Ajouté.',
+    'labels.title': 'Labels',
+    'labels.desc': 'Gmail sert de référentiel : créez/renommez vos labels directement dans Gmail, puis importez-les ici pour classer documents et fils de discussion. Aucune création manuelle côté MyAssistant.',
+    'labels.importButton': 'Importer depuis Gmail',
+    'labels.importResult': '{imported} label(s) importé(s).',
+    'labels.importError': 'Erreur : ',
+    'labels.empty': 'Aucun label — importez-en depuis Gmail.',
     'threads.title': 'Fils de discussion',
-    'threads.desc': 'Fils Gmail ingérés — les labels s\'éditent ici, plus besoin de la feuille THREADS. Sujet et projet restent en lecture seule (résolus au scan).',
+    'threads.desc': 'Fils Gmail ingérés — les labels reflètent ceux réellement appliqués dans Gmail, importés à chaque scan mail. Pour changer un label, modifiez-le dans Gmail puis relancez le scan.',
     'threads.searchPlaceholder': 'Rechercher un sujet…',
     'threads.empty': 'Aucun fil de discussion.',
     'threads.loadError': 'Erreur de chargement : ',
@@ -165,9 +167,6 @@ var STRINGS = {
     'threads.table.subject': 'Sujet',
     'threads.table.messages': 'Messages',
     'threads.table.lastMessage': 'Dernier message',
-    'threads.editLabels': 'Modifier les labels',
-    'threads.saved': 'Labels enregistrés.',
-    'threads.saveError': 'Erreur : ',
     'projects.desc': "Créer/éditer une ligne PROJECTS du référentiel — remplace l'édition à la main dans la Sheet pour les champs d'identité. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
     'projects.formTitleNew': 'Nouveau projet',
     'projects.formTitleEdit': 'Éditer {code}',
@@ -370,12 +369,14 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
     'documents.curatedSources.loadError': 'Load error: ',
-    'documents.curatedSources.newLabelCode': 'Code (e.g. MIGRATION)',
-    'documents.curatedSources.newLabelText': 'Label',
-    'documents.curatedSources.newLabel': '+ New label',
-    'documents.curatedSources.newLabelSaved': 'Added.',
+    'labels.title': 'Labels',
+    'labels.desc': 'Gmail is the source of truth: create/rename labels directly in Gmail, then import them here to classify documents and threads. No manual creation on the MyAssistant side.',
+    'labels.importButton': 'Import from Gmail',
+    'labels.importResult': '{imported} label(s) imported.',
+    'labels.importError': 'Error: ',
+    'labels.empty': 'No labels — import some from Gmail.',
     'threads.title': 'Threads',
-    'threads.desc': 'Ingested Gmail threads — labels are edited here, no more need for the THREADS sheet. Subject and project stay read-only (resolved at scan time).',
+    'threads.desc': 'Ingested Gmail threads — labels mirror what is actually applied in Gmail, imported on every mail scan. To change a label, edit it in Gmail and re-run the scan.',
     'threads.searchPlaceholder': 'Search a subject…',
     'threads.empty': 'No threads.',
     'threads.loadError': 'Load error: ',
@@ -383,9 +384,6 @@ var STRINGS = {
     'threads.table.subject': 'Subject',
     'threads.table.messages': 'Messages',
     'threads.table.lastMessage': 'Last message',
-    'threads.editLabels': 'Edit labels',
-    'threads.saved': 'Labels saved.',
-    'threads.saveError': 'Error: ',
     'projects.desc': "Create/edit a PROJECTS row in the referentiel — replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
     'projects.formTitleNew': 'New project',
     'projects.formTitleEdit': 'Edit {code}',
@@ -559,7 +557,7 @@ function wireTabs() {
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'settings') loadConfigForm();
+      if (tab.dataset.tab === 'settings') { loadConfigForm(); loadLabels(); }
       if (tab.dataset.tab === 'documents') { loadProjects(); loadLabels(); loadDocuments(); }
       if (tab.dataset.tab === 'threads') { loadLabels(); loadThreads(); }
       if (tab.dataset.tab === 'projects') loadProjects();
@@ -766,6 +764,38 @@ function automationOptionsHtml() {
   }).join('');
 }
 
+/** Bloc "Labels" injecté dans la section Emails (voir loadConfigForm) — Gmail est le référentiel, ce n'est pas un champ CONFIG_FIELDS générique. */
+function labelsImportSectionHtml() {
+  return '<div class="install-panel labels-import-panel">' +
+    '<h3>' + escapeHtml(t('labels.title')) + '</h3>' +
+    '<p class="field-hint">' + escapeHtml(t('labels.desc')) + '</p>' +
+    '<button id="btn-import-gmail-labels" type="button" class="btn-primary">' + iconSvg('mail') + ' ' + escapeHtml(t('labels.importButton')) + '</button>' +
+    '<div id="labels-import-result" class="stat-list"></div>' +
+    '<div id="labels-admin-list" class="chip-group"></div>' +
+    '</div>';
+}
+
+function wireLabelsImportButton() {
+  var button = document.getElementById('btn-import-gmail-labels');
+  if (!button) return;
+  button.addEventListener('click', function () {
+    var result = document.getElementById('labels-import-result');
+    button.disabled = true;
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        button.disabled = false;
+        result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported)) + '</div>';
+        reloadLabels();
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        result.innerHTML = '<div class="error-text">' + escapeHtml(t('labels.importError') + errorMessage(err)) + '</div>';
+      })
+      .api_importGmailLabels();
+  });
+}
+
 function automationSettingsHtml() {
   var jobs = AUTOMATION_JOBS.map(function (id) {
     return '<div class="automation-row"><div class="automation-copy"><label for="automation-' + id + '">' +
@@ -930,10 +960,13 @@ function loadConfigForm() {
             .filter(function (section) { return bySection[section] && bySection[section].length; })
             .map(function (section) {
               var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
-              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + '</div>';
+              var extraHtml = section === 'emails' ? labelsImportSectionHtml() : '';
+              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + extraHtml + '</div>';
             }).join('') + automationSettingsHtml();
           wireFolderFields();
           wireAutomationSettings();
+          wireLabelsImportButton();
+          renderLabelsAdminList();
           setSettingsSection(activeSettingsSection);
           loadAutomationSettings();
           result.innerHTML = '';
@@ -1356,6 +1389,15 @@ function renderCuratedAddLabels() {
   wireProjectChoiceChips(container);
 }
 
+/** Liste en lecture seule (carte Réglages) — Gmail est le référentiel, aucune création possible ici. */
+function renderLabelsAdminList() {
+  var container = document.getElementById('labels-admin-list');
+  if (!container) return;
+  container.innerHTML = allLabels.length
+    ? allLabels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label.label) + '</span>'; }).join(' ')
+    : '<div class="empty-hint">' + escapeHtml(t('labels.empty')) + '</div>';
+}
+
 function loadLabels() {
   if (labelsLoaded) return;
   labelsLoaded = true;
@@ -1363,8 +1405,8 @@ function loadLabels() {
     .withSuccessHandler(function (labels) {
       allLabels = labels;
       renderCuratedAddLabels();
+      renderLabelsAdminList();
       if (expandedSourceKey) applyDocumentFilters();
-      if (expandedThreadId) applyThreadFilters();
     })
     .withFailureHandler(function (err) {
       labelsLoaded = false;
@@ -1374,7 +1416,7 @@ function loadLabels() {
     .api_listLabels();
 }
 
-/** Recharge LABELS depuis le serveur — le cache référentiel vient d'être invalidé par l'écriture (Referentiel.invalidateCache(), effet de bord d'upsertLabel), donc cette relecture voit toujours la ligne fraîchement créée. */
+/** Recharge LABELS depuis le serveur — le cache référentiel vient d'être invalidé par l'écriture (Referentiel.invalidateCache(), effet de bord d'upsertLabel appelé par l'import Gmail), donc cette relecture voit toujours les lignes fraîchement importées. */
 function reloadLabels() {
   labelsLoaded = false;
   loadLabels();
@@ -1443,27 +1485,6 @@ document.getElementById('curated-add-cancel').addEventListener('click', function
   hideCuratedSourceForm();
 });
 
-document.getElementById('new-label-btn').addEventListener('click', function () {
-  var codeInput = document.getElementById('new-label-code');
-  var labelInput = document.getElementById('new-label-text');
-  var code = codeInput.value.trim();
-  if (!code) return;
-  var button = document.getElementById('new-label-btn');
-  button.disabled = true;
-  google.script.run
-    .withSuccessHandler(function () {
-      button.disabled = false;
-      codeInput.value = '';
-      labelInput.value = '';
-      reloadLabels();
-    })
-    .withFailureHandler(function (err) {
-      button.disabled = false;
-      document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
-    })
-    .api_upsertLabel({ code: code, label: labelInput.value.trim() || code });
-});
-
 document.getElementById('curated-add-btn').addEventListener('click', function () {
   var input = document.getElementById('curated-add-url');
   var url = input.value.trim();
@@ -1494,70 +1515,15 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
 });
 
 // ----------------------------------------------------------------------
-// Threads — fils Gmail ingérés, labels éditables ici (plus besoin de la
-// feuille THREADS). Miroir du pattern Documents, en plus simple : pas
-// d'ajout/retrait de source (le scan Gmail les fait apparaître seul),
-// seul le label est éditable par ligne.
+// Threads — fils Gmail ingérés, en lecture seule. Gmail est l'unique
+// référentiel de leurs labels (importés à chaque scan mail, voir
+// mail/fetch.ts) : aucune édition possible côté MyAssistant.
 // ----------------------------------------------------------------------
 var threadsLoaded = false;
 var allThreads = [];
-var expandedThreadId = '';
 
 function threadLabelsHtml(thread) {
   return (thread.labelLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
-}
-
-function threadEditorHtml(thread) {
-  if (expandedThreadId !== thread.id) return '';
-  var labelChoices = allLabels.length
-    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, (thread.labels || []).indexOf(label.code) !== -1); }).join('')
-    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
-  return '<tr class="document-project-editor-row"><td colspan="6"><div class="document-project-editor thread-label-editor" data-thread-id="' + escapeHtml(thread.id) + '">' +
-    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.labels')) + '</div>' +
-    '<div class="chip-group thread-label-chips">' + labelChoices + '</div></div>' +
-    '<div class="document-project-editor-actions">' +
-    '<button type="button" class="btn-primary btn-small thread-label-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
-    '<button type="button" class="btn-ghost btn-small thread-label-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
-    '</div></div></td></tr>';
-}
-
-function saveThreadLabels(threadId, labelCodes) {
-  var result = document.getElementById('threads-result');
-  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
-  google.script.run
-    .withSuccessHandler(function () {
-      result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('threads.saved')) + '</div>';
-      expandedThreadId = '';
-      threadsLoaded = false;
-      loadThreads();
-    })
-    .withFailureHandler(function (err) {
-      result.innerHTML = '<div class="error-text">' + escapeHtml(t('threads.saveError') + errorMessage(err)) + '</div>';
-    })
-    .api_updateThreadLabels(threadId, labelCodes);
-}
-
-function wireThreadTableActions() {
-  var tbody = document.getElementById('threads-tbody');
-  tbody.querySelectorAll('.thread-edit-toggle').forEach(function (button) {
-    button.addEventListener('click', function () {
-      expandedThreadId = expandedThreadId === button.dataset.threadId ? '' : button.dataset.threadId;
-      applyThreadFilters();
-    });
-  });
-  tbody.querySelectorAll('.thread-label-editor').forEach(wireProjectChoiceChips);
-  tbody.querySelectorAll('.thread-label-cancel').forEach(function (button) {
-    button.addEventListener('click', function () {
-      expandedThreadId = '';
-      applyThreadFilters();
-    });
-  });
-  tbody.querySelectorAll('.thread-label-save').forEach(function (button) {
-    button.addEventListener('click', function () {
-      var editor = button.closest('.thread-label-editor');
-      saveThreadLabels(editor.dataset.threadId, checkedChipCodes(editor.querySelector('.thread-label-chips')));
-    });
-  });
 }
 
 function renderThreadsTable(threads) {
@@ -1572,17 +1538,14 @@ function renderThreadsTable(threads) {
   }
   result.innerHTML = '';
   tbody.innerHTML = threads.map(function (thread) {
-    var actionsHtml = '<button type="button" class="btn-ghost btn-icon thread-edit-toggle" data-thread-id="' + escapeHtml(thread.id) + '" title="' + escapeHtml(t('threads.editLabels')) + '">' + iconSvg('edit') + '</button>';
     return '<tr>' +
       '<td>' + escapeHtml(thread.subject) + '</td>' +
       '<td>' + (thread.projectLabel ? '<span class="pill pill-muted">' + escapeHtml(thread.projectLabel) + '</span>' : '<span class="empty-hint">—</span>') + '</td>' +
       '<td class="tags-cell">' + threadLabelsHtml(thread) + '</td>' +
       '<td>' + thread.messageCount + '</td>' +
       '<td>' + (thread.lastMessageDate ? escapeHtml(thread.lastMessageDate.slice(0, 10)) : '<span class="empty-hint">—</span>') + '</td>' +
-      '<td class="document-actions-cell">' + actionsHtml + '</td>' +
-      '</tr>' + threadEditorHtml(thread);
+      '</tr>';
   }).join('');
-  wireThreadTableActions();
 }
 
 function applyThreadFilters() {

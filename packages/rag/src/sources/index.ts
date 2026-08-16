@@ -243,7 +243,7 @@ function upsertBinding_(
  * Projette l'affectation gouvernée (labels) en labels `origin:'manual'`,
  * `validationStatus:'validated'` puis recalcule le tableau dénormalisé
  * DOCUMENTS.labels depuis ENTITY_LABELS — seul point de vérité partagé avec
- * discovery.ts pour "que vaut ce tableau". `retireManual` ne touche jamais
+ * discovery.ts pour "que vaut ce tableau". `retireOrigin` ne touche jamais
  * les suggestions du classifieur pour le même document.
  */
 function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[], labelCodes: string[], kind: CuratedSourceKind): void {
@@ -252,8 +252,8 @@ function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[
   if (!document) return;
 
   const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-  labelCodes.forEach(code => EntityLabels.setManualValidated(indexSpreadsheetId, document.id, code));
-  EntityLabels.retireManual(indexSpreadsheetId, document.id, labelCodes);
+  labelCodes.forEach(code => EntityLabels.setValidated(indexSpreadsheetId, document.id, code, 'manual'));
+  EntityLabels.retireOrigin(indexSpreadsheetId, document.id, 'manual', labelCodes);
 
   const patch: { projectCode?: string; labels?: string[]; typeCode?: string } = {
     labels: EntityLabels.effectiveCodes(indexSpreadsheetId, document.id)
