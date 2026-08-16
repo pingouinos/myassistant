@@ -25,7 +25,7 @@ export const PROJECT_STATUS_VALUES = ['in_progress', 'paused', 'completed', 'can
 // part, voir INDEX_SHEETS_SPEC ci-dessous (ARCHITECTURE.md §4.3bis).
 export const REFERENTIEL_SHEETS_SPEC = [
   ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName', 'spreadsheetId', 'parentCode', 'milestonesSpreadsheetId']],
-  ['LABELS', ['code', 'label']],
+  ['LABELS', ['code', 'label', 'gmailLabelId']],
   ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
   ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
   ['STATUSES', ['code', 'domain', 'label', 'order']],

@@ -6,7 +6,9 @@ import {
   PROJECT_STATUS_VALUES,
   isProjectAutomationEnabled,
   isValidProjectStatus,
-  projectStatusOrNull
+  projectStatusOrNull,
+  planLabelSyncFromGmail,
+  Label
 } from './types';
 
 describe('Drive source contract', () => {
@@ -81,4 +83,42 @@ describe('project status contract', () => {
       expect(isProjectAutomationEnabled(status)).toBe(false);
     }
   );
+});
+
+describe('planLabelSyncFromGmail', () => {
+  function label(overrides: Partial<Label> = {}): Label {
+    return { code: 'MIGRATION', label: 'Migration', gmailLabelId: 'Label_1', ...overrides };
+  }
+
+  it('inserts a Gmail label never imported before', () => {
+    const plan = planLabelSyncFromGmail([], [label()]);
+    expect(plan).toEqual({ toRename: [], toInsert: [label()] });
+  });
+
+  it('renames the existing row in place when a known Gmail label id now has a different name — never a duplicate', () => {
+    const existing = [label({ code: 'MIGRATION', label: 'Migration' })];
+    const plan = planLabelSyncFromGmail(existing, [label({ code: 'MIGRATION_ATA92', label: 'Migration ATA92' })]);
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toRename).toEqual([{ rowIndex: 0, code: 'MIGRATION_ATA92', label: 'Migration ATA92' }]);
+  });
+
+  it('does nothing when the Gmail label is unchanged — a true no-op re-import', () => {
+    const existing = [label()];
+    const plan = planLabelSyncFromGmail(existing, [label()]);
+    expect(plan).toEqual({ toRename: [], toInsert: [] });
+  });
+
+  it('never matches by code/name — only by gmailLabelId, since a name can collide by coincidence', () => {
+    const existing = [label({ gmailLabelId: 'Label_1' })];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_2' })]);
+    expect(plan.toRename).toEqual([]);
+    expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_2' })]);
+  });
+
+  it('ignores a manually-created row (no gmailLabelId) entirely', () => {
+    const existing = [label({ gmailLabelId: '' })];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
+    expect(plan.toRename).toEqual([]);
+    expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_1' })]);
+  });
 });

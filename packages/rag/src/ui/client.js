@@ -155,7 +155,7 @@ var STRINGS = {
     'labels.title': 'Labels',
     'labels.desc': 'Gmail sert de référentiel : créez/renommez vos labels directement dans Gmail, puis importez-les ici pour classer documents et fils de discussion. Aucune création manuelle côté MyAssistant.',
     'labels.importButton': 'Importer depuis Gmail',
-    'labels.importResult': '{imported} label(s) importé(s).',
+    'labels.importResult': '{imported} nouveau(x), {renamed} renommé(s).',
     'labels.importError': 'Erreur : ',
     'labels.empty': 'Aucun label — importez-en depuis Gmail.',
     'threads.title': 'Fils de discussion',
@@ -372,7 +372,7 @@ var STRINGS = {
     'labels.title': 'Labels',
     'labels.desc': 'Gmail is the source of truth: create/rename labels directly in Gmail, then import them here to classify documents and threads. No manual creation on the MyAssistant side.',
     'labels.importButton': 'Import from Gmail',
-    'labels.importResult': '{imported} label(s) imported.',
+    'labels.importResult': '{imported} new, {renamed} renamed.',
     'labels.importError': 'Error: ',
     'labels.empty': 'No labels — import some from Gmail.',
     'threads.title': 'Threads',
@@ -785,7 +785,7 @@ function wireLabelsImportButton() {
     google.script.run
       .withSuccessHandler(function (r) {
         button.disabled = false;
-        result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported)) + '</div>';
+        result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported).replace('{renamed}', r.renamed)) + '</div>';
         reloadLabels();
       })
       .withFailureHandler(function (err) {

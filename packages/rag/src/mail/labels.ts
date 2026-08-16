@@ -81,32 +81,30 @@ export function sanitizeLabelCode(name: string): string {
 
 export interface GmailLabelImportResult {
   imported: number;
+  renamed: number;
   skipped: number;
 }
 
 /**
- * Importe les labels Gmail créés par l'utilisateur dans le référentiel
- * `LABELS` (classification de contenu, voir core/labels) — additif
- * uniquement, jamais de suppression d'un label déjà présent. Gmail sert de
- * référentiel : un label renommé dans Gmail après un premier import produit
- * une nouvelle ligne au prochain import plutôt qu'un renommage en place —
- * un suivi par ID Gmail (vraie synchronisation bidirectionnelle) est un
- * chantier séparé, volontairement pas fait ici.
+ * Synchronise les labels Gmail créés par l'utilisateur vers le référentiel
+ * `LABELS` (classification de contenu, voir core/labels) — additif,
+ * jamais de suppression. Un label déjà importé est retrouvé par son ID
+ * Gmail (jamais par nom, qui peut changer) : un renommage dans Gmail
+ * renomme la ligne existante au lieu d'en créer une seconde en double.
  */
 export function importGmailLabelsAsClassificationLabels(): GmailLabelImportResult {
   const gmailLabels = listUserGmailLabels();
-  let imported = 0;
   let skipped = 0;
-  gmailLabels.forEach(gmailLabel => {
-    const code = sanitizeLabelCode(gmailLabel.name);
-    if (!code) {
+  const entries = gmailLabels
+    .map(gmailLabel => ({ gmailLabelId: gmailLabel.id, code: sanitizeLabelCode(gmailLabel.name), label: gmailLabel.name }))
+    .filter(entry => {
+      if (entry.code) return true;
       skipped++;
-      return;
-    }
-    Referentiel.upsertLabel({ code, label: gmailLabel.name });
-    imported++;
-  });
-  return { imported, skipped };
+      return false;
+    });
+
+  const { imported, renamed } = Referentiel.syncLabelsFromGmail(entries);
+  return { imported, renamed, skipped };
 }
 
 let permanentLabelIdCache: string | null | undefined;
