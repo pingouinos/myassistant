@@ -1353,7 +1353,11 @@ function loadThemesAndSubThemes() {
       renderCuratedAddThemes();
       if (expandedSourceKey) applyDocumentFilters();
     })
-    .withFailureHandler(function () { themesLoaded = false; })
+    .withFailureHandler(function (err) {
+      themesLoaded = false;
+      var container = document.getElementById('curated-add-themes');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
     .api_listThemes();
   google.script.run
     .withSuccessHandler(function (subThemes) {
@@ -1361,7 +1365,11 @@ function loadThemesAndSubThemes() {
       renderCuratedAddSubThemes();
       if (expandedSourceKey) applyDocumentFilters();
     })
-    .withFailureHandler(function () { themesLoaded = false; })
+    .withFailureHandler(function (err) {
+      themesLoaded = false;
+      var container = document.getElementById('curated-add-subthemes');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
     .api_listSubThemes();
 }
 
