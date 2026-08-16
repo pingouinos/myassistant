@@ -9,6 +9,7 @@ export * from './data';
 export * from './referentiel';
 export * from './ids';
 export * from './links';
+export * from './labels';
 export * from './jobs';
 export * from './drive';
 export * from './log';

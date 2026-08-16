@@ -28,8 +28,7 @@ describe('Drive source contract', () => {
       'kind',
       'displayName',
       'projectCodes',
-      'themeCodes',
-      'subThemeCodes',
+      'labelCodes',
       'createdAt',
       'updatedAt',
       'status'

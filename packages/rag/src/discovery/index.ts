@@ -17,7 +17,8 @@ import {
   DriveIndex,
   ValidationError,
   isProjectAutomationEnabled,
-  Ids
+  Ids,
+  EntityLabels
 } from '@myassistant/core';
 import { extractContent, cleanExtractedText, EXTRACTOR_VERSION } from '../extractors';
 import { classifyDocument } from '../classifier';
@@ -144,8 +145,10 @@ function resolveTypeCode(file: DiscoveredFile): string {
  * n'est effectué si l'affectation est absente, supprimée, inconnue ou sans
  * projet `in_progress`.
  */
-function resolveGovernedFile_(item: DiscoveredFile): { file: DiscoveredFile; projectCodes: string[] } | null {
-  if (!item.sourceId) return { file: item, projectCodes: [] };
+function resolveGovernedFile_(
+  item: DiscoveredFile
+): { file: DiscoveredFile; projectCodes: string[]; labelCodes: string[] } | null {
+  if (!item.sourceId) return { file: item, projectCodes: [], labelCodes: [] };
 
   const allSources = Referentiel.driveSources(true);
   const source = allSources.find(candidate => candidate.id === item.sourceId);
@@ -181,7 +184,8 @@ function resolveGovernedFile_(item: DiscoveredFile): { file: DiscoveredFile; pro
       lastUpdated: target.getLastUpdated() as unknown as Date,
       isMeetingNote: source.kind === 'meetingNote'
     },
-    projectCodes: eligibility.eligibleProjectCodes
+    projectCodes: eligibility.eligibleProjectCodes,
+    labelCodes: source.labelCodes
   };
 }
 
@@ -190,6 +194,7 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   if (!resolved) return;
   const file = resolved.file;
   const governedProjectCodes = resolved.projectCodes;
+  const governedLabelCodes = resolved.labelCodes;
   const repo = documentsRepo();
   const existing = repo.findAll().find(document => document.driveId === file.fileId) || null;
 
@@ -244,6 +249,15 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
     chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map(revision => ({ ...revision, contentFileId })));
   }
 
+  // ENTITY_LABELS devient le point de vérité pour la classification — le
+  // classifieur propose (origin:'rule', toujours 'suggested'), la source
+  // gouvernée valide (origin:'manual', ne recrée jamais une suggestion
+  // écrasée). `retireManual` réconcilie un label gouverné retiré sans
+  // jamais toucher aux suggestions du classifieur.
+  classification.labels.forEach(code => EntityLabels.suggest(config.indexSpreadsheetId, documentId, code));
+  governedLabelCodes.forEach(code => EntityLabels.setManualValidated(config.indexSpreadsheetId, documentId, code));
+  EntityLabels.retireManual(config.indexSpreadsheetId, documentId, governedLabelCodes);
+
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,
     url: file.url,
@@ -251,8 +265,7 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
     mimeType: file.mimeType,
     typeCode,
     projectCode: projectedProjectCode || classification.projectCode,
-    themes: classification.themes,
-    subThemes: classification.subThemes,
+    labels: EntityLabels.effectiveCodes(config.indexSpreadsheetId, documentId),
     software: classification.software,
     documentDate: file.lastUpdated.toISOString(),
     contentHash: DriveIndex.contentHash(cleanedText),

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : b508f1c — 2026-08-16T15:29:37.443Z
+ * Build   : 41359f1 — 2026-08-16T18:54:39.622Z
  */
-var BUILD_INFO = { sha: 'b508f1c', date: '2026-08-16T15:29:37.443Z' };
+var BUILD_INFO = { sha: '41359f1', date: '2026-08-16T18:54:39.622Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -575,6 +575,17 @@ var App = (() => {
       const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `CRV-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La même association
+     * (entité, code) produit toujours le même ID : une règle qui re-matche
+     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     */
+    static labelId(entityId, labelCode) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
     }
   };
 

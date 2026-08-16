@@ -13,8 +13,7 @@ describe('index workbook contract', () => {
       'kind',
       'displayName',
       'projectCodes',
-      'themeCodes',
-      'subThemeCodes',
+      'labelCodes',
       'createdAt',
       'updatedAt',
       'status'

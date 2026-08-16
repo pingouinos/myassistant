@@ -40,6 +40,25 @@ describe('Ids.chunkRevisionId', () => {
   });
 });
 
+describe('Ids.labelId', () => {
+  it('is deterministic — the same entity/code always produces the same id', () => {
+    const first = Ids.labelId('DOC-000001', 'MIGRATION');
+    const second = Ids.labelId('DOC-000001', 'MIGRATION');
+    expect(first).toBe(second);
+  });
+
+  it('is prefixed with LBL- followed by 12 hex characters', () => {
+    const id = Ids.labelId('DOC-000001', 'MIGRATION');
+    expect(id).toMatch(/^LBL-[0-9a-f]{12}$/);
+  });
+
+  it('produces a different id when either part of the pair changes', () => {
+    const base = Ids.labelId('DOC-000001', 'MIGRATION');
+    expect(Ids.labelId('DOC-000002', 'MIGRATION')).not.toBe(base);
+    expect(Ids.labelId('DOC-000001', 'CUTOVER')).not.toBe(base);
+  });
+});
+
 describe('Ids.next for governed Drive sources', () => {
   it('allocates sequential SRC identifiers', () => {
     const globals = globalThis as unknown as {

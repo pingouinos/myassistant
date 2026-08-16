@@ -24,13 +24,14 @@ import {
 } from './sources';
 import { DRIVE_SCAN_JOB_NAME } from './jobs';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
+import { buildThreadSummaries, updateThreadLabels, ThreadSummary } from './threads';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 import {
   listProjects, createProject, updateProject, ProjectInput,
   listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel,
   createProjectPlannerWorkbook, associateProjectPlannerWorkbook, removeProjectPlannerWorkbook
 } from './admin';
-import type { Project, Theme, SubTheme } from '@myassistant/core';
+import type { Project, Label } from '@myassistant/core';
 import type { GmailLabelInfo } from './mail/labels';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
@@ -235,19 +236,17 @@ export const api = {
     urlOrId: string,
     kind: CuratedSourceKind | undefined,
     projectCodes: string[],
-    themeCodes?: string[],
-    subThemeCodes?: string[]
+    labelCodes?: string[]
   ): CuratedSource {
-    return addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes);
+    return addCuratedSource(urlOrId, kind, projectCodes, labelCodes);
   },
   updateCuratedSourceAssignment(
     sourceIdOrShortcutId: string,
     kind: CuratedSourceKind,
     projectCodes: string[],
-    themeCodes?: string[],
-    subThemeCodes?: string[]
+    labelCodes?: string[]
   ): CuratedSource {
-    return updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes);
+    return updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes);
   },
   removeCuratedSource(sourceIdOrShortcutId: string): void {
     removeCuratedSource(sourceIdOrShortcutId);
@@ -255,11 +254,17 @@ export const api = {
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();
   },
-  listThemes(): Theme[] {
-    return Referentiel.themes();
+  listLabels(): Label[] {
+    return Referentiel.labels();
   },
-  listSubThemes(): SubTheme[] {
-    return Referentiel.subThemes();
+  upsertLabel(patch: Label): Label {
+    return Referentiel.upsertLabel(patch);
+  },
+  getThreads(): ThreadSummary[] {
+    return buildThreadSummaries();
+  },
+  updateThreadLabels(threadId: string, labelCodes: string[]): void {
+    updateThreadLabels(threadId, labelCodes);
   },
   listProjects(): Project[] {
     return listProjects();

@@ -84,31 +84,22 @@ export const PROJECTS_SCHEMA: Record<keyof Project, { column: string; type: 'str
 };
 
 // ---------------------------------------------------------------------------
-// THEMES / SUBTHEMES (§4.3, classification niveaux 1 et 2)
+// LABELS — vocabulaire unique de classification, comme un label Gmail.
+// Remplace l'ancien couple THEMES/SUBTHEMES : un document ou un thread
+// porte une liste plate de codes (voir core/labels, ENTITY_LABELS), pas
+// deux niveaux séparés. `project` reste un mécanisme distinct (autorisation
+// de lecture), jamais un simple label.
 // ---------------------------------------------------------------------------
 
-export interface Theme {
+export interface Label {
   code: string;
   label: string;
 }
 
-export const THEMES_SHEET_NAME = 'THEMES';
-export const THEMES_SCHEMA: Record<keyof Theme, { column: string; type: 'string' }> = {
+export const LABELS_SHEET_NAME = 'LABELS';
+export const LABELS_SCHEMA: Record<keyof Label, { column: string; type: 'string' }> = {
   code: { column: 'code', type: 'string' },
   label: { column: 'label', type: 'string' }
-};
-
-export interface SubTheme {
-  code: string;
-  label: string;
-  themeCode: string;
-}
-
-export const SUBTHEMES_SHEET_NAME = 'SUBTHEMES';
-export const SUBTHEMES_SCHEMA: Record<keyof SubTheme, { column: string; type: 'string' }> = {
-  code: { column: 'code', type: 'string' },
-  label: { column: 'label', type: 'string' },
-  themeCode: { column: 'themeCode', type: 'string' }
 };
 
 // ---------------------------------------------------------------------------
@@ -219,9 +210,8 @@ export interface DriveSourceEntry extends Entity {
   kind: DriveSourceKind;
   displayName: string;
   projectCodes: string[];
-  /** Affectation éditoriale optionnelle (contrairement à projectCodes, jamais requise) — projetée sur DOCUMENTS.themes/subThemes au scan suivant, voir rag/sources. */
-  themeCodes: string[];
-  subThemeCodes: string[];
+  /** Affectation éditoriale optionnelle (contrairement à projectCodes, jamais requise) — projetée sur DOCUMENTS.labels au scan suivant, voir rag/sources. */
+  labelCodes: string[];
 }
 
 export const DRIVE_SOURCES_SHEET_NAME = 'DRIVE_SOURCES';
@@ -233,8 +223,7 @@ export const DRIVE_SOURCES_SCHEMA: Schema<DriveSourceEntry> = {
   kind: { column: 'kind', type: 'string' },
   displayName: { column: 'displayName', type: 'string' },
   projectCodes: { column: 'projectCodes', type: 'stringArray' },
-  themeCodes: { column: 'themeCodes', type: 'stringArray' },
-  subThemeCodes: { column: 'subThemeCodes', type: 'stringArray' },
+  labelCodes: { column: 'labelCodes', type: 'stringArray' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }
@@ -254,8 +243,7 @@ export interface DocumentEntry extends Entity {
   mimeType: string;
   typeCode: string;
   projectCode: string;
-  themes: string[];
-  subThemes: string[];
+  labels: string[];
   software: string[];
   documentDate: string;
   author: string;
@@ -303,8 +291,7 @@ export const DOCUMENTS_SCHEMA: Schema<DocumentEntry> = {
   mimeType: { column: 'mimeType', type: 'string' },
   typeCode: { column: 'typeCode', type: 'string' },
   projectCode: { column: 'projectCode', type: 'string' },
-  themes: { column: 'themes', type: 'stringArray' },
-  subThemes: { column: 'subThemes', type: 'stringArray' },
+  labels: { column: 'labels', type: 'stringArray' },
   software: { column: 'software', type: 'stringArray' },
   documentDate: { column: 'documentDate', type: 'string' },
   author: { column: 'author', type: 'string' },
@@ -467,8 +454,7 @@ export interface ThreadEntry extends Entity {
   /** Une phrase — sans elle, INDEX.md est illisible (§4.3.4). */
   summary: string;
   projectCode: string;
-  themes: string[];
-  subThemes: string[];
+  labels: string[];
   software: string[];
   /** Codes PEOPLE ; non résolus conservés en champ libre (préfixés "?" par le classifieur, voir rag/mail). */
   participants: string[];
@@ -497,8 +483,7 @@ export const THREADS_SCHEMA: Schema<ThreadEntry> = {
   subject: { column: 'subject', type: 'string' },
   summary: { column: 'summary', type: 'string' },
   projectCode: { column: 'projectCode', type: 'string' },
-  themes: { column: 'themes', type: 'stringArray' },
-  subThemes: { column: 'subThemes', type: 'stringArray' },
+  labels: { column: 'labels', type: 'stringArray' },
   software: { column: 'software', type: 'stringArray' },
   participants: { column: 'participants', type: 'stringArray' },
   startDate: { column: 'startDate', type: 'string' },
@@ -546,7 +531,7 @@ export const EMAILS_SCHEMA: Schema<EmailEntry> = {
 // CLASSIFICATION_RULES — pré-classification par regex, avant validation humaine.
 // ---------------------------------------------------------------------------
 
-export type ClassificationField = 'projectCode' | 'themes' | 'subThemes' | 'software';
+export type ClassificationField = 'projectCode' | 'labels' | 'software';
 
 export interface ClassificationRule {
   id: string;

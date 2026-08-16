@@ -16,22 +16,21 @@ describe('classifyDocumentWithRules', () => {
     expect(result.projectCode).toBe('MIGRATION_PLM');
   });
 
-  it('collects themes/subThemes/software as deduplicated arrays', () => {
+  it('collects labels/software as deduplicated arrays', () => {
     const rules = [
-      rule({ field: 'themes', pattern: 'CATIA', value: 'CAO' }),
-      rule({ field: 'themes', pattern: 'CATIA', value: 'CAO' }), // doublon volontaire
-      rule({ field: 'subThemes', pattern: 'V5', value: 'CATIA_V5' }),
+      rule({ field: 'labels', pattern: 'CATIA', value: 'CAO' }),
+      rule({ field: 'labels', pattern: 'CATIA', value: 'CAO' }), // doublon volontaire
+      rule({ field: 'labels', pattern: 'V5', value: 'CATIA_V5' }),
       rule({ field: 'software', pattern: 'CATIA', value: 'CATIA_V5R33' })
     ];
     const result = classifyDocumentWithRules({ title: 'CATIA V5 migration', text: '' }, rules);
-    expect(result.themes).toEqual(['CAO']);
-    expect(result.subThemes).toEqual(['CATIA_V5']);
+    expect(result.labels.sort()).toEqual(['CAO', 'CATIA_V5']);
     expect(result.software).toEqual(['CATIA_V5R33']);
   });
 
   it('matches case-insensitively against title + text combined', () => {
-    const rules = [rule({ field: 'themes', pattern: 'confidential', value: 'SENSITIVE' })];
-    expect(classifyDocumentWithRules({ title: 'Report', text: 'This is CONFIDENTIAL.' }, rules).themes).toEqual(['SENSITIVE']);
+    const rules = [rule({ field: 'labels', pattern: 'confidential', value: 'SENSITIVE' })];
+    expect(classifyDocumentWithRules({ title: 'Report', text: 'This is CONFIDENTIAL.' }, rules).labels).toEqual(['SENSITIVE']);
   });
 
   it('ignores an invalid regex pattern instead of throwing', () => {
@@ -44,8 +43,7 @@ describe('classifyDocumentWithRules', () => {
     const rules = [rule({ field: 'projectCode', pattern: 'NeverMatches', value: 'X' })];
     expect(classifyDocumentWithRules({ title: 'Something else', text: '' }, rules)).toEqual({
       projectCode: '',
-      themes: [],
-      subThemes: [],
+      labels: [],
       software: []
     });
   });

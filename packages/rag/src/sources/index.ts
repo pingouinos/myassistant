@@ -19,7 +19,8 @@ import {
   documentsRepo,
   DriveSourceEntry,
   JobRunner,
-  Ids
+  Ids,
+  EntityLabels
 } from '@myassistant/core';
 import { DRIVE_SCAN_JOB_NAME } from '../jobs';
 
@@ -37,8 +38,7 @@ export interface CuratedSource {
   kind: CuratedSourceKind;
   projectCodes: string[];
   /** Affectation éditoriale optionnelle — jamais requise, contrairement à projectCodes. */
-  themeCodes: string[];
-  subThemeCodes: string[];
+  labelCodes: string[];
   /** false pour toute source héritée sans affectation explicite. */
   assigned: boolean;
   /** true si le raccourci ne porte plus aucun ID de cible. */
@@ -85,8 +85,8 @@ function validatedProjectCodes_(projectCodes: string[]): string[] {
   return validateSourceProjectCodes(projectCodes, Referentiel.projects().map(project => project.code));
 }
 
-/** Normalisation/validation d'une affectation éditoriale optionnelle (thèmes/sous-thèmes) — jamais requise, contrairement aux projets. */
-export function validateSourceThemeCodes(codes: string[] | undefined, knownCodes: string[]): string[] {
+/** Normalisation/validation d'une affectation éditoriale optionnelle (labels) — jamais requise, contrairement aux projets. */
+export function validateSourceLabelCodes(codes: string[] | undefined, knownCodes: string[]): string[] {
   if (!codes || !codes.length) return [];
   const normalized = Array.from(new Set(codes.map(code => String(code || '').trim().toUpperCase()).filter(Boolean))).sort();
   const known = new Set(knownCodes.map(code => code.trim().toUpperCase()));
@@ -95,12 +95,8 @@ export function validateSourceThemeCodes(codes: string[] | undefined, knownCodes
   return normalized;
 }
 
-function validatedThemeCodes_(themeCodes: string[] | undefined): string[] {
-  return validateSourceThemeCodes(themeCodes, Referentiel.themes().map(theme => theme.code));
-}
-
-function validatedSubThemeCodes_(subThemeCodes: string[] | undefined): string[] {
-  return validateSourceThemeCodes(subThemeCodes, Referentiel.subThemes().map(subTheme => subTheme.code));
+function validatedLabelCodes_(labelCodes: string[] | undefined): string[] {
+  return validateSourceLabelCodes(labelCodes, Referentiel.labels().map(label => label.code));
 }
 
 function activeBinding_(binding: DriveSourceEntry | undefined): DriveSourceEntry | undefined {
@@ -124,8 +120,7 @@ function toCuratedSource_(
     addedAt: active?.createdAt || shortcut.getDateCreated().toISOString(),
     kind: (active?.kind as CuratedSourceKind | undefined) || fallbackKind,
     projectCodes: active?.projectCodes || [],
-    themeCodes: active?.themeCodes || [],
-    subThemeCodes: active?.subThemeCodes || [],
+    labelCodes: active?.labelCodes || [],
     assigned: !!active?.projectCodes.length,
     broken: !targetId,
     shortcutMissing: false
@@ -143,8 +138,7 @@ function registryOnlySource_(binding: DriveSourceEntry): CuratedSource {
     addedAt: binding.createdAt,
     kind: binding.kind as CuratedSourceKind,
     projectCodes: binding.projectCodes,
-    themeCodes: binding.themeCodes,
-    subThemeCodes: binding.subThemeCodes,
+    labelCodes: binding.labelCodes,
     assigned: binding.projectCodes.length > 0,
     broken: false,
     shortcutMissing: true
@@ -211,8 +205,7 @@ function upsertBinding_(
   targetName: string,
   kind: CuratedSourceKind,
   projectCodes: string[],
-  themeCodes: string[],
-  subThemeCodes: string[]
+  labelCodes: string[]
 ): DriveSourceEntry {
   const repo = driveSourcesRepo();
   const patch = {
@@ -222,8 +215,7 @@ function upsertBinding_(
     kind,
     displayName: targetName,
     projectCodes,
-    themeCodes,
-    subThemeCodes,
+    labelCodes,
     status: 'active' as const
   };
 
@@ -247,17 +239,25 @@ function upsertBinding_(
   }
 }
 
-function updateLegacyDocumentProjection_(
-  targetId: string,
-  projectCodes: string[],
-  themeCodes: string[],
-  subThemeCodes: string[],
-  kind: CuratedSourceKind
-): void {
+/**
+ * Projette l'affectation gouvernée (labels) en labels `origin:'manual'`,
+ * `validationStatus:'validated'` puis recalcule le tableau dénormalisé
+ * DOCUMENTS.labels depuis ENTITY_LABELS — seul point de vérité partagé avec
+ * discovery.ts pour "que vaut ce tableau". `retireManual` ne touche jamais
+ * les suggestions du classifieur pour le même document.
+ */
+function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[], labelCodes: string[], kind: CuratedSourceKind): void {
   const repo = documentsRepo();
   const document = repo.findAll(true).find(entry => entry.driveId === targetId);
   if (!document) return;
-  const patch: { projectCode?: string; themes?: string[]; subThemes?: string[]; typeCode?: string } = { themes: themeCodes, subThemes: subThemeCodes };
+
+  const indexSpreadsheetId = getConfig().indexSpreadsheetId;
+  labelCodes.forEach(code => EntityLabels.setManualValidated(indexSpreadsheetId, document.id, code));
+  EntityLabels.retireManual(indexSpreadsheetId, document.id, labelCodes);
+
+  const patch: { projectCode?: string; labels?: string[]; typeCode?: string } = {
+    labels: EntityLabels.effectiveCodes(indexSpreadsheetId, document.id)
+  };
   if (projectCodes.length) patch.projectCode = projectCodes[0];
   // Le type d'une note de réunion est déterministe (voir resolveTypeCode,
   // discovery/index.ts) ; celui d'un document ordinaire dépend du MIME type
@@ -278,12 +278,10 @@ export function addCuratedSource(
   urlOrId: string,
   kind: CuratedSourceKind = 'document',
   projectCodes: string[] = [],
-  themeCodes: string[] = [],
-  subThemeCodes: string[] = []
+  labelCodes: string[] = []
 ): CuratedSource {
   const normalizedProjects = validatedProjectCodes_(projectCodes);
-  const normalizedThemes = validatedThemeCodes_(themeCodes);
-  const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
+  const normalizedLabels = validatedLabelCodes_(labelCodes);
   const folderId = folderIdForKind_(kind);
   const targetId = parseDriveFileId(urlOrId);
   if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
@@ -303,24 +301,22 @@ export function addCuratedSource(
     shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
   }
 
-  upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedThemes, normalizedSubThemes);
-  updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, kind);
+  upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedLabels);
+  updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedLabels, kind);
   resetDriveCursor_();
   return listCuratedSources().find(source => source.targetId === targetId)!;
 }
 
-/** Modifie l'affectation complète (type + projets + thèmes/sous-thèmes) sans attendre un nouveau scan ni un changement de hash. */
+/** Modifie l'affectation complète (type + projets + labels) sans attendre un nouveau scan ni un changement de hash. */
 export function updateCuratedSourceAssignment(
   sourceIdOrShortcutId: string,
   kind: CuratedSourceKind,
   projectCodes: string[],
-  themeCodes: string[] = [],
-  subThemeCodes: string[] = []
+  labelCodes: string[] = []
 ): CuratedSource {
   const normalizedKind: CuratedSourceKind = kind === 'meetingNote' ? 'meetingNote' : 'document';
   const normalizedProjects = validatedProjectCodes_(projectCodes);
-  const normalizedThemes = validatedThemeCodes_(themeCodes);
-  const normalizedSubThemes = validatedSubThemeCodes_(subThemeCodes);
+  const normalizedLabels = validatedLabelCodes_(labelCodes);
   const source = listCuratedSources().find(
     candidate => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
   );
@@ -330,8 +326,8 @@ export function updateCuratedSourceAssignment(
   // Meeting notes quand le type change : le scan gouverné lit DRIVE_SOURCES
   // directement (enumerateScanFolderFiles), jamais l'emplacement physique du
   // raccourci — un déplacement resterait cosmétique, pas fonctionnel.
-  upsertBinding_(source.targetId, source.shortcutId, source.targetName, normalizedKind, normalizedProjects, normalizedThemes, normalizedSubThemes);
-  updateLegacyDocumentProjection_(source.targetId, normalizedProjects, normalizedThemes, normalizedSubThemes, normalizedKind);
+  upsertBinding_(source.targetId, source.shortcutId, source.targetName, normalizedKind, normalizedProjects, normalizedLabels);
+  updateLegacyDocumentProjection_(source.targetId, normalizedProjects, normalizedLabels, normalizedKind);
   resetDriveCursor_();
   return listCuratedSources().find(candidate => candidate.targetId === source.targetId)!;
 }
@@ -349,7 +345,7 @@ export function removeCuratedSource(sourceIdOrShortcutId: string): void {
   // si sa cible existe aussi dans un dossier global, ce chemin ne pourra
   // pas la réintroduire après la disparition du raccourci.
   if (!binding && source.targetId) {
-    binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], [], []);
+    binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], []);
   }
   if (binding && binding.status !== 'deleted') repo.softDelete(binding.id);
   if (source.shortcutId) {

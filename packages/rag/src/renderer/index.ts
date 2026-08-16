@@ -1,7 +1,10 @@
 /**
  * Génération des Markdown consommés par le GEM (ARCHITECTURE.md §5.1,
  * §5.5, §9). Deux étages : un `INDEX_<projet>.md` toujours chargé (une
- * phrase par entrée), et un Markdown par axe thématique. Écrase les
+ * phrase par entrée), et un `<projet>_CORPUS.md` unique portant tous les
+ * documents/threads du projet — les labels restent une métadonnée/filtre
+ * affichée dans chaque bloc (front-matter), pas une structure de fichiers :
+ * un vrai découpage viendra du chantier séparé GEM_SCOPES. Écrase les
  * fichiers existants plutôt que d'en recréer (`DriveIndex.writeMarkdown`)
  * pour que les URLs restent stables. Exclusion systématique des entrées
  * `restricted` (règle d'or #11) — appliquée ici, pas seulement en amont,
@@ -77,27 +80,9 @@ export function renderMarkdown(): RenderResult {
     expectedFileIds.add(indexFileId);
     totalTokens += estimateTokens(indexContent);
 
-    const themeCodes = new Set<string>();
-    entry.docs.forEach(d => d.themes.forEach(t => themeCodes.add(t)));
-    entry.threads.forEach(t => t.themes.forEach(t2 => themeCodes.add(t2)));
-
-    themeCodes.forEach(themeCode => {
-      const themeDocs = entry.docs.filter(d => d.themes.includes(themeCode));
-      const themeThreads = entry.threads.filter(t => t.themes.includes(themeCode));
-      const content = renderThemeFile(label, projectCode, themeCode, themeDocs, themeThreads);
-      const fileName = `${projectCode}_${themeCode}.md`;
-      const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
-      filesWritten.push(fileName);
-      expectedFileIds.add(fileId);
-      totalTokens += estimateTokens(content);
-    });
-
-    // Rien de non classé ne doit disparaître silencieusement du corpus.
-    const untaggedDocs = entry.docs.filter(d => d.themes.length === 0);
-    const untaggedThreads = entry.threads.filter(t => t.themes.length === 0);
-    if (untaggedDocs.length > 0 || untaggedThreads.length > 0) {
-      const content = renderThemeFile(label, projectCode, 'DIVERS', untaggedDocs, untaggedThreads);
-      const fileName = `${projectCode}_DIVERS.md`;
+    if (entry.docs.length > 0 || entry.threads.length > 0) {
+      const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads);
+      const fileName = `${projectCode}_CORPUS.md`;
       const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
       filesWritten.push(fileName);
       expectedFileIds.add(fileId);
@@ -184,7 +169,7 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   if (docs.length > 0) {
     md += `## Documents\n\n`;
     docs.forEach(d => {
-      md += `- **${d.title}** (${d.typeCode}) — [Ouvrir](${d.url})${d.themes.length ? ' — ' + d.themes.join(', ') : ''}\n`;
+      md += `- **${d.title}** (${d.typeCode}) — [Ouvrir](${d.url})${d.labels.length ? ' — ' + d.labels.join(', ') : ''}\n`;
     });
     md += '\n';
   }
@@ -201,8 +186,8 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   return md;
 }
 
-function renderThemeFile(projectLabel: string, projectCode: string, themeCode: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
-  let md = `# ${projectLabel} — ${themeCode}\n\n`;
+function renderCorpusFile(projectLabel: string, projectCode: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
+  let md = `# ${projectLabel} — Corpus\n\n`;
   md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction.*\n\n---\n\n`;
 
   docs.forEach(d => {
@@ -264,8 +249,7 @@ function frontMatterThread(t: ThreadEntry, projectCode: string): string {
     `message_count: ${t.messageCount}`,
     `scan_date: ${t.scanDate.slice(0, 10)}`,
     `project: ${projectCode}`,
-    `themes: [${t.themes.join(', ')}]`,
-    `sub_themes: [${t.subThemes.join(', ')}]`,
+    `labels: [${t.labels.join(', ')}]`,
     `software: [${t.software.join(', ')}]`,
     `regime: ${t.regime}`,
     `status: active`,
@@ -285,8 +269,7 @@ function frontMatterDocument(d: DocumentEntry, projectCode: string): string {
     `document_date: ${(d.documentDate || '').slice(0, 10)}`,
     `scan_date: ${(d.scanDate || '').slice(0, 10)}`,
     `project: ${projectCode}`,
-    `themes: [${d.themes.join(', ')}]`,
-    `sub_themes: [${d.subThemes.join(', ')}]`,
+    `labels: [${d.labels.join(', ')}]`,
     `software: [${d.software.join(', ')}]`,
     `status: ${d.documentStatus}`,
     `replaced_by: ${d.replacedBy || 'null'}`,

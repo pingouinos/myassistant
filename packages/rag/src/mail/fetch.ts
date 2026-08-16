@@ -117,8 +117,7 @@ function processThread(
     // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
     summary: existing?.summary || '',
     projectCode,
-    themes: existing?.themes || [],
-    subThemes: existing?.subThemes || [],
+    labels: existing?.labels || [],
     software: existing?.software || [],
     participants: existing?.participants || resolveParticipants(messages),
     startDate: existing?.startDate || new Date(Number(messages[0].internalDate)).toISOString(),
