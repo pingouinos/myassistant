@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : b1b9b5c — 2026-08-16T11:47:31.021Z
+ * Build   : 11200d6 — 2026-08-16T12:36:13.267Z
  */
-var BUILD_INFO = { sha: 'b1b9b5c', date: '2026-08-16T11:47:31.021Z' };
+var BUILD_INFO = { sha: '11200d6', date: '2026-08-16T12:36:13.267Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -472,6 +472,19 @@ var App = (() => {
     mimeTypes: { column: "mimeTypes", type: "stringArray" },
     extractor: { column: "extractor", type: "string" }
   };
+  var DRIVE_SOURCES_SHEET_NAME = "DRIVE_SOURCES";
+  var DRIVE_SOURCES_SCHEMA = {
+    id: { column: "id", type: "string" },
+    driveId: { column: "driveId", type: "string" },
+    shortcutId: { column: "shortcutId", type: "string" },
+    itemType: { column: "itemType", type: "string" },
+    kind: { column: "kind", type: "string" },
+    displayName: { column: "displayName", type: "string" },
+    projectCodes: { column: "projectCodes", type: "stringArray" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var DOCUMENTS_SHEET_NAME = "DOCUMENTS";
   var DOCUMENTS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -539,6 +552,7 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/index.ts
+  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v3";
   var REFERENCE_TABLE_CACHE_KEYS = [
@@ -694,6 +708,10 @@ var App = (() => {
     static docTypes() {
       return readReferenceTable(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, "docTypes");
     }
+    /** Sources Drive gouvernées ; les tombstones ne sont exposés que sur demande explicite. */
+    static driveSources(includeDeleted = false) {
+      return driveSourcesRepo().findAll(includeDeleted);
+    }
     /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
     static classificationRules() {
       return readReferenceTable(CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA, "classificationRules").filter(
@@ -745,6 +763,27 @@ var App = (() => {
   };
   function documentsRepo() {
     return new SheetRepository(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next("DOC"));
+  }
+  var ensuredDriveSourcesSpreadsheetId = "";
+  function driveSourcesRepo() {
+    const spreadsheetId = indexId();
+    if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3e4);
+      try {
+        if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+          ensureWorkbook(
+            spreadsheetId,
+            INDEX_WORKBOOK_TITLE,
+            [[DRIVE_SOURCES_SHEET_NAME, schemaColumns(DRIVE_SOURCES_SCHEMA)]]
+          );
+          ensuredDriveSourcesSpreadsheetId = spreadsheetId;
+        }
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    return new SheetRepository(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next("SRC"));
   }
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
@@ -811,6 +850,20 @@ var App = (() => {
     /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
     static writeContent(folderId, filename, content) {
       return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
     }
     static writeOrOverwrite(folderId, filename, content) {
       const folder = DriveApp.getFolderById(folderId);
