@@ -9,7 +9,7 @@
  * l'éditeur Apps Script.
  */
 
-import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
+import { getConfig, JobRunner, JobHandler, JobResult, Logger_, CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex, Referentiel } from '@myassistant/core';
 import { installMyAssistant, InstallResult } from './install';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
@@ -17,7 +17,7 @@ import { renderMarkdown, RenderResult } from './renderer';
 import {
   listCuratedSources,
   addCuratedSource,
-  updateCuratedSourceProjects,
+  updateCuratedSourceAssignment,
   removeCuratedSource,
   CuratedSource,
   CuratedSourceKind
@@ -30,7 +30,7 @@ import {
   listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel,
   createProjectPlannerWorkbook, associateProjectPlannerWorkbook, removeProjectPlannerWorkbook
 } from './admin';
-import type { Project } from '@myassistant/core';
+import type { Project, Theme, SubTheme } from '@myassistant/core';
 import type { GmailLabelInfo } from './mail/labels';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
@@ -231,17 +231,35 @@ export const api = {
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();
   },
-  addCuratedSource(urlOrId: string, kind: CuratedSourceKind | undefined, projectCodes: string[]): CuratedSource {
-    return addCuratedSource(urlOrId, kind, projectCodes);
+  addCuratedSource(
+    urlOrId: string,
+    kind: CuratedSourceKind | undefined,
+    projectCodes: string[],
+    themeCodes?: string[],
+    subThemeCodes?: string[]
+  ): CuratedSource {
+    return addCuratedSource(urlOrId, kind, projectCodes, themeCodes, subThemeCodes);
   },
-  updateCuratedSourceProjects(sourceIdOrShortcutId: string, projectCodes: string[]): CuratedSource {
-    return updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes);
+  updateCuratedSourceAssignment(
+    sourceIdOrShortcutId: string,
+    kind: CuratedSourceKind,
+    projectCodes: string[],
+    themeCodes?: string[],
+    subThemeCodes?: string[]
+  ): CuratedSource {
+    return updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, themeCodes, subThemeCodes);
   },
   removeCuratedSource(sourceIdOrShortcutId: string): void {
     removeCuratedSource(sourceIdOrShortcutId);
   },
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();
+  },
+  listThemes(): Theme[] {
+    return Referentiel.themes();
+  },
+  listSubThemes(): SubTheme[] {
+    return Referentiel.subThemes();
   },
   listProjects(): Project[] {
     return listProjects();

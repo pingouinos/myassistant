@@ -70,6 +70,16 @@ export function buildDocumentSummaries(): DocumentSummary[] {
     const effectiveProjectCodes = governedSource
       ? (governedSource.status === 'deleted' ? [] : governedSource.projectCodes)
       : (curatedSource ? curatedSource.projectCodes : (doc.projectCode ? [doc.projectCode] : []));
+    // Même priorité que projectCodes : une affectation éditoriale sur la
+    // source gouvernée/individuelle prévaut sur les thèmes du classifieur —
+    // ce dernier reste la seule source pour un document découvert par
+    // dossier global, jamais associé à une source individuelle.
+    const effectiveThemeCodes = governedSource
+      ? (governedSource.status === 'deleted' ? [] : governedSource.themeCodes)
+      : (curatedSource ? curatedSource.themeCodes : doc.themes);
+    const effectiveSubThemeCodes = governedSource
+      ? (governedSource.status === 'deleted' ? [] : governedSource.subThemeCodes)
+      : (curatedSource ? curatedSource.subThemeCodes : doc.subThemes);
     return {
       id: doc.id,
       driveId: doc.driveId,
@@ -81,10 +91,10 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
       projectCodes: effectiveProjectCodes,
       projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
-      themes: doc.themes,
-      themeLabels: labelsFor_(doc.themes, themeLabels),
-      subThemes: doc.subThemes,
-      subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
+      themes: effectiveThemeCodes,
+      themeLabels: labelsFor_(effectiveThemeCodes, themeLabels),
+      subThemes: effectiveSubThemeCodes,
+      subThemeLabels: labelsFor_(effectiveSubThemeCodes, subThemeLabels),
       software: doc.software,
       softwareLabels: labelsFor_(doc.software, softwareLabels),
       documentStatus: doc.documentStatus,
@@ -116,10 +126,10 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       projectLabel: projectCodes.length ? (projectLabels.get(projectCodes[0]) || projectCodes[0]) : '',
       projectCodes,
       projectLabels: labelsFor_(projectCodes, projectLabels),
-      themes: [],
-      themeLabels: [],
-      subThemes: [],
-      subThemeLabels: [],
+      themes: source.themeCodes,
+      themeLabels: labelsFor_(source.themeCodes, themeLabels),
+      subThemes: source.subThemeCodes,
+      subThemeLabels: labelsFor_(source.subThemeCodes, subThemeLabels),
       software: [],
       softwareLabels: [],
       documentStatus: 'active',

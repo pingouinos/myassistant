@@ -42,7 +42,7 @@ export const REFERENTIEL_SHEETS_SPEC = [
 export const INDEX_SHEETS_SPEC = [
   [
     'DRIVE_SOURCES',
-    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'createdAt', 'updatedAt', 'status']
+    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'themeCodes', 'subThemeCodes', 'createdAt', 'updatedAt', 'status']
   ],
   [
     'DOCUMENTS',

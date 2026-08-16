@@ -76,30 +76,10 @@
         <div class="card-head">
           <span class="card-icon" data-icon="fileText"></span>
           <h2 data-i18n="documents.title"></h2>
+          <button id="btn-add-individual-source" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="documents.curatedSources.addButton"></span></button>
           <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
         </div>
         <p data-i18n="documents.desc"></p>
-
-        <div class="curated-sources-panel">
-          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>
-          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>
-          <div class="curated-add-row">
-            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">
-            <select id="curated-add-kind">
-              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>
-              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>
-            </select>
-          </div>
-          <div class="source-project-field">
-            <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>
-            <div id="curated-add-projects" class="chip-group"></div>
-            <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>
-          </div>
-          <div class="curated-add-actions">
-            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
-          </div>
-          <div id="curated-sources-result" class="stat-list"></div>
-        </div>
 
         <div class="documents-toolbar">
           <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">
@@ -119,6 +99,7 @@
                 <th data-i18n="documents.table.type"></th>
                 <th data-i18n="documents.table.project"></th>
                 <th data-i18n="documents.table.themes"></th>
+                <th data-i18n="documents.table.subThemes"></th>
                 <th data-i18n="documents.table.status"></th>
                 <th data-i18n="documents.table.date"></th>
                 <th data-i18n="documents.table.actions"></th>
@@ -128,6 +109,39 @@
           </table>
         </div>
         <div id="documents-result" class="stat-list"></div>
+      </article>
+
+      <article id="curated-source-form-card" class="card card-wide" hidden>
+        <div class="card-head">
+          <span class="card-icon" data-icon="link"></span>
+          <h2 data-i18n="documents.curatedSources.title"></h2>
+        </div>
+        <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>
+        <div class="curated-add-row">
+          <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">
+          <select id="curated-add-kind">
+            <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>
+            <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>
+          </select>
+        </div>
+        <div class="source-project-field">
+          <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>
+          <div id="curated-add-projects" class="chip-group"></div>
+          <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>
+        </div>
+        <div class="source-project-field">
+          <div class="source-project-label" data-i18n="documents.curatedSources.themes"></div>
+          <div id="curated-add-themes" class="chip-group"></div>
+        </div>
+        <div class="source-project-field">
+          <div class="source-project-label" data-i18n="documents.curatedSources.subThemes"></div>
+          <div id="curated-add-subthemes" class="chip-group"></div>
+        </div>
+        <div class="curated-add-actions">
+          <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
+          <button type="button" id="curated-add-cancel" class="btn-ghost" data-i18n="action.cancel"></button>
+        </div>
+        <div id="curated-sources-result" class="stat-list"></div>
       </article>
     </section>
 

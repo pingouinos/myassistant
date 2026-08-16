@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : be4963f — 2026-08-16T13:52:41.596Z
+ * Build   : dda6eaf — 2026-08-16T14:39:19.278Z
  */
-var BUILD_INFO = { sha: 'be4963f', date: '2026-08-16T13:52:41.596Z' };
+var BUILD_INFO = { sha: 'dda6eaf', date: '2026-08-16T14:39:19.278Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -514,6 +514,8 @@ var App = (() => {
     kind: { column: "kind", type: "string" },
     displayName: { column: "displayName", type: "string" },
     projectCodes: { column: "projectCodes", type: "stringArray" },
+    themeCodes: { column: "themeCodes", type: "stringArray" },
+    subThemeCodes: { column: "subThemeCodes", type: "stringArray" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }

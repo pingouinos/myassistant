@@ -105,13 +105,16 @@ var STRINGS = {
     'documents.restrictedBadge': 'restreint',
     'documents.curatedBadge': 'Exploré',
     'documents.countSuffix': ' élément(s)',
-    'documents.filter.all': 'Tous',
     'documents.filter.sourceAll': 'Toutes les sources',
+    'documents.filter.allProjects': 'Tous les projets',
+    'documents.filter.allTypes': 'Tous les types',
+    'documents.filter.allStatus': 'Tous les statuts',
     'documents.table.title': 'Titre',
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Projet',
     'documents.table.themes': 'Thèmes',
+    'documents.table.subThemes': 'Sous-thèmes',
     'documents.table.status': 'Statut',
     'documents.table.date': 'Scanné le',
     'documents.table.actions': 'Actions',
@@ -123,21 +126,25 @@ var STRINGS = {
     'documents.status.inactive': 'Aucun projet actif',
     'documents.status.broken': 'Source inaccessible',
     'documents.curatedSources.title': 'Sources individuelles',
-    'documents.curatedSources.desc': 'Ajoutez un document ou une note et choisissez ses projets. La source apparaîtra ensuite dans le tableau, où cette affectation restera modifiable.',
+    'documents.curatedSources.desc': 'Ajoutez un document ou une note, choisissez ses projets et, si besoin, ses thèmes/sous-thèmes. La source apparaîtra ensuite dans le tableau, où cette affectation restera modifiable.',
+    'documents.curatedSources.addButton': 'Ajouter une source individuelle',
     'documents.curatedSources.urlPlaceholder': 'URL ou ID Google Drive…',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Note de réunion',
     'documents.curatedSources.add': 'Ajouter',
+    'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Projets autorisés *',
+    'documents.curatedSources.themes': 'Thèmes',
+    'documents.curatedSources.subThemes': 'Sous-thèmes',
+    'documents.curatedSources.noThemes': 'Aucun thème configuré.',
     'documents.curatedSources.scopeWarning': 'Le document complet sera partagé avec chacun des projets sélectionnés. L’isolation par section viendra avec le découpage en chunks.',
     'documents.curatedSources.projectRequired': 'Sélectionnez au moins un projet.',
     'documents.curatedSources.noProjects': 'Créez d’abord un projet.',
     'documents.curatedSources.unassignedBadge': 'à affecter — non scannée',
     'documents.curatedSources.inactiveBadge': 'aucun projet actif — non scannée',
     'documents.curatedSources.shortcutMissingBadge': 'raccourci manquant',
-    'documents.curatedSources.saveProjects': 'Enregistrer les projets',
-    'documents.curatedSources.editProjects': 'Modifier les projets',
-    'documents.curatedSources.assignProjects': 'Associer un projet',
+    'documents.curatedSources.saveProjects': 'Enregistrer',
+    'documents.curatedSources.editProjects': 'Modifier l’affectation',
     'documents.curatedSources.cancelProjects': 'Annuler',
     'documents.curatedSources.saved': 'Affectation enregistrée.',
     'documents.curatedSources.empty': 'Aucune source individuelle.',
@@ -301,13 +308,16 @@ var STRINGS = {
     'documents.restrictedBadge': 'restricted',
     'documents.curatedBadge': 'Explored',
     'documents.countSuffix': ' item(s)',
-    'documents.filter.all': 'All',
     'documents.filter.sourceAll': 'All sources',
+    'documents.filter.allProjects': 'All projects',
+    'documents.filter.allTypes': 'All types',
+    'documents.filter.allStatus': 'All statuses',
     'documents.table.title': 'Title',
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Project',
     'documents.table.themes': 'Themes',
+    'documents.table.subThemes': 'Sub-themes',
     'documents.table.status': 'Status',
     'documents.table.date': 'Scanned on',
     'documents.table.actions': 'Actions',
@@ -319,21 +329,25 @@ var STRINGS = {
     'documents.status.inactive': 'No active project',
     'documents.status.broken': 'Source unavailable',
     'documents.curatedSources.title': 'Individual sources',
-    'documents.curatedSources.desc': 'Add a document or note and choose its projects. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.desc': 'Add a document or note, choose its projects and, optionally, its themes/sub-themes. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.addButton': 'Add individual source',
     'documents.curatedSources.urlPlaceholder': 'Google Drive URL or ID…',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Meeting notes',
     'documents.curatedSources.add': 'Add',
+    'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Authorized projects *',
+    'documents.curatedSources.themes': 'Themes',
+    'documents.curatedSources.subThemes': 'Sub-themes',
+    'documents.curatedSources.noThemes': 'No theme configured.',
     'documents.curatedSources.scopeWarning': 'The whole document will be shared with every selected project. Section-level isolation will require chunking.',
     'documents.curatedSources.projectRequired': 'Select at least one project.',
     'documents.curatedSources.noProjects': 'Create a project first.',
     'documents.curatedSources.unassignedBadge': 'assignment required — not scanned',
     'documents.curatedSources.inactiveBadge': 'no active project — not scanned',
     'documents.curatedSources.shortcutMissingBadge': 'shortcut missing',
-    'documents.curatedSources.saveProjects': 'Save projects',
-    'documents.curatedSources.editProjects': 'Edit projects',
-    'documents.curatedSources.assignProjects': 'Assign a project',
+    'documents.curatedSources.saveProjects': 'Save',
+    'documents.curatedSources.editProjects': 'Edit assignment',
     'documents.curatedSources.cancelProjects': 'Cancel',
     'documents.curatedSources.saved': 'Assignment saved.',
     'documents.curatedSources.empty': 'No individual sources.',
@@ -469,7 +483,8 @@ var ICON_PATHS = {
   checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
   trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
   link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>'
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  edit: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>'
 };
 
 function iconSvg(name) {
@@ -515,7 +530,7 @@ function wireTabs() {
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
-      if (tab.dataset.tab === 'documents') { loadProjects(); loadDocuments(); }
+      if (tab.dataset.tab === 'documents') { loadProjects(); loadThemesAndSubThemes(); loadDocuments(); }
       if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
@@ -1000,9 +1015,9 @@ function uniqueSorted(values) {
   return Array.from(new Set(values)).sort();
 }
 
-function populateSelectOptions(selectEl, values) {
+function populateSelectOptions(selectEl, values, allLabelKey) {
   var current = selectEl.value;
-  var options = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+  var options = ['<option value="">' + escapeHtml(t(allLabelKey)) + '</option>']
     .concat(uniqueSorted(values).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }));
   selectEl.innerHTML = options.join('');
   selectEl.value = current;
@@ -1056,13 +1071,14 @@ function populateDocumentFilters(docs) {
   sourceSelect.value = currentSource;
   populateSelectOptions(
     document.getElementById('documents-filter-project'),
-    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, [])
+    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, []),
+    'documents.filter.allProjects'
   );
-  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(documentTypeLabel).filter(Boolean));
+  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(documentTypeLabel).filter(Boolean), 'documents.filter.allTypes');
 
   var statusSelect = document.getElementById('documents-filter-status');
   var currentStatus = statusSelect.value;
-  statusSelect.innerHTML = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+  statusSelect.innerHTML = ['<option value="">' + escapeHtml(t('documents.filter.allStatus')) + '</option>']
     .concat(uniqueSorted(docs.reduce(function (keys, doc) { return keys.concat(documentStatusKeys(doc)); }, [])).map(function (statusKey) {
       return '<option value="' + escapeHtml(statusKey) + '">' + escapeHtml(documentStatusLabel(statusKey)) + '</option>';
     })).join('');
@@ -1083,21 +1099,20 @@ function documentStatusBadgesHtml(doc) {
   return badges.join(' ');
 }
 
-function documentTagsHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
+function documentThemesHtml(doc) {
+  var labels = doc.themeLabels.concat(doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function documentSubThemesHtml(doc) {
+  return (doc.subThemeLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
 function documentProjectsHtml(doc) {
   var labels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
-  var labelsHtml = labels.length
+  return labels.length
     ? labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ')
     : '<span class="empty-hint">—</span>';
-  if (doc.sourceOrigin !== 'individual') return labelsHtml;
-  var actionKey = doc.assigned ? 'documents.curatedSources.editProjects' : 'documents.curatedSources.assignProjects';
-  return '<div class="document-project-summary">' + labelsHtml +
-    '<button type="button" class="btn-ghost btn-small document-project-toggle" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
-    escapeHtml(t(actionKey)) + '</button></div>';
 }
 
 function documentSourceHtml(doc) {
@@ -1105,17 +1120,37 @@ function documentSourceHtml(doc) {
   return '<span class="pill ' + (doc.sourceOrigin === 'individual' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(t(key)) + '</span>';
 }
 
-function documentProjectEditorHtml(doc) {
+function documentKindOptionHtml(value, labelKey, selectedValue) {
+  return '<option value="' + escapeHtml(value) + '"' + (value === selectedValue ? ' selected' : '') + '>' + escapeHtml(t(labelKey)) + '</option>';
+}
+
+/** Éditeur complet d'une source individuelle (type, projets, thèmes, sous-thèmes) — ouvert via le crayon de la colonne Actions. */
+function documentAssignmentEditorHtml(doc) {
   if (expandedSourceKey !== doc.sourceKey || doc.sourceOrigin !== 'individual') return '';
   var projectChoices = allProjects.length
     ? allProjects.map(function (project) {
       return projectChoiceHtml(project, (doc.projectCodes || []).indexOf(project.code) !== -1);
     }).join('')
     : '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
-  return '<tr class="document-project-editor-row"><td colspan="8"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+  var themeChoices = allThemes.length
+    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, (doc.themes || []).indexOf(theme.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  var subThemeChoices = allSubThemes.length
+    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, (doc.subThemes || []).indexOf(subTheme.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  return '<tr class="document-project-editor-row"><td colspan="9"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.type')) + '</div>' +
+    '<select class="document-kind-select">' +
+    documentKindOptionHtml('document', 'documents.curatedSources.kindDocument', doc.sourceKind) +
+    documentKindOptionHtml('meetingNote', 'documents.curatedSources.kindMeetingNote', doc.sourceKind) +
+    '</select></div>' +
     '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.projects')) + '</div>' +
-    '<div class="chip-group">' + projectChoices + '</div>' +
+    '<div class="chip-group document-project-chips">' + projectChoices + '</div>' +
     '<p class="field-hint source-scope-warning">' + escapeHtml(t('documents.curatedSources.scopeWarning')) + '</p></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.themes')) + '</div>' +
+    '<div class="chip-group document-theme-chips">' + themeChoices + '</div></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.subThemes')) + '</div>' +
+    '<div class="chip-group document-subtheme-chips">' + subThemeChoices + '</div></div>' +
     '<div class="document-project-editor-actions">' +
     '<button type="button" class="btn-primary btn-small document-project-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
     '<button type="button" class="btn-ghost btn-small document-project-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
@@ -1124,7 +1159,7 @@ function documentProjectEditorHtml(doc) {
 
 function wireDocumentTableActions() {
   var tbody = document.getElementById('documents-tbody');
-  tbody.querySelectorAll('.document-project-toggle').forEach(function (button) {
+  tbody.querySelectorAll('.document-edit-toggle').forEach(function (button) {
     button.addEventListener('click', function () {
       expandedSourceKey = expandedSourceKey === button.dataset.sourceKey ? '' : button.dataset.sourceKey;
       applyDocumentFilters();
@@ -1140,7 +1175,13 @@ function wireDocumentTableActions() {
   tbody.querySelectorAll('.document-project-save').forEach(function (button) {
     button.addEventListener('click', function () {
       var editor = button.closest('.document-project-editor');
-      saveCuratedSourceProjects(editor.dataset.sourceKey, checkedProjectCodes(editor));
+      saveCuratedSourceAssignment(
+        editor.dataset.sourceKey,
+        editor.querySelector('.document-kind-select').value,
+        checkedProjectCodes(editor.querySelector('.document-project-chips')),
+        checkedChipCodes(editor.querySelector('.document-theme-chips')),
+        checkedChipCodes(editor.querySelector('.document-subtheme-chips'))
+      );
     });
   });
   tbody.querySelectorAll('.document-source-remove').forEach(function (button) {
@@ -1160,18 +1201,21 @@ function renderDocumentsTable(docs) {
   }
   result.innerHTML = '';
   tbody.innerHTML = docs.map(function (doc) {
+    var actionsHtml = doc.sourceOrigin === 'individual'
+      ? '<button type="button" class="btn-ghost btn-icon document-edit-toggle" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.editProjects')) + '">' + iconSvg('edit') + '</button>' +
+        '<button type="button" class="btn-ghost btn-icon document-source-remove" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button>'
+      : '';
     return '<tr>' +
       '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
       '<td>' + documentSourceHtml(doc) + '</td>' +
       '<td>' + escapeHtml(documentTypeLabel(doc)) + '</td>' +
       '<td class="document-project-cell">' + documentProjectsHtml(doc) + '</td>' +
-      '<td class="tags-cell">' + documentTagsHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentThemesHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentSubThemesHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
       '<td>' + (doc.scanDate ? escapeHtml(doc.scanDate.slice(0, 10)) : '<span class="empty-hint">—</span>') + '</td>' +
-      '<td>' + (doc.sourceOrigin === 'individual'
-        ? '<button type="button" class="btn-ghost btn-icon document-source-remove" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button>'
-        : '') + '</td>' +
-      '</tr>' + documentProjectEditorHtml(doc);
+      '<td class="document-actions-cell">' + actionsHtml + '</td>' +
+      '</tr>' + documentAssignmentEditorHtml(doc);
   }).join('');
   wireDocumentTableActions();
 }
@@ -1249,6 +1293,19 @@ function checkedProjectCodes(container) {
   });
 }
 
+/** Puce générique {code, label} — thèmes/sous-thèmes, contrairement aux projets, n'ont ni statut ni association requise. */
+function chipChoiceHtml(code, label, checked) {
+  return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-code="' + escapeHtml(code) + '">' +
+    '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(label || code) + '</label>';
+}
+
+function checkedChipCodes(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('.chip input[type="checkbox"]:checked')).map(function (checkbox) {
+    return checkbox.closest('.chip').dataset.code;
+  });
+}
+
 function renderCuratedAddProjects() {
   var container = document.getElementById('curated-add-projects');
   if (!container) return;
@@ -1258,6 +1315,54 @@ function renderCuratedAddProjects() {
   }
   container.innerHTML = allProjects.map(function (project) { return projectChoiceHtml(project, false); }).join('');
   wireProjectChoiceChips(container);
+}
+
+// ----------------------------------------------------------------------
+// Thèmes/sous-thèmes — affectation éditoriale optionnelle des sources
+// individuelles (issue Documents/Sources : associable à l'ajout, éditable
+// dans la liste, même pattern que les projets ci-dessus).
+// ----------------------------------------------------------------------
+var themesLoaded = false;
+var allThemes = [];
+var allSubThemes = [];
+
+function renderCuratedAddThemes() {
+  var container = document.getElementById('curated-add-themes');
+  if (!container) return;
+  container.innerHTML = allThemes.length
+    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, false); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  wireProjectChoiceChips(container);
+}
+
+function renderCuratedAddSubThemes() {
+  var container = document.getElementById('curated-add-subthemes');
+  if (!container) return;
+  container.innerHTML = allSubThemes.length
+    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, false); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  wireProjectChoiceChips(container);
+}
+
+function loadThemesAndSubThemes() {
+  if (themesLoaded) return;
+  themesLoaded = true;
+  google.script.run
+    .withSuccessHandler(function (themes) {
+      allThemes = themes;
+      renderCuratedAddThemes();
+      if (expandedSourceKey) applyDocumentFilters();
+    })
+    .withFailureHandler(function () { themesLoaded = false; })
+    .api_listThemes();
+  google.script.run
+    .withSuccessHandler(function (subThemes) {
+      allSubThemes = subThemes;
+      renderCuratedAddSubThemes();
+      if (expandedSourceKey) applyDocumentFilters();
+    })
+    .withFailureHandler(function () { themesLoaded = false; })
+    .api_listSubThemes();
 }
 
 function removeCuratedSourceAction(sourceKey) {
@@ -1276,7 +1381,7 @@ function removeCuratedSourceAction(sourceKey) {
     .api_removeCuratedSource(sourceKey);
 }
 
-function saveCuratedSourceProjects(sourceKey, projectCodes) {
+function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes) {
   var result = document.getElementById('curated-sources-result');
   if (!projectCodes.length) {
     result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
@@ -1293,8 +1398,36 @@ function saveCuratedSourceProjects(sourceKey, projectCodes) {
     .withFailureHandler(function (err) {
       result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_updateCuratedSourceProjects(sourceKey, projectCodes);
+    .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes);
 }
+
+function showCuratedSourceForm() {
+  var card = document.getElementById('curated-source-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCuratedSourceForm() {
+  document.getElementById('curated-source-form-card').hidden = true;
+}
+
+function resetCuratedSourceForm() {
+  document.getElementById('curated-add-url').value = '';
+  document.getElementById('curated-add-kind').value = 'document';
+  renderCuratedAddProjects();
+  renderCuratedAddThemes();
+  renderCuratedAddSubThemes();
+  document.getElementById('curated-sources-result').innerHTML = '';
+}
+
+document.getElementById('btn-add-individual-source').addEventListener('click', function () {
+  showCuratedSourceForm();
+});
+
+document.getElementById('curated-add-cancel').addEventListener('click', function () {
+  resetCuratedSourceForm();
+  hideCuratedSourceForm();
+});
 
 document.getElementById('curated-add-btn').addEventListener('click', function () {
   var input = document.getElementById('curated-add-url');
@@ -1302,6 +1435,8 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
   if (!url) return;
   var kind = document.getElementById('curated-add-kind').value;
   var projectCodes = checkedProjectCodes(document.getElementById('curated-add-projects'));
+  var themeCodes = checkedChipCodes(document.getElementById('curated-add-themes'));
+  var subThemeCodes = checkedChipCodes(document.getElementById('curated-add-subthemes'));
   if (!projectCodes.length) {
     document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
     return;
@@ -1312,17 +1447,16 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
   google.script.run
     .withSuccessHandler(function () {
       button.disabled = false;
-      input.value = '';
-      renderCuratedAddProjects();
-      document.getElementById('curated-sources-result').innerHTML = '';
       documentsLoaded = false;
       loadDocuments();
+      resetCuratedSourceForm();
+      hideCuratedSourceForm();
     })
     .withFailureHandler(function (err) {
       button.disabled = false;
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_addCuratedSource(url, kind, projectCodes);
+    .api_addCuratedSource(url, kind, projectCodes, themeCodes, subThemeCodes);
 });
 
 // ----------------------------------------------------------------------

@@ -219,6 +219,9 @@ export interface DriveSourceEntry extends Entity {
   kind: DriveSourceKind;
   displayName: string;
   projectCodes: string[];
+  /** Affectation éditoriale optionnelle (contrairement à projectCodes, jamais requise) — projetée sur DOCUMENTS.themes/subThemes au scan suivant, voir rag/sources. */
+  themeCodes: string[];
+  subThemeCodes: string[];
 }
 
 export const DRIVE_SOURCES_SHEET_NAME = 'DRIVE_SOURCES';
@@ -230,6 +233,8 @@ export const DRIVE_SOURCES_SCHEMA: Schema<DriveSourceEntry> = {
   kind: { column: 'kind', type: 'string' },
   displayName: { column: 'displayName', type: 'string' },
   projectCodes: { column: 'projectCodes', type: 'stringArray' },
+  themeCodes: { column: 'themeCodes', type: 'stringArray' },
+  subThemeCodes: { column: 'subThemeCodes', type: 'stringArray' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },
   status: { column: 'status', type: 'string' }
