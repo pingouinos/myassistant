@@ -89,26 +89,24 @@
               <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>
               <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>
             </select>
-            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
           </div>
           <div class="source-project-field">
             <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>
             <div id="curated-add-projects" class="chip-group"></div>
             <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>
           </div>
+          <div class="curated-add-actions">
+            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
+          </div>
           <div id="curated-sources-result" class="stat-list"></div>
-          <div id="curated-sources-list" class="folder-selection-list"></div>
         </div>
 
         <div class="documents-toolbar">
           <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">
+          <select id="documents-filter-source"></select>
           <select id="documents-filter-project"></select>
           <select id="documents-filter-type"></select>
           <select id="documents-filter-status"></select>
-          <label class="checkbox-inline">
-            <input type="checkbox" id="documents-filter-curated">
-            <span data-i18n="documents.filter.curatedOnly"></span>
-          </label>
         </div>
 
         <div id="documents-count" class="empty-hint"></div>
@@ -117,11 +115,13 @@
             <thead>
               <tr>
                 <th data-i18n="documents.table.title"></th>
+                <th data-i18n="documents.table.source"></th>
                 <th data-i18n="documents.table.type"></th>
                 <th data-i18n="documents.table.project"></th>
                 <th data-i18n="documents.table.themes"></th>
                 <th data-i18n="documents.table.status"></th>
                 <th data-i18n="documents.table.date"></th>
+                <th data-i18n="documents.table.actions"></th>
               </tr>
             </thead>
             <tbody id="documents-tbody"></tbody>
