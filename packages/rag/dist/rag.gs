@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : cd9d3e4 — 2026-08-16T14:50:37.626Z
+ * Build   : 591f92e — 2026-08-16T15:19:53.611Z
  */
-var BUILD_INFO = { sha: 'cd9d3e4', date: '2026-08-16T14:50:37.626Z' };
+var BUILD_INFO = { sha: '591f92e', date: '2026-08-16T15:19:53.611Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -39,7 +39,7 @@ var App = (() => {
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -4499,7 +4499,11 @@ function loadThemesAndSubThemes() {
       renderCuratedAddThemes();
       if (expandedSourceKey) applyDocumentFilters();
     })
-    .withFailureHandler(function () { themesLoaded = false; })
+    .withFailureHandler(function (err) {
+      themesLoaded = false;
+      var container = document.getElementById('curated-add-themes');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
     .api_listThemes();
   google.script.run
     .withSuccessHandler(function (subThemes) {
@@ -4507,7 +4511,11 @@ function loadThemesAndSubThemes() {
       renderCuratedAddSubThemes();
       if (expandedSourceKey) applyDocumentFilters();
     })
-    .withFailureHandler(function () { themesLoaded = false; })
+    .withFailureHandler(function (err) {
+      themesLoaded = false;
+      var container = document.getElementById('curated-add-subthemes');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
     .api_listSubThemes();
 }
 
