@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : e206686 — 2026-08-13T23:29:22.272Z
+ * Build   : 2d4c891 — 2026-08-16T07:45:19.211Z
  */
-var BUILD_INFO = { sha: 'e206686', date: '2026-08-13T23:29:22.272Z' };
+var BUILD_INFO = { sha: '2d4c891', date: '2026-08-16T07:45:19.211Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -413,11 +413,13 @@ var App = (() => {
     label: { column: "label", type: "string" },
     scope: { column: "scope", type: "string" },
     projectStatus: { column: "projectStatus", type: "string" },
-    lead: { column: "lead", type: "string" },
     startDate: { column: "startDate", type: "string" },
     endDate: { column: "endDate", type: "string" },
     gmailLabelId: { column: "gmailLabelId", type: "string" },
-    gmailLabelName: { column: "gmailLabelName", type: "string" }
+    gmailLabelName: { column: "gmailLabelName", type: "string" },
+    spreadsheetId: { column: "spreadsheetId", type: "string" },
+    parentCode: { column: "parentCode", type: "string" },
+    milestonesSpreadsheetId: { column: "milestonesSpreadsheetId", type: "string" }
   };
   var THEMES_SHEET_NAME = "THEMES";
   var THEMES_SCHEMA = {
@@ -595,6 +597,41 @@ var App = (() => {
     cache.put(key, JSON.stringify(rows), CACHE_TTL_SECONDS);
     return rows;
   }
+  function upsertReferenceRow(sheetName, columnMap, patch) {
+    var _a;
+    const ss = SpreadsheetApp.openById(referentielId());
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+    const lastCol = sheet.getLastColumn();
+    let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+    const missingColumns = Object.values(columnMap).map((c) => c.column).filter((c) => !headers.includes(c));
+    if (missingColumns.length) {
+      headers = headers.concat(missingColumns);
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+    const fieldByColumn = {};
+    Object.entries(columnMap).forEach(([field, def]) => fieldByColumn[def.column] = field);
+    const codeColumn = (_a = columnMap.code) == null ? void 0 : _a.column;
+    if (!codeColumn) throw new ReferentielError(`No "code" field declared for "${sheetName}".`);
+    const codeColIndex = headers.indexOf(codeColumn);
+    const lastRow = sheet.getLastRow();
+    const existingCodes = lastRow >= 2 ? sheet.getRange(2, codeColIndex + 1, lastRow - 1, 1).getValues().map((r) => String(r[0] || "")) : [];
+    const dataRowIndex = existingCodes.indexOf(patch.code);
+    const targetRow = dataRowIndex === -1 ? lastRow + 1 : dataRowIndex + 2;
+    const currentValues = dataRowIndex === -1 ? headers.map(() => "") : sheet.getRange(targetRow, 1, 1, headers.length).getValues()[0];
+    const newValues = headers.map((header, i) => {
+      const field = fieldByColumn[header];
+      if (field && field in patch) return serializeValue(patch[field], columnMap[field].type);
+      return currentValues[i];
+    });
+    sheet.getRange(targetRow, 1, 1, headers.length).setValues([newValues]);
+    const result = {};
+    headers.forEach((header, i) => {
+      const field = fieldByColumn[header];
+      if (field) result[field] = coerce(newValues[i], columnMap[field].type);
+    });
+    return result;
+  }
   var Referentiel = class _Referentiel {
     static projects() {
       return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
@@ -602,6 +639,17 @@ var App = (() => {
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
       return _Referentiel.projects().find((p) => p.gmailLabelId === labelId) || null;
+    }
+    /**
+     * Crée ou met à jour un projet — seuls les champs présents dans `patch`
+     * sont écrits, les autres colonnes d'une ligne existante sont préservées
+     * (l'écran d'administration modifie une section à la fois, jamais la ligne
+     * entière). Invalide le cache pour que la lecture suivante voie l'écriture.
+     */
+    static upsertProject(patch) {
+      const saved = upsertReferenceRow(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return saved;
     }
     static themes() {
       return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
