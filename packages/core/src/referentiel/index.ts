@@ -37,6 +37,8 @@ import {
   DocType, DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA,
   DriveSourceEntry, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA,
   DocumentEntry, DocFilter, DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA,
+  ChunkEntry, CHUNKS_SHEET_NAME, CHUNKS_SCHEMA,
+  ChunkRevisionEntry, CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA,
   MeetingEntry, MEETINGS_SHEET_NAME, MEETINGS_SCHEMA,
   ThreadEntry, ThreadFilter, THREADS_SHEET_NAME, THREADS_SCHEMA,
   EmailEntry, EMAILS_SHEET_NAME, EMAILS_SCHEMA,
@@ -76,6 +78,8 @@ export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: 
 export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
   [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
+  [CHUNKS_SHEET_NAME, CHUNKS_SCHEMA],
+  [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
   [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
   [THREADS_SHEET_NAME, THREADS_SCHEMA],
   [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
@@ -396,6 +400,44 @@ export function driveSourcesRepo(): SheetRepository<DriveSourceEntry> {
     }
   }
   return new SheetRepository<DriveSourceEntry>(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next('SRC'));
+}
+
+let ensuredChunkSheetsSpreadsheetId = '';
+
+/**
+ * Registres mono-écrivain de `rag`, toujours provisionnés ensemble (tout
+ * write path les touche tous les deux) — même assurance additive que
+ * `driveSourcesRepo` : seuls les onglets absents sont créés, sans toucher au
+ * reste d'un index déjà en production (§4.3.9, ajouté après que des
+ * installations existent déjà sur le terrain, même raison que DRIVE_SOURCES).
+ */
+function ensureChunkSheets_(): void {
+  const spreadsheetId = indexId();
+  if (ensuredChunkSheetsSpreadsheetId === spreadsheetId) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (ensuredChunkSheetsSpreadsheetId !== spreadsheetId) {
+      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [
+        [CHUNKS_SHEET_NAME, schemaColumns(CHUNKS_SCHEMA)],
+        [CHUNK_REVISIONS_SHEET_NAME, schemaColumns(CHUNK_REVISIONS_SCHEMA)]
+      ]);
+      ensuredChunkSheetsSpreadsheetId = spreadsheetId;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+export function chunksRepo(): SheetRepository<ChunkEntry> {
+  ensureChunkSheets_();
+  return new SheetRepository<ChunkEntry>(indexId(), CHUNKS_SHEET_NAME, CHUNKS_SCHEMA, () => Ids.next('CHK'));
+}
+
+/** Pas d'idGenerator : les IDs CRV sont toujours dérivés (Ids.chunkRevisionId), jamais générés par le repository — voir chunker/index.ts. */
+export function chunkRevisionsRepo(): SheetRepository<ChunkRevisionEntry> {
+  ensureChunkSheets_();
+  return new SheetRepository<ChunkRevisionEntry>(indexId(), CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA);
 }
 
 export function meetingsRepo(): SheetRepository<MeetingEntry> {

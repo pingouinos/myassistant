@@ -72,4 +72,19 @@ export class Ids {
       .join('');
     return `LNK-${hex}`;
   }
+
+  /**
+   * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+   * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+   * révision au contenu identique (même chunk, même hash) produit toujours
+   * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+   */
+  static chunkRevisionId(chunkId: string, contentHash: string): string {
+    const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+    const hex = digestBytes
+      .slice(0, 6)
+      .map(b => (b & 0xff).toString(16).padStart(2, '0'))
+      .join('');
+    return `CRV-${hex}`;
+  }
 }

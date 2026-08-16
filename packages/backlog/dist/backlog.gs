@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 91675f7 — 2026-08-16T12:53:31.166Z
+ * Build   : be4963f — 2026-08-16T13:52:41.596Z
  */
-var BUILD_INFO = { sha: '91675f7', date: '2026-08-16T12:53:31.166Z' };
+var BUILD_INFO = { sha: 'be4963f', date: '2026-08-16T13:52:41.596Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -311,6 +311,28 @@ var App = (() => {
       sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
       return fullEntities;
     }
+    /**
+     * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+     * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+     * jamais l'idGenerator, une seule écriture pour tout le lot comme
+     * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+     * évite N allers-retours Sheets quand une seule source produit plusieurs
+     * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+     */
+    insertManyWithId(entities) {
+      if (entities.length === 0) return [];
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({ ...e, createdAt: now, updatedAt: now, status: "active" })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
     update(id, patch) {
       this.updateMany([{ id, ...patch }]);
       const updated = this.findById(id);
@@ -403,6 +425,17 @@ var App = (() => {
       const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${sourceId}|${relation}|${targetId}`);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LNK-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
     }
   };
 
@@ -501,6 +534,9 @@ var App = (() => {
     author: { column: "author", type: "string" },
     contentHash: { column: "contentHash", type: "string" },
     contentFileId: { column: "contentFileId", type: "string" },
+    extractorVersion: { column: "extractorVersion", type: "string" },
+    chunkerVersion: { column: "chunkerVersion", type: "string" },
+    contentFormatVersion: { column: "contentFormatVersion", type: "string" },
     scanDate: { column: "scanDate", type: "string" },
     scanStatus: { column: "scanStatus", type: "string" },
     documentStatus: { column: "documentStatus", type: "string" },

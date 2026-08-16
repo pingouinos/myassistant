@@ -9,16 +9,24 @@
 import { ExtractionError } from '@myassistant/core';
 
 /**
- * Un chunk = une unité adressable du document (§6.2 "contenu intégral" —
- * "chunks avec ancres"). `anchor` identifie l'unité pour un humain (n° de
- * slide, nom d'onglet) ; `''` quand le format n'offre pas de découpage
- * naturel moins cher qu'un rendu page-à-page (Docs, PDF) — un chunk unique
- * couvre alors tout le document plutôt que d'inventer une pagination.
+ * Un chunk = une unité adressable du document (§4.3.9, §6.2 "contenu
+ * intégral"). `anchor` identifie l'unité pour un humain (n° de slide, nom
+ * d'onglet) ; `''` quand le format n'offre pas de découpage naturel moins
+ * cher qu'un rendu page-à-page (Docs, PDF) — un chunk unique couvre alors
+ * tout le document plutôt que d'inventer une pagination. `stableKey` est la
+ * clé de réconciliation au re-scan (voir `rag/chunker`) — native quand la
+ * source en fournit une (`sheetId`/`objectId`, stable même si l'onglet/la
+ * diapositive est renommé·e ou déplacé·e), sinon la constante `'body'` pour
+ * un document à chunk unique.
  */
 export interface ExtractionChunk {
+  stableKey: string;
   anchor: string;
   text: string;
 }
+
+/** Change à chaque évolution de la logique d'extraction ci-dessous — force une reconstruction complète au prochain scan même si le contenu Drive est inchangé (voir discovery/index.ts). */
+export const EXTRACTOR_VERSION = '1';
 
 export interface ExtractionResult {
   /** Concaténation de tous les chunks — pour le hash (§4.7) et le classifieur (§5.1), qui n'ont besoin d'aucune structure. */
@@ -41,7 +49,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
 
     if (mimeType === MimeType.GOOGLE_DOCS) {
       const text = DocumentApp.openById(fileId).getBody().getText();
-      return { text, chunks: [{ anchor: '', text }] };
+      return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
     }
 
     if (mimeType === MimeType.GOOGLE_SHEETS) {
@@ -54,7 +62,8 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
             const line = row.filter(String).join(' | ');
             if (line) sheetText += line + '\n';
           });
-          if (sheetText) chunks.push({ anchor: sheet.getName(), text: sheetText });
+          // sheetId : ID natif stable de l'onglet (survit à un renommage/déplacement), contrairement à getName() gardé ici seulement comme anchor d'affichage.
+          if (sheetText) chunks.push({ stableKey: String(sheet.getSheetId()), anchor: sheet.getName(), text: sheetText });
         });
       return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
@@ -72,7 +81,8 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
               // forme sans texte (image, ligne...) : ignorée.
             }
           });
-          if (slideText) chunks.push({ anchor: `Slide ${index + 1}`, text: slideText });
+          // objectId : ID natif stable de la diapositive (survit à un réordonnancement), contrairement à sa position ("Slide N") gardée ici seulement comme anchor d'affichage.
+          if (slideText) chunks.push({ stableKey: slide.getObjectId(), anchor: `Slide ${index + 1}`, text: slideText });
         });
       return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
@@ -93,7 +103,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       const text = DocumentApp.openById(tempFile.id).getBody().getText();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (Drive.Files as any).remove(tempFile.id);
-      return { text, chunks: [{ anchor: '', text }] };
+      return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
     }
 
     return { text: '', chunks: [] };

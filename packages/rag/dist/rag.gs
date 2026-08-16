@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 91675f7 — 2026-08-16T12:53:31.315Z
+ * Build   : be4963f — 2026-08-16T13:52:41.814Z
  */
-var BUILD_INFO = { sha: '91675f7', date: '2026-08-16T12:53:31.315Z' };
+var BUILD_INFO = { sha: 'be4963f', date: '2026-08-16T13:52:41.814Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -317,6 +317,28 @@ var App = (() => {
       sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
       return fullEntities;
     }
+    /**
+     * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+     * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+     * jamais l'idGenerator, une seule écriture pour tout le lot comme
+     * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+     * évite N allers-retours Sheets quand une seule source produit plusieurs
+     * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+     */
+    insertManyWithId(entities) {
+      if (entities.length === 0) return [];
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({ ...e, createdAt: now, updatedAt: now, status: "active" })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
     update(id, patch) {
       this.updateMany([{ id, ...patch }]);
       const updated = this.findById(id);
@@ -409,6 +431,17 @@ var App = (() => {
       const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${sourceId}|${relation}|${targetId}`);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LNK-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
     }
   };
 
@@ -510,12 +543,50 @@ var App = (() => {
     author: { column: "author", type: "string" },
     contentHash: { column: "contentHash", type: "string" },
     contentFileId: { column: "contentFileId", type: "string" },
+    extractorVersion: { column: "extractorVersion", type: "string" },
+    chunkerVersion: { column: "chunkerVersion", type: "string" },
+    contentFormatVersion: { column: "contentFormatVersion", type: "string" },
     scanDate: { column: "scanDate", type: "string" },
     scanStatus: { column: "scanStatus", type: "string" },
     documentStatus: { column: "documentStatus", type: "string" },
     replacedBy: { column: "replacedBy", type: "string" },
     confidentiality: { column: "confidentiality", type: "string" },
     writable: { column: "writable", type: "boolean" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var CHUNKS_SHEET_NAME = "CHUNKS";
+  var CHUNKS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    sourceId: { column: "sourceId", type: "string" },
+    stableKey: { column: "stableKey", type: "string" },
+    ordinal: { column: "ordinal", type: "number" },
+    anchor: { column: "anchor", type: "string" },
+    currentRevisionId: { column: "currentRevisionId", type: "string" },
+    contentFileId: { column: "contentFileId", type: "string" },
+    contentKey: { column: "contentKey", type: "string" },
+    contentHash: { column: "contentHash", type: "string" },
+    classificationRulesHash: { column: "classificationRulesHash", type: "string" },
+    summary: { column: "summary", type: "string" },
+    synthese: { column: "synthese", type: "string" },
+    injectionLevelOverride: { column: "injectionLevelOverride", type: "string" },
+    tokensIntegral: { column: "tokensIntegral", type: "number" },
+    tokensSynthese: { column: "tokensSynthese", type: "number" },
+    chunkStatus: { column: "chunkStatus", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var CHUNK_REVISIONS_SHEET_NAME = "CHUNK_REVISIONS";
+  var CHUNK_REVISIONS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    chunkId: { column: "chunkId", type: "string" },
+    sourceId: { column: "sourceId", type: "string" },
+    contentHash: { column: "contentHash", type: "string" },
+    contentFileId: { column: "contentFileId", type: "string" },
+    contentKey: { column: "contentKey", type: "string" },
+    anchor: { column: "anchor", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
@@ -603,6 +674,8 @@ var App = (() => {
   var INDEX_SHEET_SCHEMAS = [
     [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
     [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
+    [CHUNKS_SHEET_NAME, CHUNKS_SCHEMA],
+    [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
     [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
     [THREADS_SHEET_NAME, THREADS_SCHEMA],
     [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
@@ -838,6 +911,32 @@ var App = (() => {
       }
     }
     return new SheetRepository(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next("SRC"));
+  }
+  var ensuredChunkSheetsSpreadsheetId = "";
+  function ensureChunkSheets_() {
+    const spreadsheetId = indexId();
+    if (ensuredChunkSheetsSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredChunkSheetsSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [
+          [CHUNKS_SHEET_NAME, schemaColumns(CHUNKS_SCHEMA)],
+          [CHUNK_REVISIONS_SHEET_NAME, schemaColumns(CHUNK_REVISIONS_SCHEMA)]
+        ]);
+        ensuredChunkSheetsSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function chunksRepo() {
+    ensureChunkSheets_();
+    return new SheetRepository(indexId(), CHUNKS_SHEET_NAME, CHUNKS_SCHEMA, () => Ids.next("CHK"));
+  }
+  function chunkRevisionsRepo() {
+    ensureChunkSheets_();
+    return new SheetRepository(indexId(), CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA);
   }
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
@@ -1270,6 +1369,7 @@ ${stack}`
   }
 
   // src/extractors/index.ts
+  var EXTRACTOR_VERSION = "1";
   function extractContent(fileId, mimeType) {
     try {
       if (mimeType === MimeType.SHORTCUT) {
@@ -1277,7 +1377,7 @@ ${stack}`
       }
       if (mimeType === MimeType.GOOGLE_DOCS) {
         const text = DocumentApp.openById(fileId).getBody().getText();
-        return { text, chunks: [{ anchor: "", text }] };
+        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       if (mimeType === MimeType.GOOGLE_SHEETS) {
         const chunks = [];
@@ -1287,7 +1387,7 @@ ${stack}`
             const line = row.filter(String).join(" | ");
             if (line) sheetText += line + "\n";
           });
-          if (sheetText) chunks.push({ anchor: sheet.getName(), text: sheetText });
+          if (sheetText) chunks.push({ stableKey: String(sheet.getSheetId()), anchor: sheet.getName(), text: sheetText });
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
@@ -1301,7 +1401,7 @@ ${stack}`
             } catch {
             }
           });
-          if (slideText) chunks.push({ anchor: `Slide ${index + 1}`, text: slideText });
+          if (slideText) chunks.push({ stableKey: slide.getObjectId(), anchor: `Slide ${index + 1}`, text: slideText });
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
@@ -1310,7 +1410,7 @@ ${stack}`
         const tempFile = Drive.Files.create({ name: "Temp OCR", mimeType: MimeType.GOOGLE_DOCS }, blob);
         const text = DocumentApp.openById(tempFile.id).getBody().getText();
         Drive.Files.remove(tempFile.id);
-        return { text, chunks: [{ anchor: "", text }] };
+        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       return { text: "", chunks: [] };
     } catch (e) {
@@ -1354,6 +1454,93 @@ ${input.text}`;
       subThemes: Array.from(subThemes),
       software: Array.from(software)
     };
+  }
+
+  // src/chunker/index.ts
+  var CHUNKER_VERSION = "1";
+  var CONTENT_FORMAT_VERSION = "1";
+  function serializeJsonlCache(lines) {
+    return lines.map((line) => JSON.stringify(line)).join("\n");
+  }
+  function parseJsonlCache(content) {
+    return content.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+      const parsed = JSON.parse(line);
+      if (typeof parsed.text !== "string") throw new Error('JSONL line missing "text"');
+      return parsed;
+    });
+  }
+  function renderChunkLinesAsText(lines) {
+    if (lines.length === 1 && !lines[0].anchor) return lines[0].text;
+    return lines.map((line) => line.anchor ? `### ${line.anchor}
+
+${line.text}` : line.text).join("\n\n");
+  }
+  function reconcileChunks(sourceId, extractedChunks, existingChunks, allocateChunkIds) {
+    const existingByStableKey = new Map(existingChunks.map((chunk) => [chunk.stableKey, chunk]));
+    const seenStableKeys = /* @__PURE__ */ new Set();
+    const chunksToInsert = [];
+    const chunksToUpdate = [];
+    const revisionsToInsert = [];
+    const jsonlLines = [];
+    const newStableKeys = extractedChunks.map((chunk) => chunk.stableKey).filter((stableKey) => !existingByStableKey.has(stableKey));
+    const newChunkIds = allocateChunkIds(newStableKeys.length);
+    const newChunkIdByStableKey = new Map(newStableKeys.map((stableKey, i) => [stableKey, newChunkIds[i]]));
+    extractedChunks.forEach((extracted, index) => {
+      const { stableKey, anchor, text } = extracted;
+      seenStableKeys.add(stableKey);
+      const ordinal = index + 1;
+      const contentHash = DriveIndex.contentHash(text);
+      const existing = existingByStableKey.get(stableKey);
+      if (existing && existing.contentHash === contentHash) {
+        jsonlLines.push({ revisionId: existing.currentRevisionId, chunkId: existing.id, stableKey, anchor, contentHash, text });
+        if (existing.chunkStatus === "superseded") {
+          chunksToUpdate.push({ id: existing.id, chunkStatus: "active", ordinal, anchor });
+        }
+        return;
+      }
+      if (existing) {
+        const revisionId2 = Ids.chunkRevisionId(existing.id, contentHash);
+        chunksToUpdate.push({
+          id: existing.id,
+          currentRevisionId: revisionId2,
+          contentKey: revisionId2,
+          contentHash,
+          ordinal,
+          anchor,
+          chunkStatus: "active"
+        });
+        revisionsToInsert.push({ id: revisionId2, chunkId: existing.id, sourceId, contentHash, contentKey: revisionId2, anchor });
+        jsonlLines.push({ revisionId: revisionId2, chunkId: existing.id, stableKey, anchor, contentHash, text });
+        return;
+      }
+      const chunkId = newChunkIdByStableKey.get(stableKey);
+      const revisionId = Ids.chunkRevisionId(chunkId, contentHash);
+      chunksToInsert.push({
+        id: chunkId,
+        sourceId,
+        stableKey,
+        ordinal,
+        anchor,
+        currentRevisionId: revisionId,
+        contentKey: revisionId,
+        contentHash,
+        classificationRulesHash: "",
+        summary: "",
+        synthese: "",
+        injectionLevelOverride: "",
+        tokensIntegral: 0,
+        tokensSynthese: 0,
+        chunkStatus: "active"
+      });
+      revisionsToInsert.push({ id: revisionId, chunkId, sourceId, contentHash, contentKey: revisionId, anchor });
+      jsonlLines.push({ revisionId, chunkId, stableKey, anchor, contentHash, text });
+    });
+    existingChunks.forEach((chunk) => {
+      if (chunk.chunkStatus === "active" && !seenStableKeys.has(chunk.stableKey)) {
+        chunksToUpdate.push({ id: chunk.id, chunkStatus: "superseded" });
+      }
+    });
+    return { chunksToInsert, chunksToUpdate, revisionsToInsert, jsonlLines };
   }
 
   // src/discovery/index.ts
@@ -1433,12 +1620,6 @@ ${input.text}`;
     const match = Referentiel.docTypes().find((type) => type.mimeTypes.includes(file.mimeType));
     return match ? match.code : "AUTRE";
   }
-  function formatChunksAsMarkdown_(chunks) {
-    if (chunks.length === 1 && !chunks[0].anchor) return chunks[0].text;
-    return chunks.map((chunk) => chunk.anchor ? `### ${chunk.anchor}
-
-${chunk.text}` : chunk.text).join("\n\n");
-  }
   function resolveGovernedFile_(item) {
     if (!item.sourceId) return { file: item, projectCodes: [] };
     const allSources = Referentiel.driveSources(true);
@@ -1483,10 +1664,11 @@ ${chunk.text}` : chunk.text).join("\n\n");
     const repo = documentsRepo();
     const existing = repo.findAll().find((document) => document.driveId === file.fileId) || null;
     const extraction = extractContent(file.fileId, file.mimeType);
-    const cleanedChunks = extraction.chunks.map((chunk) => ({ anchor: chunk.anchor, text: cleanExtractedText(chunk.text) })).filter((chunk) => chunk.text);
+    const cleanedChunks = extraction.chunks.map((chunk) => ({ stableKey: chunk.stableKey, anchor: chunk.anchor, text: cleanExtractedText(chunk.text) })).filter((chunk) => chunk.text);
     const cleanedText = cleanedChunks.map((chunk) => chunk.text).join("\n\n");
     const projectedProjectCode = governedProjectCodes[0] || "";
-    if (existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText)) {
+    const unchanged = existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText) && existing.extractorVersion === EXTRACTOR_VERSION && existing.chunkerVersion === CHUNKER_VERSION;
+    if (unchanged) {
       if (projectedProjectCode && existing.projectCode !== projectedProjectCode) {
         repo.update(existing.id, { projectCode: projectedProjectCode });
       }
@@ -1495,9 +1677,21 @@ ${chunk.text}` : chunk.text).join("\n\n");
     const classification = classifyDocument({ title: file.name, text: cleanedText });
     const typeCode = resolveTypeCode(file);
     const config = getConfig();
+    const documentId = (existing == null ? void 0 : existing.id) || Ids.next("DOC");
+    const existingChunks = chunksRepo().findBy((chunk) => chunk.sourceId === documentId);
+    const plan = reconcileChunks(documentId, cleanedChunks, existingChunks, (count) => Ids.nextBatch("CHK", count));
     let contentFileId = (existing == null ? void 0 : existing.contentFileId) || "";
     if (cleanedChunks.length && config.contentFolderId) {
-      contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, formatChunksAsMarkdown_(cleanedChunks));
+      contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, serializeJsonlCache(plan.jsonlLines));
+    }
+    if (plan.chunksToInsert.length) {
+      chunksRepo().insertManyWithId(plan.chunksToInsert.map((chunk) => ({ ...chunk, contentFileId })));
+    }
+    if (plan.chunksToUpdate.length) {
+      chunksRepo().updateMany(plan.chunksToUpdate);
+    }
+    if (plan.revisionsToInsert.length) {
+      chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map((revision) => ({ ...revision, contentFileId })));
     }
     const patch = {
       driveId: file.fileId,
@@ -1512,6 +1706,9 @@ ${chunk.text}` : chunk.text).join("\n\n");
       documentDate: file.lastUpdated.toISOString(),
       contentHash: DriveIndex.contentHash(cleanedText),
       contentFileId,
+      extractorVersion: EXTRACTOR_VERSION,
+      chunkerVersion: CHUNKER_VERSION,
+      contentFormatVersion: CONTENT_FORMAT_VERSION,
       scanDate: (/* @__PURE__ */ new Date()).toISOString(),
       scanStatus: "scanned",
       documentStatus: "active",
@@ -1521,7 +1718,7 @@ ${chunk.text}` : chunk.text).join("\n\n");
     if (existing) {
       repo.update(existing.id, patch);
     } else {
-      repo.insert({ ...patch, author: "", replacedBy: "" });
+      repo.insertWithId({ ...patch, id: documentId, author: "", replacedBy: "" });
     }
   }
 
@@ -2103,7 +2300,12 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       return "*(Contenu non disponible \u2014 relancer un scan Drive apr\xE8s avoir configur\xE9 CONTENT_FOLDER_ID.)*";
     }
     try {
-      return DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+      const raw = DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+      try {
+        return renderChunkLinesAsText(parseJsonlCache(raw));
+      } catch {
+        return raw;
+      }
     } catch {
       return "*(Contenu introuvable \u2014 le fichier de contenu a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
     }
