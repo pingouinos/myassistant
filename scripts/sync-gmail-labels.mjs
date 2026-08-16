@@ -2,7 +2,13 @@
 /**
  * Associe un label Gmail à chaque projet de PROJECTS (ARCHITECTURE.md
  * §4.3.1) — stocke l'ID du label (jamais son nom, règle d'or #4) dans
- * `gmailLabelId`. Deux modes, par projet :
+ * `gmailLabelId`. Un projet peut avoir plusieurs labels associés (colonne
+ * `gmailLabelId`/`gmailLabelName` lue/écrite comme une liste séparée par
+ * des virgules, voir issue #9 — l'écran d'administration permet d'en
+ * associer manuellement en plus de celui géré ici) : ce script ne touche
+ * jamais qu'UNE seule entrée de cette liste, celle qu'il reconnaît comme
+ * la sienne (voir canonicalLabelIndex ci-dessous), pour ne jamais écraser
+ * un label associé à la main. Deux modes, par projet :
  *
  * 1. **Mapping explicite** (`gmailLabelMapping` dans plm-toolkit.local.json,
  *    voir scripts/print-properties.mjs) : associe un label Gmail déjà
@@ -40,6 +46,10 @@ function loadLocalConfig() {
 
 const PROJECTS_HEADERS = ['code', 'label', 'scope', 'projectStatus', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName'];
 
+function splitList(raw) {
+  return String(raw || '').split(',').map(s => s.trim()).filter(Boolean);
+}
+
 async function readProjects(sheets, spreadsheetId) {
   const res = await sheets.spreadsheets.values.get({ spreadsheetId, range: 'PROJECTS!A1:Z' });
   const rows = res.data.values || [];
@@ -55,8 +65,8 @@ async function readProjects(sheets, spreadsheetId) {
     rowNumber: i + 2,
     code: row[headerIndex.code] || '',
     label: row[headerIndex.label] || '',
-    gmailLabelId: row[headerIndex.gmailLabelId] || '',
-    gmailLabelName: row[headerIndex.gmailLabelName] || ''
+    gmailLabelIds: splitList(row[headerIndex.gmailLabelId]),
+    gmailLabelNames: splitList(row[headerIndex.gmailLabelName])
   })).filter(p => p.code);
 
   return { headerIndex, projects };
@@ -80,10 +90,25 @@ async function main() {
   const labelsById = new Map((labelList.data.labels || []).map(l => [l.id, l]));
   const labelsByName = new Map((labelList.data.labels || []).map(l => [l.name, l]));
 
-  const updates = []; // { rowNumber, gmailLabelId, gmailLabelName }
+  const updates = []; // { rowNumber, gmailLabelIds, gmailLabelNames }
 
   for (const project of projects) {
     const mappedName = mapping[project.code];
+    const desiredName = mappedName || `${prefix}${project.code}`;
+
+    // Repère, parmi les labels DÉJÀ associés à ce projet, celui que ce script gère
+    // (mapping explicite : nom exact ; convention : préfixe) — jamais un label
+    // ajouté à la main depuis le cockpit d'administration (issue #9), qui doit
+    // rester intouché même si ce script tourne ensuite.
+    let canonicalIndex = -1;
+    for (let i = 0; i < project.gmailLabelIds.length; i++) {
+      const known = labelsById.get(project.gmailLabelIds[i]);
+      if (!known) continue;
+      if (mappedName ? known.name === mappedName : known.name.startsWith(prefix)) {
+        canonicalIndex = i;
+        break;
+      }
+    }
 
     let label;
     if (mappedName) {
@@ -95,11 +120,9 @@ async function main() {
         continue;
       }
     } else {
-      const desiredName = `${prefix}${project.code}`;
-
-      label = project.gmailLabelId ? labelsById.get(project.gmailLabelId) : null;
+      label = canonicalIndex !== -1 ? labelsById.get(project.gmailLabelIds[canonicalIndex]) : null;
       if (!label) {
-        // Pas d'ID connu (ou ID stocké invalide/label supprimé) : cherche par nom avant de créer, pour ne pas dupliquer un label déjà présent.
+        // Pas d'entrée canonique connue (ou ID stocké invalide/label supprimé) : cherche par nom avant de créer, pour ne pas dupliquer un label déjà présent.
         label = labelsByName.get(desiredName) || null;
       }
 
@@ -117,16 +140,26 @@ async function main() {
       }
     }
 
-    if (project.gmailLabelId !== label.id || project.gmailLabelName !== label.name) {
-      updates.push({ rowNumber: project.rowNumber, gmailLabelId: label.id, gmailLabelName: label.name });
+    const gmailLabelIds = project.gmailLabelIds.slice();
+    const gmailLabelNames = project.gmailLabelNames.slice();
+    if (canonicalIndex !== -1) {
+      gmailLabelIds[canonicalIndex] = label.id;
+      gmailLabelNames[canonicalIndex] = label.name;
+    } else {
+      gmailLabelIds.push(label.id);
+      gmailLabelNames.push(label.name);
+    }
+
+    if (gmailLabelIds.join(',') !== project.gmailLabelIds.join(',') || gmailLabelNames.join(',') !== project.gmailLabelNames.join(',')) {
+      updates.push({ rowNumber: project.rowNumber, gmailLabelIds, gmailLabelNames });
       if (mappedName) console.log(`Label associé : "${label.name}" (${label.id}) → ${project.code}`);
     }
   }
 
   if (updates.length > 0) {
     const data = updates.flatMap(u => [
-      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelId)}${u.rowNumber}`, values: [[u.gmailLabelId]] },
-      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelName)}${u.rowNumber}`, values: [[u.gmailLabelName]] }
+      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelId)}${u.rowNumber}`, values: [[u.gmailLabelIds.join(', ')]] },
+      { range: `PROJECTS!${colLetter(headerIndex.gmailLabelName)}${u.rowNumber}`, values: [[u.gmailLabelNames.join(', ')]] }
     ]);
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId: config.referentielSpreadsheetId,
@@ -136,7 +169,7 @@ async function main() {
   }
 
   // Labels orphelins : préfixés mais sans correspondance dans PROJECTS. Signalés, jamais supprimés.
-  const knownIds = new Set(projects.map(p => p.gmailLabelId).filter(Boolean).concat(updates.map(u => u.gmailLabelId)));
+  const knownIds = new Set(projects.flatMap(p => p.gmailLabelIds).concat(updates.flatMap(u => u.gmailLabelIds)));
   const orphans = (labelList.data.labels || []).filter(l => l.name?.startsWith(prefix) && !knownIds.has(l.id));
   if (orphans.length > 0) {
     console.log(`\n⚠️  Labels sous "${prefix}" sans correspondance dans PROJECTS (non supprimés) :`);

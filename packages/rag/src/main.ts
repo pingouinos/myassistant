@@ -241,8 +241,8 @@ export const api = {
   createAndAssociateGmailLabel(code: string): Project {
     return createAndAssociateGmailLabel(code);
   },
-  removeGmailLabel(code: string): Project {
-    return removeGmailLabel(code);
+  removeGmailLabel(code: string, labelId: string): Project {
+    return removeGmailLabel(code, labelId);
   },
   createProjectPlannerWorkbook(code: string): Project {
     return createProjectPlannerWorkbook(code);

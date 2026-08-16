@@ -224,7 +224,7 @@ export class Referentiel {
 
   /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
   static projectByGmailLabelId(labelId: string): Project | null {
-    return Referentiel.projects().find(p => p.gmailLabelId === labelId) || null;
+    return Referentiel.projects().find(p => p.gmailLabelIds.includes(labelId)) || null;
   }
 
   /**

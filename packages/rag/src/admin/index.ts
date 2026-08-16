@@ -57,7 +57,7 @@ function normalizeCode(raw: string): string {
   return code;
 }
 
-/** N'expose que les champs d'identité : les champs d'association (spreadsheetId, gmailLabelId, milestonesSpreadsheetId...) sont écrits par leurs propres flux, jamais par ce formulaire. */
+/** N'expose que les champs d'identité : les champs d'association (spreadsheetId, gmailLabelIds, milestonesSpreadsheetId...) sont écrits par leurs propres flux, jamais par ce formulaire. */
 function sanitize(input: ProjectInput): Partial<Project> {
   const patch: Partial<Project> = {};
   if (input.label !== undefined) patch.label = String(input.label).trim();
@@ -69,10 +69,14 @@ function sanitize(input: ProjectInput): Partial<Project> {
 }
 
 // ---------------------------------------------------------------------------
-// Association label Gmail (issue #9, étape 2 du parcours "empaqueter un
-// projet") — le label Gmail existe toujours indépendamment de ce qu'on en
-// fait ici : associer/dissocier ne crée ni ne supprime jamais le label
-// lui-même, sauf le cas explicite de "créer un nouveau label".
+// Association label(s) Gmail (issue #9, étape 2 du parcours "empaqueter un
+// projet") — un projet peut avoir plusieurs labels associés (ex: le label
+// `PLM/{code}` géré par convention, plus un label préexistant repris tel
+// quel) : ces fonctions ajoutent/retirent un ID de la liste, elles ne la
+// remplacent jamais entièrement. Le label Gmail existe toujours
+// indépendamment de ce qu'on en fait ici : associer/dissocier ne crée ni ne
+// supprime jamais le label lui-même, sauf le cas explicite de "créer un
+// nouveau label".
 // ---------------------------------------------------------------------------
 
 export function listGmailLabels(): GmailLabelInfo[] {
@@ -85,21 +89,35 @@ function requireProject(code: string): Project {
   return project;
 }
 
+function addGmailLabel(project: Project, label: GmailLabelInfo): Project {
+  if (project.gmailLabelIds.includes(label.id)) return project;
+  return Referentiel.upsertProject({
+    code: project.code,
+    gmailLabelIds: project.gmailLabelIds.concat(label.id),
+    gmailLabelNames: project.gmailLabelNames.concat(label.name)
+  });
+}
+
 export function associateGmailLabel(code: string, label: GmailLabelInfo): Project {
-  requireProject(code);
-  return Referentiel.upsertProject({ code: normalizeCode(code), gmailLabelId: label.id, gmailLabelName: label.name });
+  return addGmailLabel(requireProject(code), label);
 }
 
 export function createAndAssociateGmailLabel(code: string): Project {
   const project = requireProject(code);
   const label = createProjectGmailLabel(project.code, getConfig().mailLabelPrefix || 'PLM/');
-  return Referentiel.upsertProject({ code: project.code, gmailLabelId: label.id, gmailLabelName: label.name });
+  return addGmailLabel(project, label);
 }
 
-/** Dissocie sans jamais supprimer le label Gmail lui-même (même principe que les labels orphelins de scripts/sync-gmail-labels.mjs — jamais détruits). */
-export function removeGmailLabel(code: string): Project {
-  requireProject(code);
-  return Referentiel.upsertProject({ code: normalizeCode(code), gmailLabelId: '', gmailLabelName: '' });
+/** Dissocie ce label précisément (un projet peut en avoir d'autres) sans jamais le supprimer lui-même (même principe que les labels orphelins de scripts/sync-gmail-labels.mjs — jamais détruits). */
+export function removeGmailLabel(code: string, labelId: string): Project {
+  const project = requireProject(code);
+  const index = project.gmailLabelIds.indexOf(labelId);
+  if (index === -1) return project;
+  const gmailLabelIds = project.gmailLabelIds.slice();
+  const gmailLabelNames = project.gmailLabelNames.slice();
+  gmailLabelIds.splice(index, 1);
+  gmailLabelNames.splice(index, 1);
+  return Referentiel.upsertProject({ code: project.code, gmailLabelIds, gmailLabelNames });
 }
 
 // ---------------------------------------------------------------------------

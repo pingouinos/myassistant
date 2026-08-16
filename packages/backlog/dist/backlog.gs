@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : e467637 — 2026-08-16T08:21:11.256Z
+ * Build   : 3da0fbd — 2026-08-16T09:40:34.208Z
  */
-var BUILD_INFO = { sha: 'e467637', date: '2026-08-16T08:21:11.256Z' };
+var BUILD_INFO = { sha: '3da0fbd', date: '2026-08-16T09:40:34.208Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -415,8 +415,11 @@ var App = (() => {
     projectStatus: { column: "projectStatus", type: "string" },
     startDate: { column: "startDate", type: "string" },
     endDate: { column: "endDate", type: "string" },
-    gmailLabelId: { column: "gmailLabelId", type: "string" },
-    gmailLabelName: { column: "gmailLabelName", type: "string" },
+    // Colonnes restées au nom singulier (compat avec les classeurs déjà en
+    // production, contenant un ID/nom seuls) — un ID isolé se relit comme une
+    // liste à un élément, aucune migration de colonne nécessaire.
+    gmailLabelIds: { column: "gmailLabelId", type: "stringArray" },
+    gmailLabelNames: { column: "gmailLabelName", type: "stringArray" },
     spreadsheetId: { column: "spreadsheetId", type: "string" },
     parentCode: { column: "parentCode", type: "string" },
     milestonesSpreadsheetId: { column: "milestonesSpreadsheetId", type: "string" }
@@ -638,7 +641,7 @@ var App = (() => {
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
-      return _Referentiel.projects().find((p) => p.gmailLabelId === labelId) || null;
+      return _Referentiel.projects().find((p) => p.gmailLabelIds.includes(labelId)) || null;
     }
     /**
      * Crée ou met à jour un projet — seuls les champs présents dans `patch`

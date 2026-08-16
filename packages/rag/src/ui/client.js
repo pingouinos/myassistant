@@ -146,14 +146,12 @@ var STRINGS = {
     'projects.loadError': 'Erreur de chargement : ',
     'projects.created': 'Projet créé.',
     'projects.saved': 'Projet enregistré.',
-    'projects.gmail.title': 'Label Gmail',
-    'projects.gmail.desc': "Associe un label Gmail existant, ou en crée un nouveau selon la convention ({préfixe}{code}). Dissocier n'efface jamais le label lui-même.",
-    'projects.gmail.selectPlaceholder': '— Choisir un label existant —',
-    'projects.gmail.associate': 'Associer',
+    'projects.gmail.title': 'Labels Gmail',
+    'projects.gmail.desc': "Coche un ou plusieurs labels Gmail existants pour les associer, ou crée-en un nouveau selon la convention ({préfixe}{code}). Décocher n'efface jamais le label lui-même.",
+    'projects.gmail.filterPlaceholder': 'Filtrer les labels…',
     'projects.gmail.createNew': 'Créer un nouveau label',
-    'projects.gmail.remove': 'Dissocier',
-    'projects.gmail.none': 'Aucun label associé.',
-    'projects.gmail.current': 'Associé : {name}',
+    'projects.gmail.none': 'Aucun label Gmail trouvé.',
+    'projects.gmail.noMatch': 'Aucun label ne correspond à ce filtre.',
     'projects.gmail.loadError': 'Erreur de chargement des labels : ',
     'projects.gmail.associateError': "Échec de l'association : ",
     'projects.gmail.createError': 'Échec de la création : ',
@@ -312,14 +310,12 @@ var STRINGS = {
     'projects.loadError': 'Load error: ',
     'projects.created': 'Project created.',
     'projects.saved': 'Project saved.',
-    'projects.gmail.title': 'Gmail label',
-    'projects.gmail.desc': 'Associate an existing Gmail label, or create a new one following the convention ({prefix}{code}). Removing the association never deletes the label itself.',
-    'projects.gmail.selectPlaceholder': '— Choose an existing label —',
-    'projects.gmail.associate': 'Associate',
+    'projects.gmail.title': 'Gmail labels',
+    'projects.gmail.desc': 'Check one or more existing Gmail labels to associate them, or create a new one following the convention ({prefix}{code}). Unchecking never deletes the label itself.',
+    'projects.gmail.filterPlaceholder': 'Filter labels…',
     'projects.gmail.createNew': 'Create a new label',
-    'projects.gmail.remove': 'Remove',
-    'projects.gmail.none': 'No label associated.',
-    'projects.gmail.current': 'Associated: {name}',
+    'projects.gmail.none': 'No Gmail label found.',
+    'projects.gmail.noMatch': 'No label matches this filter.',
     'projects.gmail.loadError': 'Error loading labels: ',
     'projects.gmail.associateError': 'Association failed: ',
     'projects.gmail.createError': 'Create failed: ',
@@ -1135,6 +1131,11 @@ var projectsLoaded = false;
 var allProjects = [];
 var editingProjectCode = null; // null = mode création, sinon code du projet en cours d'édition
 
+function projectGmailBadgesHtml(names) {
+  if (!names || !names.length) return '<span class="empty-hint">—</span>';
+  return names.map(function (name) { return '<span class="pill pill-muted">' + escapeHtml(name) + '</span>'; }).join(' ');
+}
+
 function renderProjectsTable(projects) {
   document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
   var tbody = document.getElementById('projects-tbody');
@@ -1152,7 +1153,7 @@ function renderProjectsTable(projects) {
       '<td>' + escapeHtml(p.label) + '</td>' +
       '<td>' + escapeHtml(p.scope) + '</td>' +
       '<td>' + escapeHtml(p.projectStatus) + '</td>' +
-      '<td>' + (p.gmailLabelName ? escapeHtml(p.gmailLabelName) : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td class="tags-cell">' + projectGmailBadgesHtml(p.gmailLabelNames) + '</td>' +
       '<td>' + (p.spreadsheetId ? '<a href="' + escapeHtml(plannerWorkbookUrl(p.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a>' : '<span class="empty-hint">—</span>') + '</td>' +
       '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
       '</tr>';
@@ -1194,10 +1195,9 @@ function startEditProject(code) {
   showProjectForm();
 
   document.getElementById('projects-gmail-section').hidden = false;
-  document.getElementById('projects-gmail-select').value = '';
+  document.getElementById('projects-gmail-filter').value = '';
   document.getElementById('projects-gmail-result').innerHTML = '';
-  renderGmailAssociation(project);
-  loadGmailLabelOptions();
+  loadGmailLabelOptions(project);
 
   document.getElementById('projects-planning-section').hidden = false;
   document.getElementById('projects-planning-url').value = '';
@@ -1286,34 +1286,59 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
 // ----------------------------------------------------------------------
 var gmailLabelsLoaded = false;
 var allGmailLabels = [];
+var currentGmailProject = null; // dernier projet rendu — pour ré-rendre les puces au filtre ou après une réponse serveur
 
-function renderGmailAssociation(project) {
-  var current = document.getElementById('projects-gmail-current');
-  if (!project.gmailLabelId) {
-    current.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.gmail.none')) + '</div>';
+/** Puces cochables, une par label Gmail scanné — les déjà associés restent toujours visibles en tête, même filtrés. */
+function renderGmailChips(project) {
+  currentGmailProject = project;
+  var container = document.getElementById('projects-gmail-chips');
+  var associated = project.gmailLabelIds || [];
+  var query = document.getElementById('projects-gmail-filter').value.trim().toLowerCase();
+
+  var visible = allGmailLabels.filter(function (l) {
+    return associated.indexOf(l.id) !== -1 || !query || l.name.toLowerCase().indexOf(query) !== -1;
+  });
+  visible.sort(function (a, b) {
+    var aChecked = associated.indexOf(a.id) !== -1;
+    var bChecked = associated.indexOf(b.id) !== -1;
+    if (aChecked !== bChecked) return aChecked ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  if (!visible.length) {
+    container.innerHTML = '<div class="empty-hint">' + escapeHtml(t(allGmailLabels.length ? 'projects.gmail.noMatch' : 'projects.gmail.none')) + '</div>';
     return;
   }
-  current.innerHTML = '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('mail') +
-    escapeHtml(t('projects.gmail.current').replace('{name}', project.gmailLabelName || project.gmailLabelId)) + '</span>' +
-    '<button type="button" class="btn-ghost btn-icon" id="projects-gmail-remove-btn" title="' + escapeHtml(t('projects.gmail.remove')) + '">' + iconSvg('trash2') + '</button></div>';
-  document.getElementById('projects-gmail-remove-btn').addEventListener('click', function () {
-    runGmailAction(function (runner) { runner.api_removeGmailLabel(editingProjectCode); }, 'projects.gmail.removed', 'projects.gmail.removeError');
+
+  container.innerHTML = visible.map(function (label) {
+    var checked = associated.indexOf(label.id) !== -1;
+    return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-label-id="' + escapeHtml(label.id) + '">' +
+      '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(label.name) + '</label>';
+  }).join('');
+
+  container.querySelectorAll('.chip').forEach(function (chip) {
+    chip.querySelector('input').addEventListener('change', function (e) {
+      var labelId = chip.dataset.labelId;
+      var label = allGmailLabels.filter(function (l) { return l.id === labelId; })[0];
+      if (!label) return;
+      chip.classList.add('chip-pending');
+      if (e.target.checked) {
+        runGmailAction(function (runner) { runner.api_associateGmailLabel(editingProjectCode, label); }, 'projects.gmail.associated', 'projects.gmail.associateError');
+      } else {
+        runGmailAction(function (runner) { runner.api_removeGmailLabel(editingProjectCode, labelId); }, 'projects.gmail.removed', 'projects.gmail.removeError');
+      }
+    });
   });
 }
 
-function loadGmailLabelOptions() {
-  if (gmailLabelsLoaded) return;
+function loadGmailLabelOptions(project) {
+  if (gmailLabelsLoaded) { renderGmailChips(project); return; }
   gmailLabelsLoaded = true;
-  var select = document.getElementById('projects-gmail-select');
+  document.getElementById('projects-gmail-chips').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
   google.script.run
     .withSuccessHandler(function (labels) {
       allGmailLabels = labels;
-      labels.forEach(function (label) {
-        var option = document.createElement('option');
-        option.value = label.id;
-        option.textContent = label.name;
-        select.appendChild(option);
-      });
+      renderGmailChips(project);
     })
     .withFailureHandler(function (err) {
       gmailLabelsLoaded = false;
@@ -1322,30 +1347,32 @@ function loadGmailLabelOptions() {
     .api_listGmailLabels();
 }
 
-/** Factorise le call/succès/échec commun aux trois actions (associer/créer/dissocier) — seule la fonction qui déclenche l'appel serveur diffère. */
+/** Factorise le call/succès/échec commun aux actions (cocher/décocher/créer) — seule la fonction qui déclenche l'appel serveur diffère. Sur échec, ré-affiche les puces depuis le dernier état connu — annule visuellement la case cochée/décochée en trop. */
 function runGmailAction(invoke, successKey, errorKey) {
   var result = document.getElementById('projects-gmail-result');
   result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
   var runner = google.script.run
     .withSuccessHandler(function (project) {
+      // "Créer un nouveau label" renvoie un ID/nom que le catalogue local ne connaît pas encore — on l'y ajoute pour que sa puce apparaisse.
+      (project.gmailLabelIds || []).forEach(function (id, i) {
+        if (!allGmailLabels.some(function (l) { return l.id === id; })) {
+          allGmailLabels.push({ id: id, name: (project.gmailLabelNames || [])[i] || id });
+        }
+      });
       result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
-      renderGmailAssociation(project);
+      renderGmailChips(project);
       projectsLoaded = false;
       loadProjects();
     })
     .withFailureHandler(function (err) {
       result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+      if (currentGmailProject) renderGmailChips(currentGmailProject);
     });
   invoke(runner);
 }
 
-document.getElementById('projects-gmail-associate-btn').addEventListener('click', function () {
-  var select = document.getElementById('projects-gmail-select');
-  var labelId = select.value;
-  if (!labelId) return;
-  var label = allGmailLabels.filter(function (l) { return l.id === labelId; })[0];
-  if (!label) return;
-  runGmailAction(function (runner) { runner.api_associateGmailLabel(editingProjectCode, label); }, 'projects.gmail.associated', 'projects.gmail.associateError');
+document.getElementById('projects-gmail-filter').addEventListener('input', function () {
+  if (currentGmailProject) renderGmailChips(currentGmailProject);
 });
 
 document.getElementById('projects-gmail-create-btn').addEventListener('click', function () {
