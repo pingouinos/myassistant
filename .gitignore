@@ -24,6 +24,7 @@ packages/*/.clasp.json
 # Sauvegardes locales écrites par scripts/migrate-actions.mjs avant toute
 # écriture sur le classeur ACTIONS réel — contiennent de vraies données.
 .actions-backup-*.json
+.project-status-backup-*.json
 
 .DS_Store
 *.log

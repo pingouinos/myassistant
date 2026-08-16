@@ -8,12 +8,22 @@
  * en cas d'oubli dans un connecteur.
  */
 
-import { getConfig, Referentiel, DriveIndex, DocumentEntry, ThreadEntry, Project } from '@myassistant/core';
+import {
+  getConfig,
+  Referentiel,
+  DriveIndex,
+  DocumentEntry,
+  ThreadEntry,
+  Project,
+  isProjectAutomationEnabled
+} from '@myassistant/core';
 
 export interface RenderResult {
   filesWritten: string[];
   estimatedTokens: number;
   budgetUsedPercent: number;
+  skippedProjectCodes: string[];
+  cancelledProjectCodes: string[];
 }
 
 const GEM_TOKEN_BUDGET = 1_000_000;
@@ -21,10 +31,13 @@ const GEM_TOKEN_BUDGET = 1_000_000;
 export function renderMarkdown(): RenderResult {
   const config = getConfig();
   const mailWindowDays = config.mailWindowDays;
-
-  const documents = Referentiel.documents({ documentStatus: 'active' }).filter(d => d.confidentiality !== 'restricted');
-  const threads = Referentiel.threads().filter(t => t.confidentiality !== 'restricted' && isWithinWindowOrPermanent(t, mailWindowDays));
   const projects = Referentiel.projects();
+  const activeProjectCodes = automationEligibleProjectCodes(projects);
+
+  const documents = Referentiel.documents({ documentStatus: 'active' })
+    .filter(d => d.confidentiality !== 'restricted' && activeProjectCodes.has(d.projectCode));
+  const threads = Referentiel.threads()
+    .filter(t => t.confidentiality !== 'restricted' && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays));
 
   const byProject = new Map<string, { docs: DocumentEntry[]; threads: ThreadEntry[] }>();
   const bucket = (code: string) => {
@@ -74,7 +87,18 @@ export function renderMarkdown(): RenderResult {
     }
   });
 
-  return { filesWritten, estimatedTokens: totalTokens, budgetUsedPercent: Math.round((totalTokens / GEM_TOKEN_BUDGET) * 10000) / 100 };
+  return {
+    filesWritten,
+    estimatedTokens: totalTokens,
+    budgetUsedPercent: Math.round((totalTokens / GEM_TOKEN_BUDGET) * 10000) / 100,
+    skippedProjectCodes: projects.filter(p => !isProjectAutomationEnabled(p.projectStatus)).map(p => p.code),
+    cancelledProjectCodes: projects.filter(p => p.projectStatus === 'cancelled').map(p => p.code)
+  };
+}
+
+/** Codes des seuls projets dont le corpus peut être régénéré. */
+export function automationEligibleProjectCodes(projects: Project[]): Set<string> {
+  return new Set(projects.filter(p => isProjectAutomationEnabled(p.projectStatus)).map(p => p.code));
 }
 
 function isWithinWindowOrPermanent(thread: ThreadEntry, windowDays: number): boolean {

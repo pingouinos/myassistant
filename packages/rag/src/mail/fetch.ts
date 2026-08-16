@@ -33,17 +33,22 @@ const MAX_THREADS_PER_PROJECT_PER_RUN = 25;
 export function fetchAndIngestMailThreads(): MailFetchResult {
   const config = getConfig();
   const projectLabels = listActiveProjectLabels();
+  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
+
+  // Important : sortir avant resolvePermanentLabelId(), qui appelle lui-même
+  // l'API Gmail. Aucun projet actif signifie réellement zéro lecture Gmail.
+  if (projectLabels.length === 0) return result;
+
+  const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
   const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
   const windowStartMs = Date.now() - config.mailWindowDays * 86400000;
 
   const existingThreads = threadsRepo().findAll();
   const existingByGmailId = new Map(existingThreads.map(t => [t.gmailThreadId, t]));
 
-  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
-
   // Fils déjà connus, non permanents, désormais hors fenêtre : journalisés (perte observable), pas re-scannés.
   existingThreads.forEach(t => {
-    if (t.regime === 'permanent') return;
+    if (!activeProjectCodes.has(t.projectCode) || t.regime === 'permanent') return;
     const lastMs = new Date(t.lastMessageDate).getTime();
     if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
   });

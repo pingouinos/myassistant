@@ -7,19 +7,22 @@
  * `gmailLabelId`, jamais par nom (règle d'or #4).
  */
 
-import { Referentiel, Project } from '@myassistant/core';
+import { Referentiel, Project, isProjectAutomationEnabled } from '@myassistant/core';
 
 export interface ProjectLabel {
   project: Project;
   labelId: string;
 }
 
-const INACTIVE_STATUSES = new Set(['inactive', 'done', 'completed', 'cancelled', 'abandoned']);
-
 /** Une entrée par (projet, label Gmail associé) — un projet actif avec plusieurs labels produit plusieurs entrées, chacune interrogée séparément (voir mail/fetch.ts). */
 export function listActiveProjectLabels(): ProjectLabel[] {
-  return Referentiel.projects()
-    .filter(p => p.gmailLabelIds.length && !INACTIVE_STATUSES.has((p.projectStatus || '').trim().toLowerCase()))
+  return activeProjectLabels(Referentiel.projects());
+}
+
+/** Variante pure pour garder la règle multi-label testable hors Apps Script. */
+export function activeProjectLabels(projects: Project[]): ProjectLabel[] {
+  return projects
+    .filter(p => p.gmailLabelIds.length && isProjectAutomationEnabled(p.projectStatus))
     .flatMap(p => p.gmailLabelIds.map(labelId => ({ project: p, labelId })));
 }
 

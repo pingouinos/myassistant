@@ -47,8 +47,10 @@ var STRINGS = {
     'stat.windowExits': 'Sortis de la fenêtre',
     'stat.skippedWhitelist': 'Ignorés (liste blanche)',
     'stat.filesWritten': 'Fichiers écrits',
+    'stat.projectsSkipped': 'Projets non actifs ignorés',
     'stat.tokensEstimated': 'Tokens estimés',
     'stat.budget': 'Budget GEM',
+    'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annulés : {codes}.',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun élément en quarantaine.',
@@ -139,6 +141,13 @@ var STRINGS = {
     'projects.field.label': 'Libellé',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Statut',
+    'projects.field.statusHint': 'Seul « En cours » active les scans Gmail/Drive et la génération du corpus GEM.',
+    'projects.status.choose': 'Choisir un statut…',
+    'projects.status.inProgress': 'En cours',
+    'projects.status.paused': 'En pause',
+    'projects.status.completed': 'Terminé',
+    'projects.status.cancelled': 'Annulé',
+    'projects.status.unknown': 'Inconnu',
     'projects.field.startDate': 'Date de début',
     'projects.field.endDate': 'Date de fin',
     'projects.createError': 'Échec de la création : ',
@@ -146,6 +155,7 @@ var STRINGS = {
     'projects.loadError': 'Erreur de chargement : ',
     'projects.created': 'Projet créé.',
     'projects.saved': 'Projet enregistré.',
+    'projects.cancelledWarning': "Le corpus existant est maintenant figé. Retirez manuellement ses fichiers du Gem concerné ; MyAssistant ne peut pas détacher une source Knowledge de Gemini.",
     'projects.gmail.title': 'Labels Gmail',
     'projects.gmail.desc': "Coche un ou plusieurs labels Gmail existants pour les associer, ou crée-en un nouveau selon la convention ({préfixe}{code}). Décocher n'efface jamais le label lui-même.",
     'projects.gmail.filterPlaceholder': 'Filtrer les labels…',
@@ -211,8 +221,10 @@ var STRINGS = {
     'stat.windowExits': 'Dropped out of window',
     'stat.skippedWhitelist': 'Skipped (whitelist)',
     'stat.filesWritten': 'Files written',
+    'stat.projectsSkipped': 'Inactive projects skipped',
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
+    'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -303,6 +315,13 @@ var STRINGS = {
     'projects.field.label': 'Label',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Status',
+    'projects.field.statusHint': 'Only “In progress” enables Gmail/Drive scans and GEM corpus generation.',
+    'projects.status.choose': 'Choose a status…',
+    'projects.status.inProgress': 'In progress',
+    'projects.status.paused': 'Paused',
+    'projects.status.completed': 'Completed',
+    'projects.status.cancelled': 'Cancelled',
+    'projects.status.unknown': 'Unknown',
     'projects.field.startDate': 'Start date',
     'projects.field.endDate': 'End date',
     'projects.createError': 'Create failed: ',
@@ -310,6 +329,7 @@ var STRINGS = {
     'projects.loadError': 'Load error: ',
     'projects.created': 'Project created.',
     'projects.saved': 'Project saved.',
+    'projects.cancelledWarning': 'The existing corpus is now frozen. Manually remove its files from the relevant Gem; MyAssistant cannot detach a Gemini Knowledge source.',
     'projects.gmail.title': 'Gmail labels',
     'projects.gmail.desc': 'Check one or more existing Gmail labels to associate them, or create a new one following the convention ({prefix}{code}). Unchecking never deletes the label itself.',
     'projects.gmail.filterPlaceholder': 'Filter labels…',
@@ -379,6 +399,7 @@ function setLang(lang) {
     populateDocumentFilters(allDocuments);
     applyDocumentFilters();
   }
+  if (projectsLoaded) renderProjectsTable(allProjects);
   if (curatedSourcesLoaded) renderCuratedSourcesList();
 }
 
@@ -513,6 +534,13 @@ function renderMarkdownResult(r, err) {
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  if (r.skippedProjectCodes && r.skippedProjectCodes.length) {
+    html += statRow('stat.projectsSkipped', r.skippedProjectCodes.length, 'muted');
+  }
+  if (r.cancelledProjectCodes && r.cancelledProjectCodes.length) {
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
+  }
   el.innerHTML = html;
 }
 
@@ -1136,6 +1164,18 @@ function projectGmailBadgesHtml(names) {
   return names.map(function (name) { return '<span class="pill pill-muted">' + escapeHtml(name) + '</span>'; }).join(' ');
 }
 
+function projectStatusLabel(status) {
+  var keys = {
+    in_progress: 'projects.status.inProgress',
+    paused: 'projects.status.paused',
+    completed: 'projects.status.completed',
+    cancelled: 'projects.status.cancelled'
+  };
+  return keys[status]
+    ? t(keys[status])
+    : t('projects.status.unknown') + (status ? ' (' + status + ')' : '');
+}
+
 function renderProjectsTable(projects) {
   document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
   var tbody = document.getElementById('projects-tbody');
@@ -1152,7 +1192,7 @@ function renderProjectsTable(projects) {
       '<td>' + escapeHtml(p.code) + '</td>' +
       '<td>' + escapeHtml(p.label) + '</td>' +
       '<td>' + escapeHtml(p.scope) + '</td>' +
-      '<td>' + escapeHtml(p.projectStatus) + '</td>' +
+      '<td><span class="pill ' + (p.projectStatus === 'in_progress' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(projectStatusLabel(p.projectStatus)) + '</span></td>' +
       '<td class="tags-cell">' + projectGmailBadgesHtml(p.gmailLabelNames) + '</td>' +
       '<td>' + (p.spreadsheetId ? '<a href="' + escapeHtml(plannerWorkbookUrl(p.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a>' : '<span class="empty-hint">—</span>') + '</td>' +
       '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
@@ -1209,6 +1249,7 @@ function startEditProject(code) {
 function resetProjectForm() {
   editingProjectCode = null;
   document.getElementById('projects-form').reset();
+  document.getElementById('projects-input-status').value = 'in_progress';
   document.getElementById('projects-input-code').disabled = false;
   document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
   document.getElementById('projects-form-submit').textContent = t('projects.create');
@@ -1259,18 +1300,23 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
   result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
 
   var runner = google.script.run
-    .withSuccessHandler(function () {
+    .withSuccessHandler(function (savedProject) {
       submitBtn.disabled = false;
       result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
+      if (savedProject.projectStatus === 'cancelled') {
+        result.innerHTML += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' + escapeHtml(t('projects.cancelledWarning')) + '</div>';
+      }
       projectsLoaded = false;
       loadProjects();
       // Laisse le message de succès visible un instant avant de refermer —
       // loadProjects() écrase #projects-result immédiatement (indicateur de
       // chargement), donc la confirmation reste sur #projects-form-result.
-      setTimeout(function () {
-        resetProjectForm();
-        hideProjectForm();
-      }, 900);
+      if (savedProject.projectStatus !== 'cancelled') {
+        setTimeout(function () {
+          resetProjectForm();
+          hideProjectForm();
+        }, 900);
+      }
     })
     .withFailureHandler(function (err) {
       submitBtn.disabled = false;

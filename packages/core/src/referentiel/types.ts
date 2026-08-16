@@ -12,11 +12,39 @@ import { Entity, Schema } from '../data';
 // PROJECTS (§4.3.1)
 // ---------------------------------------------------------------------------
 
+/**
+ * Cycle de vie d'un projet. Ces codes sont stockés dans le référentiel ;
+ * les libellés affichés dans les interfaces restent de la responsabilité
+ * de chaque UI.
+ */
+export const PROJECT_STATUS_VALUES = ['in_progress', 'paused', 'completed', 'cancelled'] as const;
+
+export type ProjectStatus = typeof PROJECT_STATUS_VALUES[number];
+
+/** Valide une valeur provenant d'une source non typée (feuille, formulaire, API). */
+export function isValidProjectStatus(value: unknown): value is ProjectStatus {
+  return typeof value === 'string' && (PROJECT_STATUS_VALUES as readonly string[]).includes(value);
+}
+
+/** Convertit une valeur de feuille en statut canonique ou en sentinelle inactive. */
+export function projectStatusOrNull(value: unknown): ProjectStatus | null {
+  return isValidProjectStatus(value) ? value : null;
+}
+
+/**
+ * Les automatisations ne tournent que pour un projet explicitement actif.
+ * Toute valeur absente, inconnue ou historique est inactive (fail closed).
+ */
+export function isProjectAutomationEnabled(value: unknown): value is 'in_progress' {
+  return isValidProjectStatus(value) && value === 'in_progress';
+}
+
 export interface Project {
   code: string;
   label: string;
   scope: string;
-  projectStatus: string;
+  /** `null` signale une cellule vide/historique/inconnue à migrer ; jamais active implicitement. */
+  projectStatus: ProjectStatus | null;
   startDate: string;
   endDate: string;
   /** IDs des labels Gmail associés — jamais leurs noms, qui peuvent être renommés sans casser le rattachement (règle d'or #4). Un projet peut en avoir plusieurs (label principal + labels préexistants repris tels quels, voir issue #9). */

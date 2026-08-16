@@ -417,11 +417,16 @@ export class Referentiel {
 |---|---|
 | `code` | `ESI_TRANSFO_STEP_2` |
 | `label` | « ESI TRANSFO STEP 2 » |
-| `scope`, `projectStatus`, `lead`, `startDate`, `endDate` | Métadonnées |
+| `scope`, `lead`, `startDate`, `endDate` | Métadonnées |
+| `projectStatus` | Cycle de vie métier fermé : `in_progress` / `paused` / `completed` / `cancelled` |
 | **`gmailLabelId`** | ID du label Gmail correspondant |
 | `gmailLabelName` | Nom courant, pour information |
 
 **Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJECTS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
+
+**Éligibilité des automatismes.** Seul `projectStatus: in_progress` autorise le scan Gmail, le scan des sources Drive gouvernées par le projet et la génération de son corpus GEM. Une valeur vide, historique ou inconnue est inéligible (fail closed). Une source partagée reste lisible si au moins un de ses projets est `in_progress`, mais son contenu n'entre que dans les scopes actifs. `paused` et `completed` figent le dernier corpus publié ; `cancelled` l'archive **logiquement** et produit une alerte demandant le retrait manuel des fichiers déjà attachés au Gem. Tant que `GEM_FILES` n'est pas implémenté, aucun déplacement ou détachement automatique n'est prétendu : le renderer ne peut pas retirer lui-même une pièce Knowledge du produit Gemini.
+
+Les codes stockés restent anglais et stables ; les interfaces affichent des libellés traduits. La webapp, le serveur et la validation de données de la colonne Sheet partagent la même liste fermée ; la migration la pose aussi sur un classeur existant. Ce statut métier ne remplace jamais le `status: active | deleted` technique commun. Tant que les dossiers configurés par `scanFolderIds` ne portent pas d'association projet, le scan Drive ne peut être coupé sans ambiguïté que lorsqu'aucun projet n'est actif ; le filtrage fin doit être ajouté avec les sources gouvernées et les labels multi-projets.
 
 Deux points d'implémentation :
 
@@ -1158,6 +1163,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 16. **Aucun fichier `.html` séparé côté Apps Script.**
 17. **Aucune modification dans l'éditeur Apps Script** — le flux est à sens unique.
 18. Code, identifiants et commentaires en anglais ; libellés utilisateur et données métier en français.
+19. **Aucun automatisme projet hors `in_progress`.** Les valeurs absentes ou inconnues sont inéligibles ; les corpus déjà publiés suivent la politique de gel/archivage définie en §4.3.1.
 
 ---
 

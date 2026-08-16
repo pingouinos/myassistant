@@ -28,7 +28,7 @@ import { getConfig } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
 import {
-  Project, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
+  Project, ProjectStatus, projectStatusOrNull, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
   Theme, THEMES_SHEET_NAME, THEMES_SCHEMA,
   SubTheme, SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA,
   Software, SoftwareRole, SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA,
@@ -85,7 +85,7 @@ const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
 // ici) — sinon un déploiement peut relire un JSON.parse d'un cache posé par
 // l'ancienne forme et planter (ex: gmailLabelIds undefined) jusqu'à expiration
 // du TTL de 6h ou un invalidateCache() manuel.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const REFERENCE_TABLE_CACHE_KEYS = [
   'projects', 'themes', 'subThemes', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
 ];
@@ -239,7 +239,8 @@ function upsertReferenceRow<T extends { code: string }>(
 
 export class Referentiel {
   static projects(): Project[] {
-    return readReferenceTable<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, 'projects');
+    return readReferenceTable<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, 'projects')
+      .map(project => ({ ...project, projectStatus: projectStatusOrNull(project.projectStatus) }));
   }
 
   /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
@@ -253,10 +254,12 @@ export class Referentiel {
    * (l'écran d'administration modifie une section à la fois, jamais la ligne
    * entière). Invalide le cache pour que la lecture suivante voie l'écriture.
    */
-  static upsertProject(patch: Partial<Project> & { code: string }): Project {
+  static upsertProject(
+    patch: Omit<Partial<Project>, 'projectStatus'> & { code: string; projectStatus?: ProjectStatus }
+  ): Project {
     const saved = upsertReferenceRow<Project>(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
     Referentiel.invalidateCache();
-    return saved;
+    return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
   }
 
   static themes(): Theme[] {

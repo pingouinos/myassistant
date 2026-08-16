@@ -9,7 +9,7 @@
  *
  * Pour créer aussi l'arborescence Drive et les classeurs propres à
  * backlog/planner, voir le bouton "Installation" de chaque module
- * (`packages/*/src/install/`, ARCHITECTURE.md §3.8) plutôt qu'ici — ce
+ * (`packages/<module>/src/install/`, ARCHITECTURE.md §3.8) plutôt qu'ici — ce
  * script-ci reste utile pour ne (re)créer/migrer que le référentiel/index
  * isolément, sans passer par l'UI web d'un module.
  *
@@ -25,8 +25,11 @@
 
 import { google } from 'googleapis';
 import { getAuthorizedClient, SCOPES } from './lib/google-auth.mjs';
-import { ensureWorkbook } from './lib/sheets-bootstrap.mjs';
-import { REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE } from './lib/sheet-schemas.mjs';
+import { ensureWorkbook, ensureColumnListValidation } from './lib/sheets-bootstrap.mjs';
+import {
+  REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE,
+  PROJECT_STATUS_VALUES
+} from './lib/sheet-schemas.mjs';
 
 async function main() {
   const [referentielArg, indexArg] = process.argv.slice(2);
@@ -39,6 +42,13 @@ async function main() {
     title: REFERENTIEL_TITLE,
     sheetsSpec: REFERENTIEL_SHEETS_SPEC,
     seeds: [{ sheetName: 'SOFTWARE', rows: SEED_SOFTWARE }]
+  });
+  const projectsHeaders = REFERENTIEL_SHEETS_SPEC.find(([name]) => name === 'PROJECTS')[1];
+  await ensureColumnListValidation(sheets, {
+    spreadsheetId: referentielId,
+    sheetName: 'PROJECTS',
+    columnIndex: projectsHeaders.indexOf('projectStatus'),
+    allowedValues: PROJECT_STATUS_VALUES
   });
 
   const indexId = await ensureWorkbook(sheets, drive, {
