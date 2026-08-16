@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : d26fe25 — 2026-08-16T10:03:06.470Z
+ * Build   : b1b9b5c — 2026-08-16T11:47:31.283Z
  */
-var BUILD_INFO = { sha: 'd26fe25', date: '2026-08-16T10:03:06.470Z' };
+var BUILD_INFO = { sha: 'b1b9b5c', date: '2026-08-16T11:47:31.283Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -157,6 +157,20 @@ var App = (() => {
       if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
     }
     return ss.getId();
+  }
+  function ensureColumnListValidation(spreadsheetId, sheetName, headerName, allowedValues, helpText) {
+    if (!allowedValues.length) throw new ValidationError(`No allowed values configured for ${sheetName}.${headerName}.`);
+    const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+    if (!sheet) throw new SchemaError(`Sheet "${sheetName}" not found.`);
+    const lastColumn = sheet.getLastColumn();
+    if (lastColumn === 0) throw new SchemaError(`Sheet "${sheetName}" has no headers.`);
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map((value) => String(value).trim());
+    const columnIndex = headers.indexOf(headerName);
+    if (columnIndex === -1) throw new SchemaError(`Column "${headerName}" not found in sheet "${sheetName}".`);
+    let builder = SpreadsheetApp.newDataValidation().requireValueInList([...allowedValues], true).setAllowInvalid(false);
+    if (helpText) builder = builder.setHelpText(helpText);
+    const dataRowCount = Math.max(sheet.getMaxRows() - 1, 1);
+    sheet.getRange(2, columnIndex + 1, dataRowCount, 1).setDataValidation(builder.build());
   }
   function serializeValue(value, type) {
     if (value === void 0 || value === null) return "";
@@ -399,6 +413,16 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/types.ts
+  var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
+  function isValidProjectStatus(value) {
+    return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
+  }
+  function projectStatusOrNull(value) {
+    return isValidProjectStatus(value) ? value : null;
+  }
+  function isProjectAutomationEnabled(value) {
+    return isValidProjectStatus(value) && value === "in_progress";
+  }
   var PROJECTS_SHEET_NAME = "PROJECTS";
   var PROJECTS_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -570,7 +594,7 @@ var App = (() => {
     [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
   ];
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v2";
+  var CACHE_VERSION = "v3";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
     "themes",
@@ -683,7 +707,7 @@ var App = (() => {
   }
   var Referentiel = class _Referentiel {
     static projects() {
-      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
+      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects").map((project) => ({ ...project, projectStatus: projectStatusOrNull(project.projectStatus) }));
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
@@ -698,7 +722,7 @@ var App = (() => {
     static upsertProject(patch) {
       const saved = upsertReferenceRow(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
       _Referentiel.invalidateCache();
-      return saved;
+      return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
     }
     static themes() {
       return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
@@ -1145,6 +1169,13 @@ ${stack}`
     const config = getConfig();
     const rootFolderId = DriveIndex.ensureFolder(ROOT_FOLDER_NAME);
     const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS), rootFolderId);
+    ensureColumnListValidation(
+      referentielSpreadsheetId,
+      PROJECTS_SHEET_NAME,
+      "projectStatus",
+      PROJECT_STATUS_VALUES,
+      "Valeurs autoris\xE9es : in_progress, paused, completed, cancelled."
+    );
     const indexSpreadsheetId = ensureWorkbook(
       config.indexSpreadsheetId,
       INDEX_WORKBOOK_TITLE,
@@ -1274,6 +1305,9 @@ ${input.text}`;
 
   // src/discovery/index.ts
   function enumerateScanFolderFiles() {
+    if (!isDriveScanEnabled(Referentiel.projects())) {
+      return [];
+    }
     const config = getConfig();
     const files = [];
     const seenFolderIds = /* @__PURE__ */ new Set();
@@ -1314,6 +1348,9 @@ ${input.text}`;
       }
     }
     return files.sort((a, b) => a.fileId < b.fileId ? -1 : a.fileId > b.fileId ? 1 : 0);
+  }
+  function isDriveScanEnabled(projects) {
+    return projects.some((project) => isProjectAutomationEnabled(project.projectStatus));
   }
   function resolveTypeCode(file) {
     if (file.isMeetingNote) return "NOTE_REUNION";
@@ -1375,9 +1412,11 @@ ${c.text}` : c.text).join("\n\n");
   }
 
   // src/mail/labels.ts
-  var INACTIVE_STATUSES = /* @__PURE__ */ new Set(["inactive", "done", "completed", "cancelled", "abandoned"]);
   function listActiveProjectLabels() {
-    return Referentiel.projects().filter((p) => p.gmailLabelIds.length && !INACTIVE_STATUSES.has((p.projectStatus || "").trim().toLowerCase())).flatMap((p) => p.gmailLabelIds.map((labelId) => ({ project: p, labelId })));
+    return activeProjectLabels(Referentiel.projects());
+  }
+  function activeProjectLabels(projects) {
+    return projects.filter((p) => p.gmailLabelIds.length && isProjectAutomationEnabled(p.projectStatus)).flatMap((p) => p.gmailLabelIds.map((labelId) => ({ project: p, labelId })));
   }
   function listUserGmailLabels() {
     const list = Gmail.Users.Labels.list("me");
@@ -1458,13 +1497,15 @@ ${c.text}` : c.text).join("\n\n");
   function fetchAndIngestMailThreads() {
     const config = getConfig();
     const projectLabels = listActiveProjectLabels();
+    const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
+    if (projectLabels.length === 0) return result;
+    const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
     const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
     const windowStartMs = Date.now() - config.mailWindowDays * 864e5;
     const existingThreads = threadsRepo().findAll();
     const existingByGmailId = new Map(existingThreads.map((t) => [t.gmailThreadId, t]));
-    const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
     existingThreads.forEach((t) => {
-      if (t.regime === "permanent") return;
+      if (!activeProjectCodes.has(t.projectCode) || t.regime === "permanent") return;
       const lastMs = new Date(t.lastMessageDate).getTime();
       if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
     });
@@ -1577,9 +1618,10 @@ ${c.text}` : c.text).join("\n\n");
   function renderMarkdown() {
     const config = getConfig();
     const mailWindowDays = config.mailWindowDays;
-    const documents = Referentiel.documents({ documentStatus: "active" }).filter((d) => d.confidentiality !== "restricted");
-    const threads = Referentiel.threads().filter((t) => t.confidentiality !== "restricted" && isWithinWindowOrPermanent(t, mailWindowDays));
     const projects = Referentiel.projects();
+    const activeProjectCodes = automationEligibleProjectCodes(projects);
+    const documents = Referentiel.documents({ documentStatus: "active" }).filter((d) => d.confidentiality !== "restricted" && activeProjectCodes.has(d.projectCode));
+    const threads = Referentiel.threads().filter((t) => t.confidentiality !== "restricted" && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays));
     const byProject = /* @__PURE__ */ new Map();
     const bucket = (code) => {
       if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
@@ -1620,7 +1662,16 @@ ${c.text}` : c.text).join("\n\n");
         totalTokens += estimateTokens(content);
       }
     });
-    return { filesWritten, estimatedTokens: totalTokens, budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100 };
+    return {
+      filesWritten,
+      estimatedTokens: totalTokens,
+      budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100,
+      skippedProjectCodes: projects.filter((p) => !isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code),
+      cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code)
+    };
+  }
+  function automationEligibleProjectCodes(projects) {
+    return new Set(projects.filter((p) => isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code));
   }
   function isWithinWindowOrPermanent(thread, windowDays) {
     if (thread.regime === "permanent") return true;
@@ -1920,14 +1971,14 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     if (Referentiel.projects().some((p) => p.code === code)) {
       throw new ValidationError(`Project code "${code}" already exists.`);
     }
-    return Referentiel.upsertProject({ ...sanitize(input), code });
+    return Referentiel.upsertProject({ ...sanitizeProjectInput(input, "in_progress"), code });
   }
   function updateProject(input) {
     const code = normalizeCode(input.code);
     if (!Referentiel.projects().some((p) => p.code === code)) {
       throw new ValidationError(`Unknown project code "${code}".`);
     }
-    return Referentiel.upsertProject({ ...sanitize(input), code });
+    return Referentiel.upsertProject({ ...sanitizeProjectInput(input), code });
   }
   function normalizeCode(raw) {
     const code = String(raw || "").trim().toUpperCase();
@@ -1936,11 +1987,21 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     }
     return code;
   }
-  function sanitize(input) {
+  function normalizeProjectStatus(raw) {
+    const status = String(raw).trim();
+    if (!isValidProjectStatus(status)) {
+      throw new ValidationError(
+        `Invalid project status "${raw}" \u2014 expected one of: ${PROJECT_STATUS_VALUES.join(", ")}.`
+      );
+    }
+    return status;
+  }
+  function sanitizeProjectInput(input, defaultStatus) {
     const patch = {};
     if (input.label !== void 0) patch.label = String(input.label).trim();
     if (input.scope !== void 0) patch.scope = String(input.scope).trim();
-    if (input.projectStatus !== void 0) patch.projectStatus = String(input.projectStatus).trim();
+    if (input.projectStatus !== void 0) patch.projectStatus = normalizeProjectStatus(input.projectStatus);
+    else if (defaultStatus !== void 0) patch.projectStatus = defaultStatus;
     if (input.startDate !== void 0) patch.startDate = String(input.startDate).trim();
     if (input.endDate !== void 0) patch.endDate = String(input.endDate).trim();
     return patch;
@@ -2004,7 +2065,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   }
 
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Admin</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <div class="app-body">\n  <nav class="sidebar">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n          <div id="curated-sources-list" class="folder-selection-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-projects" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 data-i18n="projects.listTitle"></h2>\n          <button id="btn-projects-new" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="projects.newProject"></span></button>\n          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="projects.desc"></p>\n        <div id="projects-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="projects.table.code"></th>\n                <th data-i18n="projects.field.label"></th>\n                <th data-i18n="projects.field.scope"></th>\n                <th data-i18n="projects.field.status"></th>\n                <th data-i18n="projects.gmail.title"></th>\n                <th data-i18n="projects.planning.title"></th>\n                <th></th>\n              </tr>\n            </thead>\n            <tbody id="projects-tbody"></tbody>\n          </table>\n        </div>\n        <div id="projects-result" class="stat-list"></div>\n      </article>\n\n      <article id="projects-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>\n        </div>\n\n        <form id="projects-form">\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.code"></label>\n              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>\n              <div class="field-hint" data-i18n="projects.field.codeHint"></div>\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.label"></label>\n              <input type="text" id="projects-input-label">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.scope"></label>\n              <input type="text" id="projects-input-scope">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.status"></label>\n              <input type="text" id="projects-input-status">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.startDate"></label>\n              <input type="date" id="projects-input-startDate">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.endDate"></label>\n              <input type="date" id="projects-input-endDate">\n            </div>\n          </div>\n          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>\n          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </form>\n        <div id="projects-form-result" class="stat-list"></div>\n\n        <div id="projects-gmail-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.gmail.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">\n            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>\n          </div>\n          <div id="projects-gmail-chips" class="chip-group"></div>\n          <div id="projects-gmail-result" class="stat-list"></div>\n        </div>\n\n        <div id="projects-planning-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.planning.desc"></p>\n          <div id="projects-planning-current"></div>\n          <div class="curated-add-row">\n            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">\n            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>\n            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>\n          </div>\n          <div id="projects-planning-result" class="stat-list"></div>\n        </div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n  </div>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Admin</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <div class="app-body">\n  <nav class="sidebar">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n          <div id="curated-sources-list" class="folder-selection-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-projects" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 data-i18n="projects.listTitle"></h2>\n          <button id="btn-projects-new" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="projects.newProject"></span></button>\n          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="projects.desc"></p>\n        <div id="projects-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="projects.table.code"></th>\n                <th data-i18n="projects.field.label"></th>\n                <th data-i18n="projects.field.scope"></th>\n                <th data-i18n="projects.field.status"></th>\n                <th data-i18n="projects.gmail.title"></th>\n                <th data-i18n="projects.planning.title"></th>\n                <th></th>\n              </tr>\n            </thead>\n            <tbody id="projects-tbody"></tbody>\n          </table>\n        </div>\n        <div id="projects-result" class="stat-list"></div>\n      </article>\n\n      <article id="projects-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>\n        </div>\n\n        <form id="projects-form">\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.code"></label>\n              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>\n              <div class="field-hint" data-i18n="projects.field.codeHint"></div>\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.label"></label>\n              <input type="text" id="projects-input-label">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.scope"></label>\n              <input type="text" id="projects-input-scope">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.status"></label>\n              <select id="projects-input-status" required>\n                <option value="" disabled data-i18n="projects.status.choose"></option>\n                <option value="in_progress" data-i18n="projects.status.inProgress"></option>\n                <option value="paused" data-i18n="projects.status.paused"></option>\n                <option value="completed" data-i18n="projects.status.completed"></option>\n                <option value="cancelled" data-i18n="projects.status.cancelled"></option>\n              </select>\n              <div class="field-hint" data-i18n="projects.field.statusHint"></div>\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.startDate"></label>\n              <input type="date" id="projects-input-startDate">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.endDate"></label>\n              <input type="date" id="projects-input-endDate">\n            </div>\n          </div>\n          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>\n          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </form>\n        <div id="projects-form-result" class="stat-list"></div>\n\n        <div id="projects-gmail-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.gmail.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">\n            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>\n          </div>\n          <div id="projects-gmail-chips" class="chip-group"></div>\n          <div id="projects-gmail-result" class="stat-list"></div>\n        </div>\n\n        <div id="projects-planning-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.planning.desc"></p>\n          <div id="projects-planning-current"></div>\n          <div class="curated-add-row">\n            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">\n            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>\n            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>\n          </div>\n          <div id="projects-planning-result" class="stat-list"></div>\n        </div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n  </div>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
   var styles_default = `:root {
@@ -2530,8 +2591,10 @@ var STRINGS = {
     'stat.windowExits': 'Sortis de la fen\xEAtre',
     'stat.skippedWhitelist': 'Ignor\xE9s (liste blanche)',
     'stat.filesWritten': 'Fichiers \xE9crits',
+    'stat.projectsSkipped': 'Projets non actifs ignor\xE9s',
     'stat.tokensEstimated': 'Tokens estim\xE9s',
     'stat.budget': 'Budget GEM',
+    'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annul\xE9s : {codes}.',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun \xE9l\xE9ment en quarantaine.',
@@ -2622,6 +2685,13 @@ var STRINGS = {
     'projects.field.label': 'Libell\xE9',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Statut',
+    'projects.field.statusHint': 'Seul \xAB En cours \xBB active les scans Gmail/Drive et la g\xE9n\xE9ration du corpus GEM.',
+    'projects.status.choose': 'Choisir un statut\u2026',
+    'projects.status.inProgress': 'En cours',
+    'projects.status.paused': 'En pause',
+    'projects.status.completed': 'Termin\xE9',
+    'projects.status.cancelled': 'Annul\xE9',
+    'projects.status.unknown': 'Inconnu',
     'projects.field.startDate': 'Date de d\xE9but',
     'projects.field.endDate': 'Date de fin',
     'projects.createError': '\xC9chec de la cr\xE9ation : ',
@@ -2629,6 +2699,7 @@ var STRINGS = {
     'projects.loadError': 'Erreur de chargement : ',
     'projects.created': 'Projet cr\xE9\xE9.',
     'projects.saved': 'Projet enregistr\xE9.',
+    'projects.cancelledWarning': "Le corpus existant est maintenant fig\xE9. Retirez manuellement ses fichiers du Gem concern\xE9 ; MyAssistant ne peut pas d\xE9tacher une source Knowledge de Gemini.",
     'projects.gmail.title': 'Labels Gmail',
     'projects.gmail.desc': "Coche un ou plusieurs labels Gmail existants pour les associer, ou cr\xE9e-en un nouveau selon la convention ({pr\xE9fixe}{code}). D\xE9cocher n'efface jamais le label lui-m\xEAme.",
     'projects.gmail.filterPlaceholder': 'Filtrer les labels\u2026',
@@ -2694,8 +2765,10 @@ var STRINGS = {
     'stat.windowExits': 'Dropped out of window',
     'stat.skippedWhitelist': 'Skipped (whitelist)',
     'stat.filesWritten': 'Files written',
+    'stat.projectsSkipped': 'Inactive projects skipped',
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
+    'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -2786,6 +2859,13 @@ var STRINGS = {
     'projects.field.label': 'Label',
     'projects.field.scope': 'Scope',
     'projects.field.status': 'Status',
+    'projects.field.statusHint': 'Only \u201CIn progress\u201D enables Gmail/Drive scans and GEM corpus generation.',
+    'projects.status.choose': 'Choose a status\u2026',
+    'projects.status.inProgress': 'In progress',
+    'projects.status.paused': 'Paused',
+    'projects.status.completed': 'Completed',
+    'projects.status.cancelled': 'Cancelled',
+    'projects.status.unknown': 'Unknown',
     'projects.field.startDate': 'Start date',
     'projects.field.endDate': 'End date',
     'projects.createError': 'Create failed: ',
@@ -2793,6 +2873,7 @@ var STRINGS = {
     'projects.loadError': 'Load error: ',
     'projects.created': 'Project created.',
     'projects.saved': 'Project saved.',
+    'projects.cancelledWarning': 'The existing corpus is now frozen. Manually remove its files from the relevant Gem; MyAssistant cannot detach a Gemini Knowledge source.',
     'projects.gmail.title': 'Gmail labels',
     'projects.gmail.desc': 'Check one or more existing Gmail labels to associate them, or create a new one following the convention ({prefix}{code}). Unchecking never deletes the label itself.',
     'projects.gmail.filterPlaceholder': 'Filter labels\u2026',
@@ -2862,6 +2943,7 @@ function setLang(lang) {
     populateDocumentFilters(allDocuments);
     applyDocumentFilters();
   }
+  if (projectsLoaded) renderProjectsTable(allProjects);
   if (curatedSourcesLoaded) renderCuratedSourcesList();
 }
 
@@ -2996,6 +3078,13 @@ function renderMarkdownResult(r, err) {
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  if (r.skippedProjectCodes && r.skippedProjectCodes.length) {
+    html += statRow('stat.projectsSkipped', r.skippedProjectCodes.length, 'muted');
+  }
+  if (r.cancelledProjectCodes && r.cancelledProjectCodes.length) {
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
+  }
   el.innerHTML = html;
 }
 
@@ -3619,6 +3708,18 @@ function projectGmailBadgesHtml(names) {
   return names.map(function (name) { return '<span class="pill pill-muted">' + escapeHtml(name) + '</span>'; }).join(' ');
 }
 
+function projectStatusLabel(status) {
+  var keys = {
+    in_progress: 'projects.status.inProgress',
+    paused: 'projects.status.paused',
+    completed: 'projects.status.completed',
+    cancelled: 'projects.status.cancelled'
+  };
+  return keys[status]
+    ? t(keys[status])
+    : t('projects.status.unknown') + (status ? ' (' + status + ')' : '');
+}
+
 function renderProjectsTable(projects) {
   document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
   var tbody = document.getElementById('projects-tbody');
@@ -3635,7 +3736,7 @@ function renderProjectsTable(projects) {
       '<td>' + escapeHtml(p.code) + '</td>' +
       '<td>' + escapeHtml(p.label) + '</td>' +
       '<td>' + escapeHtml(p.scope) + '</td>' +
-      '<td>' + escapeHtml(p.projectStatus) + '</td>' +
+      '<td><span class="pill ' + (p.projectStatus === 'in_progress' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(projectStatusLabel(p.projectStatus)) + '</span></td>' +
       '<td class="tags-cell">' + projectGmailBadgesHtml(p.gmailLabelNames) + '</td>' +
       '<td>' + (p.spreadsheetId ? '<a href="' + escapeHtml(plannerWorkbookUrl(p.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a>' : '<span class="empty-hint">\u2014</span>') + '</td>' +
       '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
@@ -3692,6 +3793,7 @@ function startEditProject(code) {
 function resetProjectForm() {
   editingProjectCode = null;
   document.getElementById('projects-form').reset();
+  document.getElementById('projects-input-status').value = 'in_progress';
   document.getElementById('projects-input-code').disabled = false;
   document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
   document.getElementById('projects-form-submit').textContent = t('projects.create');
@@ -3742,18 +3844,23 @@ document.getElementById('projects-form').addEventListener('submit', function (e)
   result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
 
   var runner = google.script.run
-    .withSuccessHandler(function () {
+    .withSuccessHandler(function (savedProject) {
       submitBtn.disabled = false;
       result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
+      if (savedProject.projectStatus === 'cancelled') {
+        result.innerHTML += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' + escapeHtml(t('projects.cancelledWarning')) + '</div>';
+      }
       projectsLoaded = false;
       loadProjects();
       // Laisse le message de succ\xE8s visible un instant avant de refermer \u2014
       // loadProjects() \xE9crase #projects-result imm\xE9diatement (indicateur de
       // chargement), donc la confirmation reste sur #projects-form-result.
-      setTimeout(function () {
-        resetProjectForm();
-        hideProjectForm();
-      }, 900);
+      if (savedProject.projectStatus !== 'cancelled') {
+        setTimeout(function () {
+          resetProjectForm();
+          hideProjectForm();
+        }, 900);
+      }
     })
     .withFailureHandler(function (err) {
       submitBtn.disabled = false;
@@ -4028,6 +4135,13 @@ google.script.run
     Logger_.runTrigger(operationalSpreadsheetId(), "rag.onRenderMarkdownTrigger", getConfig().notifyEmail, () => {
       const result = renderMarkdown();
       Logger_.info("rag.onRenderMarkdownTrigger", `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
+      if (result.cancelledProjectCodes.length > 0) {
+        Logger_.warn(
+          "rag.onRenderMarkdownTrigger",
+          "Cancelled project corpora require manual removal from their Gems",
+          result.cancelledProjectCodes.join(", ")
+        );
+      }
     });
   }
   function listDriveFolders(parentId, includeSpreadsheets = false) {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : d26fe25 — 2026-08-16T10:03:06.251Z
+ * Build   : b1b9b5c — 2026-08-16T11:47:31.021Z
  */
-var BUILD_INFO = { sha: 'd26fe25', date: '2026-08-16T10:03:06.251Z' };
+var BUILD_INFO = { sha: 'b1b9b5c', date: '2026-08-16T11:47:31.021Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -407,6 +407,13 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/types.ts
+  var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
+  function isValidProjectStatus(value) {
+    return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
+  }
+  function projectStatusOrNull(value) {
+    return isValidProjectStatus(value) ? value : null;
+  }
   var PROJECTS_SHEET_NAME = "PROJECTS";
   var PROJECTS_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -533,7 +540,7 @@ var App = (() => {
 
   // ../core/src/referentiel/index.ts
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v2";
+  var CACHE_VERSION = "v3";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
     "themes",
@@ -646,7 +653,7 @@ var App = (() => {
   }
   var Referentiel = class _Referentiel {
     static projects() {
-      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
+      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects").map((project) => ({ ...project, projectStatus: projectStatusOrNull(project.projectStatus) }));
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
@@ -661,7 +668,7 @@ var App = (() => {
     static upsertProject(patch) {
       const saved = upsertReferenceRow(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
       _Referentiel.invalidateCache();
-      return saved;
+      return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
     }
     static themes() {
       return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
