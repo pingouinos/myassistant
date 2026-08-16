@@ -23,6 +23,7 @@
   <nav class="sidebar">
     <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>
     <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>
+    <button type="button" class="tab" data-tab="threads"><span data-icon="mail"></span> <span data-i18n="nav.threads"></span></button>
     <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>
     <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>
   </nav>
@@ -98,8 +99,7 @@
                 <th data-i18n="documents.table.source"></th>
                 <th data-i18n="documents.table.type"></th>
                 <th data-i18n="documents.table.project"></th>
-                <th data-i18n="documents.table.themes"></th>
-                <th data-i18n="documents.table.subThemes"></th>
+                <th data-i18n="documents.table.labels"></th>
                 <th data-i18n="documents.table.status"></th>
                 <th data-i18n="documents.table.date"></th>
                 <th data-i18n="documents.table.actions"></th>
@@ -130,18 +130,53 @@
           <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>
         </div>
         <div class="source-project-field">
-          <div class="source-project-label" data-i18n="documents.curatedSources.themes"></div>
-          <div id="curated-add-themes" class="chip-group"></div>
-        </div>
-        <div class="source-project-field">
-          <div class="source-project-label" data-i18n="documents.curatedSources.subThemes"></div>
-          <div id="curated-add-subthemes" class="chip-group"></div>
+          <div class="source-project-label" data-i18n="documents.curatedSources.labels"></div>
+          <div id="curated-add-labels" class="chip-group"></div>
+          <div class="label-quick-add">
+            <input type="text" id="new-label-code" data-i18n-placeholder="documents.curatedSources.newLabelCode" class="input-compact">
+            <input type="text" id="new-label-text" data-i18n-placeholder="documents.curatedSources.newLabelText" class="input-compact">
+            <button type="button" id="new-label-btn" class="btn-ghost btn-small" data-i18n="documents.curatedSources.newLabel"></button>
+          </div>
         </div>
         <div class="curated-add-actions">
           <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>
           <button type="button" id="curated-add-cancel" class="btn-ghost" data-i18n="action.cancel"></button>
         </div>
         <div id="curated-sources-result" class="stat-list"></div>
+      </article>
+    </section>
+
+    <section id="tab-threads" class="tab-panel">
+      <article class="card card-wide">
+        <div class="card-head">
+          <span class="card-icon" data-icon="mail"></span>
+          <h2 data-i18n="threads.title"></h2>
+          <button id="btn-threads-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
+        </div>
+        <p data-i18n="threads.desc"></p>
+
+        <div class="documents-toolbar">
+          <input type="text" id="threads-search" data-i18n-placeholder="threads.searchPlaceholder">
+          <select id="threads-filter-project"></select>
+        </div>
+
+        <div id="threads-count" class="empty-hint"></div>
+        <div class="table-scroll">
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th data-i18n="threads.table.subject"></th>
+                <th data-i18n="documents.table.project"></th>
+                <th data-i18n="documents.table.labels"></th>
+                <th data-i18n="threads.table.messages"></th>
+                <th data-i18n="threads.table.lastMessage"></th>
+                <th data-i18n="documents.table.actions"></th>
+              </tr>
+            </thead>
+            <tbody id="threads-tbody"></tbody>
+          </table>
+        </div>
+        <div id="threads-result" class="stat-list"></div>
       </article>
     </section>
 

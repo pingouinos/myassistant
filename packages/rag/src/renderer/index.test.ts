@@ -27,8 +27,7 @@ function source(projectCodes: string[], status: 'active' | 'deleted' = 'active')
     kind: 'document',
     displayName: 'Source',
     projectCodes,
-    themeCodes: [],
-    subThemeCodes: [],
+    labelCodes: [],
     createdAt: '2026-08-16T00:00:00.000Z',
     updatedAt: '2026-08-16T00:00:00.000Z',
     status

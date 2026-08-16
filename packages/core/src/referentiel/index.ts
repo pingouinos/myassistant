@@ -27,10 +27,10 @@ import { SheetRepository, serializeValue, FieldType, ensureWorkbook, schemaColum
 import { getConfig } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
+import { EntityLabels, EntityLabel, EntityLabelFilter } from '../labels';
 import {
   Project, ProjectStatus, projectStatusOrNull, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
-  Theme, THEMES_SHEET_NAME, THEMES_SCHEMA,
-  SubTheme, SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA,
+  Label, LABELS_SHEET_NAME, LABELS_SCHEMA,
   Software, SoftwareRole, SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA,
   Person, PEOPLE_SHEET_NAME, PEOPLE_SCHEMA,
   Status, Domain, STATUSES_SHEET_NAME, STATUSES_SCHEMA,
@@ -64,8 +64,7 @@ export const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
 /** Config curatée à la main — voir §4.3. `LINKS` n'y est pas : il vit dans INDEX_SHEET_SCHEMAS malgré la règle #7 (les trois modules l'écrivent), voir core/links. */
 export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
-  [THEMES_SHEET_NAME, THEMES_SCHEMA],
-  [SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA],
+  [LABELS_SHEET_NAME, LABELS_SCHEMA],
   [SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA],
   [PEOPLE_SHEET_NAME, PEOPLE_SCHEMA],
   [STATUSES_SHEET_NAME, STATUSES_SCHEMA],
@@ -91,9 +90,9 @@ const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
 // ici) — sinon un déploiement peut relire un JSON.parse d'un cache posé par
 // l'ancienne forme et planter (ex: gmailLabelIds undefined) jusqu'à expiration
 // du TTL de 6h ou un invalidateCache() manuel.
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const REFERENCE_TABLE_CACHE_KEYS = [
-  'projects', 'themes', 'subThemes', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
+  'projects', 'labels', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
 ];
 
 function referentielId(): string {
@@ -268,13 +267,15 @@ export class Referentiel {
     return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
   }
 
-  static themes(): Theme[] {
-    return readReferenceTable<Theme>(THEMES_SHEET_NAME, THEMES_SCHEMA, 'themes');
+  static labels(): Label[] {
+    return readReferenceTable<Label>(LABELS_SHEET_NAME, LABELS_SCHEMA, 'labels');
   }
 
-  static subThemes(themeCode?: string): SubTheme[] {
-    const all = readReferenceTable<SubTheme>(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, 'subThemes');
-    return themeCode ? all.filter(s => s.themeCode === themeCode) : all;
+  /** Crée ou renomme un label — seule la table de vocabulaire, jamais un libellé libre ; pas les associations ENTITY_LABELS qui la référencent. */
+  static upsertLabel(patch: Label): Label {
+    const saved = upsertReferenceRow<Label>(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
+    Referentiel.invalidateCache();
+    return saved;
   }
 
   static software(role?: SoftwareRole): Software[] {
@@ -333,16 +334,19 @@ export class Referentiel {
     return all;
   }
 
+  /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
+  static entityLabels(filter?: EntityLabelFilter): EntityLabel[] {
+    return EntityLabels.list(indexId(), filter);
+  }
+
   /** Résolution générique par code contre l'une des tables de référence. */
-  static resolve<T>(collection: 'projects' | 'themes' | 'subThemes' | 'software' | 'people', code: string): T | null {
+  static resolve<T>(collection: 'projects' | 'labels' | 'software' | 'people', code: string): T | null {
     const needle = code.trim().toUpperCase();
     switch (collection) {
       case 'projects':
         return (Referentiel.projects().find(p => p.code === needle) as unknown as T) || null;
-      case 'themes':
-        return (Referentiel.themes().find(t => t.code === needle) as unknown as T) || null;
-      case 'subThemes':
-        return (Referentiel.subThemes().find(s => s.code === needle) as unknown as T) || null;
+      case 'labels':
+        return (Referentiel.labels().find(l => l.code === needle) as unknown as T) || null;
       case 'software':
         return (Referentiel.software().find(l => l.code === needle) as unknown as T) || null;
       case 'people':

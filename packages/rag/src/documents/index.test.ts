@@ -9,8 +9,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@myassistant/core', () => ({
   Referentiel: {
-    themes: () => [],
-    subThemes: () => [],
+    labels: () => [],
     software: () => [],
     projects: () => [
       { code: 'ALPHA', label: 'Projet Alpha' },
@@ -36,8 +35,7 @@ function documentEntry(driveId: string, title: string): Record<string, unknown> 
     title,
     typeCode: 'DOC',
     projectCode: 'ALPHA',
-    themes: [],
-    subThemes: [],
+    labels: [],
     software: [],
     documentStatus: 'active',
     confidentiality: 'normal',
@@ -56,8 +54,7 @@ function individualSource(targetId: string, projectCodes: string[]): CuratedSour
     addedAt: '2026-08-16T09:00:00.000Z',
     kind: 'document',
     projectCodes,
-    themeCodes: [],
-    subThemeCodes: [],
+    labelCodes: [],
     assigned: projectCodes.length > 0,
     broken: false,
     shortcutMissing: false

@@ -25,8 +25,7 @@ export const PROJECT_STATUS_VALUES = ['in_progress', 'paused', 'completed', 'can
 // part, voir INDEX_SHEETS_SPEC ci-dessous (ARCHITECTURE.md §4.3bis).
 export const REFERENTIEL_SHEETS_SPEC = [
   ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName', 'spreadsheetId', 'parentCode', 'milestonesSpreadsheetId']],
-  ['THEMES', ['code', 'label']],
-  ['SUBTHEMES', ['code', 'label', 'themeCode']],
+  ['LABELS', ['code', 'label']],
   ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
   ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
   ['STATUSES', ['code', 'domain', 'label', 'order']],
@@ -42,12 +41,12 @@ export const REFERENTIEL_SHEETS_SPEC = [
 export const INDEX_SHEETS_SPEC = [
   [
     'DRIVE_SOURCES',
-    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'themeCodes', 'subThemeCodes', 'createdAt', 'updatedAt', 'status']
+    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'labelCodes', 'createdAt', 'updatedAt', 'status']
   ],
   [
     'DOCUMENTS',
     [
-      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
+      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'labels', 'software',
       'documentDate', 'author', 'contentHash', 'contentFileId', 'extractorVersion', 'chunkerVersion', 'contentFormatVersion',
       'scanDate', 'scanStatus', 'documentStatus', 'replacedBy', 'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
     ]
@@ -68,13 +67,20 @@ export const INDEX_SHEETS_SPEC = [
   [
     'THREADS',
     [
-      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'themes', 'subThemes', 'software', 'participants',
+      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'labels', 'software', 'participants',
       'startDate', 'lastMessageDate', 'messageCount', 'lastHistoryId', 'contentFileId', 'regime',
       'confidentiality', 'scanStatus', 'scanDate', 'createdAt', 'updatedAt', 'status'
     ]
   ],
   ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
-  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']]
+  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
+  [
+    'ENTITY_LABELS_RAG',
+    [
+      'id', 'entityId', 'labelCode', 'origin', 'disposition', 'propagation', 'ruleIds', 'confidence',
+      'validationStatus', 'evidenceRevisionIds', 'validatedBy', 'validatedAt', 'createdAt', 'updatedAt', 'status'
+    ]
+  ]
 ];
 
 // Jeu initial de logiciels connus (§8 étape 5 d'ARCHITECTURE.md) — à ajuster

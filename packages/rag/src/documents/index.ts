@@ -21,10 +21,8 @@ export interface DocumentSummary {
   /** Affectation gouvernée multi-projet pour une source individuelle. */
   projectCodes: string[];
   projectLabels: string[];
-  themes: string[];
-  themeLabels: string[];
-  subThemes: string[];
-  subThemeLabels: string[];
+  labels: string[];
+  labelLabels: string[];
   software: string[];
   softwareLabels: string[];
   documentStatus: string;
@@ -52,8 +50,7 @@ function labelsFor_(codes: string[], map: Map<string, string>): string[] {
 }
 
 export function buildDocumentSummaries(): DocumentSummary[] {
-  const themeLabels = labelMap_(Referentiel.themes());
-  const subThemeLabels = labelMap_(Referentiel.subThemes());
+  const labelNames = labelMap_(Referentiel.labels());
   const softwareLabels = labelMap_(Referentiel.software());
   const projectLabels = labelMap_(Referentiel.projects());
   const typeLabels = labelMap_(Referentiel.docTypes());
@@ -71,15 +68,12 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       ? (governedSource.status === 'deleted' ? [] : governedSource.projectCodes)
       : (curatedSource ? curatedSource.projectCodes : (doc.projectCode ? [doc.projectCode] : []));
     // Même priorité que projectCodes : une affectation éditoriale sur la
-    // source gouvernée/individuelle prévaut sur les thèmes du classifieur —
+    // source gouvernée/individuelle prévaut sur les labels du classifieur —
     // ce dernier reste la seule source pour un document découvert par
     // dossier global, jamais associé à une source individuelle.
-    const effectiveThemeCodes = governedSource
-      ? (governedSource.status === 'deleted' ? [] : governedSource.themeCodes)
-      : (curatedSource ? curatedSource.themeCodes : doc.themes);
-    const effectiveSubThemeCodes = governedSource
-      ? (governedSource.status === 'deleted' ? [] : governedSource.subThemeCodes)
-      : (curatedSource ? curatedSource.subThemeCodes : doc.subThemes);
+    const effectiveLabelCodes = governedSource
+      ? (governedSource.status === 'deleted' ? [] : governedSource.labelCodes)
+      : (curatedSource ? curatedSource.labelCodes : doc.labels);
     return {
       id: doc.id,
       driveId: doc.driveId,
@@ -91,10 +85,8 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
       projectCodes: effectiveProjectCodes,
       projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
-      themes: effectiveThemeCodes,
-      themeLabels: labelsFor_(effectiveThemeCodes, themeLabels),
-      subThemes: effectiveSubThemeCodes,
-      subThemeLabels: labelsFor_(effectiveSubThemeCodes, subThemeLabels),
+      labels: effectiveLabelCodes,
+      labelLabels: labelsFor_(effectiveLabelCodes, labelNames),
       software: doc.software,
       softwareLabels: labelsFor_(doc.software, softwareLabels),
       documentStatus: doc.documentStatus,
@@ -126,10 +118,8 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       projectLabel: projectCodes.length ? (projectLabels.get(projectCodes[0]) || projectCodes[0]) : '',
       projectCodes,
       projectLabels: labelsFor_(projectCodes, projectLabels),
-      themes: source.themeCodes,
-      themeLabels: labelsFor_(source.themeCodes, themeLabels),
-      subThemes: source.subThemeCodes,
-      subThemeLabels: labelsFor_(source.subThemeCodes, subThemeLabels),
+      labels: source.labelCodes,
+      labelLabels: labelsFor_(source.labelCodes, labelNames),
       software: [],
       softwareLabels: [],
       documentStatus: 'active',

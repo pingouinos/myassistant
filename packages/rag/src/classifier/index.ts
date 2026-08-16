@@ -14,8 +14,7 @@ export interface ClassificationInput {
 
 export interface ClassificationResult {
   projectCode: string;
-  themes: string[];
-  subThemes: string[];
+  labels: string[];
   software: string[];
 }
 
@@ -33,8 +32,7 @@ export function classifyDocumentWithRules(input: ClassificationInput, rules: Cla
   const haystack = `${input.title}\n${input.text}`;
 
   let projectCode = '';
-  const themes = new Set<string>();
-  const subThemes = new Set<string>();
+  const labels = new Set<string>();
   const software = new Set<string>();
 
   rules.forEach(rule => {
@@ -47,15 +45,13 @@ export function classifyDocumentWithRules(input: ClassificationInput, rules: Cla
     if (!regex.test(haystack)) return;
 
     if (rule.field === 'projectCode' && !projectCode) projectCode = rule.value;
-    if (rule.field === 'themes') themes.add(rule.value);
-    if (rule.field === 'subThemes') subThemes.add(rule.value);
+    if (rule.field === 'labels') labels.add(rule.value);
     if (rule.field === 'software') software.add(rule.value);
   });
 
   return {
     projectCode,
-    themes: Array.from(themes),
-    subThemes: Array.from(subThemes),
+    labels: Array.from(labels),
     software: Array.from(software)
   };
 }

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 8425297 — 2026-08-16T15:23:51.649Z
+ * Build   : b508f1c — 2026-08-16T18:30:51.573Z
  */
-var BUILD_INFO = { sha: '8425297', date: '2026-08-16T15:23:51.649Z' };
+var BUILD_INFO = { sha: 'b508f1c', date: '2026-08-16T18:30:51.573Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -437,7 +437,165 @@ var App = (() => {
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `CRV-${hex}`;
     }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La même association
+     * (entité, code) produit toujours le même ID : une règle qui re-matche
+     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     */
+    static labelId(entityId, labelCode) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
+    }
   };
+
+  // ../core/src/labels/index.ts
+  var ENTITY_LABELS_RAG_SHEET_NAME = "ENTITY_LABELS_RAG";
+  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var ENTITY_LABELS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    entityId: { column: "entityId", type: "string" },
+    labelCode: { column: "labelCode", type: "string" },
+    origin: { column: "origin", type: "string" },
+    disposition: { column: "disposition", type: "string" },
+    propagation: { column: "propagation", type: "string" },
+    ruleIds: { column: "ruleIds", type: "stringArray" },
+    confidence: { column: "confidence", type: "number" },
+    validationStatus: { column: "validationStatus", type: "string" },
+    evidenceRevisionIds: { column: "evidenceRevisionIds", type: "stringArray" },
+    validatedBy: { column: "validatedBy", type: "string" },
+    validatedAt: { column: "validatedAt", type: "date" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var ensuredSpreadsheetId = "";
+  function ensureSheet_(spreadsheetId) {
+    if (ensuredSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+        ensuredSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function repo(spreadsheetId) {
+    ensureSheet_(spreadsheetId);
+    return new SheetRepository(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+  }
+  function canOverwriteWithSuggestion(existing) {
+    return !existing || existing.validationStatus === "suggested";
+  }
+  function manualLabelsToRetire(rows, keepCodes) {
+    const keep = new Set(keepCodes);
+    return rows.filter((row) => row.origin === "manual" && !keep.has(row.labelCode));
+  }
+  function computeEffectiveCodes(rows) {
+    const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
+    if (validated.length) return validated;
+    return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+  }
+  var EntityLabels = class {
+    /**
+     * Suggestion automatique (`origin:'rule'`) — idempotente, ne touche
+     * jamais une ligne existante déjà `validated` ou `rejected`.
+     */
+    static suggest(indexSpreadsheetId, entityId, labelCode, opts = {}) {
+      var _a, _b;
+      const r = repo(indexSpreadsheetId);
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = r.findById(id) || void 0;
+      if (!canOverwriteWithSuggestion(existing)) return;
+      if (!existing) {
+        r.insertWithId({
+          id,
+          entityId,
+          labelCode,
+          origin: "rule",
+          disposition: "include",
+          propagation: "self_only",
+          ruleIds: opts.ruleIds || [],
+          confidence: (_a = opts.confidence) != null ? _a : null,
+          validationStatus: "suggested",
+          evidenceRevisionIds: [],
+          validatedBy: "",
+          validatedAt: ""
+        });
+        return;
+      }
+      r.update(id, {
+        status: "active",
+        ruleIds: opts.ruleIds || [],
+        confidence: (_b = opts.confidence) != null ? _b : null
+      });
+    }
+    /**
+     * Validation gouvernée/manuelle (`origin:'manual'`) — l'action humaine
+     * est toujours autoritaire, contrairement à `suggest()`.
+     */
+    static setManualValidated(indexSpreadsheetId, entityId, labelCode, validatedBy = "") {
+      const r = repo(indexSpreadsheetId);
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = r.findById(id);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      if (!existing) {
+        r.insertWithId({
+          id,
+          entityId,
+          labelCode,
+          origin: "manual",
+          disposition: "include",
+          propagation: "to_chunks",
+          ruleIds: [],
+          confidence: null,
+          validationStatus: "validated",
+          evidenceRevisionIds: [],
+          validatedBy,
+          validatedAt: now
+        });
+        return;
+      }
+      r.update(id, {
+        status: "active",
+        origin: "manual",
+        disposition: "include",
+        propagation: "to_chunks",
+        validationStatus: "validated",
+        validatedBy,
+        validatedAt: now
+      });
+    }
+    /**
+     * Retire les labels `origin:'manual'` de cet entityId dont le code n'est
+     * plus dans `keepCodes` (suppression logique, jamais physique — règle
+     * d'or #13). Ne touche jamais les suggestions du classifieur
+     * (`origin:'rule'`).
+     */
+    static retireManual(indexSpreadsheetId, entityId, keepCodes) {
+      const r = repo(indexSpreadsheetId);
+      const rows = r.findBy((row) => row.entityId === entityId);
+      const toRetire = manualLabelsToRetire(rows, keepCodes);
+      if (!toRetire.length) return;
+      r.updateMany(toRetire.map((row) => ({ id: row.id, status: "deleted" })));
+    }
+    static forEntity(indexSpreadsheetId, entityId) {
+      return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
+    }
+    static list(indexSpreadsheetId, filter) {
+      return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+    }
+    static effectiveCodes(indexSpreadsheetId, entityId) {
+      return computeEffectiveCodes(repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId));
+    }
+  };
+  function dedupe(codes) {
+    return Array.from(new Set(codes)).sort();
+  }
 
   // ../core/src/referentiel/types.ts
   var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
@@ -464,16 +622,10 @@ var App = (() => {
     parentCode: { column: "parentCode", type: "string" },
     milestonesSpreadsheetId: { column: "milestonesSpreadsheetId", type: "string" }
   };
-  var THEMES_SHEET_NAME = "THEMES";
-  var THEMES_SCHEMA = {
+  var LABELS_SHEET_NAME = "LABELS";
+  var LABELS_SCHEMA = {
     code: { column: "code", type: "string" },
     label: { column: "label", type: "string" }
-  };
-  var SUBTHEMES_SHEET_NAME = "SUBTHEMES";
-  var SUBTHEMES_SCHEMA = {
-    code: { column: "code", type: "string" },
-    label: { column: "label", type: "string" },
-    themeCode: { column: "themeCode", type: "string" }
   };
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
@@ -514,8 +666,7 @@ var App = (() => {
     kind: { column: "kind", type: "string" },
     displayName: { column: "displayName", type: "string" },
     projectCodes: { column: "projectCodes", type: "stringArray" },
-    themeCodes: { column: "themeCodes", type: "stringArray" },
-    subThemeCodes: { column: "subThemeCodes", type: "stringArray" },
+    labelCodes: { column: "labelCodes", type: "stringArray" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
@@ -529,8 +680,7 @@ var App = (() => {
     mimeType: { column: "mimeType", type: "string" },
     typeCode: { column: "typeCode", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     documentDate: { column: "documentDate", type: "string" },
     author: { column: "author", type: "string" },
@@ -556,8 +706,7 @@ var App = (() => {
     subject: { column: "subject", type: "string" },
     summary: { column: "summary", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     participants: { column: "participants", type: "stringArray" },
     startDate: { column: "startDate", type: "string" },
@@ -590,13 +739,12 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/index.ts
-  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var INDEX_WORKBOOK_TITLE2 = "MyAssistant_Index";
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v3";
+  var CACHE_VERSION = "v4";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
-    "themes",
-    "subThemes",
+    "labels",
     "software",
     "people",
     "statuses",
@@ -722,12 +870,14 @@ var App = (() => {
       _Referentiel.invalidateCache();
       return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
     }
-    static themes() {
-      return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
+    static labels() {
+      return readReferenceTable(LABELS_SHEET_NAME, LABELS_SCHEMA, "labels");
     }
-    static subThemes(themeCode) {
-      const all = readReferenceTable(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, "subThemes");
-      return themeCode ? all.filter((s) => s.themeCode === themeCode) : all;
+    /** Crée ou renomme un label — seule la table de vocabulaire, jamais un libellé libre ; pas les associations ENTITY_LABELS qui la référencent. */
+    static upsertLabel(patch) {
+      const saved = upsertReferenceRow(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return saved;
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
@@ -775,16 +925,18 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
+    static entityLabels(filter) {
+      return EntityLabels.list(indexId(), filter);
+    }
     /** Résolution générique par code contre l'une des tables de référence. */
     static resolve(collection, code) {
       const needle = code.trim().toUpperCase();
       switch (collection) {
         case "projects":
           return _Referentiel.projects().find((p) => p.code === needle) || null;
-        case "themes":
-          return _Referentiel.themes().find((t) => t.code === needle) || null;
-        case "subThemes":
-          return _Referentiel.subThemes().find((s) => s.code === needle) || null;
+        case "labels":
+          return _Referentiel.labels().find((l) => l.code === needle) || null;
         case "software":
           return _Referentiel.software().find((l) => l.code === needle) || null;
         case "people":
@@ -812,7 +964,7 @@ var App = (() => {
         if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
           ensureWorkbook(
             spreadsheetId,
-            INDEX_WORKBOOK_TITLE,
+            INDEX_WORKBOOK_TITLE2,
             [[DRIVE_SOURCES_SHEET_NAME, schemaColumns(DRIVE_SOURCES_SCHEMA)]]
           );
           ensuredDriveSourcesSpreadsheetId = spreadsheetId;
@@ -849,11 +1001,11 @@ var App = (() => {
      * connecteur qui relie deux fois les mêmes entités est donc un no-op.
      */
     static link(referentielSpreadsheetId, sourceId, targetId, relation, createdBy = "") {
-      const repo = _LinkGraph.repo(referentielSpreadsheetId);
+      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
       const id = Ids.linkId(sourceId, relation, targetId);
-      const existing = repo.findById(id);
+      const existing = repo2.findById(id);
       if (existing) return existing;
-      return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
+      return repo2.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
     }
     /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
     static neighbors(referentielSpreadsheetId, id, relation) {
@@ -864,9 +1016,9 @@ var App = (() => {
       return _LinkGraph.repo(referentielSpreadsheetId).findAll().filter((l) => l.targetId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.sourceId, relation: l.relation }));
     }
     static unlink(referentielSpreadsheetId, sourceId, targetId, relation) {
-      const repo = _LinkGraph.repo(referentielSpreadsheetId);
+      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
       const id = Ids.linkId(sourceId, relation, targetId);
-      if (repo.findById(id)) repo.softDelete(id);
+      if (repo2.findById(id)) repo2.softDelete(id);
     }
   };
 

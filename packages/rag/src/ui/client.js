@@ -12,6 +12,7 @@ var STRINGS = {
     'app.subtitle': 'Découverte Drive & Gmail, génération Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
     'nav.documents': 'Documents',
+    'nav.threads': 'Fils de discussion',
     'nav.projects': 'Projets',
     'nav.settings': 'Réglages',
     'drive.title': 'Découverte Drive',
@@ -19,7 +20,7 @@ var STRINGS = {
     'mail.title': 'Ingestion Gmail',
     'mail.desc': 'Fils de discussion, fenêtre glissante + promotion (§5.2). Aucune pièce jointe automatique.',
     'markdown.title': 'Markdown (GEM)',
-    'markdown.desc': 'Régénère INDEX_*.md et les fichiers par thème sur Drive.',
+    'markdown.desc': 'Régénère INDEX_*.md et le corpus par projet sur Drive.',
     'status.title': 'État & quarantaine',
     'settings.title': 'Réglages',
     'settings.desc': 'Mise à jour des propriétés spécifiques du RAG',
@@ -113,8 +114,7 @@ var STRINGS = {
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Projet',
-    'documents.table.themes': 'Thèmes',
-    'documents.table.subThemes': 'Sous-thèmes',
+    'documents.table.labels': 'Labels',
     'documents.table.status': 'Statut',
     'documents.table.date': 'Scanné le',
     'documents.table.actions': 'Actions',
@@ -126,7 +126,7 @@ var STRINGS = {
     'documents.status.inactive': 'Aucun projet actif',
     'documents.status.broken': 'Source inaccessible',
     'documents.curatedSources.title': 'Sources individuelles',
-    'documents.curatedSources.desc': 'Ajoutez un document ou une note, choisissez ses projets et, si besoin, ses thèmes/sous-thèmes. La source apparaîtra ensuite dans le tableau, où cette affectation restera modifiable.',
+    'documents.curatedSources.desc': 'Ajoutez un document ou une note, choisissez ses projets et, si besoin, ses labels. La source apparaîtra ensuite dans le tableau, où cette affectation restera modifiable.',
     'documents.curatedSources.addButton': 'Ajouter une source individuelle',
     'documents.curatedSources.urlPlaceholder': 'URL ou ID Google Drive…',
     'documents.curatedSources.kindDocument': 'Document',
@@ -134,9 +134,8 @@ var STRINGS = {
     'documents.curatedSources.add': 'Ajouter',
     'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Projets autorisés *',
-    'documents.curatedSources.themes': 'Thèmes',
-    'documents.curatedSources.subThemes': 'Sous-thèmes',
-    'documents.curatedSources.noThemes': 'Aucun thème configuré.',
+    'documents.curatedSources.labels': 'Labels',
+    'documents.curatedSources.noThemes': 'Aucun label configuré.',
     'documents.curatedSources.scopeWarning': 'Le document complet sera partagé avec chacun des projets sélectionnés. L’isolation par section viendra avec le découpage en chunks.',
     'documents.curatedSources.projectRequired': 'Sélectionnez au moins un projet.',
     'documents.curatedSources.noProjects': 'Créez d’abord un projet.',
@@ -153,6 +152,22 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
     'documents.curatedSources.loadError': 'Erreur de chargement : ',
+    'documents.curatedSources.newLabelCode': 'Code (ex. MIGRATION)',
+    'documents.curatedSources.newLabelText': 'Libellé',
+    'documents.curatedSources.newLabel': '+ Nouveau label',
+    'documents.curatedSources.newLabelSaved': 'Ajouté.',
+    'threads.title': 'Fils de discussion',
+    'threads.desc': 'Fils Gmail ingérés — les labels s\'éditent ici, plus besoin de la feuille THREADS. Sujet et projet restent en lecture seule (résolus au scan).',
+    'threads.searchPlaceholder': 'Rechercher un sujet…',
+    'threads.empty': 'Aucun fil de discussion.',
+    'threads.loadError': 'Erreur de chargement : ',
+    'threads.countSuffix': ' fil(s)',
+    'threads.table.subject': 'Sujet',
+    'threads.table.messages': 'Messages',
+    'threads.table.lastMessage': 'Dernier message',
+    'threads.editLabels': 'Modifier les labels',
+    'threads.saved': 'Labels enregistrés.',
+    'threads.saveError': 'Erreur : ',
     'projects.desc': "Créer/éditer une ligne PROJECTS du référentiel — remplace l'édition à la main dans la Sheet pour les champs d'identité. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
     'projects.formTitleNew': 'Nouveau projet',
     'projects.formTitleEdit': 'Éditer {code}',
@@ -215,6 +230,7 @@ var STRINGS = {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
     'nav.documents': 'Documents',
+    'nav.threads': 'Threads',
     'nav.projects': 'Projects',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
@@ -222,7 +238,7 @@ var STRINGS = {
     'mail.title': 'Gmail ingestion',
     'mail.desc': 'Thread-based, sliding window + promotion (§5.2). No attachment is ever ingested automatically.',
     'markdown.title': 'Markdown (GEM)',
-    'markdown.desc': 'Regenerates INDEX_*.md and the per-theme files on Drive.',
+    'markdown.desc': 'Regenerates INDEX_*.md and the per-project corpus on Drive.',
     'status.title': 'Status & quarantine',
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project — only affects rag (see ARCHITECTURE.md §4.4: siloed, not shared with backlog/planner).',
@@ -316,8 +332,7 @@ var STRINGS = {
     'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Project',
-    'documents.table.themes': 'Themes',
-    'documents.table.subThemes': 'Sub-themes',
+    'documents.table.labels': 'Labels',
     'documents.table.status': 'Status',
     'documents.table.date': 'Scanned on',
     'documents.table.actions': 'Actions',
@@ -329,7 +344,7 @@ var STRINGS = {
     'documents.status.inactive': 'No active project',
     'documents.status.broken': 'Source unavailable',
     'documents.curatedSources.title': 'Individual sources',
-    'documents.curatedSources.desc': 'Add a document or note, choose its projects and, optionally, its themes/sub-themes. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.desc': 'Add a document or note, choose its projects and, optionally, its labels. The source will then appear in the table, where that assignment remains editable.',
     'documents.curatedSources.addButton': 'Add individual source',
     'documents.curatedSources.urlPlaceholder': 'Google Drive URL or ID…',
     'documents.curatedSources.kindDocument': 'Document',
@@ -337,9 +352,8 @@ var STRINGS = {
     'documents.curatedSources.add': 'Add',
     'documents.curatedSources.type': 'Type',
     'documents.curatedSources.projects': 'Authorized projects *',
-    'documents.curatedSources.themes': 'Themes',
-    'documents.curatedSources.subThemes': 'Sub-themes',
-    'documents.curatedSources.noThemes': 'No theme configured.',
+    'documents.curatedSources.labels': 'Labels',
+    'documents.curatedSources.noThemes': 'No label configured.',
     'documents.curatedSources.scopeWarning': 'The whole document will be shared with every selected project. Section-level isolation will require chunking.',
     'documents.curatedSources.projectRequired': 'Select at least one project.',
     'documents.curatedSources.noProjects': 'Create a project first.',
@@ -356,6 +370,22 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
     'documents.curatedSources.loadError': 'Load error: ',
+    'documents.curatedSources.newLabelCode': 'Code (e.g. MIGRATION)',
+    'documents.curatedSources.newLabelText': 'Label',
+    'documents.curatedSources.newLabel': '+ New label',
+    'documents.curatedSources.newLabelSaved': 'Added.',
+    'threads.title': 'Threads',
+    'threads.desc': 'Ingested Gmail threads — labels are edited here, no more need for the THREADS sheet. Subject and project stay read-only (resolved at scan time).',
+    'threads.searchPlaceholder': 'Search a subject…',
+    'threads.empty': 'No threads.',
+    'threads.loadError': 'Load error: ',
+    'threads.countSuffix': ' thread(s)',
+    'threads.table.subject': 'Subject',
+    'threads.table.messages': 'Messages',
+    'threads.table.lastMessage': 'Last message',
+    'threads.editLabels': 'Edit labels',
+    'threads.saved': 'Labels saved.',
+    'threads.saveError': 'Error: ',
     'projects.desc': "Create/edit a PROJECTS row in the referentiel — replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
     'projects.formTitleNew': 'New project',
     'projects.formTitleEdit': 'Edit {code}',
@@ -530,7 +560,8 @@ function wireTabs() {
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
       if (tab.dataset.tab === 'settings') loadConfigForm();
-      if (tab.dataset.tab === 'documents') { loadProjects(); loadThemesAndSubThemes(); loadDocuments(); }
+      if (tab.dataset.tab === 'documents') { loadProjects(); loadLabels(); loadDocuments(); }
+      if (tab.dataset.tab === 'threads') { loadLabels(); loadThreads(); }
       if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
@@ -1099,13 +1130,9 @@ function documentStatusBadgesHtml(doc) {
   return badges.join(' ');
 }
 
-function documentThemesHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.softwareLabels);
+function documentLabelsHtml(doc) {
+  var labels = doc.labelLabels.concat(doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
-}
-
-function documentSubThemesHtml(doc) {
-  return (doc.subThemeLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
 function documentProjectsHtml(doc) {
@@ -1124,7 +1151,7 @@ function documentKindOptionHtml(value, labelKey, selectedValue) {
   return '<option value="' + escapeHtml(value) + '"' + (value === selectedValue ? ' selected' : '') + '>' + escapeHtml(t(labelKey)) + '</option>';
 }
 
-/** Éditeur complet d'une source individuelle (type, projets, thèmes, sous-thèmes) — ouvert via le crayon de la colonne Actions. */
+/** Éditeur complet d'une source individuelle (type, projets, labels) — ouvert via le crayon de la colonne Actions. */
 function documentAssignmentEditorHtml(doc) {
   if (expandedSourceKey !== doc.sourceKey || doc.sourceOrigin !== 'individual') return '';
   var projectChoices = allProjects.length
@@ -1132,13 +1159,10 @@ function documentAssignmentEditorHtml(doc) {
       return projectChoiceHtml(project, (doc.projectCodes || []).indexOf(project.code) !== -1);
     }).join('')
     : '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
-  var themeChoices = allThemes.length
-    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, (doc.themes || []).indexOf(theme.code) !== -1); }).join('')
+  var labelChoices = allLabels.length
+    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, (doc.labels || []).indexOf(label.code) !== -1); }).join('')
     : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
-  var subThemeChoices = allSubThemes.length
-    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, (doc.subThemes || []).indexOf(subTheme.code) !== -1); }).join('')
-    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
-  return '<tr class="document-project-editor-row"><td colspan="9"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+  return '<tr class="document-project-editor-row"><td colspan="8"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
     '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.type')) + '</div>' +
     '<select class="document-kind-select">' +
     documentKindOptionHtml('document', 'documents.curatedSources.kindDocument', doc.sourceKind) +
@@ -1147,10 +1171,8 @@ function documentAssignmentEditorHtml(doc) {
     '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.projects')) + '</div>' +
     '<div class="chip-group document-project-chips">' + projectChoices + '</div>' +
     '<p class="field-hint source-scope-warning">' + escapeHtml(t('documents.curatedSources.scopeWarning')) + '</p></div>' +
-    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.themes')) + '</div>' +
-    '<div class="chip-group document-theme-chips">' + themeChoices + '</div></div>' +
-    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.subThemes')) + '</div>' +
-    '<div class="chip-group document-subtheme-chips">' + subThemeChoices + '</div></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.labels')) + '</div>' +
+    '<div class="chip-group document-label-chips">' + labelChoices + '</div></div>' +
     '<div class="document-project-editor-actions">' +
     '<button type="button" class="btn-primary btn-small document-project-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
     '<button type="button" class="btn-ghost btn-small document-project-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
@@ -1179,8 +1201,7 @@ function wireDocumentTableActions() {
         editor.dataset.sourceKey,
         editor.querySelector('.document-kind-select').value,
         checkedProjectCodes(editor.querySelector('.document-project-chips')),
-        checkedChipCodes(editor.querySelector('.document-theme-chips')),
-        checkedChipCodes(editor.querySelector('.document-subtheme-chips'))
+        checkedChipCodes(editor.querySelector('.document-label-chips'))
       );
     });
   });
@@ -1210,8 +1231,7 @@ function renderDocumentsTable(docs) {
       '<td>' + documentSourceHtml(doc) + '</td>' +
       '<td>' + escapeHtml(documentTypeLabel(doc)) + '</td>' +
       '<td class="document-project-cell">' + documentProjectsHtml(doc) + '</td>' +
-      '<td class="tags-cell">' + documentThemesHtml(doc) + '</td>' +
-      '<td class="tags-cell">' + documentSubThemesHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentLabelsHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
       '<td>' + (doc.scanDate ? escapeHtml(doc.scanDate.slice(0, 10)) : '<span class="empty-hint">—</span>') + '</td>' +
       '<td class="document-actions-cell">' + actionsHtml + '</td>' +
@@ -1318,59 +1338,46 @@ function renderCuratedAddProjects() {
 }
 
 // ----------------------------------------------------------------------
-// Thèmes/sous-thèmes — affectation éditoriale optionnelle des sources
-// individuelles (issue Documents/Sources : associable à l'ajout, éditable
-// dans la liste, même pattern que les projets ci-dessus).
+// Labels — vocabulaire unique (remplace themes/subThemes), affectation
+// éditoriale optionnelle des sources individuelles ET des threads
+// (associable à l'ajout, éditable dans la liste, même pattern que les
+// projets ci-dessus). Administration centralisée : le formulaire "+
+// Nouveau label" ci-dessous est le seul endroit qui crée un code.
 // ----------------------------------------------------------------------
-var themesLoaded = false;
-var allThemes = [];
-var allSubThemes = [];
+var labelsLoaded = false;
+var allLabels = [];
 
-function renderCuratedAddThemes() {
-  var container = document.getElementById('curated-add-themes');
+function renderCuratedAddLabels() {
+  var container = document.getElementById('curated-add-labels');
   if (!container) return;
-  container.innerHTML = allThemes.length
-    ? allThemes.map(function (theme) { return chipChoiceHtml(theme.code, theme.label, false); }).join('')
+  container.innerHTML = allLabels.length
+    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, false); }).join('')
     : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
   wireProjectChoiceChips(container);
 }
 
-function renderCuratedAddSubThemes() {
-  var container = document.getElementById('curated-add-subthemes');
-  if (!container) return;
-  container.innerHTML = allSubThemes.length
-    ? allSubThemes.map(function (subTheme) { return chipChoiceHtml(subTheme.code, subTheme.label, false); }).join('')
-    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
-  wireProjectChoiceChips(container);
+function loadLabels() {
+  if (labelsLoaded) return;
+  labelsLoaded = true;
+  google.script.run
+    .withSuccessHandler(function (labels) {
+      allLabels = labels;
+      renderCuratedAddLabels();
+      if (expandedSourceKey) applyDocumentFilters();
+      if (expandedThreadId) applyThreadFilters();
+    })
+    .withFailureHandler(function (err) {
+      labelsLoaded = false;
+      var container = document.getElementById('curated-add-labels');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listLabels();
 }
 
-function loadThemesAndSubThemes() {
-  if (themesLoaded) return;
-  themesLoaded = true;
-  google.script.run
-    .withSuccessHandler(function (themes) {
-      allThemes = themes;
-      renderCuratedAddThemes();
-      if (expandedSourceKey) applyDocumentFilters();
-    })
-    .withFailureHandler(function (err) {
-      themesLoaded = false;
-      var container = document.getElementById('curated-add-themes');
-      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
-    })
-    .api_listThemes();
-  google.script.run
-    .withSuccessHandler(function (subThemes) {
-      allSubThemes = subThemes;
-      renderCuratedAddSubThemes();
-      if (expandedSourceKey) applyDocumentFilters();
-    })
-    .withFailureHandler(function (err) {
-      themesLoaded = false;
-      var container = document.getElementById('curated-add-subthemes');
-      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
-    })
-    .api_listSubThemes();
+/** Recharge LABELS depuis le serveur — le cache référentiel vient d'être invalidé par l'écriture (Referentiel.invalidateCache(), effet de bord d'upsertLabel), donc cette relecture voit toujours la ligne fraîchement créée. */
+function reloadLabels() {
+  labelsLoaded = false;
+  loadLabels();
 }
 
 function removeCuratedSourceAction(sourceKey) {
@@ -1389,7 +1396,7 @@ function removeCuratedSourceAction(sourceKey) {
     .api_removeCuratedSource(sourceKey);
 }
 
-function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes) {
+function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes) {
   var result = document.getElementById('curated-sources-result');
   if (!projectCodes.length) {
     result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
@@ -1406,7 +1413,7 @@ function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, 
     .withFailureHandler(function (err) {
       result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, themeCodes, subThemeCodes);
+    .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes);
 }
 
 function showCuratedSourceForm() {
@@ -1423,8 +1430,7 @@ function resetCuratedSourceForm() {
   document.getElementById('curated-add-url').value = '';
   document.getElementById('curated-add-kind').value = 'document';
   renderCuratedAddProjects();
-  renderCuratedAddThemes();
-  renderCuratedAddSubThemes();
+  renderCuratedAddLabels();
   document.getElementById('curated-sources-result').innerHTML = '';
 }
 
@@ -1437,14 +1443,34 @@ document.getElementById('curated-add-cancel').addEventListener('click', function
   hideCuratedSourceForm();
 });
 
+document.getElementById('new-label-btn').addEventListener('click', function () {
+  var codeInput = document.getElementById('new-label-code');
+  var labelInput = document.getElementById('new-label-text');
+  var code = codeInput.value.trim();
+  if (!code) return;
+  var button = document.getElementById('new-label-btn');
+  button.disabled = true;
+  google.script.run
+    .withSuccessHandler(function () {
+      button.disabled = false;
+      codeInput.value = '';
+      labelInput.value = '';
+      reloadLabels();
+    })
+    .withFailureHandler(function (err) {
+      button.disabled = false;
+      document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
+    })
+    .api_upsertLabel({ code: code, label: labelInput.value.trim() || code });
+});
+
 document.getElementById('curated-add-btn').addEventListener('click', function () {
   var input = document.getElementById('curated-add-url');
   var url = input.value.trim();
   if (!url) return;
   var kind = document.getElementById('curated-add-kind').value;
   var projectCodes = checkedProjectCodes(document.getElementById('curated-add-projects'));
-  var themeCodes = checkedChipCodes(document.getElementById('curated-add-themes'));
-  var subThemeCodes = checkedChipCodes(document.getElementById('curated-add-subthemes'));
+  var labelCodes = checkedChipCodes(document.getElementById('curated-add-labels'));
   if (!projectCodes.length) {
     document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
     return;
@@ -1464,7 +1490,136 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       button.disabled = false;
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_addCuratedSource(url, kind, projectCodes, themeCodes, subThemeCodes);
+    .api_addCuratedSource(url, kind, projectCodes, labelCodes);
+});
+
+// ----------------------------------------------------------------------
+// Threads — fils Gmail ingérés, labels éditables ici (plus besoin de la
+// feuille THREADS). Miroir du pattern Documents, en plus simple : pas
+// d'ajout/retrait de source (le scan Gmail les fait apparaître seul),
+// seul le label est éditable par ligne.
+// ----------------------------------------------------------------------
+var threadsLoaded = false;
+var allThreads = [];
+var expandedThreadId = '';
+
+function threadLabelsHtml(thread) {
+  return (thread.labelLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function threadEditorHtml(thread) {
+  if (expandedThreadId !== thread.id) return '';
+  var labelChoices = allLabels.length
+    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, (thread.labels || []).indexOf(label.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  return '<tr class="document-project-editor-row"><td colspan="6"><div class="document-project-editor thread-label-editor" data-thread-id="' + escapeHtml(thread.id) + '">' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.labels')) + '</div>' +
+    '<div class="chip-group thread-label-chips">' + labelChoices + '</div></div>' +
+    '<div class="document-project-editor-actions">' +
+    '<button type="button" class="btn-primary btn-small thread-label-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
+    '<button type="button" class="btn-ghost btn-small thread-label-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
+    '</div></div></td></tr>';
+}
+
+function saveThreadLabels(threadId, labelCodes) {
+  var result = document.getElementById('threads-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function () {
+      result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('threads.saved')) + '</div>';
+      expandedThreadId = '';
+      threadsLoaded = false;
+      loadThreads();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t('threads.saveError') + errorMessage(err)) + '</div>';
+    })
+    .api_updateThreadLabels(threadId, labelCodes);
+}
+
+function wireThreadTableActions() {
+  var tbody = document.getElementById('threads-tbody');
+  tbody.querySelectorAll('.thread-edit-toggle').forEach(function (button) {
+    button.addEventListener('click', function () {
+      expandedThreadId = expandedThreadId === button.dataset.threadId ? '' : button.dataset.threadId;
+      applyThreadFilters();
+    });
+  });
+  tbody.querySelectorAll('.thread-label-editor').forEach(wireProjectChoiceChips);
+  tbody.querySelectorAll('.thread-label-cancel').forEach(function (button) {
+    button.addEventListener('click', function () {
+      expandedThreadId = '';
+      applyThreadFilters();
+    });
+  });
+  tbody.querySelectorAll('.thread-label-save').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var editor = button.closest('.thread-label-editor');
+      saveThreadLabels(editor.dataset.threadId, checkedChipCodes(editor.querySelector('.thread-label-chips')));
+    });
+  });
+}
+
+function renderThreadsTable(threads) {
+  document.getElementById('threads-count').textContent = threads.length + t('threads.countSuffix');
+  var tbody = document.getElementById('threads-tbody');
+  var result = document.getElementById('threads-result');
+
+  if (!threads.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('threads.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = threads.map(function (thread) {
+    var actionsHtml = '<button type="button" class="btn-ghost btn-icon thread-edit-toggle" data-thread-id="' + escapeHtml(thread.id) + '" title="' + escapeHtml(t('threads.editLabels')) + '">' + iconSvg('edit') + '</button>';
+    return '<tr>' +
+      '<td>' + escapeHtml(thread.subject) + '</td>' +
+      '<td>' + (thread.projectLabel ? '<span class="pill pill-muted">' + escapeHtml(thread.projectLabel) + '</span>' : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td class="tags-cell">' + threadLabelsHtml(thread) + '</td>' +
+      '<td>' + thread.messageCount + '</td>' +
+      '<td>' + (thread.lastMessageDate ? escapeHtml(thread.lastMessageDate.slice(0, 10)) : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td class="document-actions-cell">' + actionsHtml + '</td>' +
+      '</tr>' + threadEditorHtml(thread);
+  }).join('');
+  wireThreadTableActions();
+}
+
+function applyThreadFilters() {
+  var search = document.getElementById('threads-search').value.trim().toLowerCase();
+  var project = document.getElementById('threads-filter-project').value;
+
+  var filtered = allThreads.filter(function (thread) {
+    if (search && thread.subject.toLowerCase().indexOf(search) === -1) return false;
+    if (project && thread.projectLabel !== project) return false;
+    return true;
+  });
+  renderThreadsTable(filtered);
+}
+
+function loadThreads() {
+  if (threadsLoaded) return;
+  threadsLoaded = true;
+  document.getElementById('threads-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function (threads) {
+      allThreads = threads;
+      populateSelectOptions(document.getElementById('threads-filter-project'), threads.map(function (t2) { return t2.projectLabel; }).filter(Boolean), 'documents.filter.allProjects');
+      applyThreadFilters();
+    })
+    .withFailureHandler(function (err) {
+      threadsLoaded = false;
+      document.getElementById('threads-result').innerHTML = '<div class="error-text">' + escapeHtml(t('threads.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_getThreads();
+}
+
+document.getElementById('threads-search').addEventListener('input', applyThreadFilters);
+document.getElementById('threads-filter-project').addEventListener('change', applyThreadFilters);
+document.getElementById('btn-threads-refresh').addEventListener('click', function () {
+  threadsLoaded = false;
+  loadThreads();
 });
 
 // ----------------------------------------------------------------------

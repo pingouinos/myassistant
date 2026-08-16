@@ -87,4 +87,19 @@ export class Ids {
       .join('');
     return `CRV-${hex}`;
   }
+
+  /**
+   * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+   * — même construction que `linkId`/`chunkRevisionId`. La même association
+   * (entité, code) produit toujours le même ID : une règle qui re-matche
+   * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+   */
+  static labelId(entityId: string, labelCode: string): string {
+    const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+    const hex = digestBytes
+      .slice(0, 6)
+      .map(b => (b & 0xff).toString(16).padStart(2, '0'))
+      .join('');
+    return `LBL-${hex}`;
+  }
 }
