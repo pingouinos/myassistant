@@ -19,7 +19,8 @@ import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 import {
   listProjects, createProject, updateProject, ProjectInput,
-  listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel
+  listGmailLabels, associateGmailLabel, createAndAssociateGmailLabel, removeGmailLabel,
+  createProjectPlannerWorkbook, associateProjectPlannerWorkbook, removeProjectPlannerWorkbook
 } from './admin';
 import type { Project } from '@myassistant/core';
 import type { GmailLabelInfo } from './mail/labels';
@@ -242,5 +243,14 @@ export const api = {
   },
   removeGmailLabel(code: string): Project {
     return removeGmailLabel(code);
+  },
+  createProjectPlannerWorkbook(code: string): Project {
+    return createProjectPlannerWorkbook(code);
+  },
+  associateProjectPlannerWorkbook(code: string, urlOrId: string): Project {
+    return associateProjectPlannerWorkbook(code, urlOrId);
+  },
+  removeProjectPlannerWorkbook(code: string): Project {
+    return removeProjectPlannerWorkbook(code);
   }
 };

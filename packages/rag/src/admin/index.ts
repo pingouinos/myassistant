@@ -12,7 +12,7 @@
  * sans aucun d'eux.
  */
 
-import { Referentiel, Project, ValidationError, getConfig } from '@myassistant/core';
+import { Referentiel, Project, ValidationError, getConfig, ensurePlannerWorkbook, parseDriveFileId, DriveIndex } from '@myassistant/core';
 import { listUserGmailLabels, createProjectGmailLabel, GmailLabelInfo } from '../mail/labels';
 
 /** Code projet : majuscules/chiffres/underscore — c'est une clé étrangère lisible (référencée par DOCUMENTS, THREADS, ACTIONS...), pas un libellé. */
@@ -100,4 +100,44 @@ export function createAndAssociateGmailLabel(code: string): Project {
 export function removeGmailLabel(code: string): Project {
   requireProject(code);
   return Referentiel.upsertProject({ code: normalizeCode(code), gmailLabelId: '', gmailLabelName: '' });
+}
+
+// ---------------------------------------------------------------------------
+// Classeur planner dédié (issue #9, étape 3 du parcours "empaqueter un
+// projet") — `ensurePlannerWorkbook` (core/planner-workbook, étape 1 du
+// séquencement) fait tout le travail Drive/Sheets ; ce module se contente
+// de résoudre le dossier Planner/ publié par l'installation de rag
+// (DriveIndex.discoverSharedConfig, ARCHITECTURE.md §3.8) et d'écrire l'ID
+// obtenu sur PROJECTS.spreadsheetId.
+// ---------------------------------------------------------------------------
+
+function plannerWorkbookTitle(code: string): string {
+  return `MyAssistant_Planner_${code}`;
+}
+
+function plannerFolderId(): string | undefined {
+  const shared = DriveIndex.discoverSharedConfig();
+  return shared && shared.plannerFolderId ? shared.plannerFolderId : undefined;
+}
+
+/** Crée un nouveau classeur Tasks/Resources vide dans Planner/ et l'associe — retrouve un classeur du même nom déjà présent dans ce dossier plutôt que d'en recréer un doublon (voir ensureWorkbook, core/data). */
+export function createProjectPlannerWorkbook(code: string): Project {
+  const project = requireProject(code);
+  const spreadsheetId = ensurePlannerWorkbook('', plannerWorkbookTitle(project.code), plannerFolderId());
+  return Referentiel.upsertProject({ code: project.code, spreadsheetId });
+}
+
+/** Associe un classeur déjà existant (URL Drive ou ID collé) — complète les onglets Tasks/Resources manquants sans jamais toucher au contenu déjà présent (ensureWorkbook n'écrase que la ligne 1 d'un onglet vide). */
+export function associateProjectPlannerWorkbook(code: string, urlOrId: string): Project {
+  const project = requireProject(code);
+  const id = parseDriveFileId(urlOrId);
+  if (!id) throw new ValidationError(`Could not read a spreadsheet ID from "${urlOrId}".`);
+  const spreadsheetId = ensurePlannerWorkbook(id, plannerWorkbookTitle(project.code), plannerFolderId());
+  return Referentiel.upsertProject({ code: project.code, spreadsheetId });
+}
+
+/** Dissocie sans jamais supprimer le classeur lui-même (même principe que removeGmailLabel ci-dessus). */
+export function removeProjectPlannerWorkbook(code: string): Project {
+  const project = requireProject(code);
+  return Referentiel.upsertProject({ code: project.code, spreadsheetId: '' });
 }

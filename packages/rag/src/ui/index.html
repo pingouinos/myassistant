@@ -144,6 +144,7 @@
                 <th data-i18n="projects.field.scope"></th>
                 <th data-i18n="projects.field.status"></th>
                 <th data-i18n="projects.gmail.title"></th>
+                <th data-i18n="projects.planning.title"></th>
                 <th></th>
               </tr>
             </thead>
@@ -206,6 +207,18 @@
             <button type="button" id="projects-gmail-create-btn" class="btn-ghost" data-i18n="projects.gmail.createNew"></button>
           </div>
           <div id="projects-gmail-result" class="stat-list"></div>
+        </div>
+
+        <div id="projects-planning-section" class="curated-sources-panel" hidden>
+          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>
+          <p class="field-hint" data-i18n="projects.planning.desc"></p>
+          <div id="projects-planning-current"></div>
+          <div class="curated-add-row">
+            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">
+            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>
+            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>
+          </div>
+          <div id="projects-planning-result" class="stat-list"></div>
         </div>
       </article>
     </section>
