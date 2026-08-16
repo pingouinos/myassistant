@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { canOverwriteWithSuggestion, labelsToRetireByOrigin, computeEffectiveCodes, EntityLabel } from './index';
+import { Ids } from '../ids';
+import { canOverwriteWithSuggestion, labelsToRetireByOrigin, computeEffectiveCodes, planEntityLabelWrites, EntityLabel } from './index';
 
+const NOW = '2026-08-16T12:00:00.000Z';
+
+/** `id` par défaut = le vrai hash Ids.labelId(entityId, labelCode) — planEntityLabelWrites s'en sert pour retrouver une ligne existante, un id factice le manquerait silencieusement. */
 function label(overrides: Partial<EntityLabel> & Pick<EntityLabel, 'labelCode'>): EntityLabel {
+  const entityId = overrides.entityId || 'DOC-000001';
   return {
-    id: `LBL-${overrides.labelCode}`,
-    entityId: 'DOC-000001',
+    id: Ids.labelId(entityId, overrides.labelCode),
+    entityId,
     origin: 'rule',
     disposition: 'include',
     propagation: 'self_only',
@@ -97,5 +102,56 @@ describe('computeEffectiveCodes', () => {
       label({ labelCode: 'GOUVERNANCE', validationStatus: 'validated', origin: 'gmail' })
     ];
     expect(computeEffectiveCodes(rows)).toEqual(['GOUVERNANCE', 'MIGRATION']);
+  });
+});
+
+describe('planEntityLabelWrites', () => {
+  it('does a true no-op on an unchanged re-scan — no insert, no update', () => {
+    const rows = [label({ labelCode: 'MIGRATION', origin: 'rule', validationStatus: 'suggested' })];
+    const plan = planEntityLabelWrites('DOC-000001', rows, { suggested: [{ labelCode: 'MIGRATION' }] }, NOW);
+    expect(plan).toEqual({ toInsert: [], toUpdate: [] });
+  });
+
+  it('inserts a brand-new suggestion', () => {
+    const plan = planEntityLabelWrites('DOC-000001', [], { suggested: [{ labelCode: 'MIGRATION', ruleIds: ['CLS-1'] }] }, NOW);
+    expect(plan.toInsert).toHaveLength(1);
+    expect(plan.toInsert[0]).toMatchObject({ labelCode: 'MIGRATION', origin: 'rule', validationStatus: 'suggested', ruleIds: ['CLS-1'] });
+    expect(plan.toUpdate).toEqual([]);
+  });
+
+  it('never overwrites a validated label with a conflicting suggestion', () => {
+    const rows = [label({ labelCode: 'MIGRATION', origin: 'manual', validationStatus: 'validated' })];
+    const plan = planEntityLabelWrites('DOC-000001', rows, { suggested: [{ labelCode: 'MIGRATION' }] }, NOW);
+    expect(plan).toEqual({ toInsert: [], toUpdate: [] });
+  });
+
+  it('inserts a new validated (manual) label and reconciles away a stale one of the same origin', () => {
+    const rows = [label({ labelCode: 'OLD', origin: 'manual', validationStatus: 'validated' })];
+    const plan = planEntityLabelWrites(
+      'DOC-000001',
+      rows,
+      { validated: [{ labelCode: 'NEW', origin: 'manual' }], reconcileOrigins: ['manual'] },
+      NOW
+    );
+    expect(plan.toInsert).toHaveLength(1);
+    expect(plan.toInsert[0]).toMatchObject({ labelCode: 'NEW', origin: 'manual', validationStatus: 'validated' });
+    expect(plan.toUpdate).toEqual([{ id: rows[0].id, status: 'deleted' }]);
+  });
+
+  it('reconciling one origin never retires a label of a different origin', () => {
+    const rows = [
+      label({ entityId: 'THR-000001', labelCode: 'FROM_GMAIL', origin: 'gmail', validationStatus: 'validated' }),
+      label({ entityId: 'THR-000001', labelCode: 'FROM_APP', origin: 'manual', validationStatus: 'validated' })
+    ];
+    const plan = planEntityLabelWrites('THR-000001', rows, { validated: [], reconcileOrigins: ['gmail'] }, NOW);
+    expect(plan.toUpdate).toEqual([{ id: rows[0].id, status: 'deleted' }]);
+  });
+
+  it('reactivates a previously retired label instead of duplicating it', () => {
+    const rows = [label({ entityId: 'THR-000001', labelCode: 'MIGRATION', origin: 'gmail', validationStatus: 'validated', status: 'deleted' })];
+    const plan = planEntityLabelWrites('THR-000001', rows, { validated: [{ labelCode: 'MIGRATION', origin: 'gmail' }] }, NOW);
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toUpdate).toHaveLength(1);
+    expect(plan.toUpdate[0]).toMatchObject({ id: rows[0].id, status: 'active', validationStatus: 'validated' });
   });
 });

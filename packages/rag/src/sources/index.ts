@@ -243,8 +243,9 @@ function upsertBinding_(
  * Projette l'affectation gouvernée (labels) en labels `origin:'manual'`,
  * `validationStatus:'validated'` puis recalcule le tableau dénormalisé
  * DOCUMENTS.labels depuis ENTITY_LABELS — seul point de vérité partagé avec
- * discovery.ts pour "que vaut ce tableau". `retireOrigin` ne touche jamais
- * les suggestions du classifieur pour le même document.
+ * discovery.ts pour "que vaut ce tableau". Un seul appel groupé : une
+ * lecture, un lot d'écritures — ne touche jamais les suggestions du
+ * classifieur pour le même document.
  */
 function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[], labelCodes: string[], kind: CuratedSourceKind): void {
   const repo = documentsRepo();
@@ -252,11 +253,13 @@ function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[
   if (!document) return;
 
   const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-  labelCodes.forEach(code => EntityLabels.setValidated(indexSpreadsheetId, document.id, code, 'manual'));
-  EntityLabels.retireOrigin(indexSpreadsheetId, document.id, 'manual', labelCodes);
+  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, document.id, {
+    validated: labelCodes.map(labelCode => ({ labelCode, origin: 'manual' as const })),
+    reconcileOrigins: ['manual']
+  });
 
   const patch: { projectCode?: string; labels?: string[]; typeCode?: string } = {
-    labels: EntityLabels.effectiveCodes(indexSpreadsheetId, document.id)
+    labels: effectiveLabels
   };
   if (projectCodes.length) patch.projectCode = projectCodes[0];
   // Le type d'une note de réunion est déterministe (voir resolveTypeCode,

@@ -252,11 +252,12 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   // ENTITY_LABELS devient le point de vérité pour la classification — le
   // classifieur propose (origin:'rule', toujours 'suggested'), la source
   // gouvernée valide (origin:'manual', ne recrée jamais une suggestion
-  // écrasée). `retireOrigin` réconcilie un label gouverné retiré sans
-  // jamais toucher aux suggestions du classifieur.
-  classification.labels.forEach(code => EntityLabels.suggest(config.indexSpreadsheetId, documentId, code));
-  governedLabelCodes.forEach(code => EntityLabels.setValidated(config.indexSpreadsheetId, documentId, code, 'manual'));
-  EntityLabels.retireOrigin(config.indexSpreadsheetId, documentId, 'manual', governedLabelCodes);
+  // écrasée). Un seul appel groupé : une lecture, un lot d'écritures.
+  const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+    suggested: classification.labels.map(labelCode => ({ labelCode })),
+    validated: governedLabelCodes.map(labelCode => ({ labelCode, origin: 'manual' as const })),
+    reconcileOrigins: ['manual']
+  });
 
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,
@@ -265,7 +266,7 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
     mimeType: file.mimeType,
     typeCode,
     projectCode: projectedProjectCode || classification.projectCode,
-    labels: EntityLabels.effectiveCodes(config.indexSpreadsheetId, documentId),
+    labels: effectiveLabels,
     software: classification.software,
     documentDate: file.lastUpdated.toISOString(),
     contentHash: DriveIndex.contentHash(cleanedText),
