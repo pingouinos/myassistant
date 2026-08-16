@@ -172,11 +172,81 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-012 — Corpus GEM statique, extraction des sources obligatoire
+
+**Date** : 2026-08-16 · **Statut** : politique fail-closed actée, capacité produit à valider empiriquement · **Réf.** : ARCHITECTURE.md §5.1, §6.1
+
+**Décision.** `rag` continue à lire les documents et fils autorisés via les API Google Workspace, à en extraire/nettoyer le contenu et à conserver sur Drive la révision courante reconstruisible ainsi que les anciennes révisions citées comme preuves. Toute information dont le GEM a besoin doit être présente dans un fichier Knowledge attaché, sous forme intégrale, synthétique ou résumée.
+
+**Hypothèse produit conservatrice.** Interrogé sur cette capacité, Gemini indique qu'un GEM ne suit pas une URL mentionnée dans un fichier Knowledge pour ouvrir et parser dynamiquement une source Drive/Gmail non attachée. Cet auto-report ne constitue pas une preuve expérimentale. Jusqu'au test témoin décrit en O-6, l'architecture traite donc une URL comme un moyen de traçabilité humaine, jamais comme un mécanisme de retrieval.
+
+**Écarté — ne publier qu'un index de métadonnées et de liens.** Sans retrieval dynamique, cette option transforme le GEM en catalogue documentaire : il sait qu'une source existe, mais ne peut répondre sur un fait absent de l'index. Elle crée en outre un risque de réponse trompeuse si le GEM laisse entendre qu'il a consulté le lien.
+
+**Conséquence.** Extraction et injection sont séparées : le cache complet est maintenu même lorsqu'un chunk est publié seulement en `synthese` ou `index_seul`. Le point ouvert sur la récupération **interne aux fichiers effectivement attachés** reste distinct.
+
+---
+
+## D-013 — Classification logique découplée des fichiers Markdown
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.3.9, §4.3.10, §6.3 · **Remplace partiellement** : D-008
+
+**Décision.** Les thèmes, sous-thèmes, logiciels, projets et personnes sont des facettes multi-valuées portées par `ENTITY_LABELS`. Les relations causales ou historiques restent dans `LINKS`. Le renderer produit un manifest, un fichier décisions/RAID et des shards corpus techniques équilibrés par volume. Dans un scope donné, un chunk n'apparaît que dans un seul shard.
+
+**Partie de D-008 remplacée.** Le plafond de 10 fichiers, la mesure de volumétrie et les niveaux `integral` / `synthese` / `index_seul` sont conservés. Est abandonné le conditionnement « 1 index + 8 Markdown thématiques » : la taxonomie métier ne doit pas être limitée à huit axes ni gouverner l'emplacement physique du contenu.
+
+**Écarté — recopier une source dans chaque thème auquel elle appartient.** Un document multi-sujets serait dupliqué, consommerait plusieurs fois le contexte et rendrait son emplacement canonique ambigu. La classification au niveau document seule est également trop grossière ; les chunks deviennent les unités adressables et classables.
+
+**Migration.** Les colonnes `projectCode`, `themes[]`, `subThemes[]` et `software[]` restent temporairement des vues dénormalisées pour compatibilité. Les affectations de labels portent origine, confiance et validation, de sorte qu'un re-scan ne puisse pas écraser une correction humaine.
+
+---
+
+## D-014 — Décisions métier partagées, multi-sources et historisées par supersession
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.5, §7
+
+**Décision.** `DECISIONS` et `RAID` vivent dans `MyAssistant_Index`, avec `backlog` comme écrivain unique et `rag`/`planner` comme lecteurs. Une décision n'a pas un `sourceId` unique : elle est reliée à autant de révisions de chunks, réunions et fils que nécessaire par des arêtes typées. `supersedes` conserve l'historique d'un arbitrage remplacé.
+
+**Immuabilité métier.** Un candidat reste éditable jusqu'à confirmation. Après confirmation, l'objet, la décision, le motif, les alternatives et la date d'effet sont figés ; une correction crée une nouvelle décision reliée par `supersedes`. Seuls le statut de l'ancienne ligne et ses champs d'audit peuvent alors évoluer. Une preuve textuelle cible une révision `CRV` immuable, jamais un `CHK` dont le contenu courant peut changer.
+
+**Écarté — un label « décision » posé sur une source.** Il ne représente ni le statut, ni le motif, ni la date d'effet, ni les alternatives, ni la succession des arbitrages. La décision est une entité métier de premier rang. `backlog` seul crée un candidat ; un futur détecteur appartenant à `rag` devra émettre une suggestion séparée que `backlog` transforme après validation, jamais écrire directement dans `DECISIONS`.
+
+**Confidentialité.** `backlog` initialise le niveau prudemment. À chaque rendu, `rag` calcule le maximum entre la confidentialité propre de la décision et celle de toutes ses preuves, sans réécrire l'entité : une seule preuve `restricted` exclut la décision. Sa reformulation ne doit jamais devenir une voie de contournement de l'exclusion du corpus GEM.
+
+---
+
+## D-015 — Partition physique des associations multi-écrivains
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.3, §4.4 · **Corrige la conclusion physique de** : D-003
+
+**Décision.** Les types logiques écrits par plusieurs projets Apps Script sont physiquement partitionnés par écrivain : `LINKS_RAG`, `LINKS_BACKLOG`, `LINKS_PLANNER`, ainsi que `ENTITY_LABELS_RAG`, `ENTITY_LABELS_BACKLOG`, `ENTITY_LABELS_PLANNER`. Chaque projet n'écrit que dans sa partition ; les façades du `core` lisent l'union et la dédupliquent par identifiant dérivé.
+
+**Pourquoi D-003 ne suffit pas.** Un identifiant déterministe empêche deux associations logiquement identiques d'avoir deux identités, mais n'ordonne pas deux séquences concurrentes `getLastRow() → append` lancées par des projets différents. Le `LockService` étant cloisonné par projet, une feuille Sheets commune resterait exposée aux collisions ou écrasements de lignes.
+
+**Conséquence.** La règle « identifiant dérivé pour toute entité multi-écrivains » de D-003 est conservée pour l'idempotence logique, mais elle n'est plus considérée comme une protection de concurrence. Toute nouvelle vue logique multi-écrivains doit recevoir une partition physique par écrivain, ou passer par un service d'écriture unique explicitement arbitré.
+
+---
+
+## D-016 — Isolation des GEMs par scope de chunks
+
+**Date** : 2026-08-16 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §6.5 · **Remplace partiellement** : D-008
+
+**Décision.** Les caches extraits et l'index restent globaux, mais chaque corpus GEM est construit séparément. Le renderer calcule les labels effectifs de chaque chunk, applique le scope, contrôle le budget total du résultat, puis seulement répartit les chunks retenus dans des shards techniques. `DECISIONS` et `RAID` doivent satisfaire la même expression sur leurs propres labels validés. Un GEM spécialisé projet n'attache que les fichiers de son propre scope.
+
+**Partie de D-008 remplacée.** D-008 écartait la sélection de contenu pour un corpus monolithique. La limite contextuelle et le besoin d'isolation rendent au contraire le scoping préalable obligatoire. La sélection n'est ni opaque ni silencieuse : elle repose sur des labels validés, publie ses exclusions et échoue en cas de non-classés selon la politique du scope.
+
+**Sémantique des scopes.** Les sélecteurs sont groupés : OU dans un groupe, ET entre groupes, et une exclusion l'emporte toujours. Le filtrage utilise les labels validés directs du chunk et les labels de source explicitement propagés, jamais les seules colonnes dénormalisées du document ou du fil.
+
+**Conséquence.** Les thèmes peuvent être physiquement mélangés à l'intérieur des shards d'un GEM projet sans casser l'isolation : ils restent identifiés dans chaque bloc et dans le manifest. Un chunk partagé peut apparaître dans deux GEMs aux scopes recouvrants, mais jamais deux fois dans un même GEM. Les résumés du manifest sont calculés par source × scope à partir des seules révisions retenues, jamais depuis un résumé global potentiellement multi-projets. Le plafond contextuel s'applique indépendamment à chaque scope ; un dépassement impose de resserrer le scope ou de réduire le niveau d'injection, pas de dépasser dix fichiers.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
 |---|---|---|
 | O-2 | Quel est le flux de déploiement canonique ? | Dépend de la mise en place effective de la GitHub Action (§3.5). Aligner `README.md` et `CLAUDE.md` sur la réponse — ils décrivent aujourd'hui deux procédures différentes. |
-| O-3 | Un Gem charge-t-il tout son contexte ? | Test décrit en §6.1. Conditionne tout le dimensionnement de D-008. |
+| O-3 | Dans les fichiers effectivement attachés, un Gem charge-t-il tout le contexte ou effectue-t-il une récupération sélective ? | Test d'accès profond décrit en §6.1. Ce point concerne le dimensionnement D-008/D-013, indépendamment du test de liens externes O-6. |
 | O-4 | Structure réelle des checklists dans `documents.get` | `scripts/dump-doc-structure.mjs` contre une note réelle. Préalable à D-005. |
 | O-5 | Passer au plan B (projet Apps Script unique) ? | À rouvrir si les trois collages et le cloisonnement `ScriptProperties` créent une friction avérée. Neutraliserait D-002 et D-003. |
+| O-6 | Le GEM cible déréférence-t-il réellement une URL Drive/Gmail non attachée ? | Attacher un manifest qui ne contient qu'une URL vers une source autorisée portant un nonce unique, vérifier les permissions avec le même compte, demander précisément ce nonce au GEM et consigner prompt, pièces attachées, date, modèle et résultat. D-012 reste fail-closed tant qu'une nouvelle décision ne la remplace pas. |
+| O-7 | Qui produit et valide les `summary` et `synthese` publiés ? | Comparer saisie humaine, résumé extractif déterministe et modèle/API explicitement autorisé. Le renderer échoue si la représentation exigée par `niveauInjection` manque ; aucun titre ou extrait arbitraire n'est substitué silencieusement. |
