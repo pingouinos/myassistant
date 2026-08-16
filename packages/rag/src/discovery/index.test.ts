@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Project, ProjectStatus } from '@myassistant/core';
-import { isDriveScanEnabled } from './index';
+import type { DriveSourceEntry, Project, ProjectStatus } from '@myassistant/core';
+import { governedSourceEligibility, isDriveScanEnabled } from './index';
 
 function project(code: string, projectStatus: ProjectStatus): Project {
   return {
@@ -15,6 +15,21 @@ function project(code: string, projectStatus: ProjectStatus): Project {
     spreadsheetId: '',
     parentCode: '',
     milestonesSpreadsheetId: ''
+  };
+}
+
+function source(projectCodes: string[], status: 'active' | 'deleted' = 'active'): DriveSourceEntry {
+  return {
+    id: 'SRC-000001',
+    driveId: 'drive-1',
+    shortcutId: 'shortcut-1',
+    itemType: 'file',
+    kind: 'document',
+    displayName: 'Source',
+    projectCodes,
+    createdAt: '2026-08-16T00:00:00.000Z',
+    updatedAt: '2026-08-16T00:00:00.000Z',
+    status
   };
 }
 
@@ -38,5 +53,30 @@ describe('isDriveScanEnabled', () => {
     const legacy = project('LEGACY', 'in_progress');
     (legacy as unknown as { projectStatus: string }).projectStatus = '';
     expect(isDriveScanEnabled([legacy])).toBe(false);
+  });
+});
+
+describe('governedSourceEligibility', () => {
+  it('reads a shared source once when at least one assigned project is active', () => {
+    expect(governedSourceEligibility(
+      source(['ACTIVE', 'PAUSED']),
+      [project('ACTIVE', 'in_progress'), project('PAUSED', 'paused')]
+    )).toEqual({ eligibleProjectCodes: ['ACTIVE'], valid: true, reason: 'eligible' });
+  });
+
+  it('does not enable inactive or deleted sources', () => {
+    expect(governedSourceEligibility(source(['PAUSED']), [project('PAUSED', 'paused')]).reason).toBe('inactive');
+    expect(governedSourceEligibility(source(['ACTIVE'], 'deleted'), [project('ACTIVE', 'in_progress')]).reason).toBe('deleted');
+  });
+
+  it('fails closed if even one assigned project code is unknown', () => {
+    expect(governedSourceEligibility(
+      source(['ACTIVE', 'UNKNOWN']),
+      [project('ACTIVE', 'in_progress')]
+    )).toEqual({ eligibleProjectCodes: [], valid: false, reason: 'unknown_project' });
+  });
+
+  it('rejects an unassigned source before any target access', () => {
+    expect(governedSourceEligibility(source([]), [project('ACTIVE', 'in_progress')]).reason).toBe('unassigned');
   });
 });

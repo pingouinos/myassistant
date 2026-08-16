@@ -15,7 +15,7 @@
 
 import { LockTimeoutError } from '../errors';
 
-export type EntityPrefix = 'DOC' | 'CHK' | 'THR' | 'MSG' | 'MTG' | 'ACT' | 'TSK' | 'DEC' | 'RSK';
+export type EntityPrefix = 'SRC' | 'DOC' | 'CHK' | 'THR' | 'MSG' | 'MTG' | 'ACT' | 'TSK' | 'DEC' | 'RSK';
 
 const SEQUENCE_WIDTH = 6;
 const LOCK_TIMEOUT_MS = 30000;

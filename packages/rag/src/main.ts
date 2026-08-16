@@ -14,7 +14,15 @@ import { installMyAssistant, InstallResult } from './install';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
-import { listCuratedSources, addCuratedSource, removeCuratedSource, CuratedSource, CuratedSourceKind } from './sources';
+import {
+  listCuratedSources,
+  addCuratedSource,
+  updateCuratedSourceProjects,
+  removeCuratedSource,
+  CuratedSource,
+  CuratedSourceKind
+} from './sources';
+import { DRIVE_SCAN_JOB_NAME } from './jobs';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
 import { getAutomationSettings, setAutomationSettings, AutomationSetting } from './automation';
 import {
@@ -32,13 +40,12 @@ import controlPageCss from './ui/styles.css';
 // @ts-ignore
 import controlPageJs from './ui/client.js';
 
-const DRIVE_JOB_NAME = 'rag-drive-scan';
 const DRIVE_JOB_BATCH_SIZE = 20;
 const DRIVE_JOB_MAX_RUNTIME_MS = 4.5 * 60 * 1000; // marge sous la limite de 6 min (§1)
 
 function driveJobHandler(): JobHandler<DiscoveredFile> {
   return {
-    name: DRIVE_JOB_NAME,
+    name: DRIVE_SCAN_JOB_NAME,
     enumerate: enumerateScanFolderFiles,
     process: processDiscoveredFile,
     batchSize: DRIVE_JOB_BATCH_SIZE,
@@ -79,7 +86,10 @@ export function onScanMailTrigger(): void {
 export function onRenderMarkdownTrigger(): void {
   Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onRenderMarkdownTrigger', getConfig().notifyEmail, () => {
     const result = renderMarkdown();
-    Logger_.info('rag.onRenderMarkdownTrigger', `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
+    Logger_.info(
+      'rag.onRenderMarkdownTrigger',
+      `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} budgetUsedPercent=${result.budgetUsedPercent}`
+    );
     if (result.cancelledProjectCodes.length > 0) {
       Logger_.warn(
         'rag.onRenderMarkdownTrigger',
@@ -161,8 +171,8 @@ export const api = {
   getStatus(): StatusPayload {
     const props = PropertiesService.getScriptProperties();
     return {
-      driveCursor: props.getProperty(`job:${DRIVE_JOB_NAME}:cursor`) || '0',
-      driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_JOB_NAME}:quarantine`) || '[]')
+      driveCursor: props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:cursor`) || '0',
+      driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || '[]')
     };
   },
   triggerDriveScan(): JobResult {
@@ -175,7 +185,7 @@ export const api = {
     return renderMarkdown();
   },
   clearDriveQuarantine(): void {
-    JobRunner.clearQuarantine(DRIVE_JOB_NAME);
+    JobRunner.clearQuarantine(DRIVE_SCAN_JOB_NAME);
   },
   getConfigFields(): ConfigFieldDescriptor[] {
     return CONFIG_FIELDS.filter(f => f.modules.includes('rag'));
@@ -221,11 +231,14 @@ export const api = {
   listCuratedSources(): CuratedSource[] {
     return listCuratedSources();
   },
-  addCuratedSource(urlOrId: string, kind?: CuratedSourceKind): CuratedSource {
-    return addCuratedSource(urlOrId, kind);
+  addCuratedSource(urlOrId: string, kind: CuratedSourceKind | undefined, projectCodes: string[]): CuratedSource {
+    return addCuratedSource(urlOrId, kind, projectCodes);
   },
-  removeCuratedSource(shortcutId: string): void {
-    removeCuratedSource(shortcutId);
+  updateCuratedSourceProjects(sourceIdOrShortcutId: string, projectCodes: string[]): CuratedSource {
+    return updateCuratedSourceProjects(sourceIdOrShortcutId, projectCodes);
+  },
+  removeCuratedSource(sourceIdOrShortcutId: string): void {
+    removeCuratedSource(sourceIdOrShortcutId);
   },
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();
@@ -234,10 +247,14 @@ export const api = {
     return listProjects();
   },
   createProject(input: ProjectInput): Project {
-    return createProject(input);
+    const project = createProject(input);
+    JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+    return project;
   },
   updateProject(input: ProjectInput): Project {
-    return updateProject(input);
+    const project = updateProject(input);
+    JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+    return project;
   },
   listGmailLabels(): GmailLabelInfo[] {
     return listGmailLabels();

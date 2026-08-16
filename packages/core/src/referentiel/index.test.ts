@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { coerce, defaultForType } from './index';
+import { coerce, defaultForType, INDEX_SHEET_SCHEMAS } from './index';
+
+describe('index workbook contract', () => {
+  it('installs the governed Drive source registry additively with the index sheets', () => {
+    const driveSources = INDEX_SHEET_SCHEMAS.find(([name]) => name === 'DRIVE_SOURCES');
+    expect(driveSources).toBeDefined();
+    expect(Object.values(driveSources![1]).map(field => field.column)).toEqual([
+      'id',
+      'driveId',
+      'shortcutId',
+      'itemType',
+      'kind',
+      'displayName',
+      'projectCodes',
+      'createdAt',
+      'updatedAt',
+      'status'
+    ]);
+  });
+});
 
 describe('coerce', () => {
   it('splits a stringArray on commas, trimming and dropping empties', () => {

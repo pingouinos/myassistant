@@ -43,6 +43,22 @@ export class DriveIndex {
     return DriveIndex.writeOrOverwrite(folderId, filename, content);
   }
 
+  /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+  static listFiles(folderId: string): Array<{ id: string; name: string }> {
+    const files: Array<{ id: string; name: string }> = [];
+    const iterator = DriveApp.getFolderById(folderId).getFiles();
+    while (iterator.hasNext()) {
+      const file = iterator.next();
+      files.push({ id: file.getId(), name: file.getName() });
+    }
+    return files;
+  }
+
+  /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+  static overwriteFile(fileId: string, content: string): void {
+    DriveApp.getFileById(fileId).setContent(content);
+  }
+
   private static writeOrOverwrite(folderId: string, filename: string, content: string): string {
     const folder = DriveApp.getFolderById(folderId);
     const existing = folder.getFilesByName(filename);

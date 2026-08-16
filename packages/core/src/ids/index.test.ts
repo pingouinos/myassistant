@@ -20,3 +20,40 @@ describe('Ids.linkId', () => {
     expect(Ids.linkId('ACT-000001', 'derived_from', 'THR-000043')).not.toBe(base);
   });
 });
+
+describe('Ids.next for governed Drive sources', () => {
+  it('allocates sequential SRC identifiers', () => {
+    const globals = globalThis as unknown as {
+      LockService?: unknown;
+      PropertiesService?: unknown;
+    };
+    const previousLockService = globals.LockService;
+    const previousPropertiesService = globals.PropertiesService;
+    let storedSequence = '0';
+
+    globals.LockService = {
+      getScriptLock: () => ({
+        waitLock: () => undefined,
+        releaseLock: () => undefined
+      })
+    };
+    globals.PropertiesService = {
+      getScriptProperties: () => ({
+        getProperty: (key: string) => (key === 'SEQ_SRC' ? storedSequence : null),
+        setProperty: (key: string, value: string) => {
+          if (key === 'SEQ_SRC') storedSequence = value;
+        }
+      })
+    };
+
+    try {
+      expect(Ids.next('SRC')).toBe('SRC-000001');
+      expect(Ids.nextBatch('SRC', 2)).toEqual(['SRC-000002', 'SRC-000003']);
+    } finally {
+      if (previousLockService === undefined) delete globals.LockService;
+      else globals.LockService = previousLockService;
+      if (previousPropertiesService === undefined) delete globals.PropertiesService;
+      else globals.PropertiesService = previousPropertiesService;
+    }
+  });
+});

@@ -41,6 +41,10 @@ export const REFERENTIEL_SHEETS_SPEC = [
 // à chaque exécution (ARCHITECTURE.md §4.3bis).
 export const INDEX_SHEETS_SPEC = [
   [
+    'DRIVE_SOURCES',
+    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'createdAt', 'updatedAt', 'status']
+  ],
+  [
     'DOCUMENTS',
     [
       'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
