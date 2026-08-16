@@ -80,7 +80,12 @@ export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string
 ];
 
 const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
-const CACHE_VERSION = 'v1';
+// À incrémenter à chaque évolution de la FORME des objets mis en cache (ex: un
+// champ qui change de type, comme gmailLabelId string → gmailLabelIds string[]
+// ici) — sinon un déploiement peut relire un JSON.parse d'un cache posé par
+// l'ancienne forme et planter (ex: gmailLabelIds undefined) jusqu'à expiration
+// du TTL de 6h ou un invalidateCache() manuel.
+const CACHE_VERSION = 'v2';
 const REFERENCE_TABLE_CACHE_KEYS = [
   'projects', 'themes', 'subThemes', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
 ];
@@ -109,6 +114,14 @@ export function coerce(raw: unknown, type: string): unknown {
   if (type === 'boolean') return raw === true || String(raw).trim().toLowerCase() === 'true';
   if (type === 'number') return raw === '' || raw === null || raw === undefined ? null : Number(raw);
   return raw === null || raw === undefined ? '' : String(raw);
+}
+
+/** Valeur par défaut d'un champ dont la colonne est absente de la feuille — mêmes types que `coerce`, pour qu'un champ « toléré absent » (voir readReferenceTable) reste du type attendu par l'appelant plutôt que `undefined`. Exportée pour être testable directement (vitest), même raison que `coerce`. */
+export function defaultForType(type: string): unknown {
+  if (type === 'stringArray') return [];
+  if (type === 'boolean') return false;
+  if (type === 'number') return null;
+  return '';
 }
 
 /** Lecture générique et mise en cache d'une table de référence à clé naturelle `code`. */
@@ -142,6 +155,13 @@ function readReferenceTable<T>(sheetName: string, columnMap: Record<string, { co
   const rows: T[] = [];
   values.forEach(row => {
     const obj: Record<string, unknown> = {};
+    // Un champ déclaré dans columnMap mais absent de la feuille réelle (voir
+    // upsertReferenceRow, qui ajoute les colonnes à la volée mais ne migre
+    // jamais les feuilles déjà existantes) reste tolérée : la boucle
+    // ci-dessous ne l'écrase que si sa colonne existe, donc sans ce
+    // pré-remplissage l'appelant recevrait `undefined` au lieu d'un tableau
+    // vide/chaîne vide — voir le crash `.includes()` sur gmailLabelIds.
+    Object.entries(columnMap).forEach(([field, def]) => { obj[field] = defaultForType(def.type); });
     let hasKey = false;
     fieldByIndex.forEach((mapping, index) => {
       if (!mapping) return;

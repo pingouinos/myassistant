@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coerce } from './index';
+import { coerce, defaultForType } from './index';
 
 describe('coerce', () => {
   it('splits a stringArray on commas, trimming and dropping empties', () => {
@@ -28,5 +28,15 @@ describe('coerce', () => {
     expect(coerce(null, 'string')).toBe('');
     expect(coerce(undefined, 'unknown-type')).toBe('');
     expect(coerce('WINDCHILL', 'unrecognized')).toBe('WINDCHILL');
+  });
+});
+
+describe('defaultForType', () => {
+  it('matches what coerce(missing-value) would produce for each type, so a column absent from the sheet still yields the type the caller expects', () => {
+    expect(defaultForType('stringArray')).toEqual([]);
+    expect(defaultForType('boolean')).toBe(false);
+    expect(defaultForType('number')).toBeNull();
+    expect(defaultForType('string')).toBe('');
+    expect(defaultForType('unrecognized')).toBe('');
   });
 });

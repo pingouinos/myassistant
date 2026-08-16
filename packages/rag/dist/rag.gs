@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : b50f520 — 2026-08-16T09:54:34.480Z
+ * Build   : ca11252 — 2026-08-16T10:01:17.739Z
  */
-var BUILD_INFO = { sha: 'b50f520', date: '2026-08-16T09:54:34.480Z' };
+var BUILD_INFO = { sha: 'ca11252', date: '2026-08-16T10:01:17.739Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -570,7 +570,7 @@ var App = (() => {
     [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
   ];
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v1";
+  var CACHE_VERSION = "v2";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
     "themes",
@@ -600,6 +600,12 @@ var App = (() => {
     if (type === "number") return raw === "" || raw === null || raw === void 0 ? null : Number(raw);
     return raw === null || raw === void 0 ? "" : String(raw);
   }
+  function defaultForType(type) {
+    if (type === "stringArray") return [];
+    if (type === "boolean") return false;
+    if (type === "number") return null;
+    return "";
+  }
   function readReferenceTable(sheetName, columnMap, cacheKey) {
     const cache = CacheService.getScriptCache();
     const key = `referentiel:${cacheKey}:${CACHE_VERSION}`;
@@ -625,6 +631,9 @@ var App = (() => {
     const rows = [];
     values.forEach((row) => {
       const obj = {};
+      Object.entries(columnMap).forEach(([field, def]) => {
+        obj[field] = defaultForType(def.type);
+      });
       let hasKey = false;
       fieldByIndex.forEach((mapping, index) => {
         if (!mapping) return;
