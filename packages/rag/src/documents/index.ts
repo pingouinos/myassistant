@@ -1,10 +1,8 @@
 /**
- * Vue lecture seule de DOCUMENTS pour l'onglet "Documents" de la webapp de
- * contrôle de rag — affiche la classification automatique (§5.1) sous
- * forme de tags (libellés référentiel, pas les codes bruts). N'écrit rien :
- * `curated` est calculé par jointure en lecture contre le dossier des
- * sources curées à chaque appel (pas de colonne DOCUMENTS supplémentaire,
- * pas de flag qui pourrait devenir obsolète si un raccourci est retiré).
+ * Vue unifiée des documents explorés et des sources Drive individuelles.
+ * Une source gouvernée est visible dès son ajout, avant même son premier
+ * scan, afin que son affectation projet soit administrable depuis la même
+ * liste que les documents déjà extraits.
  */
 
 import { Referentiel } from '@myassistant/core';
@@ -32,6 +30,16 @@ export interface DocumentSummary {
   documentStatus: string;
   confidentiality: string;
   scanDate: string;
+  /** Origine de découverte affichée dans la liste unifiée. */
+  sourceOrigin: 'gdrive' | 'individual';
+  /** Clé acceptée par les API d'administration des sources individuelles. */
+  sourceKey: string;
+  sourceKind: 'document' | 'meetingNote';
+  explored: boolean;
+  assigned: boolean;
+  broken: boolean;
+  shortcutMissing: boolean;
+  /** Alias historique conservé pendant la transition de l'UI. */
   curated: boolean;
 }
 
@@ -50,10 +58,13 @@ export function buildDocumentSummaries(): DocumentSummary[] {
   const projectLabels = labelMap_(Referentiel.projects());
   const typeLabels = labelMap_(Referentiel.docTypes());
 
-  const curatedSources = new Map(listCuratedSources().map(source => [source.targetId, source]));
+  const curatedSourceList = listCuratedSources();
+  const curatedSources = new Map(curatedSourceList.map(source => [source.targetId, source]));
   const governedSources = new Map(Referentiel.driveSources(true).map(source => [source.driveId, source]));
+  const exploredDriveIds = new Set<string>();
 
-  return Referentiel.documents().map(doc => {
+  const summaries = Referentiel.documents().map(doc => {
+    exploredDriveIds.add(doc.driveId);
     const curatedSource = curatedSources.get(doc.driveId);
     const governedSource = governedSources.get(doc.driveId);
     const effectiveProjectCodes = governedSource
@@ -79,7 +90,51 @@ export function buildDocumentSummaries(): DocumentSummary[] {
       documentStatus: doc.documentStatus,
       confidentiality: doc.confidentiality,
       scanDate: doc.scanDate,
+      sourceOrigin: curatedSource ? 'individual' as const : 'gdrive' as const,
+      sourceKey: curatedSource ? (curatedSource.sourceId || curatedSource.shortcutId) : '',
+      sourceKind: curatedSource?.kind || 'document',
+      explored: true,
+      assigned: curatedSource?.assigned ?? false,
+      broken: curatedSource?.broken ?? false,
+      shortcutMissing: curatedSource?.shortcutMissing ?? false,
       curated: !!curatedSource || (!!governedSource && governedSource.status !== 'deleted')
     };
   });
+
+  curatedSourceList.forEach(source => {
+    if (source.targetId && exploredDriveIds.has(source.targetId)) return;
+    const projectCodes = source.projectCodes;
+    const typeCode = source.kind === 'meetingNote' ? 'NOTE_REUNION' : '';
+    summaries.push({
+      id: source.sourceId || source.shortcutId || source.targetId,
+      driveId: source.targetId,
+      url: source.targetUrl,
+      title: source.targetName || source.targetId,
+      typeCode,
+      typeLabel: typeLabels.get(typeCode) || '',
+      projectCode: projectCodes[0] || '',
+      projectLabel: projectCodes.length ? (projectLabels.get(projectCodes[0]) || projectCodes[0]) : '',
+      projectCodes,
+      projectLabels: labelsFor_(projectCodes, projectLabels),
+      themes: [],
+      themeLabels: [],
+      subThemes: [],
+      subThemeLabels: [],
+      software: [],
+      softwareLabels: [],
+      documentStatus: 'active',
+      confidentiality: 'normal',
+      scanDate: '',
+      sourceOrigin: 'individual',
+      sourceKey: source.sourceId || source.shortcutId,
+      sourceKind: source.kind,
+      explored: false,
+      assigned: source.assigned,
+      broken: source.broken,
+      shortcutMissing: source.shortcutMissing,
+      curated: true
+    });
+  });
+
+  return summaries.sort((a, b) => a.title.localeCompare(b.title));
 }
