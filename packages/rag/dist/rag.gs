@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 0a820c7 — 2026-08-16T15:20:52.974Z
+ * Build   : 8425297 — 2026-08-16T15:23:51.868Z
  */
-var BUILD_INFO = { sha: '0a820c7', date: '2026-08-16T15:20:52.974Z' };
+var BUILD_INFO = { sha: '8425297', date: '2026-08-16T15:23:51.868Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1787,7 +1787,7 @@ ${line.text}` : line.text).join("\n\n");
   function extractPlainTextBody(payload) {
     var _a;
     if (!payload) return "";
-    if (payload.mimeType === "text/plain" && ((_a = payload.body) == null ? void 0 : _a.data)) {
+    if (payload.mimeType === "text/plain" && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
       return decodeBase64Url(payload.body.data);
     }
     for (const part of payload.parts || []) {
@@ -1797,6 +1797,7 @@ ${line.text}` : line.text).join("\n\n");
     return "";
   }
   function decodeBase64Url(data) {
+    if (typeof data !== "string") return "";
     const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
     try {
       return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString("UTF-8");

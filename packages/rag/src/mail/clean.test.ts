@@ -79,4 +79,12 @@ describe('extractPlainTextBody', () => {
     const payload = { mimeType: 'text/html', body: { data: base64url('<p>only html</p>') } };
     expect(extractPlainTextBody(payload)).toBe('');
   });
+
+  it('never throws when body.data is present but not a string — a malformed Gmail payload loses its body, not the whole scan', () => {
+    // Régression : "TypeError: data.replace is not a function" en production
+    // — body.data truthy mais pas une chaîne pour un message Gmail réel.
+    const payload = { mimeType: 'text/plain', body: { data: { unexpected: 'shape' } as unknown as string } };
+    expect(() => extractPlainTextBody(payload)).not.toThrow();
+    expect(extractPlainTextBody(payload)).toBe('');
+  });
 });
