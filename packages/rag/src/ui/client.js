@@ -158,6 +158,7 @@ var STRINGS = {
     'labels.importResult': '{imported} nouveau(x), {renamed} renommé(s).',
     'labels.importAdopted': '{adopted} ligne(s) héritée(s) rattachée(s) à leur label Gmail.',
     'labels.importRemoved': '{removed} label(s) obsolète(s) retiré(s) — absent(s) de Gmail.',
+    'labels.importSources': '{sourcesRewritten} source(s) Drive réaffectée(s) au nouveau code.',
     'labels.importError': 'Erreur : ',
     'labels.empty': 'Aucun label — importez-en depuis Gmail.',
     'threads.title': 'Fils de discussion',
@@ -377,6 +378,7 @@ var STRINGS = {
     'labels.importResult': '{imported} new, {renamed} renamed.',
     'labels.importAdopted': '{adopted} legacy row(s) linked to their Gmail label.',
     'labels.importRemoved': '{removed} stale label(s) removed — no longer in Gmail.',
+    'labels.importSources': '{sourcesRewritten} Drive source(s) remapped to the new code.',
     'labels.importError': 'Error: ',
     'labels.empty': 'No labels — import some from Gmail.',
     'threads.title': 'Threads',
@@ -795,6 +797,9 @@ function wireLabelsImportButton() {
         }
         if (r.removed) {
           importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importRemoved').replace('{removed}', r.removed)) + '</div>';
+        }
+        if (r.sourcesRewritten) {
+          importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importSources').replace('{sourcesRewritten}', r.sourcesRewritten)) + '</div>';
         }
         result.innerHTML = importHtml;
         reloadLabels();

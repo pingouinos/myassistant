@@ -86,6 +86,8 @@ export interface GmailLabelImportResult {
   adopted: number;
   /** Lignes retirées faute de label Gmail correspondant : ancien nom laissé par un renommage, label supprimé dans Gmail, ou doublon d'un import antérieur. */
   removed: number;
+  /** Sources Drive curatées dont les `labelCodes` ont été réécrits pour suivre un renommage ou un retrait de code. */
+  sourcesRewritten: number;
   skipped: number;
 }
 
@@ -115,8 +117,8 @@ export function importGmailLabelsAsClassificationLabels(): GmailLabelImportResul
       return false;
     });
 
-  const { imported, renamed, adopted, removed } = Referentiel.syncLabelsFromGmail(entries);
-  return { imported, renamed, adopted, removed, skipped };
+  const { imported, renamed, adopted, removed, sourcesRewritten } = Referentiel.syncLabelsFromGmail(entries);
+  return { imported, renamed, adopted, removed, sourcesRewritten, skipped };
 }
 
 let permanentLabelIdCache: string | null | undefined;
