@@ -21,6 +21,20 @@
 
 import { ExtractionError, ValidationError } from '../errors';
 
+/** Littéral plutôt que `MimeType.SHORTCUT` : cette valeur part dans une requête Drive, pas dans une comparaison Apps Script. */
+const SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut';
+
+/** Métadonnées d'un raccourci Drive, telles qu'une seule réponse `Drive.Files.list` les rapporte — voir `DriveIndex.listShortcutInfos`. */
+export interface ShortcutInfo {
+  id: string;
+  name: string;
+  url: string;
+  targetId: string;
+  targetMimeType: string;
+  /** RFC3339, tel que renvoyé par Drive — même forme que le `toISOString()` que produisait `getDateCreated()`. */
+  createdAt: string;
+}
+
 export class DriveIndex {
   /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
   static contentHash(extractedText: string): string {
@@ -124,6 +138,48 @@ export class DriveIndex {
       if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
     }
     return result;
+  }
+
+  /**
+   * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+   * le service avancé Drive : le filtre par mimeType est appliqué côté
+   * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+   * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+   * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+   *
+   * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+   * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+   */
+  static listShortcutInfos(folderId: string): ShortcutInfo[] {
+    // Un ID Drive est alphanumérique (plus `-` et `_`) ; on refuse tout le
+    // reste au lieu de l'échapper, pour ne pas construire une requête
+    // Drive à partir d'une valeur inattendue.
+    if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+
+    const infos: ShortcutInfo[] = [];
+    let pageToken: string | undefined;
+    do {
+      const response = (Drive.Files as any).list({
+        q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+        fields: 'nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))',
+        maxResults: 1000,
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+        pageToken
+      });
+      (response.items || []).forEach((item: any) => {
+        infos.push({
+          id: item.id || '',
+          name: item.title || '',
+          url: item.alternateLink || '',
+          targetId: item.shortcutDetails?.targetId || '',
+          targetMimeType: item.shortcutDetails?.targetMimeType || '',
+          createdAt: item.createdDate || ''
+        });
+      });
+      pageToken = response.nextPageToken;
+    } while (pageToken);
+    return infos;
   }
 
   /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
