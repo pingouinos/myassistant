@@ -55,9 +55,13 @@ export function buildDocumentSummaries(): DocumentSummary[] {
   const projectLabels = labelMap_(Referentiel.projects());
   const typeLabels = labelMap_(Referentiel.docTypes());
 
-  const curatedSourceList = listCuratedSources();
+  // Une seule lecture de DRIVE_SOURCES, partagée avec listCuratedSources :
+  // SheetRepository n'a pas de cache, la lire deux fois par affichage
+  // coûtait un getValues() complet de plus pour rien.
+  const driveSources = Referentiel.driveSources(true);
+  const curatedSourceList = listCuratedSources(driveSources);
   const curatedSources = new Map(curatedSourceList.map(source => [source.targetId, source]));
-  const governedSources = new Map(Referentiel.driveSources(true).map(source => [source.driveId, source]));
+  const governedSources = new Map(driveSources.map(source => [source.driveId, source]));
   const exploredDriveIds = new Set<string>();
 
   const summaries = Referentiel.documents().map(doc => {

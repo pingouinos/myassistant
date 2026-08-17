@@ -11,6 +11,7 @@
 import {
   getConfig,
   DriveIndex,
+  ShortcutInfo,
   parseDriveFileId,
   ConfigError,
   ValidationError,
@@ -104,20 +105,20 @@ function activeBinding_(binding: DriveSourceEntry | undefined): DriveSourceEntry
 }
 
 function toCuratedSource_(
-  shortcut: GoogleAppsScript.Drive.File,
+  shortcut: ShortcutInfo,
   fallbackKind: CuratedSourceKind,
   binding?: DriveSourceEntry
 ): CuratedSource {
   const active = activeBinding_(binding);
-  const targetId = shortcut.getTargetId() || active?.driveId || '';
+  const targetId = shortcut.targetId || active?.driveId || '';
   return {
     sourceId: active?.id || '',
-    shortcutId: shortcut.getId(),
+    shortcutId: shortcut.id,
     targetId,
-    targetName: active?.displayName || shortcut.getName(),
-    targetMimeType: shortcut.getTargetMimeType() || '',
-    targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.getUrl(),
-    addedAt: active?.createdAt || shortcut.getDateCreated().toISOString(),
+    targetName: active?.displayName || shortcut.name,
+    targetMimeType: shortcut.targetMimeType,
+    targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.url,
+    addedAt: active?.createdAt || shortcut.createdAt,
     kind: (active?.kind as CuratedSourceKind | undefined) || fallbackKind,
     projectCodes: active?.projectCodes || [],
     labelCodes: active?.labelCodes || [],
@@ -150,17 +151,21 @@ function registryOnlySource_(binding: DriveSourceEntry): CuratedSource {
  * ligne DRIVE_SOURCES reste visible mais `assigned=false` et ne sera jamais
  * lu par le scan automatique.
  */
-export function listCuratedSources(): CuratedSource[] {
+export function listCuratedSources(knownBindings?: DriveSourceEntry[]): CuratedSource[] {
   const config = getConfig();
-  const bindings = driveSourcesRepo().findAll(true).filter(source => source.itemType === 'file');
+  // `knownBindings` évite une seconde lecture intégrale de DRIVE_SOURCES
+  // quand l'appelant vient déjà de la faire (buildDocumentSummaries) —
+  // SheetRepository n'a aucun cache, chaque findAll est un getValues().
+  const allBindings = knownBindings || driveSourcesRepo().findAll(true);
+  const bindings = allBindings.filter(source => source.itemType === 'file');
   const bindingByDriveId = new Map(bindings.map(source => [source.driveId, source]));
   const seenBindingIds = new Set<string>();
   const seenTargets = new Set<string>();
   const sources: CuratedSource[] = [];
 
   const appendShortcuts = (folderId: string, fallbackKind: CuratedSourceKind): void => {
-    DriveIndex.listShortcuts(folderId).forEach(shortcut => {
-      const targetId = shortcut.getTargetId() || '';
+    DriveIndex.listShortcutInfos(folderId).forEach(shortcut => {
+      const targetId = shortcut.targetId;
       if (targetId && seenTargets.has(targetId)) return;
       const binding = bindingByDriveId.get(targetId);
       const source = toCuratedSource_(shortcut, fallbackKind, binding);
@@ -191,9 +196,8 @@ export function listCuratedShortcutTargetIds(): string[] {
   const folderIds = Array.from(new Set([config.curatedFolderId, config.meetingNotesFolderId].filter(Boolean)));
   const targets = new Set<string>();
   folderIds.forEach(folderId => {
-    DriveIndex.listShortcuts(folderId).forEach(shortcut => {
-      const targetId = shortcut.getTargetId();
-      if (targetId) targets.add(targetId);
+    DriveIndex.listShortcutInfos(folderId).forEach(shortcut => {
+      if (shortcut.targetId) targets.add(shortcut.targetId);
     });
   });
   return Array.from(targets).sort();
