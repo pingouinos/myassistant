@@ -284,8 +284,12 @@ export class Referentiel {
    * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
    * jamais par code/nom : un renommage dans Gmail renomme la ligne
    * existante au prochain import au lieu d'en créer une seconde.
+   *
+   * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
+   * (importée avant l'ajout de la colonne, que la migration ne backfille
+   * pas) est rattachée une fois par `code`, puis suit la règle générale.
    */
-  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number } {
+  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number; adopted: number } {
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
     if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
@@ -310,39 +314,22 @@ export class Referentiel {
       gmailLabelId: String(row[gmailIdColIndex] || '')
     }));
 
-    const { toRename, toInsert, toDelete } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const { toRename, toAdopt, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
 
-    // Crée un set des indices à supprimer pour une vérification efficace
-    const toDeleteSet = new Set(toDelete);
-
-    // Applique les renommages et construit la liste des lignes à conserver
-    const keptRows: any[][] = [];
-    values.forEach((row, index) => {
-      if (toDeleteSet.has(index)) return; // Ignore les lignes à supprimer
-
-      const rename = toRename.find(r => r.rowIndex === index);
-      if (rename) {
-        row[codeColIndex] = rename.code;
-        row[labelColIndex] = rename.label;
-      }
-      keptRows.push(row);
+    toRename.forEach(({ rowIndex, code, label }) => {
+      values[rowIndex][codeColIndex] = code;
+      values[rowIndex][labelColIndex] = label;
     });
-
-    if (keptRows.length) {
-      sheet.getRange(2, 1, keptRows.length, headers.length).setValues(keptRows);
-    }
-
-    // Nettoie les lignes vides qui restent après le filtrage
-    if (toDelete.length) {
-      const newLastRow = sheet.getLastRow();
-      const desiredLastRow = 1 + keptRows.length; // Header + données conservées
-      if (newLastRow > desiredLastRow) {
-        sheet.deleteRows(desiredLastRow + 1, newLastRow - desiredLastRow);
-      }
-    }
+    // Reprise d'une ligne héritée : on écrit aussi le `gmailLabelId` manquant,
+    // sans quoi elle resterait invisible au prochain renommage.
+    toAdopt.forEach(({ rowIndex, code, label, gmailLabelId }) => {
+      values[rowIndex][codeColIndex] = code;
+      values[rowIndex][labelColIndex] = label;
+      values[rowIndex][gmailIdColIndex] = gmailLabelId;
+    });
+    if (toRename.length || toAdopt.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
 
     if (toInsert.length) {
-      const newLastRow = sheet.getLastRow();
       const newRows = toInsert.map(entry => {
         const row = headers.map(() => '');
         row[codeColIndex] = entry.code;
@@ -350,11 +337,11 @@ export class Referentiel {
         row[gmailIdColIndex] = entry.gmailLabelId;
         return row;
       });
-      sheet.getRange(newLastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
+      sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
     }
 
-    if (toRename.length || toInsert.length || toDelete.length) Referentiel.invalidateCache();
-    return { imported: toInsert.length, renamed: toRename.length };
+    if (toRename.length || toAdopt.length || toInsert.length) Referentiel.invalidateCache();
+    return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length };
   }
 
   static software(role?: SoftwareRole): Software[] {

@@ -92,7 +92,7 @@ describe('planLabelSyncFromGmail', () => {
 
   it('inserts a Gmail label never imported before', () => {
     const plan = planLabelSyncFromGmail([], [label()]);
-    expect(plan).toEqual({ toRename: [], toInsert: [label()], toDelete: [] });
+    expect(plan).toEqual({ toRename: [], toAdopt: [], toInsert: [label()] });
   });
 
   it('renames the existing row in place when a known Gmail label id now has a different name — never a duplicate', () => {
@@ -105,7 +105,7 @@ describe('planLabelSyncFromGmail', () => {
   it('does nothing when the Gmail label is unchanged — a true no-op re-import', () => {
     const existing = [label()];
     const plan = planLabelSyncFromGmail(existing, [label()]);
-    expect(plan).toEqual({ toRename: [], toInsert: [], toDelete: [] });
+    expect(plan).toEqual({ toRename: [], toAdopt: [], toInsert: [] });
   });
 
   it('never matches by code/name — only by gmailLabelId, since a name can collide by coincidence', () => {
@@ -115,43 +115,52 @@ describe('planLabelSyncFromGmail', () => {
     expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_2' })]);
   });
 
-  it('ignores a manually-created row (no gmailLabelId) entirely', () => {
+  it('adopts a legacy row (no gmailLabelId) matching by code instead of inserting a duplicate', () => {
     const existing = [label({ gmailLabelId: '' })];
     const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
+    expect(plan.toInsert).toEqual([]);
     expect(plan.toRename).toEqual([]);
+    expect(plan.toAdopt).toEqual([{ rowIndex: 0, code: 'MIGRATION', label: 'Migration', gmailLabelId: 'Label_1' }]);
+  });
+
+  it('tracks a rename through the import that follows an adoption — the duplicate the user reported', () => {
+    // Passe 1 : la ligne héritée est rattachée à son label Gmail.
+    const legacy = [label({ gmailLabelId: '' })];
+    const adoption = planLabelSyncFromGmail(legacy, [label({ gmailLabelId: 'Label_1' })]);
+    expect(adoption.toAdopt).toHaveLength(1);
+
+    // Passe 2 : le label est renommé dans Gmail — la ligne rattachée suit,
+    // au lieu de laisser l'ancien nom en place à côté du nouveau.
+    const adopted = [label({ gmailLabelId: 'Label_1' })];
+    const rename = planLabelSyncFromGmail(adopted, [label({ gmailLabelId: 'Label_1', code: 'MIGRATION_ATA92', label: 'Migration ATA92' })]);
+    expect(rename.toInsert).toEqual([]);
+    expect(rename.toRename).toEqual([{ rowIndex: 0, code: 'MIGRATION_ATA92', label: 'Migration ATA92' }]);
+  });
+
+  it('never adopts a legacy row whose code does not match — it stays untouched and the label is inserted', () => {
+    const existing = [label({ gmailLabelId: '', code: 'CUSTOM', label: 'Custom' })];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
+    expect(plan.toAdopt).toEqual([]);
     expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_1' })]);
   });
 
-  it('deletes a label whose gmailLabelId no longer exists in Gmail', () => {
-    const existing = [
-      label({ gmailLabelId: 'Label_1' }),
-      label({ gmailLabelId: 'Label_2', code: 'OTHER', label: 'Other' })
-    ];
-    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
-    expect(plan.toRename).toEqual([]);
-    expect(plan.toInsert).toEqual([]);
-    expect(plan.toDelete).toEqual([1]);
-  });
-
-  it('preserves manually-created rows (no gmailLabelId) when deleting orphaned imports', () => {
-    const existing = [
-      label({ gmailLabelId: 'Label_1' }),
-      label({ gmailLabelId: '', code: 'CUSTOM', label: 'Custom' })
-    ];
-    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
-    expect(plan.toDelete).toEqual([]);
-  });
-
-  it('handles multiple deletions and insertions in one sync', () => {
-    const existing = [
-      label({ gmailLabelId: 'Label_1' }),
-      label({ gmailLabelId: 'Label_2', code: 'REMOVED', label: 'Removed' })
-    ];
+  it('adopts a legacy row at most once, even if two Gmail labels sanitize to the same code', () => {
+    const existing = [label({ gmailLabelId: '' })];
     const plan = planLabelSyncFromGmail(existing, [
       label({ gmailLabelId: 'Label_1' }),
-      label({ gmailLabelId: 'Label_3', code: 'NEW', label: 'New' })
+      label({ gmailLabelId: 'Label_2' })
     ]);
-    expect(plan.toDelete).toEqual([1]);
-    expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_3', code: 'NEW', label: 'New' })]);
+    expect(plan.toAdopt).toEqual([{ rowIndex: 0, code: 'MIGRATION', label: 'Migration', gmailLabelId: 'Label_1' }]);
+    expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_2' })]);
+  });
+
+  it('prefers the gmailLabelId match over a legacy row carrying the same code', () => {
+    const existing = [
+      label({ gmailLabelId: '' }),
+      label({ gmailLabelId: 'Label_1' })
+    ];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1', code: 'MIGRATION_ATA92', label: 'Migration ATA92' })]);
+    expect(plan.toAdopt).toEqual([]);
+    expect(plan.toRename).toEqual([{ rowIndex: 1, code: 'MIGRATION_ATA92', label: 'Migration ATA92' }]);
   });
 });
