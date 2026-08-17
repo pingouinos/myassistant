@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 310f9cc — 2026-08-17T11:55:30.247Z
+ * Build   : 9cc9109 — 2026-08-17T12:17:22.425Z
  */
-var BUILD_INFO = { sha: '310f9cc', date: '2026-08-17T11:55:30.247Z' };
+var BUILD_INFO = { sha: '9cc9109', date: '2026-08-17T12:17:22.425Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1354,6 +1354,7 @@ var App = (() => {
   };
 
   // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
     static contentHash(extractedText) {
@@ -1447,6 +1448,44 @@ var App = (() => {
         if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
       }
       return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
     }
     /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
     static trashFile(fileId) {
@@ -2335,15 +2374,15 @@ ${line.text}` : line.text).join("\n\n");
   }
   function toCuratedSource_(shortcut, fallbackKind, binding) {
     const active = activeBinding_(binding);
-    const targetId = shortcut.getTargetId() || (active == null ? void 0 : active.driveId) || "";
+    const targetId = shortcut.targetId || (active == null ? void 0 : active.driveId) || "";
     return {
       sourceId: (active == null ? void 0 : active.id) || "",
-      shortcutId: shortcut.getId(),
+      shortcutId: shortcut.id,
       targetId,
-      targetName: (active == null ? void 0 : active.displayName) || shortcut.getName(),
-      targetMimeType: shortcut.getTargetMimeType() || "",
-      targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.getUrl(),
-      addedAt: (active == null ? void 0 : active.createdAt) || shortcut.getDateCreated().toISOString(),
+      targetName: (active == null ? void 0 : active.displayName) || shortcut.name,
+      targetMimeType: shortcut.targetMimeType,
+      targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.url,
+      addedAt: (active == null ? void 0 : active.createdAt) || shortcut.createdAt,
       kind: (active == null ? void 0 : active.kind) || fallbackKind,
       projectCodes: (active == null ? void 0 : active.projectCodes) || [],
       labelCodes: (active == null ? void 0 : active.labelCodes) || [],
@@ -2369,16 +2408,17 @@ ${line.text}` : line.text).join("\n\n");
       shortcutMissing: true
     };
   }
-  function listCuratedSources() {
+  function listCuratedSources(knownBindings) {
     const config = getConfig();
-    const bindings = driveSourcesRepo().findAll(true).filter((source) => source.itemType === "file");
+    const allBindings = knownBindings || driveSourcesRepo().findAll(true);
+    const bindings = allBindings.filter((source) => source.itemType === "file");
     const bindingByDriveId = new Map(bindings.map((source) => [source.driveId, source]));
     const seenBindingIds = /* @__PURE__ */ new Set();
     const seenTargets = /* @__PURE__ */ new Set();
     const sources = [];
     const appendShortcuts = (folderId, fallbackKind) => {
-      DriveIndex.listShortcuts(folderId).forEach((shortcut) => {
-        const targetId = shortcut.getTargetId() || "";
+      DriveIndex.listShortcutInfos(folderId).forEach((shortcut) => {
+        const targetId = shortcut.targetId;
         if (targetId && seenTargets.has(targetId)) return;
         const binding = bindingByDriveId.get(targetId);
         const source = toCuratedSource_(shortcut, fallbackKind, binding);
@@ -2399,9 +2439,8 @@ ${line.text}` : line.text).join("\n\n");
     const folderIds = Array.from(new Set([config.curatedFolderId, config.meetingNotesFolderId].filter(Boolean)));
     const targets = /* @__PURE__ */ new Set();
     folderIds.forEach((folderId) => {
-      DriveIndex.listShortcuts(folderId).forEach((shortcut) => {
-        const targetId = shortcut.getTargetId();
-        if (targetId) targets.add(targetId);
+      DriveIndex.listShortcutInfos(folderId).forEach((shortcut) => {
+        if (shortcut.targetId) targets.add(shortcut.targetId);
       });
     });
     return Array.from(targets).sort();
@@ -2739,9 +2778,10 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     const softwareLabels = labelMap_(Referentiel.software());
     const projectLabels = labelMap_(Referentiel.projects());
     const typeLabels = labelMap_(Referentiel.docTypes());
-    const curatedSourceList = listCuratedSources();
+    const driveSources = Referentiel.driveSources(true);
+    const curatedSourceList = listCuratedSources(driveSources);
     const curatedSources = new Map(curatedSourceList.map((source) => [source.targetId, source]));
-    const governedSources = new Map(Referentiel.driveSources(true).map((source) => [source.driveId, source]));
+    const governedSources = new Map(driveSources.map((source) => [source.driveId, source]));
     const exploredDriveIds = /* @__PURE__ */ new Set();
     const summaries = Referentiel.documents().map((doc) => {
       var _a, _b, _c;

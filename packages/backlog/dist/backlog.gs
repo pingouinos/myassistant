@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 310f9cc — 2026-08-17T11:55:29.971Z
+ * Build   : 9cc9109 — 2026-08-17T12:17:22.129Z
  */
-var BUILD_INFO = { sha: '310f9cc', date: '2026-08-17T11:55:29.971Z' };
+var BUILD_INFO = { sha: '9cc9109', date: '2026-08-17T12:17:22.129Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1194,6 +1194,7 @@ var App = (() => {
   };
 
   // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
     static contentHash(extractedText) {
@@ -1287,6 +1288,44 @@ var App = (() => {
         if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
       }
       return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
     }
     /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
     static trashFile(fileId) {
