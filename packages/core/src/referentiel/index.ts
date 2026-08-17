@@ -310,15 +310,39 @@ export class Referentiel {
       gmailLabelId: String(row[gmailIdColIndex] || '')
     }));
 
-    const { toRename, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const { toRename, toInsert, toDelete } = planLabelSyncFromGmail(existingRows, gmailLabels);
 
-    toRename.forEach(({ rowIndex, code, label }) => {
-      values[rowIndex][codeColIndex] = code;
-      values[rowIndex][labelColIndex] = label;
+    // Crée un set des indices à supprimer pour une vérification efficace
+    const toDeleteSet = new Set(toDelete);
+
+    // Applique les renommages et construit la liste des lignes à conserver
+    const keptRows: any[][] = [];
+    values.forEach((row, index) => {
+      if (toDeleteSet.has(index)) return; // Ignore les lignes à supprimer
+
+      const rename = toRename.find(r => r.rowIndex === index);
+      if (rename) {
+        row[codeColIndex] = rename.code;
+        row[labelColIndex] = rename.label;
+      }
+      keptRows.push(row);
     });
-    if (toRename.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
+
+    if (keptRows.length) {
+      sheet.getRange(2, 1, keptRows.length, headers.length).setValues(keptRows);
+    }
+
+    // Nettoie les lignes vides qui restent après le filtrage
+    if (toDelete.length) {
+      const newLastRow = sheet.getLastRow();
+      const desiredLastRow = 1 + keptRows.length; // Header + données conservées
+      if (newLastRow > desiredLastRow) {
+        sheet.deleteRows(desiredLastRow + 1, newLastRow - desiredLastRow);
+      }
+    }
 
     if (toInsert.length) {
+      const newLastRow = sheet.getLastRow();
       const newRows = toInsert.map(entry => {
         const row = headers.map(() => '');
         row[codeColIndex] = entry.code;
@@ -326,10 +350,10 @@ export class Referentiel {
         row[gmailIdColIndex] = entry.gmailLabelId;
         return row;
       });
-      sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
+      sheet.getRange(newLastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
     }
 
-    if (toRename.length || toInsert.length) Referentiel.invalidateCache();
+    if (toRename.length || toInsert.length || toDelete.length) Referentiel.invalidateCache();
     return { imported: toInsert.length, renamed: toRename.length };
   }
 

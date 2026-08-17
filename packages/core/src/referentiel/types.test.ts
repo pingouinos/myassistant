@@ -92,7 +92,7 @@ describe('planLabelSyncFromGmail', () => {
 
   it('inserts a Gmail label never imported before', () => {
     const plan = planLabelSyncFromGmail([], [label()]);
-    expect(plan).toEqual({ toRename: [], toInsert: [label()] });
+    expect(plan).toEqual({ toRename: [], toInsert: [label()], toDelete: [] });
   });
 
   it('renames the existing row in place when a known Gmail label id now has a different name — never a duplicate', () => {
@@ -105,7 +105,7 @@ describe('planLabelSyncFromGmail', () => {
   it('does nothing when the Gmail label is unchanged — a true no-op re-import', () => {
     const existing = [label()];
     const plan = planLabelSyncFromGmail(existing, [label()]);
-    expect(plan).toEqual({ toRename: [], toInsert: [] });
+    expect(plan).toEqual({ toRename: [], toInsert: [], toDelete: [] });
   });
 
   it('never matches by code/name — only by gmailLabelId, since a name can collide by coincidence', () => {
@@ -120,5 +120,38 @@ describe('planLabelSyncFromGmail', () => {
     const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
     expect(plan.toRename).toEqual([]);
     expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_1' })]);
+  });
+
+  it('deletes a label whose gmailLabelId no longer exists in Gmail', () => {
+    const existing = [
+      label({ gmailLabelId: 'Label_1' }),
+      label({ gmailLabelId: 'Label_2', code: 'OTHER', label: 'Other' })
+    ];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
+    expect(plan.toRename).toEqual([]);
+    expect(plan.toInsert).toEqual([]);
+    expect(plan.toDelete).toEqual([1]);
+  });
+
+  it('preserves manually-created rows (no gmailLabelId) when deleting orphaned imports', () => {
+    const existing = [
+      label({ gmailLabelId: 'Label_1' }),
+      label({ gmailLabelId: '', code: 'CUSTOM', label: 'Custom' })
+    ];
+    const plan = planLabelSyncFromGmail(existing, [label({ gmailLabelId: 'Label_1' })]);
+    expect(plan.toDelete).toEqual([]);
+  });
+
+  it('handles multiple deletions and insertions in one sync', () => {
+    const existing = [
+      label({ gmailLabelId: 'Label_1' }),
+      label({ gmailLabelId: 'Label_2', code: 'REMOVED', label: 'Removed' })
+    ];
+    const plan = planLabelSyncFromGmail(existing, [
+      label({ gmailLabelId: 'Label_1' }),
+      label({ gmailLabelId: 'Label_3', code: 'NEW', label: 'New' })
+    ]);
+    expect(plan.toDelete).toEqual([1]);
+    expect(plan.toInsert).toEqual([label({ gmailLabelId: 'Label_3', code: 'NEW', label: 'New' })]);
   });
 });

@@ -120,18 +120,23 @@ export interface LabelRename {
 export interface LabelSyncPlan {
   toRename: LabelRename[];
   toInsert: Label[];
+  toDelete: number[];
 }
 
 export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label[]): LabelSyncPlan {
   const indexByGmailId = new Map<string, number>();
+  const existingGmailIds = new Set<string>();
+
   existingRows.forEach((row, i) => {
     if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
   });
 
   const toRename: LabelRename[] = [];
   const toInsert: Label[] = [];
+  const toDelete: number[] = [];
 
   gmailLabels.forEach(({ gmailLabelId, code, label }) => {
+    existingGmailIds.add(gmailLabelId);
     const rowIndex = indexByGmailId.get(gmailLabelId);
     if (rowIndex === undefined) {
       toInsert.push({ code, label, gmailLabelId });
@@ -143,7 +148,14 @@ export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label
     }
   });
 
-  return { toRename, toInsert };
+  // Supprime les labels importés dont le gmailLabelId n'existe plus
+  indexByGmailId.forEach((rowIndex, gmailLabelId) => {
+    if (!existingGmailIds.has(gmailLabelId)) {
+      toDelete.push(rowIndex);
+    }
+  });
+
+  return { toRename, toInsert, toDelete };
 }
 
 // ---------------------------------------------------------------------------
