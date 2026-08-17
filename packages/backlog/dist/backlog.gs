@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 951e8d3 — 2026-08-17T08:19:37.566Z
+ * Build   : de8cd7c — 2026-08-17T11:35:59.119Z
  */
-var BUILD_INFO = { sha: '951e8d3', date: '2026-08-17T08:19:37.566Z' };
+var BUILD_INFO = { sha: 'de8cd7c', date: '2026-08-17T11:35:59.119Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -644,31 +644,33 @@ var App = (() => {
   };
   function planLabelSyncFromGmail(existingRows, gmailLabels) {
     const indexByGmailId = /* @__PURE__ */ new Map();
-    const existingGmailIds = /* @__PURE__ */ new Set();
+    const legacyIndexByCode = /* @__PURE__ */ new Map();
     existingRows.forEach((row, i) => {
       if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+      else if (row.code && !legacyIndexByCode.has(row.code)) legacyIndexByCode.set(row.code, i);
     });
     const toRename = [];
+    const toAdopt = [];
     const toInsert = [];
-    const toDelete = [];
+    const claimedLegacyRows = /* @__PURE__ */ new Set();
     gmailLabels.forEach(({ gmailLabelId, code, label }) => {
-      existingGmailIds.add(gmailLabelId);
       const rowIndex = indexByGmailId.get(gmailLabelId);
-      if (rowIndex === void 0) {
-        toInsert.push({ code, label, gmailLabelId });
+      if (rowIndex !== void 0) {
+        const existing = existingRows[rowIndex];
+        if (existing.code !== code || existing.label !== label) {
+          toRename.push({ rowIndex, code, label });
+        }
         return;
       }
-      const existing = existingRows[rowIndex];
-      if (existing.code !== code || existing.label !== label) {
-        toRename.push({ rowIndex, code, label });
+      const legacyRowIndex = legacyIndexByCode.get(code);
+      if (legacyRowIndex !== void 0 && !claimedLegacyRows.has(legacyRowIndex)) {
+        claimedLegacyRows.add(legacyRowIndex);
+        toAdopt.push({ rowIndex: legacyRowIndex, code, label, gmailLabelId });
+        return;
       }
+      toInsert.push({ code, label, gmailLabelId });
     });
-    indexByGmailId.forEach((rowIndex, gmailLabelId) => {
-      if (!existingGmailIds.has(gmailLabelId)) {
-        toDelete.push(rowIndex);
-      }
-    });
-    return { toRename, toInsert, toDelete };
+    return { toRename, toAdopt, toInsert };
   }
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
@@ -928,6 +930,10 @@ var App = (() => {
      * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
      * jamais par code/nom : un renommage dans Gmail renomme la ligne
      * existante au prochain import au lieu d'en créer une seconde.
+     *
+     * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
+     * (importée avant l'ajout de la colonne, que la migration ne backfille
+     * pas) est rattachée une fois par `code`, puis suit la règle générale.
      */
     static syncLabelsFromGmail(gmailLabels) {
       const ss = SpreadsheetApp.openById(referentielId());
@@ -950,30 +956,18 @@ var App = (() => {
         label: String(row[labelColIndex] || ""),
         gmailLabelId: String(row[gmailIdColIndex] || "")
       }));
-      const { toRename, toInsert, toDelete } = planLabelSyncFromGmail(existingRows, gmailLabels);
-      const toDeleteSet = new Set(toDelete);
-      const keptRows = [];
-      values.forEach((row, index) => {
-        if (toDeleteSet.has(index)) return;
-        const rename = toRename.find((r) => r.rowIndex === index);
-        if (rename) {
-          row[codeColIndex] = rename.code;
-          row[labelColIndex] = rename.label;
-        }
-        keptRows.push(row);
+      const { toRename, toAdopt, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+      toRename.forEach(({ rowIndex, code, label }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
       });
-      if (keptRows.length) {
-        sheet.getRange(2, 1, keptRows.length, headers.length).setValues(keptRows);
-      }
-      if (toDelete.length) {
-        const newLastRow = sheet.getLastRow();
-        const desiredLastRow = 1 + keptRows.length;
-        if (newLastRow > desiredLastRow) {
-          sheet.deleteRows(desiredLastRow + 1, newLastRow - desiredLastRow);
-        }
-      }
+      toAdopt.forEach(({ rowIndex, code, label, gmailLabelId }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+        values[rowIndex][gmailIdColIndex] = gmailLabelId;
+      });
+      if (toRename.length || toAdopt.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
       if (toInsert.length) {
-        const newLastRow = sheet.getLastRow();
         const newRows = toInsert.map((entry) => {
           const row = headers.map(() => "");
           row[codeColIndex] = entry.code;
@@ -981,10 +975,10 @@ var App = (() => {
           row[gmailIdColIndex] = entry.gmailLabelId;
           return row;
         });
-        sheet.getRange(newLastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
+        sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
       }
-      if (toRename.length || toInsert.length || toDelete.length) _Referentiel.invalidateCache();
-      return { imported: toInsert.length, renamed: toRename.length };
+      if (toRename.length || toAdopt.length || toInsert.length) _Referentiel.invalidateCache();
+      return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length };
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
