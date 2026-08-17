@@ -19,8 +19,10 @@ import {
   addCuratedSource,
   updateCuratedSourceAssignment,
   removeCuratedSource,
+  importCuratedSourcesFromCsv,
   CuratedSource,
-  CuratedSourceKind
+  CuratedSourceKind,
+  CsvImportRowResult
 } from './sources';
 import { DRIVE_SCAN_JOB_NAME } from './jobs';
 import { buildDocumentSummaries, DocumentSummary } from './documents';
@@ -251,6 +253,9 @@ export const api = {
   },
   removeCuratedSource(sourceIdOrShortcutId: string): void {
     removeCuratedSource(sourceIdOrShortcutId);
+  },
+  importCuratedSourcesFromCsv(csvText: string): CsvImportRowResult[] {
+    return importCuratedSourcesFromCsv(csvText);
   },
   getDocuments(): DocumentSummary[] {
     return buildDocumentSummaries();

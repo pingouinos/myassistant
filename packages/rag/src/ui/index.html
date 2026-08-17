@@ -78,6 +78,7 @@
           <span class="card-icon" data-icon="fileText"></span>
           <h2 data-i18n="documents.title"></h2>
           <button id="btn-add-individual-source" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="documents.curatedSources.addButton"></span></button>
+          <button id="btn-import-csv" type="button" class="btn-ghost btn-small"><span data-icon="fileText"></span> <span data-i18n="csvImport.button"></span></button>
           <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
         </div>
         <p data-i18n="documents.desc"></p>
@@ -138,6 +139,23 @@
           <button type="button" id="curated-add-cancel" class="btn-ghost" data-i18n="action.cancel"></button>
         </div>
         <div id="curated-sources-result" class="stat-list"></div>
+      </article>
+
+      <article id="csv-import-form-card" class="card card-wide" hidden>
+        <div class="card-head">
+          <span class="card-icon" data-icon="fileText"></span>
+          <h2 data-i18n="csvImport.title"></h2>
+        </div>
+        <p class="field-hint" data-i18n="csvImport.desc"></p>
+        <p class="field-hint">
+          <button type="button" id="csv-import-download-sample" class="btn-ghost btn-small"><span data-icon="fileText"></span> <span data-i18n="csvImport.downloadSample"></span></button>
+        </p>
+        <div class="curated-add-row">
+          <input type="file" id="csv-import-file" accept=".csv">
+          <button type="button" id="csv-import-btn" class="btn-primary"><span data-icon="fileText"></span> <span data-i18n="csvImport.import"></span></button>
+          <button type="button" id="csv-import-cancel" class="btn-ghost" data-i18n="action.cancel"></button>
+        </div>
+        <div id="csv-import-result" class="stat-list"></div>
       </article>
     </section>
 
