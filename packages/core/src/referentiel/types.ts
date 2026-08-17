@@ -117,33 +117,64 @@ export interface LabelRename {
   label: string;
 }
 
+/**
+ * Ligne héritée (importée avant l'existence de la colonne `gmailLabelId`,
+ * que `scripts/migrate-unified-labels.mjs` ajoute sans backfill) rattachée
+ * après coup à son label Gmail, par `code` faute de mieux. Sans cette
+ * reprise, une telle ligne n'est jamais retrouvée : le renommage suivant
+ * l'ignore et insère un doublon en laissant l'ancien nom en place.
+ */
+export interface LabelAdoption {
+  rowIndex: number;
+  code: string;
+  label: string;
+  gmailLabelId: string;
+}
+
 export interface LabelSyncPlan {
   toRename: LabelRename[];
+  toAdopt: LabelAdoption[];
   toInsert: Label[];
 }
 
 export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label[]): LabelSyncPlan {
   const indexByGmailId = new Map<string, number>();
+  // Lignes sans `gmailLabelId` — seules candidates à une reprise par `code`.
+  // Première occurrence seulement : un doublon de code déjà présent dans la
+  // feuille ne doit pas faire adopter deux lignes par le même label Gmail.
+  const legacyIndexByCode = new Map<string, number>();
+
   existingRows.forEach((row, i) => {
     if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+    else if (row.code && !legacyIndexByCode.has(row.code)) legacyIndexByCode.set(row.code, i);
   });
 
   const toRename: LabelRename[] = [];
+  const toAdopt: LabelAdoption[] = [];
   const toInsert: Label[] = [];
+  const claimedLegacyRows = new Set<number>();
 
   gmailLabels.forEach(({ gmailLabelId, code, label }) => {
     const rowIndex = indexByGmailId.get(gmailLabelId);
-    if (rowIndex === undefined) {
-      toInsert.push({ code, label, gmailLabelId });
+    if (rowIndex !== undefined) {
+      const existing = existingRows[rowIndex];
+      if (existing.code !== code || existing.label !== label) {
+        toRename.push({ rowIndex, code, label });
+      }
       return;
     }
-    const existing = existingRows[rowIndex];
-    if (existing.code !== code || existing.label !== label) {
-      toRename.push({ rowIndex, code, label });
+
+    const legacyRowIndex = legacyIndexByCode.get(code);
+    if (legacyRowIndex !== undefined && !claimedLegacyRows.has(legacyRowIndex)) {
+      claimedLegacyRows.add(legacyRowIndex);
+      toAdopt.push({ rowIndex: legacyRowIndex, code, label, gmailLabelId });
+      return;
     }
+
+    toInsert.push({ code, label, gmailLabelId });
   });
 
-  return { toRename, toInsert };
+  return { toRename, toAdopt, toInsert };
 }
 
 // ---------------------------------------------------------------------------

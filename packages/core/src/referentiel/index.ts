@@ -284,8 +284,12 @@ export class Referentiel {
    * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
    * jamais par code/nom : un renommage dans Gmail renomme la ligne
    * existante au prochain import au lieu d'en créer une seconde.
+   *
+   * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
+   * (importée avant l'ajout de la colonne, que la migration ne backfille
+   * pas) est rattachée une fois par `code`, puis suit la règle générale.
    */
-  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number } {
+  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number; adopted: number } {
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
     if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
@@ -310,13 +314,20 @@ export class Referentiel {
       gmailLabelId: String(row[gmailIdColIndex] || '')
     }));
 
-    const { toRename, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const { toRename, toAdopt, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
 
     toRename.forEach(({ rowIndex, code, label }) => {
       values[rowIndex][codeColIndex] = code;
       values[rowIndex][labelColIndex] = label;
     });
-    if (toRename.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
+    // Reprise d'une ligne héritée : on écrit aussi le `gmailLabelId` manquant,
+    // sans quoi elle resterait invisible au prochain renommage.
+    toAdopt.forEach(({ rowIndex, code, label, gmailLabelId }) => {
+      values[rowIndex][codeColIndex] = code;
+      values[rowIndex][labelColIndex] = label;
+      values[rowIndex][gmailIdColIndex] = gmailLabelId;
+    });
+    if (toRename.length || toAdopt.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
 
     if (toInsert.length) {
       const newRows = toInsert.map(entry => {
@@ -329,8 +340,8 @@ export class Referentiel {
       sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
     }
 
-    if (toRename.length || toInsert.length) Referentiel.invalidateCache();
-    return { imported: toInsert.length, renamed: toRename.length };
+    if (toRename.length || toAdopt.length || toInsert.length) Referentiel.invalidateCache();
+    return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length };
   }
 
   static software(role?: SoftwareRole): Software[] {
