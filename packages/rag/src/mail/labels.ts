@@ -84,15 +84,20 @@ export interface GmailLabelImportResult {
   renamed: number;
   /** Lignes héritées sans `gmailLabelId` rattachées à leur label Gmail lors de cet import — non nul une seule fois, sur le premier import qui suit la migration. */
   adopted: number;
+  /** Lignes retirées faute de label Gmail correspondant : ancien nom laissé par un renommage, label supprimé dans Gmail, ou doublon d'un import antérieur. */
+  removed: number;
   skipped: number;
 }
 
 /**
  * Synchronise les labels Gmail créés par l'utilisateur vers le référentiel
- * `LABELS` (classification de contenu, voir core/labels) — additif,
- * jamais de suppression. Un label déjà importé est retrouvé par son ID
- * Gmail (jamais par nom, qui peut changer) : un renommage dans Gmail
- * renomme la ligne existante au lieu d'en créer une seconde en double.
+ * `LABELS` (classification de contenu, voir core/labels). Gmail est la
+ * source de vérité et `LABELS` en est le miroir : `rag` n'expose aucune
+ * création/édition de label, donc une ligne sans label Gmail correspondant
+ * n'a plus de raison d'être et est retirée. Un label déjà importé est
+ * retrouvé par son ID Gmail (jamais par nom, qui peut changer) : un
+ * renommage renomme la ligne existante au lieu d'en créer une seconde,
+ * et l'ancien nom ne subsiste pas à côté du nouveau.
  *
  * Une ligne antérieure à la colonne `gmailLabelId` n'en porte aucun
  * (`scripts/migrate-unified-labels.mjs` ajoute la colonne sans backfill) :
@@ -110,8 +115,8 @@ export function importGmailLabelsAsClassificationLabels(): GmailLabelImportResul
       return false;
     });
 
-  const { imported, renamed, adopted } = Referentiel.syncLabelsFromGmail(entries);
-  return { imported, renamed, adopted, skipped };
+  const { imported, renamed, adopted, removed } = Referentiel.syncLabelsFromGmail(entries);
+  return { imported, renamed, adopted, removed, skipped };
 }
 
 let permanentLabelIdCache: string | null | undefined;

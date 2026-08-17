@@ -281,15 +281,20 @@ export class Referentiel {
   /**
    * Synchronise LABELS depuis Gmail (source de vérité, voir mail/labels.ts)
    * en un seul passage — une lecture, un lot de renommages en place, un lot
-   * d'insertions. Un label déjà importé est retrouvé par `gmailLabelId`,
-   * jamais par code/nom : un renommage dans Gmail renomme la ligne
-   * existante au prochain import au lieu d'en créer une seconde.
+   * d'insertions, un retrait des lignes devenues sans correspondance.
+   * Un label déjà importé est retrouvé par `gmailLabelId`, jamais par
+   * code/nom : un renommage dans Gmail renomme la ligne existante au
+   * prochain import au lieu d'en créer une seconde.
    *
    * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
    * (importée avant l'ajout de la colonne, que la migration ne backfille
    * pas) est rattachée une fois par `code`, puis suit la règle générale.
+   *
+   * `LABELS` étant un miroir de Gmail (voir `planLabelSyncFromGmail`),
+   * toute ligne sans label Gmail correspondant est retirée — c'est ce
+   * qui fait disparaître l'ancien nom après un renommage.
    */
-  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number; adopted: number } {
+  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number; adopted: number; removed: number } {
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
     if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
@@ -314,7 +319,10 @@ export class Referentiel {
       gmailLabelId: String(row[gmailIdColIndex] || '')
     }));
 
-    const { toRename, toAdopt, toInsert } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const { toRename, toAdopt, toInsert, toRemove } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    if (!toRename.length && !toAdopt.length && !toInsert.length && !toRemove.length) {
+      return { imported: 0, renamed: 0, adopted: 0, removed: 0 };
+    }
 
     toRename.forEach(({ rowIndex, code, label }) => {
       values[rowIndex][codeColIndex] = code;
@@ -327,21 +335,25 @@ export class Referentiel {
       values[rowIndex][labelColIndex] = label;
       values[rowIndex][gmailIdColIndex] = gmailLabelId;
     });
-    if (toRename.length || toAdopt.length) sheet.getRange(2, 1, values.length, headers.length).setValues(values);
 
-    if (toInsert.length) {
-      const newRows = toInsert.map(entry => {
-        const row = headers.map(() => '');
-        row[codeColIndex] = entry.code;
-        row[labelColIndex] = entry.label;
-        row[gmailIdColIndex] = entry.gmailLabelId;
-        return row;
-      });
-      sheet.getRange(lastRow + 1, 1, newRows.length, headers.length).setValues(newRows);
-    }
+    // Le bloc de données est reconstruit en entier plutôt que corrigé ligne à
+    // ligne : les retraits décalent les index, et `deleteRow` en boucle coûte
+    // un appel par ligne tout en touchant la mise en forme de la feuille.
+    const removed = new Set(toRemove);
+    const finalRows = values.filter((_, i) => !removed.has(i));
+    toInsert.forEach(entry => {
+      const row = headers.map(() => '');
+      row[codeColIndex] = entry.code;
+      row[labelColIndex] = entry.label;
+      row[gmailIdColIndex] = entry.gmailLabelId;
+      finalRows.push(row);
+    });
 
-    if (toRename.length || toAdopt.length || toInsert.length) Referentiel.invalidateCache();
-    return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length };
+    if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+    if (finalRows.length) sheet.getRange(2, 1, finalRows.length, headers.length).setValues(finalRows);
+
+    Referentiel.invalidateCache();
+    return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length, removed: toRemove.length };
   }
 
   static software(role?: SoftwareRole): Software[] {
