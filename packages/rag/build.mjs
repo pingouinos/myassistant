@@ -42,6 +42,7 @@ const footerFunctions = [
   'function api_createProjectPlannerWorkbook(code) { return App.api.createProjectPlannerWorkbook(code); }',
   'function api_associateProjectPlannerWorkbook(code, urlOrId) { return App.api.associateProjectPlannerWorkbook(code, urlOrId); }',
   'function api_removeProjectPlannerWorkbook(code) { return App.api.removeProjectPlannerWorkbook(code); }',
+  'function api_invalidateReferentielCache() { return App.api.invalidateReferentielCache(); }',
   'function version() { return BUILD_INFO; }'
 ];
 

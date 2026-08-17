@@ -297,5 +297,8 @@ export const api = {
   },
   removeProjectPlannerWorkbook(code: string): Project {
     return removeProjectPlannerWorkbook(code);
+  },
+  invalidateReferentielCache(): void {
+    Referentiel.invalidateCache();
   }
 };
