@@ -28,6 +28,7 @@ const footerFunctions = [
   'function api_addCuratedSource(urlOrId, kind, projectCodes, labelCodes) { return App.api.addCuratedSource(urlOrId, kind, projectCodes, labelCodes); }',
   'function api_updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes) { return App.api.updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes); }',
   'function api_removeCuratedSource(sourceIdOrShortcutId) { return App.api.removeCuratedSource(sourceIdOrShortcutId); }',
+  'function api_importCuratedSourcesFromCsv(csvText) { return App.api.importCuratedSourcesFromCsv(csvText); }',
   'function api_getDocuments() { return App.api.getDocuments(); }',
   'function api_listLabels() { return App.api.listLabels(); }',
   'function api_importGmailLabels() { return App.api.importGmailLabels(); }',

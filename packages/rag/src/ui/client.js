@@ -152,6 +152,14 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
     'documents.curatedSources.loadError': 'Erreur de chargement : ',
+    'csvImport.button': 'Importer un CSV',
+    'csvImport.title': 'Import CSV de sources',
+    'csvImport.desc': 'Colonnes attendues : url (obligatoire), kind (document ou meetingNote, défaut document), projectCodes (obligatoire), labelCodes (optionnel). Première ligne = en-têtes, ordre libre. Plusieurs valeurs dans une colonne : séparées par « | » (ex. ALPHA|BETA).',
+    'csvImport.downloadSample': 'Télécharger un exemple',
+    'csvImport.import': 'Importer',
+    'csvImport.summary': '{succeeded} importée(s), {failed} échec(s).',
+    'csvImport.error': 'Erreur : ',
+    'csvImport.readError': 'Impossible de lire ce fichier.',
     'labels.title': 'Labels',
     'labels.desc': 'Gmail sert de référentiel : créez/renommez vos labels directement dans Gmail, puis importez-les ici pour classer documents et fils de discussion. Aucune création manuelle côté MyAssistant.',
     'labels.importButton': 'Importer depuis Gmail',
@@ -372,6 +380,14 @@ var STRINGS = {
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
     'documents.curatedSources.loadError': 'Load error: ',
+    'csvImport.button': 'Import a CSV',
+    'csvImport.title': 'CSV source import',
+    'csvImport.desc': 'Expected columns: url (required), kind (document or meetingNote, defaults to document), projectCodes (required), labelCodes (optional). First row = headers, any order. Multiple values in a column: separated by "|" (e.g. ALPHA|BETA).',
+    'csvImport.downloadSample': 'Download a sample',
+    'csvImport.import': 'Import',
+    'csvImport.summary': '{succeeded} imported, {failed} failed.',
+    'csvImport.error': 'Error: ',
+    'csvImport.readError': 'Could not read this file.',
     'labels.title': 'Labels',
     'labels.desc': 'Gmail is the source of truth: create/rename labels directly in Gmail, then import them here to classify documents and threads. No manual creation on the MyAssistant side.',
     'labels.importButton': 'Import from Gmail',
@@ -1475,6 +1491,7 @@ function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes) 
 }
 
 function showCuratedSourceForm() {
+  hideCsvImportForm();
   var card = document.getElementById('curated-source-form-card');
   card.hidden = false;
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1528,6 +1545,94 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
     .api_addCuratedSource(url, kind, projectCodes, labelCodes);
+});
+
+// ----------------------------------------------------------------------
+// Import CSV (issue #47) — chaque ligne appelle addCuratedSource côté
+// serveur (déjà idempotent) ; les erreurs restent locales à leur ligne,
+// jamais un échec en cascade sur tout le fichier.
+// ----------------------------------------------------------------------
+function showCsvImportForm() {
+  hideCuratedSourceForm();
+  var card = document.getElementById('csv-import-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCsvImportForm() {
+  document.getElementById('csv-import-form-card').hidden = true;
+}
+
+function resetCsvImportForm() {
+  document.getElementById('csv-import-file').value = '';
+  document.getElementById('csv-import-result').innerHTML = '';
+}
+
+document.getElementById('btn-import-csv').addEventListener('click', function () {
+  showCsvImportForm();
+});
+
+document.getElementById('csv-import-cancel').addEventListener('click', function () {
+  resetCsvImportForm();
+  hideCsvImportForm();
+});
+
+document.getElementById('csv-import-download-sample').addEventListener('click', function () {
+  var sample = 'url,kind,projectCodes,labelCodes\n' +
+    'https://drive.google.com/file/d/EXEMPLE_ID/view,document,ALPHA|BETA,MIGRATION\n';
+  var blob = new Blob([sample], { type: 'text/csv' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = 'myassistant-sources-exemple.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+});
+
+function renderCsvImportResults(results) {
+  var succeeded = results.filter(function (r) { return r.success; }).length;
+  var failed = results.filter(function (r) { return !r.success; });
+  var html = '<div class="pill ' + (failed.length ? 'pill-warning' : 'pill-success') + '">' +
+    escapeHtml(t('csvImport.summary').replace('{succeeded}', succeeded).replace('{failed}', failed.length)) + '</div>';
+  if (failed.length) {
+    html += failed.map(function (r) {
+      return '<div class="error-text">' + escapeHtml(r.url || '(url vide)') + ' — ' + escapeHtml(r.error || '') + '</div>';
+    }).join('');
+  }
+  document.getElementById('csv-import-result').innerHTML = html;
+}
+
+document.getElementById('csv-import-btn').addEventListener('click', function () {
+  var fileInput = document.getElementById('csv-import-file');
+  var file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  var button = document.getElementById('csv-import-btn');
+  var result = document.getElementById('csv-import-result');
+  button.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+
+  var reader = new FileReader();
+  reader.onload = function () {
+    google.script.run
+      .withSuccessHandler(function (results) {
+        button.disabled = false;
+        renderCsvImportResults(results);
+        documentsLoaded = false;
+        loadDocuments();
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        result.innerHTML = '<div class="error-text">' + escapeHtml(t('csvImport.error') + errorMessage(err)) + '</div>';
+      })
+      .api_importCuratedSourcesFromCsv(String(reader.result || ''));
+  };
+  reader.onerror = function () {
+    button.disabled = false;
+    result.innerHTML = '<div class="error-text">' + escapeHtml(t('csvImport.readError')) + '</div>';
+  };
+  reader.readAsText(file);
 });
 
 // ----------------------------------------------------------------------

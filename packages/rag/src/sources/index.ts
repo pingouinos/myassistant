@@ -365,3 +365,76 @@ export function removeCuratedSource(sourceIdOrShortcutId: string): void {
   }
   resetDriveCursor_();
 }
+
+// ---------------------------------------------------------------------------
+// Import CSV (issue #47) — colonnes résolues par nom d'en-tête (insensible
+// à la casse, ordre libre), jamais par position. `|` sépare les valeurs
+// d'une colonne multi-valeurs (url,kind,projectCodes,labelCodes).
+// ---------------------------------------------------------------------------
+
+export interface CsvImportRow {
+  url: string;
+  kind: CuratedSourceKind;
+  projectCodes: string[];
+  labelCodes: string[];
+}
+
+export interface CsvImportRowResult {
+  url: string;
+  success: boolean;
+  error?: string;
+}
+
+const CSV_MULTI_VALUE_SEPARATOR = '|';
+
+function splitCsvLine_(line: string): string[] {
+  return line.split(',').map(cell => cell.trim());
+}
+
+function splitMultiValue_(cell: string | undefined): string[] {
+  return (cell || '').split(CSV_MULTI_VALUE_SEPARATOR).map(v => v.trim()).filter(Boolean);
+}
+
+/**
+ * Cœur pur, testable hors GAS — découpage volontairement simple (pas de
+ * support des champs entre guillemets RFC4180) : aucune des colonnes
+ * attendues ne contient jamais de virgule en pratique. La validation de
+ * contenu (URL invalide, code projet inconnu...) n'est pas dupliquée ici,
+ * elle reste celle d'`addCuratedSource`, capturée par ligne à l'appel.
+ */
+export function parseCsvRows(csvText: string): CsvImportRow[] {
+  const lines = csvText.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) return [];
+
+  const headers = splitCsvLine_(lines[0]).map(h => h.toLowerCase());
+  const urlIndex = headers.indexOf('url');
+  const projectCodesIndex = headers.indexOf('projectcodes');
+  const kindIndex = headers.indexOf('kind');
+  const labelCodesIndex = headers.indexOf('labelcodes');
+
+  if (urlIndex === -1) throw new ValidationError('CSV column "url" not found in the header row.');
+  if (projectCodesIndex === -1) throw new ValidationError('CSV column "projectCodes" not found in the header row.');
+
+  return lines.slice(1).map(line => {
+    const cells = splitCsvLine_(line);
+    const kindCell = kindIndex === -1 ? '' : cells[kindIndex];
+    return {
+      url: cells[urlIndex] || '',
+      kind: kindCell === 'meetingNote' ? 'meetingNote' : 'document',
+      projectCodes: splitMultiValue_(cells[projectCodesIndex]),
+      labelCodes: labelCodesIndex === -1 ? [] : splitMultiValue_(cells[labelCodesIndex])
+    };
+  });
+}
+
+/** Une ligne à la fois via `addCuratedSource` (déjà idempotent) — une erreur reste locale à sa ligne, jamais un échec en cascade sur tout le fichier. */
+export function importCuratedSourcesFromCsv(csvText: string): CsvImportRowResult[] {
+  return parseCsvRows(csvText).map(row => {
+    try {
+      addCuratedSource(row.url, row.kind, row.projectCodes, row.labelCodes);
+      return { url: row.url, success: true };
+    } catch (e) {
+      return { url: row.url, success: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  });
+}
