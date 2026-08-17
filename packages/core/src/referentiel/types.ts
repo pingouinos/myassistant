@@ -197,6 +197,78 @@ export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label
   return { toRename, toAdopt, toInsert, toRemove };
 }
 
+/**
+ * Effet d'une synchro sur le *vocabulaire* des codes, par opposition aux
+ * lignes : `DRIVE_SOURCES.labelCodes` stocke des codes en dur, qu'un
+ * renommage ou un retrait rendrait pendants.
+ *
+ * Un code n'est réputé renommé/retiré que s'il ne subsiste nulle part
+ * après la synchro : l'effondrement de deux lignes en doublon retire une
+ * ligne sans retirer son code, et deux lignes distinctes peuvent partager
+ * un code — dans les deux cas les affectations doivent rester intactes.
+ */
+export interface LabelCodeDelta {
+  renamed: Array<{ from: string; to: string }>;
+  removed: string[];
+}
+
+export function planLabelCodeDelta(existingRows: Label[], plan: LabelSyncPlan): LabelCodeDelta {
+  const removedIndices = new Set(plan.toRemove);
+  const codeByRenamedIndex = new Map(plan.toRename.map(r => [r.rowIndex, r.code]));
+  const codeByAdoptedIndex = new Map(plan.toAdopt.map(a => [a.rowIndex, a.code]));
+
+  const finalCodes = new Set<string>();
+  existingRows.forEach((row, i) => {
+    if (removedIndices.has(i)) return;
+    const code = codeByRenamedIndex.get(i) || codeByAdoptedIndex.get(i) || row.code;
+    if (code) finalCodes.add(code);
+  });
+  plan.toInsert.forEach(entry => {
+    if (entry.code) finalCodes.add(entry.code);
+  });
+
+  const renamed: Array<{ from: string; to: string }> = [];
+  plan.toRename.forEach(({ rowIndex, code }) => {
+    const from = existingRows[rowIndex].code;
+    if (from && from !== code && !finalCodes.has(from)) renamed.push({ from, to: code });
+  });
+
+  const removed = Array.from(
+    new Set(plan.toRemove.map(i => existingRows[i].code).filter(code => code && !finalCodes.has(code)))
+  ).sort();
+
+  return { renamed, removed };
+}
+
+/**
+ * Réécriture des affectations éditoriales d'une source Drive après un
+ * changement de vocabulaire. Ne renvoie que les sources réellement
+ * modifiées, et compare à ensemble (et non à liste) pour qu'un simple
+ * désordre d'écriture ancien ne déclenche pas une écriture inutile —
+ * une synchro sans changement doit rester un vrai no-op.
+ */
+export function planSourceLabelCodeRewrites<T extends { id: string; labelCodes: string[] }>(
+  sources: T[],
+  delta: LabelCodeDelta
+): Array<{ id: string; labelCodes: string[] }> {
+  if (!delta.renamed.length && !delta.removed.length) return [];
+
+  const renameByCode = new Map(delta.renamed.map(({ from, to }) => [from, to]));
+  const removedCodes = new Set(delta.removed);
+  const updates: Array<{ id: string; labelCodes: string[] }> = [];
+
+  sources.forEach(source => {
+    const current = source.labelCodes || [];
+    const next = Array.from(
+      new Set(current.map(code => renameByCode.get(code) || code).filter(code => code && !removedCodes.has(code)))
+    ).sort();
+    const currentAsSet = Array.from(new Set(current.filter(Boolean))).sort();
+    if (next.join(' ') !== currentAsSet.join(' ')) updates.push({ id: source.id, labelCodes: next });
+  });
+
+  return updates;
+}
+
 // ---------------------------------------------------------------------------
 // SOFTWARE
 // ---------------------------------------------------------------------------

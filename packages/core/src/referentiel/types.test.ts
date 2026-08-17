@@ -8,6 +8,8 @@ import {
   isValidProjectStatus,
   projectStatusOrNull,
   planLabelSyncFromGmail,
+  planLabelCodeDelta,
+  planSourceLabelCodeRewrites,
   Label
 } from './types';
 
@@ -186,5 +188,119 @@ describe('planLabelSyncFromGmail', () => {
 
     const second = planLabelSyncFromGmail(settled, gmail);
     expect(second).toEqual({ toRename: [], toAdopt: [], toInsert: [], toRemove: [] });
+  });
+});
+
+describe('planLabelCodeDelta', () => {
+  function label(overrides: Partial<Label> = {}): Label {
+    return { code: 'MIGRATION', label: 'Migration', gmailLabelId: 'Label_1', ...overrides };
+  }
+
+  it('reports a rename as a code migration so stored assignments can follow', () => {
+    const existing = [label()];
+    const gmail = [label({ code: 'MIGRATION_ATA92', label: 'Migration ATA92' })];
+    const delta = planLabelCodeDelta(existing, planLabelSyncFromGmail(existing, gmail));
+    expect(delta.renamed).toEqual([{ from: 'MIGRATION', to: 'MIGRATION_ATA92' }]);
+    expect(delta.removed).toEqual([]);
+  });
+
+  it('reports a code dropped from Gmail as removed', () => {
+    const existing = [label(), label({ gmailLabelId: 'Label_2', code: 'OBSOLETE', label: 'Obsolete' })];
+    const delta = planLabelCodeDelta(existing, planLabelSyncFromGmail(existing, [label()]));
+    expect(delta.removed).toEqual(['OBSOLETE']);
+    expect(delta.renamed).toEqual([]);
+  });
+
+  it('reports nothing when collapsing duplicate rows — the code itself survives', () => {
+    const existing = [label({ gmailLabelId: 'Label_1' }), label({ gmailLabelId: 'Label_1' })];
+    const plan = planLabelSyncFromGmail(existing, [label()]);
+    expect(plan.toRemove).toHaveLength(1);
+    const delta = planLabelCodeDelta(existing, plan);
+    expect(delta).toEqual({ renamed: [], removed: [] });
+  });
+
+  it('never reports a rename whose old code is still carried by another row', () => {
+    // Deux lignes portent MIGRATION ; seule Label_1 est renommee, donc le
+    // code MIGRATION existe toujours et les affectations doivent rester.
+    const existing = [label({ gmailLabelId: 'Label_1' }), label({ gmailLabelId: 'Label_2' })];
+    const gmail = [
+      label({ gmailLabelId: 'Label_1', code: 'MIGRATION_ATA92', label: 'Migration ATA92' }),
+      label({ gmailLabelId: 'Label_2' })
+    ];
+    const delta = planLabelCodeDelta(existing, planLabelSyncFromGmail(existing, gmail));
+    expect(delta.renamed).toEqual([]);
+    expect(delta.removed).toEqual([]);
+  });
+
+  it('reports a stranded legacy row as removed, not renamed — the link was never recorded', () => {
+    const existing = [label({ gmailLabelId: '' })];
+    const gmail = [label({ gmailLabelId: 'Label_1', code: 'MIGRATION_ATA92', label: 'Migration ATA92' })];
+    const delta = planLabelCodeDelta(existing, planLabelSyncFromGmail(existing, gmail));
+    expect(delta.renamed).toEqual([]);
+    expect(delta.removed).toEqual(['MIGRATION']);
+  });
+
+  it('reports nothing on an adoption — only the missing gmailLabelId is filled in', () => {
+    const existing = [label({ gmailLabelId: '' })];
+    const delta = planLabelCodeDelta(existing, planLabelSyncFromGmail(existing, [label()]));
+    expect(delta).toEqual({ renamed: [], removed: [] });
+  });
+});
+
+describe('planSourceLabelCodeRewrites', () => {
+  function source(id: string, labelCodes: string[]) {
+    return { id, labelCodes };
+  }
+
+  it('remaps a renamed code, leaving the other assignments alone', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['ELEC', 'MIGRATION'])],
+      { renamed: [{ from: 'MIGRATION', to: 'MIGRATION_ATA92' }], removed: [] }
+    );
+    expect(updates).toEqual([{ id: 'SRC-1', labelCodes: ['ELEC', 'MIGRATION_ATA92'] }]);
+  });
+
+  it('drops a removed code', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['ELEC', 'OBSOLETE'])],
+      { renamed: [], removed: ['OBSOLETE'] }
+    );
+    expect(updates).toEqual([{ id: 'SRC-1', labelCodes: ['ELEC'] }]);
+  });
+
+  it('does not duplicate when the rename target is already assigned', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['MIGRATION', 'MIGRATION_ATA92'])],
+      { renamed: [{ from: 'MIGRATION', to: 'MIGRATION_ATA92' }], removed: [] }
+    );
+    expect(updates).toEqual([{ id: 'SRC-1', labelCodes: ['MIGRATION_ATA92'] }]);
+  });
+
+  it('skips sources the change does not touch — no useless write', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['ELEC']), source('SRC-2', ['MIGRATION'])],
+      { renamed: [{ from: 'MIGRATION', to: 'MIGRATION_ATA92' }], removed: [] }
+    );
+    expect(updates).toEqual([{ id: 'SRC-2', labelCodes: ['MIGRATION_ATA92'] }]);
+  });
+
+  it('does not rewrite a source merely because its stored codes are unsorted', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['MECA', 'ELEC'])],
+      { renamed: [{ from: 'GONE', to: 'STILL_HERE' }], removed: [] }
+    );
+    expect(updates).toEqual([]);
+  });
+
+  it('is a no-op when the vocabulary did not change at all', () => {
+    expect(planSourceLabelCodeRewrites([source('SRC-1', ['ELEC'])], { renamed: [], removed: [] })).toEqual([]);
+  });
+
+  it('empties the assignment when every code it carried is gone', () => {
+    const updates = planSourceLabelCodeRewrites(
+      [source('SRC-1', ['OBSOLETE'])],
+      { renamed: [], removed: ['OBSOLETE'] }
+    );
+    expect(updates).toEqual([{ id: 'SRC-1', labelCodes: [] }]);
   });
 });

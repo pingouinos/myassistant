@@ -30,7 +30,7 @@ import { Ids } from '../ids';
 import { EntityLabels, EntityLabel, EntityLabelFilter } from '../labels';
 import {
   Project, ProjectStatus, projectStatusOrNull, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA,
-  Label, LABELS_SHEET_NAME, LABELS_SCHEMA, planLabelSyncFromGmail,
+  Label, LABELS_SHEET_NAME, LABELS_SCHEMA, planLabelSyncFromGmail, planLabelCodeDelta, planSourceLabelCodeRewrites,
   Software, SoftwareRole, SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA,
   Person, PEOPLE_SHEET_NAME, PEOPLE_SCHEMA,
   Status, Domain, STATUSES_SHEET_NAME, STATUSES_SCHEMA,
@@ -293,8 +293,15 @@ export class Referentiel {
    * `LABELS` étant un miroir de Gmail (voir `planLabelSyncFromGmail`),
    * toute ligne sans label Gmail correspondant est retirée — c'est ce
    * qui fait disparaître l'ancien nom après un renommage.
+   *
+   * Les codes étant stockés en dur dans `DRIVE_SOURCES.labelCodes`, un
+   * renommage ou un retrait y est propagé dans la foulée : c'est le seul
+   * point où un code change, donc le seul endroit d'où la propagation ne
+   * peut pas être oubliée.
    */
-  static syncLabelsFromGmail(gmailLabels: Label[]): { imported: number; renamed: number; adopted: number; removed: number } {
+  static syncLabelsFromGmail(
+    gmailLabels: Label[]
+  ): { imported: number; renamed: number; adopted: number; removed: number; sourcesRewritten: number } {
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
     if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
@@ -319,9 +326,10 @@ export class Referentiel {
       gmailLabelId: String(row[gmailIdColIndex] || '')
     }));
 
-    const { toRename, toAdopt, toInsert, toRemove } = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const plan = planLabelSyncFromGmail(existingRows, gmailLabels);
+    const { toRename, toAdopt, toInsert, toRemove } = plan;
     if (!toRename.length && !toAdopt.length && !toInsert.length && !toRemove.length) {
-      return { imported: 0, renamed: 0, adopted: 0, removed: 0 };
+      return { imported: 0, renamed: 0, adopted: 0, removed: 0, sourcesRewritten: 0 };
     }
 
     toRename.forEach(({ rowIndex, code, label }) => {
@@ -352,8 +360,32 @@ export class Referentiel {
     if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
     if (finalRows.length) sheet.getRange(2, 1, finalRows.length, headers.length).setValues(finalRows);
 
+    // `DRIVE_SOURCES.labelCodes` stocke des codes en dur : sans cette
+    // réécriture, un renommage y laisserait une référence pendante que
+    // `validateSourceLabelCodes` rejetterait, et le scan suivant
+    // retirerait le label `origin:'manual'` du document (discovery.ts).
+    // Fait ici, au seul point où un code change, pour qu'aucun appelant
+    // ne puisse l'oublier.
+    // Court-circuit si le vocabulaire n'a pas bougé (cas courant : un simple
+    // ajout de label) — inutile d'ouvrir le classeur Index pour rien.
+    const codeDelta = planLabelCodeDelta(existingRows, plan);
+    let sourceRewrites: Array<{ id: string; labelCodes: string[] }> = [];
+    if (codeDelta.renamed.length || codeDelta.removed.length) {
+      const sources = driveSourcesRepo();
+      // Les tombstones aussi : une source restaurée ne doit pas revenir
+      // avec un code périmé.
+      sourceRewrites = planSourceLabelCodeRewrites(sources.findAll(true), codeDelta);
+      if (sourceRewrites.length) sources.updateMany(sourceRewrites);
+    }
+
     Referentiel.invalidateCache();
-    return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length, removed: toRemove.length };
+    return {
+      imported: toInsert.length,
+      renamed: toRename.length,
+      adopted: toAdopt.length,
+      removed: toRemove.length,
+      sourcesRewritten: sourceRewrites.length
+    };
   }
 
   static software(role?: SoftwareRole): Software[] {
