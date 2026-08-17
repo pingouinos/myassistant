@@ -106,10 +106,19 @@ export const LABELS_SCHEMA: Record<keyof Label, { column: string; type: 'string'
 };
 
 /**
- * Cœur pur de `Referentiel.syncLabelsFromGmail` — décide quelles lignes
- * renommer en place (retrouvées par `gmailLabelId`, jamais par code/nom)
- * et lesquelles insérer, sans jamais toucher Sheets. Séparé pour être
- * testable directement.
+ * Cœur pur de `Referentiel.syncLabelsFromGmail` — sans jamais toucher
+ * Sheets, séparé pour être testable directement.
+ *
+ * `LABELS` est un **miroir** des labels Gmail de l'utilisateur, pas un
+ * cumul : `rag` n'expose aucun endpoint de création/édition de label
+ * (seulement `listLabels`/`importGmailLabels`), donc toute ligne vient
+ * de Gmail et n'a de raison d'exister que tant que son label existe.
+ * Chaque ligne est donc soit rattachée à un label Gmail courant — par
+ * `gmailLabelId`, ou par `code` pour une ligne héritée —, soit retirée.
+ *
+ * C'est ce retrait qui manquait : rien n'a jamais supprimé une ligne
+ * devenue sans correspondance, si bien qu'un renommage dans Gmail
+ * laissait l'ancien nom à côté du nouveau.
  */
 export interface LabelRename {
   rowIndex: number;
@@ -135,6 +144,8 @@ export interface LabelSyncPlan {
   toRename: LabelRename[];
   toAdopt: LabelAdoption[];
   toInsert: Label[];
+  /** Index (dans `existingRows`) des lignes sans label Gmail correspondant — ancien nom laissé par un renommage, label supprimé dans Gmail, ou doublon déjà accumulé par les imports précédents. */
+  toRemove: number[];
 }
 
 export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label[]): LabelSyncPlan {
@@ -152,11 +163,15 @@ export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label
   const toRename: LabelRename[] = [];
   const toAdopt: LabelAdoption[] = [];
   const toInsert: Label[] = [];
-  const claimedLegacyRows = new Set<number>();
+  // Lignes rattachées à un label Gmail courant : tout le reste est retiré.
+  // Un même index n'est réclamé qu'une fois — deux lignes portant le même
+  // `gmailLabelId` (doublon d'un import antérieur) n'en gardent qu'une.
+  const claimedRows = new Set<number>();
 
   gmailLabels.forEach(({ gmailLabelId, code, label }) => {
     const rowIndex = indexByGmailId.get(gmailLabelId);
-    if (rowIndex !== undefined) {
+    if (rowIndex !== undefined && !claimedRows.has(rowIndex)) {
+      claimedRows.add(rowIndex);
       const existing = existingRows[rowIndex];
       if (existing.code !== code || existing.label !== label) {
         toRename.push({ rowIndex, code, label });
@@ -165,8 +180,8 @@ export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label
     }
 
     const legacyRowIndex = legacyIndexByCode.get(code);
-    if (legacyRowIndex !== undefined && !claimedLegacyRows.has(legacyRowIndex)) {
-      claimedLegacyRows.add(legacyRowIndex);
+    if (legacyRowIndex !== undefined && !claimedRows.has(legacyRowIndex)) {
+      claimedRows.add(legacyRowIndex);
       toAdopt.push({ rowIndex: legacyRowIndex, code, label, gmailLabelId });
       return;
     }
@@ -174,7 +189,12 @@ export function planLabelSyncFromGmail(existingRows: Label[], gmailLabels: Label
     toInsert.push({ code, label, gmailLabelId });
   });
 
-  return { toRename, toAdopt, toInsert };
+  const toRemove: number[] = [];
+  existingRows.forEach((_, i) => {
+    if (!claimedRows.has(i)) toRemove.push(i);
+  });
+
+  return { toRename, toAdopt, toInsert, toRemove };
 }
 
 // ---------------------------------------------------------------------------
