@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 6ff4581 — 2026-08-17T11:47:51.752Z
+ * Build   : 310f9cc — 2026-08-17T11:55:30.247Z
  */
-var BUILD_INFO = { sha: '6ff4581', date: '2026-08-17T11:47:51.752Z' };
+var BUILD_INFO = { sha: '310f9cc', date: '2026-08-17T11:55:30.247Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -686,6 +686,44 @@ var App = (() => {
     });
     return { toRename, toAdopt, toInsert, toRemove };
   }
+  function planLabelCodeDelta(existingRows, plan) {
+    const removedIndices = new Set(plan.toRemove);
+    const codeByRenamedIndex = new Map(plan.toRename.map((r) => [r.rowIndex, r.code]));
+    const codeByAdoptedIndex = new Map(plan.toAdopt.map((a) => [a.rowIndex, a.code]));
+    const finalCodes = /* @__PURE__ */ new Set();
+    existingRows.forEach((row, i) => {
+      if (removedIndices.has(i)) return;
+      const code = codeByRenamedIndex.get(i) || codeByAdoptedIndex.get(i) || row.code;
+      if (code) finalCodes.add(code);
+    });
+    plan.toInsert.forEach((entry) => {
+      if (entry.code) finalCodes.add(entry.code);
+    });
+    const renamed = [];
+    plan.toRename.forEach(({ rowIndex, code }) => {
+      const from = existingRows[rowIndex].code;
+      if (from && from !== code && !finalCodes.has(from)) renamed.push({ from, to: code });
+    });
+    const removed = Array.from(
+      new Set(plan.toRemove.map((i) => existingRows[i].code).filter((code) => code && !finalCodes.has(code)))
+    ).sort();
+    return { renamed, removed };
+  }
+  function planSourceLabelCodeRewrites(sources, delta) {
+    if (!delta.renamed.length && !delta.removed.length) return [];
+    const renameByCode = new Map(delta.renamed.map(({ from, to }) => [from, to]));
+    const removedCodes = new Set(delta.removed);
+    const updates = [];
+    sources.forEach((source) => {
+      const current = source.labelCodes || [];
+      const next = Array.from(
+        new Set(current.map((code) => renameByCode.get(code) || code).filter((code) => code && !removedCodes.has(code)))
+      ).sort();
+      const currentAsSet = Array.from(new Set(current.filter(Boolean))).sort();
+      if (next.join("\0") !== currentAsSet.join("\0")) updates.push({ id: source.id, labelCodes: next });
+    });
+    return updates;
+  }
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -1034,6 +1072,11 @@ var App = (() => {
      * `LABELS` étant un miroir de Gmail (voir `planLabelSyncFromGmail`),
      * toute ligne sans label Gmail correspondant est retirée — c'est ce
      * qui fait disparaître l'ancien nom après un renommage.
+     *
+     * Les codes étant stockés en dur dans `DRIVE_SOURCES.labelCodes`, un
+     * renommage ou un retrait y est propagé dans la foulée : c'est le seul
+     * point où un code change, donc le seul endroit d'où la propagation ne
+     * peut pas être oubliée.
      */
     static syncLabelsFromGmail(gmailLabels) {
       const ss = SpreadsheetApp.openById(referentielId());
@@ -1056,9 +1099,10 @@ var App = (() => {
         label: String(row[labelColIndex] || ""),
         gmailLabelId: String(row[gmailIdColIndex] || "")
       }));
-      const { toRename, toAdopt, toInsert, toRemove } = planLabelSyncFromGmail(existingRows, gmailLabels);
+      const plan = planLabelSyncFromGmail(existingRows, gmailLabels);
+      const { toRename, toAdopt, toInsert, toRemove } = plan;
       if (!toRename.length && !toAdopt.length && !toInsert.length && !toRemove.length) {
-        return { imported: 0, renamed: 0, adopted: 0, removed: 0 };
+        return { imported: 0, renamed: 0, adopted: 0, removed: 0, sourcesRewritten: 0 };
       }
       toRename.forEach(({ rowIndex, code, label }) => {
         values[rowIndex][codeColIndex] = code;
@@ -1080,8 +1124,21 @@ var App = (() => {
       });
       if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
       if (finalRows.length) sheet.getRange(2, 1, finalRows.length, headers.length).setValues(finalRows);
+      const codeDelta = planLabelCodeDelta(existingRows, plan);
+      let sourceRewrites = [];
+      if (codeDelta.renamed.length || codeDelta.removed.length) {
+        const sources = driveSourcesRepo();
+        sourceRewrites = planSourceLabelCodeRewrites(sources.findAll(true), codeDelta);
+        if (sourceRewrites.length) sources.updateMany(sourceRewrites);
+      }
       _Referentiel.invalidateCache();
-      return { imported: toInsert.length, renamed: toRename.length, adopted: toAdopt.length, removed: toRemove.length };
+      return {
+        imported: toInsert.length,
+        renamed: toRename.length,
+        adopted: toAdopt.length,
+        removed: toRemove.length,
+        sourcesRewritten: sourceRewrites.length
+      };
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
@@ -2021,8 +2078,8 @@ ${line.text}` : line.text).join("\n\n");
       skipped++;
       return false;
     });
-    const { imported, renamed, adopted, removed } = Referentiel.syncLabelsFromGmail(entries);
-    return { imported, renamed, adopted, removed, skipped };
+    const { imported, renamed, adopted, removed, sourcesRewritten } = Referentiel.syncLabelsFromGmail(entries);
+    return { imported, renamed, adopted, removed, sourcesRewritten, skipped };
   }
   var permanentLabelIdCache;
   function resolvePermanentLabelId(permanentLabelName) {
@@ -3616,6 +3673,7 @@ var STRINGS = {
     'labels.importResult': '{imported} nouveau(x), {renamed} renomm\xE9(s).',
     'labels.importAdopted': '{adopted} ligne(s) h\xE9rit\xE9e(s) rattach\xE9e(s) \xE0 leur label Gmail.',
     'labels.importRemoved': '{removed} label(s) obsol\xE8te(s) retir\xE9(s) \u2014 absent(s) de Gmail.',
+    'labels.importSources': '{sourcesRewritten} source(s) Drive r\xE9affect\xE9e(s) au nouveau code.',
     'labels.importError': 'Erreur : ',
     'labels.empty': 'Aucun label \u2014 importez-en depuis Gmail.',
     'threads.title': 'Fils de discussion',
@@ -3835,6 +3893,7 @@ var STRINGS = {
     'labels.importResult': '{imported} new, {renamed} renamed.',
     'labels.importAdopted': '{adopted} legacy row(s) linked to their Gmail label.',
     'labels.importRemoved': '{removed} stale label(s) removed \u2014 no longer in Gmail.',
+    'labels.importSources': '{sourcesRewritten} Drive source(s) remapped to the new code.',
     'labels.importError': 'Error: ',
     'labels.empty': 'No labels \u2014 import some from Gmail.',
     'threads.title': 'Threads',
@@ -4253,6 +4312,9 @@ function wireLabelsImportButton() {
         }
         if (r.removed) {
           importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importRemoved').replace('{removed}', r.removed)) + '</div>';
+        }
+        if (r.sourcesRewritten) {
+          importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importSources').replace('{sourcesRewritten}', r.sourcesRewritten)) + '</div>';
         }
         result.innerHTML = importHtml;
         reloadLabels();
