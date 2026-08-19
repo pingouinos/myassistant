@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 66ce99b — 2026-08-17T20:58:52.376Z
+ * Build   : e356310 — 2026-08-19T14:37:50.860Z
  */
-var BUILD_INFO = { sha: '66ce99b', date: '2026-08-17T20:58:52.376Z' };
+var BUILD_INFO = { sha: 'e356310', date: '2026-08-19T14:37:50.860Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1200,7 +1200,7 @@ ${stack}`
   function createTask(taskFormData) {
     const id = Ids.next("TSK");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1233,7 +1233,7 @@ ${stack}`
   function updateTask(taskFormData) {
     if (!taskFormData || !taskFormData.id) throw new Error("Missing task ID for update.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1281,7 +1281,7 @@ ${stack}`
     if (!id || !startISO || !endISO) throw new Error("Invalid date parameters.");
     if (String(endISO) < String(startISO)) throw new Error("The end date must be on or after the start date.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1311,7 +1311,7 @@ ${stack}`
   }
   function deleteTask(id) {
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1355,7 +1355,7 @@ ${stack}`
   function addDependency(fromId, toId) {
     if (fromId === toId) throw new Error("A task cannot depend on itself.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1385,7 +1385,7 @@ ${stack}`
   }
   function removeDependency(fromId, toId) {
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1408,7 +1408,7 @@ ${stack}`
   function reorderTask(draggedId, targetId, insertBefore) {
     if (draggedId === targetId) return { moved: false };
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1422,24 +1422,14 @@ ${stack}`
         throw new Error("Tasks must have the same parent to be reordered this way.");
       }
       const sourceRow = resolveRow(draggedId, schema);
-      const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
-      sheet.deleteRow(sourceRow);
-      let map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-      delete map[draggedId];
-      Object.keys(map).forEach((id) => {
-        if (map[id] > sourceRow) map[id]--;
-      });
-      cacheSet(CACHE_KEYS.IDROWMAP, map);
       const targetRow = resolveRow(targetId, schema);
-      const destinationRow = insertBefore ? targetRow : targetRow + 1;
+      const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
+      cacheRemove(CACHE_KEYS.IDROWMAP);
+      sheet.deleteRow(sourceRow);
+      const destinationRow = insertBefore ? targetRow > sourceRow ? targetRow - 1 : targetRow : targetRow > sourceRow ? targetRow : targetRow + 1;
       sheet.insertRowBefore(destinationRow);
       sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
-      map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-      Object.keys(map).forEach((id) => {
-        if (map[id] >= destinationRow) map[id]++;
-      });
-      map[draggedId] = destinationRow;
-      cacheSet(CACHE_KEYS.IDROWMAP, map);
+      rebuildIdRowMap(schema);
       cacheRemove(CACHE_KEYS.TASKS);
       return { moved: true };
     } finally {
