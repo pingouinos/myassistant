@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 572deb9 — 2026-08-20T12:27:00.066Z
+ * Build   : 6bbcdb5 — 2026-08-20T21:18:29.413Z
  */
-var BUILD_INFO = { sha: '572deb9', date: '2026-08-20T12:27:00.066Z' };
+var BUILD_INFO = { sha: '6bbcdb5', date: '2026-08-20T21:18:29.413Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2739,9 +2739,8 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
 ${t.summary ? t.summary + "\n\n" : ""}`;
       md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*
 
----
-
 `;
+      md += threadContentBlock(t) + "\n\n---\n\n";
     });
     return md;
   }
@@ -2758,6 +2757,16 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       }
     } catch {
       return "*(Contenu introuvable \u2014 le fichier de contenu a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
+    }
+  }
+  function threadContentBlock(t) {
+    if (!t.contentFileId) {
+      return "*(Contenu du fil non disponible.)*";
+    }
+    try {
+      return DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
+    } catch {
+      return "*(Contenu du fil introuvable \u2014 le fichier a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
     }
   }
   function frontMatterThread(t, projectCode) {

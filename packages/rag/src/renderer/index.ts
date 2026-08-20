@@ -199,7 +199,8 @@ function renderCorpusFile(projectLabel: string, projectCode: string, docs: Docum
   threads.forEach(t => {
     md += frontMatterThread(t, projectCode) + '\n';
     md += `## ${t.subject}\n\n${t.summary ? t.summary + '\n\n' : ''}`;
-    md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n---\n\n`;
+    md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n`;
+    md += threadContentBlock(t) + '\n\n---\n\n';
   });
 
   return md;
@@ -232,6 +233,17 @@ function documentContentBlock(d: DocumentEntry): string {
     }
   } catch {
     return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
+  }
+}
+
+function threadContentBlock(t: ThreadEntry): string {
+  if (!t.contentFileId) {
+    return '*(Contenu du fil non disponible.)*';
+  }
+  try {
+    return DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
+  } catch {
+    return '*(Contenu du fil introuvable — le fichier a peut-être été supprimé.)*';
   }
 }
 
