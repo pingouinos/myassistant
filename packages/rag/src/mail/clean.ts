@@ -81,9 +81,13 @@ export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.Mess
  */
 function decodeBase64Url(data: string): string {
   if (typeof data !== 'string') return '';
+  // L'API Gmail renvoie du base64url sans padding (RFC 4648 §5) : Utilities.base64Decode
+  // exige une longueur multiple de 4 et lève sinon (voir catch ci-dessous, silencieux) — d'où
+  // le padding manuel, sans quoi TOUT corps de message échoue au décodage (fils vides).
   const normalized = data.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
   try {
-    return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString('UTF-8');
+    return Utilities.newBlob(Utilities.base64Decode(padded)).getDataAsString('UTF-8');
   } catch {
     return '';
   }

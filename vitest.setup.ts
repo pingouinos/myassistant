@@ -10,7 +10,13 @@ import { createHash } from 'node:crypto';
 (globalThis as unknown as { Utilities: unknown }).Utilities = {
   DigestAlgorithm: { MD5: 'MD5' },
   computeDigest: (_algorithm: string, value: string): number[] => Array.from(createHash('md5').update(value, 'utf8').digest()),
-  base64Decode: (data: string): number[] => Array.from(Buffer.from(data, 'base64')),
+  // GAS lève sur une longueur non multiple de 4 (pas de padding toléré), contrairement à
+  // Buffer.from Node qui décoderait quand même — reproduire ce comportement strict ici,
+  // sans quoi ce mock masquerait une régression déjà rencontrée en production (voir clean.ts).
+  base64Decode: (data: string): number[] => {
+    if (data.length % 4 !== 0) throw new Error('Invalid argument: base64 string is not padded to a multiple of 4');
+    return Array.from(Buffer.from(data, 'base64'));
+  },
   newBlob: (bytes: number[]) => ({
     getDataAsString: (_charset?: string) => Buffer.from(bytes).toString('utf8')
   })

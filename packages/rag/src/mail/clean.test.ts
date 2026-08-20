@@ -80,6 +80,16 @@ describe('extractPlainTextBody', () => {
     expect(extractPlainTextBody(payload)).toBe('');
   });
 
+  it('decodes base64url data without padding, as returned by the Gmail API', () => {
+    // Régression : l'API Gmail ne renvoie jamais le padding '=' (RFC 4648 §5) — un décodage
+    // qui l'exige (voir vitest.setup.ts) échouait silencieusement pour tout message réel,
+    // vidant systématiquement le contenu extrait (issue #49).
+    const unpadded = base64url('Hello world').replace(/=+$/, '');
+    expect(unpadded.endsWith('=')).toBe(false);
+    const payload = { mimeType: 'text/plain', body: { data: unpadded } };
+    expect(extractPlainTextBody(payload)).toBe('Hello world');
+  });
+
   it('never throws when body.data is present but not a string — a malformed Gmail payload loses its body, not the whole scan', () => {
     // Régression : "TypeError: data.replace is not a function" en production
     // — body.data truthy mais pas une chaîne pour un message Gmail réel.
