@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : e206686 — 2026-08-13T23:29:22.403Z
+ * Build   : e356310 — 2026-08-19T14:37:50.860Z
  */
-var BUILD_INFO = { sha: 'e206686', date: '2026-08-13T23:29:22.403Z' };
+var BUILD_INFO = { sha: 'e356310', date: '2026-08-19T14:37:50.860Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -397,7 +397,7 @@ var App = (() => {
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -565,9 +565,32 @@ var App = (() => {
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LNK-${hex}`;
     }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La même association
+     * (entité, code) produit toujours le même ID : une règle qui re-matche
+     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     */
+    static labelId(entityId, labelCode) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
+    }
   };
 
   // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
     static contentHash(extractedText) {
@@ -585,6 +608,20 @@ var App = (() => {
     /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
     static writeContent(folderId, filename, content) {
       return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
     }
     static writeOrOverwrite(folderId, filename, content) {
       const folder = DriveApp.getFolderById(folderId);
@@ -647,6 +684,44 @@ var App = (() => {
         if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
       }
       return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
     }
     /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
     static trashFile(fileId) {
@@ -801,6 +876,9 @@ ${stack}`
   };
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
+
+  // ../core/src/planner-workbook/index.ts
+  var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
 
   // src/service/cache.ts
   var CACHE_CHUNK_SIZE = 4e4;
@@ -1122,7 +1200,7 @@ ${stack}`
   function createTask(taskFormData) {
     const id = Ids.next("TSK");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1155,7 +1233,7 @@ ${stack}`
   function updateTask(taskFormData) {
     if (!taskFormData || !taskFormData.id) throw new Error("Missing task ID for update.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1203,7 +1281,7 @@ ${stack}`
     if (!id || !startISO || !endISO) throw new Error("Invalid date parameters.");
     if (String(endISO) < String(startISO)) throw new Error("The end date must be on or after the start date.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1233,7 +1311,7 @@ ${stack}`
   }
   function deleteTask(id) {
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1277,7 +1355,7 @@ ${stack}`
   function addDependency(fromId, toId) {
     if (fromId === toId) throw new Error("A task cannot depend on itself.");
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1307,7 +1385,7 @@ ${stack}`
   }
   function removeDependency(fromId, toId) {
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1330,7 +1408,7 @@ ${stack}`
   function reorderTask(draggedId, targetId, insertBefore) {
     if (draggedId === targetId) return { moved: false };
     const lock = LockService.getScriptLock();
-    lock.waitLock(2e4);
+    lock.waitLock(3e4);
     try {
       assertIsAdmin();
       const schema = getSchema(false);
@@ -1344,24 +1422,14 @@ ${stack}`
         throw new Error("Tasks must have the same parent to be reordered this way.");
       }
       const sourceRow = resolveRow(draggedId, schema);
-      const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
-      sheet.deleteRow(sourceRow);
-      let map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-      delete map[draggedId];
-      Object.keys(map).forEach((id) => {
-        if (map[id] > sourceRow) map[id]--;
-      });
-      cacheSet(CACHE_KEYS.IDROWMAP, map);
       const targetRow = resolveRow(targetId, schema);
-      const destinationRow = insertBefore ? targetRow : targetRow + 1;
+      const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
+      cacheRemove(CACHE_KEYS.IDROWMAP);
+      sheet.deleteRow(sourceRow);
+      const destinationRow = insertBefore ? targetRow > sourceRow ? targetRow - 1 : targetRow : targetRow > sourceRow ? targetRow : targetRow + 1;
       sheet.insertRowBefore(destinationRow);
       sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
-      map = cacheGet(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-      Object.keys(map).forEach((id) => {
-        if (map[id] >= destinationRow) map[id]++;
-      });
-      map[draggedId] = destinationRow;
-      cacheSet(CACHE_KEYS.IDROWMAP, map);
+      rebuildIdRowMap(schema);
       cacheRemove(CACHE_KEYS.TASKS);
       return { moved: true };
     } finally {
@@ -1503,7 +1571,7 @@ ${stack}`
     } else {
       sheet = ss.insertSheet(SHEET_NAME);
     }
-    const headers = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
+    const headers = PLANNER_TASKS_HEADERS;
     const today = /* @__PURE__ */ new Date();
     const d = (offsetDays) => {
       const dt = new Date(today);
@@ -1544,13 +1612,12 @@ ${stack}`
 
   // src/install/index.ts
   var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
-  var TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
   function installPlanner() {
     const info = getActiveProjectInfo();
     const alreadyConfigured = info.configured;
     const shared = DriveIndex.discoverSharedConfig();
     const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
-    const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, TASKS_HEADERS]], parentFolderId);
+    const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, PLANNER_TASKS_HEADERS]], parentFolderId);
     if (!alreadyConfigured) {
       setConfigValue("PLANNER_SPREADSHEET_ID", plannerSpreadsheetId);
       setupSampleSheet(true);

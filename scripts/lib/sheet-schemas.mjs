@@ -14,14 +14,18 @@ export const INDEX_TITLE = 'MyAssistant_Index';
 export const BACKLOG_TITLE = 'MyAssistant_Backlog';
 export const PLANNER_TITLE = 'MyAssistant_Planner';
 
+// Garder synchronisé avec PROJECT_STATUS_VALUES dans
+// packages/core/src/referentiel/types.ts (les scripts Node ne peuvent pas
+// importer directement le TypeScript destiné à Apps Script).
+export const PROJECT_STATUS_VALUES = ['in_progress', 'paused', 'completed', 'cancelled'];
+
 // (nom d'onglet, en-têtes) — voir packages/core/src/referentiel/types.ts.
 // Config curatée à la main, change rarement — classeur MyAssistant_Reference
 // (REFERENTIEL_SPREADSHEET_ID). Les registres générés par un scan vivent à
 // part, voir INDEX_SHEETS_SPEC ci-dessous (ARCHITECTURE.md §4.3bis).
 export const REFERENTIEL_SHEETS_SPEC = [
-  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'lead', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName']],
-  ['THEMES', ['code', 'label']],
-  ['SUBTHEMES', ['code', 'label', 'themeCode']],
+  ['PROJECTS', ['code', 'label', 'scope', 'projectStatus', 'startDate', 'endDate', 'gmailLabelId', 'gmailLabelName', 'spreadsheetId', 'parentCode', 'milestonesSpreadsheetId']],
+  ['LABELS', ['code', 'label', 'gmailLabelId']],
   ['SOFTWARE', ['code', 'label', 'publisher', 'role', 'migrationStatus']],
   ['PEOPLE', ['code', 'name', 'email', 'department', 'role']],
   ['STATUSES', ['code', 'domain', 'label', 'order']],
@@ -36,24 +40,47 @@ export const REFERENTIEL_SHEETS_SPEC = [
 // à chaque exécution (ARCHITECTURE.md §4.3bis).
 export const INDEX_SHEETS_SPEC = [
   [
+    'DRIVE_SOURCES',
+    ['id', 'driveId', 'shortcutId', 'itemType', 'kind', 'displayName', 'projectCodes', 'labelCodes', 'createdAt', 'updatedAt', 'status']
+  ],
+  [
     'DOCUMENTS',
     [
-      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'themes', 'subThemes', 'software',
-      'documentDate', 'author', 'contentHash', 'contentFileId', 'scanDate', 'scanStatus', 'documentStatus', 'replacedBy',
-      'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
+      'id', 'driveId', 'url', 'title', 'mimeType', 'typeCode', 'projectCode', 'labels', 'software',
+      'documentDate', 'author', 'contentHash', 'contentFileId', 'extractorVersion', 'chunkerVersion', 'contentFormatVersion',
+      'scanDate', 'scanStatus', 'documentStatus', 'replacedBy', 'confidentiality', 'writable', 'createdAt', 'updatedAt', 'status'
     ]
+  ],
+  [
+    'CHUNKS',
+    [
+      'id', 'sourceId', 'stableKey', 'ordinal', 'anchor', 'currentRevisionId', 'contentFileId', 'contentKey', 'contentHash',
+      'classificationRulesHash', 'summary', 'synthese', 'injectionLevelOverride', 'tokensIntegral', 'tokensSynthese',
+      'chunkStatus', 'createdAt', 'updatedAt', 'status'
+    ]
+  ],
+  [
+    'CHUNK_REVISIONS',
+    ['id', 'chunkId', 'sourceId', 'contentHash', 'contentFileId', 'contentKey', 'anchor', 'createdAt', 'updatedAt', 'status']
   ],
   ['MEETINGS', ['id', 'docId', 'series', 'date', 'participants', 'projectCode', 'eventId', 'createdAt', 'updatedAt', 'status']],
   [
     'THREADS',
     [
-      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'themes', 'subThemes', 'software', 'participants',
+      'id', 'gmailThreadId', 'subject', 'summary', 'projectCode', 'labels', 'software', 'participants',
       'startDate', 'lastMessageDate', 'messageCount', 'lastHistoryId', 'contentFileId', 'regime',
       'confidentiality', 'scanStatus', 'scanDate', 'createdAt', 'updatedAt', 'status'
     ]
   ],
   ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
-  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']]
+  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
+  [
+    'ENTITY_LABELS_RAG',
+    [
+      'id', 'entityId', 'labelCode', 'origin', 'disposition', 'propagation', 'ruleIds', 'confidence',
+      'validationStatus', 'evidenceRevisionIds', 'validatedBy', 'validatedAt', 'createdAt', 'updatedAt', 'status'
+    ]
+  ]
 ];
 
 // Jeu initial de logiciels connus (§8 étape 5 d'ARCHITECTURE.md) — à ajuster

@@ -94,6 +94,39 @@ export function ensureWorkbook(spreadsheetId: string, title: string, sheets: Arr
   return ss.getId();
 }
 
+/**
+ * Pose (ou remplace) une liste fermée sur une colonne identifiée par son
+ * en-tête. La validation commence à la ligne 2 et couvre aussi les lignes
+ * encore vides, afin que les éditions manuelles du référentiel respectent le
+ * même contrat que les formulaires applicatifs.
+ */
+export function ensureColumnListValidation(
+  spreadsheetId: string,
+  sheetName: string,
+  headerName: string,
+  allowedValues: readonly string[],
+  helpText?: string
+): void {
+  if (!allowedValues.length) throw new ValidationError(`No allowed values configured for ${sheetName}.${headerName}.`);
+
+  const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+  if (!sheet) throw new SchemaError(`Sheet "${sheetName}" not found.`);
+
+  const lastColumn = sheet.getLastColumn();
+  if (lastColumn === 0) throw new SchemaError(`Sheet "${sheetName}" has no headers.`);
+  const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(value => String(value).trim());
+  const columnIndex = headers.indexOf(headerName);
+  if (columnIndex === -1) throw new SchemaError(`Column "${headerName}" not found in sheet "${sheetName}".`);
+
+  let builder = SpreadsheetApp.newDataValidation()
+    .requireValueInList([...allowedValues], true)
+    .setAllowInvalid(false);
+  if (helpText) builder = builder.setHelpText(helpText);
+
+  const dataRowCount = Math.max(sheet.getMaxRows() - 1, 1);
+  sheet.getRange(2, columnIndex + 1, dataRowCount, 1).setDataValidation(builder.build());
+}
+
 interface MappedColumn {
   column: string;
   index: number;
@@ -265,6 +298,31 @@ export class SheetRepository<T extends Entity> {
           updatedAt: now,
           status: 'active'
         } as unknown as T)
+    );
+
+    const rows = fullEntities.map(e => this.entityToRow(e as unknown as Record<string, unknown>, map, columnCount));
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+    return fullEntities;
+  }
+
+  /**
+   * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+   * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+   * jamais l'idGenerator, une seule écriture pour tout le lot comme
+   * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+   * évite N allers-retours Sheets quand une seule source produit plusieurs
+   * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+   */
+  insertManyWithId(entities: Array<Omit<T, 'createdAt' | 'updatedAt'>>): T[] {
+    if (entities.length === 0) return [];
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const columnCount = sheet.getLastColumn();
+    const now = new Date().toISOString();
+
+    const fullEntities: T[] = entities.map(
+      e => ({ ...(e as Record<string, unknown>), createdAt: now, updatedAt: now, status: 'active' } as unknown as T)
     );
 
     const rows = fullEntities.map(e => this.entityToRow(e as unknown as Record<string, unknown>, map, columnCount));

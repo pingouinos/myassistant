@@ -2,7 +2,7 @@
 
 > Contrat d'architecture du projet. Toute contribution (humaine ou agent) doit s'y conformer. En cas de doute, ce document prime sur l'existant.
 >
-> **Révision 6** — gouvernance par projet : table `DEPARTEMENTS` (sigles organisationnels), `PERSONNES` recentrée sur l'identité, table d'association `AFFECTATIONS` (une personne, plusieurs projets, un rôle par projet). `planner` utilise `core/config` comme les deux autres modules — l'autonomie est écartée.
+> **Révision 7** — connaissance orientée entités : en politique fail-closed, le GEM est traité comme incapable de déréférencer dynamiquement les liens Drive/Gmail, donc l'extraction du contenu reste obligatoire. La taxonomie métier (labels multi-valués et liens explicites) est découplée du conditionnement en 10 fichiers : une unité de connaissance est extraite une fois, classée au niveau du chunk, puis injectée au plus une fois par scope dans des shards Markdown techniques. Les décisions deviennent des entités traçables et multi-sources.
 
 ---
 
@@ -31,7 +31,7 @@ Outillage personnel d'un chef de projet transverse sur un projet de déploiement
 | **Cloisonnement inter-projets** | `PropertiesService` et `LockService` sont **par projet** | Aucun verrou partagé entre modules — voir §4.4 |
 | Quotas | Comptés **par utilisateur**, pas par script | Trois projets partagent la même enveloppe |
 | Lecture Gmail | Quota journalier de lecture, coûteux en temps | Fenêtre + lots + curseur `historyId` |
-| **Base de connaissance d'un GEM** | **10 fichiers max**, 100 Mo chacun | Plafond structurant du découpage Markdown — voir §6 |
+| **Base de connaissance d'un GEM** | **10 fichiers max**, 100 Mo chacun | Plafond de **publication**, jamais taxonomie métier — voir §6 |
 | Contexte du GEM | ~1 M tokens (offres payantes) | ≈ 3,5 M caractères en français — budget à mesurer, pas à supposer |
 | **Déploiement manuel** | Copier/coller | **Objectif : 1 fichier à coller par module** |
 
@@ -48,6 +48,8 @@ Trois applications aujourd'hui cloisonnées :
 L'objectif n'est pas seulement de mutualiser du code : c'est de **rendre le graphe navigable**. Une action doit pointer vers la note de réunion ou le fil de mail qui l'a produite, et vers la tâche de planning qu'elle débloque.
 
 **Règle directrice : référentiel unique, entités adressables globalement, modules interchangeables autour du `core`.**
+
+**Règle de connaissance : une information est stockée une fois, décrite par plusieurs facettes, reliée explicitement aux autres entités, puis projetée selon le budget du consommateur.** Les fichiers Markdown du GEM sont des artefacts de publication reconstruisibles ; ils ne sont ni la source de vérité, ni l'emplacement canonique d'un thème.
 
 ---
 
@@ -120,8 +122,8 @@ myassistant/
 │   │   │   │   ├── fetch.ts         # requêtes, fenêtre, promotion
 │   │   │   │   ├── clean.ts         # citations, signatures, disclaimers
 │   │   │   │   └── labels.ts        # synchronisation labels ← PROJECTS
-│   │   │   ├── classifier/
-│   │   │   ├── renderer/            # génération Markdown
+│   │   │   ├── classifier/          # labels source + chunk, avec provenance
+│   │   │   ├── renderer/            # manifest + décisions/RAID + shards corpus
 │   │   │   └── ui/                  # webapp de contrôle
 │   │   ├── appsscript.json
 │   │   ├── build.mjs
@@ -307,18 +309,24 @@ export interface AppConfig {
   backlogSpreadsheetId: string;
   plannerSpreadsheetId: string;
   markdownFolderId: string;
-  contentFolderId: string;          // corps de mails nettoyés
-  scanFolderIds: string[];          // dossiers Drive balayés — notes de réunion incluses
+  contentFolderId: string;          // caches JSONL reconstruisibles de toutes les sources extraites
+  scanFolderIds: string[];          // périmètres de découverte hérités — jamais une autorisation projet
   mailWindowDays: number;           // fenêtre glissante, défaut 120
   mailPermanentLabel: string;       // ex. 'PLM/Permanent'
   mailLabelPrefix: string;          // ex. 'PLM/'
   gemMaxFiles: number;              // plafond dur, défaut 10
-  gemTokenBudgetPerFile: number;    // défaut 120_000 — voir §6.1
+  gemCorpusShardCount: number;      // défaut 7, plage 1..8 ; 8 consomme la réserve
+  gemTokenBudgetPerFile: number;    // défaut 120_000 — voir §6.4
+  gemTokenBudgetTotal: number;      // défaut conservateur 700_000 pour le corpus complet du scope
   gemTokenWarnRatio: number;        // défaut 0.70 — seuil d'alerte
   environment: 'dev' | 'prod';
 }
 export function getConfig(): AppConfig;
 ```
+
+Pour `rag`, `contentFolderId` est obligatoire dès qu'un scan ou une génération est activé. Le mode dégradé « publier seulement l'URL quand le dossier de contenu manque » est supprimé par D-012 : il donnerait au GEM une référence qu'il ne peut pas lire. `markdownFolderId`, `gemMaxFiles`, `gemCorpusShardCount`, le budget par fichier **et le budget agrégé du scope** sont validés avant toute génération.
+
+`scanFolderIds` ne définit pas une appartenance projet : il reste, transitoirement, un périmètre global de découverte. Les **sources individuelles** et tout fichier déjà inscrit dans `DRIVE_SOURCES` sont en revanche gouvernés avant lecture (§4.3.11) ; leur affectation explicite prévaut toujours sur leur emplacement physique. L'isolation complète des racines `scanFolderIds` nécessite encore les bindings `itemType: folder` de la phase suivante.
 
 Jeu de propriétés `dev` distinct obligatoire.
 
@@ -327,15 +335,20 @@ Jeu de propriétés `dev` distinct obligatoire.
 ### 4.2 `data` — accès Sheets générique
 
 ```ts
-export interface Entity { id: string; createdAt: string; updatedAt: string; }
+export interface Entity {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'active' | 'deleted';       // cycle de vie technique commun
+}
 
 export class SheetRepository<T extends Entity> {
   constructor(spreadsheetId: string, sheetName: string, schema: Schema<T>);
   findAll(): T[];                       // un seul getValues(), mappé via en-têtes
   findById(id: string): T | null;
   findBy(predicate: (row: T) => boolean): T[];
-  insert(entity: Omit<T, 'id'|'createdAt'|'updatedAt'>): T;
-  insertMany(entities: Array<Omit<T, 'id'|'createdAt'|'updatedAt'>>): T[];
+  insert(entity: Omit<T, 'id'|'createdAt'|'updatedAt'|'status'>): T;
+  insertMany(entities: Array<Omit<T, 'id'|'createdAt'|'updatedAt'|'status'>>): T[];
   update(id: string, patch: Partial<T>): T;
   updateMany(patches: Array<{ id: string } & Partial<T>>): void;  // un seul setValues()
   softDelete(id: string): void;
@@ -345,11 +358,11 @@ export class SheetRepository<T extends Entity> {
 - **Mapping par nom d'en-tête**, jamais par index.
 - `Schema<T>` déclare par champ : nom de colonne, type, sérialisation (dates ISO 8601, listes en CSV, objets en JSON).
 - `updateMany` calcule la plage minimale englobante et effectue **une seule** écriture.
-- Suppression = `status: 'deleted'`.
+- Toute entité persistée porte ce `status` technique, distinct de son éventuel statut métier (`documentStatus`, `chunkStatus`, `decisionStatus`, etc.). Suppression = `status: 'deleted'`.
 
 ### 4.3 `referentiel`
 
-Classeur **`MyAssistant_Reference`** — config curatée à la main, source de vérité partagée. Les registres générés par les scans (`DOCUMENTS`, `MEETINGS`, `THREADS`, `EMAILS`, `LINKS`) vivent dans un second classeur, **`MyAssistant_Index`** — voir §4.3bis pour pourquoi les deux sont séparés.
+Classeur **`MyAssistant_Reference`** — config curatée à la main, source de vérité partagée. Les registres générés ou enrichis par les modules (`DOCUMENTS`, `CHUNKS`, `MEETINGS`, `THREADS`, `EMAILS`, associations de labels, décisions/RAID et liens) vivent dans un second classeur, **`MyAssistant_Index`** — voir §4.3bis pour pourquoi les deux sont séparés.
 
 | Feuille | Rôle |
 |---|---|
@@ -363,6 +376,8 @@ Classeur **`MyAssistant_Reference`** — config curatée à la main, source de v
 | `DOC_TYPES` | `code`, `label`, `mimeTypes`, `extractor` |
 | `CLASSIFICATION_RULES` | Pré-classification par regex |
 | `CLEANING_RULES` | Motifs de coupure des mails — §5.2 |
+| `GEM_SCOPES` | Scopes de publication : identité, budget, politique des non-classés et nombre de shards |
+| `GEM_SCOPE_SELECTORS` | Expression des inclusions/exclusions de chaque scope par groupes de labels — §6.5 |
 
 **Règles impératives :**
 
@@ -384,7 +399,16 @@ export class Referentiel {
   static personnesParProjet(projetCode: string, aDate?: string): Personne[];
   static statuses(domain: Domain): Status[];
   static documents(filter?: DocFilter): DocumentEntry[];
+  static driveSources(includeDeleted?: boolean): DriveSourceEntry[];
+  static chunks(filter?: ChunkFilter): ChunkEntry[];
+  static chunkRevisions(filter?: ChunkRevisionFilter): ChunkRevision[];
   static threads(filter?: ThreadFilter): ThreadEntry[];
+  static entityLabels(filter?: EntityLabelFilter): EntityLabel[];
+  static decisions(filter?: DecisionFilter): Decision[];
+  static raid(filter?: RaidFilter): RaidItem[];
+  static gemScopes(): GemScope[];
+  static gemScopeSelectors(scopeCode?: string): GemScopeSelector[];
+  static gemSourceSummaries(scopeCode?: string): GemSourceSummary[];
   static resolve<T>(collection: string, code: string): T | null;
   static invalidateCache(): void;
 }
@@ -396,11 +420,16 @@ export class Referentiel {
 |---|---|
 | `code` | `ESI_TRANSFO_STEP_2` |
 | `label` | « ESI TRANSFO STEP 2 » |
-| `scope`, `projectStatus`, `lead`, `startDate`, `endDate` | Métadonnées |
+| `scope`, `lead`, `startDate`, `endDate` | Métadonnées |
+| `projectStatus` | Cycle de vie métier fermé : `in_progress` / `paused` / `completed` / `cancelled` |
 | **`gmailLabelId`** | ID du label Gmail correspondant |
 | `gmailLabelName` | Nom courant, pour information |
 
 **Le référentiel est la source, Gmail est la projection.** `scripts/sync-gmail-labels.mjs` crée les labels manquants à partir de `PROJECTS`, renomme ceux dont le libellé a changé, et **signale** les labels existants sous `mailLabelPrefix` sans correspondance côté référentiel (sans jamais les supprimer).
+
+**Éligibilité des automatismes.** Seul `projectStatus: in_progress` autorise le scan Gmail, la lecture d'une source Drive gouvernée pour ce projet et la génération de son corpus GEM. Une valeur vide, historique ou inconnue est inéligible (fail closed). Une source partagée reste lisible une seule fois si au moins un des codes de `DRIVE_SOURCES.projectCodes[]` désigne un projet `in_progress`, mais son contenu n'est rendu que pour les projets associés qui sont eux-mêmes `in_progress`. `paused` et `completed` figent le dernier corpus publié ; `cancelled` l'archive **logiquement** et produit une alerte demandant le retrait manuel des fichiers déjà attachés au Gem. Tant que `GEM_FILES` n'est pas implémenté, aucun déplacement ou détachement automatique n'est prétendu : le renderer ne peut pas retirer lui-même une pièce Knowledge du produit Gemini.
+
+Les codes stockés restent anglais et stables ; les interfaces affichent des libellés traduits. La webapp, le serveur et la validation de données de la colonne Sheet partagent la même liste fermée ; la migration la pose aussi sur un classeur existant. Ce statut métier ne remplace jamais le `status: active | deleted` technique commun. Pour une source inscrite dans `DRIVE_SOURCES`, une affectation vide, un code inconnu ou l'absence de projet actif interdit toute lecture et aucun repli sur `DOCUMENTS.projectCode` n'est permis. Les fichiers ordinaires découverts par les dossiers globaux conservent temporairement leur comportement historique ; c'est la limite encore ouverte des bindings de dossiers.
 
 Deux points d'implémentation :
 
@@ -496,18 +525,35 @@ export class Referentiel {
 
 ### 4.3bis `MyAssistant_Index` — les registres générés
 
-**Second classeur partagé, distinct de `MyAssistant_Reference`.** La règle qui place une entité dans un classeur partagé plutôt que dans celui d'un module reste celle du §4.3 : dès qu'une entité est lue par plus d'un module, deux registres signifieraient deux hashes et deux vérités sur le même fichier. Mais partagé ne veut pas dire même classeur que la config : `PROJECTS`/`THEMES`/`CLASSIFICATION_RULES` sont **curatés à la main**, changent rarement, et se relisent facilement d'un coup d'œil ; `DOCUMENTS`/`THREADS`/`EMAILS`/`LINKS` sont **générés à chaque scan**, ne sont jamais édités directement, et grossissent sans borne (§6.1 : des centaines, potentiellement des milliers de lignes). Les mélanger dans un seul classeur rend la config de plus en plus pénible à parcourir à mesure que l'index grossit — d'où la séparation, `INDEX_SPREADSHEET_ID` en plus de `REFERENTIEL_SPREADSHEET_ID`.
+**Second classeur partagé, distinct de `MyAssistant_Reference`.** Toute entité possède un seul registre canonique : deux registres signifieraient deux hashes et deux vérités. Les entités de connaissance transverses découvertes ou enrichies par plusieurs modules vivent dans `MyAssistant_Index`. Une entité strictement possédée par un domaine peut rester dans son classeur canonique — par exemple `ACTIONS` dans `backlog` — à condition que les autres modules y accèdent en lecture via le repository et l'ID configuré, sans copie locale. Par ailleurs, partagé ne veut pas dire même classeur que la config : `PROJECTS`/`THEMES`/`CLASSIFICATION_RULES` sont **curatés à la main**, changent rarement, et se relisent facilement d'un coup d'œil ; `DOCUMENTS`/`CHUNKS`/`THREADS`/`EMAILS`/`ENTITY_LABELS`/`LINKS` sont **générés ou enrichis par les modules**, ne contiennent jamais le texte intégral et grossissent sans borne. Les mélanger dans un seul classeur rend la config de plus en plus pénible à parcourir à mesure que l'index grossit — d'où la séparation, `INDEX_SPREADSHEET_ID` en plus de `REFERENTIEL_SPREADSHEET_ID`.
 
 | Feuille | Rôle |
 |---|---|
+| **`DRIVE_SOURCES`** | Registre gouverné des fichiers Drive et de leur autorisation multi-projets avant ingestion — §4.3.11 |
 | `DOCUMENTS` | Registre de tous les documents — §4.3.5 |
+| **`CHUNKS`** | Unités de connaissance adressables issues des documents et fils — §4.3.9 |
+| **`CHUNK_REVISIONS`** | Révisions immuables du texte des chunks — §4.3.9 bis |
 | `MEETINGS` | Métadonnées de réunion — §4.3.6 |
 | **`THREADS`** | Registre des fils de discussion — §4.3.7 |
 | **`EMAILS`** | Messages, curseur d'incrémental — §4.3.8 |
+| **`ENTITY_LABELS`** | Labels multi-valués, sourcés et validables sur toute entité — §4.3.10 |
+| **`DECISIONS` / `RAID`** | Entités PMO partagées, écrites uniquement par `backlog` — §7 |
 | `LINKS` | Graphe inter-entités — §4.5 |
-| **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.3 |
+| **`GEM_FILES`** | Registre des rôles et IDs Drive stables des fichiers publiés |
+| **`GEM_GENERATIONS`** | Journal de publication des générations `preparing` / `committed` / `failed` |
+| **`GEM_SOURCE_SUMMARIES`** | Résumés source × scope fondés uniquement sur les chunks retenus |
+| **`VOLUMETRIE`** | Historique de volumétrie par génération — §6.4 |
 
-`core/referentiel`'s `Referentiel` façade expose les deux classeurs de façon uniforme (`Referentiel.projects()` lit `MyAssistant_Reference`, `Referentiel.documents()` lit `MyAssistant_Index`) — l'appelant n'a jamais à savoir lequel, seul `core/config` connaît les deux IDs.
+`core/referentiel`'s `Referentiel` façade expose les deux classeurs de façon uniforme (`Referentiel.projects()` lit `MyAssistant_Reference`, `Referentiel.driveSources()` et `Referentiel.documents()` lisent `MyAssistant_Index`) — l'appelant n'a jamais à savoir lequel, seul `core/config` connaît les deux IDs.
+
+`LINKS` et `ENTITY_LABELS` sont des **vues logiques**. Physiquement, chacun est partitionné par écrivain : `LINKS_RAG`, `LINKS_BACKLOG`, `LINKS_PLANNER` et `ENTITY_LABELS_RAG`, `ENTITY_LABELS_BACKLOG`, `ENTITY_LABELS_PLANNER`. Chaque feuille n'a ainsi qu'un projet Apps Script écrivain et son propre verrou est suffisant. Les façades `LinkGraph` et `Referentiel` lisent l'union des partitions, dédupliquée par ID dérivé ; les appelants ne manipulent jamais directement les noms physiques.
+
+Les registres de publication ont `rag` comme écrivain unique :
+
+- `GEM_FILES` : `id`, `scopeCode`, `role` (`manifest|decisions_raid|corpus`), `shardIndex`, `driveFileId`, `fileName`, `active`, `lastGenerationId`, `verifiedAttachedAt` ; l'ID est dérivé de `scopeCode|role|shardIndex` afin que le rôle et l'URL restent stables.
+- `GEM_GENERATIONS` : `id`, `scopeCode`, `generationStatus`, `startedAt`, `committedAt`, `expectedFileIds[]`, `writtenFileIds[]`, `tokensTotal`, `buildSha`, `error`. C'est un journal de publication et de reprise, pas une transaction Drive.
+- `GEM_SOURCE_SUMMARIES` : `id` dérivé de `scopeCode|sourceId`, `scopeCode`, `sourceId`, `selectedRevisionIdsHash`, `summary`, `producer`, `model`, `validationStatus`, `validatedBy`, `validatedAt`. Une modification du jeu de révisions invalide le résumé avant la génération suivante.
+- `VOLUMETRIE` : `id`, `generationId`, `gemFileId`, `scopeCode` et les métriques du §6.4 ; l'ID est dérivé de `generationId|gemFileId`.
 
 #### 4.3.5 `DOCUMENTS`
 
@@ -518,15 +564,18 @@ export class Referentiel {
 | `id` | `DOC-xxxxxx` |
 | `driveId`, `url`, `title`, `mimeType` | Identification |
 | `typeCode` | `NOTE_REUNION`, `PRESENTATION`, `SPEC`… |
-| `projectCode`, `themes[]`, `subThemes[]`, `software[]` | Classification |
+| `projectCode` | Projet principal ; les projets secondaires éventuels sont des labels `project` dans `ENTITY_LABELS` |
+| `themes[]`, `subThemes[]`, `software[]` | Vues dénormalisées des labels validés, conservées pendant la migration et pour les lectures fréquentes ; `ENTITY_LABELS` porte la provenance canonique |
 | `documentDate`, `author` | Métadonnées source |
-| `contentHash`, `scanDate`, `scanStatus` | Suivi d'extraction |
+| `contentFileId`, `contentFormatVersion` | Cache JSONL canonique sur Drive et version de son format |
+| `extractorVersion`, `chunkerVersion` | Versions techniques ; leur changement force une reconstruction même si la source est inchangée |
+| `contentHash`, `classificationRulesHash`, `scanDate`, `classificationDate`, `scanStatus` | Suivi d'extraction et reclassification sans relire la source |
 | `documentStatus` | `active` / `obsolete` / `superseded` |
 | `replacedBy` | `DOC-xxxxxx` ou vide |
 | `confidentiality` | `normal` / `restricted` |
 | `writable` | Droits d'écriture constatés |
-| `resume` | **Une phrase** — alimente `INDEX.md` |
-| `synthese` | **10 à 15 lignes** — voir §6.2 |
+| `resume` | Résumé global de confort pour l'UI ; jamais publié tel quel dans un scope partiel |
+| `synthese` | Synthèse globale de confort ; publiable seulement si le scope retient tous les chunks courants de la source |
 | `niveauInjection` | `integral` / `synthese` / `index_seul` |
 | `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
@@ -545,21 +594,24 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 | `id` | `THR-xxxxxx` |
 | `gmailThreadId` | Identifiant Gmail |
 | `subject` | Objet du fil |
-| `summary` | **Une phrase** — alimente `INDEX.md` |
-| `synthese` | **10 à 15 lignes** — décisions, chiffres, points ouverts. Voir §6.2 |
-| `projectCode` | Résolu depuis le label Gmail |
-| `themes[]`, `subThemes[]`, `software[]` | Classification |
+| `summary` | Résumé global de confort pour l'UI ; jamais publié tel quel dans un scope partiel |
+| `synthese` | Synthèse globale de confort ; publiable seulement si le scope retient tout le fil |
+| `projectCode` | Projet principal résolu depuis le label Gmail |
+| `themes[]`, `subThemes[]`, `software[]` | Vues dénormalisées des labels validés ; la classification canonique et ses preuves vivent dans `ENTITY_LABELS` |
 | `participants[]` | Codes `PEOPLE` — non résolus en champ libre |
 | `startDate`, `lastMessageDate` | Bornes du fil |
 | `messageCount`, `lastHistoryId` | **Détection de changement** — voir §4.7 |
-| `contentFileId` | Fichier Drive du contenu nettoyé |
+| `contentFileId`, `contentFormatVersion` | Cache JSONL canonique du fil nettoyé et version de son format |
+| `extractorVersion`, `chunkerVersion` | Versions techniques ; leur changement force une reconstruction du cache |
 | `regime` | `window` / `permanent` |
 | `confidentiality` | `normal` / `restricted` — **défaut `restricted`** |
-| `scanStatus`, `scanDate` | Suivi |
+| `classificationRulesHash`, `scanStatus`, `scanDate`, `classificationDate` | Suivi ; une règle modifiée peut reclasser le cache sans relire Gmail |
+| `threadStatus` | `active` / `obsolete` / `superseded` — distinct du `status` technique commun |
+| `replacedBy` | `THR-xxxxxx` ou vide |
 | `niveauInjection` | `integral` / `synthese` / `index_seul` — voir §6.2 |
 | `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
-Sans `summary`, l'`INDEX.md` est illisible : un objet de mail seul ne dit pas de quoi le fil traite.
+Le `summary` global reste utile à l'opérateur, mais le manifest utilise un résumé `source × scope` : un objet de mail seul ne dit pas de quoi le fil traite, et un résumé global pourrait divulguer un autre projet.
 
 #### 4.3.8 `EMAILS`
 
@@ -568,6 +620,82 @@ Sert de **curseur d'incrémental** : elle indique où l'on s'est arrêté dans c
 `id` (`MSG-`), `threadId` (`THR-`), `gmailMessageId`, `sender`, `date`, `hasAttachments`, `extractionDate`.
 
 Aucun corps de message en cellule — le contenu nettoyé du fil part sur Drive.
+
+#### 4.3.9 `CHUNKS`
+
+Un chunk est l'**unité minimale adressable, classable et publiable**. Un document ou un fil reste l'unité source ; ses chunks permettent de représenter correctement plusieurs sujets sans recopier l'intégralité de la source dans chaque vue.
+
+| Colonne | Description |
+|---|---|
+| `id` | `CHK-xxxxxx` |
+| `sourceId` | `DOC-xxxxxx` ou `THR-xxxxxx` |
+| `stableKey`, `ordinal`, `anchor` | Clé native si possible (`sheetId`, `objectId`, `gmailMessageId`), puis position et libellé humain |
+| `currentRevisionId` | Révision immuable actuellement active (`CRV-`) |
+| `contentFileId`, `contentKey` | Pointeur vers le cache extrait sur Drive et marqueur interne du passage ; jamais de texte intégral en cellule |
+| `contentHash`, `classificationRulesHash` | Hash de la révision courante et version des règles appliquées |
+| `summary`, `synthese` | Une phrase, puis 10 à 15 lignes au maximum ; facultatifs tant qu'aucun mécanisme autorisé ne les produit |
+| `injectionLevelOverride` | `integral` / `synthese` / `index_seul` ou vide ; vide signifie hériter du `niveauInjection` de la source |
+| `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
+| `chunkStatus` | `active` / `superseded` — cycle de vie fonctionnel du passage |
+| `status` | `active` / `deleted` — soft-delete technique standard |
+
+**Écrivain : `rag`.** Au re-scan, `rag` rapproche les chunks par `sourceId` + `stableKey` avant d'en créer de nouveaux ; un changement de texte conserve le `CHK-id`, crée une nouvelle révision et déplace `currentRevisionId`. Une disparition passe le chunk à `superseded`, jamais de suppression physique. Pour Gmail, le fil reste l'entité : les corps nettoyés des messages ou segments cohérents deviennent des chunks internes au fil, jamais des documents ou Markdown autonomes.
+
+Le fichier extrait d'une source est un **cache unique**, au format versionné JSONL : une ligne `{ revisionId, chunkId, stableKey, anchor, contentHash, text }` par révision conservée. Tous les chunks de la source pointent vers ce même `contentFileId`; le renderer le lit une fois, ne sélectionne que les `currentRevisionId` et groupe le résultat en mémoire. Lors d'une réécriture du fichier, les révisions historiques référencées sont obligatoirement préservées. Un fichier par chunk multiplierait inutilement les opérations Drive, et des offsets textuels seraient invalidés à chaque réécriture. Le renderer ne rappelle jamais les API Docs/Slides/Sheets/Gmail lors d'une génération Markdown.
+
+#### 4.3.9 bis `CHUNK_REVISIONS`
+
+Une révision fige le contenu qui a servi de preuve à une décision. `id` = `CRV-{hash(chunkId|contentHash)}`, puis `chunkId`, `sourceId`, `contentHash`, `contentFileId`, `contentKey`, `anchor`, `createdAt`, `status`. Les champs de contenu et d'ancrage sont **immuables** ; seul le `status` technique peut évoluer. `rag` en est l'écrivain unique. Un lien de simple navigation peut cibler `CHK`, mais toute relation probatoire (`derived_from`, `confirmed_by`, `supports`, `contradicts`) cible `CRV`. Une révision liée à une entité métier n'est jamais retirée du JSONL, même lorsque la source évolue.
+
+#### 4.3.10 `ENTITY_LABELS`
+
+Les référentiels typés (`PROJECTS`, `THEMES`, `SUBTHEMES`, `SOFTWARE`, `PEOPLE`, `DOC_TYPES`) restent les vocabulaires contrôlés. `ENTITY_LABELS` est la table d'association générique qui permet d'appliquer leurs codes à n'importe quelle entité globale sans transformer les attributs métier en texte libre.
+
+| Colonne | Description |
+|---|---|
+| `id` | `LBL-{hash(entityId|dimension|labelCode)}` — idempotent dans l'union des partitions |
+| `entityId` | `DOC-`, `CHK-`, `THR-`, `MTG-`, `ACT-`, `DEC-`, `RSK-` ou `TSK-` |
+| `dimension` | `project` / `theme` / `sub_theme` / `software` / `person` / `doc_type` |
+| `labelCode` | Code du référentiel correspondant, jamais son libellé |
+| `origin` | `source_authorization` / `source_label` / `rule` / `manual` / `inherited` |
+| `disposition` | `include` / `exclude` ; une exclusion validée sur un chunk neutralise l'héritage du même label |
+| `propagation` | `self_only` / `to_chunks` ; pertinent pour les labels d'une source |
+| `ruleIds[]`, `confidence` | Règles ayant proposé cette affectation et confiance maximale ; vides pour une saisie manuelle |
+| `validationStatus` | `suggested` / `validated` / `rejected` |
+| `evidenceRevisionIds[]` | Révisions de passages ayant motivé le label, dédupliquées ; plusieurs preuves ne créent pas plusieurs labels effectifs |
+| `validatedBy`, `validatedAt` | Traçabilité de la validation humaine |
+| `createdAt`, `updatedAt`, `status` | Cycle de vie standard |
+
+Les modules écrivent uniquement les labels de leurs propres entités, dans leur partition physique. L'ID dérivé permet la déduplication à la lecture ; il ne remplace pas l'isolation des écritures Sheets. Une suggestion automatique ne remplace jamais silencieusement un label validé manuellement. Un rejet est conservé afin que la même règle ne recrée pas indéfiniment la suggestion ; une correction manuelle ultérieure peut changer sa `disposition` et la valider explicitement. Un label provenant d'une source gouvernée (`gmailLabelId` ou affectation validée dans `DRIVE_SOURCES`) peut être validé par politique ; une correspondance regex reste `suggested`. **Seuls un label de source manuel ou issu d'une source gouvernée peut porter `propagation: to_chunks`.** Pour Drive, les labels `project` projetés depuis `DRIVE_SOURCES.projectCodes[]` portent `origin: source_authorization` et cette propagation parce qu'ils matérialisent l'autorisation de la source entière, et non une conclusion du classifieur. Dans la première phase, une exclusion issue de la classification ne peut ni révoquer ni élargir cette autorisation ; la modifier exige une mise à jour gouvernée de `DRIVE_SOURCES`. Un label remonté par agrégation des chunks vers la source reste obligatoirement `self_only`, afin de ne pas redescendre ensuite sur tous les chunks et mélanger artificiellement leurs projets. Les colonnes tableaux présentes dans `DOCUMENTS` et `THREADS` sont des vues dénormalisées reconstruisibles pour compatibilité et performance, pas une seconde source de vérité.
+
+**Partager un label ne crée pas une arête `LINKS`.** Le label exprime une appartenance ou une facette ; `LINKS` reste réservé à une relation sémantique explicite et prouvable.
+
+`ENTITY_LABELS` constitue un **index structuré par facettes**, pas un index vectoriel. Sans serveur, base dédiée ni API d'embeddings autorisée, le projet ne prétend pas faire de retrieval sémantique à la requête ; le GEM effectue sa propre recherche uniquement dans le corpus statique effectivement publié.
+
+#### 4.3.11 `DRIVE_SOURCES`
+
+`DRIVE_SOURCES` est le registre d'autorisation **avant ingestion** des sources Drive gouvernées. Il vit dans `MyAssistant_Index`, car il est écrit uniquement par `rag`; `PROJECTS` reste dans `MyAssistant_Reference` et demeure le vocabulaire canonique. Une ligne représente l'élément cible entier, jamais un thème de son contenu. Dans le premier lot, toute source individuelle ajoutée par URL/ID doit avoir cette ligne avant son premier scan.
+
+| Colonne | Description |
+|---|---|
+| `id` | `SRC-{SEQUENCE}` ; l'unicité métier est `(itemType, driveId)` et une ligne supprimée est réactivée plutôt que dupliquée |
+| `driveId` | ID de la cible Drive ; pour un raccourci, ID de la cible et non du raccourci |
+| `shortcutId` | Projection opérationnelle facultative pour l'UI ; jamais une identité ni une autorité |
+| `itemType` | `file` / `folder`; seul `file` est éligible dans la première phase |
+| `kind` | `document` / `meetingNote` |
+| `displayName` | Libellé d'affichage mis en cache ; jamais utilisé pour autoriser ou classer |
+| `projectCodes[]` | Ensemble non vide de codes `PROJECTS` autorisés pour la source entière |
+| `createdAt`, `updatedAt`, `status` | Cycle de vie standard ; `status: deleted` révoque l'autorisation pour les générations futures |
+
+L'invariant d'entrée est strict : `status: active`, `projectCodes[]` non vide, tous les codes résolus dans `PROJECTS`, et au moins un de ces projets en `in_progress`. Une source individuelle héritée sans ligne, une ligne vide/supprimée, un code inconnu ou un `itemType` non encore pris en charge échoue fermé : la cible n'est ni ouverte, ni extraite, ni reclassée, ni rendue. Une ligne valide partagée par A et B est lue une seule fois si A ou B est `in_progress`.
+
+`projectCodes[]` est une **autorisation de lecture et de publication**, pas le résultat d'une classification sémantique. Après ingestion, `rag` la projette en labels `project` validés d'origine `source_authorization`, propagés à tous les chunks de la source. Les règles et corrections continuent à décrire ce dont chaque chunk parle (`theme`, `software`, personnes et éventuels projets suggérés), mais elles ne peuvent jamais élargir l'ensemble des projets autorisés par `DRIVE_SOURCES`. Inversement, affecter une source entière à A et B n'affirme pas que chaque passage parle sémantiquement des deux projets : cela affirme que la source complète peut être lue dans les deux contextes.
+
+Cette granularité est volontairement grossière dans la première phase : une source `projectCodes: [A, B]` est publiée **en entier** dans les GEMs A et B lorsqu'ils sont `in_progress`. Le découpage en chunks évite la duplication à l'intérieur de chaque GEM et porte la classification fine, mais ne restreint pas encore l'autorisation projet d'une source partagée passage par passage. L'autorisation par chunk est une évolution ultérieure explicite ; elle ne doit pas être simulée par une règle regex ou par `DOCUMENTS.projectCode`.
+
+La confidentialité reste un garde indépendant et plus fort : l'association à un ou plusieurs projets ne transforme jamais une source `restricted` en `normal`. Une source ou un chunk `restricted` reste exclu de tous les fichiers, même si sa ligne `DRIVE_SOURCES` est valide.
+
+`itemType: folder` est réservé dès maintenant pour ne pas casser le schéma lorsque l'héritage dossier → descendants sera ajouté. Cette valeur ne prétend pas que l'isolation par dossier existe déjà : la première phase gouverne les fichiers individuels. Les fichiers ordinaires vus dans `scanFolderIds` restent donc sous le mode global historique. La résolution des dossiers imbriqués, des chevauchements, des déplacements et de la révocation d'un descendant sorti du dossier constitue une phase suivante, avec ses propres tests de non-fuite.
 
 ### 4.4 `ids` — identifiants globaux
 
@@ -579,6 +707,7 @@ Format : {PREFIXE}-{SEQUENCE}       ex. DOC-000412, THR-000073, ACT-000087
 |---|---|---|
 | `DOC` | Document | `rag` |
 | `CHK` | Chunk | `rag` |
+| `CRV` | Révision immuable de chunk | `rag` — ID dérivé du hash de contenu |
 | `THR` | Fil de discussion | `rag` |
 | `MSG` | Message | `rag` |
 | `AFF` | Affectation | `backlog` |
@@ -586,15 +715,20 @@ Format : {PREFIXE}-{SEQUENCE}       ex. DOC-000412, THR-000073, ACT-000087
 | `ACT` | Action | `backlog` |
 | `TSK` | Tâche de planning | `planner` |
 | `DEC` | Décision | `backlog` |
-| `RSK` | Risque | `backlog` |
-| `AFF` | Affectation | `backlog` |
-| `LNK` | Lien | **les trois** — voir ci-dessous |
+| `RSK` | Élément RAID (`risk`, `assumption`, `issue`, `dependency`) | `backlog` |
+| `GMF` | Fichier publié d'un scope GEM | `rag` — ID dérivé du rôle stable |
+| `GEN` | Génération de corpus | `rag` |
+| `GSS` | Résumé d'une source dans un scope | `rag` — ID dérivé |
+| `VOL` | Mesure d'un fichier dans une génération | `rag` — ID dérivé |
+| `SRC` | Autorisation d'une source Drive entière | `rag` — séquence |
+| `LBL` | Association entité × label | module propriétaire de l'entité, partition dédiée — ID dérivé |
+| `LNK` | Lien | partition dédiée par module — ID dérivé |
 
-**Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles, alors même que les trois peuvent écrire dans le même classeur partagé (`MyAssistant_Index`, pour `LINKS` — §4.3bis).
+**Contrainte majeure : `PropertiesService` et `LockService` sont cloisonnés par projet Apps Script.** Trois projets standalone = trois jeux de propriétés et trois verrous mutuellement aveugles. Deux projets ne doivent donc jamais calculer `getLastRow()+1` puis écrire dans la même feuille, même si leurs IDs ne peuvent pas collisionner : ils pourraient viser la même ligne physique.
 
-**Règle — un type d'entité, un seul module écrivain.** Les séquences étant cloisonnées par préfixe, aucune collision n'est possible tant que la règle tient.
+**Règle — un type d'entité ou une partition physique, un seul module écrivain.** Les séquences étant cloisonnées par préfixe, aucune collision n'est possible tant que la règle tient. Les types logiquement multi-écrivains (`LNK`, `LBL`) utilisent une feuille par module et une façade d'union.
 
-**Exception `LNK`, écrit par les trois.** L'identifiant est **dérivé du contenu** :
+**IDs logiques de `LNK` et `LBL`.** Bien que leurs écritures soient partitionnées, leur identifiant reste **dérivé du contenu** afin que l'union soit idempotente. Pour `LNK`, il dépend du triplet orienté source/relation/cible :
 
 ```ts
 // LNK-{hash court de sourceId|relation|targetId}
@@ -607,26 +741,28 @@ static linkId(s: string, r: Relation, t: string): string {
 }
 ```
 
-Plus de compteur, plus de verrou inter-projets, et **l'idempotence est acquise par construction** : la même arête produit toujours le même ID.
+Pour `LBL`, la même règle s'applique à `entityId|dimension|labelCode`. La même arête ou association produit toujours le même ID et est dédupliquée à la lecture. **Cette propriété logique ne rend pas une feuille Sheets multi-écrivains sûre** ; la sécurité physique vient des partitions.
 
 `next` et `nextBatch` restent protégés par `LockService.getScriptLock()` (timeout 30 s) contre la concurrence **intra-projet**. `nextBatch` réserve N valeurs sous un seul verrou : usage systématique en lot.
 
 ### 4.5 `links` — le graphe
 
-Feuille `LINKS`. C'est la pièce qui casse les silos.
+Vue logique `LINKS`, union de `LINKS_RAG`, `LINKS_BACKLOG` et `LINKS_PLANNER`. C'est la pièce qui casse les silos sans créer de feuille multi-écrivains.
 
-`id` (`LNK-{hash}`), `sourceId`, `targetId`, `relation` (`derived_from`, `addresses`, `blocks`, `documents`, `replaces`, `mentions`), `createdAt`, `createdBy`.
+`id` (`LNK-{hash}`), `sourceId`, `targetId`, `relation` (`derived_from`, `confirmed_by`, `supports`, `contradicts`, `supersedes`, `implements`, `addresses`, `blocks`, `documents`, `replaces`, `mentions`), `createdAt`, `createdBy`.
+
+Une relation affirme quelque chose de plus précis que « les deux entités parlent du même thème ». Les rapprochements par projet/thème/logiciel sont calculés via `ENTITY_LABELS` ; ils ne sont jamais matérialisés en liens paire-à-paire, ce qui ferait exploser le graphe sans ajouter de sens.
 
 ```ts
 export class LinkGraph {
-  static link(sourceId: string, targetId: string, relation: Relation): void;  // idempotent
+  static link(writer: 'rag'|'backlog'|'planner', sourceId: string, targetId: string, relation: Relation): void;
   static neighbors(id: string, relation?: Relation): LinkedEntity[];
   static backlinks(id: string, relation?: Relation): LinkedEntity[];
-  static unlink(sourceId: string, targetId: string, relation: Relation): void;
+  static unlink(writer: 'rag'|'backlog'|'planner', sourceId: string, targetId: string, relation: Relation): void;
 }
 ```
 
-Cas d'usage attendus : `ACT-xxx --derived_from--> THR-xxx` (action née d'un mail), `TSK-xxx --documents--> THR-xxx` (report de jalon justifié par un fil), `DEC-xxx --derived_from--> MTG-xxx`.
+Cas d'usage attendus : `ACT-xxx --derived_from--> THR-xxx` (action née d'un mail), `TSK-xxx --documents--> THR-xxx` (report de jalon justifié par un fil), `DEC-xxx --confirmed_by--> MTG-xxx`, `DEC-xxx --derived_from--> CRV-xxx`, `DEC-xxx --supersedes--> DEC-yyy`. Lorsqu'une preuve textuelle précise existe, le lien cible sa révision immuable ; `CHUNK_REVISIONS.sourceId` permet ensuite de remonter à la source complète sans ajouter une colonne d'ancrage ambiguë dans `LINKS`.
 
 ### 4.6 `jobs` — traitement par lots
 
@@ -709,17 +845,25 @@ Obligations : **`<base target="_top">`** ; `.setXFrameOptionsMode()` explicite ;
 
 ### 5.1 `rag` — découvreur unique, source Drive
 
-**`rag` découvre et enregistre TOUS les documents, notes de réunion comprises.** Une seule logique de découverte : le **balayage des dossiers Drive** déclarés dans `scanFolderIds`.
+**`rag` possède deux chemins de découverte.** Les fichiers directs des `scanFolderIds` restent balayés selon le mode global historique. Les sources individuelles sont énumérées depuis `DRIVE_SOURCES` sans ouvrir leur cible, puis revalidées juste avant le traitement : seuls `status: active`, `itemType: file`, des `projectCodes[]` tous connus et au moins un projet `in_progress` autorisent le premier `DriveApp.getFileById` sur la cible.
 
 > **Découverte par agenda : écartée.** Elle aurait imposé de balayer toutes les réunions passées et à venir pour ne rien manquer, et de fonder la découverte sur l'objet le plus fragile de la chaîne : une série modifiée, une réunion annulée, une invitation retirée, et l'événement disparaît alors que le document subsiste. Le Drive, lui, ne perd jamais un fichier.
 
-**Limite connue et assumée** : le balayage ne voit que ce qui est dans les dossiers déclarés. Un document — note de réunion comprise — partagé individuellement (sans accès au dossier qui le contient) n'apparaîtra pas. Parade retenue : un raccourci Drive, créé vers la cible par son ID/URL — un raccourci ne nécessite qu'un accès lecture sur le fichier visé, jamais sur son dossier parent, ce qui contourne la restriction propre à l'UI Drive elle-même ("Ajouter un raccourci" y exige de voir le fichier dans "Partagés avec moi"). Exposé dans l'onglet "Documents" de la webapp de contrôle (panneau "Sources individuelles" : coller une URL/ID, choisir document ou note de réunion — voir `packages/rag/src/sources/index.ts`), pas seulement au clic-droit Drive. Deux dossiers de destination, un raccourci = un fichier (pas une série) : `curatedFolderId` pour un document quelconque, `meetingNotesFolderId` pour une note — ce dernier doit déjà figurer dans `scanFolderIds`, puisqu'il reçoit aussi de vraies notes prises en direct.
+**Limite connue et assumée** : le balayage ne voit que ce qui est dans les dossiers déclarés. Un document — note de réunion comprise — partagé individuellement (sans accès au dossier qui le contient) n'apparaîtra pas. Parade retenue : un raccourci Drive, créé vers la cible par son ID/URL — un raccourci ne nécessite qu'un accès lecture sur le fichier visé, jamais sur son dossier parent. Le panneau "Sources individuelles" exige désormais une affectation multi-projet à l'ajout. Les raccourcis présents dans les dossiers globaux ne sont jamais résolus par le parcours récursif : seule leur ligne `DRIVE_SOURCES` peut déclencher la lecture. Un binding explicite, y compris supprimé, prévaut aussi si la même cible est physiquement rencontrée dans un dossier global, afin d'empêcher tout contournement. Les raccourcis hérités sans binding restent visibles dans l'UI comme « à affecter » et ne sont pas scannés.
+
+**Extraction obligatoire — politique conservatrice actée pour le GEM cible.** Interrogé explicitement, Gemini indique qu'un GEM ne suit pas dynamiquement une URL Drive ou Gmail présente dans un fichier de connaissance pour en lire le contenu. Cet auto-report suffit à imposer un fonctionnement fail-closed, mais pas à prouver la capacité du produit : un test témoin reste à exécuter. Tant que ce test ne prouve pas le contraire, une URL n'est qu'une référence ouvrable par l'humain. Toute information attendue dans une réponse doit donc être présente dans l'un des fichiers attachés au GEM, sous forme intégrale, synthétique ou résumée. `rag` continue à extraire les sources via les API Workspace et conserve le résultat nettoyé sur Drive : la révision courante est un cache reconstruisible, les anciennes révisions citées comme preuves forment une archive immuable.
 
 **Traitement :**
 
-- Chaque document produit des **chunks** (`CHK-`) : un chunk = une slide, une page, une section de titre. Conserver `ancre` (n° de slide/page, titre) — c'est ce qui permet de citer une source en réunion.
-- Front-matter obligatoire en tête de chaque bloc Markdown (voir §5.4).
-- **Markdown à deux étages** : un `INDEX.md` toujours chargé dans le GEM, plus un Markdown par axe thématique.
+- L'énumération des sources individuelles part des lignes `DRIVE_SOURCES` et ne résout aucun raccourci. Le raccourci fournit seulement son `targetId` à l'UI ; la cible n'est ouverte dans `process()` qu'après revalidation du binding. Les raccourcis hérités sans ligne s'arrêtent à la file d'affectation.
+- La liste du `JobRunner` porte une clé stable `SOURCE:<SRC-id>` et utilise une nouvelle version de job lors de la migration ; ajouter, retirer ou réaffecter une source remet aussi le curseur à zéro.
+- L'association porte sur la source entière. Si elle autorise A et B, tous ses chunks héritent de A et B et la source complète entre dans les deux corpus actifs ; les labels de classification décrivent les passages mais ne peuvent pas accorder un troisième projet.
+- Chaque document produit des **chunks persistés** (`CHK-`) : un chunk = une slide, une page, une section de titre ou, à défaut de structure exploitable, un segment borné. Conserver `sourceId` et `anchor` — c'est ce qui permet de citer une source en réunion et d'appliquer des labels précis à un document multi-sujets.
+- Le texte intégral nettoyé est écrit **une seule fois** dans le dossier de contenu extrait, au format JSONL versionné. `DOCUMENTS` et `CHUNKS` n'en gardent que les pointeurs et hashes.
+- La classification s'exécute sur chaque chunk puis s'agrège au document. Les règles produisent des `ENTITY_LABELS` en statut `suggested` avec provenance ; une validation manuelle n'est jamais écrasée par un re-scan.
+- Front-matter obligatoire en tête de chaque bloc publié (voir §5.7), avec l'ID du chunk, sa source, son ancre et tous ses labels validés.
+- **Markdown à deux étages, sans découpage thématique physique** : un manifest/index toujours chargé, un fichier décisions/RAID, puis des shards corpus techniques. Les thèmes sont des vues du manifest et des métadonnées, pas des fichiers.
+- Dans un scope donné, un chunk apparaît dans **un seul** shard. Un document multi-label n'est jamais recopié intégralement pour chacun de ses thèmes.
 - **Exclusion systématique des entrées `restricted`.**
 - **Pré-classification par règles** (`CLASSIFICATION_RULES`) avant validation humaine : l'humain corrige au lieu de saisir.
 - **`rag` est en lecture seule sur les documents. Toujours.**
@@ -768,14 +912,17 @@ Trois traitements, dans cet ordre :
 #### 5.2.4 Classification et rattachement
 
 - `projectCode` résolu via `gmailLabelId` → `Referentiel.projectByGmailLabelId()`. **Jamais par comparaison de noms.**
-- Thèmes, sous-thèmes et logiciels par `CLASSIFICATION_RULES`, comme pour les documents.
+- Les résultats de toutes les requêtes `(projet, gmailLabelId)` sont d'abord réunis par `gmailThreadId` : un fil rencontré sous plusieurs labels n'est extrait et mis en cache qu'une fois. Tous les projets reconnus deviennent des labels `project` validés ; `projectCode` n'est qu'une projection principale déterministe à valider, jamais le filtre canonique du renderer.
+- Thèmes, sous-thèmes et logiciels par `CLASSIFICATION_RULES`, au niveau des chunks du fil puis agrégés sur `THREADS`, comme pour les documents.
 - `participants[]` résolus contre `PEOPLE` ; non résolus conservés en champ libre et signalés.
-- `summary` en une phrase, obligatoire — sans lui l'`INDEX.md` est inexploitable.
+- Le `summary` global du fil reste un champ de confort ; la publication exige un résumé source × scope fondé uniquement sur les révisions retenues (§6.2), afin qu'un fil multi-projets ne divulgue pas un autre scope.
 
 #### 5.2.5 Incrémental
 
 - Détection de changement par `messageCount` + `lastHistoryId` (§4.7).
 - Extraction limitée aux `gmailMessageId` absents de `EMAILS`.
+- Le cache Drive représente néanmoins le **fil nettoyé complet** : les nouveaux messages sont ajoutés ou le fichier est reconstruit de façon idempotente. Ne conserver que les N derniers messages créerait une perte silencieuse incompatible avec une extraction obligatoire.
+- Chaque nouveau corps nettoyé devient un chunk rattaché au fil ; aucun message isolé n'est publié comme entité autonome.
 - Job distinct de celui du Drive, curseur propre, triggers décalés.
 
 ### 5.3 `backlog` — consommateur du registre *(priorité haute)*
@@ -834,88 +981,122 @@ Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets
 - État du dernier job par source : traités / échecs / restants / durée / horodatage.
 - File de quarantaine (≥ 3 échecs) avec le motif, et bouton de relance unitaire.
 - Fils sortis de la fenêtre à la dernière exécution, avec lien Gmail — c'est le moment de les promouvoir en `permanent`.
-- Documents et fils non classés (`projectCode` vide) : file de travail de classification.
+- Sources et chunks non classés, ainsi que labels `suggested` : file de travail de validation. L'interface montre la règle, la confiance et le passage justificatif ; accepter/rejeter ne modifie jamais le document source.
 
 **Bloc 2 — Volumétrie** *(voir §6)*
 
-- **Une jauge par fichier Markdown** : tokens estimés / budget, code couleur au seuil `gemTokenWarnRatio`. Compteur `n/10` des fichiers générés.
-- **Répartition** des tokens par source (Drive / Gmail), par projet, par thème.
-- **Top 15 des entités les plus lourdes**, triable, avec action directe : basculer `niveauInjection` en `synthese` ou `index_seul`. C'est l'écran qui rend le budget actionnable plutôt que constaté.
-- **Tendance** : courbe issue de `VOLUMETRIE` (§6.3). Savoir qu'on est à 65 % est peu utile ; savoir qu'on a pris 8 points en un mois l'est beaucoup plus — c'est ce qui donne le délai avant saturation.
-- Compteurs de contrôle : entités `restricted` exclues, `obsolete` / `superseded` exclues, entités sans `summary`.
+- **Une jauge par scope puis par fichier Markdown** : budget total du GEM, manifest, décisions/RAID et shards corpus ; tokens estimés / budget, code couleur au seuil `gemTokenWarnRatio`. Compteur `n/10` des fichiers générés.
+- **Répartition** des tokens par source (Drive / Gmail), par projet, par thème, avec compteur des chunks sans scope et des chunks exclus par sélecteur.
+- **Top 15 des sources et chunks les plus lourds**, triable, avec action directe : basculer `niveauInjection` en `synthese` ou `index_seul`. C'est l'écran qui rend le budget actionnable plutôt que constaté.
+- **Tendance** : courbe issue de `VOLUMETRIE` (§6.4). Savoir qu'on est à 65 % est peu utile ; savoir qu'on a pris 8 points en un mois l'est beaucoup plus — c'est ce qui donne le délai avant saturation.
+- Compteurs de contrôle : entités `restricted` exclues, `obsolete` / `superseded` exclues, entités sans `summary`, chunks sans projet validé et IDs réellement vérifiés comme attachés au GEM.
 
-**Contraintes** : lecture seule sur les données métier hormis `niveauInjection` et la promotion de fils ; aucune régénération automatique déclenchée par un affichage ; toute action longue passe par `JobRunner`, jamais dans le cycle de requête.
+**Contraintes** : lecture seule sur les sources métier ; seules la validation des labels, `niveauInjection` et la promotion de fils sont modifiables. Aucune régénération automatique déclenchée par un affichage ; toute action longue passe par `JobRunner`, jamais dans le cycle de requête.
 
 ### 5.7 Front-matter — format commun
 
 ```markdown
 ---
-id: THR-000073
+id: CHK-001284
+revision_id: CRV-a81f09c2b7d4
+source_id: THR-000073
+scope_code: GEM_ESI_TRANSFO_STEP_2
 title: Mapping attributs CIRCE → Capital
-source: gmail                       # gmail | drive
+source_type: gmail                  # gmail | drive
 url: https://mail.google.com/...
-type: thread
+entity_type: chunk
+anchor: "Message du 2026-03-04 — DUPONT_S"
 participants: [MARTIN_J, DUPONT_S]
 start_date: 2026-02-18
 last_message_date: 2026-03-04
 message_count: 7
 scan_date: 2026-08-06
-project: ESI_TRANSFO_STEP_2
-themes: [PLM, DATA_MIGRATION]
-sub_themes: [REPRISE_HISTORIQUE]
-software: [CIRCE, CAPITAL]
+labels:
+  project: [ESI_TRANSFO_STEP_2]
+  theme: [PLM, DATA_MIGRATION]
+  sub_theme: [REPRISE_HISTORIQUE]
+  software: [CIRCE, CAPITAL]
+  person: [MARTIN_J, DUPONT_S]
+  doc_type: [EMAIL_THREAD]
 regime: permanent                   # window | permanent
-niveau_injection: integral          # integral | synthese | index_seul
-status: active                      # active | obsolete | superseded
+injection_level: integral           # integral | synthese | index_seul
+source_status: active               # active | obsolete | superseded
+chunk_status: active                # active | superseded
 replaced_by: null
 ---
 ```
+
+Le mapping `labels` est canonique et contient toutes les dimensions validées effectives, y compris celles ajoutées plus tard au référentiel ; des champs de confort peuvent être calculés, jamais devenir une seconde source. Les labels `suggested` peuvent alimenter la file de validation et les diagnostics, jamais orienter silencieusement une réponse du GEM.
 
 Instruction à intégrer au GEM : en cas de contradiction entre sources, privilégier la date la plus récente **et signaler explicitement la contradiction**.
 
 ---
 
-## 6. Budget contextuel du GEM
+## 6. Corpus statique et budget contextuel du GEM
 
-Contrainte omise dans les révisions précédentes, et pourtant structurante : toute la conception « deux étages » repose sur un plafond qui n'avait jamais été chiffré.
+La limite de 10 fichiers est structurante pour la **publication**, mais ne doit jamais déterminer la taxonomie. Les thèmes, logiciels, projets et personnes sont des labels ; les fichiers Markdown ne sont que des shards reconstruisibles.
 
-### 6.1 Les deux limites, et laquelle mord en premier
+### 6.1 Modèle de récupération retenu en mode fail-closed
 
-| Limite | Valeur | Effet |
+**Hypothèse produit non vérifiée ; politique fail-closed actée en 2026-08 après interrogation ciblée de Gemini.** Si un manifest mentionne un document Drive ou un fil Gmail non attaché, le GEM est considéré incapable d'en parser le contenu pour répondre. Un test empirique avec une information témoin absente du manifest reste ouvert ; jusqu'à preuve contraire, l'architecture reste volontairement fail-closed.
+
+Conséquences non négociables :
+
+1. `rag` doit extraire le contenu via les API Workspace avant publication.
+2. Le cache extrait sur Drive est nécessaire même si le GEM ne reçoit ensuite qu'une synthèse.
+3. `index_seul` signifie réellement « le GEM ne connaît que le résumé » ; il ne doit jamais prétendre avoir consulté la source liée.
+4. Les URLs servent à la traçabilité et à la vérification humaine, jamais de mécanisme de retrieval.
+
+Une question reste ouverte et distincte : **parmi les fichiers effectivement attachés, le GEM charge-t-il tout en contexte ou effectue-t-il une récupération sélective interne ?** Ce point conditionne le budget optimal, mais pas l'obligation d'extraire.
+
+| Limite | Valeur de conception | Effet |
 |---|---|---|
-| **Fichiers dans la base de connaissance d'un GEM** | **10** | Mord en premier. Dicte le découpage Markdown. |
-| Contexte du modèle | ~1 M tokens (offres payantes) | ≈ 3,5 M caractères en français |
+| Fichiers Knowledge par GEM | **10 maximum** | Dicte le nombre de shards, pas leur sémantique |
+| Contexte du modèle | ~1 M tokens, à confirmer sur le compte réel | Dicte le niveau `integral` / `synthese` / `index_seul` |
+| Budget agrégé de publication | **700 000 tokens par défaut**, configurable | Garde une marge tant que le contexte réel et la récupération interne ne sont pas mesurés |
 
-**Découpage imposé par le plafond de 10 :** 1 `INDEX.md` + 8 Markdown thématiques + 1 de réserve.
+**Ordre de grandeur à vérifier tôt** : 500 documents à ~2 500 tokens représentent déjà ~1,25 M tokens, avant les fils de mail. Viser 60 à 70 % du budget mesuré, pas 95 %, et tester l'accès à une information distinctive au milieu de chaque gros shard.
 
-**Ordre de grandeur à vérifier tôt** : 500 documents à ~2 500 tokens (un deck de 20 slides extrait) représentent déjà ~1,25 M tokens, avant les fils de mail. La saturation n'est pas une hypothèse lointaine.
+### 6.2 Trois représentations, extraction unique
 
-> **Trois points à vérifier sur le compte réel avant de dimensionner**, plutôt que de les supposer :
-> 1. Les limites ci-dessus datent de 2024-2025 et l'accès aux fichiers dans les Gems a d'abord été restreint aux offres Business/Enterprise. Confirmer ce qui s'applique.
-> 2. **Un Gem charge-t-il l'intégralité de ses fichiers en contexte, ou fait-il une récupération sélective en interne ?** La différence est décisive pour le dimensionnement. Test : placer une information distinctive au milieu d'un gros Markdown et la demander au GEM, en faisant croître le fichier.
-> 3. La qualité de récupération se dégrade quand le contexte est rempli à ras bord — l'information au milieu d'un très long contexte ressort moins bien que celle des extrémités. **Viser 60 à 70 % du budget, pas 95 %**, et ordonner chaque Markdown avec l'essentiel en tête et en fin de fichier.
+L'extraction et l'injection sont deux décisions indépendantes. Le texte nettoyé complet est toujours conservé comme cache reconstruisible ; `niveauInjection` décide seulement de ce qui entre dans le corpus du GEM.
 
-### 6.2 Compression à deux niveaux
-
-**La compression bat la sélection : mieux vaut tout garder en condensé que garder peu en intégral.** Chaque entité (`DOCUMENTS`, `THREADS`) porte donc trois représentations :
-
-| Niveau | Contenu | Destination |
+| Niveau | Contenu publié | Destination |
 |---|---|---|
-| `summary` | Une phrase | `INDEX.md` — toujours présent |
-| `synthese` | 10 à 15 lignes : décisions, chiffres, points ouverts, personnes | Markdown thématique |
-| Contenu intégral | Chunks avec ancres | Markdown thématique |
+| `summary` | Une phrase par source **et par scope**, fondée seulement sur les révisions retenues, avec labels et URL | Manifest — toujours présent |
+| `synthese` | 10 à 15 lignes : décisions, chiffres, points ouverts, personnes | Shard corpus ou fichier décisions/RAID |
+| `integral` | Texte du chunk avec ID, ancre et labels | Un unique shard corpus |
 
-`niveauInjection` arbitre par entité :
+`niveauInjection` est résolu au niveau du chunk, avec héritage depuis la source :
 
-- `integral` — récent, ou marqué important, ou `regime: permanent`.
-- `synthese` — par défaut au-delà d'un seuil d'ancienneté. Divise le volume par cinq à dix sans perdre l'essentiel.
-- `index_seul` — l'entité reste citable et adressable, seul son `summary` est injecté.
+- `integral` — récent, important ou explicitement promu ;
+- `synthese` — niveau courant pour l'historique utile ;
+- `index_seul` — seul le résumé de la source reste dans le manifest.
 
-Le passage `integral` → `synthese` est automatique par règle d'ancienneté, et **surchargeable manuellement** depuis le tableau de bord (§5.6). Même mécanisme de promotion que pour les fils de mail.
+Le passage `integral` → `synthese` peut être automatique par ancienneté, mais toute surcharge manuelle est conservée. Une décision structurée n'est pas considérée comme une duplication de son passage source : c'est une entité métier distincte, avec statut et provenance.
 
-**État d'implémentation** : le niveau « Contenu intégral » est en place côté `rag` (`packages/rag/src/discovery/index.ts` : chunks avec ancres pour Sheets/Slides — un chunk sans ancre pour Docs/PDF, faute de pagination exploitable à coût raisonnable — texte nettoyé déposé sur Drive via `CONTENT_FOLDER_ID`, pointeur `DOCUMENTS.contentFileId`, relu tel quel par `renderer/index.ts` sans ré-extraction). `summary` existe (`THREADS.summary`, saisie manuelle — aucun appel modèle, §1). **`synthese` et `niveauInjection` restent à faire** : toute entité est aujourd'hui injectée en intégral, sans dégressif par ancienneté ni garde-fou de budget par fichier (§6.3, feuille `VOLUMETRIE` comprise) — chantier « 8 bis » du §9, non commencé.
+Le renderer ne fabrique jamais silencieusement une représentation manquante : une source du scope sans résumé `GEM_SOURCE_SUMMARIES` valide pour le hash exact des révisions sélectionnées empêche le commit du manifest, et un chunk en niveau `synthese` sans synthèse empêche le commit du corpus. Le `resume`/`summary` global de `DOCUMENTS`/`THREADS` n'est jamais substitué, car un document A+B pourrait divulguer B dans le GEM A. La provenance et la validation de ces textes doivent être visibles. Le mécanisme initial de production — saisie humaine, résumé extractif déterministe ou modèle explicitement autorisé — reste à trancher en O-7.
 
-### 6.3 Mesure et garde-fous
+**État d'implémentation au moment de cette révision** : l'extraction intégrale et le cache Drive existent ; les chunks ne sont pas persistés dans `CHUNKS`, les labels ne portent pas leur provenance, `synthese`/`niveauInjection` ne sont pas opérationnels, et le renderer recopie encore un document entier dans chacun de ses thèmes. Voir §9 pour la migration.
+
+### 6.3 Conditionnement stable dans 10 fichiers
+
+Pour chaque scope, `renderer/` produit au maximum neuf fichiers et garde une place de réserve :
+
+| Fichier | Nombre | Contenu |
+|---|---:|---|
+| `<scope>_00_MANIFEST.md` | 1 | Instructions, taxonomie, catalogue des sources, résumés et index label → IDs/chunks |
+| `<scope>_01_DECISIONS_RAID.md` | 1 | Décisions confirmées, risques, hypothèses, issues et dépendances avec liens de preuve |
+| `<scope>_02_CORPUS_00.md` … `<scope>_08_CORPUS_06.md` | 7 par défaut | Chunks intégraux ou synthétiques, chacun présent une seule fois |
+| Réserve | 1 | Non générée avec les 7 shards par défaut ; consommée seulement si un scope demande explicitement un 8e shard |
+
+Invariant de configuration : `2 + gemCorpusShardCount <= gemMaxFiles`, avec `gemMaxFiles <= 10` et `gemCorpusShardCount` compris entre 1 et 8. Le manifest et le fichier décisions/RAID sont toujours générés, même vides, afin de conserver leurs IDs et rôles. Toute valeur utilisant le dixième emplacement doit être explicite dans `GEM_SCOPES`; il n'existe aucun fichier « réserve » vide attaché au GEM.
+
+L'affectation est **déterministe et pilotée par la taille, jamais par les labels** : les sources sont triées par volume décroissant (égalité départagée par `sourceId`) puis placées dans le shard le moins chargé. Tous les chunks d'une source restent ensemble par défaut ; une source trop grosse est répartie à ses frontières de chunks. Le packer ne change jamais silencieusement `niveauInjection` : si un chunk ou le corpus reste hors budget, la génération échoue en proposant les candidats à basculer manuellement en `synthese`/`index_seul`. Aucun contenu n'est copié ni tronqué. Le placement peut évoluer entre deux générations lorsque le volume change ; les noms/IDs Drive des shards restent stables et le manifest est régénéré avec la nouvelle correspondance.
+
+Les URLs Drive des neuf fichiers restent stables : `GEM_FILES` est l'autorité sur leurs `driveFileId`, et l'écriture se fait par ID, jamais en prenant arbitrairement le premier fichier portant un nom. Une génération porte un `generationId` commun, inscrit dans chaque fichier : validation complète en mémoire, écriture des shards et décisions, puis écriture du manifest **en dernier** comme marqueur de commit. Cela ne rend pas Drive transactionnel : pendant les écritures, le GEM peut momentanément voir deux générations. `GEM_GENERATIONS` rend l'état visible, l'instruction du GEM lui demande de signaler tout mélange de `generationId`, et une reprise se fait toujours en *roll-forward* de la génération incomplète. Les publications sont planifiées hors période d'usage sensible. Le manifest fournit autant de vues logiques que nécessaire — par thème, projet, logiciel, personne ou type — sans recopier le contenu référencé.
+
+### 6.4 Mesure et garde-fous
 
 **Mesurer, pas supposer.** À chaque génération de Markdown :
 
@@ -926,33 +1107,61 @@ export function estimateTokens(text: string): number {
 }
 ```
 
-- `tokensIntegral` et `tokensSynthese` stockés par entité, recalculés à chaque extraction.
-- **Échec bruyant au dépassement de `gemTokenBudgetPerFile`** — jamais de troncature silencieuse. Le job échoue, journalise le fichier fautif et les entités les plus lourdes, et alerte. Même principe que la journalisation des sorties de fenêtre : rendre la perte observable.
-- **Alerte au franchissement de `gemTokenWarnRatio`** (70 %) : il reste alors de la marge pour basculer des entités en `synthese`.
-- Refus de générer un onzième fichier : `gemMaxFiles` est un plafond dur.
+- `tokensIntegral` et `tokensSynthese` sont stockés par chunk et agrégés par source/shard.
+- Un contrôle vérifie qu'un même `CHK-id` n'apparaît pas dans deux shards du même scope.
+- **Échec bruyant au dépassement de `gemTokenBudgetPerFile`** — jamais de troncature silencieuse. Le job nomme le shard fautif et les chunks les plus lourds.
+- **Échec bruyant au dépassement de `gemTokenBudgetTotal`**, même si chaque fichier respecte isolément son plafond. Neuf fichiers à 120 000 tokens ne constituent pas automatiquement un corpus admissible.
+- **Alerte au franchissement de `gemTokenWarnRatio`** (70 %).
+- Refus de générer un dixième fichier actif sans décision explicite, et refus absolu d'un onzième fichier.
 
-**Feuille `VOLUMETRIE`** — une ligne par fichier et par génération : `date`, `fichier`, `nbEntites`, `tokensEstimes`, `ratioBudget`, `nbIntegral`, `nbSynthese`, `nbIndexSeul`. C'est la source de la courbe de tendance, et la seule façon de connaître le délai avant saturation.
+**Feuille `VOLUMETRIE`** — une ligne par fichier et génération : `date`, `scope`, `fichier`, `nbSources`, `nbChunks`, `tokensEstimes`, `tailleOctets`, `ratioBudgetFichier`, `tokensScope`, `ratioBudgetScope`, `nbIntegral`, `nbSynthese`, `nbIndexSeul`, `nbChunksDupliques`, `nbChunksSansScope`. `nbChunksDupliques` doit toujours valoir zéro ; le contrôle en octets protège aussi la limite de 100 Mo, indépendamment de l'estimation des tokens.
 
-### 6.4 GEMs scopés
+### 6.5 GEMs scopés
 
-Le découpage multi-GEM passe d'élégant à nécessaire : **un GEM par axe** (Windchill, CATIA/VPM, Capital/CIRCE, transverse), chacun avec ses 10 fichiers et son propre budget.
+Le stockage canonique est global, mais **chaque corpus publié est isolé avant le sharding**. Le cas courant est un GEM par projet ; des GEMs programme, logiciel ou transverse restent possibles. Chacun possède son propre scope, ses propres fichiers Drive dans `GEM_FILES` et son propre `gemTokenBudgetTotal`. Pour une source Drive gouvernée, l'isolation commence par l'autorisation de source entière portée par `DRIVE_SOURCES`, puis applique les autres sélecteurs ; aucune classification automatique ne peut l'élargir. Les sources issues des dossiers globaux ne bénéficieront du même invariant qu'après la phase `itemType: folder`.
 
-Double bénéfice : la capacité totale est multipliée, et la pertinence des réponses s'améliore — un contexte restreint au bon périmètre produit de meilleures réponses qu'un contexte exhaustif.
+`GEM_SCOPES` décrit le scope (`code`, `label`, `gemCorpusShardCount?`, `gemTokenBudgetTotal?`, `unclassifiedPolicy` `fail|exclude_with_warning|include_with_warning`, `status`). Les valeurs du scope, lorsqu'elles sont renseignées, remplacent les valeurs par défaut homonymes de `AppConfig` ; sinon les valeurs globales s'appliquent. `include_with_warning` est réservé à un scope transverse explicitement assumé ; le défaut d'un scope projet est `fail`. Ses conditions vivent dans `GEM_SCOPE_SELECTORS` :
 
-`renderer/` doit donc produire des jeux de Markdown par **scope**, la table de correspondance scope → thèmes/logiciels vivant dans le référentiel et non dans le code.
+| Colonne | Description |
+|---|---|
+| `scopeCode` | Code du scope parent |
+| `groupCode` | Groupe booléen stable, par exemple `PROJECT` ou `SOFTWARE` |
+| `dimension`, `labelCode` | Facette à tester, par exemple `project:PROJET_A` |
+| `polarity` | `include` / `exclude` ; toute exclusion correspondante gagne |
+| `status` | `active` / `deleted` |
 
-### 6.5 Exclusions
+Les inclusions d'un même `groupCode` sont reliées par **OU** ; les groupes sont reliés par **ET**. Ainsi « projet A ET (Capital OU Circe) » se représente par un groupe `PROJECT` contenant `project:PROJET_A`, puis un groupe `SOFTWARE` contenant `software:CAPITAL` et `software:CIRCE`. Cette forme évite de coder des conditions dans `renderer/` et reste éditable dans Sheets.
 
-Exclues de toute génération, sans exception : entités `restricted`, `obsolete`, `superseded`, `deleted`. Une règle d'ancienneté s'applique aux documents comme aux mails, avec le même mécanisme de promotion pour ce qui doit survivre.
+Le filtre est évalué **chunk par chunk**, avant le calcul des volumes et avant l'affectation aux shards. Les labels effectifs d'un chunk sont ses affectations `validated`, complétées par les labels validés de sa source portant `propagation: to_chunks`, moins ses exclusions validées directes. Les suggestions ne comptent jamais. Pour une source Drive gouvernée, les `projectCodes[]` vérifiés de `DRIVE_SOURCES` constituent toutefois l'autorisation externe de la source entière et sont projetés sur tous ses chunks avec `origin: source_authorization` : un label de classification ne peut ni ajouter un projet absent de cette liste, ni en retirer un dans la première phase. `projectCode` et les tableaux historiques de `DOCUMENTS`/`THREADS` ne sont pas utilisés pour le scoping.
+
+Exemple de la granularité retenue pour Drive : le scope `GEM_PROJET_A` sélectionne `project:PROJET_A`. Si une source entière porte `DRIVE_SOURCES.projectCodes: [PROJET_A, PROJET_B]`, tous ses chunks entrent dans les GEMs A et B tant que chacun de ces projets est `in_progress`, même si la classification sémantique distingue un passage propre à A d'un passage propre à B. Cette duplication **entre deux GEMs** est volontaire et constitue la limite connue de l'autorisation au niveau source ; à l'intérieur d'un même scope, chaque chunk reste présent une seule fois. Une future autorisation au niveau chunk pourra réduire ce partage, mais elle n'est pas incluse dans la phase `DRIVE_SOURCES` initiale.
+
+Une source ou un chunk sans projet validé n'est jamais absorbé silencieusement par un GEM projet. Pour une source individuelle, `unclassifiedPolicy` ne contourne jamais un binding `DRIVE_SOURCES` absent ou vide : la cible n'a alors même pas franchi l'ingestion. Pour les entités déjà ingérées, les non-classés alimentent `nbChunksSansScope` dans le tableau de bord et suivent `unclassifiedPolicy`. Seul `include_with_warning` exprime l'inclusion explicite des non-classés dans un scope transverse, sans accorder pour autant une autorisation Drive manquante. Lorsque le total sélectionné dépasse le million de tokens ou, plus strictement, le `gemTokenBudgetTotal` effectif, le renderer échoue : la remédiation est de resserrer le scope (projet, sous-projet, période ou autre groupe de labels), ou de valider des niveaux `synthese`/`index_seul`, pas de créer davantage de fichiers dans le même GEM.
+
+`DECISIONS` et `RAID` sont filtrés par la **même expression de scope**, sur leurs propres labels validés. Les labels de leurs preuves peuvent alimenter une suggestion, mais ne les font jamais entrer automatiquement dans un projet. Une décision réellement commune porte explicitement plusieurs labels projet et apparaît alors dans les scopes concernés. Les références de preuve publiées sont limitées aux révisions de chunks sélectionnées dans le même scope ; les autres sont comptées comme preuves omises, sans titre ni extrait. La confidentialité effective reste malgré tout calculée sur toutes les preuves, publiées ou non. Une décision historique `superseded`/`revoked` n'est publiée intégralement que si elle satisfait elle-même le scope ; si seule sa remplaçante le satisfait, le manifest peut exposer un stub opaque (`id`, date, statut, relation), jamais son objet ni son motif.
+
+### 6.6 Exclusions
+
+La politique dépend du type d'entité :
+
+- `restricted` et `deleted` sont exclus de **tous** les fichiers, sans exception ; seuls des compteurs anonymes peuvent signaler leur exclusion.
+- Documents, fils et chunks `obsolete` ou `superseded` n'entrent pas dans les shards corpus ; leur remplacement actif porte l'information courante.
+- Décisions `candidate` ne sont pas publiées. Les décisions `confirmed` sont courantes ; les décisions `superseded` ou `revoked` restent dans une section historique compacte de `DECISIONS_RAID`, explicitement marquées et reliées à la décision qui les remplace.
+- Les labels `suggested` ne servent ni au scoping ni au front-matter publié. Ils restent visibles dans la file de validation.
+
+La confidentialité effective d'une décision au rendu est le niveau maximal entre son propre champ et **toutes** ses preuves liées. `rag` calcule cette valeur sans modifier la ligne appartenant à `backlog`; toute preuve `restricted` exclut la décision de cette génération. Une règle d'ancienneté s'applique aux documents comme aux mails, avec le même mécanisme de promotion pour ce qui doit survivre.
 
 ---
 
 ## 7. Entités à créer
 
-**`DECISIONS`** — `id`, `date`, `objet`, `decision`, `alternatives_ecartees`, `motif`, `decideur`, `projetCode`, `logiciels[]`, `sourceId` (`DOC-`, `MTG-` ou `THR-`). Écrivain : `backlog`.
-Dans huit mois, quand on demandera pourquoi tel arbitrage a été rendu, c'est le seul document qui sauve. Input de qualité exceptionnelle pour le GEM, et destination naturelle des fils promus en `permanent`.
+**`DECISIONS`** — dans `MyAssistant_Index`, car `backlog`, `rag` et `planner` doivent la lire. Champs : `id`, `objet`, `decision`, `alternativesEcartees`, `motif`, `statut` (`candidate` / `confirmed` / `superseded` / `revoked`), `dateDecision`, `dateEffet`, `dateRevue`, `decideurs[]`, `projetPrincipal`, `confidentiality`. **Écrivain unique : `backlog`.**
 
-**`RAID`** — `id`, `type` (`risque`/`hypothese`/`issue`/`dependance`), `libelle`, `probabilite`, `impact`, `mitigation`, `proprietaire`, `statut`, `dateRevue`. Écrivain : `backlog`.
+Les thèmes, logiciels et projets secondaires passent par `ENTITY_LABELS`. Il n'existe **aucun `sourceId` unique** : une décision peut être proposée dans un fil, confirmée en réunion puis documentée dans une spécification. Ses preuves sont des liens multiples (`derived_from`, `confirmed_by`, `supports`) ciblant une `CHUNK_REVISION` lorsque l'ancrage textuel précis est connu ; son historique utilise `supersedes`. Un candidat est éditable, mais le contenu d'une décision confirmée est immuable : une correction crée une nouvelle décision qui la remplace, seuls le statut et l'audit de l'ancienne évoluent. `backlog` seul crée les candidats, notamment depuis une action explicite de son UI sur une source ; un futur détecteur dans `rag` devra écrire une file de suggestions séparée, jamais `DECISIONS` directement. `backlog` initialise prudemment la confidentialité ; au rendu, `rag` recalcule la confidentialité effective comme le maximum de la décision et de toutes ses preuves, sans réécrire l'entité.
+
+Dans huit mois, quand on demandera pourquoi tel arbitrage a été rendu, c'est l'entité qui sauve. C'est aussi une entrée de qualité exceptionnelle pour le GEM et la destination naturelle des fils promus en `permanent`.
+
+**`RAID`** — dans `MyAssistant_Index`, champs `id`, `type` (`risque`/`hypothese`/`issue`/`dependance`), `libelle`, `probabilite`, `impact`, `mitigation`, `proprietaire`, `statut`, `dateRevue`, `confidentiality`. Écrivain unique : `backlog`.
 
 Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange quelle donnée, dans quel format, à quelle fréquence — la question CATIA V5/VPM ↔ Capital est typiquement là où ce type de projet déraille) et un **inventaire des objets à migrer** avec volumétrie et taux de qualité. Sur du legacy de 35 ans, la qualité de données est presque toujours le chemin critique réel, pas l'outillage.
 
@@ -968,13 +1177,18 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 4. **Aucun rattachement par nom de label Gmail** — toujours par `gmailLabelId`.
 5. **Aucune boucle contenant `getValue()` / `setValue()`.**
 6. **Aucune séquence lecture→écriture sans `LockService`** (protection intra-projet).
-7. **Un type d'entité, un seul module écrivain.** Entité multi-écrivains → identifiant dérivé du contenu.
+7. **Un type d'entité ou une partition physique, un seul module écrivain.** Un type logique multi-écrivains est partitionné par module ; l'identifiant dérivé sert à l'idempotence et à la déduplication de l'union, jamais à sécuriser des écritures concurrentes dans une même feuille.
+7 bis. **Tout label automatique conserve son origine, sa confiance et son état de validation.** Un re-scan ne remplace jamais une validation humaine.
+7 ter. **Un label est une facette, pas un lien.** `LINKS` ne contient que des relations explicites entre entités.
 8. **`rag` découvre et lit. `backlog` seul écrit dans les documents.**
+8 bis. **Toute connaissance attendue du GEM doit être extraite et publiée.** Une URL Drive/Gmail n'est jamais considérée comme un contenu accessible dynamiquement.
 9. **Aucun message de mail ingéré isolément** — l'unité est le fil.
 10. **Aucune pièce jointe ingérée automatiquement.**
 11. **Aucun fil `restricted` dans les Markdown du GEM** — et `restricted` est le défaut côté mail.
 11 bis. **Aucune troncature silencieuse** — un dépassement de budget fait échouer le job, jamais couper le contenu.
 11 ter. **Jamais plus de 10 fichiers Markdown par GEM.**
+11 quater. **Aucun fichier Markdown par thème.** Les fichiers sont des shards techniques ; les thèmes sont des labels et des vues du manifest.
+11 quinquies. **Le contenu d'un chunk apparaît dans un seul shard corpus par scope GEM.** Le manifest peut référencer son ID, mais toute duplication de son contenu entre shards est une erreur de génération.
 12. **Aucun traitement long sans `JobRunner`.**
 13. **Aucune suppression physique** — `status: deleted`.
 14. **Aucune fonction d'entrée GAS hors du `footer`** de build.
@@ -982,6 +1196,8 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 16. **Aucun fichier `.html` séparé côté Apps Script.**
 17. **Aucune modification dans l'éditeur Apps Script** — le flux est à sens unique.
 18. Code, identifiants et commentaires en anglais ; libellés utilisateur et données métier en français.
+19. **Aucun automatisme projet hors `in_progress`.** Les valeurs absentes ou inconnues sont inéligibles ; les corpus déjà publiés suivent la politique de gel/archivage définie en §4.3.1.
+19 bis. **Aucune source Drive gouvernée lue avant autorisation.** Une ligne `DRIVE_SOURCES` active, non vide et entièrement résolue est requise avant l'extraction d'une source individuelle ; la classification n'accorde jamais une autorisation projet.
 
 ---
 
@@ -989,15 +1205,18 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 1. **Préalable** — `scripts/dump-doc-structure.mjs` : dumper le JSON d'une note de réunion réelle avec tâches natives. Tout le §5.3 en dépend.
 2. Monorepo, chaîne esbuild (loaders texte, banner, footer), `typecheck`, GitHub Action, squelette de `core`.
-3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DEPARTEMENTS`, `PEOPLE`, `AFFECTATIONS`, `DOCUMENTS`, `MEETINGS`, `THREADS`, `EMAILS` compris.
-4. `ids` (verrou intra-projet + `linkId` dérivé), `links`, `jobs`, `drive`, `log`, `errors`.
+3. `config`, `data` (`SheetRepository`, `Schema`), `referentiel` avec cache — `DEPARTEMENTS`, `PEOPLE`, `AFFECTATIONS`, `GEM_SCOPES`, `GEM_SCOPE_SELECTORS`, `DRIVE_SOURCES`, `DOCUMENTS`, `CHUNKS`, `CHUNK_REVISIONS`, `MEETINGS`, `THREADS`, `EMAILS`, `DECISIONS`, `RAID`, `GEM_FILES`, `GEM_GENERATIONS`, `GEM_SOURCE_SUMMARIES`, `VOLUMETRIE` et les partitions physiques `ENTITY_LABELS_RAG`, `ENTITY_LABELS_BACKLOG`, `ENTITY_LABELS_PLANNER` compris. `ENTITY_LABELS` reste le nom de la vue logique exposée au code.
+4. `ids` (verrou intra-projet + IDs dérivés `LNK`/`LBL`), `links`, `jobs`, `drive`, `log`, `errors` — création des partitions physiques `LINKS_RAG`, `LINKS_BACKLOG`, `LINKS_PLANNER`, exposées comme une vue logique `LINKS`.
 5. `scripts/seed-referentiel.mjs` : création du classeur complet — en-têtes, validations, jeu initial (logiciels connus : Windchill, CATIA V5 R33, VPM, CIRCE, Capital). Inclut `DEPARTEMENTS`, `PERSONNES` (avec migration `role` → `metier`) et `AFFECTATIONS`. Puis `scripts/print-properties.mjs`.
 6. `scripts/sync-gmail-labels.mjs` : création des labels `PLM/{code}` depuis `PROJECTS`, renseignement des `gmailLabelId`, rapport des labels orphelins.
-7. `rag` source Drive : découverte, extracteurs, chunks + ancres, hash sur texte extrait, front-matter, index à deux étages, exclusion `restricted`.
-8. `rag` source Gmail : fenêtre + promotion, liste blanche, dédup par fil, nettoyage configurable, incrémental par `historyId`, journalisation des sorties de fenêtre.
-8 bis. Budget contextuel : `estimateTokens`, `synthese`, `niveauInjection`, feuille `VOLUMETRIE`, garde-fous, scopes multi-GEM.
-8 ter. Webapp de contrôle de `rag` : exploitation + tableau de bord de volumétrie.
-9. `backlog` sur `core` + couche `ui/` inlinée.
+7. `rag` source Drive : découverte des candidats, registre `DRIVE_SOURCES` et file d'affectation multi-projets, garde fail-closed **avant lecture**, puis extraction intégrale, chunker déterministe (`stableKey` + ancre), réconciliation de `CHUNKS`, création de `CHUNK_REVISIONS` immuables, cache JSONL par source préservant les révisions référencées, hash et exclusion `restricted`. Première phase : `itemType: file` seulement ; l'héritage `folder` et l'isolation des descendants forment la phase suivante.
+7 bis. Classification : candidats multi-label au niveau chunk, `rulesHash`/version de classification, réconciliation sans écraser le manuel, projection de compatibilité dans `DOCUMENTS`/`THREADS`, job de reclassification sans ré-extraction.
+8. `rag` source Gmail : fenêtre + promotion, liste blanche, dédup par fil, **cache complet** du fil, un chunk stable par `gmailMessageId`, nettoyage configurable, incrémental par `historyId`, journalisation des sorties de fenêtre.
+8 bis. Renderer : filtrage du scope sur les chunks/révisions et décisions/RAID, résumés source × scope, manifest + décisions/RAID + shards corpus, packer déterministe par volume, invariant d'unicité des chunks, `generationId`, prévalidation complète et écriture du manifest en dernier.
+8 ter. Scopes et budget contextuel : évaluation chunk par chunk de `GEM_SCOPE_SELECTORS`, `estimateTokens`, `synthese`, `niveauInjection`, `GEM_FILES`, `GEM_GENERATIONS`, `VOLUMETRIE` et garde-fous multi-GEM.
+8 quater. Webapp de contrôle de `rag` : validation des labels, exploitation, backfill/reclassification et tableau de bord de volumétrie par shard.
+8 quinquies. Migration révision 7 : feuilles ajoutées sans casser les schémas existants. Les raccourcis individuels hérités restent visibles comme « à affecter », sans projet inféré depuis leur nom, leur dossier ou `DOCUMENTS.projectCode`; le scan les ignore jusqu'à la saisie humaine de `projectCodes[]`, qui crée leur ligne `DRIVE_SOURCES`. Après validation viennent le backfill idempotent des labels historiques, la ré-extraction par lots pour créer les chunks, la génération du nouveau corpus sous des noms distincts, la comparaison de couverture/volume, puis le remplacement **manuel** des fichiers Knowledge du GEM. Les anciens Markdown thématiques ne sont archivés qu'après validation ; les laisser attachés au GEM après la bascule constituerait une source obsolète concurrente.
+9. `backlog` sur `core` + couche `ui/` inlinée ; CRUD `DECISIONS`/`RAID` dans l'index partagé, liens multi-sources et validation humaine.
 10. Connecteur notes de réunion : parser Docs v1, named ranges, résolution des personnes, fallback lecture seule.
 11. `planner` : **migration vers `core/config`**, mapper DHTMLX, dépendances dans `LinkGraph`, détection de cycle, chemin critique, filtrage par affectation.
 12. **`planner` — vue programme multi-sous-projets *(non traité, réflexion posée le 2026-08-12 suite à un retour terrain)*.** Aujourd'hui `planner` ne lie qu'un seul classeur (`plannerSpreadsheetId`). Besoin exprimé : piloter un programme entier en agrégeant plusieurs sous-projets, chacun avec son propre classeur `Tasks`/`Resources` et ses propres admins — pas un classeur global partagé (irait contre le §1 : *« un classeur par domaine, pas de classeur global »* — et casserait l'isolation par admin déjà en place dans `service/config.ts`). Choix retenu pour quand ce sera traité : fédération de classeurs indépendants.
@@ -1013,6 +1232,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 - Chaque fonction publique de `core` documentée en TSDoc, avec mention des limites GAS pertinentes.
 - Tests des fonctions pures (parsing, mapping, sérialisation, `linkId`, nettoyage des citations, détection de cycle) exécutables hors GAS via `vitest`. Le nettoyage des mails doit avoir un jeu de cas réels anonymisés.
   **Fait (2026-08-09)** : `vitest` en place (`npm test`, porte CI), globals GAS minimalement émulés (`vitest.setup.ts`, seulement `Utilities.computeDigest`/`base64Decode`/`newBlob` — à étendre au cas par cas). Couvre `core/ids` (`linkId`), `core/drive` (`parseDriveFileId`, `contentHash`/`hasChanged`), `core/data` (`serializeValue`/`deserializeValue`, `schemaColumns`), `core/referentiel` (`coerce`), `rag/extractors` (`cleanExtractedText`), `rag/mail/clean` (nettoyage + décodage — jeu de cas fabriqués, **pas encore** le jeu de cas réels anonymisés demandé ci-dessus), `rag/classifier`, et l'intégralité de `planner/scheduling` (cascade, rollups, conflits, détection de cycle — module déjà conçu sans dépendance GAS, jamais testé jusqu'ici). Ce qui reste hors périmètre : `Ids.next`/`nextBatch` (état réel via `PropertiesService`/`LockService`, mocking plus lourd), `planner/service/schema.ts` (accès `SpreadsheetApp` direct, pas encore séparé d'une éventuelle logique pure).
+- La révision 7 ajoute des tests obligatoires hors GAS : découpage et `stableKey`, réconciliation de chunks et révisions immuables, round-trip JSONL avec conservation des révisions citées, labels automatiques/manuels et `rulesHash`, fil Gmail multi-label traité une seule fois, garde `DRIVE_SOURCES` avant extraction (vide/supprimé/code inconnu/tous projets inactifs), source entière A+B lue une fois et rendue dans les deux scopes actifs, impossibilité pour une classification d'élargir l'autorisation, refus explicite de `itemType: folder` tant que sa phase n'est pas livrée, héritage/exclusion des autres labels de source sans boucle d'agrégation, sélecteurs de scope (OU intra-groupe, ET inter-groupes, exclusion prioritaire), isolation de deux projets et résumés sans fuite inter-scope, sharding déterministe par volume, unicité d'un `CHK-id` par scope, budgets/fichiers maximum, références du manifest et héritage de confidentialité des décisions.
 - Script de migration pour toute évolution de schéma — jamais de modification manuelle des feuilles.
 - Chaque module reste déployable et fonctionnel indépendamment.
 
@@ -1037,8 +1257,15 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 **Référentiel et Drive**
 
-- [ ] Le référentiel et l'index sont créés par script (`scripts/seed-referentiel.mjs`), jamais à la main.
-- [ ] Une note de réunion déposée dans le dossier Drive est découverte par `rag` sans intervention.
+- [ ] Le référentiel et l'index, feuille `DRIVE_SOURCES` comprise, sont créés par l'installation, `scripts/seed-referentiel.mjs` et les modèles `.xlsx` avec les mêmes en-têtes et validations — jamais à la main.
+- [ ] Une note de réunion déposée directement dans un dossier global reste découverte par `rag`; une note ajoutée comme source individuelle exige une affectation projet avant lecture.
+- [ ] Une source individuelle héritée sans affectation, liée à un code projet inconnu ou uniquement à des projets inactifs n'est ni extraite ni rendue et produit un diagnostic actionnable.
+- [ ] Une source Drive affectée à A et B n'est extraite qu'une fois ; sa source entière est rendue dans les deux scopes lorsque A et B sont `in_progress`, et dans aucun scope inactif.
+- [ ] Un label proposé par le classifieur ne peut jamais publier une source Drive dans un projet absent de `DRIVE_SOURCES.projectCodes[]`.
+- [ ] Une source `restricted` reste exclue même lorsqu'elle possède une affectation `DRIVE_SOURCES` valide.
+- [ ] `itemType: folder` est reconnu par le schéma mais refusé avec un diagnostic explicite tant que l'héritage et la révocation des descendants ne sont pas implémentés et testés.
+- [ ] Chaque source extraite possède un cache JSONL unique, des lignes `CHUNKS` stables après un re-scan sans changement et des `CHUNK_REVISIONS` immuables lorsqu'un contenu évolue.
+- [ ] Modifier `CLASSIFICATION_RULES` permet de reclasser une source inchangée sans rappeler l'API d'extraction et sans écraser les labels manuels.
 - [ ] `backlog` ne fait **aucun** appel de découverte : il lit `DOCUMENTS`.
 - [ ] L'écriture d'un named range par `backlog` ne déclenche **pas** de re-scan par `rag` (hash sur texte).
 - [ ] Rejouer un scan complet ne duplique aucun lien (`linkId` dérivé vérifié).
@@ -1055,6 +1282,7 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 
 - [ ] Renommer un projet dans `PROJECTS` renomme le label Gmail sans casser le rattachement des fils existants.
 - [ ] Un fil de 7 messages produit **une** entrée `THREADS` et 7 entrées `EMAILS`.
+- [ ] Le cache et les chunks de ce fil contiennent les 7 corps nettoyés, pas seulement les derniers messages.
 - [ ] Le contenu généré ne contient aucun bloc cité ni signature.
 - [ ] Un nouveau message dans un fil déjà ingéré ne retraite que ce message.
 - [ ] Un fil labellisé `PLM/Permanent` reste dans le corpus au-delà de `mailWindowDays`.
@@ -1078,18 +1306,31 @@ Hors périmètre immédiat : une **matrice d'interfaces** (quel outil échange q
 - [ ] Une tâche cochée dans le Doc passe à l'état terminé côté app.
 - [ ] Une action assignée à un tiers est bien capturée (et non filtrée comme le ferait l'API Tasks).
 - [ ] Une action est traçable jusqu'à sa note de réunion **ou son fil de mail**, et jusqu'à sa tâche de planning.
+- [ ] Une décision peut être reliée à plusieurs sources et à leurs chunks précis, puis être remplacée par une autre décision sans perdre l'historique.
+- [ ] Modifier ultérieurement une source ne modifie ni le hash ni le texte de la `CHUNK_REVISION` déjà citée comme preuve d'une décision.
+- [ ] Une décision dérivée d'une source `restricted` n'apparaît dans aucun fichier GEM.
 
 **GEM**
 
 - [ ] Un scan de 500 documents s'achève sans dépassement de quota, en plusieurs exécutions enchaînées.
 - [ ] Les URLs des Markdown sont inchangées après un cycle complet de régénération.
-- [ ] L'`INDEX.md` contient un résumé d'une phrase pour chaque fil et chaque document.
+- [ ] Le manifest contient un résumé d'une phrase par source × scope, fondé uniquement sur les révisions sélectionnées, ainsi que les vues label → source/chunk.
+- [ ] Un document portant trois thèmes n'est pas recopié trois fois : chacun de ses chunks apparaît dans un seul shard du scope.
+- [ ] Deux scopes projet A et B construits depuis le même index ne publient que des sources autorisées pour eux. Une source Drive autorisée entière pour A+B apparaît intégralement dans les deux corpus actifs ; chacun de ses chunks n'apparaît qu'une fois par corpus.
+- [ ] Un chunk sans projet validé est compté et provoque l'échec ou l'avertissement configuré ; il n'entre jamais silencieusement dans un GEM projet.
+- [ ] Chaque bloc publié contient `chunk_id`, `revision_id`, `source_id`, ancre, URL et mapping canonique de tous les labels validés effectifs.
+- [ ] Le manifest est écrit en dernier et tous les fichiers d'une génération exposent le même `generationId`.
+- [ ] La liste des `driveFileId` vérifiés comme attachés au GEM correspond exactement aux lignes actives de `GEM_FILES` pour son scope ; aucun ancien Markdown thématique ne reste attaché après la bascule.
 
-**Budget contextuel**
+**Corpus et budget contextuel**
 
-- [ ] Aucun scope ne génère plus de 10 fichiers Markdown.
+- [ ] Aucun scope ne génère plus de 9 fichiers par défaut ni plus de 10 après décision explicite.
 - [ ] Le dépassement du budget d'un fichier fait **échouer** le job avec un message nommant le fichier et les entités les plus lourdes — aucune troncature silencieuse.
+- [ ] Le dépassement de `gemTokenBudgetTotal` fait également échouer le job, même lorsque chaque fichier respecte son plafond individuel.
+- [ ] La taille réelle de chaque fichier reste inférieure à 100 Mo, indépendamment de l'estimation des tokens.
 - [ ] Le franchissement de 70 % déclenche une alerte visible dans le tableau de bord.
-- [ ] Basculer une entité en `synthese` depuis le tableau de bord réduit effectivement le volume à la génération suivante.
+- [ ] Basculer une source ou un chunk en `synthese` depuis le tableau de bord réduit effectivement le volume à la génération suivante.
 - [ ] La feuille `VOLUMETRIE` permet de tracer la courbe de tendance sur au moins trois générations.
-- [ ] Le test d'accès profond au GEM (§6.1) a été réalisé et son résultat consigné dans le repo.
+- [ ] `nbChunksDupliques` vaut zéro pour chaque génération validée.
+- [ ] Le test témoin de déréférencement d'une URL Drive/Gmail non attachée a été exécuté et son protocole, son résultat et le modèle testé sont consignés ; quel que soit le résultat, D-012 reste applicable tant qu'une nouvelle décision ne la remplace pas.
+- [ ] Le test restant d'accès profond **dans les fichiers attachés** (§6.1) a été réalisé et son résultat consigné dans le repo.

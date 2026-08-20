@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : e206686 — 2026-08-13T23:29:22.521Z
+ * Build   : e356310 — 2026-08-19T14:37:50.950Z
  */
-var BUILD_INFO = { sha: 'e206686', date: '2026-08-13T23:29:22.521Z' };
+var BUILD_INFO = { sha: 'e356310', date: '2026-08-19T14:37:50.950Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -39,7 +39,7 @@ var App = (() => {
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -157,6 +157,20 @@ var App = (() => {
       if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
     }
     return ss.getId();
+  }
+  function ensureColumnListValidation(spreadsheetId, sheetName, headerName, allowedValues, helpText) {
+    if (!allowedValues.length) throw new ValidationError(`No allowed values configured for ${sheetName}.${headerName}.`);
+    const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+    if (!sheet) throw new SchemaError(`Sheet "${sheetName}" not found.`);
+    const lastColumn = sheet.getLastColumn();
+    if (lastColumn === 0) throw new SchemaError(`Sheet "${sheetName}" has no headers.`);
+    const headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map((value) => String(value).trim());
+    const columnIndex = headers.indexOf(headerName);
+    if (columnIndex === -1) throw new SchemaError(`Column "${headerName}" not found in sheet "${sheetName}".`);
+    let builder = SpreadsheetApp.newDataValidation().requireValueInList([...allowedValues], true).setAllowInvalid(false);
+    if (helpText) builder = builder.setHelpText(helpText);
+    const dataRowCount = Math.max(sheet.getMaxRows() - 1, 1);
+    sheet.getRange(2, columnIndex + 1, dataRowCount, 1).setDataValidation(builder.build());
   }
   function serializeValue(value, type) {
     if (value === void 0 || value === null) return "";
@@ -303,6 +317,28 @@ var App = (() => {
       sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
       return fullEntities;
     }
+    /**
+     * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+     * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+     * jamais l'idGenerator, une seule écriture pour tout le lot comme
+     * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+     * évite N allers-retours Sheets quand une seule source produit plusieurs
+     * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+     */
+    insertManyWithId(entities) {
+      if (entities.length === 0) return [];
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({ ...e, createdAt: now, updatedAt: now, status: "active" })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
     update(id, patch) {
       this.updateMany([{ id, ...patch }]);
       const updated = this.findById(id);
@@ -396,32 +432,298 @@ var App = (() => {
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LNK-${hex}`;
     }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La même association
+     * (entité, code) produit toujours le même ID : une règle qui re-matche
+     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     */
+    static labelId(entityId, labelCode) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
+    }
   };
 
+  // ../core/src/labels/index.ts
+  var ENTITY_LABELS_RAG_SHEET_NAME = "ENTITY_LABELS_RAG";
+  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var ENTITY_LABELS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    entityId: { column: "entityId", type: "string" },
+    labelCode: { column: "labelCode", type: "string" },
+    origin: { column: "origin", type: "string" },
+    disposition: { column: "disposition", type: "string" },
+    propagation: { column: "propagation", type: "string" },
+    ruleIds: { column: "ruleIds", type: "stringArray" },
+    confidence: { column: "confidence", type: "number" },
+    validationStatus: { column: "validationStatus", type: "string" },
+    evidenceRevisionIds: { column: "evidenceRevisionIds", type: "stringArray" },
+    validatedBy: { column: "validatedBy", type: "string" },
+    validatedAt: { column: "validatedAt", type: "date" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var ensuredSpreadsheetId = "";
+  function ensureSheet_(spreadsheetId) {
+    if (ensuredSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+        ensuredSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function repo(spreadsheetId) {
+    ensureSheet_(spreadsheetId);
+    return new SheetRepository(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+  }
+  function canOverwriteWithSuggestion(existing) {
+    return !existing || existing.validationStatus === "suggested";
+  }
+  function labelsToRetireByOrigin(rows, origin, keepCodes) {
+    const keep = new Set(keepCodes);
+    return rows.filter((row) => row.origin === origin && !keep.has(row.labelCode));
+  }
+  function computeEffectiveCodes(rows) {
+    const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
+    if (validated.length) return validated;
+    return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+  }
+  function planEntityLabelWrites(entityId, existingRows, plan, now) {
+    const byId = new Map(existingRows.map((row) => [row.id, row]));
+    const toInsert = [];
+    const toUpdate = [];
+    (plan.suggested || []).forEach(({ labelCode, ruleIds, confidence }) => {
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = byId.get(id);
+      if (!canOverwriteWithSuggestion(existing)) return;
+      const normalizedRuleIds = ruleIds || [];
+      const normalizedConfidence = confidence != null ? confidence : null;
+      if (!existing) {
+        toInsert.push({
+          id,
+          entityId,
+          labelCode,
+          origin: "rule",
+          disposition: "include",
+          propagation: "self_only",
+          ruleIds: normalizedRuleIds,
+          confidence: normalizedConfidence,
+          validationStatus: "suggested",
+          evidenceRevisionIds: [],
+          validatedBy: "",
+          validatedAt: "",
+          status: "active"
+        });
+        return;
+      }
+      const unchanged = existing.status === "active" && sameStringArray(existing.ruleIds, normalizedRuleIds) && existing.confidence === normalizedConfidence;
+      if (unchanged) return;
+      toUpdate.push({ id, status: "active", ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
+    });
+    (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = byId.get(id);
+      const normalizedValidatedBy = validatedBy || "";
+      if (!existing) {
+        toInsert.push({
+          id,
+          entityId,
+          labelCode,
+          origin,
+          disposition: "include",
+          propagation: "to_chunks",
+          ruleIds: [],
+          confidence: null,
+          validationStatus: "validated",
+          evidenceRevisionIds: [],
+          validatedBy: normalizedValidatedBy,
+          validatedAt: now,
+          status: "active"
+        });
+        return;
+      }
+      const unchanged = existing.status === "active" && existing.origin === origin && existing.disposition === "include" && existing.propagation === "to_chunks" && existing.validationStatus === "validated" && existing.validatedBy === normalizedValidatedBy;
+      if (unchanged) return;
+      toUpdate.push({
+        id,
+        status: "active",
+        origin,
+        disposition: "include",
+        propagation: "to_chunks",
+        validationStatus: "validated",
+        validatedBy: normalizedValidatedBy,
+        validatedAt: now
+      });
+    });
+    const keepByOrigin = /* @__PURE__ */ new Map();
+    (plan.validated || []).forEach(({ labelCode, origin }) => {
+      if (!keepByOrigin.has(origin)) keepByOrigin.set(origin, []);
+      keepByOrigin.get(origin).push(labelCode);
+    });
+    (plan.reconcileOrigins || []).forEach((origin) => {
+      const alreadyQueued = new Set(toUpdate.map((u) => u.id));
+      labelsToRetireByOrigin(existingRows, origin, keepByOrigin.get(origin) || []).forEach((row) => {
+        if (!alreadyQueued.has(row.id)) toUpdate.push({ id: row.id, status: "deleted" });
+      });
+    });
+    return { toInsert, toUpdate };
+  }
+  var EntityLabels = class {
+    /**
+     * Réconciliation en un lot pour une entité : une lecture, puis les
+     * insertions/mises à jour nécessaires (souvent aucune, sur un re-scan
+     * sans changement — alors aucune écriture ni relecture). Remplace un
+     * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
+     * relisant toute la feuille sans cache.
+     */
+    static reconcile(indexSpreadsheetId, entityId, plan) {
+      const r = repo(indexSpreadsheetId);
+      const existingRows = r.findBy((row) => row.entityId === entityId);
+      const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
+      if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
+      if (toInsert.length) r.insertManyWithId(toInsert);
+      if (toUpdate.length) r.updateMany(toUpdate);
+      return computeEffectiveCodes(r.findBy((row) => row.entityId === entityId));
+    }
+    static forEntity(indexSpreadsheetId, entityId) {
+      return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
+    }
+    static list(indexSpreadsheetId, filter) {
+      return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+    }
+  };
+  function dedupe(codes) {
+    return Array.from(new Set(codes)).sort();
+  }
+  function sameStringArray(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+
   // ../core/src/referentiel/types.ts
+  var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
+  function isValidProjectStatus(value) {
+    return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
+  }
+  function projectStatusOrNull(value) {
+    return isValidProjectStatus(value) ? value : null;
+  }
+  function isProjectAutomationEnabled(value) {
+    return isValidProjectStatus(value) && value === "in_progress";
+  }
   var PROJECTS_SHEET_NAME = "PROJECTS";
   var PROJECTS_SCHEMA = {
     code: { column: "code", type: "string" },
     label: { column: "label", type: "string" },
     scope: { column: "scope", type: "string" },
     projectStatus: { column: "projectStatus", type: "string" },
-    lead: { column: "lead", type: "string" },
     startDate: { column: "startDate", type: "string" },
     endDate: { column: "endDate", type: "string" },
-    gmailLabelId: { column: "gmailLabelId", type: "string" },
-    gmailLabelName: { column: "gmailLabelName", type: "string" }
+    // Colonnes restées au nom singulier (compat avec les classeurs déjà en
+    // production, contenant un ID/nom seuls) — un ID isolé se relit comme une
+    // liste à un élément, aucune migration de colonne nécessaire.
+    gmailLabelIds: { column: "gmailLabelId", type: "stringArray" },
+    gmailLabelNames: { column: "gmailLabelName", type: "stringArray" },
+    spreadsheetId: { column: "spreadsheetId", type: "string" },
+    parentCode: { column: "parentCode", type: "string" },
+    milestonesSpreadsheetId: { column: "milestonesSpreadsheetId", type: "string" }
   };
-  var THEMES_SHEET_NAME = "THEMES";
-  var THEMES_SCHEMA = {
-    code: { column: "code", type: "string" },
-    label: { column: "label", type: "string" }
-  };
-  var SUBTHEMES_SHEET_NAME = "SUBTHEMES";
-  var SUBTHEMES_SCHEMA = {
+  var LABELS_SHEET_NAME = "LABELS";
+  var LABELS_SCHEMA = {
     code: { column: "code", type: "string" },
     label: { column: "label", type: "string" },
-    themeCode: { column: "themeCode", type: "string" }
+    gmailLabelId: { column: "gmailLabelId", type: "string" }
   };
+  function planLabelSyncFromGmail(existingRows, gmailLabels) {
+    const indexByGmailId = /* @__PURE__ */ new Map();
+    const legacyIndexByCode = /* @__PURE__ */ new Map();
+    existingRows.forEach((row, i) => {
+      if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+      else if (row.code && !legacyIndexByCode.has(row.code)) legacyIndexByCode.set(row.code, i);
+    });
+    const toRename = [];
+    const toAdopt = [];
+    const toInsert = [];
+    const claimedRows = /* @__PURE__ */ new Set();
+    gmailLabels.forEach(({ gmailLabelId, code, label }) => {
+      const rowIndex = indexByGmailId.get(gmailLabelId);
+      if (rowIndex !== void 0 && !claimedRows.has(rowIndex)) {
+        claimedRows.add(rowIndex);
+        const existing = existingRows[rowIndex];
+        if (existing.code !== code || existing.label !== label) {
+          toRename.push({ rowIndex, code, label });
+        }
+        return;
+      }
+      const legacyRowIndex = legacyIndexByCode.get(code);
+      if (legacyRowIndex !== void 0 && !claimedRows.has(legacyRowIndex)) {
+        claimedRows.add(legacyRowIndex);
+        toAdopt.push({ rowIndex: legacyRowIndex, code, label, gmailLabelId });
+        return;
+      }
+      toInsert.push({ code, label, gmailLabelId });
+    });
+    const toRemove = [];
+    existingRows.forEach((_, i) => {
+      if (!claimedRows.has(i)) toRemove.push(i);
+    });
+    return { toRename, toAdopt, toInsert, toRemove };
+  }
+  function planLabelCodeDelta(existingRows, plan) {
+    const removedIndices = new Set(plan.toRemove);
+    const codeByRenamedIndex = new Map(plan.toRename.map((r) => [r.rowIndex, r.code]));
+    const codeByAdoptedIndex = new Map(plan.toAdopt.map((a) => [a.rowIndex, a.code]));
+    const finalCodes = /* @__PURE__ */ new Set();
+    existingRows.forEach((row, i) => {
+      if (removedIndices.has(i)) return;
+      const code = codeByRenamedIndex.get(i) || codeByAdoptedIndex.get(i) || row.code;
+      if (code) finalCodes.add(code);
+    });
+    plan.toInsert.forEach((entry) => {
+      if (entry.code) finalCodes.add(entry.code);
+    });
+    const renamed = [];
+    plan.toRename.forEach(({ rowIndex, code }) => {
+      const from = existingRows[rowIndex].code;
+      if (from && from !== code && !finalCodes.has(from)) renamed.push({ from, to: code });
+    });
+    const removed = Array.from(
+      new Set(plan.toRemove.map((i) => existingRows[i].code).filter((code) => code && !finalCodes.has(code)))
+    ).sort();
+    return { renamed, removed };
+  }
+  function planSourceLabelCodeRewrites(sources, delta) {
+    if (!delta.renamed.length && !delta.removed.length) return [];
+    const renameByCode = new Map(delta.renamed.map(({ from, to }) => [from, to]));
+    const removedCodes = new Set(delta.removed);
+    const updates = [];
+    sources.forEach((source) => {
+      const current = source.labelCodes || [];
+      const next = Array.from(
+        new Set(current.map((code) => renameByCode.get(code) || code).filter((code) => code && !removedCodes.has(code)))
+      ).sort();
+      const currentAsSet = Array.from(new Set(current.filter(Boolean))).sort();
+      if (next.join("\0") !== currentAsSet.join("\0")) updates.push({ id: source.id, labelCodes: next });
+    });
+    return updates;
+  }
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -452,6 +754,20 @@ var App = (() => {
     mimeTypes: { column: "mimeTypes", type: "stringArray" },
     extractor: { column: "extractor", type: "string" }
   };
+  var DRIVE_SOURCES_SHEET_NAME = "DRIVE_SOURCES";
+  var DRIVE_SOURCES_SCHEMA = {
+    id: { column: "id", type: "string" },
+    driveId: { column: "driveId", type: "string" },
+    shortcutId: { column: "shortcutId", type: "string" },
+    itemType: { column: "itemType", type: "string" },
+    kind: { column: "kind", type: "string" },
+    displayName: { column: "displayName", type: "string" },
+    projectCodes: { column: "projectCodes", type: "stringArray" },
+    labelCodes: { column: "labelCodes", type: "stringArray" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var DOCUMENTS_SHEET_NAME = "DOCUMENTS";
   var DOCUMENTS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -461,19 +777,56 @@ var App = (() => {
     mimeType: { column: "mimeType", type: "string" },
     typeCode: { column: "typeCode", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     documentDate: { column: "documentDate", type: "string" },
     author: { column: "author", type: "string" },
     contentHash: { column: "contentHash", type: "string" },
     contentFileId: { column: "contentFileId", type: "string" },
+    extractorVersion: { column: "extractorVersion", type: "string" },
+    chunkerVersion: { column: "chunkerVersion", type: "string" },
+    contentFormatVersion: { column: "contentFormatVersion", type: "string" },
     scanDate: { column: "scanDate", type: "string" },
     scanStatus: { column: "scanStatus", type: "string" },
     documentStatus: { column: "documentStatus", type: "string" },
     replacedBy: { column: "replacedBy", type: "string" },
     confidentiality: { column: "confidentiality", type: "string" },
     writable: { column: "writable", type: "boolean" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var CHUNKS_SHEET_NAME = "CHUNKS";
+  var CHUNKS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    sourceId: { column: "sourceId", type: "string" },
+    stableKey: { column: "stableKey", type: "string" },
+    ordinal: { column: "ordinal", type: "number" },
+    anchor: { column: "anchor", type: "string" },
+    currentRevisionId: { column: "currentRevisionId", type: "string" },
+    contentFileId: { column: "contentFileId", type: "string" },
+    contentKey: { column: "contentKey", type: "string" },
+    contentHash: { column: "contentHash", type: "string" },
+    classificationRulesHash: { column: "classificationRulesHash", type: "string" },
+    summary: { column: "summary", type: "string" },
+    synthese: { column: "synthese", type: "string" },
+    injectionLevelOverride: { column: "injectionLevelOverride", type: "string" },
+    tokensIntegral: { column: "tokensIntegral", type: "number" },
+    tokensSynthese: { column: "tokensSynthese", type: "number" },
+    chunkStatus: { column: "chunkStatus", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var CHUNK_REVISIONS_SHEET_NAME = "CHUNK_REVISIONS";
+  var CHUNK_REVISIONS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    chunkId: { column: "chunkId", type: "string" },
+    sourceId: { column: "sourceId", type: "string" },
+    contentHash: { column: "contentHash", type: "string" },
+    contentFileId: { column: "contentFileId", type: "string" },
+    contentKey: { column: "contentKey", type: "string" },
+    anchor: { column: "anchor", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
@@ -498,8 +851,7 @@ var App = (() => {
     subject: { column: "subject", type: "string" },
     summary: { column: "summary", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     participants: { column: "participants", type: "stringArray" },
     startDate: { column: "startDate", type: "string" },
@@ -546,11 +898,10 @@ var App = (() => {
 
   // ../core/src/referentiel/index.ts
   var REFERENTIEL_WORKBOOK_TITLE = "MyAssistant_Reference";
-  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var INDEX_WORKBOOK_TITLE2 = "MyAssistant_Index";
   var REFERENTIEL_SHEET_SCHEMAS = [
     [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
-    [THEMES_SHEET_NAME, THEMES_SCHEMA],
-    [SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA],
+    [LABELS_SHEET_NAME, LABELS_SCHEMA],
     [SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA],
     [PEOPLE_SHEET_NAME, PEOPLE_SCHEMA],
     [STATUSES_SHEET_NAME, STATUSES_SCHEMA],
@@ -559,17 +910,19 @@ var App = (() => {
     [CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA]
   ];
   var INDEX_SHEET_SCHEMAS = [
+    [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
     [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
+    [CHUNKS_SHEET_NAME, CHUNKS_SCHEMA],
+    [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
     [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
     [THREADS_SHEET_NAME, THREADS_SCHEMA],
     [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
   ];
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v1";
+  var CACHE_VERSION = "v4";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
-    "themes",
-    "subThemes",
+    "labels",
     "software",
     "people",
     "statuses",
@@ -594,6 +947,12 @@ var App = (() => {
     if (type === "boolean") return raw === true || String(raw).trim().toLowerCase() === "true";
     if (type === "number") return raw === "" || raw === null || raw === void 0 ? null : Number(raw);
     return raw === null || raw === void 0 ? "" : String(raw);
+  }
+  function defaultForType(type) {
+    if (type === "stringArray") return [];
+    if (type === "boolean") return false;
+    if (type === "number") return null;
+    return "";
   }
   function readReferenceTable(sheetName, columnMap, cacheKey) {
     const cache = CacheService.getScriptCache();
@@ -620,6 +979,9 @@ var App = (() => {
     const rows = [];
     values.forEach((row) => {
       const obj = {};
+      Object.entries(columnMap).forEach(([field, def]) => {
+        obj[field] = defaultForType(def.type);
+      });
       let hasKey = false;
       fieldByIndex.forEach((mapping, index) => {
         if (!mapping) return;
@@ -632,20 +994,151 @@ var App = (() => {
     cache.put(key, JSON.stringify(rows), CACHE_TTL_SECONDS);
     return rows;
   }
+  function upsertReferenceRow(sheetName, columnMap, patch) {
+    var _a;
+    const ss = SpreadsheetApp.openById(referentielId());
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+    const lastCol = sheet.getLastColumn();
+    let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+    const missingColumns = Object.values(columnMap).map((c) => c.column).filter((c) => !headers.includes(c));
+    if (missingColumns.length) {
+      headers = headers.concat(missingColumns);
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+    const fieldByColumn = {};
+    Object.entries(columnMap).forEach(([field, def]) => fieldByColumn[def.column] = field);
+    const codeColumn = (_a = columnMap.code) == null ? void 0 : _a.column;
+    if (!codeColumn) throw new ReferentielError(`No "code" field declared for "${sheetName}".`);
+    const codeColIndex = headers.indexOf(codeColumn);
+    const lastRow = sheet.getLastRow();
+    const existingCodes = lastRow >= 2 ? sheet.getRange(2, codeColIndex + 1, lastRow - 1, 1).getValues().map((r) => String(r[0] || "")) : [];
+    const dataRowIndex = existingCodes.indexOf(patch.code);
+    const targetRow = dataRowIndex === -1 ? lastRow + 1 : dataRowIndex + 2;
+    const currentValues = dataRowIndex === -1 ? headers.map(() => "") : sheet.getRange(targetRow, 1, 1, headers.length).getValues()[0];
+    const newValues = headers.map((header, i) => {
+      const field = fieldByColumn[header];
+      if (field && field in patch) return serializeValue(patch[field], columnMap[field].type);
+      return currentValues[i];
+    });
+    sheet.getRange(targetRow, 1, 1, headers.length).setValues([newValues]);
+    const result = {};
+    headers.forEach((header, i) => {
+      const field = fieldByColumn[header];
+      if (field) result[field] = coerce(newValues[i], columnMap[field].type);
+    });
+    return result;
+  }
   var Referentiel = class _Referentiel {
     static projects() {
-      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
+      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects").map((project) => ({ ...project, projectStatus: projectStatusOrNull(project.projectStatus) }));
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
-      return _Referentiel.projects().find((p) => p.gmailLabelId === labelId) || null;
+      return _Referentiel.projects().find((p) => p.gmailLabelIds.includes(labelId)) || null;
     }
-    static themes() {
-      return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
+    /**
+     * Crée ou met à jour un projet — seuls les champs présents dans `patch`
+     * sont écrits, les autres colonnes d'une ligne existante sont préservées
+     * (l'écran d'administration modifie une section à la fois, jamais la ligne
+     * entière). Invalide le cache pour que la lecture suivante voie l'écriture.
+     */
+    static upsertProject(patch) {
+      const saved = upsertReferenceRow(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
     }
-    static subThemes(themeCode) {
-      const all = readReferenceTable(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, "subThemes");
-      return themeCode ? all.filter((s) => s.themeCode === themeCode) : all;
+    static labels() {
+      return readReferenceTable(LABELS_SHEET_NAME, LABELS_SCHEMA, "labels");
+    }
+    /** Crée ou renomme un label — seule la table de vocabulaire, jamais un libellé libre ; pas les associations ENTITY_LABELS qui la référencent. */
+    static upsertLabel(patch) {
+      const saved = upsertReferenceRow(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return saved;
+    }
+    /**
+     * Synchronise LABELS depuis Gmail (source de vérité, voir mail/labels.ts)
+     * en un seul passage — une lecture, un lot de renommages en place, un lot
+     * d'insertions, un retrait des lignes devenues sans correspondance.
+     * Un label déjà importé est retrouvé par `gmailLabelId`, jamais par
+     * code/nom : un renommage dans Gmail renomme la ligne existante au
+     * prochain import au lieu d'en créer une seconde.
+     *
+     * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
+     * (importée avant l'ajout de la colonne, que la migration ne backfille
+     * pas) est rattachée une fois par `code`, puis suit la règle générale.
+     *
+     * `LABELS` étant un miroir de Gmail (voir `planLabelSyncFromGmail`),
+     * toute ligne sans label Gmail correspondant est retirée — c'est ce
+     * qui fait disparaître l'ancien nom après un renommage.
+     *
+     * Les codes étant stockés en dur dans `DRIVE_SOURCES.labelCodes`, un
+     * renommage ou un retrait y est propagé dans la foulée : c'est le seul
+     * point où un code change, donc le seul endroit d'où la propagation ne
+     * peut pas être oubliée.
+     */
+    static syncLabelsFromGmail(gmailLabels) {
+      const ss = SpreadsheetApp.openById(referentielId());
+      const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
+      if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
+      const lastCol = sheet.getLastColumn();
+      let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+      const missingColumns = Object.values(LABELS_SCHEMA).map((c) => c.column).filter((c) => !headers.includes(c));
+      if (missingColumns.length) {
+        headers = headers.concat(missingColumns);
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+      const codeColIndex = headers.indexOf(LABELS_SCHEMA.code.column);
+      const labelColIndex = headers.indexOf(LABELS_SCHEMA.label.column);
+      const gmailIdColIndex = headers.indexOf(LABELS_SCHEMA.gmailLabelId.column);
+      const lastRow = sheet.getLastRow();
+      const values = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+      const existingRows = values.map((row) => ({
+        code: String(row[codeColIndex] || ""),
+        label: String(row[labelColIndex] || ""),
+        gmailLabelId: String(row[gmailIdColIndex] || "")
+      }));
+      const plan = planLabelSyncFromGmail(existingRows, gmailLabels);
+      const { toRename, toAdopt, toInsert, toRemove } = plan;
+      if (!toRename.length && !toAdopt.length && !toInsert.length && !toRemove.length) {
+        return { imported: 0, renamed: 0, adopted: 0, removed: 0, sourcesRewritten: 0 };
+      }
+      toRename.forEach(({ rowIndex, code, label }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+      });
+      toAdopt.forEach(({ rowIndex, code, label, gmailLabelId }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+        values[rowIndex][gmailIdColIndex] = gmailLabelId;
+      });
+      const removed = new Set(toRemove);
+      const finalRows = values.filter((_, i) => !removed.has(i));
+      toInsert.forEach((entry) => {
+        const row = headers.map(() => "");
+        row[codeColIndex] = entry.code;
+        row[labelColIndex] = entry.label;
+        row[gmailIdColIndex] = entry.gmailLabelId;
+        finalRows.push(row);
+      });
+      if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+      if (finalRows.length) sheet.getRange(2, 1, finalRows.length, headers.length).setValues(finalRows);
+      const codeDelta = planLabelCodeDelta(existingRows, plan);
+      let sourceRewrites = [];
+      if (codeDelta.renamed.length || codeDelta.removed.length) {
+        const sources = driveSourcesRepo();
+        sourceRewrites = planSourceLabelCodeRewrites(sources.findAll(true), codeDelta);
+        if (sourceRewrites.length) sources.updateMany(sourceRewrites);
+      }
+      _Referentiel.invalidateCache();
+      return {
+        imported: toInsert.length,
+        renamed: toRename.length,
+        adopted: toAdopt.length,
+        removed: toRemove.length,
+        sourcesRewritten: sourceRewrites.length
+      };
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
@@ -663,6 +1156,10 @@ var App = (() => {
     }
     static docTypes() {
       return readReferenceTable(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, "docTypes");
+    }
+    /** Sources Drive gouvernées ; les tombstones ne sont exposés que sur demande explicite. */
+    static driveSources(includeDeleted = false) {
+      return driveSourcesRepo().findAll(includeDeleted);
     }
     /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
     static classificationRules() {
@@ -689,16 +1186,18 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
+    static entityLabels(filter) {
+      return EntityLabels.list(indexId(), filter);
+    }
     /** Résolution générique par code contre l'une des tables de référence. */
     static resolve(collection, code) {
       const needle = code.trim().toUpperCase();
       switch (collection) {
         case "projects":
           return _Referentiel.projects().find((p) => p.code === needle) || null;
-        case "themes":
-          return _Referentiel.themes().find((t) => t.code === needle) || null;
-        case "subThemes":
-          return _Referentiel.subThemes().find((s) => s.code === needle) || null;
+        case "labels":
+          return _Referentiel.labels().find((l) => l.code === needle) || null;
         case "software":
           return _Referentiel.software().find((l) => l.code === needle) || null;
         case "people":
@@ -715,6 +1214,53 @@ var App = (() => {
   };
   function documentsRepo() {
     return new SheetRepository(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next("DOC"));
+  }
+  var ensuredDriveSourcesSpreadsheetId = "";
+  function driveSourcesRepo() {
+    const spreadsheetId = indexId();
+    if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3e4);
+      try {
+        if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+          ensureWorkbook(
+            spreadsheetId,
+            INDEX_WORKBOOK_TITLE2,
+            [[DRIVE_SOURCES_SHEET_NAME, schemaColumns(DRIVE_SOURCES_SCHEMA)]]
+          );
+          ensuredDriveSourcesSpreadsheetId = spreadsheetId;
+        }
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    return new SheetRepository(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next("SRC"));
+  }
+  var ensuredChunkSheetsSpreadsheetId = "";
+  function ensureChunkSheets_() {
+    const spreadsheetId = indexId();
+    if (ensuredChunkSheetsSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredChunkSheetsSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
+          [CHUNKS_SHEET_NAME, schemaColumns(CHUNKS_SCHEMA)],
+          [CHUNK_REVISIONS_SHEET_NAME, schemaColumns(CHUNK_REVISIONS_SCHEMA)]
+        ]);
+        ensuredChunkSheetsSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function chunksRepo() {
+    ensureChunkSheets_();
+    return new SheetRepository(indexId(), CHUNKS_SHEET_NAME, CHUNKS_SCHEMA, () => Ids.next("CHK"));
+  }
+  function chunkRevisionsRepo() {
+    ensureChunkSheets_();
+    return new SheetRepository(indexId(), CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA);
   }
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
@@ -808,6 +1354,7 @@ var App = (() => {
   };
 
   // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
     static contentHash(extractedText) {
@@ -825,6 +1372,20 @@ var App = (() => {
     /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
     static writeContent(folderId, filename, content) {
       return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
     }
     static writeOrOverwrite(folderId, filename, content) {
       const folder = DriveApp.getFolderById(folderId);
@@ -887,6 +1448,44 @@ var App = (() => {
         if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
       }
       return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
     }
     /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
     static trashFile(fileId) {
@@ -1052,6 +1651,21 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
+  // ../core/src/planner-workbook/index.ts
+  var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
+  var PLANNER_RESOURCES_HEADERS = ["Name"];
+  function ensurePlannerWorkbook(spreadsheetId, title, parentFolderId) {
+    return ensureWorkbook(
+      spreadsheetId,
+      title,
+      [
+        ["Tasks", PLANNER_TASKS_HEADERS],
+        ["Resources", PLANNER_RESOURCES_HEADERS]
+      ],
+      parentFolderId
+    );
+  }
+
   // src/install/index.ts
   var RAG_WORKBOOK_TITLE = "MyAssistant_Rag_Logs";
   var ROOT_FOLDER_NAME = "MyAssistant";
@@ -1070,15 +1684,22 @@ ${stack}`
     const config = getConfig();
     const rootFolderId = DriveIndex.ensureFolder(ROOT_FOLDER_NAME);
     const referentielSpreadsheetId = ensureWorkbook(config.referentielSpreadsheetId, REFERENTIEL_WORKBOOK_TITLE, toColumnSheets_(REFERENTIEL_SHEET_SCHEMAS), rootFolderId);
+    ensureColumnListValidation(
+      referentielSpreadsheetId,
+      PROJECTS_SHEET_NAME,
+      "projectStatus",
+      PROJECT_STATUS_VALUES,
+      "Valeurs autoris\xE9es : in_progress, paused, completed, cancelled."
+    );
     const indexSpreadsheetId = ensureWorkbook(
       config.indexSpreadsheetId,
-      INDEX_WORKBOOK_TITLE,
+      INDEX_WORKBOOK_TITLE2,
       toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]]),
       rootFolderId
     );
     const ragFolderId = DriveIndex.ensureFolder(RAG_MODULE_FOLDER_NAME, rootFolderId);
     const backlogFolderId = DriveIndex.ensureFolder(BACKLOG_MODULE_FOLDER_NAME, rootFolderId);
-    const plannerFolderId = DriveIndex.ensureFolder(PLANNER_MODULE_FOLDER_NAME, rootFolderId);
+    const plannerFolderId2 = DriveIndex.ensureFolder(PLANNER_MODULE_FOLDER_NAME, rootFolderId);
     const ragSpreadsheetId = ensureWorkbook(config.ragSpreadsheetId, RAG_WORKBOOK_TITLE, [[LOG_SHEET_NAME, LOG_HEADERS]], ragFolderId);
     let scanFolderIds = config.scanFolderIds;
     let meetingNotesFolderId = config.meetingNotesFolderId;
@@ -1106,11 +1727,12 @@ ${stack}`
       MARKDOWN_FOLDER_ID: markdownFolderId,
       CONTENT_FOLDER_ID: contentFolderId
     });
-    DriveIndex.writeSharedConfig({ referentielSpreadsheetId, indexSpreadsheetId, backlogFolderId, plannerFolderId });
+    DriveIndex.writeSharedConfig({ referentielSpreadsheetId, indexSpreadsheetId, backlogFolderId, plannerFolderId: plannerFolderId2 });
     return { referentielSpreadsheetId, indexSpreadsheetId, ragSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
   }
 
   // src/extractors/index.ts
+  var EXTRACTOR_VERSION = "1";
   function extractContent(fileId, mimeType) {
     try {
       if (mimeType === MimeType.SHORTCUT) {
@@ -1118,7 +1740,7 @@ ${stack}`
       }
       if (mimeType === MimeType.GOOGLE_DOCS) {
         const text = DocumentApp.openById(fileId).getBody().getText();
-        return { text, chunks: [{ anchor: "", text }] };
+        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       if (mimeType === MimeType.GOOGLE_SHEETS) {
         const chunks = [];
@@ -1128,7 +1750,7 @@ ${stack}`
             const line = row.filter(String).join(" | ");
             if (line) sheetText += line + "\n";
           });
-          if (sheetText) chunks.push({ anchor: sheet.getName(), text: sheetText });
+          if (sheetText) chunks.push({ stableKey: String(sheet.getSheetId()), anchor: sheet.getName(), text: sheetText });
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
@@ -1142,7 +1764,7 @@ ${stack}`
             } catch {
             }
           });
-          if (slideText) chunks.push({ anchor: `Slide ${index + 1}`, text: slideText });
+          if (slideText) chunks.push({ stableKey: slide.getObjectId(), anchor: `Slide ${index + 1}`, text: slideText });
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
@@ -1151,7 +1773,7 @@ ${stack}`
         const tempFile = Drive.Files.create({ name: "Temp OCR", mimeType: MimeType.GOOGLE_DOCS }, blob);
         const text = DocumentApp.openById(tempFile.id).getBody().getText();
         Drive.Files.remove(tempFile.id);
-        return { text, chunks: [{ anchor: "", text }] };
+        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       return { text: "", chunks: [] };
     } catch (e) {
@@ -1173,8 +1795,7 @@ ${stack}`
     const haystack = `${input.title}
 ${input.text}`;
     let projectCode = "";
-    const themes = /* @__PURE__ */ new Set();
-    const subThemes = /* @__PURE__ */ new Set();
+    const labels = /* @__PURE__ */ new Set();
     const software = /* @__PURE__ */ new Set();
     rules.forEach((rule) => {
       let regex;
@@ -1185,30 +1806,131 @@ ${input.text}`;
       }
       if (!regex.test(haystack)) return;
       if (rule.field === "projectCode" && !projectCode) projectCode = rule.value;
-      if (rule.field === "themes") themes.add(rule.value);
-      if (rule.field === "subThemes") subThemes.add(rule.value);
+      if (rule.field === "labels") labels.add(rule.value);
       if (rule.field === "software") software.add(rule.value);
     });
     return {
       projectCode,
-      themes: Array.from(themes),
-      subThemes: Array.from(subThemes),
+      labels: Array.from(labels),
       software: Array.from(software)
     };
   }
 
+  // src/chunker/index.ts
+  var CHUNKER_VERSION = "1";
+  var CONTENT_FORMAT_VERSION = "1";
+  function serializeJsonlCache(lines) {
+    return lines.map((line) => JSON.stringify(line)).join("\n");
+  }
+  function parseJsonlCache(content) {
+    return content.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+      const parsed = JSON.parse(line);
+      if (typeof parsed.text !== "string") throw new Error('JSONL line missing "text"');
+      return parsed;
+    });
+  }
+  function renderChunkLinesAsText(lines) {
+    if (lines.length === 1 && !lines[0].anchor) return lines[0].text;
+    return lines.map((line) => line.anchor ? `### ${line.anchor}
+
+${line.text}` : line.text).join("\n\n");
+  }
+  function reconcileChunks(sourceId, extractedChunks, existingChunks, allocateChunkIds) {
+    const existingByStableKey = new Map(existingChunks.map((chunk) => [chunk.stableKey, chunk]));
+    const seenStableKeys = /* @__PURE__ */ new Set();
+    const chunksToInsert = [];
+    const chunksToUpdate = [];
+    const revisionsToInsert = [];
+    const jsonlLines = [];
+    const newStableKeys = extractedChunks.map((chunk) => chunk.stableKey).filter((stableKey) => !existingByStableKey.has(stableKey));
+    const newChunkIds = allocateChunkIds(newStableKeys.length);
+    const newChunkIdByStableKey = new Map(newStableKeys.map((stableKey, i) => [stableKey, newChunkIds[i]]));
+    extractedChunks.forEach((extracted, index) => {
+      const { stableKey, anchor, text } = extracted;
+      seenStableKeys.add(stableKey);
+      const ordinal = index + 1;
+      const contentHash = DriveIndex.contentHash(text);
+      const existing = existingByStableKey.get(stableKey);
+      if (existing && existing.contentHash === contentHash) {
+        jsonlLines.push({ revisionId: existing.currentRevisionId, chunkId: existing.id, stableKey, anchor, contentHash, text });
+        if (existing.chunkStatus === "superseded") {
+          chunksToUpdate.push({ id: existing.id, chunkStatus: "active", ordinal, anchor });
+        }
+        return;
+      }
+      if (existing) {
+        const revisionId2 = Ids.chunkRevisionId(existing.id, contentHash);
+        chunksToUpdate.push({
+          id: existing.id,
+          currentRevisionId: revisionId2,
+          contentKey: revisionId2,
+          contentHash,
+          ordinal,
+          anchor,
+          chunkStatus: "active"
+        });
+        revisionsToInsert.push({ id: revisionId2, chunkId: existing.id, sourceId, contentHash, contentKey: revisionId2, anchor });
+        jsonlLines.push({ revisionId: revisionId2, chunkId: existing.id, stableKey, anchor, contentHash, text });
+        return;
+      }
+      const chunkId = newChunkIdByStableKey.get(stableKey);
+      const revisionId = Ids.chunkRevisionId(chunkId, contentHash);
+      chunksToInsert.push({
+        id: chunkId,
+        sourceId,
+        stableKey,
+        ordinal,
+        anchor,
+        currentRevisionId: revisionId,
+        contentKey: revisionId,
+        contentHash,
+        classificationRulesHash: "",
+        summary: "",
+        synthese: "",
+        injectionLevelOverride: "",
+        tokensIntegral: 0,
+        tokensSynthese: 0,
+        chunkStatus: "active"
+      });
+      revisionsToInsert.push({ id: revisionId, chunkId, sourceId, contentHash, contentKey: revisionId, anchor });
+      jsonlLines.push({ revisionId, chunkId, stableKey, anchor, contentHash, text });
+    });
+    existingChunks.forEach((chunk) => {
+      if (chunk.chunkStatus === "active" && !seenStableKeys.has(chunk.stableKey)) {
+        chunksToUpdate.push({ id: chunk.id, chunkStatus: "superseded" });
+      }
+    });
+    return { chunksToInsert, chunksToUpdate, revisionsToInsert, jsonlLines };
+  }
+
   // src/discovery/index.ts
-  function enumerateScanFolderFiles() {
-    const config = getConfig();
-    const files = [];
-    const seenFolderIds = /* @__PURE__ */ new Set();
-    const queue = config.scanFolderIds.map((id) => ({
-      folderId: id,
-      isMeetingNote: !!config.meetingNotesFolderId && id === config.meetingNotesFolderId
-    }));
-    if (config.curatedFolderId) {
-      queue.push({ folderId: config.curatedFolderId, isMeetingNote: config.curatedFolderId === config.meetingNotesFolderId });
+  function governedSourceEligibility(source, projects) {
+    if (source.status === "deleted") return { eligibleProjectCodes: [], valid: false, reason: "deleted" };
+    if (source.itemType !== "file") return { eligibleProjectCodes: [], valid: false, reason: "unsupported" };
+    const projectByCode = new Map(projects.map((project) => [project.code, project]));
+    const codes = Array.from(new Set(source.projectCodes.map((code) => code.trim()).filter(Boolean))).sort();
+    if (!codes.length) return { eligibleProjectCodes: [], valid: false, reason: "unassigned" };
+    if (codes.some((code) => !projectByCode.has(code))) {
+      return { eligibleProjectCodes: [], valid: false, reason: "unknown_project" };
     }
+    const eligibleProjectCodes = codes.filter((code) => {
+      var _a;
+      return isProjectAutomationEnabled((_a = projectByCode.get(code)) == null ? void 0 : _a.projectStatus);
+    });
+    if (!eligibleProjectCodes.length) return { eligibleProjectCodes: [], valid: true, reason: "inactive" };
+    return { eligibleProjectCodes, valid: true, reason: "eligible" };
+  }
+  function enumerateScanFolderFiles() {
+    if (!isDriveScanEnabled(Referentiel.projects())) return [];
+    const config = getConfig();
+    const governedSources = Referentiel.driveSources(true);
+    const governedDriveIds = new Set(governedSources.map((source) => source.driveId));
+    const files = /* @__PURE__ */ new Map();
+    const seenFolderIds = /* @__PURE__ */ new Set();
+    const queue = config.scanFolderIds.map((folderId) => ({
+      folderId,
+      isMeetingNote: !!config.meetingNotesFolderId && folderId === config.meetingNotesFolderId
+    }));
     while (queue.length) {
       const current = queue.shift();
       if (seenFolderIds.has(current.folderId)) continue;
@@ -1216,93 +1938,187 @@ ${input.text}`;
       const folder = DriveApp.getFolderById(current.folderId);
       const subfolders = folder.getFolders();
       while (subfolders.hasNext()) {
-        const sub = subfolders.next();
-        queue.push({ folderId: sub.getId(), isMeetingNote: current.isMeetingNote });
+        const subfolder = subfolders.next();
+        queue.push({ folderId: subfolder.getId(), isMeetingNote: current.isMeetingNote });
       }
-      const it = folder.getFiles();
-      while (it.hasNext()) {
-        let file = it.next();
-        if (file.getMimeType() === MimeType.SHORTCUT) {
-          file = DriveIndex.resolveShortcut(file) || file;
-        }
-        files.push({
+      const iterator = folder.getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) continue;
+        if (governedDriveIds.has(file.getId())) continue;
+        if (files.has(`FILE:${file.getId()}`)) continue;
+        files.set(`FILE:${file.getId()}`, {
+          id: `FILE:${file.getId()}`,
           fileId: file.getId(),
           name: file.getName(),
           mimeType: file.getMimeType(),
           url: file.getUrl(),
-          // @types/google-apps-script type ce retour en GoogleAppsScript.Base.Date,
-          // un type distinct du Date global (bien qu'identique à l'exécution) —
-          // cast pour éviter de propager ce type spécifique GAS dans DiscoveredFile.
           lastUpdated: file.getLastUpdated(),
           isMeetingNote: current.isMeetingNote
         });
       }
     }
-    return files.sort((a, b) => a.fileId < b.fileId ? -1 : a.fileId > b.fileId ? 1 : 0);
+    governedSources.forEach((source) => {
+      files.set(`SOURCE:${source.id}`, {
+        id: `SOURCE:${source.id}`,
+        sourceId: source.id,
+        fileId: source.driveId,
+        name: source.displayName || source.driveId,
+        mimeType: "",
+        url: "",
+        lastUpdated: /* @__PURE__ */ new Date(0),
+        isMeetingNote: source.kind === "meetingNote"
+      });
+    });
+    return Array.from(files.values()).sort((a, b) => a.id.localeCompare(b.id));
+  }
+  function isDriveScanEnabled(projects) {
+    return projects.some((project) => isProjectAutomationEnabled(project.projectStatus));
   }
   function resolveTypeCode(file) {
     if (file.isMeetingNote) return "NOTE_REUNION";
-    const match = Referentiel.docTypes().find((t) => t.mimeTypes.includes(file.mimeType));
+    const match = Referentiel.docTypes().find((type) => type.mimeTypes.includes(file.mimeType));
     return match ? match.code : "AUTRE";
   }
-  function formatChunksAsMarkdown_(chunks) {
-    if (chunks.length === 1 && !chunks[0].anchor) return chunks[0].text;
-    return chunks.map((c) => c.anchor ? `### ${c.anchor}
-
-${c.text}` : c.text).join("\n\n");
+  function resolveGovernedFile_(item) {
+    if (!item.sourceId) return { file: item, projectCodes: [], labelCodes: [] };
+    const allSources = Referentiel.driveSources(true);
+    const source = allSources.find((candidate) => candidate.id === item.sourceId);
+    if (!source) return null;
+    if (allSources.filter((candidate) => candidate.driveId === source.driveId && candidate.itemType === source.itemType).length !== 1) {
+      throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for ${source.itemType} ${source.driveId}; target was not opened.`);
+    }
+    const eligibility = governedSourceEligibility(source, Referentiel.projects());
+    if (!eligibility.valid && eligibility.reason === "unknown_project") {
+      Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} references an unknown project; target ${source.driveId} was not opened.`);
+      return null;
+    }
+    if (eligibility.reason === "unsupported") {
+      Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} uses unsupported itemType=${source.itemType}; target ${source.driveId} was not opened.`);
+      return null;
+    }
+    if (eligibility.reason === "unassigned") {
+      Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} has no projectCodes; target ${source.driveId} was not opened.`);
+      return null;
+    }
+    if (eligibility.reason !== "eligible") return null;
+    const target = DriveApp.getFileById(source.driveId);
+    return {
+      file: {
+        ...item,
+        fileId: target.getId(),
+        name: target.getName(),
+        mimeType: target.getMimeType(),
+        url: target.getUrl(),
+        lastUpdated: target.getLastUpdated(),
+        isMeetingNote: source.kind === "meetingNote"
+      },
+      projectCodes: eligibility.eligibleProjectCodes,
+      labelCodes: source.labelCodes
+    };
   }
-  function processDiscoveredFile(file) {
-    const repo = documentsRepo();
-    const existing = repo.findAll().find((d) => d.driveId === file.fileId) || null;
+  function processDiscoveredFile(item) {
+    const resolved = resolveGovernedFile_(item);
+    if (!resolved) return;
+    const file = resolved.file;
+    const governedProjectCodes = resolved.projectCodes;
+    const governedLabelCodes = resolved.labelCodes;
+    const repo2 = documentsRepo();
+    const existing = repo2.findAll().find((document) => document.driveId === file.fileId) || null;
     const extraction = extractContent(file.fileId, file.mimeType);
-    const cleanedChunks = extraction.chunks.map((c) => ({ anchor: c.anchor, text: cleanExtractedText(c.text) })).filter((c) => c.text);
-    const cleanedText = cleanedChunks.map((c) => c.text).join("\n\n");
-    const newHash = DriveIndex.contentHash(cleanedText);
-    if (existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText)) {
+    const cleanedChunks = extraction.chunks.map((chunk) => ({ stableKey: chunk.stableKey, anchor: chunk.anchor, text: cleanExtractedText(chunk.text) })).filter((chunk) => chunk.text);
+    const cleanedText = cleanedChunks.map((chunk) => chunk.text).join("\n\n");
+    const projectedProjectCode = governedProjectCodes[0] || "";
+    const unchanged = existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText) && existing.extractorVersion === EXTRACTOR_VERSION && existing.chunkerVersion === CHUNKER_VERSION;
+    if (unchanged) {
+      if (projectedProjectCode && existing.projectCode !== projectedProjectCode) {
+        repo2.update(existing.id, { projectCode: projectedProjectCode });
+      }
       return;
     }
-    const typeCode = resolveTypeCode(file);
     const classification = classifyDocument({ title: file.name, text: cleanedText });
+    const typeCode = resolveTypeCode(file);
     const config = getConfig();
+    const documentId = (existing == null ? void 0 : existing.id) || Ids.next("DOC");
+    const existingChunks = chunksRepo().findBy((chunk) => chunk.sourceId === documentId);
+    const plan = reconcileChunks(documentId, cleanedChunks, existingChunks, (count) => Ids.nextBatch("CHK", count));
     let contentFileId = (existing == null ? void 0 : existing.contentFileId) || "";
     if (cleanedChunks.length && config.contentFolderId) {
-      contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, formatChunksAsMarkdown_(cleanedChunks));
+      contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, serializeJsonlCache(plan.jsonlLines));
     }
+    if (plan.chunksToInsert.length) {
+      chunksRepo().insertManyWithId(plan.chunksToInsert.map((chunk) => ({ ...chunk, contentFileId })));
+    }
+    if (plan.chunksToUpdate.length) {
+      chunksRepo().updateMany(plan.chunksToUpdate);
+    }
+    if (plan.revisionsToInsert.length) {
+      chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map((revision) => ({ ...revision, contentFileId })));
+    }
+    const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+      suggested: classification.labels.map((labelCode) => ({ labelCode })),
+      validated: governedLabelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
+      reconcileOrigins: ["manual"]
+    });
     const patch = {
       driveId: file.fileId,
       url: file.url,
       title: file.name,
       mimeType: file.mimeType,
       typeCode,
-      projectCode: classification.projectCode,
-      themes: classification.themes,
-      subThemes: classification.subThemes,
+      projectCode: projectedProjectCode || classification.projectCode,
+      labels: effectiveLabels,
       software: classification.software,
       documentDate: file.lastUpdated.toISOString(),
-      contentHash: newHash,
+      contentHash: DriveIndex.contentHash(cleanedText),
       contentFileId,
+      extractorVersion: EXTRACTOR_VERSION,
+      chunkerVersion: CHUNKER_VERSION,
+      contentFormatVersion: CONTENT_FORMAT_VERSION,
       scanDate: (/* @__PURE__ */ new Date()).toISOString(),
       scanStatus: "scanned",
       documentStatus: "active",
-      // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restricted' (§5.2.2).
       confidentiality: "normal",
       writable: DriveIndex.isWritable(file.fileId)
     };
     if (existing) {
-      repo.update(existing.id, patch);
+      repo2.update(existing.id, patch);
     } else {
-      repo.insert({
-        ...patch,
-        author: "",
-        replacedBy: ""
-      });
+      repo2.insertWithId({ ...patch, id: documentId, author: "", replacedBy: "" });
     }
   }
 
   // src/mail/labels.ts
-  var INACTIVE_STATUSES = /* @__PURE__ */ new Set(["inactive", "done", "completed", "cancelled", "abandoned"]);
   function listActiveProjectLabels() {
-    return Referentiel.projects().filter((p) => p.gmailLabelId && !INACTIVE_STATUSES.has((p.projectStatus || "").trim().toLowerCase())).map((p) => ({ project: p, labelId: p.gmailLabelId }));
+    return activeProjectLabels(Referentiel.projects());
+  }
+  function activeProjectLabels(projects) {
+    return projects.filter((p) => p.gmailLabelIds.length && isProjectAutomationEnabled(p.projectStatus)).flatMap((p) => p.gmailLabelIds.map((labelId) => ({ project: p, labelId })));
+  }
+  function listUserGmailLabels() {
+    const list = Gmail.Users.Labels.list("me");
+    return (list.labels || []).filter((l) => l.type === "user").map((l) => ({ id: l.id, name: l.name })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function createProjectGmailLabel(code, prefix) {
+    const desiredName = `${prefix}${code}`;
+    const existing = listUserGmailLabels().find((l) => l.name === desiredName);
+    if (existing) return existing;
+    const created = Gmail.Users.Labels.create({ name: desiredName, labelListVisibility: "labelShow", messageListVisibility: "show" }, "me");
+    return { id: created.id, name: created.name };
+  }
+  function sanitizeLabelCode(name) {
+    return name.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  }
+  function importGmailLabelsAsClassificationLabels() {
+    const gmailLabels = listUserGmailLabels();
+    let skipped = 0;
+    const entries = gmailLabels.map((gmailLabel) => ({ gmailLabelId: gmailLabel.id, code: sanitizeLabelCode(gmailLabel.name), label: gmailLabel.name })).filter((entry) => {
+      if (entry.code) return true;
+      skipped++;
+      return false;
+    });
+    const { imported, renamed, adopted, removed, sourcesRewritten } = Referentiel.syncLabelsFromGmail(entries);
+    return { imported, renamed, adopted, removed, sourcesRewritten, skipped };
   }
   var permanentLabelIdCache;
   function resolvePermanentLabelId(permanentLabelName) {
@@ -1349,7 +2165,7 @@ ${c.text}` : c.text).join("\n\n");
   function extractPlainTextBody(payload) {
     var _a;
     if (!payload) return "";
-    if (payload.mimeType === "text/plain" && ((_a = payload.body) == null ? void 0 : _a.data)) {
+    if (payload.mimeType === "text/plain" && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
       return decodeBase64Url(payload.body.data);
     }
     for (const part of payload.parts || []) {
@@ -1359,6 +2175,7 @@ ${c.text}` : c.text).join("\n\n");
     return "";
   }
   function decodeBase64Url(data) {
+    if (typeof data !== "string") return "";
     const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
     try {
       return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString("UTF-8");
@@ -1372,25 +2189,41 @@ ${c.text}` : c.text).join("\n\n");
   function fetchAndIngestMailThreads() {
     const config = getConfig();
     const projectLabels = listActiveProjectLabels();
+    const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
+    if (projectLabels.length === 0) return result;
+    const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
     const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
     const windowStartMs = Date.now() - config.mailWindowDays * 864e5;
+    const gmailLabelById = new Map(listUserGmailLabels().map((l) => [l.id, l.name]));
+    const routingLabelIds = new Set([...projectLabels.map(({ labelId }) => labelId), permanentLabelId].filter((id) => !!id));
     const existingThreads = threadsRepo().findAll();
     const existingByGmailId = new Map(existingThreads.map((t) => [t.gmailThreadId, t]));
-    const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
     existingThreads.forEach((t) => {
-      if (t.regime === "permanent") return;
+      if (!activeProjectCodes.has(t.projectCode) || t.regime === "permanent") return;
       const lastMs = new Date(t.lastMessageDate).getTime();
       if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
     });
     projectLabels.forEach(({ project, labelId }) => {
       const page = Gmail.Users.Threads.list("me", { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
       (page.threads || []).forEach((stub) => {
-        processThread(stub.id, project.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
+        processThread(
+          stub.id,
+          project.code,
+          permanentLabelId,
+          windowStartMs,
+          existingByGmailId,
+          config.mailSenderWhitelist,
+          config.contentFolderId,
+          config.indexSpreadsheetId,
+          gmailLabelById,
+          routingLabelIds,
+          result
+        );
       });
     });
     return result;
   }
-  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, result) {
+  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, result) {
     const full = Gmail.Users.Threads.get("me", gmailThreadId, { format: "full" });
     const messages = full.messages || [];
     if (messages.length === 0) return;
@@ -1413,14 +2246,21 @@ ${c.text}` : c.text).join("\n\n");
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
     const cleanedBody = messages.slice(-3).map((m) => cleanMailBody(extractPlainTextBody(m.payload))).filter(Boolean).join("\n\n---\n\n");
     const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || "Aucun contenu.");
+    const threadId = (existing == null ? void 0 : existing.id) || Ids.next("THR");
+    const appliedGmailLabelIds = /* @__PURE__ */ new Set();
+    messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
+    const contentLabelCodes = Array.from(appliedGmailLabelIds).filter((id) => gmailLabelById.has(id) && !routingLabelIds.has(id)).map((id) => sanitizeLabelCode(gmailLabelById.get(id))).filter(Boolean);
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+      validated: contentLabelCodes.map((labelCode) => ({ labelCode, origin: "gmail" })),
+      reconcileOrigins: ["gmail"]
+    });
     const threadPatch = {
       gmailThreadId,
       subject: headerValue(lastMessage, "Subject") || (existing == null ? void 0 : existing.subject) || "",
       // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
       summary: (existing == null ? void 0 : existing.summary) || "",
       projectCode,
-      themes: (existing == null ? void 0 : existing.themes) || [],
-      subThemes: (existing == null ? void 0 : existing.subThemes) || [],
+      labels: effectiveLabels,
       software: (existing == null ? void 0 : existing.software) || [],
       participants: (existing == null ? void 0 : existing.participants) || resolveParticipants(messages),
       startDate: (existing == null ? void 0 : existing.startDate) || new Date(Number(messages[0].internalDate)).toISOString(),
@@ -1434,21 +2274,18 @@ ${c.text}` : c.text).join("\n\n");
       scanStatus: "scanned",
       scanDate: (/* @__PURE__ */ new Date()).toISOString()
     };
-    let threadId;
     if (existing) {
       threadsRepo().update(existing.id, threadPatch);
-      threadId = existing.id;
     } else {
-      const created = threadsRepo().insert(threadPatch);
-      threadId = created.id;
+      const created = threadsRepo().insertWithId({ ...threadPatch, id: threadId });
       existingByGmailId.set(gmailThreadId, created);
     }
     result.threadsUpdated++;
     result.messagesIngested += ingestNewMails(threadId, messages);
   }
   function ingestNewMails(threadId, messages) {
-    const repo = emailsRepo();
-    const known = new Set(repo.findAll().filter((m) => m.threadId === threadId).map((m) => m.gmailMessageId));
+    const repo2 = emailsRepo();
+    const known = new Set(repo2.findAll().filter((m) => m.threadId === threadId).map((m) => m.gmailMessageId));
     const toInsert = messages.filter((m) => !known.has(m.id)).map((m) => ({
       threadId,
       gmailMessageId: m.id,
@@ -1457,7 +2294,7 @@ ${c.text}` : c.text).join("\n\n");
       hasAttachments: hasAttachments(m.payload),
       extractionDate: (/* @__PURE__ */ new Date()).toISOString()
     }));
-    if (toInsert.length > 0) repo.insertMany(toInsert);
+    if (toInsert.length > 0) repo2.insertMany(toInsert);
     return toInsert.length;
   }
   function headerValue(message, name) {
@@ -1486,55 +2323,355 @@ ${c.text}` : c.text).join("\n\n");
     });
   }
 
+  // src/jobs.ts
+  var DRIVE_SCAN_JOB_NAME = "rag-drive-scan-v2";
+
+  // src/sources/index.ts
+  function curatedFolderId_() {
+    const folderId = getConfig().curatedFolderId;
+    if (!folderId) throw new ConfigError("CURATED_FOLDER_ID is not configured \u2014 set it in Settings first.");
+    return folderId;
+  }
+  function meetingNotesFolderId_() {
+    const config = getConfig();
+    const folderId = config.meetingNotesFolderId;
+    if (!folderId) throw new ConfigError("MEETING_NOTES_FOLDER_ID is not configured \u2014 set it in Settings first.");
+    if (config.scanFolderIds.indexOf(folderId) === -1) {
+      throw new ValidationError("MEETING_NOTES_FOLDER_ID must also be one of the scanned Drive folders (Settings \u2192 Sources).");
+    }
+    return folderId;
+  }
+  function folderIdForKind_(kind) {
+    return kind === "meetingNote" ? meetingNotesFolderId_() : curatedFolderId_();
+  }
+  function validateSourceProjectCodes(projectCodes, knownProjectCodes) {
+    if (!Array.isArray(projectCodes)) throw new ValidationError("At least one project must be assigned to the Drive source.");
+    const normalized = Array.from(
+      new Set(projectCodes.map((code) => String(code || "").trim().toUpperCase()).filter(Boolean))
+    ).sort();
+    if (!normalized.length) throw new ValidationError("At least one project must be assigned to the Drive source.");
+    const known = new Set(knownProjectCodes.map((code) => code.trim().toUpperCase()));
+    const unknown = normalized.filter((code) => !known.has(code));
+    if (unknown.length) throw new ValidationError(`Unknown project code(s): ${unknown.join(", ")}.`);
+    return normalized;
+  }
+  function validatedProjectCodes_(projectCodes) {
+    return validateSourceProjectCodes(projectCodes, Referentiel.projects().map((project) => project.code));
+  }
+  function validateSourceLabelCodes(codes, knownCodes) {
+    if (!codes || !codes.length) return [];
+    const normalized = Array.from(new Set(codes.map((code) => String(code || "").trim().toUpperCase()).filter(Boolean))).sort();
+    const known = new Set(knownCodes.map((code) => code.trim().toUpperCase()));
+    const unknown = normalized.filter((code) => !known.has(code));
+    if (unknown.length) throw new ValidationError(`Unknown code(s): ${unknown.join(", ")}.`);
+    return normalized;
+  }
+  function validatedLabelCodes_(labelCodes) {
+    return validateSourceLabelCodes(labelCodes, Referentiel.labels().map((label) => label.code));
+  }
+  function activeBinding_(binding) {
+    return binding && binding.status !== "deleted" ? binding : void 0;
+  }
+  function toCuratedSource_(shortcut, fallbackKind, binding) {
+    const active = activeBinding_(binding);
+    const targetId = shortcut.targetId || (active == null ? void 0 : active.driveId) || "";
+    return {
+      sourceId: (active == null ? void 0 : active.id) || "",
+      shortcutId: shortcut.id,
+      targetId,
+      targetName: (active == null ? void 0 : active.displayName) || shortcut.name,
+      targetMimeType: shortcut.targetMimeType,
+      targetUrl: targetId ? `https://drive.google.com/open?id=${encodeURIComponent(targetId)}` : shortcut.url,
+      addedAt: (active == null ? void 0 : active.createdAt) || shortcut.createdAt,
+      kind: (active == null ? void 0 : active.kind) || fallbackKind,
+      projectCodes: (active == null ? void 0 : active.projectCodes) || [],
+      labelCodes: (active == null ? void 0 : active.labelCodes) || [],
+      assigned: !!(active == null ? void 0 : active.projectCodes.length),
+      broken: !targetId,
+      shortcutMissing: false
+    };
+  }
+  function registryOnlySource_(binding) {
+    return {
+      sourceId: binding.id,
+      shortcutId: binding.shortcutId,
+      targetId: binding.driveId,
+      targetName: binding.displayName || binding.driveId,
+      targetMimeType: "",
+      targetUrl: `https://drive.google.com/open?id=${encodeURIComponent(binding.driveId)}`,
+      addedAt: binding.createdAt,
+      kind: binding.kind,
+      projectCodes: binding.projectCodes,
+      labelCodes: binding.labelCodes,
+      assigned: binding.projectCodes.length > 0,
+      broken: false,
+      shortcutMissing: true
+    };
+  }
+  function listCuratedSources(knownBindings) {
+    const config = getConfig();
+    const allBindings = knownBindings || driveSourcesRepo().findAll(true);
+    const bindings = allBindings.filter((source) => source.itemType === "file");
+    const bindingByDriveId = new Map(bindings.map((source) => [source.driveId, source]));
+    const seenBindingIds = /* @__PURE__ */ new Set();
+    const seenTargets = /* @__PURE__ */ new Set();
+    const sources = [];
+    const appendShortcuts = (folderId, fallbackKind) => {
+      DriveIndex.listShortcutInfos(folderId).forEach((shortcut) => {
+        const targetId = shortcut.targetId;
+        if (targetId && seenTargets.has(targetId)) return;
+        const binding = bindingByDriveId.get(targetId);
+        const source = toCuratedSource_(shortcut, fallbackKind, binding);
+        if (source.targetId) seenTargets.add(source.targetId);
+        if (binding) seenBindingIds.add(binding.id);
+        sources.push(source);
+      });
+    };
+    if (config.curatedFolderId) appendShortcuts(config.curatedFolderId, "document");
+    if (config.meetingNotesFolderId && config.meetingNotesFolderId !== config.curatedFolderId) {
+      appendShortcuts(config.meetingNotesFolderId, "meetingNote");
+    }
+    bindings.filter((binding) => binding.status !== "deleted" && !seenBindingIds.has(binding.id)).forEach((binding) => sources.push(registryOnlySource_(binding)));
+    return sources.sort((a, b) => (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId));
+  }
+  function listCuratedShortcutTargetIds() {
+    const config = getConfig();
+    const folderIds = Array.from(new Set([config.curatedFolderId, config.meetingNotesFolderId].filter(Boolean)));
+    const targets = /* @__PURE__ */ new Set();
+    folderIds.forEach((folderId) => {
+      DriveIndex.listShortcutInfos(folderId).forEach((shortcut) => {
+        if (shortcut.targetId) targets.add(shortcut.targetId);
+      });
+    });
+    return Array.from(targets).sort();
+  }
+  function upsertBinding_(targetId, shortcutId, targetName, kind, projectCodes, labelCodes) {
+    const repo2 = driveSourcesRepo();
+    const patch = {
+      driveId: targetId,
+      shortcutId,
+      itemType: "file",
+      kind,
+      displayName: targetName,
+      projectCodes,
+      labelCodes,
+      status: "active"
+    };
+    const initialMatches = repo2.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
+    if (initialMatches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
+    const reservedId = initialMatches.length ? "" : Ids.next("SRC");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      const matches = repo2.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
+      if (matches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
+      const existing = matches[0];
+      return existing ? repo2.update(existing.id, patch) : repo2.insertWithId({ id: reservedId, ...patch });
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function updateLegacyDocumentProjection_(targetId, projectCodes, labelCodes, kind) {
+    const repo2 = documentsRepo();
+    const document = repo2.findAll(true).find((entry) => entry.driveId === targetId);
+    if (!document) return;
+    const indexSpreadsheetId = getConfig().indexSpreadsheetId;
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, document.id, {
+      validated: labelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
+      reconcileOrigins: ["manual"]
+    });
+    const patch = {
+      labels: effectiveLabels
+    };
+    if (projectCodes.length) patch.projectCode = projectCodes[0];
+    if (kind === "meetingNote") patch.typeCode = "NOTE_REUNION";
+    repo2.update(document.id, patch);
+  }
+  function resetDriveCursor_() {
+    JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+  }
+  function addCuratedSource(urlOrId, kind = "document", projectCodes = [], labelCodes = []) {
+    const normalizedProjects = validatedProjectCodes_(projectCodes);
+    const normalizedLabels = validatedLabelCodes_(labelCodes);
+    const folderId = folderIdForKind_(kind);
+    const targetId = parseDriveFileId(urlOrId);
+    if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
+    const existingShortcut = listCuratedSources().find((source) => source.targetId === targetId && !!source.shortcutId && !source.shortcutMissing);
+    let shortcutId = (existingShortcut == null ? void 0 : existingShortcut.shortcutId) || "";
+    let targetName = (existingShortcut == null ? void 0 : existingShortcut.targetName) || targetId;
+    if (!shortcutId) {
+      let target;
+      try {
+        target = DriveApp.getFileById(targetId);
+      } catch (e) {
+        throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      targetName = target.getName();
+      shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
+    }
+    upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedLabels);
+    updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedLabels, kind);
+    resetDriveCursor_();
+    return listCuratedSources().find((source) => source.targetId === targetId);
+  }
+  function updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes = []) {
+    const normalizedKind = kind === "meetingNote" ? "meetingNote" : "document";
+    const normalizedProjects = validatedProjectCodes_(projectCodes);
+    const normalizedLabels = validatedLabelCodes_(labelCodes);
+    const source = listCuratedSources().find(
+      (candidate) => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
+    );
+    if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
+    upsertBinding_(source.targetId, source.shortcutId, source.targetName, normalizedKind, normalizedProjects, normalizedLabels);
+    updateLegacyDocumentProjection_(source.targetId, normalizedProjects, normalizedLabels, normalizedKind);
+    resetDriveCursor_();
+    return listCuratedSources().find((candidate) => candidate.targetId === source.targetId);
+  }
+  function removeCuratedSource(sourceIdOrShortcutId) {
+    const source = listCuratedSources().find(
+      (candidate) => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
+    );
+    if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
+    const repo2 = driveSourcesRepo();
+    let binding = source.sourceId ? repo2.findById(source.sourceId) : repo2.findAll(true).find((row) => row.driveId === source.targetId);
+    if (!binding && source.targetId) {
+      binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], []);
+    }
+    if (binding && binding.status !== "deleted") repo2.softDelete(binding.id);
+    if (source.shortcutId) {
+      try {
+        DriveIndex.trashFile(source.shortcutId);
+      } catch {
+      }
+    }
+    resetDriveCursor_();
+  }
+  var CSV_MULTI_VALUE_SEPARATOR = "|";
+  function splitCsvLine_(line) {
+    return line.split(",").map((cell) => cell.trim());
+  }
+  function splitMultiValue_(cell) {
+    return (cell || "").split(CSV_MULTI_VALUE_SEPARATOR).map((v) => v.trim()).filter(Boolean);
+  }
+  function parseCsvRows(csvText) {
+    const lines = csvText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (!lines.length) return [];
+    const headers = splitCsvLine_(lines[0]).map((h) => h.toLowerCase());
+    const urlIndex = headers.indexOf("url");
+    const projectCodesIndex = headers.indexOf("projectcodes");
+    const kindIndex = headers.indexOf("kind");
+    const labelCodesIndex = headers.indexOf("labelcodes");
+    if (urlIndex === -1) throw new ValidationError('CSV column "url" not found in the header row.');
+    if (projectCodesIndex === -1) throw new ValidationError('CSV column "projectCodes" not found in the header row.');
+    return lines.slice(1).map((line) => {
+      const cells = splitCsvLine_(line);
+      const kindCell = kindIndex === -1 ? "" : cells[kindIndex];
+      return {
+        url: cells[urlIndex] || "",
+        kind: kindCell === "meetingNote" ? "meetingNote" : "document",
+        projectCodes: splitMultiValue_(cells[projectCodesIndex]),
+        labelCodes: labelCodesIndex === -1 ? [] : splitMultiValue_(cells[labelCodesIndex])
+      };
+    });
+  }
+  function importCuratedSourcesFromCsv(csvText) {
+    return parseCsvRows(csvText).map((row) => {
+      try {
+        addCuratedSource(row.url, row.kind, row.projectCodes, row.labelCodes);
+        return { url: row.url, success: true };
+      } catch (e) {
+        return { url: row.url, success: false, error: e instanceof Error ? e.message : String(e) };
+      }
+    });
+  }
+
   // src/renderer/index.ts
   var GEM_TOKEN_BUDGET = 1e6;
   function renderMarkdown() {
     const config = getConfig();
     const mailWindowDays = config.mailWindowDays;
-    const documents = Referentiel.documents({ documentStatus: "active" }).filter((d) => d.confidentiality !== "restricted");
-    const threads = Referentiel.threads().filter((t) => t.confidentiality !== "restricted" && isWithinWindowOrPermanent(t, mailWindowDays));
     const projects = Referentiel.projects();
+    const activeProjectCodes = automationEligibleProjectCodes(projects);
+    const driveSources = Referentiel.driveSources(true);
+    const legacyCuratedTargetIds = new Set(listCuratedShortcutTargetIds());
+    const documents = Referentiel.documents({ documentStatus: "active" }).filter((d) => d.confidentiality !== "restricted");
+    const threads = Referentiel.threads().filter((t) => t.confidentiality !== "restricted" && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays));
     const byProject = /* @__PURE__ */ new Map();
     const bucket = (code) => {
       if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
       return byProject.get(code);
     };
-    documents.forEach((d) => bucket(d.projectCode || "NON_CLASSE").docs.push(d));
+    activeProjectCodes.forEach((code) => bucket(code));
+    documents.forEach((document) => {
+      effectiveDriveProjectCodes(document.driveId, document.projectCode, projects, driveSources, legacyCuratedTargetIds).forEach((code) => bucket(code).docs.push(document));
+    });
     threads.forEach((t) => bucket(t.projectCode || "NON_CLASSE").threads.push(t));
     const filesWritten = [];
+    const filesRetired = [];
+    const expectedFileIds = /* @__PURE__ */ new Set();
     let totalTokens = 0;
     byProject.forEach((entry, projectCode) => {
-      if (entry.docs.length === 0 && entry.threads.length === 0) return;
       const project = projects.find((p) => p.code === projectCode);
       const label = (project == null ? void 0 : project.label) || projectCode;
       const indexContent = renderIndex(label, entry.docs, entry.threads);
       const indexFileName = `INDEX_${projectCode}.md`;
-      DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
+      const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
       filesWritten.push(indexFileName);
+      expectedFileIds.add(indexFileId);
       totalTokens += estimateTokens(indexContent);
-      const themeCodes = /* @__PURE__ */ new Set();
-      entry.docs.forEach((d) => d.themes.forEach((t) => themeCodes.add(t)));
-      entry.threads.forEach((t) => t.themes.forEach((t2) => themeCodes.add(t2)));
-      themeCodes.forEach((themeCode) => {
-        const themeDocs = entry.docs.filter((d) => d.themes.includes(themeCode));
-        const themeThreads = entry.threads.filter((t) => t.themes.includes(themeCode));
-        const content = renderThemeFile(label, themeCode, themeDocs, themeThreads);
-        const fileName = `${projectCode}_${themeCode}.md`;
-        DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
+      if (entry.docs.length > 0 || entry.threads.length > 0) {
+        const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads);
+        const fileName = `${projectCode}_CORPUS.md`;
+        const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
         filesWritten.push(fileName);
-        totalTokens += estimateTokens(content);
-      });
-      const untaggedDocs = entry.docs.filter((d) => d.themes.length === 0);
-      const untaggedThreads = entry.threads.filter((t) => t.themes.length === 0);
-      if (untaggedDocs.length > 0 || untaggedThreads.length > 0) {
-        const content = renderThemeFile(label, "DIVERS", untaggedDocs, untaggedThreads);
-        const fileName = `${projectCode}_DIVERS.md`;
-        DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
-        filesWritten.push(fileName);
+        expectedFileIds.add(fileId);
         totalTokens += estimateTokens(content);
       }
     });
-    return { filesWritten, estimatedTokens: totalTokens, budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100 };
+    const allProjectCodes = projects.map((project) => project.code);
+    DriveIndex.listFiles(config.markdownFolderId).forEach((file) => {
+      const owner = markdownFileOwner(file.name, allProjectCodes);
+      if (!owner || !activeProjectCodes.has(owner) || expectedFileIds.has(file.id)) return;
+      DriveIndex.overwriteFile(file.id, retiredCorpusContent(owner));
+      filesRetired.push(file.name);
+    });
+    return {
+      filesWritten,
+      filesRetired,
+      estimatedTokens: totalTokens,
+      budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100,
+      skippedProjectCodes: projects.filter((p) => !isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code),
+      cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code)
+    };
+  }
+  function effectiveDriveProjectCodes(driveId, legacyProjectCode, projects, sources, legacyCuratedTargetIds = /* @__PURE__ */ new Set()) {
+    const activeCodes = automationEligibleProjectCodes(projects);
+    const knownCodes = new Set(projects.map((project) => project.code));
+    const matchingSources = sources.filter((candidate) => candidate.driveId === driveId && candidate.itemType === "file");
+    if (matchingSources.length > 1) return [];
+    const source = matchingSources[0];
+    if (source) {
+      if (source.status === "deleted" || source.itemType !== "file") return [];
+      const assigned = Array.from(new Set(source.projectCodes.map((code) => code.trim()).filter(Boolean))).sort();
+      if (!assigned.length || assigned.some((code) => !knownCodes.has(code))) return [];
+      return assigned.filter((code) => activeCodes.has(code));
+    }
+    if (legacyCuratedTargetIds.has(driveId)) return [];
+    return legacyProjectCode && activeCodes.has(legacyProjectCode) ? [legacyProjectCode] : [];
+  }
+  function markdownFileOwner(filename, projectCodes) {
+    const indexOwner = projectCodes.find((code) => filename === `INDEX_${code}.md`);
+    if (indexOwner) return indexOwner;
+    return projectCodes.slice().sort((a, b) => b.length - a.length).find((code) => filename.startsWith(`${code}_`) && filename.endsWith(".md")) || null;
+  }
+  function retiredCorpusContent(projectCode) {
+    return `# Corpus retir\xE9 \u2014 ${projectCode}
+
+Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement pour pr\xE9server son URL Drive stable.
+`;
+  }
+  function automationEligibleProjectCodes(projects) {
+    return new Set(projects.filter((p) => isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code));
   }
   function isWithinWindowOrPermanent(thread, windowDays) {
     if (thread.regime === "permanent") return true;
@@ -1559,7 +2696,7 @@ ${c.text}` : c.text).join("\n\n");
 
 `;
       docs.forEach((d) => {
-        md += `- **${d.title}** (${d.typeCode}) \u2014 [Ouvrir](${d.url})${d.themes.length ? " \u2014 " + d.themes.join(", ") : ""}
+        md += `- **${d.title}** (${d.typeCode}) \u2014 [Ouvrir](${d.url})${d.labels.length ? " \u2014 " + d.labels.join(", ") : ""}
 `;
       });
       md += "\n";
@@ -1577,8 +2714,8 @@ ${c.text}` : c.text).join("\n\n");
     }
     return md;
   }
-  function renderThemeFile(projectLabel, themeCode, docs, threads) {
-    let md = `# ${projectLabel} \u2014 ${themeCode}
+  function renderCorpusFile(projectLabel, projectCode, docs, threads) {
+    let md = `# ${projectLabel} \u2014 Corpus
 
 `;
     md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction.*
@@ -1587,7 +2724,7 @@ ${c.text}` : c.text).join("\n\n");
 
 `;
     docs.forEach((d) => {
-      md += frontMatterDocument(d) + "\n";
+      md += frontMatterDocument(d, projectCode) + "\n";
       md += `## ${d.title}
 
 \u{1F517} [Ouvrir le document](${d.url})
@@ -1596,7 +2733,7 @@ ${c.text}` : c.text).join("\n\n");
       md += documentContentBlock(d) + "\n\n---\n\n";
     });
     threads.forEach((t) => {
-      md += frontMatterThread(t) + "\n";
+      md += frontMatterThread(t, projectCode) + "\n";
       md += `## ${t.subject}
 
 ${t.summary ? t.summary + "\n\n" : ""}`;
@@ -1613,12 +2750,17 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       return "*(Contenu non disponible \u2014 relancer un scan Drive apr\xE8s avoir configur\xE9 CONTENT_FOLDER_ID.)*";
     }
     try {
-      return DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+      const raw = DriveApp.getFileById(d.contentFileId).getBlob().getDataAsString();
+      try {
+        return renderChunkLinesAsText(parseJsonlCache(raw));
+      } catch {
+        return raw;
+      }
     } catch {
       return "*(Contenu introuvable \u2014 le fichier de contenu a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
     }
   }
-  function frontMatterThread(t) {
+  function frontMatterThread(t, projectCode) {
     return [
       "---",
       `id: ${t.id}`,
@@ -1631,9 +2773,8 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       `last_message_date: ${t.lastMessageDate.slice(0, 10)}`,
       `message_count: ${t.messageCount}`,
       `scan_date: ${t.scanDate.slice(0, 10)}`,
-      `project: ${t.projectCode}`,
-      `themes: [${t.themes.join(", ")}]`,
-      `sub_themes: [${t.subThemes.join(", ")}]`,
+      `project: ${projectCode}`,
+      `labels: [${t.labels.join(", ")}]`,
       `software: [${t.software.join(", ")}]`,
       `regime: ${t.regime}`,
       `status: active`,
@@ -1641,7 +2782,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       "---"
     ].join("\n");
   }
-  function frontMatterDocument(d) {
+  function frontMatterDocument(d, projectCode) {
     return [
       "---",
       `id: ${d.id}`,
@@ -1651,9 +2792,8 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       `type: ${d.typeCode}`,
       `document_date: ${(d.documentDate || "").slice(0, 10)}`,
       `scan_date: ${(d.scanDate || "").slice(0, 10)}`,
-      `project: ${d.projectCode}`,
-      `themes: [${d.themes.join(", ")}]`,
-      `sub_themes: [${d.subThemes.join(", ")}]`,
+      `project: ${projectCode}`,
+      `labels: [${d.labels.join(", ")}]`,
       `software: [${d.software.join(", ")}]`,
       `status: ${d.documentStatus}`,
       `replaced_by: ${d.replacedBy || "null"}`,
@@ -1664,68 +2804,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return Math.ceil(content.length / 4);
   }
 
-  // src/sources/index.ts
-  function curatedFolderId_() {
-    const folderId = getConfig().curatedFolderId;
-    if (!folderId) throw new ConfigError("CURATED_FOLDER_ID is not configured \u2014 set it in Settings first.");
-    return folderId;
-  }
-  function meetingNotesFolderId_() {
-    const config = getConfig();
-    const folderId = config.meetingNotesFolderId;
-    if (!folderId) throw new ConfigError("MEETING_NOTES_FOLDER_ID is not configured \u2014 set it in Settings first.");
-    if (config.scanFolderIds.indexOf(folderId) === -1) {
-      throw new ValidationError("MEETING_NOTES_FOLDER_ID must also be one of the scanned Drive folders (Settings \u2192 Sources), otherwise curated meeting notes are never picked up by the scan.");
-    }
-    return folderId;
-  }
-  function folderIdForKind_(kind) {
-    return kind === "meetingNote" ? meetingNotesFolderId_() : curatedFolderId_();
-  }
-  function toCuratedSource_(shortcut, kind) {
-    const target = DriveIndex.resolveShortcut(shortcut);
-    return {
-      shortcutId: shortcut.getId(),
-      targetId: target ? target.getId() : shortcut.getTargetId() || "",
-      targetName: target ? target.getName() : shortcut.getName(),
-      targetMimeType: target ? target.getMimeType() : "",
-      targetUrl: target ? target.getUrl() : shortcut.getUrl(),
-      addedAt: shortcut.getDateCreated().toISOString(),
-      kind,
-      broken: !target
-    };
-  }
-  function listCuratedSources() {
-    const config = getConfig();
-    const sources = [];
-    if (config.curatedFolderId) {
-      sources.push(...DriveIndex.listShortcuts(config.curatedFolderId).map((s) => toCuratedSource_(s, "document")));
-    }
-    if (config.meetingNotesFolderId && config.meetingNotesFolderId !== config.curatedFolderId) {
-      sources.push(...DriveIndex.listShortcuts(config.meetingNotesFolderId).map((s) => toCuratedSource_(s, "meetingNote")));
-    }
-    return sources;
-  }
-  function addCuratedSource(urlOrId, kind = "document") {
-    const folderId = folderIdForKind_(kind);
-    const targetId = parseDriveFileId(urlOrId);
-    if (!targetId) throw new ValidationError(`Could not parse a Drive file ID from "${urlOrId}".`);
-    const existing = listCuratedSources().find((s) => s.targetId === targetId);
-    if (existing) return existing;
-    try {
-      DriveApp.getFileById(targetId);
-    } catch (e) {
-      throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    const shortcut = DriveIndex.createShortcut(folderId, targetId);
-    return toCuratedSource_(shortcut, kind);
-  }
-  function removeCuratedSource(shortcutId) {
-    const source = listCuratedSources().find((s) => s.shortcutId === shortcutId);
-    if (!source) throw new ValidationError(`"${shortcutId}" is not a curated shortcut in either configured folder.`);
-    DriveIndex.trashFile(shortcutId);
-  }
-
   // src/documents/index.ts
   function labelMap_(rows) {
     return new Map(rows.map((row) => [row.code, row.label]));
@@ -1734,34 +2812,107 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return codes.map((code) => map.get(code) || code);
   }
   function buildDocumentSummaries() {
-    const themeLabels = labelMap_(Referentiel.themes());
-    const subThemeLabels = labelMap_(Referentiel.subThemes());
+    const labelNames = labelMap_(Referentiel.labels());
     const softwareLabels = labelMap_(Referentiel.software());
     const projectLabels = labelMap_(Referentiel.projects());
     const typeLabels = labelMap_(Referentiel.docTypes());
-    const curatedTargetIds = new Set(
-      listCuratedSources().filter((source) => !source.broken).map((source) => source.targetId)
-    );
-    return Referentiel.documents().map((doc) => ({
-      id: doc.id,
-      driveId: doc.driveId,
-      url: doc.url,
-      title: doc.title,
-      typeCode: doc.typeCode,
-      typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
-      projectCode: doc.projectCode,
-      projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
-      themes: doc.themes,
-      themeLabels: labelsFor_(doc.themes, themeLabels),
-      subThemes: doc.subThemes,
-      subThemeLabels: labelsFor_(doc.subThemes, subThemeLabels),
-      software: doc.software,
-      softwareLabels: labelsFor_(doc.software, softwareLabels),
-      documentStatus: doc.documentStatus,
-      confidentiality: doc.confidentiality,
-      scanDate: doc.scanDate,
-      curated: curatedTargetIds.has(doc.driveId)
-    }));
+    const driveSources = Referentiel.driveSources(true);
+    const curatedSourceList = listCuratedSources(driveSources);
+    const curatedSources = new Map(curatedSourceList.map((source) => [source.targetId, source]));
+    const governedSources = new Map(driveSources.map((source) => [source.driveId, source]));
+    const exploredDriveIds = /* @__PURE__ */ new Set();
+    const summaries = Referentiel.documents().map((doc) => {
+      var _a, _b, _c;
+      exploredDriveIds.add(doc.driveId);
+      const curatedSource = curatedSources.get(doc.driveId);
+      const governedSource = governedSources.get(doc.driveId);
+      const effectiveProjectCodes = governedSource ? governedSource.status === "deleted" ? [] : governedSource.projectCodes : curatedSource ? curatedSource.projectCodes : doc.projectCode ? [doc.projectCode] : [];
+      const effectiveLabelCodes = governedSource ? governedSource.status === "deleted" ? [] : governedSource.labelCodes : curatedSource ? curatedSource.labelCodes : doc.labels;
+      return {
+        id: doc.id,
+        driveId: doc.driveId,
+        url: doc.url,
+        title: doc.title,
+        typeCode: doc.typeCode,
+        typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
+        projectCode: doc.projectCode,
+        projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
+        projectCodes: effectiveProjectCodes,
+        projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
+        labels: effectiveLabelCodes,
+        labelLabels: labelsFor_(effectiveLabelCodes, labelNames),
+        software: doc.software,
+        softwareLabels: labelsFor_(doc.software, softwareLabels),
+        documentStatus: doc.documentStatus,
+        confidentiality: doc.confidentiality,
+        scanDate: doc.scanDate,
+        sourceOrigin: curatedSource ? "individual" : "gdrive",
+        sourceKey: curatedSource ? curatedSource.sourceId || curatedSource.shortcutId : "",
+        sourceKind: (curatedSource == null ? void 0 : curatedSource.kind) || "document",
+        explored: true,
+        assigned: (_a = curatedSource == null ? void 0 : curatedSource.assigned) != null ? _a : false,
+        broken: (_b = curatedSource == null ? void 0 : curatedSource.broken) != null ? _b : false,
+        shortcutMissing: (_c = curatedSource == null ? void 0 : curatedSource.shortcutMissing) != null ? _c : false,
+        curated: !!curatedSource || !!governedSource && governedSource.status !== "deleted"
+      };
+    });
+    curatedSourceList.forEach((source) => {
+      if (source.targetId && exploredDriveIds.has(source.targetId)) return;
+      const projectCodes = source.projectCodes;
+      const typeCode = source.kind === "meetingNote" ? "NOTE_REUNION" : "";
+      summaries.push({
+        id: source.sourceId || source.shortcutId || source.targetId,
+        driveId: source.targetId,
+        url: source.targetUrl,
+        title: source.targetName || source.targetId,
+        typeCode,
+        typeLabel: typeLabels.get(typeCode) || "",
+        projectCode: projectCodes[0] || "",
+        projectLabel: projectCodes.length ? projectLabels.get(projectCodes[0]) || projectCodes[0] : "",
+        projectCodes,
+        projectLabels: labelsFor_(projectCodes, projectLabels),
+        labels: source.labelCodes,
+        labelLabels: labelsFor_(source.labelCodes, labelNames),
+        software: [],
+        softwareLabels: [],
+        documentStatus: "active",
+        confidentiality: "normal",
+        scanDate: "",
+        sourceOrigin: "individual",
+        sourceKey: source.sourceId || source.shortcutId,
+        sourceKind: source.kind,
+        explored: false,
+        assigned: source.assigned,
+        broken: source.broken,
+        shortcutMissing: source.shortcutMissing,
+        curated: true
+      });
+    });
+    return summaries.sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  // src/threads/index.ts
+  function labelMap_2(rows) {
+    return new Map(rows.map((row) => [row.code, row.label]));
+  }
+  function buildThreadSummaries() {
+    const labelNames = labelMap_2(Referentiel.labels());
+    const projectLabels = labelMap_2(Referentiel.projects());
+    return Referentiel.threads().map((thread) => ({
+      id: thread.id,
+      subject: thread.subject,
+      summary: thread.summary,
+      projectCode: thread.projectCode,
+      projectLabel: projectLabels.get(thread.projectCode) || thread.projectCode,
+      labels: thread.labels,
+      labelLabels: thread.labels.map((code) => labelNames.get(code) || code),
+      participants: thread.participants,
+      startDate: thread.startDate,
+      lastMessageDate: thread.lastMessageDate,
+      messageCount: thread.messageCount,
+      regime: thread.regime,
+      confidentiality: thread.confidentiality
+    })).sort((a, b) => b.lastMessageDate.localeCompare(a.lastMessageDate));
   }
 
   // src/automation.ts
@@ -1824,8 +2975,111 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     }
   }
 
+  // src/admin/index.ts
+  var CODE_PATTERN = /^[A-Z0-9_]{2,40}$/;
+  function listProjects() {
+    return Referentiel.projects();
+  }
+  function createProject(input) {
+    const code = normalizeCode(input.code);
+    if (Referentiel.projects().some((p) => p.code === code)) {
+      throw new ValidationError(`Project code "${code}" already exists.`);
+    }
+    return Referentiel.upsertProject({ ...sanitizeProjectInput(input, "in_progress"), code });
+  }
+  function updateProject(input) {
+    const code = normalizeCode(input.code);
+    if (!Referentiel.projects().some((p) => p.code === code)) {
+      throw new ValidationError(`Unknown project code "${code}".`);
+    }
+    return Referentiel.upsertProject({ ...sanitizeProjectInput(input), code });
+  }
+  function normalizeCode(raw) {
+    const code = String(raw || "").trim().toUpperCase();
+    if (!CODE_PATTERN.test(code)) {
+      throw new ValidationError(`Invalid project code "${raw}" \u2014 use 2 to 40 characters among A-Z, 0-9 and underscore.`);
+    }
+    return code;
+  }
+  function normalizeProjectStatus(raw) {
+    const status = String(raw).trim();
+    if (!isValidProjectStatus(status)) {
+      throw new ValidationError(
+        `Invalid project status "${raw}" \u2014 expected one of: ${PROJECT_STATUS_VALUES.join(", ")}.`
+      );
+    }
+    return status;
+  }
+  function sanitizeProjectInput(input, defaultStatus) {
+    const patch = {};
+    if (input.label !== void 0) patch.label = String(input.label).trim();
+    if (input.scope !== void 0) patch.scope = String(input.scope).trim();
+    if (input.projectStatus !== void 0) patch.projectStatus = normalizeProjectStatus(input.projectStatus);
+    else if (defaultStatus !== void 0) patch.projectStatus = defaultStatus;
+    if (input.startDate !== void 0) patch.startDate = String(input.startDate).trim();
+    if (input.endDate !== void 0) patch.endDate = String(input.endDate).trim();
+    return patch;
+  }
+  function listGmailLabels() {
+    return listUserGmailLabels();
+  }
+  function requireProject(code) {
+    const project = Referentiel.projects().find((p) => p.code === normalizeCode(code));
+    if (!project) throw new ValidationError(`Unknown project code "${code}".`);
+    return project;
+  }
+  function addGmailLabel(project, label) {
+    if (project.gmailLabelIds.includes(label.id)) return project;
+    return Referentiel.upsertProject({
+      code: project.code,
+      gmailLabelIds: project.gmailLabelIds.concat(label.id),
+      gmailLabelNames: project.gmailLabelNames.concat(label.name)
+    });
+  }
+  function associateGmailLabel(code, label) {
+    return addGmailLabel(requireProject(code), label);
+  }
+  function createAndAssociateGmailLabel(code) {
+    const project = requireProject(code);
+    const label = createProjectGmailLabel(project.code, getConfig().mailLabelPrefix || "PLM/");
+    return addGmailLabel(project, label);
+  }
+  function removeGmailLabel(code, labelId) {
+    const project = requireProject(code);
+    const index = project.gmailLabelIds.indexOf(labelId);
+    if (index === -1) return project;
+    const gmailLabelIds = project.gmailLabelIds.slice();
+    const gmailLabelNames = project.gmailLabelNames.slice();
+    gmailLabelIds.splice(index, 1);
+    gmailLabelNames.splice(index, 1);
+    return Referentiel.upsertProject({ code: project.code, gmailLabelIds, gmailLabelNames });
+  }
+  function plannerWorkbookTitle(code) {
+    return `MyAssistant_Planner_${code}`;
+  }
+  function plannerFolderId() {
+    const shared = DriveIndex.discoverSharedConfig();
+    return shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
+  }
+  function createProjectPlannerWorkbook(code) {
+    const project = requireProject(code);
+    const spreadsheetId = ensurePlannerWorkbook("", plannerWorkbookTitle(project.code), plannerFolderId());
+    return Referentiel.upsertProject({ code: project.code, spreadsheetId });
+  }
+  function associateProjectPlannerWorkbook(code, urlOrId) {
+    const project = requireProject(code);
+    const id = parseDriveFileId(urlOrId);
+    if (!id) throw new ValidationError(`Could not read a spreadsheet ID from "${urlOrId}".`);
+    const spreadsheetId = ensurePlannerWorkbook(id, plannerWorkbookTitle(project.code), plannerFolderId());
+    return Referentiel.upsertProject({ code: project.code, spreadsheetId });
+  }
+  function removeProjectPlannerWorkbook(code) {
+    const project = requireProject(code);
+    return Referentiel.upsertProject({ code: project.code, spreadsheetId: "" });
+  }
+
   // src/ui/index.html
-  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Rag</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <nav class="tabs">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="curated-sources-panel">\n          <h3><span data-icon="link"></span> <span data-i18n="documents.curatedSources.title"></span></h3>\n          <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n            <select id="curated-add-kind">\n              <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n              <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n            </select>\n            <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          </div>\n          <div id="curated-sources-result" class="stat-list"></div>\n          <div id="curated-sources-list" class="folder-selection-list"></div>\n        </div>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n          <label class="checkbox-inline">\n            <input type="checkbox" id="documents-filter-curated">\n            <span data-i18n="documents.filter.curatedOnly"></span>\n          </label>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.themes"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
+  var ui_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n\n<div class="app">\n  <header class="topbar">\n    <div class="topbar-title">\n      <span class="topbar-icon" data-icon="layers"></span>\n      <div>\n        <h1>MyAssistant-Admin</h1>\n        <p class="subtitle" data-i18n="app.subtitle"></p>\n      </div>\n    </div>\n    <div class="topbar-right">\n      <div class="lang-switch" id="lang-switch">\n        <button type="button" class="lang-btn" data-lang="fr">FR</button>\n        <button type="button" class="lang-btn" data-lang="en">EN</button>\n      </div>\n      <span id="build-badge" class="build-badge">\u2026</span>\n    </div>\n  </header>\n\n  <div class="app-body">\n  <nav class="sidebar">\n    <button type="button" class="tab active" data-tab="dashboard"><span data-icon="activity"></span> <span data-i18n="nav.dashboard"></span></button>\n    <button type="button" class="tab" data-tab="documents"><span data-icon="fileText"></span> <span data-i18n="nav.documents"></span></button>\n    <button type="button" class="tab" data-tab="threads"><span data-icon="mail"></span> <span data-i18n="nav.threads"></span></button>\n    <button type="button" class="tab" data-tab="projects"><span data-icon="layers"></span> <span data-i18n="nav.projects"></span></button>\n    <button type="button" class="tab" data-tab="settings"><span data-icon="settings"></span> <span data-i18n="nav.settings"></span></button>\n  </nav>\n\n  <main>\n    <section id="tab-dashboard" class="tab-panel active">\n      <div class="grid">\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="hardDrive"></span>\n            <h2 data-i18n="drive.title"></h2>\n          </div>\n          <p data-i18n="drive.desc"></p>\n          <button id="btn-drive-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="drive-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="mail"></span>\n            <h2 data-i18n="mail.title"></h2>\n          </div>\n          <p data-i18n="mail.desc"></p>\n          <button id="btn-mail-scan" type="button" class="btn-primary" data-i18n="action.runScan"></button>\n          <div id="mail-result" class="stat-list"></div>\n        </article>\n\n        <article class="card">\n          <div class="card-head">\n            <span class="card-icon" data-icon="fileText"></span>\n            <h2 data-i18n="markdown.title"></h2>\n          </div>\n          <p data-i18n="markdown.desc"></p>\n          <button id="btn-render" type="button" class="btn-primary" data-i18n="action.generate"></button>\n          <div id="render-result" class="stat-list"></div>\n        </article>\n\n        <article class="card card-wide">\n          <div class="card-head">\n            <span class="card-icon" data-icon="alertTriangle"></span>\n            <h2 data-i18n="status.title"></h2>\n            <button id="btn-status" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n          </div>\n          <div id="status-result" class="stat-list"></div>\n        </article>\n      </div>\n    </section>\n\n    <section id="tab-documents" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="documents.title"></h2>\n          <button id="btn-add-individual-source" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="documents.curatedSources.addButton"></span></button>\n          <button id="btn-import-csv" type="button" class="btn-ghost btn-small"><span data-icon="fileText"></span> <span data-i18n="csvImport.button"></span></button>\n          <button id="btn-documents-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="documents.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="documents-search" data-i18n-placeholder="documents.searchPlaceholder">\n          <select id="documents-filter-source"></select>\n          <select id="documents-filter-project"></select>\n          <select id="documents-filter-type"></select>\n          <select id="documents-filter-status"></select>\n        </div>\n\n        <div id="documents-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="documents.table.title"></th>\n                <th data-i18n="documents.table.source"></th>\n                <th data-i18n="documents.table.type"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.labels"></th>\n                <th data-i18n="documents.table.status"></th>\n                <th data-i18n="documents.table.date"></th>\n                <th data-i18n="documents.table.actions"></th>\n              </tr>\n            </thead>\n            <tbody id="documents-tbody"></tbody>\n          </table>\n        </div>\n        <div id="documents-result" class="stat-list"></div>\n      </article>\n\n      <article id="curated-source-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="link"></span>\n          <h2 data-i18n="documents.curatedSources.title"></h2>\n        </div>\n        <p class="field-hint" data-i18n="documents.curatedSources.desc"></p>\n        <div class="curated-add-row">\n          <input type="text" id="curated-add-url" data-i18n-placeholder="documents.curatedSources.urlPlaceholder">\n          <select id="curated-add-kind">\n            <option value="document" data-i18n="documents.curatedSources.kindDocument"></option>\n            <option value="meetingNote" data-i18n="documents.curatedSources.kindMeetingNote"></option>\n          </select>\n        </div>\n        <div class="source-project-field">\n          <div class="source-project-label" data-i18n="documents.curatedSources.projects"></div>\n          <div id="curated-add-projects" class="chip-group"></div>\n          <p class="field-hint source-scope-warning" data-i18n="documents.curatedSources.scopeWarning"></p>\n        </div>\n        <div class="source-project-field">\n          <div class="source-project-label" data-i18n="documents.curatedSources.labels"></div>\n          <div id="curated-add-labels" class="chip-group"></div>\n        </div>\n        <div class="curated-add-actions">\n          <button type="button" id="curated-add-btn" class="btn-primary"><span data-icon="link"></span> <span data-i18n="documents.curatedSources.add"></span></button>\n          <button type="button" id="curated-add-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </div>\n        <div id="curated-sources-result" class="stat-list"></div>\n      </article>\n\n      <article id="csv-import-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="fileText"></span>\n          <h2 data-i18n="csvImport.title"></h2>\n        </div>\n        <p class="field-hint" data-i18n="csvImport.desc"></p>\n        <p class="field-hint">\n          <button type="button" id="csv-import-download-sample" class="btn-ghost btn-small"><span data-icon="fileText"></span> <span data-i18n="csvImport.downloadSample"></span></button>\n        </p>\n        <div class="curated-add-row">\n          <input type="file" id="csv-import-file" accept=".csv">\n          <button type="button" id="csv-import-btn" class="btn-primary"><span data-icon="fileText"></span> <span data-i18n="csvImport.import"></span></button>\n          <button type="button" id="csv-import-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </div>\n        <div id="csv-import-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-threads" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="mail"></span>\n          <h2 data-i18n="threads.title"></h2>\n          <button id="btn-threads-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="threads.desc"></p>\n\n        <div class="documents-toolbar">\n          <input type="text" id="threads-search" data-i18n-placeholder="threads.searchPlaceholder">\n          <select id="threads-filter-project"></select>\n        </div>\n\n        <div id="threads-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="threads.table.subject"></th>\n                <th data-i18n="documents.table.project"></th>\n                <th data-i18n="documents.table.labels"></th>\n                <th data-i18n="threads.table.messages"></th>\n                <th data-i18n="threads.table.lastMessage"></th>\n              </tr>\n            </thead>\n            <tbody id="threads-tbody"></tbody>\n          </table>\n        </div>\n        <div id="threads-result" class="stat-list"></div>\n      </article>\n    </section>\n\n    <section id="tab-projects" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 data-i18n="projects.listTitle"></h2>\n          <button id="btn-projects-new" type="button" class="btn-primary btn-small"><span data-icon="plus"></span> <span data-i18n="projects.newProject"></span></button>\n          <button id="btn-projects-refresh" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>\n        </div>\n        <p data-i18n="projects.desc"></p>\n        <div id="projects-count" class="empty-hint"></div>\n        <div class="table-scroll">\n          <table class="doc-table">\n            <thead>\n              <tr>\n                <th data-i18n="projects.table.code"></th>\n                <th data-i18n="projects.field.label"></th>\n                <th data-i18n="projects.field.scope"></th>\n                <th data-i18n="projects.field.status"></th>\n                <th data-i18n="projects.gmail.title"></th>\n                <th data-i18n="projects.planning.title"></th>\n                <th></th>\n              </tr>\n            </thead>\n            <tbody id="projects-tbody"></tbody>\n          </table>\n        </div>\n        <div id="projects-result" class="stat-list"></div>\n      </article>\n\n      <article id="projects-form-card" class="card card-wide" hidden>\n        <div class="card-head">\n          <span class="card-icon" data-icon="layers"></span>\n          <h2 id="projects-form-title" data-i18n="projects.formTitleNew"></h2>\n        </div>\n\n        <form id="projects-form">\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.code"></label>\n              <input type="text" id="projects-input-code" data-i18n-placeholder="projects.field.codePlaceholder" required>\n              <div class="field-hint" data-i18n="projects.field.codeHint"></div>\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.label"></label>\n              <input type="text" id="projects-input-label">\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.scope"></label>\n              <input type="text" id="projects-input-scope">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.status"></label>\n              <select id="projects-input-status" required>\n                <option value="" disabled data-i18n="projects.status.choose"></option>\n                <option value="in_progress" data-i18n="projects.status.inProgress"></option>\n                <option value="paused" data-i18n="projects.status.paused"></option>\n                <option value="completed" data-i18n="projects.status.completed"></option>\n                <option value="cancelled" data-i18n="projects.status.cancelled"></option>\n              </select>\n              <div class="field-hint" data-i18n="projects.field.statusHint"></div>\n            </div>\n          </div>\n          <div class="form-row">\n            <div class="form-field">\n              <label data-i18n="projects.field.startDate"></label>\n              <input type="date" id="projects-input-startDate">\n            </div>\n            <div class="form-field">\n              <label data-i18n="projects.field.endDate"></label>\n              <input type="date" id="projects-input-endDate">\n            </div>\n          </div>\n          <button type="submit" id="projects-form-submit" class="btn-primary" data-i18n="projects.create"></button>\n          <button type="button" id="projects-form-cancel" class="btn-ghost" data-i18n="action.cancel"></button>\n        </form>\n        <div id="projects-form-result" class="stat-list"></div>\n\n        <div id="projects-gmail-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="mail"></span> <span data-i18n="projects.gmail.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.gmail.desc"></p>\n          <div class="curated-add-row">\n            <input type="text" id="projects-gmail-filter" data-i18n-placeholder="projects.gmail.filterPlaceholder">\n            <button type="button" id="projects-gmail-create-btn" class="btn-ghost"><span data-icon="plus"></span> <span data-i18n="projects.gmail.createNew"></span></button>\n          </div>\n          <div id="projects-gmail-chips" class="chip-group"></div>\n          <div id="projects-gmail-result" class="stat-list"></div>\n        </div>\n\n        <div id="projects-planning-section" class="curated-sources-panel" hidden>\n          <h3><span data-icon="calendar"></span> <span data-i18n="projects.planning.title"></span></h3>\n          <p class="field-hint" data-i18n="projects.planning.desc"></p>\n          <div id="projects-planning-current"></div>\n          <div class="curated-add-row">\n            <input type="text" id="projects-planning-url" data-i18n-placeholder="projects.planning.urlPlaceholder">\n            <button type="button" id="projects-planning-associate-btn" class="btn-primary" data-i18n="projects.planning.associate"></button>\n            <button type="button" id="projects-planning-create-btn" class="btn-ghost" data-i18n="projects.planning.createNew"></button>\n          </div>\n          <div id="projects-planning-result" class="stat-list"></div>\n        </div>\n      </article>\n    </section>\n\n    <section id="tab-settings" class="tab-panel">\n      <article class="card card-wide">\n        <div class="card-head">\n          <span class="card-icon" data-icon="settings"></span>\n          <h2 data-i18n="settings.title"></h2>\n        </div>\n        <p data-i18n="settings.desc"></p>\n\n        <div class="install-panel">\n          <h3><span data-icon="hardDrive"></span> <span data-i18n="install.title"></span></h3>\n          <p class="field-hint" data-i18n="install.desc"></p>\n          <button id="btn-install" type="button" class="btn-primary"><span data-icon="hardDrive"></span> <span data-i18n="install.run"></span></button>\n          <div id="install-result" class="stat-list"></div>\n        </div>\n\n        <nav class="settings-nav" aria-label="Settings sections">\n          <button type="button" class="settings-nav-btn active" data-settings-target="general" data-i18n="settings.section.general"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="sources" data-i18n="settings.section.sources"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="emails" data-i18n="settings.section.emails"></button>\n          <button type="button" class="settings-nav-btn" data-settings-target="automation" data-i18n="settings.section.automation"></button>\n        </nav>\n        <div id="config-sections"></div>\n        <button id="btn-save-config" type="button" class="btn-primary" data-i18n="action.save"></button>\n        <div id="config-result" class="stat-list"></div>\n      </article>\n    </section>\n  </main>\n  </div>\n</div>\n\n<div id="folder-picker" class="modal-backdrop" hidden>\n  <div class="folder-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-picker-title">\n    <div class="folder-picker-head">\n      <div>\n        <h2 id="folder-picker-title" data-i18n="folderPicker.title"></h2>\n        <div id="folder-picker-path" class="folder-picker-path"></div>\n      </div>\n      <button id="folder-picker-close" type="button" class="btn-ghost btn-icon" data-i18n-aria-label="common.close">\xD7</button>\n    </div>\n    <input type="search" id="folder-picker-search" data-i18n-placeholder="folderPicker.searchPlaceholder">\n    <div id="folder-picker-result" class="folder-picker-list"></div>\n    <div class="folder-picker-actions">\n      <button id="folder-picker-up" type="button" class="btn-ghost" data-i18n="folderPicker.up"></button>\n      <span class="folder-picker-spacer"></span>\n      <button id="folder-picker-cancel" type="button" class="btn-ghost" data-i18n="action.cancel"></button>\n      <button id="folder-picker-select" type="button" class="btn-primary" data-i18n="folderPicker.selectCurrent"></button>\n    </div>\n  </div>\n</div>\n\n<script>/*__JS__*/<\/script>\n';
 
   // src/ui/styles.css
   var styles_default = `:root {
@@ -1854,7 +3108,7 @@ body {
   margin: 0;
 }
 
-.app { max-width: 880px; margin: 0 auto; padding: 0 20px 48px; }
+.app { display: flex; flex-direction: column; min-height: 100vh; }
 
 .icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }
 
@@ -1864,7 +3118,10 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 24px 0 18px;
+  padding: 14px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 .topbar-title { display: flex; align-items: center; gap: 12px; }
 .topbar-icon {
@@ -1907,21 +3164,35 @@ body {
 }
 .lang-btn.active { background: var(--primary); color: #fff; }
 
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-.tab {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: none; border: none; cursor: pointer;
-  padding: 9px 14px;
-  font-size: 13px; font-weight: 500;
-  color: var(--text-muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+.app-body { display: flex; flex: 1; min-height: 0; }
+
+.sidebar {
+  width: 216px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 12px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
 }
-.tab:hover { color: var(--text); }
-.tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tab {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  background: none; border: none; cursor: pointer;
+  padding: 9px 12px;
+  font-size: 13.5px; font-weight: 500;
+  color: var(--text-muted);
+  border-radius: 8px;
+  text-align: left;
+}
+.tab:hover { background: #f0f2f5; color: var(--text); }
+.tab.active { background: #eef2fb; color: var(--primary); font-weight: 600; }
 
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
+
+main { flex: 1; min-width: 0; padding: 22px 28px 48px; }
 
 .grid {
   display: grid;
@@ -2024,6 +3295,9 @@ button {
 .quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }
 
 .empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }
+
+.form-row { display: flex; gap: 12px; }
+.form-row .form-field { flex: 1; min-width: 0; }
 
 .form-field { margin-bottom: 14px; }
 .form-field label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
@@ -2210,7 +3484,42 @@ button {
   color: var(--text);
 }
 .curated-add-row input[type="text"] { flex: 1; min-width: 220px; }
+.curated-add-actions { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 4px; }
 .curated-sources-panel .folder-selection-row { background: var(--panel); }
+.source-project-field { margin: 2px 0 12px; }
+.source-project-label { margin-bottom: 7px; color: var(--text); font-size: 12.5px; font-weight: 600; }
+.label-quick-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.label-quick-add select,
+.label-quick-add .input-compact {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: var(--panel);
+  color: var(--text);
+  width: 150px;
+}
+.source-scope-warning { margin-top: 7px !important; }
+.project-choice-status { color: var(--text-muted); font-size: 11px; font-weight: 400; }
+
+.chip-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.chip:hover { border-color: var(--primary); color: var(--text); }
+.chip input[type="checkbox"] { width: 14px; height: 14px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.chip.chip-checked { background: #eef2fb; border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.chip.chip-pending { opacity: 0.55; pointer-events: none; }
 
 .documents-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
 .documents-toolbar input[type="text"],
@@ -2234,9 +3543,43 @@ button {
 }
 .doc-table th { color: var(--text-muted); font-weight: 600; background: #fafbfc; }
 .doc-table td:nth-child(4) { white-space: normal; }
+.doc-table td.tags-cell { white-space: normal; }
 .doc-table td a { color: var(--primary); }
 .doc-table tbody tr:last-child td { border-bottom: none; }
 .doc-table td .pill { margin: 1px 3px 1px 0; }
+.document-actions-cell { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.document-kind-select {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  background: var(--panel);
+  color: var(--text);
+  min-width: 220px;
+}
+.document-project-editor-row td { padding: 0; background: #f8fafc; white-space: normal; }
+.document-project-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--primary);
+}
+.document-project-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+@media (max-width: 760px) {
+  .app-body { flex-direction: column; }
+  .sidebar {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab { flex-shrink: 0; }
+  main { padding: 18px 16px 40px; }
+}
 
 @media (max-width: 680px) {
   .settings-nav { flex-wrap: wrap; }
@@ -2262,13 +3605,15 @@ var STRINGS = {
     'app.subtitle': 'D\xE9couverte Drive & Gmail, g\xE9n\xE9ration Markdown pour le GEM',
     'nav.dashboard': 'Tableau de bord',
     'nav.documents': 'Documents',
+    'nav.threads': 'Fils de discussion',
+    'nav.projects': 'Projets',
     'nav.settings': 'R\xE9glages',
     'drive.title': 'D\xE9couverte Drive',
     'drive.desc': 'Balaie les dossiers configur\xE9s, extrait, classe, met \xE0 jour DOCUMENTS.',
     'mail.title': 'Ingestion Gmail',
     'mail.desc': 'Fils de discussion, fen\xEAtre glissante + promotion (\xA75.2). Aucune pi\xE8ce jointe automatique.',
     'markdown.title': 'Markdown (GEM)',
-    'markdown.desc': 'R\xE9g\xE9n\xE8re INDEX_*.md et les fichiers par th\xE8me sur Drive.',
+    'markdown.desc': 'R\xE9g\xE9n\xE8re INDEX_*.md et le corpus par projet sur Drive.',
     'status.title': '\xC9tat & quarantaine',
     'settings.title': 'R\xE9glages',
     'settings.desc': 'Mise \xE0 jour des propri\xE9t\xE9s sp\xE9cifiques du RAG',
@@ -2296,8 +3641,11 @@ var STRINGS = {
     'stat.windowExits': 'Sortis de la fen\xEAtre',
     'stat.skippedWhitelist': 'Ignor\xE9s (liste blanche)',
     'stat.filesWritten': 'Fichiers \xE9crits',
+    'stat.filesRetired': 'Anciens fichiers neutralis\xE9s',
+    'stat.projectsSkipped': 'Projets non actifs ignor\xE9s',
     'stat.tokensEstimated': 'Tokens estim\xE9s',
     'stat.budget': 'Budget GEM',
+    'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annul\xE9s : {codes}.',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun \xE9l\xE9ment en quarantaine.',
@@ -2343,46 +3691,157 @@ var STRINGS = {
     'spreadsheetPicker.choose': 'Choisir un classeur',
     'spreadsheetPicker.empty': 'Aucun dossier ou classeur Google Sheets.',
     'spreadsheetPicker.remove': 'Supprimer ce classeur',
-    'documents.title': 'Documents pars\xE9s',
-    'documents.desc': 'Liste des documents pars\xE9s',
+    'documents.title': 'Documents et sources',
+    'documents.desc': 'Liste unifi\xE9e des documents explor\xE9s et des sources individuelles en attente. Les projets d\u2019une source individuelle se g\xE8rent directement dans le tableau.',
     'documents.searchPlaceholder': 'Rechercher un titre\u2026',
-    'documents.empty': 'Aucun document.',
+    'documents.empty': 'Aucun document ni source.',
     'documents.loadError': 'Erreur de chargement : ',
     'documents.restrictedBadge': 'restreint',
-    'documents.curatedBadge': 'cur\xE9',
-    'documents.countSuffix': ' document(s)',
-    'documents.filter.all': 'Tous',
-    'documents.filter.curatedOnly': 'Cur\xE9es seulement',
+    'documents.curatedBadge': 'Explor\xE9',
+    'documents.countSuffix': ' \xE9l\xE9ment(s)',
+    'documents.filter.sourceAll': 'Toutes les sources',
+    'documents.filter.allProjects': 'Tous les projets',
+    'documents.filter.allTypes': 'Tous les types',
+    'documents.filter.allStatus': 'Tous les statuts',
     'documents.table.title': 'Titre',
+    'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Projet',
-    'documents.table.themes': 'Th\xE8mes',
+    'documents.table.labels': 'Labels',
     'documents.table.status': 'Statut',
     'documents.table.date': 'Scann\xE9 le',
+    'documents.table.actions': 'Actions',
+    'documents.source.gdrive': 'GDrive',
+    'documents.source.individual': 'Individuelle',
+    'documents.status.explored': 'Explor\xE9',
+    'documents.status.pending': '\xC0 explorer',
+    'documents.status.unassigned': 'Projet \xE0 associer',
+    'documents.status.inactive': 'Aucun projet actif',
+    'documents.status.broken': 'Source inaccessible',
     'documents.curatedSources.title': 'Sources individuelles',
-    'documents.curatedSources.desc': 'Ajoutez un document ou une note que le balayage de dossiers ne peut pas voir (dossier auquel vous n\u2019avez pas acc\xE8s, note prise par un tiers dans son propre Drive\u2026) \u2014 un acc\xE8s en lecture sur le fichier lui-m\xEAme suffit. Repris au prochain scan Drive.',
+    'documents.curatedSources.desc': 'Ajoutez un document ou une note, choisissez ses projets et, si besoin, ses labels. La source appara\xEEtra ensuite dans le tableau, o\xF9 cette affectation restera modifiable.',
+    'documents.curatedSources.addButton': 'Ajouter une source individuelle',
     'documents.curatedSources.urlPlaceholder': 'URL ou ID Google Drive\u2026',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Note de r\xE9union',
     'documents.curatedSources.add': 'Ajouter',
+    'documents.curatedSources.type': 'Type',
+    'documents.curatedSources.projects': 'Projets autoris\xE9s *',
+    'documents.curatedSources.labels': 'Labels',
+    'documents.curatedSources.noThemes': 'Aucun label configur\xE9.',
+    'documents.curatedSources.scopeWarning': 'Le document complet sera partag\xE9 avec chacun des projets s\xE9lectionn\xE9s. L\u2019isolation par section viendra avec le d\xE9coupage en chunks.',
+    'documents.curatedSources.projectRequired': 'S\xE9lectionnez au moins un projet.',
+    'documents.curatedSources.noProjects': 'Cr\xE9ez d\u2019abord un projet.',
+    'documents.curatedSources.unassignedBadge': '\xE0 affecter \u2014 non scann\xE9e',
+    'documents.curatedSources.inactiveBadge': 'aucun projet actif \u2014 non scann\xE9e',
+    'documents.curatedSources.shortcutMissingBadge': 'raccourci manquant',
+    'documents.curatedSources.saveProjects': 'Enregistrer',
+    'documents.curatedSources.editProjects': 'Modifier l\u2019affectation',
+    'documents.curatedSources.cancelProjects': 'Annuler',
+    'documents.curatedSources.saved': 'Affectation enregistr\xE9e.',
     'documents.curatedSources.empty': 'Aucune source individuelle.',
     'documents.curatedSources.pendingBadge': 'en attente de scan',
     'documents.curatedSources.brokenBadge': 'cible introuvable',
     'documents.curatedSources.remove': 'Retirer cette source',
     'documents.curatedSources.addError': 'Erreur : ',
-    'documents.curatedSources.loadError': 'Erreur de chargement : '
+    'documents.curatedSources.loadError': 'Erreur de chargement : ',
+    'csvImport.button': 'Importer un CSV',
+    'csvImport.title': 'Import CSV de sources',
+    'csvImport.desc': 'Colonnes attendues : url (obligatoire), kind (document ou meetingNote, d\xE9faut document), projectCodes (obligatoire), labelCodes (optionnel). Premi\xE8re ligne = en-t\xEAtes, ordre libre. Plusieurs valeurs dans une colonne : s\xE9par\xE9es par \xAB | \xBB (ex. ALPHA|BETA).',
+    'csvImport.downloadSample': 'T\xE9l\xE9charger un exemple',
+    'csvImport.import': 'Importer',
+    'csvImport.summary': '{succeeded} import\xE9e(s), {failed} \xE9chec(s).',
+    'csvImport.error': 'Erreur : ',
+    'csvImport.readError': 'Impossible de lire ce fichier.',
+    'labels.title': 'Labels',
+    'labels.desc': 'Gmail sert de r\xE9f\xE9rentiel : cr\xE9ez/renommez vos labels directement dans Gmail, puis importez-les ici pour classer documents et fils de discussion. Aucune cr\xE9ation manuelle c\xF4t\xE9 MyAssistant.',
+    'labels.importButton': 'Importer depuis Gmail',
+    'labels.importResult': '{imported} nouveau(x), {renamed} renomm\xE9(s).',
+    'labels.importAdopted': '{adopted} ligne(s) h\xE9rit\xE9e(s) rattach\xE9e(s) \xE0 leur label Gmail.',
+    'labels.importRemoved': '{removed} label(s) obsol\xE8te(s) retir\xE9(s) \u2014 absent(s) de Gmail.',
+    'labels.importSources': '{sourcesRewritten} source(s) Drive r\xE9affect\xE9e(s) au nouveau code.',
+    'labels.importError': 'Erreur : ',
+    'labels.empty': 'Aucun label \u2014 importez-en depuis Gmail.',
+    'threads.title': 'Fils de discussion',
+    'threads.desc': 'Fils Gmail ing\xE9r\xE9s \u2014 les labels refl\xE8tent ceux r\xE9ellement appliqu\xE9s dans Gmail, import\xE9s \xE0 chaque scan mail. Pour changer un label, modifiez-le dans Gmail puis relancez le scan.',
+    'threads.searchPlaceholder': 'Rechercher un sujet\u2026',
+    'threads.empty': 'Aucun fil de discussion.',
+    'threads.loadError': 'Erreur de chargement : ',
+    'threads.countSuffix': ' fil(s)',
+    'threads.table.subject': 'Sujet',
+    'threads.table.messages': 'Messages',
+    'threads.table.lastMessage': 'Dernier message',
+    'projects.desc': "Cr\xE9er/\xE9diter une ligne PROJECTS du r\xE9f\xE9rentiel \u2014 remplace l'\xE9dition \xE0 la main dans la Sheet pour les champs d'identit\xE9. Les associations (classeur planning, label Gmail, jalons) se feront depuis la fiche projet, pas encore construites ici.",
+    'projects.formTitleNew': 'Nouveau projet',
+    'projects.formTitleEdit': '\xC9diter {code}',
+    'projects.newProject': 'Nouveau projet',
+    'projects.create': 'Cr\xE9er le projet',
+    'projects.save': 'Enregistrer',
+    'projects.listTitle': 'Projets',
+    'projects.countSuffix': ' projet(s)',
+    'projects.empty': 'Aucun projet \u2014 clique sur "Nouveau projet" pour cr\xE9er le premier.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': '\xC9diter',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'ex. ATA92_ELEC',
+    'projects.field.codeHint': 'Majuscules/chiffres/underscore, 2 \xE0 40 caract\xE8res \u2014 jamais modifiable apr\xE8s cr\xE9ation (r\xE9f\xE9renc\xE9 par les documents/fils/actions).',
+    'projects.field.label': 'Libell\xE9',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Statut',
+    'projects.field.statusHint': 'Seul \xAB En cours \xBB active les scans Gmail/Drive et la g\xE9n\xE9ration du corpus GEM.',
+    'projects.status.choose': 'Choisir un statut\u2026',
+    'projects.status.inProgress': 'En cours',
+    'projects.status.paused': 'En pause',
+    'projects.status.completed': 'Termin\xE9',
+    'projects.status.cancelled': 'Annul\xE9',
+    'projects.status.unknown': 'Inconnu',
+    'projects.field.startDate': 'Date de d\xE9but',
+    'projects.field.endDate': 'Date de fin',
+    'projects.createError': '\xC9chec de la cr\xE9ation : ',
+    'projects.saveError': "\xC9chec de l'enregistrement : ",
+    'projects.loadError': 'Erreur de chargement : ',
+    'projects.created': 'Projet cr\xE9\xE9.',
+    'projects.saved': 'Projet enregistr\xE9.',
+    'projects.cancelledWarning': "Le corpus existant est maintenant fig\xE9. Retirez manuellement ses fichiers du Gem concern\xE9 ; MyAssistant ne peut pas d\xE9tacher une source Knowledge de Gemini.",
+    'projects.gmail.title': 'Labels Gmail',
+    'projects.gmail.desc': "Coche un ou plusieurs labels Gmail existants pour les associer, ou cr\xE9e-en un nouveau selon la convention ({pr\xE9fixe}{code}). D\xE9cocher n'efface jamais le label lui-m\xEAme.",
+    'projects.gmail.filterPlaceholder': 'Filtrer les labels\u2026',
+    'projects.gmail.createNew': 'Cr\xE9er un nouveau label',
+    'projects.gmail.none': 'Aucun label Gmail trouv\xE9.',
+    'projects.gmail.noMatch': 'Aucun label ne correspond \xE0 ce filtre.',
+    'projects.gmail.loadError': 'Erreur de chargement des labels : ',
+    'projects.gmail.associateError': "\xC9chec de l'association : ",
+    'projects.gmail.createError': '\xC9chec de la cr\xE9ation : ',
+    'projects.gmail.removeError': '\xC9chec de la dissociation : ',
+    'projects.gmail.associated': 'Label associ\xE9.',
+    'projects.gmail.removed': 'Label dissoci\xE9.',
+    'projects.planning.title': 'Classeur planning',
+    'projects.planning.desc': "Cr\xE9e un classeur Tasks/Resources d\xE9di\xE9 dans le dossier Planner/, ou associe un classeur d\xE9j\xE0 existant en collant son URL. Dissocier n'efface jamais le classeur lui-m\xEAme.",
+    'projects.planning.urlPlaceholder': 'URL ou ID du classeur planner',
+    'projects.planning.associate': 'Associer',
+    'projects.planning.createNew': 'Cr\xE9er un nouveau classeur',
+    'projects.planning.remove': 'Dissocier',
+    'projects.planning.none': 'Aucun classeur associ\xE9.',
+    'projects.planning.current': 'Ouvrir le classeur associ\xE9',
+    'projects.planning.associateError': "\xC9chec de l'association : ",
+    'projects.planning.createError': '\xC9chec de la cr\xE9ation : ',
+    'projects.planning.removeError': '\xC9chec de la dissociation : ',
+    'projects.planning.associated': 'Classeur associ\xE9.',
+    'projects.planning.removed': 'Classeur dissoci\xE9.'
   },
   en: {
     'app.subtitle': 'Drive & Gmail discovery, Markdown generation for the GEM',
     'nav.dashboard': 'Dashboard',
     'nav.documents': 'Documents',
+    'nav.threads': 'Threads',
+    'nav.projects': 'Projects',
     'nav.settings': 'Settings',
     'drive.title': 'Drive discovery',
     'drive.desc': 'Scans the configured folders, extracts, classifies, updates DOCUMENTS.',
     'mail.title': 'Gmail ingestion',
     'mail.desc': 'Thread-based, sliding window + promotion (\xA75.2). No attachment is ever ingested automatically.',
     'markdown.title': 'Markdown (GEM)',
-    'markdown.desc': 'Regenerates INDEX_*.md and the per-theme files on Drive.',
+    'markdown.desc': 'Regenerates INDEX_*.md and the per-project corpus on Drive.',
     'status.title': 'Status & quarantine',
     'settings.title': 'Settings',
     'settings.desc': 'Script properties for this Apps Script project \u2014 only affects rag (see ARCHITECTURE.md \xA74.4: siloed, not shared with backlog/planner).',
@@ -2410,8 +3869,11 @@ var STRINGS = {
     'stat.windowExits': 'Dropped out of window',
     'stat.skippedWhitelist': 'Skipped (whitelist)',
     'stat.filesWritten': 'Files written',
+    'stat.filesRetired': 'Stale files retired',
+    'stat.projectsSkipped': 'Inactive projects skipped',
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
+    'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -2457,34 +3919,143 @@ var STRINGS = {
     'spreadsheetPicker.choose': 'Choose a workbook',
     'spreadsheetPicker.empty': 'No folder or Google Sheets workbook.',
     'spreadsheetPicker.remove': 'Remove this workbook',
-    'documents.title': 'Parsed documents',
-    'documents.desc': 'Everything discovered and automatically classified (\xA75.1). The table below is read-only; individual sources can be added or removed just below.',
+    'documents.title': 'Documents and sources',
+    'documents.desc': 'Unified list of explored documents and pending individual sources. Project assignments for an individual source are managed directly in the table.',
     'documents.searchPlaceholder': 'Search a title\u2026',
-    'documents.empty': 'No documents.',
+    'documents.empty': 'No documents or sources.',
     'documents.loadError': 'Load error: ',
     'documents.restrictedBadge': 'restricted',
-    'documents.curatedBadge': 'curated',
-    'documents.countSuffix': ' document(s)',
-    'documents.filter.all': 'All',
-    'documents.filter.curatedOnly': 'Curated only',
+    'documents.curatedBadge': 'Explored',
+    'documents.countSuffix': ' item(s)',
+    'documents.filter.sourceAll': 'All sources',
+    'documents.filter.allProjects': 'All projects',
+    'documents.filter.allTypes': 'All types',
+    'documents.filter.allStatus': 'All statuses',
     'documents.table.title': 'Title',
+    'documents.table.source': 'Source',
     'documents.table.type': 'Type',
     'documents.table.project': 'Project',
-    'documents.table.themes': 'Themes',
+    'documents.table.labels': 'Labels',
     'documents.table.status': 'Status',
     'documents.table.date': 'Scanned on',
+    'documents.table.actions': 'Actions',
+    'documents.source.gdrive': 'Google Drive',
+    'documents.source.individual': 'Individual',
+    'documents.status.explored': 'Explored',
+    'documents.status.pending': 'Pending exploration',
+    'documents.status.unassigned': 'Project assignment required',
+    'documents.status.inactive': 'No active project',
+    'documents.status.broken': 'Source unavailable',
     'documents.curatedSources.title': 'Individual sources',
-    'documents.curatedSources.desc': 'Add a document or note that folder scanning can\\'t see (a folder you don\\'t have access to, a note taken by someone else in their own Drive\u2026) \u2014 read access to the file itself is enough. Picked up on the next Drive scan.',
+    'documents.curatedSources.desc': 'Add a document or note, choose its projects and, optionally, its labels. The source will then appear in the table, where that assignment remains editable.',
+    'documents.curatedSources.addButton': 'Add individual source',
     'documents.curatedSources.urlPlaceholder': 'Google Drive URL or ID\u2026',
     'documents.curatedSources.kindDocument': 'Document',
     'documents.curatedSources.kindMeetingNote': 'Meeting notes',
     'documents.curatedSources.add': 'Add',
+    'documents.curatedSources.type': 'Type',
+    'documents.curatedSources.projects': 'Authorized projects *',
+    'documents.curatedSources.labels': 'Labels',
+    'documents.curatedSources.noThemes': 'No label configured.',
+    'documents.curatedSources.scopeWarning': 'The whole document will be shared with every selected project. Section-level isolation will require chunking.',
+    'documents.curatedSources.projectRequired': 'Select at least one project.',
+    'documents.curatedSources.noProjects': 'Create a project first.',
+    'documents.curatedSources.unassignedBadge': 'assignment required \u2014 not scanned',
+    'documents.curatedSources.inactiveBadge': 'no active project \u2014 not scanned',
+    'documents.curatedSources.shortcutMissingBadge': 'shortcut missing',
+    'documents.curatedSources.saveProjects': 'Save',
+    'documents.curatedSources.editProjects': 'Edit assignment',
+    'documents.curatedSources.cancelProjects': 'Cancel',
+    'documents.curatedSources.saved': 'Assignment saved.',
     'documents.curatedSources.empty': 'No individual sources.',
     'documents.curatedSources.pendingBadge': 'pending scan',
     'documents.curatedSources.brokenBadge': 'target not found',
     'documents.curatedSources.remove': 'Remove this source',
     'documents.curatedSources.addError': 'Error: ',
-    'documents.curatedSources.loadError': 'Load error: '
+    'documents.curatedSources.loadError': 'Load error: ',
+    'csvImport.button': 'Import a CSV',
+    'csvImport.title': 'CSV source import',
+    'csvImport.desc': 'Expected columns: url (required), kind (document or meetingNote, defaults to document), projectCodes (required), labelCodes (optional). First row = headers, any order. Multiple values in a column: separated by "|" (e.g. ALPHA|BETA).',
+    'csvImport.downloadSample': 'Download a sample',
+    'csvImport.import': 'Import',
+    'csvImport.summary': '{succeeded} imported, {failed} failed.',
+    'csvImport.error': 'Error: ',
+    'csvImport.readError': 'Could not read this file.',
+    'labels.title': 'Labels',
+    'labels.desc': 'Gmail is the source of truth: create/rename labels directly in Gmail, then import them here to classify documents and threads. No manual creation on the MyAssistant side.',
+    'labels.importButton': 'Import from Gmail',
+    'labels.importResult': '{imported} new, {renamed} renamed.',
+    'labels.importAdopted': '{adopted} legacy row(s) linked to their Gmail label.',
+    'labels.importRemoved': '{removed} stale label(s) removed \u2014 no longer in Gmail.',
+    'labels.importSources': '{sourcesRewritten} Drive source(s) remapped to the new code.',
+    'labels.importError': 'Error: ',
+    'labels.empty': 'No labels \u2014 import some from Gmail.',
+    'threads.title': 'Threads',
+    'threads.desc': 'Ingested Gmail threads \u2014 labels mirror what is actually applied in Gmail, imported on every mail scan. To change a label, edit it in Gmail and re-run the scan.',
+    'threads.searchPlaceholder': 'Search a subject\u2026',
+    'threads.empty': 'No threads.',
+    'threads.loadError': 'Load error: ',
+    'threads.countSuffix': ' thread(s)',
+    'threads.table.subject': 'Subject',
+    'threads.table.messages': 'Messages',
+    'threads.table.lastMessage': 'Last message',
+    'projects.desc': "Create/edit a PROJECTS row in the referentiel \u2014 replaces hand-editing the Sheet for identity fields. Associations (planning workbook, Gmail label, milestones) will happen from the project record, not built here yet.",
+    'projects.formTitleNew': 'New project',
+    'projects.formTitleEdit': 'Edit {code}',
+    'projects.newProject': 'New project',
+    'projects.create': 'Create project',
+    'projects.save': 'Save',
+    'projects.listTitle': 'Projects',
+    'projects.countSuffix': ' project(s)',
+    'projects.empty': 'No projects yet \u2014 click "New project" to create the first one.',
+    'projects.table.code': 'Code',
+    'projects.table.edit': 'Edit',
+    'projects.field.code': 'Code *',
+    'projects.field.codePlaceholder': 'e.g. ATA92_ELEC',
+    'projects.field.codeHint': 'Uppercase/digits/underscore, 2 to 40 characters \u2014 never editable after creation (referenced by documents/threads/actions).',
+    'projects.field.label': 'Label',
+    'projects.field.scope': 'Scope',
+    'projects.field.status': 'Status',
+    'projects.field.statusHint': 'Only \u201CIn progress\u201D enables Gmail/Drive scans and GEM corpus generation.',
+    'projects.status.choose': 'Choose a status\u2026',
+    'projects.status.inProgress': 'In progress',
+    'projects.status.paused': 'Paused',
+    'projects.status.completed': 'Completed',
+    'projects.status.cancelled': 'Cancelled',
+    'projects.status.unknown': 'Unknown',
+    'projects.field.startDate': 'Start date',
+    'projects.field.endDate': 'End date',
+    'projects.createError': 'Create failed: ',
+    'projects.saveError': 'Save failed: ',
+    'projects.loadError': 'Load error: ',
+    'projects.created': 'Project created.',
+    'projects.saved': 'Project saved.',
+    'projects.cancelledWarning': 'The existing corpus is now frozen. Manually remove its files from the relevant Gem; MyAssistant cannot detach a Gemini Knowledge source.',
+    'projects.gmail.title': 'Gmail labels',
+    'projects.gmail.desc': 'Check one or more existing Gmail labels to associate them, or create a new one following the convention ({prefix}{code}). Unchecking never deletes the label itself.',
+    'projects.gmail.filterPlaceholder': 'Filter labels\u2026',
+    'projects.gmail.createNew': 'Create a new label',
+    'projects.gmail.none': 'No Gmail label found.',
+    'projects.gmail.noMatch': 'No label matches this filter.',
+    'projects.gmail.loadError': 'Error loading labels: ',
+    'projects.gmail.associateError': 'Association failed: ',
+    'projects.gmail.createError': 'Create failed: ',
+    'projects.gmail.removeError': 'Removal failed: ',
+    'projects.gmail.associated': 'Label associated.',
+    'projects.gmail.removed': 'Label removed.',
+    'projects.planning.title': 'Planning workbook',
+    'projects.planning.desc': 'Creates a dedicated Tasks/Resources workbook in the Planner/ folder, or associates an existing one by pasting its URL. Removing the association never deletes the workbook itself.',
+    'projects.planning.urlPlaceholder': 'Planner workbook URL or ID',
+    'projects.planning.associate': 'Associate',
+    'projects.planning.createNew': 'Create a new workbook',
+    'projects.planning.remove': 'Remove',
+    'projects.planning.none': 'No workbook associated.',
+    'projects.planning.current': 'Open the associated workbook',
+    'projects.planning.associateError': 'Association failed: ',
+    'projects.planning.createError': 'Create failed: ',
+    'projects.planning.removeError': 'Removal failed: ',
+    'projects.planning.associated': 'Workbook associated.',
+    'projects.planning.removed': 'Workbook removed.'
   }
 };
 
@@ -2529,7 +4100,8 @@ function setLang(lang) {
     populateDocumentFilters(allDocuments);
     applyDocumentFilters();
   }
-  if (curatedSourcesLoaded) renderCuratedSourcesList();
+  if (projectsLoaded) renderProjectsTable(allProjects);
+  renderCuratedAddProjects();
 }
 
 function wireLangSwitch() {
@@ -2553,7 +4125,9 @@ var ICON_PATHS = {
   refreshCw: '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
   checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline>',
   trash2: '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line>',
-  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>'
+  link: '<path d="M15 7h3a5 5 0 0 1 5 5 5 5 0 0 1-5 5h-3m-6 0H6a5 5 0 0 1-5-5 5 5 0 0 1 5-5h3"></path><line x1="8" y1="12" x2="16" y2="12"></line>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  edit: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>'
 };
 
 function iconSvg(name) {
@@ -2598,8 +4172,10 @@ function wireTabs() {
       document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
       tab.classList.add('active');
       document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
-      if (tab.dataset.tab === 'settings') loadConfigForm();
-      if (tab.dataset.tab === 'documents') { loadDocuments(); loadCuratedSources(); }
+      if (tab.dataset.tab === 'settings') { loadConfigForm(); loadLabels(); }
+      if (tab.dataset.tab === 'documents') { loadProjects(); loadLabels(); loadDocuments(); }
+      if (tab.dataset.tab === 'threads') { loadLabels(); loadThreads(); }
+      if (tab.dataset.tab === 'projects') loadProjects();
     });
   });
 }
@@ -2658,9 +4234,17 @@ function renderMarkdownResult(r, err) {
   var pct = Math.min(r.budgetUsedPercent, 100);
   var tone = r.budgetUsedPercent >= 90 ? 'danger' : r.budgetUsedPercent >= 70 ? 'warn' : 'ok';
   var html = statRow('stat.filesWritten', r.filesWritten.length) +
+    statRow('stat.filesRetired', (r.filesRetired || []).length, (r.filesRetired || []).length ? 'warning' : null) +
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  if (r.skippedProjectCodes && r.skippedProjectCodes.length) {
+    html += statRow('stat.projectsSkipped', r.skippedProjectCodes.length, 'muted');
+  }
+  if (r.cancelledProjectCodes && r.cancelledProjectCodes.length) {
+    html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
+  }
   el.innerHTML = html;
 }
 
@@ -2793,6 +4377,48 @@ function automationOptionsHtml() {
   ].map(function (option) {
     return '<option value="' + option[0] + '">' + escapeHtml(t(option[1])) + '</option>';
   }).join('');
+}
+
+/** Bloc "Labels" inject\xE9 dans la section Emails (voir loadConfigForm) \u2014 Gmail est le r\xE9f\xE9rentiel, ce n'est pas un champ CONFIG_FIELDS g\xE9n\xE9rique. */
+function labelsImportSectionHtml() {
+  return '<div class="install-panel labels-import-panel">' +
+    '<h3>' + escapeHtml(t('labels.title')) + '</h3>' +
+    '<p class="field-hint">' + escapeHtml(t('labels.desc')) + '</p>' +
+    '<button id="btn-import-gmail-labels" type="button" class="btn-primary">' + iconSvg('mail') + ' ' + escapeHtml(t('labels.importButton')) + '</button>' +
+    '<div id="labels-import-result" class="stat-list"></div>' +
+    '<div id="labels-admin-list" class="chip-group"></div>' +
+    '</div>';
+}
+
+function wireLabelsImportButton() {
+  var button = document.getElementById('btn-import-gmail-labels');
+  if (!button) return;
+  button.addEventListener('click', function () {
+    var result = document.getElementById('labels-import-result');
+    button.disabled = true;
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        button.disabled = false;
+        var importHtml = '<div class="pill pill-success">' + escapeHtml(t('labels.importResult').replace('{imported}', r.imported).replace('{renamed}', r.renamed)) + '</div>';
+        if (r.adopted) {
+          importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importAdopted').replace('{adopted}', r.adopted)) + '</div>';
+        }
+        if (r.removed) {
+          importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importRemoved').replace('{removed}', r.removed)) + '</div>';
+        }
+        if (r.sourcesRewritten) {
+          importHtml += '<div class="pill pill-muted">' + escapeHtml(t('labels.importSources').replace('{sourcesRewritten}', r.sourcesRewritten)) + '</div>';
+        }
+        result.innerHTML = importHtml;
+        reloadLabels();
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        result.innerHTML = '<div class="error-text">' + escapeHtml(t('labels.importError') + errorMessage(err)) + '</div>';
+      })
+      .api_importGmailLabels();
+  });
 }
 
 function automationSettingsHtml() {
@@ -2959,10 +4585,13 @@ function loadConfigForm() {
             .filter(function (section) { return bySection[section] && bySection[section].length; })
             .map(function (section) {
               var fieldsHtml = bySection[section].map(function (f) { return renderConfigFieldHtml(f, values[f.key] || ''); }).join('');
-              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + '</div>';
+              var extraHtml = section === 'emails' ? labelsImportSectionHtml() : '';
+              return '<div class="settings-section" data-settings-section="' + section + '">' + fieldsHtml + extraHtml + '</div>';
             }).join('') + automationSettingsHtml();
           wireFolderFields();
           wireAutomationSettings();
+          wireLabelsImportButton();
+          renderLabelsAdminList();
           setSettingsSection(activeSettingsSection);
           loadAutomationSettings();
           result.innerHTML = '';
@@ -3063,42 +4692,180 @@ function selectCurrentPickerFolder() {
 }
 
 // ----------------------------------------------------------------------
-// Documents : vue lecture seule de DOCUMENTS avec classification
-// automatique affich\xE9e en tags (\xA75.1) \u2014 un seul appel serveur, filtrage
-// enti\xE8rement c\xF4t\xE9 client (volum\xE9trie attendue : centaines de lignes, \xA76.1).
+// Documents et sources individuelles : vue unifi\xE9e, y compris avant le
+// premier scan. Les associations projet d'une source individuelle sont
+// administrables directement depuis sa ligne.
 // ----------------------------------------------------------------------
 var documentsLoaded = false;
 var allDocuments = [];
+var expandedSourceKey = '';
 
 function uniqueSorted(values) {
   return Array.from(new Set(values)).sort();
 }
 
-function populateSelectOptions(selectEl, values) {
+function populateSelectOptions(selectEl, values, allLabelKey) {
   var current = selectEl.value;
-  var options = ['<option value="">' + escapeHtml(t('documents.filter.all')) + '</option>']
+  var options = ['<option value="">' + escapeHtml(t(allLabelKey)) + '</option>']
     .concat(uniqueSorted(values).map(function (v) { return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>'; }));
   selectEl.innerHTML = options.join('');
   selectEl.value = current;
 }
 
+function sourceHasActiveProject(doc) {
+  if (!projectsLoaded) return true;
+  return (doc.projectCodes || []).some(function (code) {
+    return allProjects.some(function (project) {
+      return project.code === code && project.projectStatus === 'in_progress';
+    });
+  });
+}
+
+function documentPrimaryStatusKey(doc) {
+  return doc.explored ? 'explored' : 'pending';
+}
+
+function documentGovernanceStatusKey(doc) {
+  if (doc.sourceOrigin === 'individual') {
+    if (doc.broken) return 'broken';
+    if (!doc.assigned) return 'unassigned';
+    if (!sourceHasActiveProject(doc)) return 'inactive';
+  }
+  return '';
+}
+
+function documentStatusKeys(doc) {
+  return [documentPrimaryStatusKey(doc), documentGovernanceStatusKey(doc)].filter(Boolean);
+}
+
+function documentStatusLabel(statusKey) {
+  return t('documents.status.' + statusKey);
+}
+
+function documentTypeLabel(doc) {
+  if (doc.typeLabel) return doc.typeLabel;
+  return t(doc.sourceKind === 'meetingNote'
+    ? 'documents.curatedSources.kindMeetingNote'
+    : 'documents.curatedSources.kindDocument');
+}
+
 function populateDocumentFilters(docs) {
-  populateSelectOptions(document.getElementById('documents-filter-project'), docs.map(function (d) { return d.projectLabel; }).filter(Boolean));
-  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(function (d) { return d.typeLabel; }).filter(Boolean));
-  populateSelectOptions(document.getElementById('documents-filter-status'), docs.map(function (d) { return d.documentStatus; }).filter(Boolean));
+  var sourceSelect = document.getElementById('documents-filter-source');
+  var currentSource = sourceSelect.value;
+  sourceSelect.innerHTML = [
+    '<option value="">' + escapeHtml(t('documents.filter.sourceAll')) + '</option>',
+    '<option value="gdrive">' + escapeHtml(t('documents.source.gdrive')) + '</option>',
+    '<option value="individual">' + escapeHtml(t('documents.source.individual')) + '</option>'
+  ].join('');
+  sourceSelect.value = currentSource;
+  populateSelectOptions(
+    document.getElementById('documents-filter-project'),
+    docs.reduce(function (labels, d) { return labels.concat(d.projectLabels || (d.projectLabel ? [d.projectLabel] : [])); }, []),
+    'documents.filter.allProjects'
+  );
+  populateSelectOptions(document.getElementById('documents-filter-type'), docs.map(documentTypeLabel).filter(Boolean), 'documents.filter.allTypes');
+
+  var statusSelect = document.getElementById('documents-filter-status');
+  var currentStatus = statusSelect.value;
+  statusSelect.innerHTML = ['<option value="">' + escapeHtml(t('documents.filter.allStatus')) + '</option>']
+    .concat(uniqueSorted(docs.reduce(function (keys, doc) { return keys.concat(documentStatusKeys(doc)); }, [])).map(function (statusKey) {
+      return '<option value="' + escapeHtml(statusKey) + '">' + escapeHtml(documentStatusLabel(statusKey)) + '</option>';
+    })).join('');
+  statusSelect.value = currentStatus;
 }
 
 function documentStatusBadgesHtml(doc) {
-  var badges = [];
+  var statusKey = documentPrimaryStatusKey(doc);
+  var tone = statusKey === 'explored' ? 'success' : 'warning';
+  var badges = ['<span class="pill pill-' + tone + '">' + escapeHtml(documentStatusLabel(statusKey)) + '</span>'];
+  var governanceStatus = documentGovernanceStatusKey(doc);
+  if (governanceStatus) {
+    badges.push('<span class="pill pill-' + (governanceStatus === 'inactive' ? 'muted' : 'danger') + '">' + escapeHtml(documentStatusLabel(governanceStatus)) + '</span>');
+  }
   if (doc.confidentiality === 'restricted') badges.push('<span class="pill pill-danger">' + escapeHtml(t('documents.restrictedBadge')) + '</span>');
   if (doc.documentStatus !== 'active') badges.push('<span class="pill pill-muted">' + escapeHtml(doc.documentStatus) + '</span>');
-  if (doc.curated) badges.push('<span class="pill pill-success">' + escapeHtml(t('documents.curatedBadge')) + '</span>');
+  if (doc.shortcutMissing) badges.push('<span class="pill pill-warning">' + escapeHtml(t('documents.curatedSources.shortcutMissingBadge')) + '</span>');
   return badges.join(' ');
 }
 
-function documentTagsHtml(doc) {
-  var labels = doc.themeLabels.concat(doc.subThemeLabels, doc.softwareLabels);
+function documentLabelsHtml(doc) {
+  var labels = doc.labelLabels.concat(doc.softwareLabels);
   return labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function documentProjectsHtml(doc) {
+  var labels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
+  return labels.length
+    ? labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ')
+    : '<span class="empty-hint">\u2014</span>';
+}
+
+function documentSourceHtml(doc) {
+  var key = doc.sourceOrigin === 'individual' ? 'documents.source.individual' : 'documents.source.gdrive';
+  return '<span class="pill ' + (doc.sourceOrigin === 'individual' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(t(key)) + '</span>';
+}
+
+function documentKindOptionHtml(value, labelKey, selectedValue) {
+  return '<option value="' + escapeHtml(value) + '"' + (value === selectedValue ? ' selected' : '') + '>' + escapeHtml(t(labelKey)) + '</option>';
+}
+
+/** \xC9diteur complet d'une source individuelle (type, projets, labels) \u2014 ouvert via le crayon de la colonne Actions. */
+function documentAssignmentEditorHtml(doc) {
+  if (expandedSourceKey !== doc.sourceKey || doc.sourceOrigin !== 'individual') return '';
+  var projectChoices = allProjects.length
+    ? allProjects.map(function (project) {
+      return projectChoiceHtml(project, (doc.projectCodes || []).indexOf(project.code) !== -1);
+    }).join('')
+    : '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
+  var labelChoices = allLabels.length
+    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, (doc.labels || []).indexOf(label.code) !== -1); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  return '<tr class="document-project-editor-row"><td colspan="8"><div class="document-project-editor" data-source-key="' + escapeHtml(doc.sourceKey) + '">' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.type')) + '</div>' +
+    '<select class="document-kind-select">' +
+    documentKindOptionHtml('document', 'documents.curatedSources.kindDocument', doc.sourceKind) +
+    documentKindOptionHtml('meetingNote', 'documents.curatedSources.kindMeetingNote', doc.sourceKind) +
+    '</select></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.projects')) + '</div>' +
+    '<div class="chip-group document-project-chips">' + projectChoices + '</div>' +
+    '<p class="field-hint source-scope-warning">' + escapeHtml(t('documents.curatedSources.scopeWarning')) + '</p></div>' +
+    '<div><div class="source-project-label">' + escapeHtml(t('documents.curatedSources.labels')) + '</div>' +
+    '<div class="chip-group document-label-chips">' + labelChoices + '</div></div>' +
+    '<div class="document-project-editor-actions">' +
+    '<button type="button" class="btn-primary btn-small document-project-save">' + escapeHtml(t('documents.curatedSources.saveProjects')) + '</button>' +
+    '<button type="button" class="btn-ghost btn-small document-project-cancel">' + escapeHtml(t('documents.curatedSources.cancelProjects')) + '</button>' +
+    '</div></div></td></tr>';
+}
+
+function wireDocumentTableActions() {
+  var tbody = document.getElementById('documents-tbody');
+  tbody.querySelectorAll('.document-edit-toggle').forEach(function (button) {
+    button.addEventListener('click', function () {
+      expandedSourceKey = expandedSourceKey === button.dataset.sourceKey ? '' : button.dataset.sourceKey;
+      applyDocumentFilters();
+    });
+  });
+  tbody.querySelectorAll('.document-project-editor').forEach(wireProjectChoiceChips);
+  tbody.querySelectorAll('.document-project-cancel').forEach(function (button) {
+    button.addEventListener('click', function () {
+      expandedSourceKey = '';
+      applyDocumentFilters();
+    });
+  });
+  tbody.querySelectorAll('.document-project-save').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var editor = button.closest('.document-project-editor');
+      saveCuratedSourceAssignment(
+        editor.dataset.sourceKey,
+        editor.querySelector('.document-kind-select').value,
+        checkedProjectCodes(editor.querySelector('.document-project-chips')),
+        checkedChipCodes(editor.querySelector('.document-label-chips'))
+      );
+    });
+  });
+  tbody.querySelectorAll('.document-source-remove').forEach(function (button) {
+    button.addEventListener('click', function () { removeCuratedSourceAction(button.dataset.sourceKey); });
+  });
 }
 
 function renderDocumentsTable(docs) {
@@ -3113,30 +4880,38 @@ function renderDocumentsTable(docs) {
   }
   result.innerHTML = '';
   tbody.innerHTML = docs.map(function (doc) {
+    var actionsHtml = doc.sourceOrigin === 'individual'
+      ? '<button type="button" class="btn-ghost btn-icon document-edit-toggle" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.editProjects')) + '">' + iconSvg('edit') + '</button>' +
+        '<button type="button" class="btn-ghost btn-icon document-source-remove" data-source-key="' + escapeHtml(doc.sourceKey) + '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button>'
+      : '';
     return '<tr>' +
       '<td><a href="' + escapeHtml(doc.url) + '" target="_blank" rel="noopener">' + escapeHtml(doc.title) + '</a></td>' +
-      '<td>' + escapeHtml(doc.typeLabel) + '</td>' +
-      '<td>' + escapeHtml(doc.projectLabel) + '</td>' +
-      '<td>' + documentTagsHtml(doc) + '</td>' +
+      '<td>' + documentSourceHtml(doc) + '</td>' +
+      '<td>' + escapeHtml(documentTypeLabel(doc)) + '</td>' +
+      '<td class="document-project-cell">' + documentProjectsHtml(doc) + '</td>' +
+      '<td class="tags-cell">' + documentLabelsHtml(doc) + '</td>' +
       '<td>' + documentStatusBadgesHtml(doc) + '</td>' +
-      '<td>' + escapeHtml((doc.scanDate || '').slice(0, 10)) + '</td>' +
-      '</tr>';
+      '<td>' + (doc.scanDate ? escapeHtml(doc.scanDate.slice(0, 10)) : '<span class="empty-hint">\u2014</span>') + '</td>' +
+      '<td class="document-actions-cell">' + actionsHtml + '</td>' +
+      '</tr>' + documentAssignmentEditorHtml(doc);
   }).join('');
+  wireDocumentTableActions();
 }
 
 function applyDocumentFilters() {
   var search = document.getElementById('documents-search').value.trim().toLowerCase();
+  var source = document.getElementById('documents-filter-source').value;
   var project = document.getElementById('documents-filter-project').value;
   var type = document.getElementById('documents-filter-type').value;
   var status = document.getElementById('documents-filter-status').value;
-  var curatedOnly = document.getElementById('documents-filter-curated').checked;
 
   var filtered = allDocuments.filter(function (doc) {
     if (search && doc.title.toLowerCase().indexOf(search) === -1) return false;
-    if (project && doc.projectLabel !== project) return false;
-    if (type && doc.typeLabel !== type) return false;
-    if (status && doc.documentStatus !== status) return false;
-    if (curatedOnly && !doc.curated) return false;
+    if (source && doc.sourceOrigin !== source) return false;
+    var projectLabels = doc.projectLabels || (doc.projectLabel ? [doc.projectLabel] : []);
+    if (project && projectLabels.indexOf(project) === -1) return false;
+    if (type && documentTypeLabel(doc) !== type) return false;
+    if (status && documentStatusKeys(doc).indexOf(status) === -1) return false;
     return true;
   });
   renderDocumentsTable(filtered);
@@ -3161,108 +4936,703 @@ function loadDocuments() {
 }
 
 document.getElementById('documents-search').addEventListener('input', applyDocumentFilters);
+document.getElementById('documents-filter-source').addEventListener('change', applyDocumentFilters);
 document.getElementById('documents-filter-project').addEventListener('change', applyDocumentFilters);
 document.getElementById('documents-filter-type').addEventListener('change', applyDocumentFilters);
 document.getElementById('documents-filter-status').addEventListener('change', applyDocumentFilters);
-document.getElementById('documents-filter-curated').addEventListener('change', applyDocumentFilters);
 document.getElementById('btn-documents-refresh').addEventListener('click', function () {
   documentsLoaded = false;
   loadDocuments();
-  curatedSourcesLoaded = false;
-  loadCuratedSources();
 });
 
 // ----------------------------------------------------------------------
-// Sources individuelles ("curated sources") : raccourcis Drive vers des
-// fichiers que le balayage par dossier ne peut pas voir \u2014 dossier auquel
-// l'utilisateur n'a pas acc\xE8s, note prise par un tiers dans son propre
-// Drive (voir sources/index.ts). Deux destinations possibles (kind),
-// choisies \xE0 l'ajout, jamais devin\xE9es : "document" (dossier des sources
-// cur\xE9es) ou "meetingNote" (dossier des notes de r\xE9union, m\xEAme m\xE9canique
-// que pour un fichier r\xE9el qui y serait d\xE9pos\xE9). Repris au prochain scan
-// Drive \u2014 cette liste ne fait qu'ajouter/retirer le raccourci lui-m\xEAme.
+// Sources individuelles gouvern\xE9es : le raccourci Drive n'est qu'une aide
+// de navigation. L'autorisation r\xE9elle est l'affectation explicite \xE0 un ou
+// plusieurs projets, persist\xE9e dans DRIVE_SOURCES avant tout scan.
 // ----------------------------------------------------------------------
-var curatedSourcesLoaded = false;
-var allCuratedSources = [];
-
-function curatedSourceStatusBadgeHtml(source) {
-  if (source.broken) return '<span class="pill pill-danger">' + escapeHtml(t('documents.curatedSources.brokenBadge')) + '</span>';
-  var alreadyScanned = allDocuments.some(function (doc) { return doc.driveId === source.targetId; });
-  return alreadyScanned ? '' : '<span class="pill pill-warning">' + escapeHtml(t('documents.curatedSources.pendingBadge')) + '</span>';
+function projectChoiceHtml(project, checked) {
+  var status = projectStatusLabel(project.projectStatus);
+  return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-project-code="' + escapeHtml(project.code) + '">' +
+    '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(project.label || project.code) +
+    ' <span class="project-choice-status">(' + escapeHtml(status) + ')</span></label>';
 }
 
-function renderCuratedSourcesList() {
-  var listEl = document.getElementById('curated-sources-list');
-  if (!allCuratedSources.length) {
-    listEl.innerHTML = '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.empty')) + '</div>';
-    return;
-  }
-  listEl.innerHTML = allCuratedSources.map(function (source) {
-    var kindLabel = t(source.kind === 'meetingNote' ? 'documents.curatedSources.kindMeetingNote' : 'documents.curatedSources.kindDocument');
-    var name = source.targetUrl
-      ? '<a href="' + escapeHtml(source.targetUrl) + '" target="_blank" rel="noopener">' + escapeHtml(source.targetName || source.targetId) + '</a>'
-      : '<span>' + escapeHtml(source.targetName || source.targetId) + '</span>';
-    return '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('fileText') + name +
-      '<span class="pill pill-muted">' + escapeHtml(kindLabel) + '</span>' + curatedSourceStatusBadgeHtml(source) + '</span>' +
-      '<button type="button" class="btn-ghost btn-icon folder-selection-remove curated-source-remove" data-shortcut-id="' + escapeHtml(source.shortcutId) +
-      '" title="' + escapeHtml(t('documents.curatedSources.remove')) + '">' + iconSvg('trash2') + '</button></div>';
-  }).join('');
-  listEl.querySelectorAll('.curated-source-remove').forEach(function (button) {
-    button.addEventListener('click', function () { removeCuratedSourceAction(button.dataset.shortcutId); });
+function wireProjectChoiceChips(container) {
+  container.querySelectorAll('.chip input[type="checkbox"]').forEach(function (checkbox) {
+    checkbox.addEventListener('change', function () {
+      checkbox.closest('.chip').classList.toggle('chip-checked', checkbox.checked);
+    });
   });
 }
 
-function loadCuratedSources() {
-  if (curatedSourcesLoaded) return;
-  curatedSourcesLoaded = true;
-  document.getElementById('curated-sources-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
-  google.script.run
-    .withSuccessHandler(function (sources) {
-      allCuratedSources = sources;
-      document.getElementById('curated-sources-result').innerHTML = '';
-      renderCuratedSourcesList();
-    })
-    .withFailureHandler(function (err) {
-      curatedSourcesLoaded = false;
-      document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
-    })
-    .api_listCuratedSources();
+function checkedProjectCodes(container) {
+  return Array.from(container.querySelectorAll('.chip input[type="checkbox"]:checked')).map(function (checkbox) {
+    return checkbox.closest('.chip').dataset.projectCode;
+  });
 }
 
-function removeCuratedSourceAction(shortcutId) {
-  document.getElementById('curated-sources-result').innerHTML = '';
+/** Puce g\xE9n\xE9rique {code, label} \u2014 th\xE8mes/sous-th\xE8mes, contrairement aux projets, n'ont ni statut ni association requise. */
+function chipChoiceHtml(code, label, checked) {
+  return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-code="' + escapeHtml(code) + '">' +
+    '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(label || code) + '</label>';
+}
+
+function checkedChipCodes(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('.chip input[type="checkbox"]:checked')).map(function (checkbox) {
+    return checkbox.closest('.chip').dataset.code;
+  });
+}
+
+function renderCuratedAddProjects() {
+  var container = document.getElementById('curated-add-projects');
+  if (!container) return;
+  if (!allProjects.length) {
+    container.innerHTML = '<div class="empty-hint">' + escapeHtml(projectsLoaded ? t('documents.curatedSources.noProjects') : t('common.loading')) + '</div>';
+    return;
+  }
+  container.innerHTML = allProjects.map(function (project) { return projectChoiceHtml(project, false); }).join('');
+  wireProjectChoiceChips(container);
+}
+
+// ----------------------------------------------------------------------
+// Labels \u2014 vocabulaire unique (remplace themes/subThemes), affectation
+// \xE9ditoriale optionnelle des sources individuelles ET des threads
+// (associable \xE0 l'ajout, \xE9ditable dans la liste, m\xEAme pattern que les
+// projets ci-dessus). Administration centralis\xE9e : le formulaire "+
+// Nouveau label" ci-dessous est le seul endroit qui cr\xE9e un code.
+// ----------------------------------------------------------------------
+var labelsLoaded = false;
+var allLabels = [];
+
+function renderCuratedAddLabels() {
+  var container = document.getElementById('curated-add-labels');
+  if (!container) return;
+  container.innerHTML = allLabels.length
+    ? allLabels.map(function (label) { return chipChoiceHtml(label.code, label.label, false); }).join('')
+    : '<div class="empty-hint">' + escapeHtml(t('documents.curatedSources.noThemes')) + '</div>';
+  wireProjectChoiceChips(container);
+}
+
+/** Liste en lecture seule (carte R\xE9glages) \u2014 Gmail est le r\xE9f\xE9rentiel, aucune cr\xE9ation possible ici. */
+function renderLabelsAdminList() {
+  var container = document.getElementById('labels-admin-list');
+  if (!container) return;
+  container.innerHTML = allLabels.length
+    ? allLabels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label.label) + '</span>'; }).join(' ')
+    : '<div class="empty-hint">' + escapeHtml(t('labels.empty')) + '</div>';
+}
+
+function loadLabels() {
+  if (labelsLoaded) return;
+  labelsLoaded = true;
+  google.script.run
+    .withSuccessHandler(function (labels) {
+      allLabels = labels;
+      renderCuratedAddLabels();
+      renderLabelsAdminList();
+      if (expandedSourceKey) applyDocumentFilters();
+    })
+    .withFailureHandler(function (err) {
+      labelsLoaded = false;
+      var container = document.getElementById('curated-add-labels');
+      if (container) container.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listLabels();
+}
+
+/** Recharge LABELS depuis le serveur \u2014 le cache r\xE9f\xE9rentiel vient d'\xEAtre invalid\xE9 par l'\xE9criture (Referentiel.invalidateCache(), effet de bord d'upsertLabel appel\xE9 par l'import Gmail), donc cette relecture voit toujours les lignes fra\xEEchement import\xE9es. */
+function reloadLabels() {
+  labelsLoaded = false;
+  loadLabels();
+}
+
+function removeCuratedSourceAction(sourceKey) {
+  var result = document.getElementById('curated-sources-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
   google.script.run
     .withSuccessHandler(function () {
-      curatedSourcesLoaded = false;
-      loadCuratedSources();
+      expandedSourceKey = '';
+      documentsLoaded = false;
+      loadDocuments();
+      result.innerHTML = '';
     })
     .withFailureHandler(function (err) {
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_removeCuratedSource(shortcutId);
+    .api_removeCuratedSource(sourceKey);
 }
+
+function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes) {
+  var result = document.getElementById('curated-sources-result');
+  if (!projectCodes.length) {
+    result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
+    return;
+  }
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function () {
+      result.innerHTML = '<div class="pill pill-success">' + escapeHtml(t('documents.curatedSources.saved')) + '</div>';
+      expandedSourceKey = '';
+      documentsLoaded = false;
+      loadDocuments();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
+    })
+    .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes);
+}
+
+function showCuratedSourceForm() {
+  hideCsvImportForm();
+  var card = document.getElementById('curated-source-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCuratedSourceForm() {
+  document.getElementById('curated-source-form-card').hidden = true;
+}
+
+function resetCuratedSourceForm() {
+  document.getElementById('curated-add-url').value = '';
+  document.getElementById('curated-add-kind').value = 'document';
+  renderCuratedAddProjects();
+  renderCuratedAddLabels();
+  document.getElementById('curated-sources-result').innerHTML = '';
+}
+
+document.getElementById('btn-add-individual-source').addEventListener('click', function () {
+  showCuratedSourceForm();
+});
+
+document.getElementById('curated-add-cancel').addEventListener('click', function () {
+  resetCuratedSourceForm();
+  hideCuratedSourceForm();
+});
 
 document.getElementById('curated-add-btn').addEventListener('click', function () {
   var input = document.getElementById('curated-add-url');
   var url = input.value.trim();
   if (!url) return;
   var kind = document.getElementById('curated-add-kind').value;
+  var projectCodes = checkedProjectCodes(document.getElementById('curated-add-projects'));
+  var labelCodes = checkedChipCodes(document.getElementById('curated-add-labels'));
+  if (!projectCodes.length) {
+    document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.projectRequired')) + '</div>';
+    return;
+  }
   var button = document.getElementById('curated-add-btn');
   button.disabled = true;
   document.getElementById('curated-sources-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
   google.script.run
     .withSuccessHandler(function () {
       button.disabled = false;
-      input.value = '';
-      document.getElementById('curated-sources-result').innerHTML = '';
-      curatedSourcesLoaded = false;
-      loadCuratedSources();
+      documentsLoaded = false;
+      loadDocuments();
+      resetCuratedSourceForm();
+      hideCuratedSourceForm();
     })
     .withFailureHandler(function (err) {
       button.disabled = false;
       document.getElementById('curated-sources-result').innerHTML = '<div class="error-text">' + escapeHtml(t('documents.curatedSources.addError') + errorMessage(err)) + '</div>';
     })
-    .api_addCuratedSource(url, kind);
+    .api_addCuratedSource(url, kind, projectCodes, labelCodes);
+});
+
+// ----------------------------------------------------------------------
+// Import CSV (issue #47) \u2014 chaque ligne appelle addCuratedSource c\xF4t\xE9
+// serveur (d\xE9j\xE0 idempotent) ; les erreurs restent locales \xE0 leur ligne,
+// jamais un \xE9chec en cascade sur tout le fichier.
+// ----------------------------------------------------------------------
+function showCsvImportForm() {
+  hideCuratedSourceForm();
+  var card = document.getElementById('csv-import-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideCsvImportForm() {
+  document.getElementById('csv-import-form-card').hidden = true;
+}
+
+function resetCsvImportForm() {
+  document.getElementById('csv-import-file').value = '';
+  document.getElementById('csv-import-result').innerHTML = '';
+}
+
+document.getElementById('btn-import-csv').addEventListener('click', function () {
+  showCsvImportForm();
+});
+
+document.getElementById('csv-import-cancel').addEventListener('click', function () {
+  resetCsvImportForm();
+  hideCsvImportForm();
+});
+
+document.getElementById('csv-import-download-sample').addEventListener('click', function () {
+  var sample = 'url,kind,projectCodes,labelCodes\\n' +
+    'https://drive.google.com/file/d/EXEMPLE_ID/view,document,ALPHA|BETA,MIGRATION\\n';
+  var blob = new Blob([sample], { type: 'text/csv' });
+  var url = URL.createObjectURL(blob);
+  var link = document.createElement('a');
+  link.href = url;
+  link.download = 'myassistant-sources-exemple.csv';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+});
+
+function renderCsvImportResults(results) {
+  var succeeded = results.filter(function (r) { return r.success; }).length;
+  var failed = results.filter(function (r) { return !r.success; });
+  var html = '<div class="pill ' + (failed.length ? 'pill-warning' : 'pill-success') + '">' +
+    escapeHtml(t('csvImport.summary').replace('{succeeded}', succeeded).replace('{failed}', failed.length)) + '</div>';
+  if (failed.length) {
+    html += failed.map(function (r) {
+      return '<div class="error-text">' + escapeHtml(r.url || '(url vide)') + ' \u2014 ' + escapeHtml(r.error || '') + '</div>';
+    }).join('');
+  }
+  document.getElementById('csv-import-result').innerHTML = html;
+}
+
+document.getElementById('csv-import-btn').addEventListener('click', function () {
+  var fileInput = document.getElementById('csv-import-file');
+  var file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  var button = document.getElementById('csv-import-btn');
+  var result = document.getElementById('csv-import-result');
+  button.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.running')) + '</div>';
+
+  var reader = new FileReader();
+  reader.onload = function () {
+    google.script.run
+      .withSuccessHandler(function (results) {
+        button.disabled = false;
+        renderCsvImportResults(results);
+        documentsLoaded = false;
+        loadDocuments();
+      })
+      .withFailureHandler(function (err) {
+        button.disabled = false;
+        result.innerHTML = '<div class="error-text">' + escapeHtml(t('csvImport.error') + errorMessage(err)) + '</div>';
+      })
+      .api_importCuratedSourcesFromCsv(String(reader.result || ''));
+  };
+  reader.onerror = function () {
+    button.disabled = false;
+    result.innerHTML = '<div class="error-text">' + escapeHtml(t('csvImport.readError')) + '</div>';
+  };
+  reader.readAsText(file);
+});
+
+// ----------------------------------------------------------------------
+// Threads \u2014 fils Gmail ing\xE9r\xE9s, en lecture seule. Gmail est l'unique
+// r\xE9f\xE9rentiel de leurs labels (import\xE9s \xE0 chaque scan mail, voir
+// mail/fetch.ts) : aucune \xE9dition possible c\xF4t\xE9 MyAssistant.
+// ----------------------------------------------------------------------
+var threadsLoaded = false;
+var allThreads = [];
+
+function threadLabelsHtml(thread) {
+  return (thread.labelLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
+}
+
+function renderThreadsTable(threads) {
+  document.getElementById('threads-count').textContent = threads.length + t('threads.countSuffix');
+  var tbody = document.getElementById('threads-tbody');
+  var result = document.getElementById('threads-result');
+
+  if (!threads.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('threads.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = threads.map(function (thread) {
+    return '<tr>' +
+      '<td>' + escapeHtml(thread.subject) + '</td>' +
+      '<td>' + (thread.projectLabel ? '<span class="pill pill-muted">' + escapeHtml(thread.projectLabel) + '</span>' : '<span class="empty-hint">\u2014</span>') + '</td>' +
+      '<td class="tags-cell">' + threadLabelsHtml(thread) + '</td>' +
+      '<td>' + thread.messageCount + '</td>' +
+      '<td>' + (thread.lastMessageDate ? escapeHtml(thread.lastMessageDate.slice(0, 10)) : '<span class="empty-hint">\u2014</span>') + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function applyThreadFilters() {
+  var search = document.getElementById('threads-search').value.trim().toLowerCase();
+  var project = document.getElementById('threads-filter-project').value;
+
+  var filtered = allThreads.filter(function (thread) {
+    if (search && thread.subject.toLowerCase().indexOf(search) === -1) return false;
+    if (project && thread.projectLabel !== project) return false;
+    return true;
+  });
+  renderThreadsTable(filtered);
+}
+
+function loadThreads() {
+  if (threadsLoaded) return;
+  threadsLoaded = true;
+  document.getElementById('threads-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+
+  google.script.run
+    .withSuccessHandler(function (threads) {
+      allThreads = threads;
+      populateSelectOptions(document.getElementById('threads-filter-project'), threads.map(function (t2) { return t2.projectLabel; }).filter(Boolean), 'documents.filter.allProjects');
+      applyThreadFilters();
+    })
+    .withFailureHandler(function (err) {
+      threadsLoaded = false;
+      document.getElementById('threads-result').innerHTML = '<div class="error-text">' + escapeHtml(t('threads.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_getThreads();
+}
+
+document.getElementById('threads-search').addEventListener('input', applyThreadFilters);
+document.getElementById('threads-filter-project').addEventListener('change', applyThreadFilters);
+document.getElementById('btn-threads-refresh').addEventListener('click', function () {
+  threadsLoaded = false;
+  loadThreads();
+});
+
+// ----------------------------------------------------------------------
+// Projets (issue #9) \u2014 CRUD PROJECTS depuis la webapp, plut\xF4t qu'\xE0 la main
+// dans la Sheet ou via un script Node (scripts/*.mjs demandent Node + un
+// Client ID OAuth, hors de port\xE9e d'un poste d'entreprise verrouill\xE9). Un
+// seul formulaire pour cr\xE9er et \xE9diter \u2014 comme la modale de t\xE2che de
+// \`planner\` \u2014 plut\xF4t que deux \xE9crans qui divergeraient avec le temps.
+// N'\xE9crit que les champs d'identit\xE9 ; les associations (classeur planning,
+// label Gmail, jalons) viendront s'ajouter \xE0 la fiche projet plus tard,
+// chacune ind\xE9pendante (voir issue #9).
+// ----------------------------------------------------------------------
+var projectsLoaded = false;
+var allProjects = [];
+var editingProjectCode = null; // null = mode cr\xE9ation, sinon code du projet en cours d'\xE9dition
+
+function projectGmailBadgesHtml(names) {
+  if (!names || !names.length) return '<span class="empty-hint">\u2014</span>';
+  return names.map(function (name) { return '<span class="pill pill-muted">' + escapeHtml(name) + '</span>'; }).join(' ');
+}
+
+function projectStatusLabel(status) {
+  var keys = {
+    in_progress: 'projects.status.inProgress',
+    paused: 'projects.status.paused',
+    completed: 'projects.status.completed',
+    cancelled: 'projects.status.cancelled'
+  };
+  return keys[status]
+    ? t(keys[status])
+    : t('projects.status.unknown') + (status ? ' (' + status + ')' : '');
+}
+
+function renderProjectsTable(projects) {
+  document.getElementById('projects-count').textContent = projects.length + t('projects.countSuffix');
+  var tbody = document.getElementById('projects-tbody');
+  var result = document.getElementById('projects-result');
+
+  if (!projects.length) {
+    tbody.innerHTML = '';
+    result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.empty')) + '</div>';
+    return;
+  }
+  result.innerHTML = '';
+  tbody.innerHTML = projects.map(function (p) {
+    return '<tr>' +
+      '<td>' + escapeHtml(p.code) + '</td>' +
+      '<td>' + escapeHtml(p.label) + '</td>' +
+      '<td>' + escapeHtml(p.scope) + '</td>' +
+      '<td><span class="pill ' + (p.projectStatus === 'in_progress' ? 'pill-success' : 'pill-muted') + '">' + escapeHtml(projectStatusLabel(p.projectStatus)) + '</span></td>' +
+      '<td class="tags-cell">' + projectGmailBadgesHtml(p.gmailLabelNames) + '</td>' +
+      '<td>' + (p.spreadsheetId ? '<a href="' + escapeHtml(plannerWorkbookUrl(p.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a>' : '<span class="empty-hint">\u2014</span>') + '</td>' +
+      '<td><button type="button" class="btn-ghost btn-small project-edit-btn" data-code="' + escapeHtml(p.code) + '">' + escapeHtml(t('projects.table.edit')) + '</button></td>' +
+      '</tr>';
+  }).join('');
+  tbody.querySelectorAll('.project-edit-btn').forEach(function (button) {
+    button.addEventListener('click', function () { startEditProject(button.dataset.code); });
+  });
+}
+
+function loadProjects() {
+  if (projectsLoaded) return;
+  projectsLoaded = true;
+  document.getElementById('projects-result').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (projects) {
+      allProjects = projects;
+      renderProjectsTable(projects);
+      renderCuratedAddProjects();
+      if (documentsLoaded) {
+        populateDocumentFilters(allDocuments);
+        applyDocumentFilters();
+      }
+    })
+    .withFailureHandler(function (err) {
+      projectsLoaded = false;
+      document.getElementById('projects-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listProjects();
+}
+
+function startEditProject(code) {
+  var project = allProjects.filter(function (p) { return p.code === code; })[0];
+  if (!project) return;
+  editingProjectCode = code;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleEdit').replace('{code}', code);
+  document.getElementById('projects-input-code').value = project.code;
+  document.getElementById('projects-input-code').disabled = true;
+  document.getElementById('projects-input-label').value = project.label || '';
+  document.getElementById('projects-input-scope').value = project.scope || '';
+  document.getElementById('projects-input-status').value = project.projectStatus || '';
+  document.getElementById('projects-input-startDate').value = project.startDate || '';
+  document.getElementById('projects-input-endDate').value = project.endDate || '';
+  document.getElementById('projects-form-submit').textContent = t('projects.save');
+  showProjectForm();
+
+  document.getElementById('projects-gmail-section').hidden = false;
+  document.getElementById('projects-gmail-filter').value = '';
+  document.getElementById('projects-gmail-result').innerHTML = '';
+  loadGmailLabelOptions(project);
+
+  document.getElementById('projects-planning-section').hidden = false;
+  document.getElementById('projects-planning-url').value = '';
+  document.getElementById('projects-planning-result').innerHTML = '';
+  renderPlanningAssociation(project);
+}
+
+/** N'affiche/masque pas la carte elle-m\xEAme (voir showProjectForm/hideProjectForm) \u2014 appel\xE9e aussi bien pour repartir sur un nouveau projet (carte qu'on va ouvrir) que pour annuler (carte qu'on va fermer). */
+function resetProjectForm() {
+  editingProjectCode = null;
+  document.getElementById('projects-form').reset();
+  document.getElementById('projects-input-status').value = 'in_progress';
+  document.getElementById('projects-input-code').disabled = false;
+  document.getElementById('projects-form-title').textContent = t('projects.formTitleNew');
+  document.getElementById('projects-form-submit').textContent = t('projects.create');
+  document.getElementById('projects-form-result').innerHTML = '';
+  document.getElementById('projects-gmail-section').hidden = true;
+  document.getElementById('projects-planning-section').hidden = true;
+}
+
+function showProjectForm() {
+  var card = document.getElementById('projects-form-card');
+  card.hidden = false;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function hideProjectForm() {
+  document.getElementById('projects-form-card').hidden = true;
+}
+
+document.getElementById('btn-projects-new').addEventListener('click', function () {
+  resetProjectForm();
+  showProjectForm();
+});
+
+document.getElementById('projects-form-cancel').addEventListener('click', function () {
+  resetProjectForm();
+  hideProjectForm();
+});
+
+document.getElementById('btn-projects-refresh').addEventListener('click', function () {
+  projectsLoaded = false;
+  loadProjects();
+});
+
+document.getElementById('projects-form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var payload = {
+    code: document.getElementById('projects-input-code').value,
+    label: document.getElementById('projects-input-label').value,
+    scope: document.getElementById('projects-input-scope').value,
+    projectStatus: document.getElementById('projects-input-status').value,
+    startDate: document.getElementById('projects-input-startDate').value,
+    endDate: document.getElementById('projects-input-endDate').value
+  };
+  var isEdit = !!editingProjectCode;
+  var submitBtn = document.getElementById('projects-form-submit');
+  var result = document.getElementById('projects-form-result');
+  submitBtn.disabled = true;
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+
+  var runner = google.script.run
+    .withSuccessHandler(function (savedProject) {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(isEdit ? 'projects.saved' : 'projects.created')) + '</div>';
+      if (savedProject.projectStatus === 'cancelled') {
+        result.innerHTML += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' + escapeHtml(t('projects.cancelledWarning')) + '</div>';
+      }
+      projectsLoaded = false;
+      loadProjects();
+      // Laisse le message de succ\xE8s visible un instant avant de refermer \u2014
+      // loadProjects() \xE9crase #projects-result imm\xE9diatement (indicateur de
+      // chargement), donc la confirmation reste sur #projects-form-result.
+      if (savedProject.projectStatus !== 'cancelled') {
+        setTimeout(function () {
+          resetProjectForm();
+          hideProjectForm();
+        }, 900);
+      }
+    })
+    .withFailureHandler(function (err) {
+      submitBtn.disabled = false;
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(isEdit ? 'projects.saveError' : 'projects.createError') + errorMessage(err)) + '</div>';
+    });
+  if (isEdit) runner.api_updateProject(payload); else runner.api_createProject(payload);
+});
+
+// ----------------------------------------------------------------------
+// Association label Gmail (issue #9, \xE9tape 2 du parcours) \u2014 visible
+// seulement en mode \xE9dition (startEditProject/resetProjectForm), un
+// nouveau projet n'a pas encore de ligne \xE0 associer.
+// ----------------------------------------------------------------------
+var gmailLabelsLoaded = false;
+var allGmailLabels = [];
+var currentGmailProject = null; // dernier projet rendu \u2014 pour r\xE9-rendre les puces au filtre ou apr\xE8s une r\xE9ponse serveur
+
+/** Puces cochables, une par label Gmail scann\xE9 \u2014 les d\xE9j\xE0 associ\xE9s restent toujours visibles en t\xEAte, m\xEAme filtr\xE9s. */
+function renderGmailChips(project) {
+  currentGmailProject = project;
+  var container = document.getElementById('projects-gmail-chips');
+  var associated = project.gmailLabelIds || [];
+  var query = document.getElementById('projects-gmail-filter').value.trim().toLowerCase();
+
+  var visible = allGmailLabels.filter(function (l) {
+    return associated.indexOf(l.id) !== -1 || !query || l.name.toLowerCase().indexOf(query) !== -1;
+  });
+  visible.sort(function (a, b) {
+    var aChecked = associated.indexOf(a.id) !== -1;
+    var bChecked = associated.indexOf(b.id) !== -1;
+    if (aChecked !== bChecked) return aChecked ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+
+  if (!visible.length) {
+    container.innerHTML = '<div class="empty-hint">' + escapeHtml(t(allGmailLabels.length ? 'projects.gmail.noMatch' : 'projects.gmail.none')) + '</div>';
+    return;
+  }
+
+  container.innerHTML = visible.map(function (label) {
+    var checked = associated.indexOf(label.id) !== -1;
+    return '<label class="chip' + (checked ? ' chip-checked' : '') + '" data-label-id="' + escapeHtml(label.id) + '">' +
+      '<input type="checkbox"' + (checked ? ' checked' : '') + '>' + escapeHtml(label.name) + '</label>';
+  }).join('');
+
+  container.querySelectorAll('.chip').forEach(function (chip) {
+    chip.querySelector('input').addEventListener('change', function (e) {
+      var labelId = chip.dataset.labelId;
+      var label = allGmailLabels.filter(function (l) { return l.id === labelId; })[0];
+      if (!label) return;
+      chip.classList.add('chip-pending');
+      if (e.target.checked) {
+        runGmailAction(function (runner) { runner.api_associateGmailLabel(editingProjectCode, label); }, 'projects.gmail.associated', 'projects.gmail.associateError');
+      } else {
+        runGmailAction(function (runner) { runner.api_removeGmailLabel(editingProjectCode, labelId); }, 'projects.gmail.removed', 'projects.gmail.removeError');
+      }
+    });
+  });
+}
+
+function loadGmailLabelOptions(project) {
+  if (gmailLabelsLoaded) { renderGmailChips(project); return; }
+  gmailLabelsLoaded = true;
+  document.getElementById('projects-gmail-chips').innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.loading')) + '</div>';
+  google.script.run
+    .withSuccessHandler(function (labels) {
+      allGmailLabels = labels;
+      renderGmailChips(project);
+    })
+    .withFailureHandler(function (err) {
+      gmailLabelsLoaded = false;
+      document.getElementById('projects-gmail-result').innerHTML = '<div class="error-text">' + escapeHtml(t('projects.gmail.loadError') + errorMessage(err)) + '</div>';
+    })
+    .api_listGmailLabels();
+}
+
+/** Factorise le call/succ\xE8s/\xE9chec commun aux actions (cocher/d\xE9cocher/cr\xE9er) \u2014 seule la fonction qui d\xE9clenche l'appel serveur diff\xE8re. Sur \xE9chec, r\xE9-affiche les puces depuis le dernier \xE9tat connu \u2014 annule visuellement la case coch\xE9e/d\xE9coch\xE9e en trop. */
+function runGmailAction(invoke, successKey, errorKey) {
+  var result = document.getElementById('projects-gmail-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  var runner = google.script.run
+    .withSuccessHandler(function (project) {
+      // "Cr\xE9er un nouveau label" renvoie un ID/nom que le catalogue local ne conna\xEEt pas encore \u2014 on l'y ajoute pour que sa puce apparaisse.
+      (project.gmailLabelIds || []).forEach(function (id, i) {
+        if (!allGmailLabels.some(function (l) { return l.id === id; })) {
+          allGmailLabels.push({ id: id, name: (project.gmailLabelNames || [])[i] || id });
+        }
+      });
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
+      renderGmailChips(project);
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+      if (currentGmailProject) renderGmailChips(currentGmailProject);
+    });
+  invoke(runner);
+}
+
+document.getElementById('projects-gmail-filter').addEventListener('input', function () {
+  if (currentGmailProject) renderGmailChips(currentGmailProject);
+});
+
+document.getElementById('projects-gmail-create-btn').addEventListener('click', function () {
+  runGmailAction(function (runner) { runner.api_createAndAssociateGmailLabel(editingProjectCode); }, 'projects.gmail.associated', 'projects.gmail.createError');
+});
+
+// ----------------------------------------------------------------------
+// Association classeur planner d\xE9di\xE9 (issue #9, \xE9tape 3 du parcours) \u2014
+// m\xEAme principe que la section Gmail ci-dessus : visible seulement en
+// mode \xE9dition, jamais destructif (dissocier ne supprime jamais le
+// classeur lui-m\xEAme, voir admin/index.ts).
+// ----------------------------------------------------------------------
+function plannerWorkbookUrl(id) {
+  return 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(id) + '/edit';
+}
+
+function renderPlanningAssociation(project) {
+  var current = document.getElementById('projects-planning-current');
+  if (!project.spreadsheetId) {
+    current.innerHTML = '<div class="empty-hint">' + escapeHtml(t('projects.planning.none')) + '</div>';
+    return;
+  }
+  current.innerHTML = '<div class="folder-selection-row"><span class="folder-selection-name">' + iconSvg('calendar') +
+    '<a href="' + escapeHtml(plannerWorkbookUrl(project.spreadsheetId)) + '" target="_blank" rel="noopener">' + escapeHtml(t('projects.planning.current')) + '</a></span>' +
+    '<button type="button" class="btn-ghost btn-icon" id="projects-planning-remove-btn" title="' + escapeHtml(t('projects.planning.remove')) + '">' + iconSvg('trash2') + '</button></div>';
+  document.getElementById('projects-planning-remove-btn').addEventListener('click', function () {
+    runPlanningAction(function (runner) { runner.api_removeProjectPlannerWorkbook(editingProjectCode); }, 'projects.planning.removed', 'projects.planning.removeError');
+  });
+}
+
+/** Factorise le call/succ\xE8s/\xE9chec commun aux trois actions (cr\xE9er/associer/dissocier) \u2014 m\xEAme principe que runGmailAction. */
+function runPlanningAction(invoke, successKey, errorKey) {
+  var result = document.getElementById('projects-planning-result');
+  result.innerHTML = '<div class="empty-hint">' + escapeHtml(t('common.saving')) + '</div>';
+  var runner = google.script.run
+    .withSuccessHandler(function (project) {
+      result.innerHTML = '<div class="pill pill-success">' + iconSvg('checkCircle') + ' ' + escapeHtml(t(successKey)) + '</div>';
+      renderPlanningAssociation(project);
+      projectsLoaded = false;
+      loadProjects();
+    })
+    .withFailureHandler(function (err) {
+      result.innerHTML = '<div class="error-text">' + escapeHtml(t(errorKey) + errorMessage(err)) + '</div>';
+    });
+  invoke(runner);
+}
+
+document.getElementById('projects-planning-associate-btn').addEventListener('click', function () {
+  var url = document.getElementById('projects-planning-url').value.trim();
+  if (!url) return;
+  runPlanningAction(function (runner) { runner.api_associateProjectPlannerWorkbook(editingProjectCode, url); }, 'projects.planning.associated', 'projects.planning.associateError');
+});
+
+document.getElementById('projects-planning-create-btn').addEventListener('click', function () {
+  runPlanningAction(function (runner) { runner.api_createProjectPlannerWorkbook(editingProjectCode); }, 'projects.planning.associated', 'projects.planning.createError');
 });
 
 document.getElementById('btn-install').addEventListener('click', function () {
@@ -3341,12 +5711,11 @@ google.script.run
 `;
 
   // src/main.ts
-  var DRIVE_JOB_NAME = "rag-drive-scan";
   var DRIVE_JOB_BATCH_SIZE = 20;
   var DRIVE_JOB_MAX_RUNTIME_MS = 4.5 * 60 * 1e3;
   function driveJobHandler() {
     return {
-      name: DRIVE_JOB_NAME,
+      name: DRIVE_SCAN_JOB_NAME,
       enumerate: enumerateScanFolderFiles,
       process: processDiscoveredFile,
       batchSize: DRIVE_JOB_BATCH_SIZE,
@@ -3359,7 +5728,7 @@ google.script.run
   }
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
-    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Rag").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Admin").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   function onScanDriveTrigger() {
     Logger_.runTrigger(operationalSpreadsheetId(), "rag.onScanDriveTrigger", getConfig().notifyEmail, () => {
@@ -3379,7 +5748,17 @@ google.script.run
   function onRenderMarkdownTrigger() {
     Logger_.runTrigger(operationalSpreadsheetId(), "rag.onRenderMarkdownTrigger", getConfig().notifyEmail, () => {
       const result = renderMarkdown();
-      Logger_.info("rag.onRenderMarkdownTrigger", `filesWritten=${result.filesWritten.length} budgetUsedPercent=${result.budgetUsedPercent}`);
+      Logger_.info(
+        "rag.onRenderMarkdownTrigger",
+        `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} budgetUsedPercent=${result.budgetUsedPercent}`
+      );
+      if (result.cancelledProjectCodes.length > 0) {
+        Logger_.warn(
+          "rag.onRenderMarkdownTrigger",
+          "Cancelled project corpora require manual removal from their Gems",
+          result.cancelledProjectCodes.join(", ")
+        );
+      }
     });
   }
   function listDriveFolders(parentId, includeSpreadsheets = false) {
@@ -3432,8 +5811,8 @@ google.script.run
     getStatus() {
       const props = PropertiesService.getScriptProperties();
       return {
-        driveCursor: props.getProperty(`job:${DRIVE_JOB_NAME}:cursor`) || "0",
-        driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_JOB_NAME}:quarantine`) || "[]")
+        driveCursor: props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:cursor`) || "0",
+        driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || "[]")
       };
     },
     triggerDriveScan() {
@@ -3446,7 +5825,7 @@ google.script.run
       return renderMarkdown();
     },
     clearDriveQuarantine() {
-      JobRunner.clearQuarantine(DRIVE_JOB_NAME);
+      JobRunner.clearQuarantine(DRIVE_SCAN_JOB_NAME);
     },
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.modules.includes("rag"));
@@ -3486,14 +5865,66 @@ google.script.run
     listCuratedSources() {
       return listCuratedSources();
     },
-    addCuratedSource(urlOrId, kind) {
-      return addCuratedSource(urlOrId, kind);
+    addCuratedSource(urlOrId, kind, projectCodes, labelCodes) {
+      return addCuratedSource(urlOrId, kind, projectCodes, labelCodes);
     },
-    removeCuratedSource(shortcutId) {
-      removeCuratedSource(shortcutId);
+    updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes) {
+      return updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes);
+    },
+    removeCuratedSource(sourceIdOrShortcutId) {
+      removeCuratedSource(sourceIdOrShortcutId);
+    },
+    importCuratedSourcesFromCsv(csvText) {
+      return importCuratedSourcesFromCsv(csvText);
     },
     getDocuments() {
       return buildDocumentSummaries();
+    },
+    listLabels() {
+      return Referentiel.labels();
+    },
+    importGmailLabels() {
+      return importGmailLabelsAsClassificationLabels();
+    },
+    getThreads() {
+      return buildThreadSummaries();
+    },
+    listProjects() {
+      return listProjects();
+    },
+    createProject(input) {
+      const project = createProject(input);
+      JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+      return project;
+    },
+    updateProject(input) {
+      const project = updateProject(input);
+      JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
+      return project;
+    },
+    listGmailLabels() {
+      return listGmailLabels();
+    },
+    associateGmailLabel(code, label) {
+      return associateGmailLabel(code, label);
+    },
+    createAndAssociateGmailLabel(code) {
+      return createAndAssociateGmailLabel(code);
+    },
+    removeGmailLabel(code, labelId) {
+      return removeGmailLabel(code, labelId);
+    },
+    createProjectPlannerWorkbook(code) {
+      return createProjectPlannerWorkbook(code);
+    },
+    associateProjectPlannerWorkbook(code, urlOrId) {
+      return associateProjectPlannerWorkbook(code, urlOrId);
+    },
+    removeProjectPlannerWorkbook(code) {
+      return removeProjectPlannerWorkbook(code);
+    },
+    invalidateReferentielCache() {
+      Referentiel.invalidateCache();
     }
   };
   return __toCommonJS(main_exports);
@@ -3517,7 +5948,23 @@ function api_resolveDriveFiles(ids) { return App.api.resolveDriveFiles(ids); }
 function api_getAutomationSettings() { return App.api.getAutomationSettings(); }
 function api_setAutomationSettings(values) { return App.api.setAutomationSettings(values); }
 function api_listCuratedSources() { return App.api.listCuratedSources(); }
-function api_addCuratedSource(urlOrId, kind) { return App.api.addCuratedSource(urlOrId, kind); }
-function api_removeCuratedSource(shortcutId) { return App.api.removeCuratedSource(shortcutId); }
+function api_addCuratedSource(urlOrId, kind, projectCodes, labelCodes) { return App.api.addCuratedSource(urlOrId, kind, projectCodes, labelCodes); }
+function api_updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes) { return App.api.updateCuratedSourceAssignment(sourceIdOrShortcutId, kind, projectCodes, labelCodes); }
+function api_removeCuratedSource(sourceIdOrShortcutId) { return App.api.removeCuratedSource(sourceIdOrShortcutId); }
+function api_importCuratedSourcesFromCsv(csvText) { return App.api.importCuratedSourcesFromCsv(csvText); }
 function api_getDocuments() { return App.api.getDocuments(); }
+function api_listLabels() { return App.api.listLabels(); }
+function api_importGmailLabels() { return App.api.importGmailLabels(); }
+function api_getThreads() { return App.api.getThreads(); }
+function api_listProjects() { return App.api.listProjects(); }
+function api_createProject(input) { return App.api.createProject(input); }
+function api_updateProject(input) { return App.api.updateProject(input); }
+function api_listGmailLabels() { return App.api.listGmailLabels(); }
+function api_associateGmailLabel(code, label) { return App.api.associateGmailLabel(code, label); }
+function api_createAndAssociateGmailLabel(code) { return App.api.createAndAssociateGmailLabel(code); }
+function api_removeGmailLabel(code, labelId) { return App.api.removeGmailLabel(code, labelId); }
+function api_createProjectPlannerWorkbook(code) { return App.api.createProjectPlannerWorkbook(code); }
+function api_associateProjectPlannerWorkbook(code, urlOrId) { return App.api.associateProjectPlannerWorkbook(code, urlOrId); }
+function api_removeProjectPlannerWorkbook(code) { return App.api.removeProjectPlannerWorkbook(code); }
+function api_invalidateReferentielCache() { return App.api.invalidateReferentielCache(); }
 function version() { return BUILD_INFO; }

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : e206686 — 2026-08-13T23:29:22.272Z
+ * Build   : e356310 — 2026-08-19T14:37:50.701Z
  */
-var BUILD_INFO = { sha: 'e206686', date: '2026-08-13T23:29:22.272Z' };
+var BUILD_INFO = { sha: 'e356310', date: '2026-08-19T14:37:50.701Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -37,7 +37,7 @@ var App = (() => {
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur propre", labelEn: "rag \u2014 own workbook ID", description: "Classeur op\xE9rationnel de rag (feuille LOGS...), distinct du r\xE9f\xE9rentiel.", descriptionEn: "rag's own operational workbook (LOGS sheet...), distinct from the referentiel.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -311,6 +311,28 @@ var App = (() => {
       sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
       return fullEntities;
     }
+    /**
+     * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+     * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+     * jamais l'idGenerator, une seule écriture pour tout le lot comme
+     * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+     * évite N allers-retours Sheets quand une seule source produit plusieurs
+     * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+     */
+    insertManyWithId(entities) {
+      if (entities.length === 0) return [];
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({ ...e, createdAt: now, updatedAt: now, status: "active" })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
     update(id, patch) {
       this.updateMany([{ id, ...patch }]);
       const updated = this.findById(id);
@@ -404,32 +426,295 @@ var App = (() => {
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LNK-${hex}`;
     }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La même association
+     * (entité, code) produit toujours le même ID : une règle qui re-matche
+     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     */
+    static labelId(entityId, labelCode) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
+    }
   };
 
+  // ../core/src/labels/index.ts
+  var ENTITY_LABELS_RAG_SHEET_NAME = "ENTITY_LABELS_RAG";
+  var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
+  var ENTITY_LABELS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    entityId: { column: "entityId", type: "string" },
+    labelCode: { column: "labelCode", type: "string" },
+    origin: { column: "origin", type: "string" },
+    disposition: { column: "disposition", type: "string" },
+    propagation: { column: "propagation", type: "string" },
+    ruleIds: { column: "ruleIds", type: "stringArray" },
+    confidence: { column: "confidence", type: "number" },
+    validationStatus: { column: "validationStatus", type: "string" },
+    evidenceRevisionIds: { column: "evidenceRevisionIds", type: "stringArray" },
+    validatedBy: { column: "validatedBy", type: "string" },
+    validatedAt: { column: "validatedAt", type: "date" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var ensuredSpreadsheetId = "";
+  function ensureSheet_(spreadsheetId) {
+    if (ensuredSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+        ensuredSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function repo(spreadsheetId) {
+    ensureSheet_(spreadsheetId);
+    return new SheetRepository(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+  }
+  function canOverwriteWithSuggestion(existing) {
+    return !existing || existing.validationStatus === "suggested";
+  }
+  function labelsToRetireByOrigin(rows, origin, keepCodes) {
+    const keep = new Set(keepCodes);
+    return rows.filter((row) => row.origin === origin && !keep.has(row.labelCode));
+  }
+  function computeEffectiveCodes(rows) {
+    const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
+    if (validated.length) return validated;
+    return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+  }
+  function planEntityLabelWrites(entityId, existingRows, plan, now) {
+    const byId = new Map(existingRows.map((row) => [row.id, row]));
+    const toInsert = [];
+    const toUpdate = [];
+    (plan.suggested || []).forEach(({ labelCode, ruleIds, confidence }) => {
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = byId.get(id);
+      if (!canOverwriteWithSuggestion(existing)) return;
+      const normalizedRuleIds = ruleIds || [];
+      const normalizedConfidence = confidence != null ? confidence : null;
+      if (!existing) {
+        toInsert.push({
+          id,
+          entityId,
+          labelCode,
+          origin: "rule",
+          disposition: "include",
+          propagation: "self_only",
+          ruleIds: normalizedRuleIds,
+          confidence: normalizedConfidence,
+          validationStatus: "suggested",
+          evidenceRevisionIds: [],
+          validatedBy: "",
+          validatedAt: "",
+          status: "active"
+        });
+        return;
+      }
+      const unchanged = existing.status === "active" && sameStringArray(existing.ruleIds, normalizedRuleIds) && existing.confidence === normalizedConfidence;
+      if (unchanged) return;
+      toUpdate.push({ id, status: "active", ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
+    });
+    (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
+      const id = Ids.labelId(entityId, labelCode);
+      const existing = byId.get(id);
+      const normalizedValidatedBy = validatedBy || "";
+      if (!existing) {
+        toInsert.push({
+          id,
+          entityId,
+          labelCode,
+          origin,
+          disposition: "include",
+          propagation: "to_chunks",
+          ruleIds: [],
+          confidence: null,
+          validationStatus: "validated",
+          evidenceRevisionIds: [],
+          validatedBy: normalizedValidatedBy,
+          validatedAt: now,
+          status: "active"
+        });
+        return;
+      }
+      const unchanged = existing.status === "active" && existing.origin === origin && existing.disposition === "include" && existing.propagation === "to_chunks" && existing.validationStatus === "validated" && existing.validatedBy === normalizedValidatedBy;
+      if (unchanged) return;
+      toUpdate.push({
+        id,
+        status: "active",
+        origin,
+        disposition: "include",
+        propagation: "to_chunks",
+        validationStatus: "validated",
+        validatedBy: normalizedValidatedBy,
+        validatedAt: now
+      });
+    });
+    const keepByOrigin = /* @__PURE__ */ new Map();
+    (plan.validated || []).forEach(({ labelCode, origin }) => {
+      if (!keepByOrigin.has(origin)) keepByOrigin.set(origin, []);
+      keepByOrigin.get(origin).push(labelCode);
+    });
+    (plan.reconcileOrigins || []).forEach((origin) => {
+      const alreadyQueued = new Set(toUpdate.map((u) => u.id));
+      labelsToRetireByOrigin(existingRows, origin, keepByOrigin.get(origin) || []).forEach((row) => {
+        if (!alreadyQueued.has(row.id)) toUpdate.push({ id: row.id, status: "deleted" });
+      });
+    });
+    return { toInsert, toUpdate };
+  }
+  var EntityLabels = class {
+    /**
+     * Réconciliation en un lot pour une entité : une lecture, puis les
+     * insertions/mises à jour nécessaires (souvent aucune, sur un re-scan
+     * sans changement — alors aucune écriture ni relecture). Remplace un
+     * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
+     * relisant toute la feuille sans cache.
+     */
+    static reconcile(indexSpreadsheetId, entityId, plan) {
+      const r = repo(indexSpreadsheetId);
+      const existingRows = r.findBy((row) => row.entityId === entityId);
+      const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
+      if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
+      if (toInsert.length) r.insertManyWithId(toInsert);
+      if (toUpdate.length) r.updateMany(toUpdate);
+      return computeEffectiveCodes(r.findBy((row) => row.entityId === entityId));
+    }
+    static forEntity(indexSpreadsheetId, entityId) {
+      return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
+    }
+    static list(indexSpreadsheetId, filter) {
+      return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+    }
+  };
+  function dedupe(codes) {
+    return Array.from(new Set(codes)).sort();
+  }
+  function sameStringArray(a, b) {
+    return a.length === b.length && a.every((value, i) => value === b[i]);
+  }
+
   // ../core/src/referentiel/types.ts
+  var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
+  function isValidProjectStatus(value) {
+    return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
+  }
+  function projectStatusOrNull(value) {
+    return isValidProjectStatus(value) ? value : null;
+  }
   var PROJECTS_SHEET_NAME = "PROJECTS";
   var PROJECTS_SCHEMA = {
     code: { column: "code", type: "string" },
     label: { column: "label", type: "string" },
     scope: { column: "scope", type: "string" },
     projectStatus: { column: "projectStatus", type: "string" },
-    lead: { column: "lead", type: "string" },
     startDate: { column: "startDate", type: "string" },
     endDate: { column: "endDate", type: "string" },
-    gmailLabelId: { column: "gmailLabelId", type: "string" },
-    gmailLabelName: { column: "gmailLabelName", type: "string" }
+    // Colonnes restées au nom singulier (compat avec les classeurs déjà en
+    // production, contenant un ID/nom seuls) — un ID isolé se relit comme une
+    // liste à un élément, aucune migration de colonne nécessaire.
+    gmailLabelIds: { column: "gmailLabelId", type: "stringArray" },
+    gmailLabelNames: { column: "gmailLabelName", type: "stringArray" },
+    spreadsheetId: { column: "spreadsheetId", type: "string" },
+    parentCode: { column: "parentCode", type: "string" },
+    milestonesSpreadsheetId: { column: "milestonesSpreadsheetId", type: "string" }
   };
-  var THEMES_SHEET_NAME = "THEMES";
-  var THEMES_SCHEMA = {
-    code: { column: "code", type: "string" },
-    label: { column: "label", type: "string" }
-  };
-  var SUBTHEMES_SHEET_NAME = "SUBTHEMES";
-  var SUBTHEMES_SCHEMA = {
+  var LABELS_SHEET_NAME = "LABELS";
+  var LABELS_SCHEMA = {
     code: { column: "code", type: "string" },
     label: { column: "label", type: "string" },
-    themeCode: { column: "themeCode", type: "string" }
+    gmailLabelId: { column: "gmailLabelId", type: "string" }
   };
+  function planLabelSyncFromGmail(existingRows, gmailLabels) {
+    const indexByGmailId = /* @__PURE__ */ new Map();
+    const legacyIndexByCode = /* @__PURE__ */ new Map();
+    existingRows.forEach((row, i) => {
+      if (row.gmailLabelId) indexByGmailId.set(row.gmailLabelId, i);
+      else if (row.code && !legacyIndexByCode.has(row.code)) legacyIndexByCode.set(row.code, i);
+    });
+    const toRename = [];
+    const toAdopt = [];
+    const toInsert = [];
+    const claimedRows = /* @__PURE__ */ new Set();
+    gmailLabels.forEach(({ gmailLabelId, code, label }) => {
+      const rowIndex = indexByGmailId.get(gmailLabelId);
+      if (rowIndex !== void 0 && !claimedRows.has(rowIndex)) {
+        claimedRows.add(rowIndex);
+        const existing = existingRows[rowIndex];
+        if (existing.code !== code || existing.label !== label) {
+          toRename.push({ rowIndex, code, label });
+        }
+        return;
+      }
+      const legacyRowIndex = legacyIndexByCode.get(code);
+      if (legacyRowIndex !== void 0 && !claimedRows.has(legacyRowIndex)) {
+        claimedRows.add(legacyRowIndex);
+        toAdopt.push({ rowIndex: legacyRowIndex, code, label, gmailLabelId });
+        return;
+      }
+      toInsert.push({ code, label, gmailLabelId });
+    });
+    const toRemove = [];
+    existingRows.forEach((_, i) => {
+      if (!claimedRows.has(i)) toRemove.push(i);
+    });
+    return { toRename, toAdopt, toInsert, toRemove };
+  }
+  function planLabelCodeDelta(existingRows, plan) {
+    const removedIndices = new Set(plan.toRemove);
+    const codeByRenamedIndex = new Map(plan.toRename.map((r) => [r.rowIndex, r.code]));
+    const codeByAdoptedIndex = new Map(plan.toAdopt.map((a) => [a.rowIndex, a.code]));
+    const finalCodes = /* @__PURE__ */ new Set();
+    existingRows.forEach((row, i) => {
+      if (removedIndices.has(i)) return;
+      const code = codeByRenamedIndex.get(i) || codeByAdoptedIndex.get(i) || row.code;
+      if (code) finalCodes.add(code);
+    });
+    plan.toInsert.forEach((entry) => {
+      if (entry.code) finalCodes.add(entry.code);
+    });
+    const renamed = [];
+    plan.toRename.forEach(({ rowIndex, code }) => {
+      const from = existingRows[rowIndex].code;
+      if (from && from !== code && !finalCodes.has(from)) renamed.push({ from, to: code });
+    });
+    const removed = Array.from(
+      new Set(plan.toRemove.map((i) => existingRows[i].code).filter((code) => code && !finalCodes.has(code)))
+    ).sort();
+    return { renamed, removed };
+  }
+  function planSourceLabelCodeRewrites(sources, delta) {
+    if (!delta.renamed.length && !delta.removed.length) return [];
+    const renameByCode = new Map(delta.renamed.map(({ from, to }) => [from, to]));
+    const removedCodes = new Set(delta.removed);
+    const updates = [];
+    sources.forEach((source) => {
+      const current = source.labelCodes || [];
+      const next = Array.from(
+        new Set(current.map((code) => renameByCode.get(code) || code).filter((code) => code && !removedCodes.has(code)))
+      ).sort();
+      const currentAsSet = Array.from(new Set(current.filter(Boolean))).sort();
+      if (next.join("\0") !== currentAsSet.join("\0")) updates.push({ id: source.id, labelCodes: next });
+    });
+    return updates;
+  }
   var SOFTWARE_SHEET_NAME = "SOFTWARE";
   var SOFTWARE_SCHEMA = {
     code: { column: "code", type: "string" },
@@ -460,6 +745,20 @@ var App = (() => {
     mimeTypes: { column: "mimeTypes", type: "stringArray" },
     extractor: { column: "extractor", type: "string" }
   };
+  var DRIVE_SOURCES_SHEET_NAME = "DRIVE_SOURCES";
+  var DRIVE_SOURCES_SCHEMA = {
+    id: { column: "id", type: "string" },
+    driveId: { column: "driveId", type: "string" },
+    shortcutId: { column: "shortcutId", type: "string" },
+    itemType: { column: "itemType", type: "string" },
+    kind: { column: "kind", type: "string" },
+    displayName: { column: "displayName", type: "string" },
+    projectCodes: { column: "projectCodes", type: "stringArray" },
+    labelCodes: { column: "labelCodes", type: "stringArray" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var DOCUMENTS_SHEET_NAME = "DOCUMENTS";
   var DOCUMENTS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -469,13 +768,15 @@ var App = (() => {
     mimeType: { column: "mimeType", type: "string" },
     typeCode: { column: "typeCode", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     documentDate: { column: "documentDate", type: "string" },
     author: { column: "author", type: "string" },
     contentHash: { column: "contentHash", type: "string" },
     contentFileId: { column: "contentFileId", type: "string" },
+    extractorVersion: { column: "extractorVersion", type: "string" },
+    chunkerVersion: { column: "chunkerVersion", type: "string" },
+    contentFormatVersion: { column: "contentFormatVersion", type: "string" },
     scanDate: { column: "scanDate", type: "string" },
     scanStatus: { column: "scanStatus", type: "string" },
     documentStatus: { column: "documentStatus", type: "string" },
@@ -493,8 +794,7 @@ var App = (() => {
     subject: { column: "subject", type: "string" },
     summary: { column: "summary", type: "string" },
     projectCode: { column: "projectCode", type: "string" },
-    themes: { column: "themes", type: "stringArray" },
-    subThemes: { column: "subThemes", type: "stringArray" },
+    labels: { column: "labels", type: "stringArray" },
     software: { column: "software", type: "stringArray" },
     participants: { column: "participants", type: "stringArray" },
     startDate: { column: "startDate", type: "string" },
@@ -527,12 +827,12 @@ var App = (() => {
   };
 
   // ../core/src/referentiel/index.ts
+  var INDEX_WORKBOOK_TITLE2 = "MyAssistant_Index";
   var CACHE_TTL_SECONDS = 21600;
-  var CACHE_VERSION = "v1";
+  var CACHE_VERSION = "v4";
   var REFERENCE_TABLE_CACHE_KEYS = [
     "projects",
-    "themes",
-    "subThemes",
+    "labels",
     "software",
     "people",
     "statuses",
@@ -557,6 +857,12 @@ var App = (() => {
     if (type === "boolean") return raw === true || String(raw).trim().toLowerCase() === "true";
     if (type === "number") return raw === "" || raw === null || raw === void 0 ? null : Number(raw);
     return raw === null || raw === void 0 ? "" : String(raw);
+  }
+  function defaultForType(type) {
+    if (type === "stringArray") return [];
+    if (type === "boolean") return false;
+    if (type === "number") return null;
+    return "";
   }
   function readReferenceTable(sheetName, columnMap, cacheKey) {
     const cache = CacheService.getScriptCache();
@@ -583,6 +889,9 @@ var App = (() => {
     const rows = [];
     values.forEach((row) => {
       const obj = {};
+      Object.entries(columnMap).forEach(([field, def]) => {
+        obj[field] = defaultForType(def.type);
+      });
       let hasKey = false;
       fieldByIndex.forEach((mapping, index) => {
         if (!mapping) return;
@@ -595,20 +904,151 @@ var App = (() => {
     cache.put(key, JSON.stringify(rows), CACHE_TTL_SECONDS);
     return rows;
   }
+  function upsertReferenceRow(sheetName, columnMap, patch) {
+    var _a;
+    const ss = SpreadsheetApp.openById(referentielId());
+    const sheet = ss.getSheetByName(sheetName);
+    if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+    const lastCol = sheet.getLastColumn();
+    let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+    const missingColumns = Object.values(columnMap).map((c) => c.column).filter((c) => !headers.includes(c));
+    if (missingColumns.length) {
+      headers = headers.concat(missingColumns);
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    }
+    const fieldByColumn = {};
+    Object.entries(columnMap).forEach(([field, def]) => fieldByColumn[def.column] = field);
+    const codeColumn = (_a = columnMap.code) == null ? void 0 : _a.column;
+    if (!codeColumn) throw new ReferentielError(`No "code" field declared for "${sheetName}".`);
+    const codeColIndex = headers.indexOf(codeColumn);
+    const lastRow = sheet.getLastRow();
+    const existingCodes = lastRow >= 2 ? sheet.getRange(2, codeColIndex + 1, lastRow - 1, 1).getValues().map((r) => String(r[0] || "")) : [];
+    const dataRowIndex = existingCodes.indexOf(patch.code);
+    const targetRow = dataRowIndex === -1 ? lastRow + 1 : dataRowIndex + 2;
+    const currentValues = dataRowIndex === -1 ? headers.map(() => "") : sheet.getRange(targetRow, 1, 1, headers.length).getValues()[0];
+    const newValues = headers.map((header, i) => {
+      const field = fieldByColumn[header];
+      if (field && field in patch) return serializeValue(patch[field], columnMap[field].type);
+      return currentValues[i];
+    });
+    sheet.getRange(targetRow, 1, 1, headers.length).setValues([newValues]);
+    const result = {};
+    headers.forEach((header, i) => {
+      const field = fieldByColumn[header];
+      if (field) result[field] = coerce(newValues[i], columnMap[field].type);
+    });
+    return result;
+  }
   var Referentiel = class _Referentiel {
     static projects() {
-      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects");
+      return readReferenceTable(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, "projects").map((project) => ({ ...project, projectStatus: projectStatusOrNull(project.projectStatus) }));
     }
     /** Résolution par ID de label Gmail — jamais par nom (règle d'or #4). */
     static projectByGmailLabelId(labelId) {
-      return _Referentiel.projects().find((p) => p.gmailLabelId === labelId) || null;
+      return _Referentiel.projects().find((p) => p.gmailLabelIds.includes(labelId)) || null;
     }
-    static themes() {
-      return readReferenceTable(THEMES_SHEET_NAME, THEMES_SCHEMA, "themes");
+    /**
+     * Crée ou met à jour un projet — seuls les champs présents dans `patch`
+     * sont écrits, les autres colonnes d'une ligne existante sont préservées
+     * (l'écran d'administration modifie une section à la fois, jamais la ligne
+     * entière). Invalide le cache pour que la lecture suivante voie l'écriture.
+     */
+    static upsertProject(patch) {
+      const saved = upsertReferenceRow(PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return { ...saved, projectStatus: projectStatusOrNull(saved.projectStatus) };
     }
-    static subThemes(themeCode) {
-      const all = readReferenceTable(SUBTHEMES_SHEET_NAME, SUBTHEMES_SCHEMA, "subThemes");
-      return themeCode ? all.filter((s) => s.themeCode === themeCode) : all;
+    static labels() {
+      return readReferenceTable(LABELS_SHEET_NAME, LABELS_SCHEMA, "labels");
+    }
+    /** Crée ou renomme un label — seule la table de vocabulaire, jamais un libellé libre ; pas les associations ENTITY_LABELS qui la référencent. */
+    static upsertLabel(patch) {
+      const saved = upsertReferenceRow(LABELS_SHEET_NAME, LABELS_SCHEMA, patch);
+      _Referentiel.invalidateCache();
+      return saved;
+    }
+    /**
+     * Synchronise LABELS depuis Gmail (source de vérité, voir mail/labels.ts)
+     * en un seul passage — une lecture, un lot de renommages en place, un lot
+     * d'insertions, un retrait des lignes devenues sans correspondance.
+     * Un label déjà importé est retrouvé par `gmailLabelId`, jamais par
+     * code/nom : un renommage dans Gmail renomme la ligne existante au
+     * prochain import au lieu d'en créer une seconde.
+     *
+     * Exception unique et transitoire : une ligne héritée sans `gmailLabelId`
+     * (importée avant l'ajout de la colonne, que la migration ne backfille
+     * pas) est rattachée une fois par `code`, puis suit la règle générale.
+     *
+     * `LABELS` étant un miroir de Gmail (voir `planLabelSyncFromGmail`),
+     * toute ligne sans label Gmail correspondant est retirée — c'est ce
+     * qui fait disparaître l'ancien nom après un renommage.
+     *
+     * Les codes étant stockés en dur dans `DRIVE_SOURCES.labelCodes`, un
+     * renommage ou un retrait y est propagé dans la foulée : c'est le seul
+     * point où un code change, donc le seul endroit d'où la propagation ne
+     * peut pas être oubliée.
+     */
+    static syncLabelsFromGmail(gmailLabels) {
+      const ss = SpreadsheetApp.openById(referentielId());
+      const sheet = ss.getSheetByName(LABELS_SHEET_NAME);
+      if (!sheet) throw new ReferentielError(`Sheet "${LABELS_SHEET_NAME}" not found in referentiel.`);
+      const lastCol = sheet.getLastColumn();
+      let headers = lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim()) : [];
+      const missingColumns = Object.values(LABELS_SCHEMA).map((c) => c.column).filter((c) => !headers.includes(c));
+      if (missingColumns.length) {
+        headers = headers.concat(missingColumns);
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+      const codeColIndex = headers.indexOf(LABELS_SCHEMA.code.column);
+      const labelColIndex = headers.indexOf(LABELS_SCHEMA.label.column);
+      const gmailIdColIndex = headers.indexOf(LABELS_SCHEMA.gmailLabelId.column);
+      const lastRow = sheet.getLastRow();
+      const values = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+      const existingRows = values.map((row) => ({
+        code: String(row[codeColIndex] || ""),
+        label: String(row[labelColIndex] || ""),
+        gmailLabelId: String(row[gmailIdColIndex] || "")
+      }));
+      const plan = planLabelSyncFromGmail(existingRows, gmailLabels);
+      const { toRename, toAdopt, toInsert, toRemove } = plan;
+      if (!toRename.length && !toAdopt.length && !toInsert.length && !toRemove.length) {
+        return { imported: 0, renamed: 0, adopted: 0, removed: 0, sourcesRewritten: 0 };
+      }
+      toRename.forEach(({ rowIndex, code, label }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+      });
+      toAdopt.forEach(({ rowIndex, code, label, gmailLabelId }) => {
+        values[rowIndex][codeColIndex] = code;
+        values[rowIndex][labelColIndex] = label;
+        values[rowIndex][gmailIdColIndex] = gmailLabelId;
+      });
+      const removed = new Set(toRemove);
+      const finalRows = values.filter((_, i) => !removed.has(i));
+      toInsert.forEach((entry) => {
+        const row = headers.map(() => "");
+        row[codeColIndex] = entry.code;
+        row[labelColIndex] = entry.label;
+        row[gmailIdColIndex] = entry.gmailLabelId;
+        finalRows.push(row);
+      });
+      if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, headers.length).clearContent();
+      if (finalRows.length) sheet.getRange(2, 1, finalRows.length, headers.length).setValues(finalRows);
+      const codeDelta = planLabelCodeDelta(existingRows, plan);
+      let sourceRewrites = [];
+      if (codeDelta.renamed.length || codeDelta.removed.length) {
+        const sources = driveSourcesRepo();
+        sourceRewrites = planSourceLabelCodeRewrites(sources.findAll(true), codeDelta);
+        if (sourceRewrites.length) sources.updateMany(sourceRewrites);
+      }
+      _Referentiel.invalidateCache();
+      return {
+        imported: toInsert.length,
+        renamed: toRename.length,
+        adopted: toAdopt.length,
+        removed: toRemove.length,
+        sourcesRewritten: sourceRewrites.length
+      };
     }
     static software(role) {
       const all = readReferenceTable(SOFTWARE_SHEET_NAME, SOFTWARE_SCHEMA, "software");
@@ -626,6 +1066,10 @@ var App = (() => {
     }
     static docTypes() {
       return readReferenceTable(DOC_TYPES_SHEET_NAME, DOC_TYPES_SCHEMA, "docTypes");
+    }
+    /** Sources Drive gouvernées ; les tombstones ne sont exposés que sur demande explicite. */
+    static driveSources(includeDeleted = false) {
+      return driveSourcesRepo().findAll(includeDeleted);
     }
     /** Pré-classification par regex (§5.1) — seules les règles actives sont retournées. */
     static classificationRules() {
@@ -652,16 +1096,18 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
+    static entityLabels(filter) {
+      return EntityLabels.list(indexId(), filter);
+    }
     /** Résolution générique par code contre l'une des tables de référence. */
     static resolve(collection, code) {
       const needle = code.trim().toUpperCase();
       switch (collection) {
         case "projects":
           return _Referentiel.projects().find((p) => p.code === needle) || null;
-        case "themes":
-          return _Referentiel.themes().find((t) => t.code === needle) || null;
-        case "subThemes":
-          return _Referentiel.subThemes().find((s) => s.code === needle) || null;
+        case "labels":
+          return _Referentiel.labels().find((l) => l.code === needle) || null;
         case "software":
           return _Referentiel.software().find((l) => l.code === needle) || null;
         case "people":
@@ -678,6 +1124,27 @@ var App = (() => {
   };
   function documentsRepo() {
     return new SheetRepository(indexId(), DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA, () => Ids.next("DOC"));
+  }
+  var ensuredDriveSourcesSpreadsheetId = "";
+  function driveSourcesRepo() {
+    const spreadsheetId = indexId();
+    if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(3e4);
+      try {
+        if (ensuredDriveSourcesSpreadsheetId !== spreadsheetId) {
+          ensureWorkbook(
+            spreadsheetId,
+            INDEX_WORKBOOK_TITLE2,
+            [[DRIVE_SOURCES_SHEET_NAME, schemaColumns(DRIVE_SOURCES_SCHEMA)]]
+          );
+          ensuredDriveSourcesSpreadsheetId = spreadsheetId;
+        }
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    return new SheetRepository(spreadsheetId, DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA, () => Ids.next("SRC"));
   }
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
@@ -705,11 +1172,11 @@ var App = (() => {
      * connecteur qui relie deux fois les mêmes entités est donc un no-op.
      */
     static link(referentielSpreadsheetId, sourceId, targetId, relation, createdBy = "") {
-      const repo = _LinkGraph.repo(referentielSpreadsheetId);
+      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
       const id = Ids.linkId(sourceId, relation, targetId);
-      const existing = repo.findById(id);
+      const existing = repo2.findById(id);
       if (existing) return existing;
-      return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
+      return repo2.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
     }
     /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
     static neighbors(referentielSpreadsheetId, id, relation) {
@@ -720,13 +1187,14 @@ var App = (() => {
       return _LinkGraph.repo(referentielSpreadsheetId).findAll().filter((l) => l.targetId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.sourceId, relation: l.relation }));
     }
     static unlink(referentielSpreadsheetId, sourceId, targetId, relation) {
-      const repo = _LinkGraph.repo(referentielSpreadsheetId);
+      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
       const id = Ids.linkId(sourceId, relation, targetId);
-      if (repo.findById(id)) repo.softDelete(id);
+      if (repo2.findById(id)) repo2.softDelete(id);
     }
   };
 
   // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
     static contentHash(extractedText) {
@@ -744,6 +1212,20 @@ var App = (() => {
     /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
     static writeContent(folderId, filename, content) {
       return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
     }
     static writeOrOverwrite(folderId, filename, content) {
       const folder = DriveApp.getFolderById(folderId);
@@ -806,6 +1288,44 @@ var App = (() => {
         if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
       }
       return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
     }
     /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
     static trashFile(fileId) {

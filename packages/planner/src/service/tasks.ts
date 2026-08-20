@@ -84,7 +84,7 @@ export function createTask(taskFormData: TaskFormData): TaskResult {
   const id = Ids.next('TSK');
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -125,7 +125,7 @@ export function updateTask(taskFormData: TaskFormData): TaskResult {
   if (!taskFormData || !taskFormData.id) throw new Error('Missing task ID for update.');
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -193,7 +193,7 @@ export function updateTaskSchedule(id: string, startISO: string, endISO: string)
   if (String(endISO) < String(startISO)) throw new Error('The end date must be on or after the start date.');
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -238,7 +238,7 @@ export interface DeleteResult {
 
 export function deleteTask(id: string): DeleteResult {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -299,7 +299,7 @@ export function addDependency(fromId: string, toId: string): DependencyResult {
   if (fromId === toId) throw new Error('A task cannot depend on itself.');
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -344,7 +344,7 @@ export interface RemoveDependencyResult {
 
 export function removeDependency(fromId: string, toId: string): RemoveDependencyResult {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -373,7 +373,7 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
   if (draggedId === targetId) return { moved: false };
 
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000); // Augmenté de 20s à 30s pour éviter les timeouts
   try {
     assertIsAdmin();
     const schema = getSchema(false);
@@ -390,30 +390,23 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
     }
 
     const sourceRow = resolveRow(draggedId, schema);
+    const targetRow = resolveRow(targetId, schema);
     const rowValues = sheet.getRange(sourceRow, 1, 1, schema.columnCount).getValues();
+
+    // Invalider le cache avant les modifications Sheets pour éviter les surprises
+    cacheRemove(CACHE_KEYS.IDROWMAP);
 
     sheet.deleteRow(sourceRow);
 
-    let map = cacheGet<Record<string, number>>(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-    delete map[draggedId];
-    Object.keys(map).forEach(id => {
-      if (map[id] > sourceRow) map[id]--;
-    });
-    cacheSet(CACHE_KEYS.IDROWMAP, map);
-
-    const targetRow = resolveRow(targetId, schema);
-    const destinationRow = insertBefore ? targetRow : targetRow + 1;
+    const destinationRow = insertBefore
+      ? (targetRow > sourceRow ? targetRow - 1 : targetRow)
+      : (targetRow > sourceRow ? targetRow : targetRow + 1);
 
     sheet.insertRowBefore(destinationRow);
     sheet.getRange(destinationRow, 1, 1, schema.columnCount).setValues(rowValues);
 
-    map = cacheGet<Record<string, number>>(CACHE_KEYS.IDROWMAP) || rebuildIdRowMap(schema);
-    Object.keys(map).forEach(id => {
-      if (map[id] >= destinationRow) map[id]++;
-    });
-    map[draggedId] = destinationRow;
-    cacheSet(CACHE_KEYS.IDROWMAP, map);
-
+    // Reconstruire le cache une seule fois après toutes les modifications
+    rebuildIdRowMap(schema);
     cacheRemove(CACHE_KEYS.TASKS);
 
     return { moved: true };

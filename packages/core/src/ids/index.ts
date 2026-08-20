@@ -15,7 +15,7 @@
 
 import { LockTimeoutError } from '../errors';
 
-export type EntityPrefix = 'DOC' | 'CHK' | 'THR' | 'MSG' | 'MTG' | 'ACT' | 'TSK' | 'DEC' | 'RSK';
+export type EntityPrefix = 'SRC' | 'DOC' | 'CHK' | 'THR' | 'MSG' | 'MTG' | 'ACT' | 'TSK' | 'DEC' | 'RSK';
 
 const SEQUENCE_WIDTH = 6;
 const LOCK_TIMEOUT_MS = 30000;
@@ -71,5 +71,35 @@ export class Ids {
       .map(b => (b & 0xff).toString(16).padStart(2, '0'))
       .join('');
     return `LNK-${hex}`;
+  }
+
+  /**
+   * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+   * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+   * révision au contenu identique (même chunk, même hash) produit toujours
+   * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+   */
+  static chunkRevisionId(chunkId: string, contentHash: string): string {
+    const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+    const hex = digestBytes
+      .slice(0, 6)
+      .map(b => (b & 0xff).toString(16).padStart(2, '0'))
+      .join('');
+    return `CRV-${hex}`;
+  }
+
+  /**
+   * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+   * — même construction que `linkId`/`chunkRevisionId`. La même association
+   * (entité, code) produit toujours le même ID : une règle qui re-matche
+   * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+   */
+  static labelId(entityId: string, labelCode: string): string {
+    const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+    const hex = digestBytes
+      .slice(0, 6)
+      .map(b => (b & 0xff).toString(16).padStart(2, '0'))
+      .join('');
+    return `LBL-${hex}`;
   }
 }

@@ -14,10 +14,16 @@
  * jamais par contenu. Fenêtre glissante + promotion + liste blanche
  * (§5.2.1/§5.2.2). Aucune pièce jointe ingérée automatiquement (règle
  * d'or #10) — `hasAttachments` n'est qu'un signal enregistré.
+ *
+ * Labels de classification (`ThreadEntry.labels`) : Gmail est l'unique
+ * référentiel, jamais d'édition manuelle côté MyAssistant. Les labels
+ * réellement appliqués au fil sont importés à chaque scan (origin:'gmail',
+ * voir core/labels), hors labels de routage (projet, permanent) déjà
+ * capturés par projectCode/regime.
  */
 
-import { getConfig, Referentiel, threadsRepo, emailsRepo, ThreadEntry, DriveIndex } from '@myassistant/core';
-import { listActiveProjectLabels, resolvePermanentLabelId } from './labels';
+import { getConfig, Referentiel, threadsRepo, emailsRepo, ThreadEntry, DriveIndex, Ids, EntityLabels } from '@myassistant/core';
+import { listActiveProjectLabels, resolvePermanentLabelId, listUserGmailLabels, sanitizeLabelCode } from './labels';
 import { cleanMailBody, extractPlainTextBody } from './clean';
 
 export interface MailFetchResult {
@@ -33,17 +39,30 @@ const MAX_THREADS_PER_PROJECT_PER_RUN = 25;
 export function fetchAndIngestMailThreads(): MailFetchResult {
   const config = getConfig();
   const projectLabels = listActiveProjectLabels();
+  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
+
+  // Important : sortir avant resolvePermanentLabelId(), qui appelle lui-même
+  // l'API Gmail. Aucun projet actif signifie réellement zéro lecture Gmail.
+  if (projectLabels.length === 0) return result;
+
+  const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
   const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
   const windowStartMs = Date.now() - config.mailWindowDays * 86400000;
+
+  // Gmail est le référentiel des labels de classification des threads (pas de
+  // gestion manuelle côté MyAssistant) : résolus une fois par run, jamais par
+  // thread — un appel Gmail de plus par fil serait un gaspillage de quota.
+  // Les labels de routage (projet, permanent) sont exclus : déjà capturés par
+  // projectCode/regime, les reprendre comme "labels de contenu" ferait doublon.
+  const gmailLabelById = new Map(listUserGmailLabels().map(l => [l.id, l.name]));
+  const routingLabelIds = new Set([...projectLabels.map(({ labelId }) => labelId), permanentLabelId].filter((id): id is string => !!id));
 
   const existingThreads = threadsRepo().findAll();
   const existingByGmailId = new Map(existingThreads.map(t => [t.gmailThreadId, t]));
 
-  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
-
   // Fils déjà connus, non permanents, désormais hors fenêtre : journalisés (perte observable), pas re-scannés.
   existingThreads.forEach(t => {
-    if (t.regime === 'permanent') return;
+    if (!activeProjectCodes.has(t.projectCode) || t.regime === 'permanent') return;
     const lastMs = new Date(t.lastMessageDate).getTime();
     if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
   });
@@ -53,7 +72,19 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
     // (voir §3.6), @types/google-apps-script type juste ces sous-espaces en optionnels.
     const page = Gmail.Users!.Threads!.list('me', { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
     (page.threads || []).forEach(stub => {
-      processThread(stub.id!, project.code, permanentLabelId, windowStartMs, existingByGmailId, config.mailSenderWhitelist, config.contentFolderId, result);
+      processThread(
+        stub.id!,
+        project.code,
+        permanentLabelId,
+        windowStartMs,
+        existingByGmailId,
+        config.mailSenderWhitelist,
+        config.contentFolderId,
+        config.indexSpreadsheetId,
+        gmailLabelById,
+        routingLabelIds,
+        result
+      );
     });
   });
 
@@ -68,6 +99,9 @@ function processThread(
   existingByGmailId: Map<string, ThreadEntry>,
   senderWhitelist: string[],
   contentFolderId: string,
+  indexSpreadsheetId: string,
+  gmailLabelById: Map<string, string>,
+  routingLabelIds: Set<string>,
   result: MailFetchResult
 ): void {
   const full = Gmail.Users!.Threads!.get('me', gmailThreadId, { format: 'full' });
@@ -106,14 +140,33 @@ function processThread(
     .join('\n\n---\n\n');
   const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || 'Aucun contenu.');
 
+  // Alloué avant l'écriture ENTITY_LABELS, qui a besoin de l'entityId — même
+  // raison que documentId dans discovery.ts (insertWithId plus bas plutôt
+  // qu'un insert() suivi d'un second appel).
+  const threadId = existing?.id || Ids.next('THR');
+
+  // Gmail est le référentiel : les labels réellement appliqués au fil
+  // deviennent ses labels de classification, hors labels de routage (déjà
+  // capturés par projectCode/regime). Réconciliation par origin:'gmail'
+  // uniquement — n'affecterait aucun autre mécanisme même s'il existait.
+  const appliedGmailLabelIds = new Set<string>();
+  messages.forEach(m => (m.labelIds || []).forEach(id => appliedGmailLabelIds.add(id)));
+  const contentLabelCodes = Array.from(appliedGmailLabelIds)
+    .filter(id => gmailLabelById.has(id) && !routingLabelIds.has(id))
+    .map(id => sanitizeLabelCode(gmailLabelById.get(id)!))
+    .filter(Boolean);
+  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+    validated: contentLabelCodes.map(labelCode => ({ labelCode, origin: 'gmail' as const })),
+    reconcileOrigins: ['gmail']
+  });
+
   const threadPatch: Omit<ThreadEntry, 'id' | 'createdAt' | 'updatedAt'> = {
     gmailThreadId,
     subject: headerValue(lastMessage, 'Subject') || existing?.subject || '',
     // Une phrase de résumé (§4.3.4) : jamais générée automatiquement ici (§1, aucun appel modèle) — laissée à compléter à la main dans la feuille THREADS.
     summary: existing?.summary || '',
     projectCode,
-    themes: existing?.themes || [],
-    subThemes: existing?.subThemes || [],
+    labels: effectiveLabels,
     software: existing?.software || [],
     participants: existing?.participants || resolveParticipants(messages),
     startDate: existing?.startDate || new Date(Number(messages[0].internalDate)).toISOString(),
@@ -128,13 +181,10 @@ function processThread(
     scanDate: new Date().toISOString()
   };
 
-  let threadId: string;
   if (existing) {
     threadsRepo().update(existing.id, threadPatch);
-    threadId = existing.id;
   } else {
-    const created = threadsRepo().insert(threadPatch);
-    threadId = created.id;
+    const created = threadsRepo().insertWithId({ ...threadPatch, id: threadId });
     existingByGmailId.set(gmailThreadId, created);
   }
   result.threadsUpdated++;

@@ -60,7 +60,7 @@ function safeSearchIndex(text: string, pattern: string): number {
 export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return '';
 
-  if (payload.mimeType === 'text/plain' && payload.body?.data) {
+  if (payload.mimeType === 'text/plain' && typeof payload.body?.data === 'string' && payload.body.data) {
     return decodeBase64Url(payload.body.data);
   }
 
@@ -72,7 +72,15 @@ export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.Mess
   return '';
 }
 
+/**
+ * `data` vient de l'API Gmail (frontière externe, jamais garantie par le
+ * typage TypeScript à l'exécution) — un corps vide ou une pièce jointe sans
+ * texte peut renvoyer autre chose qu'une chaîne selon le message. Un
+ * message dont le décodage échoue perd son corps mais ne doit jamais faire
+ * planter tout le scan (voir safeSearchIndex, même principe).
+ */
 function decodeBase64Url(data: string): string {
+  if (typeof data !== 'string') return '';
   const normalized = data.replace(/-/g, '+').replace(/_/g, '/');
   try {
     return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString('UTF-8');

@@ -1,40 +1,81 @@
 /**
- * Balayage des dossiers Drive (ARCHITECTURE.md §5.1) — une seule logique
- * de découverte, tous types de documents confondus, notes de réunion
- * comprises. Récursif sur `scanFolderIds` ; l'ordre de retour est
- * déterministe (tri par ID) puisque `JobRunner` s'appuie sur un curseur
- * positionnel entre deux exécutions (voir core/jobs).
+ * Découverte Drive. Les sources individuelles portent une autorisation
+ * explicite dans DRIVE_SOURCES et sont revalidées avant le premier accès à
+ * leur cible. Les dossiers historiques restent un périmètre global tant que
+ * leur propre association projet n'est pas livrée.
  */
 
-import { getConfig, Referentiel, documentsRepo, DocumentEntry, DriveIndex } from '@myassistant/core';
-import { extractContent, cleanExtractedText, ExtractionChunk } from '../extractors';
+import {
+  getConfig,
+  Referentiel,
+  documentsRepo,
+  chunksRepo,
+  chunkRevisionsRepo,
+  DocumentEntry,
+  DriveSourceEntry,
+  Project,
+  DriveIndex,
+  ValidationError,
+  isProjectAutomationEnabled,
+  Ids,
+  EntityLabels
+} from '@myassistant/core';
+import { extractContent, cleanExtractedText, EXTRACTOR_VERSION } from '../extractors';
 import { classifyDocument } from '../classifier';
+import { reconcileChunks, serializeJsonlCache, CHUNKER_VERSION, CONTENT_FORMAT_VERSION } from '../chunker';
 
 export interface DiscoveredFile {
+  /** Clé stable utilisée par JobRunner, indépendante des métadonnées Drive. */
+  id: string;
   fileId: string;
   name: string;
   mimeType: string;
   url: string;
   lastUpdated: Date;
-  /** true si trouvé sous meetingNotesFolderId (récursivement) — voir §4.1/§5.1. */
+  /** true si trouvé sous meetingNotesFolderId ou déclaré comme note gouvernée. */
   isMeetingNote: boolean;
+  /** Présent uniquement pour une ligne DRIVE_SOURCES. */
+  sourceId?: string;
+}
+
+export interface GovernedSourceEligibility {
+  eligibleProjectCodes: string[];
+  valid: boolean;
+  reason: 'eligible' | 'deleted' | 'unsupported' | 'unassigned' | 'unknown_project' | 'inactive';
+}
+
+/** Garde pur, fail-closed, réutilisé juste avant l'accès Drive. */
+export function governedSourceEligibility(source: DriveSourceEntry, projects: Project[]): GovernedSourceEligibility {
+  if (source.status === 'deleted') return { eligibleProjectCodes: [], valid: false, reason: 'deleted' };
+  if (source.itemType !== 'file') return { eligibleProjectCodes: [], valid: false, reason: 'unsupported' };
+
+  const projectByCode = new Map(projects.map(project => [project.code, project]));
+  const codes = Array.from(new Set(source.projectCodes.map(code => code.trim()).filter(Boolean))).sort();
+  if (!codes.length) return { eligibleProjectCodes: [], valid: false, reason: 'unassigned' };
+  if (codes.some(code => !projectByCode.has(code))) {
+    return { eligibleProjectCodes: [], valid: false, reason: 'unknown_project' };
+  }
+
+  const eligibleProjectCodes = codes.filter(code => isProjectAutomationEnabled(projectByCode.get(code)?.projectStatus));
+  if (!eligibleProjectCodes.length) return { eligibleProjectCodes: [], valid: true, reason: 'inactive' };
+  return { eligibleProjectCodes, valid: true, reason: 'eligible' };
 }
 
 export function enumerateScanFolderFiles(): DiscoveredFile[] {
-  const config = getConfig();
-  const files: DiscoveredFile[] = [];
-  const seenFolderIds = new Set<string>();
+  if (!isDriveScanEnabled(Referentiel.projects())) return [];
 
-  const queue: Array<{ folderId: string; isMeetingNote: boolean }> = config.scanFolderIds.map(id => ({
-    folderId: id,
-    isMeetingNote: !!config.meetingNotesFolderId && id === config.meetingNotesFolderId
+  const config = getConfig();
+  const governedSources = Referentiel.driveSources(true);
+  // Une affectation explicite (même supprimée) prévaut sur une découverte
+  // physique par dossier : impossible de contourner une révocation en
+  // déposant également le même fichier dans une racine globale.
+  const governedDriveIds = new Set(governedSources.map(source => source.driveId));
+  const files = new Map<string, DiscoveredFile>();
+  const seenFolderIds = new Set<string>();
+  const queue: Array<{ folderId: string; isMeetingNote: boolean }> = config.scanFolderIds.map(folderId => ({
+    folderId,
+    isMeetingNote: !!config.meetingNotesFolderId && folderId === config.meetingNotesFolderId
   }));
-  // Dossier des raccourcis "sources curées" (§5.1) : balayé comme n'importe
-  // quel autre dossier — seule différence, ses fichiers passent par
-  // resolveShortcut ci-dessous avant d'être poussés dans `files`.
-  if (config.curatedFolderId) {
-    queue.push({ folderId: config.curatedFolderId, isMeetingNote: config.curatedFolderId === config.meetingNotesFolderId });
-  }
 
   while (queue.length) {
     const current = queue.shift()!;
@@ -42,98 +83,181 @@ export function enumerateScanFolderFiles(): DiscoveredFile[] {
     seenFolderIds.add(current.folderId);
 
     const folder = DriveApp.getFolderById(current.folderId);
-
     const subfolders = folder.getFolders();
     while (subfolders.hasNext()) {
-      const sub = subfolders.next();
-      queue.push({ folderId: sub.getId(), isMeetingNote: current.isMeetingNote });
+      const subfolder = subfolders.next();
+      queue.push({ folderId: subfolder.getId(), isMeetingNote: current.isMeetingNote });
     }
 
-    const it = folder.getFiles();
-    while (it.hasNext()) {
-      let file = it.next();
-      // Raccourci ("source curée", §5.1) : résolu vers sa cible réelle avant
-      // d'être poussé — nom/URL/date/mimeType deviennent ceux de la cible,
-      // pour que resolveTypeCode/extractContent/classifyDocument (name)
-      // voient un fichier normal. Résolution cassée (cible supprimée/
-      // inaccessible) : le fichier passe avec son mimeType de raccourci
-      // intact, non résolu — extractContent le fera échouer plus loin
-      // (ExtractionError), remontant dans le chemin déjà protégé/quarantiné
-      // de JobRunner (voir processDiscoveredFile ci-dessous). resolveShortcut
-      // lui-même ne lève jamais : cette boucle n'est pas protégée par
-      // JobRunner (seul process() l'est), un raccourci cassé ne doit jamais
-      // faire échouer tout le scan.
-      if (file.getMimeType() === MimeType.SHORTCUT) {
-        file = DriveIndex.resolveShortcut(file) || file;
-      }
-      files.push({
+    const iterator = folder.getFiles();
+    while (iterator.hasNext()) {
+      const file = iterator.next();
+      // Les raccourcis sont exclusivement traités via DRIVE_SOURCES. Les
+      // résoudre ici ferait perdre leur autorisation et lirait des sources
+      // héritées non affectées.
+      if (file.getMimeType() === MimeType.SHORTCUT) continue;
+      if (governedDriveIds.has(file.getId())) continue;
+      if (files.has(`FILE:${file.getId()}`)) continue;
+
+      files.set(`FILE:${file.getId()}`, {
+        id: `FILE:${file.getId()}`,
         fileId: file.getId(),
         name: file.getName(),
         mimeType: file.getMimeType(),
         url: file.getUrl(),
-        // @types/google-apps-script type ce retour en GoogleAppsScript.Base.Date,
-        // un type distinct du Date global (bien qu'identique à l'exécution) —
-        // cast pour éviter de propager ce type spécifique GAS dans DiscoveredFile.
         lastUpdated: file.getLastUpdated() as unknown as Date,
         isMeetingNote: current.isMeetingNote
       });
     }
   }
 
-  return files.sort((a, b) => (a.fileId < b.fileId ? -1 : a.fileId > b.fileId ? 1 : 0));
+  // Les placeholders n'ouvrent jamais la cible. Les tombstones sont gardés
+  // dans l'énumération pour stabiliser le curseur ; process() les ignore.
+  governedSources.forEach(source => {
+    files.set(`SOURCE:${source.id}`, {
+      id: `SOURCE:${source.id}`,
+      sourceId: source.id,
+      fileId: source.driveId,
+      name: source.displayName || source.driveId,
+      mimeType: '',
+      url: '',
+      lastUpdated: new Date(0),
+      isMeetingNote: source.kind === 'meetingNote'
+    });
+  });
+
+  return Array.from(files.values()).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Garde global conservé pour les dossiers historiques non gouvernés. */
+export function isDriveScanEnabled(projects: Project[]): boolean {
+  return projects.some(project => isProjectAutomationEnabled(project.projectStatus));
 }
 
 function resolveTypeCode(file: DiscoveredFile): string {
   if (file.isMeetingNote) return 'NOTE_REUNION';
-  const match = Referentiel.docTypes().find(t => t.mimeTypes.includes(file.mimeType));
+  const match = Referentiel.docTypes().find(type => type.mimeTypes.includes(file.mimeType));
   return match ? match.code : 'AUTRE';
 }
 
-/** Un chunk par `### ancre` (Sheets/Slides) ; un seul chunk sans ancre (Docs/PDF) rendu tel quel — voir extractors/index.ts. */
-function formatChunksAsMarkdown_(chunks: ExtractionChunk[]): string {
-  if (chunks.length === 1 && !chunks[0].anchor) return chunks[0].text;
-  return chunks.map(c => (c.anchor ? `### ${c.anchor}\n\n${c.text}` : c.text)).join('\n\n');
+/**
+ * Résout une source gouvernée au dernier moment. Aucun appel à la cible
+ * n'est effectué si l'affectation est absente, supprimée, inconnue ou sans
+ * projet `in_progress`.
+ */
+function resolveGovernedFile_(
+  item: DiscoveredFile
+): { file: DiscoveredFile; projectCodes: string[]; labelCodes: string[] } | null {
+  if (!item.sourceId) return { file: item, projectCodes: [], labelCodes: [] };
+
+  const allSources = Referentiel.driveSources(true);
+  const source = allSources.find(candidate => candidate.id === item.sourceId);
+  if (!source) return null;
+  if (allSources.filter(candidate => candidate.driveId === source.driveId && candidate.itemType === source.itemType).length !== 1) {
+    throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for ${source.itemType} ${source.driveId}; target was not opened.`);
+  }
+  const eligibility = governedSourceEligibility(source, Referentiel.projects());
+  if (!eligibility.valid && eligibility.reason === 'unknown_project') {
+    Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} references an unknown project; target ${source.driveId} was not opened.`);
+    return null;
+  }
+  if (eligibility.reason === 'unsupported') {
+    Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} uses unsupported itemType=${source.itemType}; target ${source.driveId} was not opened.`);
+    return null;
+  }
+  if (eligibility.reason === 'unassigned') {
+    Logger.log(`[rag-drive-scan] DRIVE_SOURCES ${source.id} has no projectCodes; target ${source.driveId} was not opened.`);
+    return null;
+  }
+  if (eligibility.reason !== 'eligible') return null;
+
+  // Premier accès à la cible : tous les gardes de gouvernance ont déjà été
+  // appliqués ci-dessus.
+  const target = DriveApp.getFileById(source.driveId);
+  return {
+    file: {
+      ...item,
+      fileId: target.getId(),
+      name: target.getName(),
+      mimeType: target.getMimeType(),
+      url: target.getUrl(),
+      lastUpdated: target.getLastUpdated() as unknown as Date,
+      isMeetingNote: source.kind === 'meetingNote'
+    },
+    projectCodes: eligibility.eligibleProjectCodes,
+    labelCodes: source.labelCodes
+  };
 }
 
-/**
- * Traite un fichier découvert : extrait, hash le texte (jamais les
- * octets, §4.7), classe, upsert son entrée DOCUMENTS par `driveId`. Si le
- * hash n'a pas changé depuis le dernier scan, ne fait rien — un
- * reformatage sans changement de fond, ou une écriture de named range par
- * backlog, ne redéclenche jamais un re-scan.
- *
- * "Contenu intégral" (§6.2) : le texte nettoyé, chunké avec ancres quand
- * le format le permet, est déposé dans un fichier Drive dédié plutôt que
- * dans une cellule (règle d'or #15) — DOCUMENTS ne garde qu'un pointeur
- * (`contentFileId`), lu tel quel par renderer/index.ts à la génération du
- * Markdown (aucune ré-extraction à ce moment-là).
- */
-export function processDiscoveredFile(file: DiscoveredFile): void {
+export function processDiscoveredFile(item: DiscoveredFile): void {
+  const resolved = resolveGovernedFile_(item);
+  if (!resolved) return;
+  const file = resolved.file;
+  const governedProjectCodes = resolved.projectCodes;
+  const governedLabelCodes = resolved.labelCodes;
   const repo = documentsRepo();
-  const existing = repo.findAll().find(d => d.driveId === file.fileId) || null;
+  const existing = repo.findAll().find(document => document.driveId === file.fileId) || null;
 
   const extraction = extractContent(file.fileId, file.mimeType);
   const cleanedChunks = extraction.chunks
-    .map(c => ({ anchor: c.anchor, text: cleanExtractedText(c.text) }))
-    .filter(c => c.text);
-  const cleanedText = cleanedChunks.map(c => c.text).join('\n\n');
-  const newHash = DriveIndex.contentHash(cleanedText);
+    .map(chunk => ({ stableKey: chunk.stableKey, anchor: chunk.anchor, text: cleanExtractedText(chunk.text) }))
+    .filter(chunk => chunk.text);
+  const cleanedText = cleanedChunks.map(chunk => chunk.text).join('\n\n');
 
-  if (existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText)) {
+  // Une affectation éditée doit être visible même si le contenu n'a pas
+  // changé. Le renderer joint néanmoins DRIVE_SOURCES en direct et reste le
+  // garde canonique ; cette colonne n'est qu'une projection de compatibilité.
+  const projectedProjectCode = governedProjectCodes[0] || '';
+  const unchanged =
+    existing &&
+    !DriveIndex.hasChanged(existing.contentHash, cleanedText) &&
+    existing.extractorVersion === EXTRACTOR_VERSION &&
+    existing.chunkerVersion === CHUNKER_VERSION;
+  if (unchanged) {
+    if (projectedProjectCode && existing!.projectCode !== projectedProjectCode) {
+      repo.update(existing!.id, { projectCode: projectedProjectCode });
+    }
     return;
   }
 
-  const typeCode = resolveTypeCode(file);
   const classification = classifyDocument({ title: file.name, text: cleanedText });
-
-  // Pas de CONTENT_FOLDER_ID configuré, ou rien d'extractible : pas
-  // d'écriture — le pointeur précédent (le cas échéant) est conservé tel
-  // quel plutôt qu'effacé, pour ne pas casser un Markdown déjà généré.
+  const typeCode = resolveTypeCode(file);
   const config = getConfig();
+
+  // Alloué avant toute écriture chunk/révision : CHUNKS.sourceId en a
+  // besoin, et l'allouer tôt permet d'insérer directement le document via
+  // insertWithId plus bas (au lieu d'un insert() suivi d'un second appel).
+  const documentId = existing?.id || Ids.next('DOC');
+
+  const existingChunks = chunksRepo().findBy(chunk => chunk.sourceId === documentId);
+  const plan = reconcileChunks(documentId, cleanedChunks, existingChunks, count => Ids.nextBatch('CHK', count));
+
   let contentFileId = existing?.contentFileId || '';
   if (cleanedChunks.length && config.contentFolderId) {
-    contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, formatChunksAsMarkdown_(cleanedChunks));
+    // Nom de fichier inchangé (garde l'URL Drive stable, voir DriveIndex.writeContent)
+    // même si le contenu est désormais du JSONL — l'extension ".md" est cosmétique.
+    contentFileId = DriveIndex.writeContent(config.contentFolderId, `doc-${file.fileId}.md`, serializeJsonlCache(plan.jsonlLines));
   }
+
+  if (plan.chunksToInsert.length) {
+    chunksRepo().insertManyWithId(plan.chunksToInsert.map(chunk => ({ ...chunk, contentFileId })));
+  }
+  if (plan.chunksToUpdate.length) {
+    chunksRepo().updateMany(plan.chunksToUpdate);
+  }
+  if (plan.revisionsToInsert.length) {
+    chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map(revision => ({ ...revision, contentFileId })));
+  }
+
+  // ENTITY_LABELS devient le point de vérité pour la classification — le
+  // classifieur propose (origin:'rule', toujours 'suggested'), la source
+  // gouvernée valide (origin:'manual', ne recrée jamais une suggestion
+  // écrasée). Un seul appel groupé : une lecture, un lot d'écritures.
+  const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+    suggested: classification.labels.map(labelCode => ({ labelCode })),
+    validated: governedLabelCodes.map(labelCode => ({ labelCode, origin: 'manual' as const })),
+    reconcileOrigins: ['manual']
+  });
 
   const patch: Partial<DocumentEntry> = {
     driveId: file.fileId,
@@ -141,17 +265,18 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
     title: file.name,
     mimeType: file.mimeType,
     typeCode,
-    projectCode: classification.projectCode,
-    themes: classification.themes,
-    subThemes: classification.subThemes,
+    projectCode: projectedProjectCode || classification.projectCode,
+    labels: effectiveLabels,
     software: classification.software,
     documentDate: file.lastUpdated.toISOString(),
-    contentHash: newHash,
+    contentHash: DriveIndex.contentHash(cleanedText),
     contentFileId,
+    extractorVersion: EXTRACTOR_VERSION,
+    chunkerVersion: CHUNKER_VERSION,
+    contentFormatVersion: CONTENT_FORMAT_VERSION,
     scanDate: new Date().toISOString(),
     scanStatus: 'scanned',
     documentStatus: 'active',
-    // Documents : 'normal' par défaut — l'inverse du régime mail, dont le défaut est 'restricted' (§5.2.2).
     confidentiality: 'normal',
     writable: DriveIndex.isWritable(file.fileId)
   };
@@ -159,10 +284,6 @@ export function processDiscoveredFile(file: DiscoveredFile): void {
   if (existing) {
     repo.update(existing.id, patch);
   } else {
-    repo.insert({
-      ...patch,
-      author: '',
-      replacedBy: ''
-    } as Omit<DocumentEntry, 'id' | 'createdAt' | 'updatedAt'>);
+    repo.insertWithId({ ...patch, id: documentId, author: '', replacedBy: '' } as Omit<DocumentEntry, 'createdAt' | 'updatedAt'>);
   }
 }

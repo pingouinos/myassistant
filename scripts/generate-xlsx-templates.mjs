@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ExcelJS from 'exceljs';
 import {
-  REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE,
+  REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE, PROJECT_STATUS_VALUES,
   BACKLOG_TITLE, ACTIONS_SHEET_NAME, ACTIONS_HEADERS,
   PLANNER_TITLE, PLANNER_SHEET_NAME, PLANNER_RESOURCES_SHEET_NAME,
   PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES
@@ -39,6 +39,17 @@ function buildReferentielWorkbook() {
     const ws = wb.addWorksheet(name);
     ws.addRow(headers);
     if (name === 'SOFTWARE') SEED_SOFTWARE.forEach(row => ws.addRow(row));
+    if (name === 'PROJECTS') {
+      const statusColumn = headers.indexOf('projectStatus') + 1;
+      ws.dataValidations.add(`${ws.getColumn(statusColumn).letter}2:${ws.getColumn(statusColumn).letter}1048576`, {
+        type: 'list',
+        allowBlank: false,
+        formulae: [`"${PROJECT_STATUS_VALUES.join(',')}"`],
+        showErrorMessage: true,
+        errorTitle: 'Statut de projet invalide',
+        error: `Choisir : ${PROJECT_STATUS_VALUES.join(', ')}.`
+      });
+    }
   });
   return wb;
 }
