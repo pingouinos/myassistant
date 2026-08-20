@@ -55,12 +55,25 @@ describe('extractPlainTextBody', () => {
     return Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
   }
 
+  // La Gmail API renvoie du base64url sans le padding '=' (RFC 4648 §5) — reproduit ici
+  // en le retirant explicitement, contrairement à base64url() ci-dessus qui garde celui de Buffer.
+  function unpaddedBase64url(text: string): string {
+    return base64url(text).replace(/=+$/, '');
+  }
+
   it('returns an empty string for an undefined payload', () => {
     expect(extractPlainTextBody(undefined)).toBe('');
   });
 
   it('decodes a single text/plain part (base64url)', () => {
     const payload = { mimeType: 'text/plain', body: { data: base64url('Hello world') } };
+    expect(extractPlainTextBody(payload)).toBe('Hello world');
+  });
+
+  it('decodes unpadded base64url data, as returned by the real Gmail API', () => {
+    // Régression #49 : la Gmail API omet le padding '=' ; decodeBase64Url doit le
+    // restituer avant d'appeler Utilities.base64Decode, sinon le corps revient vide.
+    const payload = { mimeType: 'text/plain', body: { data: unpaddedBase64url('Hello world') } };
     expect(extractPlainTextBody(payload)).toBe('Hello world');
   });
 
