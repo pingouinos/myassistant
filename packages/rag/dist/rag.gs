@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : ef9a2fb — 2026-08-21T09:35:10.611Z
+ * Build   : c83c528 — 2026-08-21T10:00:14.908Z
  */
-var BUILD_INFO = { sha: 'ef9a2fb', date: '2026-08-21T09:35:10.611Z' };
+var BUILD_INFO = { sha: 'c83c528', date: '2026-08-21T10:00:14.908Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2262,13 +2262,11 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
-    const cleaned = messages.slice(-10).map((m) => cleanMailBody(extractBodyText(m.payload))).filter(Boolean);
+    const allBodies = messages.slice(-10).map((m) => extractBodyText(m.payload));
+    const cleaned = allBodies.map((m) => cleanMailBody(m)).filter(Boolean);
     let cleanedBody = cleaned.join("\n\n---\n\n");
     if (!cleanedBody.trim()) {
-      const rawExtracts = messages.slice(-10).map((m) => {
-        const text = extractBodyText(m.payload).trim();
-        return text;
-      }).filter(Boolean);
+      const rawExtracts = allBodies.filter(Boolean);
       cleanedBody = rawExtracts.join("\n\n---\n\n");
     }
     if (!cleanedBody.trim()) {

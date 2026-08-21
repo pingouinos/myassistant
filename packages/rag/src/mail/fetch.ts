@@ -123,22 +123,15 @@ function processThread(
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
-  const cleaned = messages
-    .slice(-10)
-    .map(m => cleanMailBody(extractBodyText(m.payload)))
+  const allBodies = messages.slice(-10).map(m => extractBodyText(m.payload));
+  const cleaned = allBodies
+    .map(m => cleanMailBody(m))
     .filter(Boolean);
 
   // Si le nettoyage agressif supprime tout, retourner le texte brut
   let cleanedBody = cleaned.join('\n\n---\n\n');
   if (!cleanedBody.trim()) {
-    const rawExtracts = messages
-      .slice(-10)
-      .map(m => {
-        const text = extractBodyText(m.payload).trim();
-        return text;
-      })
-      .filter(Boolean);
-
+    const rawExtracts = allBodies.filter(Boolean);
     cleanedBody = rawExtracts.join('\n\n---\n\n');
   }
 
