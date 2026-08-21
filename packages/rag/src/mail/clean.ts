@@ -60,7 +60,7 @@ function safeSearchIndex(text: string, pattern: string): number {
 export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return '';
 
-  if (payload.mimeType === 'text/plain' && typeof payload.body?.data === 'string' && payload.body.data) {
+  if ((payload.mimeType || '').startsWith('text/plain') && typeof payload.body?.data === 'string' && payload.body.data) {
     return decodeBase64Url(payload.body.data);
   }
 
@@ -86,7 +86,7 @@ export function extractBodyText(payload: GoogleAppsScript.Gmail.Schema.MessagePa
 function extractHtmlBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return '';
 
-  if (payload.mimeType === 'text/html' && typeof payload.body?.data === 'string' && payload.body.data) {
+  if ((payload.mimeType || '').startsWith('text/html') && typeof payload.body?.data === 'string' && payload.body.data) {
     return decodeBase64Url(payload.body.data);
   }
 

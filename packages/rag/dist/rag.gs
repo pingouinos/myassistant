@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : e7ecfbb — 2026-08-21T10:00:55.967Z
+ * Build   : ac2c307 — 2026-08-21T12:25:24.024Z
  */
-var BUILD_INFO = { sha: 'e7ecfbb', date: '2026-08-21T10:00:55.967Z' };
+var BUILD_INFO = { sha: 'ac2c307', date: '2026-08-21T12:25:24.024Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2163,7 +2163,7 @@ ${line.text}` : line.text).join("\n\n");
   function extractPlainTextBody(payload) {
     var _a;
     if (!payload) return "";
-    if (payload.mimeType === "text/plain" && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
+    if ((payload.mimeType || "").startsWith("text/plain") && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
       return decodeBase64Url(payload.body.data);
     }
     for (const part of payload.parts || []) {
@@ -2182,7 +2182,7 @@ ${line.text}` : line.text).join("\n\n");
   function extractHtmlBody(payload) {
     var _a;
     if (!payload) return "";
-    if (payload.mimeType === "text/html" && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
+    if ((payload.mimeType || "").startsWith("text/html") && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
       return decodeBase64Url(payload.body.data);
     }
     for (const part of payload.parts || []) {
