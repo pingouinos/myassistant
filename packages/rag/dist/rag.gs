@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : a0ecdda — 2026-08-21T14:52:49.598Z
+ * Build   : 8c5e319 — 2026-08-21T15:16:56.837Z
  */
-var BUILD_INFO = { sha: 'a0ecdda', date: '2026-08-21T14:52:49.598Z' };
+var BUILD_INFO = { sha: '8c5e319', date: '2026-08-21T15:16:56.837Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2582,7 +2582,14 @@ ${line.text}` : line.text).join("\n\n");
         throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
       }
       targetName = target.getName();
-      shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
+      try {
+        shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
+      } catch (e) {
+        const settingName = kind === "meetingNote" ? "MEETING_NOTES_FOLDER_ID" : "CURATED_FOLDER_ID";
+        throw new ValidationError(
+          `The configured folder "${folderId}" (${settingName}) no longer exists or is not accessible \u2014 fix it in Settings (or re-run Installation), then retry. Underlying error: ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
     }
     upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedLabels);
     updateLegacyDocumentProjection_(targetId, normalizedProjects, normalizedLabels, kind);
