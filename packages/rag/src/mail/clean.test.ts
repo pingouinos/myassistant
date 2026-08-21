@@ -80,6 +80,11 @@ describe('extractPlainTextBody', () => {
     expect(extractPlainTextBody(payload)).toBe('');
   });
 
+  it('handles text/plain with charset parameter', () => {
+    const payload = { mimeType: 'text/plain; charset=utf-8', body: { data: base64url('Hello world') } };
+    expect(extractPlainTextBody(payload)).toBe('Hello world');
+  });
+
   it('never throws when body.data is present but not a string — a malformed Gmail payload loses its body, not the whole scan', () => {
     // Régression : "TypeError: data.replace is not a function" en production
     // — body.data truthy mais pas une chaîne pour un message Gmail réel.
