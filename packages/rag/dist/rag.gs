@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 104f1ac — 2026-08-21T13:09:16.258Z
+ * Build   : aaf8b60 — 2026-08-21T13:25:20.058Z
  */
-var BUILD_INFO = { sha: '104f1ac', date: '2026-08-21T13:09:16.258Z' };
+var BUILD_INFO = { sha: 'aaf8b60', date: '2026-08-21T13:25:20.058Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2279,7 +2279,7 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
-    const allBodies = messages.slice(-10).map((m) => extractBodyText(m.payload));
+    const allBodies = messages.slice(-10).map((m) => messageBodyText(m));
     const cleaned = allBodies.map((m) => cleanMailBody(m)).filter(Boolean);
     let cleanedBody = cleaned.join("\n\n---\n\n");
     if (!cleanedBody.trim()) {
@@ -2350,10 +2350,22 @@ ${line.text}` : line.text).join("\n\n");
     var _a, _b;
     return ((_b = (((_a = message.payload) == null ? void 0 : _a.headers) || []).find((h) => h.name === name)) == null ? void 0 : _b.value) || "";
   }
+  function messageBodyText(m) {
+    const fromPayload = extractBodyText(m.payload);
+    if (fromPayload) return fromPayload;
+    try {
+      const plain = GmailApp.getMessageById(m.id).getPlainBody();
+      return (plain || "").trim();
+    } catch {
+      return "";
+    }
+  }
   function describePayloadStructure(payload) {
-    var _a;
+    var _a, _b;
     if (!payload) return "no-payload";
-    const dataLen = typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" ? String(payload.body.data.length) : "-";
+    let dataLen = "-";
+    if (typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string") dataLen = String(payload.body.data.length);
+    else if ((_b = payload.body) == null ? void 0 : _b.attachmentId) dataLen = `att${payload.body.size || ""}`;
     const self = `${payload.mimeType || "unknown"}:${dataLen}`;
     const parts = Array.isArray(payload.parts) ? payload.parts : [];
     if (parts.length === 0) return self;
