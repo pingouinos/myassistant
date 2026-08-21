@@ -199,7 +199,8 @@ function renderCorpusFile(projectLabel: string, projectCode: string, docs: Docum
   threads.forEach(t => {
     md += frontMatterThread(t, projectCode) + '\n';
     md += `## ${t.subject}\n\n${t.summary ? t.summary + '\n\n' : ''}`;
-    md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n---\n\n`;
+    md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n`;
+    md += threadContentBlock(t) + '\n\n---\n\n';
   });
 
   return md;
@@ -230,6 +231,18 @@ function documentContentBlock(d: DocumentEntry): string {
       // "introuvable", le temps que le scan complet rattrape ce document.
       return raw;
     }
+  } catch {
+    return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
+  }
+}
+
+function threadContentBlock(t: ThreadEntry): string {
+  if (!t.contentFileId) {
+    return '*(Contenu non disponible — relancer un scan Gmail après avoir configuré CONTENT_FOLDER_ID.)*';
+  }
+  try {
+    const raw = DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
+    return raw;
   } catch {
     return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
   }
