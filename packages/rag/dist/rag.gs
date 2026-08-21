@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 26b4b7a — 2026-08-21T12:26:04.775Z
+ * Build   : d03b348 — 2026-08-21T12:34:25.790Z
  */
-var BUILD_INFO = { sha: '26b4b7a', date: '2026-08-21T12:26:04.775Z' };
+var BUILD_INFO = { sha: 'd03b348', date: '2026-08-21T12:34:25.790Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2164,7 +2164,8 @@ ${line.text}` : line.text).join("\n\n");
     var _a;
     if (!payload) return "";
     if ((payload.mimeType || "").startsWith("text/plain") && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
-      return decodeBase64Url(payload.body.data);
+      const decoded = decodeBase64Url(payload.body.data);
+      if (decoded) return decoded;
     }
     for (const part of payload.parts || []) {
       const found = extractPlainTextBody(part);
@@ -2271,9 +2272,11 @@ ${line.text}` : line.text).join("\n\n");
     }
     if (!cleanedBody.trim()) {
       const headers = messages.slice(-10).map((m) => {
+        var _a;
         const from = headerValue(m, "From") || "(exp\xE9diteur inconnu)";
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
-        return `${date} \u2014 ${from}`;
+        const mimeType = ((_a = m.payload) == null ? void 0 : _a.mimeType) || "unknown";
+        return `${date} \u2014 ${from} [${mimeType}]`;
       }).join("\n");
       cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
     }

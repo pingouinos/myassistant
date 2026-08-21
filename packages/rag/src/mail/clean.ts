@@ -61,7 +61,8 @@ export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.Mess
   if (!payload) return '';
 
   if ((payload.mimeType || '').startsWith('text/plain') && typeof payload.body?.data === 'string' && payload.body.data) {
-    return decodeBase64Url(payload.body.data);
+    const decoded = decodeBase64Url(payload.body.data);
+    if (decoded) return decoded;
   }
 
   for (const part of payload.parts || []) {

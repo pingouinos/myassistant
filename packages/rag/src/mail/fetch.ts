@@ -142,7 +142,8 @@ function processThread(
       .map(m => {
         const from = headerValue(m, 'From') || '(expéditeur inconnu)';
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
-        return `${date} — ${from}`;
+        const mimeType = m.payload?.mimeType || 'unknown';
+        return `${date} — ${from} [${mimeType}]`;
       })
       .join('\n');
     cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
