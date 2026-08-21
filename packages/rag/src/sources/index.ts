@@ -305,7 +305,18 @@ export function addCuratedSource(
       throw new ValidationError(`Drive file "${targetId}" not found or inaccessible: ${e instanceof Error ? e.message : String(e)}`);
     }
     targetName = target.getName();
-    shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
+    try {
+      shortcutId = DriveIndex.createShortcut(folderId, targetId).getId();
+    } catch (e) {
+      // Le fichier cible vient d'être résolu avec succès : si la création du
+      // raccourci échoue, c'est le DOSSIER configuré qui est en cause — sans
+      // cette distinction, l'erreur brute de DriveApp ("Élément introuvable")
+      // laisse croire que c'est le fichier collé qui pose problème.
+      const settingName = kind === 'meetingNote' ? 'MEETING_NOTES_FOLDER_ID' : 'CURATED_FOLDER_ID';
+      throw new ValidationError(
+        `The configured folder "${folderId}" (${settingName}) no longer exists or is not accessible — fix it in Settings (or re-run Installation), then retry. Underlying error: ${e instanceof Error ? e.message : String(e)}`
+      );
+    }
   }
 
   upsertBinding_(targetId, shortcutId, targetName, kind, normalizedProjects, normalizedLabels);
