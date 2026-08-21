@@ -51,8 +51,11 @@ describe('cleanMailBodyWithRules', () => {
 });
 
 describe('extractPlainTextBody', () => {
+  // Fixture fidèle à l'API Gmail : base64url SANS padding final — c'est ce
+  // padding manquant qui faisait échouer Utilities.base64Decode en
+  // production (voir decodeBase64Url dans clean.ts).
   function base64url(text: string): string {
-    return Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+    return Buffer.from(text, 'utf8').toString('base64url');
   }
 
   it('returns an empty string for an undefined payload', () => {
@@ -80,6 +83,16 @@ describe('extractPlainTextBody', () => {
     expect(extractPlainTextBody(payload)).toBe('');
   });
 
+  it('decodes unpadded base64url exactly as the Gmail API sends it', () => {
+    // Régression : corps toujours vides en production — "Hello" encode en
+    // "SGVsbG8" (7 caractères, padding retiré), que Utilities.base64Decode
+    // rejette ; seul base64DecodeWebSafe l'accepte.
+    const unpadded = Buffer.from('Hello', 'utf8').toString('base64url');
+    expect(unpadded.length % 4).not.toBe(0);
+    const payload = { mimeType: 'text/plain', body: { data: unpadded } };
+    expect(extractPlainTextBody(payload)).toBe('Hello');
+  });
+
   it('handles text/plain with charset parameter', () => {
     const payload = { mimeType: 'text/plain; charset=utf-8', body: { data: base64url('Hello world') } };
     expect(extractPlainTextBody(payload)).toBe('Hello world');
@@ -96,7 +109,7 @@ describe('extractPlainTextBody', () => {
 
 describe('extractBodyText', () => {
   function base64url(text: string): string {
-    return Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+    return Buffer.from(text, 'utf8').toString('base64url');
   }
 
   it('returns text/plain when available', () => {

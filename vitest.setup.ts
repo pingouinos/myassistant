@@ -10,7 +10,15 @@ import { createHash } from 'node:crypto';
 (globalThis as unknown as { Utilities: unknown }).Utilities = {
   DigestAlgorithm: { MD5: 'MD5' },
   computeDigest: (_algorithm: string, value: string): number[] => Array.from(createHash('md5').update(value, 'utf8').digest()),
-  base64Decode: (data: string): number[] => Array.from(Buffer.from(data, 'base64')),
+  // Fidèle au vrai Utilities.base64Decode de GAS, qui rejette une chaîne
+  // sans padding (ce que renvoie l'API Gmail) — le Buffer de Node est
+  // laxiste, et c'est ce laxisme qui a masqué en test un décodage qui
+  // échouait systématiquement en production (corps de mails vides).
+  base64Decode: (data: string): number[] => {
+    if (data.length % 4 !== 0 || /[-_]/.test(data)) throw new Error('Could not decode string.');
+    return Array.from(Buffer.from(data, 'base64'));
+  },
+  base64DecodeWebSafe: (data: string): number[] => Array.from(Buffer.from(data, 'base64url')),
   newBlob: (bytes: number[]) => ({
     getDataAsString: (_charset?: string) => Buffer.from(bytes).toString('utf8')
   })
