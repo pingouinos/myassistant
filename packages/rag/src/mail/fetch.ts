@@ -142,9 +142,20 @@ function processThread(
     cleanedBody = rawExtracts.join('\n\n---\n\n');
   }
 
-  // Fallback final : si toujours vide, créer un message informatif
-  const finalContent = cleanedBody.trim() || `[Thread vide ou sans contenu texte accessible. ${messages.length} message(s), dernier: ${lastMessageDate}]`;
-  const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, finalContent);
+  // Fallback final : si toujours vide, au moins inclure les métadonnées
+  if (!cleanedBody.trim()) {
+    const headers = messages
+      .slice(-10)
+      .map(m => {
+        const from = headerValue(m, 'From') || '(expéditeur inconnu)';
+        const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
+        return `${date} — ${from}`;
+      })
+      .join('\n');
+    cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
+  }
+
+  const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody);
 
   // Alloué avant l'écriture ENTITY_LABELS, qui a besoin de l'entityId — même
   // raison que documentId dans discovery.ts (insertWithId plus bas plutôt

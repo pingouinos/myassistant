@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 4907f5b — 2026-08-21T09:30:45.600Z
+ * Build   : 3ef3736 — 2026-08-21T09:34:30.271Z
  */
-var BUILD_INFO = { sha: '4907f5b', date: '2026-08-21T09:30:45.600Z' };
+var BUILD_INFO = { sha: '3ef3736', date: '2026-08-21T09:34:30.271Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2271,8 +2271,15 @@ ${line.text}` : line.text).join("\n\n");
       }).filter(Boolean);
       cleanedBody = rawExtracts.join("\n\n---\n\n");
     }
-    const finalContent = cleanedBody.trim() || `[Thread vide ou sans contenu texte accessible. ${messages.length} message(s), dernier: ${lastMessageDate}]`;
-    const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, finalContent);
+    if (!cleanedBody.trim()) {
+      const headers = messages.slice(-10).map((m) => {
+        const from = headerValue(m, "From") || "(exp\xE9diteur inconnu)";
+        const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
+        return `${date} \u2014 ${from}`;
+      }).join("\n");
+      cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
+    }
+    const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody);
     const threadId = (existing == null ? void 0 : existing.id) || Ids.next("THR");
     const appliedGmailLabelIds = /* @__PURE__ */ new Set();
     messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
