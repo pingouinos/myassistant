@@ -31,7 +31,6 @@ export interface MailFetchResult {
   messagesIngested: number;
   promoted: number;
   windowExits: string[];
-  skippedNotWhitelisted: number;
 }
 
 const MAX_THREADS_PER_PROJECT_PER_RUN = 25;
@@ -39,7 +38,7 @@ const MAX_THREADS_PER_PROJECT_PER_RUN = 25;
 export function fetchAndIngestMailThreads(): MailFetchResult {
   const config = getConfig();
   const projectLabels = listActiveProjectLabels();
-  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [], skippedNotWhitelisted: 0 };
+  const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [] };
 
   // Important : sortir avant resolvePermanentLabelId(), qui appelle lui-même
   // l'API Gmail. Aucun projet actif signifie réellement zéro lecture Gmail.
@@ -78,7 +77,6 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
         permanentLabelId,
         windowStartMs,
         existingByGmailId,
-        config.mailSenderWhitelist,
         config.contentFolderId,
         config.indexSpreadsheetId,
         gmailLabelById,
@@ -98,7 +96,6 @@ function processThread(
   permanentLabelId: string | null,
   windowStartMs: number,
   existingByGmailId: Map<string, ThreadEntry>,
-  senderWhitelist: string[],
   contentFolderId: string,
   indexSpreadsheetId: string,
   gmailLabelById: Map<string, string>,
@@ -123,15 +120,6 @@ function processThread(
   const lastHistoryId = String(full.historyId || '');
   const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
   if (unchanged) return;
-
-  // Liste blanche d'expéditeurs/domaines (§5.2.2) : un fil hors périmètre n'entre pas, même labellisé.
-  const senders = messages.map(m => headerValue(m, 'From').toLowerCase());
-  const isWhitelisted =
-    senderWhitelist.length === 0 || senders.some(from => senderWhitelist.some(rule => (rule.startsWith('@') ? from.includes(rule) : from.includes(rule))));
-  if (!isWhitelisted) {
-    result.skippedNotWhitelisted++;
-    return;
-  }
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 

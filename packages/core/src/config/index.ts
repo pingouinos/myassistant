@@ -73,14 +73,6 @@ export interface AppConfig {
   mailWindowDays: number;
   mailPermanentLabel: string;
   mailLabelPrefix: string;
-  /**
-   * Liste blanche d'expéditeurs/domaines Gmail (§5.2.2 : "jamais de liste
-   * noire"). Absente de la liste de clés du §4.1 mais nécessaire à ce
-   * garde-fou — ajoutée ici plutôt qu'inventée ailleurs (voir §8,
-   * "signaler une contrainte sous-estimée"). Un domaine s'écrit
-   * `@entreprise.com`, un expéditeur précis `nom@entreprise.com`.
-   */
-  mailSenderWhitelist: string[];
   notifyEmail: string;
   environment: 'dev' | 'prod';
 }
@@ -128,7 +120,6 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', labelEn: 'Gmail sliding window (days)', description: 'Défaut 120 — voir §5.2.1.', descriptionEn: 'Default 120 — see §5.2.1.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
   { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", descriptionEn: "Default 'PLM/Permanent' — promotes a thread out of the sliding window.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
   { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', labelEn: 'Gmail project label prefix', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' — see scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
-  { key: 'MAIL_SENDER_WHITELIST', label: 'Liste blanche expéditeurs/domaines', labelEn: 'Sender/domain whitelist', description: "Séparés par des virgules — ex. @entreprise.com, nom@partenaire.com.", descriptionEn: 'Comma-separated — e.g. @company.com, name@partner.com.', required: false, type: 'stringList', modules: ['rag'], section: 'emails' },
   { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", labelEn: 'Alert email', description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', descriptionEn: 'Recipient of the summary email when a trigger fails.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'], section: 'general' }
 ];
 
@@ -164,7 +155,6 @@ export function getConfig(forceRefresh = false): AppConfig {
     mailWindowDays: Number(get('MAIL_WINDOW_DAYS')) || 120,
     mailPermanentLabel: get('MAIL_PERMANENT_LABEL') || 'PLM/Permanent',
     mailLabelPrefix: get('MAIL_LABEL_PREFIX') || 'PLM/',
-    mailSenderWhitelist: (get('MAIL_SENDER_WHITELIST') || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
     notifyEmail: get('NOTIFY_EMAIL') || '',
     environment
   };
