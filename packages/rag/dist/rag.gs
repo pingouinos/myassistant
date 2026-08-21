@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 2671a56 — 2026-08-21T12:35:08.087Z
+ * Build   : 31b445b — 2026-08-21T12:40:50.261Z
  */
-var BUILD_INFO = { sha: '2671a56', date: '2026-08-21T12:35:08.087Z' };
+var BUILD_INFO = { sha: '31b445b', date: '2026-08-21T12:40:50.261Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2163,13 +2163,18 @@ ${line.text}` : line.text).join("\n\n");
   function extractPlainTextBody(payload) {
     var _a;
     if (!payload) return "";
-    if ((payload.mimeType || "").startsWith("text/plain") && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
-      const decoded = decodeBase64Url(payload.body.data);
-      if (decoded) return decoded;
+    const mimeType = (payload.mimeType || "").toLowerCase();
+    if (mimeType.startsWith("text/plain")) {
+      if (typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
+        const decoded = decodeBase64Url(payload.body.data);
+        if (decoded) return decoded;
+      }
     }
-    for (const part of payload.parts || []) {
-      const found = extractPlainTextBody(part);
-      if (found) return found;
+    if (payload.parts && Array.isArray(payload.parts)) {
+      for (let i = 0; i < payload.parts.length; i++) {
+        const found = extractPlainTextBody(payload.parts[i]);
+        if (found) return found;
+      }
     }
     return "";
   }
@@ -2183,12 +2188,18 @@ ${line.text}` : line.text).join("\n\n");
   function extractHtmlBody(payload) {
     var _a;
     if (!payload) return "";
-    if ((payload.mimeType || "").startsWith("text/html") && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
-      return decodeBase64Url(payload.body.data);
+    const mimeType = (payload.mimeType || "").toLowerCase();
+    if (mimeType.startsWith("text/html")) {
+      if (typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
+        const decoded = decodeBase64Url(payload.body.data);
+        if (decoded) return decoded;
+      }
     }
-    for (const part of payload.parts || []) {
-      const found = extractHtmlBody(part);
-      if (found) return found;
+    if (payload.parts && Array.isArray(payload.parts)) {
+      for (let i = 0; i < payload.parts.length; i++) {
+        const found = extractHtmlBody(payload.parts[i]);
+        if (found) return found;
+      }
     }
     return "";
   }

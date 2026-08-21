@@ -60,14 +60,21 @@ function safeSearchIndex(text: string, pattern: string): number {
 export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return '';
 
-  if ((payload.mimeType || '').startsWith('text/plain') && typeof payload.body?.data === 'string' && payload.body.data) {
-    const decoded = decodeBase64Url(payload.body.data);
-    if (decoded) return decoded;
+  const mimeType = (payload.mimeType || '').toLowerCase();
+
+  if (mimeType.startsWith('text/plain')) {
+    if (typeof payload.body?.data === 'string' && payload.body.data) {
+      const decoded = decodeBase64Url(payload.body.data);
+      if (decoded) return decoded;
+    }
   }
 
-  for (const part of payload.parts || []) {
-    const found = extractPlainTextBody(part);
-    if (found) return found;
+  // Chercher récursivement dans les parts
+  if (payload.parts && Array.isArray(payload.parts)) {
+    for (let i = 0; i < payload.parts.length; i++) {
+      const found = extractPlainTextBody(payload.parts[i]);
+      if (found) return found;
+    }
   }
 
   return '';
@@ -87,13 +94,21 @@ export function extractBodyText(payload: GoogleAppsScript.Gmail.Schema.MessagePa
 function extractHtmlBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return '';
 
-  if ((payload.mimeType || '').startsWith('text/html') && typeof payload.body?.data === 'string' && payload.body.data) {
-    return decodeBase64Url(payload.body.data);
+  const mimeType = (payload.mimeType || '').toLowerCase();
+
+  if (mimeType.startsWith('text/html')) {
+    if (typeof payload.body?.data === 'string' && payload.body.data) {
+      const decoded = decodeBase64Url(payload.body.data);
+      if (decoded) return decoded;
+    }
   }
 
-  for (const part of payload.parts || []) {
-    const found = extractHtmlBody(part);
-    if (found) return found;
+  // Chercher récursivement dans les parts
+  if (payload.parts && Array.isArray(payload.parts)) {
+    for (let i = 0; i < payload.parts.length; i++) {
+      const found = extractHtmlBody(payload.parts[i]);
+      if (found) return found;
+    }
   }
 
   return '';
