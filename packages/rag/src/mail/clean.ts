@@ -72,6 +72,55 @@ export function extractPlainTextBody(payload: GoogleAppsScript.Gmail.Schema.Mess
   return '';
 }
 
+/** Décode le corps HTML d'un message Gmail API, en le convertissant en texte brut. Prend la première partie text/html trouvée après avoir cherché text/plain. */
+export function extractBodyText(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
+  const plainText = extractPlainTextBody(payload);
+  if (plainText) return plainText;
+
+  const html = extractHtmlBody(payload);
+  if (!html) return '';
+
+  return stripHtmlTags(html);
+}
+
+function extractHtmlBody(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
+  if (!payload) return '';
+
+  if (payload.mimeType === 'text/html' && typeof payload.body?.data === 'string' && payload.body.data) {
+    return decodeBase64Url(payload.body.data);
+  }
+
+  for (const part of payload.parts || []) {
+    const found = extractHtmlBody(part);
+    if (found) return found;
+  }
+
+  return '';
+}
+
+function stripHtmlTags(html: string): string {
+  // Remplace les balises br et div par des retours à la ligne
+  let text = html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|blockquote)>/gi, '\n');
+  // Retire tous les autres tags HTML
+  text = text.replace(/<[^>]+>/g, '');
+  // Décodes les entités HTML courantes
+  text = text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&#x27;/g, "'");
+  // Nettoie les espaces blancs inutiles
+  text = text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .join('\n');
+  return text.trim();
+}
+
 /**
  * `data` vient de l'API Gmail (frontière externe, jamais garantie par le
  * typage TypeScript à l'exécution) — un corps vide ou une pièce jointe sans

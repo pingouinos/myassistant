@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : fce8510 — 2026-08-21T08:59:14.161Z
+ * Build   : 92decfa — 2026-08-21T09:12:17.380Z
  */
-var BUILD_INFO = { sha: 'fce8510', date: '2026-08-21T08:59:14.161Z' };
+var BUILD_INFO = { sha: '92decfa', date: '2026-08-21T09:12:17.380Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2172,6 +2172,32 @@ ${line.text}` : line.text).join("\n\n");
     }
     return "";
   }
+  function extractBodyText(payload) {
+    const plainText = extractPlainTextBody(payload);
+    if (plainText) return plainText;
+    const html = extractHtmlBody(payload);
+    if (!html) return "";
+    return stripHtmlTags(html);
+  }
+  function extractHtmlBody(payload) {
+    var _a;
+    if (!payload) return "";
+    if (payload.mimeType === "text/html" && typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" && payload.body.data) {
+      return decodeBase64Url(payload.body.data);
+    }
+    for (const part of payload.parts || []) {
+      const found = extractHtmlBody(part);
+      if (found) return found;
+    }
+    return "";
+  }
+  function stripHtmlTags(html) {
+    let text = html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|blockquote)>/gi, "\n");
+    text = text.replace(/<[^>]+>/g, "");
+    text = text.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&#x27;/g, "'");
+    text = text.split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+    return text.trim();
+  }
   function decodeBase64Url(data) {
     if (typeof data !== "string") return "";
     const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
@@ -2236,7 +2262,7 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
-    const cleanedBody = messages.slice(-3).map((m) => cleanMailBody(extractPlainTextBody(m.payload))).filter(Boolean).join("\n\n---\n\n");
+    const cleanedBody = messages.slice(-3).map((m) => cleanMailBody(extractBodyText(m.payload))).filter(Boolean).join("\n\n---\n\n");
     const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || "Aucun contenu.");
     const threadId = (existing == null ? void 0 : existing.id) || Ids.next("THR");
     const appliedGmailLabelIds = /* @__PURE__ */ new Set();
