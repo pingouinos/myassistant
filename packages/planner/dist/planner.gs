@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : f8b6abd — 2026-08-21T07:58:51.641Z
+ * Build   : 6d82c0d — 2026-08-21T08:01:01.143Z
  */
-var BUILD_INFO = { sha: 'f8b6abd', date: '2026-08-21T07:58:51.641Z' };
+var BUILD_INFO = { sha: '6d82c0d', date: '2026-08-21T08:01:01.143Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -408,7 +408,6 @@ var App = (() => {
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "MAIL_SENDER_WHITELIST", label: "Liste blanche exp\xE9diteurs/domaines", labelEn: "Sender/domain whitelist", description: "S\xE9par\xE9s par des virgules \u2014 ex. @entreprise.com, nom@partenaire.com.", descriptionEn: "Comma-separated \u2014 e.g. @company.com, name@partner.com.", required: false, type: "stringList", modules: ["rag"], section: "emails" },
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
   var cached = null;
@@ -438,7 +437,6 @@ var App = (() => {
       mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
-      mailSenderWhitelist: (get("MAIL_SENDER_WHITELIST") || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
       notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
