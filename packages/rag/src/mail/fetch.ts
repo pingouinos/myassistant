@@ -131,14 +131,20 @@ function processThread(
   // Si le nettoyage agressif supprime tout, retourner le texte brut
   let cleanedBody = cleaned.join('\n\n---\n\n');
   if (!cleanedBody.trim()) {
-    cleanedBody = messages
+    const rawExtracts = messages
       .slice(-10)
-      .map(m => extractBodyText(m.payload).trim())
-      .filter(Boolean)
-      .join('\n\n---\n\n');
+      .map(m => {
+        const text = extractBodyText(m.payload).trim();
+        return text;
+      })
+      .filter(Boolean);
+
+    cleanedBody = rawExtracts.join('\n\n---\n\n');
   }
 
-  const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || 'Aucun contenu.');
+  // Fallback final : si toujours vide, créer un message informatif
+  const finalContent = cleanedBody.trim() || `[Thread vide ou sans contenu texte accessible. ${messages.length} message(s), dernier: ${lastMessageDate}]`;
+  const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, finalContent);
 
   // Alloué avant l'écriture ENTITY_LABELS, qui a besoin de l'entityId — même
   // raison que documentId dans discovery.ts (insertWithId plus bas plutôt
