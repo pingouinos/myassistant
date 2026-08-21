@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 2258bc1 — 2026-08-21T13:26:21.445Z
+ * Build   : dfb87d5 — 2026-08-21T14:51:47.233Z
  */
-var BUILD_INFO = { sha: '2258bc1', date: '2026-08-21T13:26:21.445Z' };
+var BUILD_INFO = { sha: 'dfb87d5', date: '2026-08-21T14:51:47.233Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1396,6 +1396,11 @@ var App = (() => {
       const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
       return created.getId();
     }
+    /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
+    static readFileByName(folderId, filename) {
+      const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
+      return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
+    }
     /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
     static isWritable(fileId) {
       try {
@@ -2690,7 +2695,7 @@ ${line.text}` : line.text).join("\n\n");
       expectedFileIds.add(indexFileId);
       totalTokens += estimateTokens(indexContent);
       if (entry.docs.length > 0 || entry.threads.length > 0) {
-        const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads);
+        const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId);
         const fileName = `${projectCode}_CORPUS.md`;
         const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
         filesWritten.push(fileName);
@@ -2784,7 +2789,7 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
     }
     return md;
   }
-  function renderCorpusFile(projectLabel, projectCode, docs, threads) {
+  function renderCorpusFile(projectLabel, projectCode, docs, threads, contentFolderId) {
     let md = `# ${projectLabel} \u2014 Corpus
 
 `;
@@ -2810,7 +2815,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*
 
 `;
-      md += threadContentBlock(t) + "\n\n---\n\n";
+      md += threadContentBlock(t, contentFolderId) + "\n\n---\n\n";
     });
     return md;
   }
@@ -2829,15 +2834,19 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
       return "*(Contenu introuvable \u2014 le fichier de contenu a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
     }
   }
-  function threadContentBlock(t) {
+  function threadContentBlock(t, contentFolderId) {
     if (!t.contentFileId) {
       return "*(Contenu non disponible \u2014 relancer un scan Gmail apr\xE8s avoir configur\xE9 CONTENT_FOLDER_ID.)*";
     }
     try {
-      const raw = DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
-      return raw;
+      return DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
     } catch {
-      return "*(Contenu introuvable \u2014 le fichier de contenu a peut-\xEAtre \xE9t\xE9 supprim\xE9.)*";
+      try {
+        const byName = DriveIndex.readFileByName(contentFolderId, `thread-${t.gmailThreadId}.md`);
+        if (byName !== null) return byName;
+      } catch {
+      }
+      return `*(Contenu introuvable \u2014 ni l'ID ${t.contentFileId} ni le fichier thread-${t.gmailThreadId}.md dans le dossier de contenu. Relancer un scan Gmail apr\xE8s avoir vid\xE9 lastHistoryId sur ce fil.)*`;
     }
   }
   function frontMatterThread(t, projectCode) {

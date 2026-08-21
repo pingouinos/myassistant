@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 2258bc1 — 2026-08-21T13:26:21.332Z
+ * Build   : dfb87d5 — 2026-08-21T14:51:47.081Z
  */
-var BUILD_INFO = { sha: '2258bc1', date: '2026-08-21T13:26:21.332Z' };
+var BUILD_INFO = { sha: 'dfb87d5', date: '2026-08-21T14:51:47.081Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -631,6 +631,11 @@ var App = (() => {
       }
       const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
       return created.getId();
+    }
+    /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
+    static readFileByName(folderId, filename) {
+      const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
+      return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
     }
     /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
     static isWritable(fileId) {

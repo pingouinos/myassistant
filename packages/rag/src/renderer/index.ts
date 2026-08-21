@@ -81,7 +81,7 @@ export function renderMarkdown(): RenderResult {
     totalTokens += estimateTokens(indexContent);
 
     if (entry.docs.length > 0 || entry.threads.length > 0) {
-      const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads);
+      const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId);
       const fileName = `${projectCode}_CORPUS.md`;
       const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
       filesWritten.push(fileName);
@@ -186,7 +186,7 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   return md;
 }
 
-function renderCorpusFile(projectLabel: string, projectCode: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
+function renderCorpusFile(projectLabel: string, projectCode: string, docs: DocumentEntry[], threads: ThreadEntry[], contentFolderId: string): string {
   let md = `# ${projectLabel} — Corpus\n\n`;
   md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction.*\n\n---\n\n`;
 
@@ -200,7 +200,7 @@ function renderCorpusFile(projectLabel: string, projectCode: string, docs: Docum
     md += frontMatterThread(t, projectCode) + '\n';
     md += `## ${t.subject}\n\n${t.summary ? t.summary + '\n\n' : ''}`;
     md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n`;
-    md += threadContentBlock(t) + '\n\n---\n\n';
+    md += threadContentBlock(t, contentFolderId) + '\n\n---\n\n';
   });
 
   return md;
@@ -236,15 +236,24 @@ function documentContentBlock(d: DocumentEntry): string {
   }
 }
 
-function threadContentBlock(t: ThreadEntry): string {
+function threadContentBlock(t: ThreadEntry, contentFolderId: string): string {
   if (!t.contentFileId) {
     return '*(Contenu non disponible — relancer un scan Gmail après avoir configuré CONTENT_FOLDER_ID.)*';
   }
   try {
-    const raw = DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
-    return raw;
+    return DriveApp.getFileById(t.contentFileId).getBlob().getDataAsString();
   } catch {
-    return '*(Contenu introuvable — le fichier de contenu a peut-être été supprimé.)*';
+    // contentFileId périmé : fichier supprimé puis recréé par un scan suivant
+    // (nouvel ID), la ligne THREADS n'étant réécrite que quand le fil change.
+    // Le nom du fichier, lui, est déterministe — même convention que
+    // fetch.ts (`thread-<gmailThreadId>.md`).
+    try {
+      const byName = DriveIndex.readFileByName(contentFolderId, `thread-${t.gmailThreadId}.md`);
+      if (byName !== null) return byName;
+    } catch {
+      // dossier de contenu lui-même inaccessible : même issue que fichier absent.
+    }
+    return `*(Contenu introuvable — ni l'ID ${t.contentFileId} ni le fichier thread-${t.gmailThreadId}.md dans le dossier de contenu. Relancer un scan Gmail après avoir vidé lastHistoryId sur ce fil.)*`;
   }
 }
 

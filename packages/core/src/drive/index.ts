@@ -85,6 +85,12 @@ export class DriveIndex {
     return created.getId();
   }
 
+  /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
+  static readFileByName(folderId: string, filename: string): string | null {
+    const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
+    return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
+  }
+
   /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
   static isWritable(fileId: string): boolean {
     try {
