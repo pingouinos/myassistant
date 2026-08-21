@@ -135,15 +135,16 @@ function processThread(
     cleanedBody = rawExtracts.join('\n\n---\n\n');
   }
 
-  // Fallback final : si toujours vide, au moins inclure les métadonnées
+  // Fallback final : si toujours vide, au moins inclure les métadonnées —
+  // avec l'arbre complet des parties MIME (taille des données incluse) pour
+  // que le fichier lui-même dise où l'extraction a échoué.
   if (!cleanedBody.trim()) {
     const headers = messages
       .slice(-10)
       .map(m => {
         const from = headerValue(m, 'From') || '(expéditeur inconnu)';
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
-        const mimeType = m.payload?.mimeType || 'unknown';
-        return `${date} — ${from} [${mimeType}]`;
+        return `${date} — ${from} [${describePayloadStructure(m.payload)}]`;
       })
       .join('\n');
     cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
@@ -225,6 +226,16 @@ function ingestNewMails(threadId: string, messages: GoogleAppsScript.Gmail.Schem
 
 function headerValue(message: GoogleAppsScript.Gmail.Schema.Message, name: string): string {
   return (message.payload?.headers || []).find(h => h.name === name)?.value || '';
+}
+
+/** Arbre MIME compact d'un message, ex. `multipart/alternative(text/plain:1234, text/html:5678)` — chiffre = longueur de body.data ('-' si absent). Ne sert qu'au fallback diagnostic ci-dessus. */
+function describePayloadStructure(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
+  if (!payload) return 'no-payload';
+  const dataLen = typeof payload.body?.data === 'string' ? String(payload.body.data.length) : '-';
+  const self = `${payload.mimeType || 'unknown'}:${dataLen}`;
+  const parts = Array.isArray(payload.parts) ? payload.parts : [];
+  if (parts.length === 0) return self;
+  return `${self}(${parts.map(describePayloadStructure).join(', ')})`;
 }
 
 function hasAttachments(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): boolean {

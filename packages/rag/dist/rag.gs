@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : a0aa065 — 2026-08-21T13:04:20.801Z
+ * Build   : 7d98aba — 2026-08-21T13:08:24.942Z
  */
-var BUILD_INFO = { sha: 'a0aa065', date: '2026-08-21T13:04:20.801Z' };
+var BUILD_INFO = { sha: '7d98aba', date: '2026-08-21T13:08:24.942Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2212,11 +2212,16 @@ ${line.text}` : line.text).join("\n\n");
   }
   function decodeBase64Url(data) {
     if (typeof data !== "string") return "";
-    const normalized = data.replace(/-/g, "+").replace(/_/g, "/");
     try {
-      return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString("UTF-8");
+      return Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString("UTF-8");
     } catch {
-      return "";
+      try {
+        let normalized = data.replace(/-/g, "+").replace(/_/g, "/");
+        while (normalized.length % 4 !== 0) normalized += "=";
+        return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString("UTF-8");
+      } catch {
+        return "";
+      }
     }
   }
 
@@ -2283,11 +2288,9 @@ ${line.text}` : line.text).join("\n\n");
     }
     if (!cleanedBody.trim()) {
       const headers = messages.slice(-10).map((m) => {
-        var _a;
         const from = headerValue(m, "From") || "(exp\xE9diteur inconnu)";
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
-        const mimeType = ((_a = m.payload) == null ? void 0 : _a.mimeType) || "unknown";
-        return `${date} \u2014 ${from} [${mimeType}]`;
+        return `${date} \u2014 ${from} [${describePayloadStructure(m.payload)}]`;
       }).join("\n");
       cleanedBody = headers || `Thread sans contenu: ${lastMessageDate}`;
     }
@@ -2346,6 +2349,15 @@ ${line.text}` : line.text).join("\n\n");
   function headerValue(message, name) {
     var _a, _b;
     return ((_b = (((_a = message.payload) == null ? void 0 : _a.headers) || []).find((h) => h.name === name)) == null ? void 0 : _b.value) || "";
+  }
+  function describePayloadStructure(payload) {
+    var _a;
+    if (!payload) return "no-payload";
+    const dataLen = typeof ((_a = payload.body) == null ? void 0 : _a.data) === "string" ? String(payload.body.data.length) : "-";
+    const self = `${payload.mimeType || "unknown"}:${dataLen}`;
+    const parts = Array.isArray(payload.parts) ? payload.parts : [];
+    if (parts.length === 0) return self;
+    return `${self}(${parts.map(describePayloadStructure).join(", ")})`;
   }
   function hasAttachments(payload) {
     if (!payload) return false;

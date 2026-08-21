@@ -143,13 +143,24 @@ function stripHtmlTags(html: string): string {
  * texte peut renvoyer autre chose qu'une chaîne selon le message. Un
  * message dont le décodage échoue perd son corps mais ne doit jamais faire
  * planter tout le scan (voir safeSearchIndex, même principe).
+ *
+ * `base64DecodeWebSafe` est obligatoire ici : l'API Gmail renvoie du
+ * base64url SANS padding, que `Utilities.base64Decode` (contrairement au
+ * Buffer de Node utilisé par le mock vitest) rejette — chaque corps
+ * décodait donc en chaîne vide en production alors que les tests passaient.
  */
 function decodeBase64Url(data: string): string {
   if (typeof data !== 'string') return '';
-  const normalized = data.replace(/-/g, '+').replace(/_/g, '/');
   try {
-    return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString('UTF-8');
+    return Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString('UTF-8');
   } catch {
-    return '';
+    // Repli si la variante web-safe échoue (donnée déjà en base64 standard) : normalisation + padding explicites.
+    try {
+      let normalized = data.replace(/-/g, '+').replace(/_/g, '/');
+      while (normalized.length % 4 !== 0) normalized += '=';
+      return Utilities.newBlob(Utilities.base64Decode(normalized)).getDataAsString('UTF-8');
+    } catch {
+      return '';
+    }
   }
 }
