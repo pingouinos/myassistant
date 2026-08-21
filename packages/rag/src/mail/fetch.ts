@@ -123,11 +123,21 @@ function processThread(
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
-  const cleanedBody = messages
+  const cleaned = messages
     .slice(-10)
     .map(m => cleanMailBody(extractBodyText(m.payload)))
-    .filter(Boolean)
-    .join('\n\n---\n\n');
+    .filter(Boolean);
+
+  // Si le nettoyage agressif supprime tout, retourner le texte brut
+  let cleanedBody = cleaned.join('\n\n---\n\n');
+  if (!cleanedBody.trim()) {
+    cleanedBody = messages
+      .slice(-10)
+      .map(m => extractBodyText(m.payload).trim())
+      .filter(Boolean)
+      .join('\n\n---\n\n');
+  }
+
   const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || 'Aucun contenu.');
 
   // Alloué avant l'écriture ENTITY_LABELS, qui a besoin de l'entityId — même
