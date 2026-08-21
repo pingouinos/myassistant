@@ -83,6 +83,7 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
         config.indexSpreadsheetId,
         gmailLabelById,
         routingLabelIds,
+        activeProjectCodes,
         result
       );
     });
@@ -102,6 +103,7 @@ function processThread(
   indexSpreadsheetId: string,
   gmailLabelById: Map<string, string>,
   routingLabelIds: Set<string>,
+  activeProjectCodes: Set<string>,
   result: MailFetchResult
 ): void {
   const full = Gmail.Users!.Threads!.get('me', gmailThreadId, { format: 'full' });
@@ -175,8 +177,8 @@ function processThread(
     lastHistoryId,
     contentFileId,
     regime,
-    // Défaut 'restricted', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
-    confidentiality: existing?.confidentiality || 'restricted',
+    // Défaut 'restricted' sauf si le fil porte un label de projet reconnu (§5.2.2 : "Passage à `normal` uniquement si le fil porte un label de projet reconnu")
+    confidentiality: existing?.confidentiality || (activeProjectCodes.has(projectCode) ? 'normal' : 'restricted'),
     scanStatus: 'scanned',
     scanDate: new Date().toISOString()
   };
