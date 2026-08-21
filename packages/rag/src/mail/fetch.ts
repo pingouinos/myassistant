@@ -123,7 +123,7 @@ function processThread(
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
-  const allBodies = messages.slice(-10).map(m => extractBodyText(m.payload));
+  const allBodies = messages.slice(-10).map(m => messageBodyText(m));
   const cleaned = allBodies
     .map(m => cleanMailBody(m))
     .filter(Boolean);
@@ -228,10 +228,31 @@ function headerValue(message: GoogleAppsScript.Gmail.Schema.Message, name: strin
   return (message.payload?.headers || []).find(h => h.name === name)?.value || '';
 }
 
-/** Arbre MIME compact d'un message, ex. `multipart/alternative(text/plain:1234, text/html:5678)` — chiffre = longueur de body.data ('-' si absent). Ne sert qu'au fallback diagnostic ci-dessus. */
+/**
+ * Corps texte d'un message : d'abord le payload REST (gratuit, déjà en
+ * mémoire), sinon GmailApp — car l'API Gmail renvoie parfois les parties
+ * text/* derrière un `attachmentId` sans aucune donnée inline (vu en
+ * production sur des mails Outlook/Exchange : `text/plain:-` sur tout
+ * l'arbre). GmailApp.getPlainBody() n'a pas ce problème, au prix d'un
+ * appel par message — payé uniquement quand le payload ne livre rien.
+ */
+function messageBodyText(m: GoogleAppsScript.Gmail.Schema.Message): string {
+  const fromPayload = extractBodyText(m.payload);
+  if (fromPayload) return fromPayload;
+  try {
+    const plain = GmailApp.getMessageById(m.id!).getPlainBody();
+    return (plain || '').trim();
+  } catch {
+    return ''; // message introuvable/inaccessible : corps perdu, jamais le scan entier (même principe que decodeBase64Url).
+  }
+}
+
+/** Arbre MIME compact d'un message, ex. `multipart/alternative:-(text/plain:1234, text/html:att2048)` — longueur de body.data, `attN` si le corps est derrière un attachmentId (N = body.size), '-' si rien. Ne sert qu'au fallback diagnostic ci-dessus. */
 function describePayloadStructure(payload: GoogleAppsScript.Gmail.Schema.MessagePart | undefined): string {
   if (!payload) return 'no-payload';
-  const dataLen = typeof payload.body?.data === 'string' ? String(payload.body.data.length) : '-';
+  let dataLen = '-';
+  if (typeof payload.body?.data === 'string') dataLen = String(payload.body.data.length);
+  else if (payload.body?.attachmentId) dataLen = `att${payload.body.size || ''}`;
   const self = `${payload.mimeType || 'unknown'}:${dataLen}`;
   const parts = Array.isArray(payload.parts) ? payload.parts : [];
   if (parts.length === 0) return self;
