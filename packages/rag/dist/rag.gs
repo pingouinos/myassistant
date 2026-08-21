@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 6bbcdb5 — 2026-08-21T07:41:25.820Z
+ * Build   : f8b6abd — 2026-08-21T07:58:51.771Z
  */
-var BUILD_INFO = { sha: '6bbcdb5', date: '2026-08-21T07:41:25.820Z' };
+var BUILD_INFO = { sha: 'f8b6abd', date: '2026-08-21T07:58:51.771Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2217,13 +2217,14 @@ ${line.text}` : line.text).join("\n\n");
           config.indexSpreadsheetId,
           gmailLabelById,
           routingLabelIds,
+          activeProjectCodes,
           result
         );
       });
     });
     return result;
   }
-  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, result) {
+  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, senderWhitelist, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, activeProjectCodes, result) {
     const full = Gmail.Users.Threads.get("me", gmailThreadId, { format: "full" });
     const messages = full.messages || [];
     if (messages.length === 0) return;
@@ -2269,8 +2270,8 @@ ${line.text}` : line.text).join("\n\n");
       lastHistoryId,
       contentFileId,
       regime,
-      // Défaut 'restricted', l'inverse du régime documents (§5.2.2) — un passage à 'normal' reste un geste explicite, jamais automatique ici.
-      confidentiality: (existing == null ? void 0 : existing.confidentiality) || "restricted",
+      // Défaut 'restricted' sauf si le fil porte un label de projet reconnu (§5.2.2 : "Passage à `normal` uniquement si le fil porte un label de projet reconnu")
+      confidentiality: (existing == null ? void 0 : existing.confidentiality) || (activeProjectCodes.has(projectCode) ? "normal" : "restricted"),
       scanStatus: "scanned",
       scanDate: (/* @__PURE__ */ new Date()).toISOString()
     };
