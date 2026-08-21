@@ -24,7 +24,7 @@
 
 import { getConfig, Referentiel, threadsRepo, emailsRepo, ThreadEntry, DriveIndex, Ids, EntityLabels } from '@myassistant/core';
 import { listActiveProjectLabels, resolvePermanentLabelId, listUserGmailLabels, sanitizeLabelCode } from './labels';
-import { cleanMailBody, extractPlainTextBody } from './clean';
+import { cleanMailBody, extractBodyText } from './clean';
 
 export interface MailFetchResult {
   threadsUpdated: number;
@@ -125,7 +125,7 @@ function processThread(
 
   const cleanedBody = messages
     .slice(-3)
-    .map(m => cleanMailBody(extractPlainTextBody(m.payload)))
+    .map(m => cleanMailBody(extractBodyText(m.payload)))
     .filter(Boolean)
     .join('\n\n---\n\n');
   const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || 'Aucun contenu.');

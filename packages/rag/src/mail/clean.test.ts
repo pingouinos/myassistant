@@ -4,7 +4,7 @@
 // en Apps Script), d'où la référence scopée ici plutôt qu'un ajout global.
 import { describe, expect, it } from 'vitest';
 import type { CleaningRule } from '@myassistant/core';
-import { cleanMailBodyWithRules, extractPlainTextBody } from './clean';
+import { cleanMailBodyWithRules, extractPlainTextBody, extractBodyText } from './clean';
 
 function rule(overrides: Partial<CleaningRule> & Pick<CleaningRule, 'type' | 'pattern'>): CleaningRule {
   return { active: true, comment: '', ...overrides };
@@ -86,5 +86,38 @@ describe('extractPlainTextBody', () => {
     const payload = { mimeType: 'text/plain', body: { data: { unexpected: 'shape' } as unknown as string } };
     expect(() => extractPlainTextBody(payload)).not.toThrow();
     expect(extractPlainTextBody(payload)).toBe('');
+  });
+});
+
+describe('extractBodyText', () => {
+  function base64url(text: string): string {
+    return Buffer.from(text, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+  }
+
+  it('returns text/plain when available', () => {
+    const payload = {
+      mimeType: 'multipart/alternative',
+      parts: [
+        { mimeType: 'text/plain', body: { data: base64url('Plain text') } },
+        { mimeType: 'text/html', body: { data: base64url('<p>HTML content</p>') } }
+      ]
+    };
+    expect(extractBodyText(payload)).toBe('Plain text');
+  });
+
+  it('falls back to HTML when text/plain is not available', () => {
+    const payload = { mimeType: 'text/html', body: { data: base64url('<p>HTML content</p>') } };
+    expect(extractBodyText(payload)).toBe('HTML content');
+  });
+
+  it('strips HTML tags and decodes entities', () => {
+    const htmlWithTags = '<p>Hello &amp; <b>goodbye</b></p><br/><div>New line</div>';
+    const payload = { mimeType: 'text/html', body: { data: base64url(htmlWithTags) } };
+    expect(extractBodyText(payload)).toBe('Hello & goodbye\nNew line');
+  });
+
+  it('returns empty string when no text or html is found', () => {
+    const payload = { mimeType: 'application/pdf', body: { data: base64url('dummy') } };
+    expect(extractBodyText(payload)).toBe('');
   });
 });
