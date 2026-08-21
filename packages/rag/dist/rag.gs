@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : b20a5d6 — 2026-08-21T09:19:19.694Z
+ * Build   : a9e1c2c — 2026-08-21T09:22:26.935Z
  */
-var BUILD_INFO = { sha: 'b20a5d6', date: '2026-08-21T09:19:19.694Z' };
+var BUILD_INFO = { sha: 'a9e1c2c', date: '2026-08-21T09:22:26.935Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2262,7 +2262,11 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
-    const cleanedBody = messages.slice(-10).map((m) => cleanMailBody(extractBodyText(m.payload))).filter(Boolean).join("\n\n---\n\n");
+    const cleaned = messages.slice(-10).map((m) => cleanMailBody(extractBodyText(m.payload))).filter(Boolean);
+    let cleanedBody = cleaned.join("\n\n---\n\n");
+    if (!cleanedBody.trim()) {
+      cleanedBody = messages.slice(-10).map((m) => extractBodyText(m.payload).trim()).filter(Boolean).join("\n\n---\n\n");
+    }
     const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody || "Aucun contenu.");
     const threadId = (existing == null ? void 0 : existing.id) || Ids.next("THR");
     const appliedGmailLabelIds = /* @__PURE__ */ new Set();
