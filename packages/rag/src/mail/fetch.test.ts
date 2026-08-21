@@ -28,8 +28,7 @@ describe('fetchAndIngestMailThreads project guard', () => {
       threadsUpdated: 0,
       messagesIngested: 0,
       promoted: 0,
-      windowExits: [],
-      skippedNotWhitelisted: 0
+      windowExits: []
     });
     expect(mocks.resolvePermanentLabelId).not.toHaveBeenCalled();
   });

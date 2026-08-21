@@ -124,7 +124,7 @@ function processThread(
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
   const cleanedBody = messages
-    .slice(-3)
+    .slice(-10)
     .map(m => cleanMailBody(extractBodyText(m.payload)))
     .filter(Boolean)
     .join('\n\n---\n\n');
