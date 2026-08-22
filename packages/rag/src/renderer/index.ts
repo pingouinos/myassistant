@@ -31,17 +31,18 @@ export interface RenderResult {
   budgetUsedPercent: number;
   skippedProjectCodes: string[];
   cancelledProjectCodes: string[];
-  /** Sources dont le contenu intégral a dépassé le plafond par source et a été coupé — §6.4 interdit une coupe silencieuse, celle-ci est annoncée ici, dans le Markdown lui-même et dans les logs. */
-  truncatedSources: TruncatedSource[];
+  /** Sources basculées en `index_seul` faute de tenir dans le plafond par source — leur contenu n'est pas publié, jamais tronqué (§6.2/§6.4). Annoncées ici, dans le Markdown lui-même et dans les logs. */
+  indexOnlySources: IndexOnlySource[];
   /** Sources les plus lourdes du corpus, plus lourde en premier — de quoi rendre le budget actionnable (§6.4) sans ouvrir chaque fichier. */
   heaviestSources: SourceWeight[];
 }
 
-export interface TruncatedSource {
+export interface IndexOnlySource {
   id: string;
   title: string;
-  keptTokens: number;
-  droppedTokens: number;
+  url: string;
+  /** Poids qu'aurait eu son contenu intégral — ce qui a motivé la bascule, et ce que l'exploitant doit arbitrer. */
+  tokens: number;
 }
 
 export interface SourceWeight {
@@ -92,7 +93,7 @@ export function renderMarkdown(): RenderResult {
   // la signaler qu'une fois, quel que soit le nombre de corpus qui la portent.
   const budget: BudgetCollector = {
     tokensPerSource: config.gemTokenBudgetPerSource,
-    truncated: new Map(),
+    indexOnly: new Map(),
     weights: new Map()
   };
 
@@ -100,13 +101,10 @@ export function renderMarkdown(): RenderResult {
     const project = projects.find(p => p.code === projectCode);
     const label = project?.label || projectCode;
 
-    const indexContent = renderIndex(label, entry.docs, entry.threads);
-    const indexFileName = `INDEX_${projectCode}.md`;
-    const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
-    filesWritten.push(indexFileName);
-    expectedFileIds.add(indexFileId);
-    totalTokens += estimateTokens(indexContent);
-
+    // Corpus avant INDEX : c'est le rendu du corpus qui détermine quelles
+    // sources basculent en `index_seul`, et l'INDEX doit pouvoir les marquer
+    // comme non chargées. L'ordre des écritures Drive n'a aucune importance
+    // par ailleurs — les deux fichiers sont indépendants.
     if (entry.docs.length > 0 || entry.threads.length > 0) {
       const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId, budget);
       const fileName = `${projectCode}_CORPUS.md`;
@@ -115,6 +113,13 @@ export function renderMarkdown(): RenderResult {
       expectedFileIds.add(fileId);
       totalTokens += estimateTokens(content);
     }
+
+    const indexContent = renderIndex(label, entry.docs, entry.threads, budget);
+    const indexFileName = `INDEX_${projectCode}.md`;
+    const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
+    filesWritten.push(indexFileName);
+    expectedFileIds.add(indexFileId);
+    totalTokens += estimateTokens(indexContent);
   });
 
   const allProjectCodes = projects.map(project => project.code);
@@ -132,7 +137,7 @@ export function renderMarkdown(): RenderResult {
     budgetUsedPercent: Math.round((totalTokens / GEM_TOKEN_BUDGET) * 10000) / 100,
     skippedProjectCodes: projects.filter(p => !isProjectAutomationEnabled(p.projectStatus)).map(p => p.code),
     cancelledProjectCodes: projects.filter(p => p.projectStatus === 'cancelled').map(p => p.code),
-    truncatedSources: Array.from(budget.truncated.values()).sort((a, b) => b.droppedTokens - a.droppedTokens),
+    indexOnlySources: Array.from(budget.indexOnly.values()).sort((a, b) => b.tokens - a.tokens),
     heaviestSources: Array.from(budget.weights.values())
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, HEAVIEST_SOURCES_REPORTED)
@@ -141,19 +146,25 @@ export function renderMarkdown(): RenderResult {
 
 export interface BudgetCollector {
   tokensPerSource: number;
-  truncated: Map<string, TruncatedSource>;
+  indexOnly: Map<string, IndexOnlySource>;
   weights: Map<string, SourceWeight>;
 }
 
 /**
- * Applique le plafond par source (§6.4) au contenu intégral d'un
- * document/fil. La coupe se fait à une frontière de ligne (jamais au milieu
- * d'un mot ou d'une ligne de tableau) et laisse un marqueur dans le
- * Markdown : le GEM doit pouvoir constater lui-même qu'il lit un extrait,
- * sans quoi il citerait un document tronqué comme s'il était complet.
- * L'appelant remonte en plus la source dans `RenderResult.truncatedSources`
- * — la conjonction des trois (marqueur, résultat, log) est ce qui rend cette
- * coupe non silencieuse au sens de §6.4.
+ * Applique le plafond par source (§6.4). Une source trop lourde n'est jamais
+ * coupée : elle bascule en `index_seul` (§6.2), son contenu n'est pas publié
+ * du tout et le bloc de corpus se réduit à un renvoi vers l'original.
+ *
+ * Publier un extrait partiel serait le pire des deux mondes — le GEM
+ * répondrait à partir d'un fragment sans pouvoir constater qu'il lui manque
+ * le reste, et une réponse confiante fondée sur la moitié d'un document est
+ * plus nuisible qu'une absence de réponse. Ici la lacune est explicite :
+ * la source reste listée dans l'INDEX, le corpus dit qu'elle n'est pas
+ * chargée, le GEM renvoie à Drive.
+ *
+ * Le plafond vaut 0 par défaut (aucune bascule) : c'est un arbitrage que
+ * l'exploitant pose sciemment au vu de `heaviestSources`, jamais un retrait
+ * de contenu décidé à sa place.
  */
 export function applySourceBudget(id: string, title: string, url: string, text: string, budget: BudgetCollector): string {
   const tokens = estimateTokens(text);
@@ -161,15 +172,20 @@ export function applySourceBudget(id: string, title: string, url: string, text: 
 
   if (budget.tokensPerSource <= 0 || tokens <= budget.tokensPerSource) return text;
 
-  const keptChars = Math.max(0, Math.floor(budget.tokensPerSource * CHARS_PER_TOKEN));
-  const lastLineBreak = text.lastIndexOf('\n', keptChars);
-  const kept = text.slice(0, lastLineBreak > 0 ? lastLineBreak : keptChars).trimEnd();
-  const keptTokens = estimateTokens(kept);
+  budget.indexOnly.set(id, { id, title, url, tokens });
+  // Poids réellement publié : celui du renvoi, pas celui du contenu écarté.
+  const notice = indexOnlyNotice(tokens, budget.tokensPerSource, url);
+  budget.weights.set(id, { id, title, tokens: estimateTokens(notice) });
+  return notice;
+}
 
-  budget.truncated.set(id, { id, title, keptTokens, droppedTokens: tokens - keptTokens });
-  budget.weights.set(id, { id, title, tokens: keptTokens });
-
-  return `${kept}\n\n> **[EXTRAIT TRONQUÉ]** — ce document dépasse le budget de ${budget.tokensPerSource} tokens par source : seuls les ~${keptTokens} premiers tokens sont reproduits ci-dessus, ~${tokens - keptTokens} ne le sont pas. Ne pas présenter ce contenu comme complet ; consulter [le document d'origine](${url}) pour la suite.`;
+function indexOnlyNotice(tokens: number, budgetPerSource: number, url: string): string {
+  return [
+    `> **[SOURCE NON CHARGÉE — INDEX SEUL]**`,
+    `> Le contenu de cette source (~${tokens.toLocaleString('fr-FR')} tokens) dépasse le plafond de ${budgetPerSource.toLocaleString('fr-FR')} tokens par source retenu pour ce corpus.`,
+    `> Il n'est **pas** reproduit ici — ni en entier, ni partiellement. Aucun extrait de ce document n'est présent dans ce corpus.`,
+    `> Ne répondre sur son contenu ni le résumer : indiquer qu'il n'est pas chargé et renvoyer à [l'original sur Drive](${url}).`
+  ].join('\n');
 }
 
 /**
@@ -225,9 +241,14 @@ function isWithinWindowOrPermanent(thread: ThreadEntry, windowDays: number): boo
   return Date.now() - lastMs <= windowDays * 86400000;
 }
 
-function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: ThreadEntry[]): string {
+function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: ThreadEntry[], budget: BudgetCollector): string {
+  const notLoaded = (id: string) => (budget.indexOnly.has(id) ? ' — ⚠️ **non chargé** (consulter l\'original)' : '');
+
   let md = `# INDEX — ${projectLabel}\n\n`;
   md += `*Chargé systématiquement dans le GEM — un résumé d'une phrase par entrée. Le détail est dans les fichiers par thème.*\n\n`;
+  if (budget.indexOnly.size > 0) {
+    md += `*Les entrées marquées « non chargé » existent mais leur contenu n'est pas dans le corpus : ne rien affirmer à leur sujet, renvoyer à leur lien.*\n\n`;
+  }
   md += `*Dernière génération : ${new Date().toISOString()}*\n\n---\n\n`;
 
   if (docs.length > 0) {
@@ -236,7 +257,7 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
       // `id` plutôt que `typeCode`/`labels` recopiés du corpus : c'est la clé
       // qui permet au GEM de citer l'entrée et de la retrouver dans le
       // CORPUS, et le seul champ que le corpus ne répète pas juste à côté.
-      md += `- \`${d.id}\` [${d.title}](${d.url})\n`;
+      md += `- \`${d.id}\` [${d.title}](${d.url})${notLoaded(d.id)}\n`;
     });
     md += '\n';
   }
@@ -248,7 +269,7 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
       // La mention "(résumé non saisi…)" ne l'est pas — elle s'adressait à
       // l'exploitant, pas au GEM, qui la lisait comme du contenu.
       const summary = t.summary ? ` — ${t.summary}` : '';
-      md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})\n`;
+      md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})${notLoaded(t.id)}\n`;
     });
     md += '\n';
   }
@@ -265,7 +286,7 @@ function renderCorpusFile(
   budget: BudgetCollector
 ): string {
   let md = `# ${projectLabel} — Corpus\n\n`;
-  md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction. Un bloc marqué [EXTRAIT TRONQUÉ] n'est pas le document complet — ne jamais le présenter comme tel.*\n\n---\n\n`;
+  md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction. Tout bloc de contenu présent ici est le document intégral ; une source marquée [SOURCE NON CHARGÉE — INDEX SEUL] n'a aucun contenu dans ce corpus, ne rien en affirmer.*\n\n---\n\n`;
 
   docs.forEach(d => {
     // Le titre et l'URL vivent dans le front-matter : le `## titre` et le lien

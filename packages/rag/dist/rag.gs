@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 0bcf396 — 2026-08-22T14:02:30.151Z
+ * Build   : 230f990 — 2026-08-22T14:07:59.204Z
  */
-var BUILD_INFO = { sha: '0bcf396', date: '2026-08-22T14:02:30.151Z' };
+var BUILD_INFO = { sha: '230f990', date: '2026-08-22T14:07:59.204Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -50,7 +50,7 @@ var App = (() => {
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_MESSAGES_PER_THREAD", label: "Messages repris par fil", labelEn: "Messages kept per thread", description: "D\xE9faut 3 \u2014 nombre de messages les plus r\xE9cents publi\xE9s par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier \xE9change ; les augmenter gonfle le corpus du GEM.", descriptionEn: "Default 3 \u2014 most recent messages published per thread. A 40-message thread is not worth 40\xD7 the latest exchange; raising this inflates the GEM corpus.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 12000 \u2014 plafond du contenu int\xE9gral d'un document/fil dans le corpus. Au-del\xE0, le texte est coup\xE9 \xE0 une fronti\xE8re de ligne avec un marqueur explicite, et la source est signal\xE9e dans le r\xE9sultat du rendu. 0 = pas de plafond.", descriptionEn: "Default 12000 \u2014 cap on one document/thread's full content in the corpus. Beyond it the text is cut at a line boundary with an explicit marker, and the source is reported in the render result. 0 = no cap.", required: false, type: "number", modules: ["rag"], section: "sources" },
+    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 0 = pas de plafond, tout est publi\xE9 int\xE9gralement. Si renseign\xE9, une source d\xE9passant ce poids n'est PAS tronqu\xE9e : elle reste list\xE9e dans l'INDEX (titre, id, lien) mais son contenu n'est pas publi\xE9, et le GEM est instruit de renvoyer \xE0 l'original. \xC0 activer seulement si \xAB Sources les plus lourdes \xBB montre que quelques sources \xE9crasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: "number", modules: ["rag"], section: "sources" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
@@ -84,7 +84,7 @@ var App = (() => {
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
       // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
       // (plafond désactivé), que `||` écraserait par le défaut.
-      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 12e3),
+      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 0),
       notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
@@ -2734,18 +2734,12 @@ ${line.text}` : line.text).join("\n\n");
     let totalTokens = 0;
     const budget = {
       tokensPerSource: config.gemTokenBudgetPerSource,
-      truncated: /* @__PURE__ */ new Map(),
+      indexOnly: /* @__PURE__ */ new Map(),
       weights: /* @__PURE__ */ new Map()
     };
     byProject.forEach((entry, projectCode) => {
       const project = projects.find((p) => p.code === projectCode);
       const label = (project == null ? void 0 : project.label) || projectCode;
-      const indexContent = renderIndex(label, entry.docs, entry.threads);
-      const indexFileName = `INDEX_${projectCode}.md`;
-      const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
-      filesWritten.push(indexFileName);
-      expectedFileIds.add(indexFileId);
-      totalTokens += estimateTokens(indexContent);
       if (entry.docs.length > 0 || entry.threads.length > 0) {
         const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId, budget);
         const fileName = `${projectCode}_CORPUS.md`;
@@ -2754,6 +2748,12 @@ ${line.text}` : line.text).join("\n\n");
         expectedFileIds.add(fileId);
         totalTokens += estimateTokens(content);
       }
+      const indexContent = renderIndex(label, entry.docs, entry.threads, budget);
+      const indexFileName = `INDEX_${projectCode}.md`;
+      const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
+      filesWritten.push(indexFileName);
+      expectedFileIds.add(indexFileId);
+      totalTokens += estimateTokens(indexContent);
     });
     const allProjectCodes = projects.map((project) => project.code);
     DriveIndex.listFiles(config.markdownFolderId).forEach((file) => {
@@ -2769,7 +2769,7 @@ ${line.text}` : line.text).join("\n\n");
       budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100,
       skippedProjectCodes: projects.filter((p) => !isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code),
       cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code),
-      truncatedSources: Array.from(budget.truncated.values()).sort((a, b) => b.droppedTokens - a.droppedTokens),
+      indexOnlySources: Array.from(budget.indexOnly.values()).sort((a, b) => b.tokens - a.tokens),
       heaviestSources: Array.from(budget.weights.values()).sort((a, b) => b.tokens - a.tokens).slice(0, HEAVIEST_SOURCES_REPORTED)
     };
   }
@@ -2777,15 +2777,18 @@ ${line.text}` : line.text).join("\n\n");
     const tokens = estimateTokens(text);
     budget.weights.set(id, { id, title, tokens });
     if (budget.tokensPerSource <= 0 || tokens <= budget.tokensPerSource) return text;
-    const keptChars = Math.max(0, Math.floor(budget.tokensPerSource * CHARS_PER_TOKEN));
-    const lastLineBreak = text.lastIndexOf("\n", keptChars);
-    const kept = text.slice(0, lastLineBreak > 0 ? lastLineBreak : keptChars).trimEnd();
-    const keptTokens = estimateTokens(kept);
-    budget.truncated.set(id, { id, title, keptTokens, droppedTokens: tokens - keptTokens });
-    budget.weights.set(id, { id, title, tokens: keptTokens });
-    return `${kept}
-
-> **[EXTRAIT TRONQU\xC9]** \u2014 ce document d\xE9passe le budget de ${budget.tokensPerSource} tokens par source : seuls les ~${keptTokens} premiers tokens sont reproduits ci-dessus, ~${tokens - keptTokens} ne le sont pas. Ne pas pr\xE9senter ce contenu comme complet ; consulter [le document d'origine](${url}) pour la suite.`;
+    budget.indexOnly.set(id, { id, title, url, tokens });
+    const notice = indexOnlyNotice(tokens, budget.tokensPerSource, url);
+    budget.weights.set(id, { id, title, tokens: estimateTokens(notice) });
+    return notice;
+  }
+  function indexOnlyNotice(tokens, budgetPerSource, url) {
+    return [
+      `> **[SOURCE NON CHARG\xC9E \u2014 INDEX SEUL]**`,
+      `> Le contenu de cette source (~${tokens.toLocaleString("fr-FR")} tokens) d\xE9passe le plafond de ${budgetPerSource.toLocaleString("fr-FR")} tokens par source retenu pour ce corpus.`,
+      `> Il n'est **pas** reproduit ici \u2014 ni en entier, ni partiellement. Aucun extrait de ce document n'est pr\xE9sent dans ce corpus.`,
+      `> Ne r\xE9pondre sur son contenu ni le r\xE9sumer : indiquer qu'il n'est pas charg\xE9 et renvoyer \xE0 [l'original sur Drive](${url}).`
+    ].join("\n");
   }
   function effectiveDriveProjectCodes(driveId, legacyProjectCode, projects, sources, legacyCuratedTargetIds = /* @__PURE__ */ new Set()) {
     const activeCodes = automationEligibleProjectCodes(projects);
@@ -2822,13 +2825,19 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
     if (isNaN(lastMs)) return false;
     return Date.now() - lastMs <= windowDays * 864e5;
   }
-  function renderIndex(projectLabel, docs, threads) {
+  function renderIndex(projectLabel, docs, threads, budget) {
+    const notLoaded = (id) => budget.indexOnly.has(id) ? " \u2014 \u26A0\uFE0F **non charg\xE9** (consulter l'original)" : "";
     let md = `# INDEX \u2014 ${projectLabel}
 
 `;
     md += `*Charg\xE9 syst\xE9matiquement dans le GEM \u2014 un r\xE9sum\xE9 d'une phrase par entr\xE9e. Le d\xE9tail est dans les fichiers par th\xE8me.*
 
 `;
+    if (budget.indexOnly.size > 0) {
+      md += `*Les entr\xE9es marqu\xE9es \xAB non charg\xE9 \xBB existent mais leur contenu n'est pas dans le corpus : ne rien affirmer \xE0 leur sujet, renvoyer \xE0 leur lien.*
+
+`;
+    }
     md += `*Derni\xE8re g\xE9n\xE9ration : ${(/* @__PURE__ */ new Date()).toISOString()}*
 
 ---
@@ -2839,7 +2848,7 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
 
 `;
       docs.forEach((d) => {
-        md += `- \`${d.id}\` [${d.title}](${d.url})
+        md += `- \`${d.id}\` [${d.title}](${d.url})${notLoaded(d.id)}
 `;
       });
       md += "\n";
@@ -2850,7 +2859,7 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
 `;
       threads.forEach((t) => {
         const summary = t.summary ? ` \u2014 ${t.summary}` : "";
-        md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})
+        md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})${notLoaded(t.id)}
 `;
       });
       md += "\n";
@@ -2861,7 +2870,7 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
     let md = `# ${projectLabel} \u2014 Corpus
 
 `;
-    md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction. Un bloc marqu\xE9 [EXTRAIT TRONQU\xC9] n'est pas le document complet \u2014 ne jamais le pr\xE9senter comme tel.*
+    md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction. Tout bloc de contenu pr\xE9sent ici est le document int\xE9gral ; une source marqu\xE9e [SOURCE NON CHARG\xC9E \u2014 INDEX SEUL] n'a aucun contenu dans ce corpus, ne rien en affirmer.*
 
 ---
 
@@ -3798,7 +3807,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Tokens estim\xE9s',
     'stat.budget': 'Budget GEM',
     'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annul\xE9s : {codes}.',
-    'markdown.truncated': '{count} source(s) tronqu\xE9e(s) au budget par source',
+    'markdown.indexOnly': '{count} source(s) en index seul (contenu non publi\xE9)',
+    'markdown.indexOnlyReason': '~{tokens} tokens \u2014 au-del\xE0 du budget par source ; aucun extrait publi\xE9, le GEM renvoie \xE0 l\\'original',
     'markdown.heaviest': 'Sources les plus lourdes',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
@@ -4028,7 +4038,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
     'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
-    'markdown.truncated': '{count} source(s) truncated at the per-source budget',
+    'markdown.indexOnly': '{count} source(s) index-only (content not published)',
+    'markdown.indexOnlyReason': '~{tokens} tokens \u2014 above the per-source budget; no excerpt published, the GEM points to the original',
     'markdown.heaviest': 'Heaviest sources',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
@@ -4407,13 +4418,14 @@ function renderMarkdownResult(r, err) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
       escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
   }
-  var truncated = r.truncatedSources || [];
-  if (truncated.length) {
+  var indexOnly = r.indexOnlySources || [];
+  if (indexOnly.length) {
     html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
-      escapeHtml(t('markdown.truncated').replace('{count}', truncated.length)) + '</div>';
-    html += '<ul class="quarantine-list">' + truncated.map(function (s) {
+      escapeHtml(t('markdown.indexOnly').replace('{count}', indexOnly.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + indexOnly.map(function (s) {
       return '<li>' + escapeHtml(s.title) +
-        '<br><span class="quarantine-reason">-' + s.droppedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</span></li>';
+        '<br><span class="quarantine-reason">' + escapeHtml(t('markdown.indexOnlyReason')
+          .replace('{tokens}', s.tokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US'))) + '</span></li>';
     }).join('') + '</ul>';
   }
   var heaviest = r.heaviestSources || [];
@@ -5955,11 +5967,11 @@ google.script.run
         "rag.onRenderMarkdownTrigger",
         `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} estimatedTokens=${result.estimatedTokens} budgetUsedPercent=${result.budgetUsedPercent}`
       );
-      if (result.truncatedSources.length > 0) {
+      if (result.indexOnlySources.length > 0) {
         Logger_.warn(
           "rag.onRenderMarkdownTrigger",
-          `${result.truncatedSources.length} source(s) tronqu\xE9e(s) au budget par source`,
-          result.truncatedSources.map((s) => `${s.id} "${s.title}" (-${s.droppedTokens} tokens)`).join(" | ")
+          `${result.indexOnlySources.length} source(s) en index seul \u2014 contenu non publi\xE9, au-del\xE0 du budget par source`,
+          result.indexOnlySources.map((s) => `${s.id} "${s.title}" (${s.tokens} tokens)`).join(" | ")
         );
       }
       if (result.cancelledProjectCodes.length > 0) {

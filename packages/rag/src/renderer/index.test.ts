@@ -91,7 +91,7 @@ describe('markdownFileOwner', () => {
 
 describe('applySourceBudget', () => {
   function collector(tokensPerSource: number): BudgetCollector {
-    return { tokensPerSource, truncated: new Map(), weights: new Map() };
+    return { tokensPerSource, indexOnly: new Map(), weights: new Map() };
   }
 
   // 10 lignes de 100 caractères ≈ 1000 caractères ≈ 286 tokens à 3,5 c/token.
@@ -100,38 +100,36 @@ describe('applySourceBudget', () => {
   it('leaves a source under budget untouched and still weighs it', () => {
     const budget = collector(1000);
     expect(applySourceBudget('DOC-1', 'Court', 'url', longText, budget)).toBe(longText);
-    expect(budget.truncated.size).toBe(0);
+    expect(budget.indexOnly.size).toBe(0);
     expect(budget.weights.get('DOC-1')!.tokens).toBe(estimateTokens(longText));
   });
 
-  it('treats a zero budget as "no cap" rather than "cut everything"', () => {
+  it('treats a zero budget as "no cap", the default, so nothing is ever withheld silently', () => {
     const budget = collector(0);
     expect(applySourceBudget('DOC-1', 'Illimité', 'url', longText, budget)).toBe(longText);
-    expect(budget.truncated.size).toBe(0);
+    expect(budget.indexOnly.size).toBe(0);
   });
 
-  it('cuts at a line boundary and marks the truncation in the output', () => {
+  it('publishes NO fragment of an oversized source — not even a truncated one', () => {
     const budget = collector(100);
     const out = applySourceBudget('DOC-1', 'Long', 'https://drive/1', longText, budget);
 
-    expect(out).toContain('[EXTRAIT TRONQUÉ]');
+    // Le point dur : aucune ligne du document ne doit survivre dans le corpus.
+    longText.split('\n').forEach(line => expect(out).not.toContain(line));
+    expect(out).toContain('[SOURCE NON CHARGÉE — INDEX SEUL]');
     expect(out).toContain('https://drive/1');
-    // Le texte conservé s'arrête net sur une fin de ligne, jamais au milieu.
-    const kept = out.split('\n\n> **[EXTRAIT TRONQUÉ]**')[0];
-    expect(longText.startsWith(kept)).toBe(true);
-    expect(longText[kept.length]).toBe('\n');
   });
 
-  it('reports what was kept and what was dropped', () => {
+  it('reports the oversized source with the weight that motivated the demotion', () => {
     const budget = collector(100);
-    applySourceBudget('DOC-1', 'Long', 'url', longText, budget);
+    const out = applySourceBudget('DOC-1', 'Long', 'https://drive/1', longText, budget);
 
-    const truncated = budget.truncated.get('DOC-1')!;
-    expect(truncated.keptTokens).toBeLessThanOrEqual(100);
-    expect(truncated.droppedTokens).toBeGreaterThan(0);
-    expect(truncated.keptTokens + truncated.droppedTokens).toBe(estimateTokens(longText));
-    // Le poids retenu est celui réellement publié, pas celui d'avant la coupe.
-    expect(budget.weights.get('DOC-1')!.tokens).toBe(truncated.keptTokens);
+    const demoted = budget.indexOnly.get('DOC-1')!;
+    expect(demoted).toMatchObject({ id: 'DOC-1', title: 'Long', url: 'https://drive/1' });
+    expect(demoted.tokens).toBe(estimateTokens(longText));
+    // Le poids retenu est celui du renvoi effectivement publié, pas celui du contenu écarté.
+    expect(budget.weights.get('DOC-1')!.tokens).toBe(estimateTokens(out));
+    expect(budget.weights.get('DOC-1')!.tokens).toBeLessThan(demoted.tokens);
   });
 });
 

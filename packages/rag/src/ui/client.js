@@ -53,7 +53,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Tokens estimés',
     'stat.budget': 'Budget GEM',
     'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annulés : {codes}.',
-    'markdown.truncated': '{count} source(s) tronquée(s) au budget par source',
+    'markdown.indexOnly': '{count} source(s) en index seul (contenu non publié)',
+    'markdown.indexOnlyReason': '~{tokens} tokens — au-delà du budget par source ; aucun extrait publié, le GEM renvoie à l\'original',
     'markdown.heaviest': 'Sources les plus lourdes',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
@@ -283,7 +284,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
     'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
-    'markdown.truncated': '{count} source(s) truncated at the per-source budget',
+    'markdown.indexOnly': '{count} source(s) index-only (content not published)',
+    'markdown.indexOnlyReason': '~{tokens} tokens — above the per-source budget; no excerpt published, the GEM points to the original',
     'markdown.heaviest': 'Heaviest sources',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
@@ -662,13 +664,14 @@ function renderMarkdownResult(r, err) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
       escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
   }
-  var truncated = r.truncatedSources || [];
-  if (truncated.length) {
+  var indexOnly = r.indexOnlySources || [];
+  if (indexOnly.length) {
     html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
-      escapeHtml(t('markdown.truncated').replace('{count}', truncated.length)) + '</div>';
-    html += '<ul class="quarantine-list">' + truncated.map(function (s) {
+      escapeHtml(t('markdown.indexOnly').replace('{count}', indexOnly.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + indexOnly.map(function (s) {
       return '<li>' + escapeHtml(s.title) +
-        '<br><span class="quarantine-reason">-' + s.droppedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</span></li>';
+        '<br><span class="quarantine-reason">' + escapeHtml(t('markdown.indexOnlyReason')
+          .replace('{tokens}', s.tokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US'))) + '</span></li>';
     }).join('') + '</ul>';
   }
   var heaviest = r.heaviestSources || [];
