@@ -74,6 +74,9 @@ export function onScanDriveTrigger(): void {
   Logger_.runTrigger(operationalSpreadsheetId(), 'rag.onScanDriveTrigger', getConfig().notifyEmail, () => {
     const result = JobRunner.run(driveJobHandler());
     Logger_.info('rag.onScanDriveTrigger', `processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`);
+    if (result.quarantined.length > 0) {
+      Logger_.warn('rag.onScanDriveTrigger', `${result.quarantined.length} items quarantined after repeated failures`, result.quarantined.join(', '));
+    }
   });
 }
 
