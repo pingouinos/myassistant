@@ -17,6 +17,8 @@
  * des objets API vivants.
  */
 
+import { Logger_ } from '../log';
+
 export interface JobHandler<T> {
   name: string;
   enumerate(): T[];
@@ -31,6 +33,8 @@ export interface JobResult {
   remaining: number;
   quarantined: string[];
   durationMs: number;
+  /** Map of quarantined item keys to their error messages. */
+  quarantineReasons?: Record<string, string>;
 }
 
 const MAX_ATTEMPTS = 3;
@@ -42,6 +46,7 @@ export class JobRunner {
     const cursorKey = `job:${handler.name}:cursor`;
     const attemptsKey = `job:${handler.name}:attempts`;
     const quarantineKey = `job:${handler.name}:quarantine`;
+    const quarantineReasonsKey = `job:${handler.name}:quarantine_reasons`;
 
     const items = handler.enumerate();
     let cursor = Number(props.getProperty(cursorKey) || '0');
@@ -49,6 +54,7 @@ export class JobRunner {
 
     const attempts: Record<string, number> = JSON.parse(props.getProperty(attemptsKey) || '{}');
     const quarantineSet = new Set<string>(JSON.parse(props.getProperty(quarantineKey) || '[]'));
+    const quarantineReasons: Record<string, string> = JSON.parse(props.getProperty(quarantineReasonsKey) || '{}');
 
     let processed = 0;
     let failed = 0;
@@ -73,11 +79,16 @@ export class JobRunner {
       } catch (e) {
         failed++;
         attempts[key] = (attempts[key] || 0) + 1;
-        Logger.log(`[job:${handler.name}] item "${key}" failed (attempt ${attempts[key]}): ${e instanceof Error ? e.message : String(e)}`);
+        const errorMsg = e instanceof Error ? e.message : String(e);
+        // Logger_ (et non Logger.log) : bufferisé puis écrit dans la feuille
+        // LOGS par le flush du trigger — sans quoi la cause d'un échec
+        // n'était visible que dans Stackdriver, jamais côté utilisateur.
+        Logger_.warn(`job:${handler.name}`, `item "${key}" failed (attempt ${attempts[key]})`, errorMsg);
         if (attempts[key] > MAX_ATTEMPTS) {
           quarantineSet.add(key);
+          quarantineReasons[key] = errorMsg;
           delete attempts[key];
-          Logger.log(`[job:${handler.name}] item "${key}" quarantined after ${MAX_ATTEMPTS} failed attempts.`);
+          Logger_.warn(`job:${handler.name}`, `item "${key}" quarantined after ${MAX_ATTEMPTS} failed attempts`, errorMsg);
         }
       }
       batchCount++;
@@ -87,13 +98,15 @@ export class JobRunner {
     props.setProperty(cursorKey, String(index >= items.length ? 0 : index));
     props.setProperty(attemptsKey, JSON.stringify(attempts));
     props.setProperty(quarantineKey, JSON.stringify(Array.from(quarantineSet)));
+    props.setProperty(quarantineReasonsKey, JSON.stringify(quarantineReasons));
 
     return {
       processed,
       failed,
       remaining: Math.max(items.length - index, 0),
       quarantined: Array.from(quarantineSet),
-      durationMs: Date.now() - startTime
+      durationMs: Date.now() - startTime,
+      quarantineReasons
     };
   }
 
@@ -107,7 +120,9 @@ export class JobRunner {
 
   /** Vide la quarantaine d'un job — geste manuel après correction du problème sous-jacent, jamais d'auto-résolution silencieuse. */
   static clearQuarantine(jobName: string): void {
-    PropertiesService.getScriptProperties().deleteProperty(`job:${jobName}:quarantine`);
+    const props = PropertiesService.getScriptProperties();
+    props.deleteProperty(`job:${jobName}:quarantine`);
+    props.deleteProperty(`job:${jobName}:quarantine_reasons`);
   }
 
   /** Remet le curseur à zéro (ex: après un changement de périmètre de scan). */

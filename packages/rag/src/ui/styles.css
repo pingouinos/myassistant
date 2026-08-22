@@ -209,6 +209,7 @@ button {
   border-top: 1px solid var(--border);
 }
 .quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }
+.quarantine-reason { color: var(--danger, #c62828); font-size: 11px; }
 
 .empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }
 

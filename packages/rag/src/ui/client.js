@@ -661,7 +661,11 @@ function renderStatusResult(r, err) {
   var html = statRow('stat.driveCursor', r.driveCursor);
   if (r.driveQuarantine.length) {
     html += '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.quarantineCount')) + '</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
-    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) { return '<li>' + escapeHtml(id) + '</li>'; }).join('') + '</ul>';
+    var reasons = r.driveQuarantineReasons || {};
+    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) {
+      var reason = reasons[id] ? '<br><span class="quarantine-reason">' + escapeHtml(reasons[id]) + '</span>' : '';
+      return '<li>' + escapeHtml(id) + reason + '</li>';
+    }).join('') + '</ul>';
     html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' ' + escapeHtml(t('quarantine.clear')) + '</button>';
   } else {
     html += '<div class="empty-hint">' + escapeHtml(t('quarantine.empty')) + '</div>';
