@@ -98,17 +98,18 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
 
     if (mimeType === MimeTypeStrings.PDF) {
       const blob = DriveApp.getFileById(fileId).getBlob();
-      // Conservé à l'identique de l'ancien Code.gs (service avancé Drive v2,
-      // appelé ici avec la forme "create"/"name" plutôt que "insert"/"title")
-      // : ce chemin tourne déjà en production, on ne le "corrige" pas vers
-      // la syntaxe v2 stricte sans preuve qu'il y a un vrai bug. `as any`
-      // pour contourner un désaccord de typage avec @types/google-apps-script
-      // — à vérifier au premier `npm run typecheck` réel. Un seul chunk :
-      // l'OCR de conversion insère des sauts de page dans le Doc temporaire,
-      // mais les détecter proprement (éléments PageBreak) reste à faire —
-      // pas de pagination inventée en attendant.
+      // Syntaxe Drive v2 stricte ("insert"/"title") : le manifeste déclare le
+      // service avancé Drive en v2, où "create"/"name" (forme v3, héritée du
+      // portage de l'ancien Code.gs) n'existe pas — prouvé en production par
+      // "Drive.Files.create is not a function". `ocr: true` : conversion
+      // texte pour les PDF scannés (sans effet néfaste sur un PDF textuel).
+      // `as any` pour contourner un désaccord de typage avec
+      // @types/google-apps-script. Un seul chunk : l'OCR de conversion insère
+      // des sauts de page dans le Doc temporaire, mais les détecter proprement
+      // (éléments PageBreak) reste à faire — pas de pagination inventée en
+      // attendant.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const tempFile = (Drive.Files as any).create({ name: 'Temp OCR', mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob);
+      const tempFile = (Drive.Files as any).insert({ title: 'Temp OCR', mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob, { ocr: true });
       const text = DocumentApp.openById(tempFile.id).getBody().getText();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (Drive.Files as any).remove(tempFile.id);
