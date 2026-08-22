@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 2698cda — 2026-08-22T13:01:14.964Z
+ * Build   : a4616e0 — 2026-08-22T13:08:07.814Z
  */
-var BUILD_INFO = { sha: '2698cda', date: '2026-08-22T13:01:14.964Z' };
+var BUILD_INFO = { sha: 'a4616e0', date: '2026-08-22T13:08:07.814Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1191,6 +1191,82 @@ var App = (() => {
     }
   };
 
+  // ../core/src/log/index.ts
+  var LOG_SHEET_NAME = "LOGS";
+  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
+  var _Logger_ = class _Logger_ {
+    static info(module, message, detail = "") {
+      _Logger_.push("INFO", module, message, detail);
+    }
+    static warn(module, message, detail = "") {
+      _Logger_.push("WARN", module, message, detail);
+    }
+    static error(module, message, detail = "") {
+      _Logger_.push("ERROR", module, message, detail);
+    }
+    static push(level, module, message, detail) {
+      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
+      _Logger_.buffer.push(entry);
+      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
+    }
+    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
+    static flush(spreadsheetId) {
+      if (_Logger_.buffer.length === 0) return;
+      const entries = _Logger_.buffer;
+      _Logger_.buffer = [];
+      try {
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+        if (!sheet) {
+          sheet = ss.insertSheet(LOG_SHEET_NAME);
+          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
+          sheet.setFrozenRows(1);
+        }
+        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+        const lastRow = sheet.getLastRow();
+        if (lastRow > MAX_LOG_ROWS + 1) {
+          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
+        }
+      } catch (e) {
+        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    /**
+     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
+     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
+     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
+     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
+     */
+    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
+      try {
+        fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const stack = e instanceof Error && e.stack ? e.stack : "";
+        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
+        try {
+          MailApp.sendEmail({
+            to: notifyEmail,
+            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
+            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
+
+${message}
+
+${stack}`
+          });
+        } catch (mailError) {
+          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
+        }
+      } finally {
+        _Logger_.flush(spreadsheetId);
+      }
+    }
+  };
+  _Logger_.buffer = [];
+  var Logger_ = _Logger_;
+
   // ../core/src/drive/index.ts
   var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
@@ -1407,82 +1483,6 @@ var App = (() => {
     }
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
-
-  // ../core/src/log/index.ts
-  var LOG_SHEET_NAME = "LOGS";
-  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
-  var MAX_LOG_ROWS = 1e4;
-  var _Logger_ = class _Logger_ {
-    static info(module, message, detail = "") {
-      _Logger_.push("INFO", module, message, detail);
-    }
-    static warn(module, message, detail = "") {
-      _Logger_.push("WARN", module, message, detail);
-    }
-    static error(module, message, detail = "") {
-      _Logger_.push("ERROR", module, message, detail);
-    }
-    static push(level, module, message, detail) {
-      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
-      _Logger_.buffer.push(entry);
-      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
-    }
-    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
-    static flush(spreadsheetId) {
-      if (_Logger_.buffer.length === 0) return;
-      const entries = _Logger_.buffer;
-      _Logger_.buffer = [];
-      try {
-        const ss = SpreadsheetApp.openById(spreadsheetId);
-        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
-        if (!sheet) {
-          sheet = ss.insertSheet(LOG_SHEET_NAME);
-          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
-          sheet.setFrozenRows(1);
-        }
-        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
-        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
-        const lastRow = sheet.getLastRow();
-        if (lastRow > MAX_LOG_ROWS + 1) {
-          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
-        }
-      } catch (e) {
-        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
-      }
-    }
-    /**
-     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
-     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
-     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
-     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
-     */
-    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
-      try {
-        fn();
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        const stack = e instanceof Error && e.stack ? e.stack : "";
-        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
-        try {
-          MailApp.sendEmail({
-            to: notifyEmail,
-            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
-            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
-
-${message}
-
-${stack}`
-          });
-        } catch (mailError) {
-          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
-        }
-      } finally {
-        _Logger_.flush(spreadsheetId);
-      }
-    }
-  };
-  _Logger_.buffer = [];
-  var Logger_ = _Logger_;
 
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
