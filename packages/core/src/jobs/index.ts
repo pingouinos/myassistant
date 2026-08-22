@@ -35,6 +35,8 @@ export interface JobResult {
   durationMs: number;
   /** Map of quarantined item keys to their error messages. */
   quarantineReasons?: Record<string, string>;
+  /** Échecs de CE run (clé item → message d'erreur), quarantaine ou pas — pour affichage immédiat dans l'UI. */
+  failures?: Record<string, string>;
 }
 
 const MAX_ATTEMPTS = 3;
@@ -60,6 +62,7 @@ export class JobRunner {
     let failed = 0;
     let index = cursor;
     let batchCount = 0;
+    const failures: Record<string, string> = {};
 
     while (index < items.length && batchCount < handler.batchSize) {
       if (Date.now() - startTime > handler.maxRuntimeMs) break;
@@ -80,6 +83,7 @@ export class JobRunner {
         failed++;
         attempts[key] = (attempts[key] || 0) + 1;
         const errorMsg = e instanceof Error ? e.message : String(e);
+        failures[key] = errorMsg;
         // Logger_ (et non Logger.log) : bufferisé puis écrit dans la feuille
         // LOGS par le flush du trigger — sans quoi la cause d'un échec
         // n'était visible que dans Stackdriver, jamais côté utilisateur.
@@ -106,7 +110,8 @@ export class JobRunner {
       remaining: Math.max(items.length - index, 0),
       quarantined: Array.from(quarantineSet),
       durationMs: Date.now() - startTime,
-      quarantineReasons
+      quarantineReasons,
+      failures
     };
   }
 

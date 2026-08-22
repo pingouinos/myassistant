@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 4dd45db — 2026-08-22T13:20:09.383Z
+ * Build   : e3f5913 — 2026-08-22T13:24:00.945Z
  */
-var BUILD_INFO = { sha: '4dd45db', date: '2026-08-22T13:20:09.383Z' };
+var BUILD_INFO = { sha: 'e3f5913', date: '2026-08-22T13:24:00.945Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1376,6 +1376,7 @@ ${stack}`
       let failed = 0;
       let index = cursor;
       let batchCount = 0;
+      const failures = {};
       while (index < items.length && batchCount < handler.batchSize) {
         if (Date.now() - startTime > handler.maxRuntimeMs) break;
         const item = items[index];
@@ -1392,6 +1393,7 @@ ${stack}`
           failed++;
           attempts[key] = (attempts[key] || 0) + 1;
           const errorMsg = e instanceof Error ? e.message : String(e);
+          failures[key] = errorMsg;
           Logger_.warn(`job:${handler.name}`, `item "${key}" failed (attempt ${attempts[key]})`, errorMsg);
           if (attempts[key] > MAX_ATTEMPTS) {
             quarantineSet.add(key);
@@ -1413,7 +1415,8 @@ ${stack}`
         remaining: Math.max(items.length - index, 0),
         quarantined: Array.from(quarantineSet),
         durationMs: Date.now() - startTime,
-        quarantineReasons
+        quarantineReasons,
+        failures
       };
     }
     static keyOf(item) {
@@ -4328,6 +4331,12 @@ function renderDriveResult(r, err) {
     statRow('stat.failed', r.failed, r.failed > 0 ? 'warning' : null) +
     statRow('stat.remaining', r.remaining) +
     statRow('stat.duration', Math.round(r.durationMs / 1000) + t('unit.seconds'));
+  var failureKeys = r.failures ? Object.keys(r.failures) : [];
+  if (failureKeys.length) {
+    html += '<ul class="quarantine-list">' + failureKeys.map(function (key) {
+      return '<li>' + escapeHtml(key) + '<br><span class="quarantine-reason">' + escapeHtml(r.failures[key]) + '</span></li>';
+    }).join('') + '</ul>';
+  }
   if (r.quarantined.length) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' ' + escapeHtml(t('quarantine.badge')) + '</div>';
   }
