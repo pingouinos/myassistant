@@ -1490,15 +1490,28 @@ function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes) 
     .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes);
 }
 
+function showDocumentsTable() {
+  document.querySelectorAll('.documents-toolbar, .table-scroll, #documents-count').forEach(function (el) {
+    el.style.display = '';
+  });
+}
+
+function hideDocumentsTable() {
+  document.querySelectorAll('.documents-toolbar, .table-scroll, #documents-count').forEach(function (el) {
+    el.style.display = 'none';
+  });
+}
+
 function showCuratedSourceForm() {
   hideCsvImportForm();
+  hideDocumentsTable();
   var card = document.getElementById('curated-source-form-card');
   card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function hideCuratedSourceForm() {
   document.getElementById('curated-source-form-card').hidden = true;
+  showDocumentsTable();
 }
 
 function resetCuratedSourceForm() {
@@ -1554,13 +1567,14 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
 // ----------------------------------------------------------------------
 function showCsvImportForm() {
   hideCuratedSourceForm();
+  hideDocumentsTable();
   var card = document.getElementById('csv-import-form-card');
   card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function hideCsvImportForm() {
   document.getElementById('csv-import-form-card').hidden = true;
+  showDocumentsTable();
 }
 
 function resetCsvImportForm() {

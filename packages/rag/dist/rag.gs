@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 079fff5 — 2026-08-21T15:17:40.608Z
+ * Build   : 5f049e8 — 2026-08-22T12:18:20.862Z
  */
-var BUILD_INFO = { sha: '079fff5', date: '2026-08-21T15:17:40.608Z' };
+var BUILD_INFO = { sha: '5f049e8', date: '2026-08-22T12:18:20.862Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2507,7 +2507,12 @@ ${line.text}` : line.text).join("\n\n");
       appendShortcuts(config.meetingNotesFolderId, "meetingNote");
     }
     bindings.filter((binding) => binding.status !== "deleted" && !seenBindingIds.has(binding.id)).forEach((binding) => sources.push(registryOnlySource_(binding)));
-    return sources.sort((a, b) => (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId));
+    return sources.sort((a, b) => {
+      const aUnassigned = !a.assigned ? 0 : 1;
+      const bUnassigned = !b.assigned ? 0 : 1;
+      if (aUnassigned !== bUnassigned) return aUnassigned - bUnassigned;
+      return (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId);
+    });
   }
   function listCuratedShortcutTargetIds() {
     const config = getConfig();
@@ -5179,15 +5184,28 @@ function saveCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes) 
     .api_updateCuratedSourceAssignment(sourceKey, kind, projectCodes, labelCodes);
 }
 
+function showDocumentsTable() {
+  document.querySelectorAll('.documents-toolbar, .table-scroll, #documents-count').forEach(function (el) {
+    el.style.display = '';
+  });
+}
+
+function hideDocumentsTable() {
+  document.querySelectorAll('.documents-toolbar, .table-scroll, #documents-count').forEach(function (el) {
+    el.style.display = 'none';
+  });
+}
+
 function showCuratedSourceForm() {
   hideCsvImportForm();
+  hideDocumentsTable();
   var card = document.getElementById('curated-source-form-card');
   card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function hideCuratedSourceForm() {
   document.getElementById('curated-source-form-card').hidden = true;
+  showDocumentsTable();
 }
 
 function resetCuratedSourceForm() {
@@ -5243,13 +5261,14 @@ document.getElementById('curated-add-btn').addEventListener('click', function ()
 // ----------------------------------------------------------------------
 function showCsvImportForm() {
   hideCuratedSourceForm();
+  hideDocumentsTable();
   var card = document.getElementById('csv-import-form-card');
   card.hidden = false;
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function hideCsvImportForm() {
   document.getElementById('csv-import-form-card').hidden = true;
+  showDocumentsTable();
 }
 
 function resetCsvImportForm() {

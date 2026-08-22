@@ -184,7 +184,14 @@ export function listCuratedSources(knownBindings?: DriveSourceEntry[]): CuratedS
     .filter(binding => binding.status !== 'deleted' && !seenBindingIds.has(binding.id))
     .forEach(binding => sources.push(registryOnlySource_(binding)));
 
-  return sources.sort((a, b) => (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId));
+  return sources.sort((a, b) => {
+    // Unassigned sources first (action required)
+    const aUnassigned = !a.assigned ? 0 : 1;
+    const bUnassigned = !b.assigned ? 0 : 1;
+    if (aUnassigned !== bUnassigned) return aUnassigned - bUnassigned;
+    // Then alphabetically by name
+    return (a.targetName || a.targetId).localeCompare(b.targetName || b.targetId);
+  });
 }
 
 /**
