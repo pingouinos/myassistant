@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 2698cda — 2026-08-22T13:01:15.182Z
+ * Build   : a4616e0 — 2026-08-22T13:08:08.040Z
  */
-var BUILD_INFO = { sha: '2698cda', date: '2026-08-22T13:01:15.182Z' };
+var BUILD_INFO = { sha: 'a4616e0', date: '2026-08-22T13:08:08.040Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1280,6 +1280,82 @@ var App = (() => {
     status: { column: "status", type: "string" }
   };
 
+  // ../core/src/log/index.ts
+  var LOG_SHEET_NAME = "LOGS";
+  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
+  var _Logger_ = class _Logger_ {
+    static info(module, message, detail = "") {
+      _Logger_.push("INFO", module, message, detail);
+    }
+    static warn(module, message, detail = "") {
+      _Logger_.push("WARN", module, message, detail);
+    }
+    static error(module, message, detail = "") {
+      _Logger_.push("ERROR", module, message, detail);
+    }
+    static push(level, module, message, detail) {
+      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
+      _Logger_.buffer.push(entry);
+      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
+    }
+    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
+    static flush(spreadsheetId) {
+      if (_Logger_.buffer.length === 0) return;
+      const entries = _Logger_.buffer;
+      _Logger_.buffer = [];
+      try {
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+        if (!sheet) {
+          sheet = ss.insertSheet(LOG_SHEET_NAME);
+          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
+          sheet.setFrozenRows(1);
+        }
+        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+        const lastRow = sheet.getLastRow();
+        if (lastRow > MAX_LOG_ROWS + 1) {
+          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
+        }
+      } catch (e) {
+        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    /**
+     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
+     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
+     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
+     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
+     */
+    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
+      try {
+        fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const stack = e instanceof Error && e.stack ? e.stack : "";
+        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
+        try {
+          MailApp.sendEmail({
+            to: notifyEmail,
+            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
+            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
+
+${message}
+
+${stack}`
+          });
+        } catch (mailError) {
+          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
+        }
+      } finally {
+        _Logger_.flush(spreadsheetId);
+      }
+    }
+  };
+  _Logger_.buffer = [];
+  var Logger_ = _Logger_;
+
   // ../core/src/jobs/index.ts
   var MAX_ATTEMPTS = 3;
   var JobRunner = class _JobRunner {
@@ -1289,11 +1365,13 @@ var App = (() => {
       const cursorKey = `job:${handler.name}:cursor`;
       const attemptsKey = `job:${handler.name}:attempts`;
       const quarantineKey = `job:${handler.name}:quarantine`;
+      const quarantineReasonsKey = `job:${handler.name}:quarantine_reasons`;
       const items = handler.enumerate();
       let cursor = Number(props.getProperty(cursorKey) || "0");
       if (cursor >= items.length) cursor = 0;
       const attempts = JSON.parse(props.getProperty(attemptsKey) || "{}");
       const quarantineSet = new Set(JSON.parse(props.getProperty(quarantineKey) || "[]"));
+      const quarantineReasons = JSON.parse(props.getProperty(quarantineReasonsKey) || "{}");
       let processed = 0;
       let failed = 0;
       let index = cursor;
@@ -1313,11 +1391,13 @@ var App = (() => {
         } catch (e) {
           failed++;
           attempts[key] = (attempts[key] || 0) + 1;
-          Logger.log(`[job:${handler.name}] item "${key}" failed (attempt ${attempts[key]}): ${e instanceof Error ? e.message : String(e)}`);
+          const errorMsg = e instanceof Error ? e.message : String(e);
+          Logger_.warn(`job:${handler.name}`, `item "${key}" failed (attempt ${attempts[key]})`, errorMsg);
           if (attempts[key] > MAX_ATTEMPTS) {
             quarantineSet.add(key);
+            quarantineReasons[key] = errorMsg;
             delete attempts[key];
-            Logger.log(`[job:${handler.name}] item "${key}" quarantined after ${MAX_ATTEMPTS} failed attempts.`);
+            Logger_.warn(`job:${handler.name}`, `item "${key}" quarantined after ${MAX_ATTEMPTS} failed attempts`, errorMsg);
           }
         }
         batchCount++;
@@ -1326,12 +1406,14 @@ var App = (() => {
       props.setProperty(cursorKey, String(index >= items.length ? 0 : index));
       props.setProperty(attemptsKey, JSON.stringify(attempts));
       props.setProperty(quarantineKey, JSON.stringify(Array.from(quarantineSet)));
+      props.setProperty(quarantineReasonsKey, JSON.stringify(quarantineReasons));
       return {
         processed,
         failed,
         remaining: Math.max(items.length - index, 0),
         quarantined: Array.from(quarantineSet),
-        durationMs: Date.now() - startTime
+        durationMs: Date.now() - startTime,
+        quarantineReasons
       };
     }
     static keyOf(item) {
@@ -1343,7 +1425,9 @@ var App = (() => {
     }
     /** Vide la quarantaine d'un job — geste manuel après correction du problème sous-jacent, jamais d'auto-résolution silencieuse. */
     static clearQuarantine(jobName) {
-      PropertiesService.getScriptProperties().deleteProperty(`job:${jobName}:quarantine`);
+      const props = PropertiesService.getScriptProperties();
+      props.deleteProperty(`job:${jobName}:quarantine`);
+      props.deleteProperty(`job:${jobName}:quarantine_reasons`);
     }
     /** Remet le curseur à zéro (ex: après un changement de périmètre de scan). */
     static resetCursor(jobName) {
@@ -1577,82 +1661,6 @@ var App = (() => {
     }
     return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
   }
-
-  // ../core/src/log/index.ts
-  var LOG_SHEET_NAME = "LOGS";
-  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
-  var MAX_LOG_ROWS = 1e4;
-  var _Logger_ = class _Logger_ {
-    static info(module, message, detail = "") {
-      _Logger_.push("INFO", module, message, detail);
-    }
-    static warn(module, message, detail = "") {
-      _Logger_.push("WARN", module, message, detail);
-    }
-    static error(module, message, detail = "") {
-      _Logger_.push("ERROR", module, message, detail);
-    }
-    static push(level, module, message, detail) {
-      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
-      _Logger_.buffer.push(entry);
-      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
-    }
-    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
-    static flush(spreadsheetId) {
-      if (_Logger_.buffer.length === 0) return;
-      const entries = _Logger_.buffer;
-      _Logger_.buffer = [];
-      try {
-        const ss = SpreadsheetApp.openById(spreadsheetId);
-        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
-        if (!sheet) {
-          sheet = ss.insertSheet(LOG_SHEET_NAME);
-          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
-          sheet.setFrozenRows(1);
-        }
-        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
-        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
-        const lastRow = sheet.getLastRow();
-        if (lastRow > MAX_LOG_ROWS + 1) {
-          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
-        }
-      } catch (e) {
-        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
-      }
-    }
-    /**
-     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
-     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
-     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
-     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
-     */
-    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
-      try {
-        fn();
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        const stack = e instanceof Error && e.stack ? e.stack : "";
-        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
-        try {
-          MailApp.sendEmail({
-            to: notifyEmail,
-            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
-            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
-
-${message}
-
-${stack}`
-          });
-        } catch (mailError) {
-          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
-        }
-      } finally {
-        _Logger_.flush(spreadsheetId);
-      }
-    }
-  };
-  _Logger_.buffer = [];
-  var Logger_ = _Logger_;
 
   // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
@@ -3401,6 +3409,7 @@ button {
   border-top: 1px solid var(--border);
 }
 .quarantine-list li:first-child, .exit-list li:first-child { border-top: none; }
+.quarantine-reason { color: var(--danger, #c62828); font-size: 11px; }
 
 .empty-hint { font-size: 12px; color: var(--text-muted); font-style: italic; }
 
@@ -4362,7 +4371,11 @@ function renderStatusResult(r, err) {
   var html = statRow('stat.driveCursor', r.driveCursor);
   if (r.driveQuarantine.length) {
     html += '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.quarantineCount')) + '</span><span class="pill pill-danger">' + r.driveQuarantine.length + '</span></div>';
-    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) { return '<li>' + escapeHtml(id) + '</li>'; }).join('') + '</ul>';
+    var reasons = r.driveQuarantineReasons || {};
+    html += '<ul class="quarantine-list">' + r.driveQuarantine.map(function (id) {
+      var reason = reasons[id] ? '<br><span class="quarantine-reason">' + escapeHtml(reasons[id]) + '</span>' : '';
+      return '<li>' + escapeHtml(id) + reason + '</li>';
+    }).join('') + '</ul>';
     html += '<button type="button" class="btn-ghost btn-small" id="btn-clear-quarantine" style="margin-top:8px;">' + iconSvg('refreshCw') + ' ' + escapeHtml(t('quarantine.clear')) + '</button>';
   } else {
     html += '<div class="empty-hint">' + escapeHtml(t('quarantine.empty')) + '</div>';
@@ -5857,7 +5870,9 @@ google.script.run
       const result = JobRunner.run(driveJobHandler());
       Logger_.info("rag.onScanDriveTrigger", `processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`);
       if (result.quarantined.length > 0) {
-        Logger_.warn("rag.onScanDriveTrigger", `${result.quarantined.length} items quarantined after repeated failures`, result.quarantined.join(", "));
+        const reasons = result.quarantineReasons || {};
+        const detail = result.quarantined.map((key) => `${key}: ${reasons[key] || "(quarantined before reasons were recorded \u2014 clear quarantine and re-scan)"}`).join(" | ");
+        Logger_.warn("rag.onScanDriveTrigger", `${result.quarantined.length} item(s) in quarantine`, detail);
       }
     });
   }
@@ -5937,11 +5952,16 @@ google.script.run
       const props = PropertiesService.getScriptProperties();
       return {
         driveCursor: props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:cursor`) || "0",
-        driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || "[]")
+        driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || "[]"),
+        driveQuarantineReasons: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine_reasons`) || "{}")
       };
     },
     triggerDriveScan() {
-      return JobRunner.run(driveJobHandler());
+      try {
+        return JobRunner.run(driveJobHandler());
+      } finally {
+        Logger_.flush(operationalSpreadsheetId());
+      }
     },
     triggerMailScan() {
       return fetchAndIngestMailThreads();

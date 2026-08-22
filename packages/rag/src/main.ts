@@ -75,7 +75,9 @@ export function onScanDriveTrigger(): void {
     const result = JobRunner.run(driveJobHandler());
     Logger_.info('rag.onScanDriveTrigger', `processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`);
     if (result.quarantined.length > 0) {
-      Logger_.warn('rag.onScanDriveTrigger', `${result.quarantined.length} items quarantined after repeated failures`, result.quarantined.join(', '));
+      const reasons = result.quarantineReasons || {};
+      const detail = result.quarantined.map(key => `${key}: ${reasons[key] || '(quarantined before reasons were recorded — clear quarantine and re-scan)'}`).join(' | ');
+      Logger_.warn('rag.onScanDriveTrigger', `${result.quarantined.length} item(s) in quarantine`, detail);
     }
   });
 }
@@ -110,6 +112,7 @@ export function onRenderMarkdownTrigger(): void {
 export interface StatusPayload {
   driveCursor: string;
   driveQuarantine: string[];
+  driveQuarantineReasons: Record<string, string>;
 }
 
 export interface DriveFolderChoice {
@@ -179,11 +182,19 @@ export const api = {
     const props = PropertiesService.getScriptProperties();
     return {
       driveCursor: props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:cursor`) || '0',
-      driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || '[]')
+      driveQuarantine: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine`) || '[]'),
+      driveQuarantineReasons: JSON.parse(props.getProperty(`job:${DRIVE_SCAN_JOB_NAME}:quarantine_reasons`) || '{}')
     };
   },
   triggerDriveScan(): JobResult {
-    return JobRunner.run(driveJobHandler());
+    // flush : les échecs par item loggés par JobRunner (via Logger_) doivent
+    // atteindre la feuille LOGS même hors trigger — sans quoi un scan lancé
+    // depuis l'UI perdait ses messages d'erreur en fin d'exécution.
+    try {
+      return JobRunner.run(driveJobHandler());
+    } finally {
+      Logger_.flush(operationalSpreadsheetId());
+    }
   },
   triggerMailScan(): MailFetchResult {
     return fetchAndIngestMailThreads();
