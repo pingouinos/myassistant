@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 7346341 — 2026-08-22T13:30:16.554Z
+ * Build   : 698640f — 2026-08-22T13:37:39.305Z
  */
-var BUILD_INFO = { sha: '7346341', date: '2026-08-22T13:30:16.554Z' };
+var BUILD_INFO = { sha: '698640f', date: '2026-08-22T13:37:39.305Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1791,7 +1791,7 @@ ${stack}`
       }
       if (mimeType === MimeTypeStrings.PDF) {
         const blob = DriveApp.getFileById(fileId).getBlob();
-        const tempFile = Drive.Files.insert({ title: "Temp OCR", mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob, { ocr: true });
+        const tempFile = Drive.Files.insert({ title: "Temp OCR" }, blob, { ocr: true });
         const text = DocumentApp.openById(tempFile.id).getBody().getText();
         Drive.Files.remove(tempFile.id);
         return { text, chunks: [{ stableKey: "body", anchor: "", text }] };

@@ -101,15 +101,18 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       // Syntaxe Drive v2 stricte ("insert"/"title") : le manifeste déclare le
       // service avancé Drive en v2, où "create"/"name" (forme v3, héritée du
       // portage de l'ancien Code.gs) n'existe pas — prouvé en production par
-      // "Drive.Files.create is not a function". `ocr: true` : conversion
-      // texte pour les PDF scannés (sans effet néfaste sur un PDF textuel).
+      // "Drive.Files.create is not a function". `ocr: true` convertit le PDF
+      // en Google Doc (texte extrait, y compris pour un PDF scanné) ; pas de
+      // mimeType cible dans la ressource — le déclarer Google Docs fait
+      // rejeter l'appel ("OCR is not supported for files of type
+      // application/vnd.google-apps.document", prouvé en production aussi).
       // `as any` pour contourner un désaccord de typage avec
       // @types/google-apps-script. Un seul chunk : l'OCR de conversion insère
       // des sauts de page dans le Doc temporaire, mais les détecter proprement
       // (éléments PageBreak) reste à faire — pas de pagination inventée en
       // attendant.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const tempFile = (Drive.Files as any).insert({ title: 'Temp OCR', mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob, { ocr: true });
+      const tempFile = (Drive.Files as any).insert({ title: 'Temp OCR' }, blob, { ocr: true });
       const text = DocumentApp.openById(tempFile.id).getBody().getText();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (Drive.Files as any).remove(tempFile.id);
