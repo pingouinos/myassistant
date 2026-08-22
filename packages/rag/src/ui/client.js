@@ -53,6 +53,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Tokens estimés',
     'stat.budget': 'Budget GEM',
     'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annulés : {codes}.',
+    'markdown.truncated': '{count} source(s) tronquée(s) au budget par source',
+    'markdown.heaviest': 'Sources les plus lourdes',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun élément en quarantaine.',
@@ -281,6 +283,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
     'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
+    'markdown.truncated': '{count} source(s) truncated at the per-source budget',
+    'markdown.heaviest': 'Heaviest sources',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -657,6 +661,24 @@ function renderMarkdownResult(r, err) {
   if (r.cancelledProjectCodes && r.cancelledProjectCodes.length) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
       escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
+  }
+  var truncated = r.truncatedSources || [];
+  if (truncated.length) {
+    html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.truncated').replace('{count}', truncated.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + truncated.map(function (s) {
+      return '<li>' + escapeHtml(s.title) +
+        '<br><span class="quarantine-reason">-' + s.droppedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</span></li>';
+    }).join('') + '</ul>';
+  }
+  var heaviest = r.heaviestSources || [];
+  if (heaviest.length) {
+    html += '<details style="margin-top:8px;"><summary class="stat-label" style="cursor:pointer;font-size:12.5px;">' +
+      escapeHtml(t('markdown.heaviest')) + '</summary>';
+    html += '<ul class="quarantine-list">' + heaviest.map(function (s) {
+      return '<li>' + escapeHtml(s.title) + ' — ' +
+        s.tokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</li>';
+    }).join('') + '</ul></details>';
   }
   el.innerHTML = html;
 }

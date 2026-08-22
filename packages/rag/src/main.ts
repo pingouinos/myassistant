@@ -97,8 +97,16 @@ export function onRenderMarkdownTrigger(): void {
     const result = renderMarkdown();
     Logger_.info(
       'rag.onRenderMarkdownTrigger',
-      `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} budgetUsedPercent=${result.budgetUsedPercent}`
+      `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} estimatedTokens=${result.estimatedTokens} budgetUsedPercent=${result.budgetUsedPercent}`
     );
+    // §6.4 : une coupe au budget par source ne doit jamais passer inaperçue.
+    if (result.truncatedSources.length > 0) {
+      Logger_.warn(
+        'rag.onRenderMarkdownTrigger',
+        `${result.truncatedSources.length} source(s) tronquée(s) au budget par source`,
+        result.truncatedSources.map(s => `${s.id} "${s.title}" (-${s.droppedTokens} tokens)`).join(' | ')
+      );
+    }
     if (result.cancelledProjectCodes.length > 0) {
       Logger_.warn(
         'rag.onRenderMarkdownTrigger',

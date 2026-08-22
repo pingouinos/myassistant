@@ -82,6 +82,7 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
         gmailLabelById,
         routingLabelIds,
         activeProjectCodes,
+        config.mailMessagesPerThread,
         result
       );
     });
@@ -101,6 +102,7 @@ function processThread(
   gmailLabelById: Map<string, string>,
   routingLabelIds: Set<string>,
   activeProjectCodes: Set<string>,
+  messagesPerThread: number,
   result: MailFetchResult
 ): void {
   const full = Gmail.Users!.Threads!.get('me', gmailThreadId, { format: 'full' });
@@ -123,7 +125,12 @@ function processThread(
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
-  const allBodies = messages.slice(-10).map(m => messageBodyText(m));
+  // Les N derniers messages seulement (défaut 3, MAIL_MESSAGES_PER_THREAD) :
+  // un fil de 40 messages n'apporte pas 40 fois l'information du dernier
+  // échange, et chaque réponse recite déjà l'essentiel de ce qui précède.
+  // L'ancien parser mono-fichier retenait 3 ; le 10 posé ici à la réécriture
+  // multipliait le volume publié sans gain observé.
+  const allBodies = messages.slice(-messagesPerThread).map(m => messageBodyText(m));
   const cleaned = allBodies
     .map(m => cleanMailBody(m))
     .filter(Boolean);
@@ -140,7 +147,7 @@ function processThread(
   // que le fichier lui-même dise où l'extraction a échoué.
   if (!cleanedBody.trim()) {
     const headers = messages
-      .slice(-10)
+      .slice(-messagesPerThread)
       .map(m => {
         const from = headerValue(m, 'From') || '(expéditeur inconnu)';
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);

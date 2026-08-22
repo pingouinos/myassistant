@@ -71,8 +71,24 @@ export interface AppConfig {
    */
   curatedFolderId: string;
   mailWindowDays: number;
+  /**
+   * Nombre de messages les plus récents repris par fil dans le contenu
+   * publié (§5.2). Défaut 3 — un fil de 40 messages n'apporte pas 40 fois
+   * l'information du dernier échange, et le début est presque toujours
+   * déjà cité dans les réponses suivantes.
+   */
+  mailMessagesPerThread: number;
   mailPermanentLabel: string;
   mailLabelPrefix: string;
+  /**
+   * Plafond de tokens estimés pour le contenu intégral d'UNE source dans le
+   * corpus (§6.4). Au-delà, le renderer coupe à une frontière de ligne et
+   * inscrit un marqueur explicite dans le Markdown, remonte la source dans
+   * `RenderResult.truncatedSources` et la journalise — jamais de coupe
+   * silencieuse, que §6.4 interdit. 0 désactive le plafond (intégral
+   * systématique, comportement d'avant ce garde-fou).
+   */
+  gemTokenBudgetPerSource: number;
   notifyEmail: string;
   environment: 'dev' | 'prod';
 }
@@ -118,7 +134,9 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'MEETING_NOTES_FOLDER_ID', label: 'Dossier des notes de réunion', labelEn: 'Meeting notes folder', description: "Un des dossiers scannés ci-dessus, désigné comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: 'One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).', required: false, type: 'string', modules: ['rag'], section: 'sources' },
   { key: 'CURATED_FOLDER_ID', label: 'Dossier des sources individuelles', labelEn: 'Individual sources folder', description: 'Dossier GDrive permettant de stocker des URLs de documents individuels.', descriptionEn: 'GDrive folder used to store URLs to individual documents.', required: false, type: 'string', modules: ['rag'], section: 'sources' },
   { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', labelEn: 'Gmail sliding window (days)', description: 'Défaut 120 — voir §5.2.1.', descriptionEn: 'Default 120 — see §5.2.1.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
+  { key: 'MAIL_MESSAGES_PER_THREAD', label: 'Messages repris par fil', labelEn: 'Messages kept per thread', description: 'Défaut 3 — nombre de messages les plus récents publiés par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier échange ; les augmenter gonfle le corpus du GEM.', descriptionEn: 'Default 3 — most recent messages published per thread. A 40-message thread is not worth 40× the latest exchange; raising this inflates the GEM corpus.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
   { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", descriptionEn: "Default 'PLM/Permanent' — promotes a thread out of the sliding window.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
+  { key: 'GEM_TOKEN_BUDGET_PER_SOURCE', label: 'Budget tokens par source', labelEn: 'Token budget per source', description: "Défaut 12000 — plafond du contenu intégral d'un document/fil dans le corpus. Au-delà, le texte est coupé à une frontière de ligne avec un marqueur explicite, et la source est signalée dans le résultat du rendu. 0 = pas de plafond.", descriptionEn: 'Default 12000 — cap on one document/thread\'s full content in the corpus. Beyond it the text is cut at a line boundary with an explicit marker, and the source is reported in the render result. 0 = no cap.', required: false, type: 'number', modules: ['rag'], section: 'sources' },
   { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', labelEn: 'Gmail project label prefix', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' — see scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
   { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", labelEn: 'Alert email', description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', descriptionEn: 'Recipient of the summary email when a trigger fails.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'], section: 'general' }
 ];
@@ -153,12 +171,23 @@ export function getConfig(forceRefresh = false): AppConfig {
     meetingNotesFolderId: get('MEETING_NOTES_FOLDER_ID') || '',
     curatedFolderId: get('CURATED_FOLDER_ID') || '',
     mailWindowDays: Number(get('MAIL_WINDOW_DAYS')) || 120,
+    mailMessagesPerThread: Number(get('MAIL_MESSAGES_PER_THREAD')) || 3,
     mailPermanentLabel: get('MAIL_PERMANENT_LABEL') || 'PLM/Permanent',
     mailLabelPrefix: get('MAIL_LABEL_PREFIX') || 'PLM/',
+    // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
+    // (plafond désactivé), que `||` écraserait par le défaut.
+    gemTokenBudgetPerSource: numberOrDefault_(get('GEM_TOKEN_BUDGET_PER_SOURCE'), 12000),
     notifyEmail: get('NOTIFY_EMAIL') || '',
     environment
   };
   return cached;
+}
+
+/** Lit un entier optionnel en préservant 0, que `Number(x) || défaut` écraserait. Vide/absent/illisible retombent sur le défaut. */
+function numberOrDefault_(raw: string | null, fallback: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 /** À appeler après toute modification manuelle des ScriptProperties dans l'éditeur, ou après setConfigValue. */
