@@ -35,7 +35,30 @@ export interface ExtractionChunk {
 }
 
 /** Change à chaque évolution de la logique d'extraction ci-dessous — force une reconstruction complète au prochain scan même si le contenu Drive est inchangé (voir discovery/index.ts). */
-export const EXTRACTOR_VERSION = '1';
+export const EXTRACTOR_VERSION = '2';
+
+/**
+ * Exporte un fichier Google (Doc, Slides) en texte brut via l'API Drive REST,
+ * authentifié par le token du script — ne requiert que les scopes `drive` et
+ * `script.external_request`, tous deux déjà accordés au déploiement.
+ * Remplace DocumentApp/SlidesApp, dont les scopes dédiés
+ * (auth/documents, auth/presentations) ne sont pas accordés sur le
+ * déploiement Workspace et n'ont pas pu l'être (aucun écran de consentement
+ * proposé malgré la mise à jour du manifeste — restriction d'administration
+ * probable). Prouvé en production : "Vous n'êtes pas autorisé à appeler
+ * SlidesApp.openById / DocumentApp.openById".
+ */
+function exportAsText_(fileId: string): string {
+  const response = UrlFetchApp.fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text%2Fplain&supportsAllDrives=true`,
+    { headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }, muteHttpExceptions: true }
+  );
+  const code = response.getResponseCode();
+  if (code !== 200) {
+    throw new Error(`Drive export failed (HTTP ${code}): ${response.getContentText().slice(0, 300)}`);
+  }
+  return response.getContentText();
+}
 
 export interface ExtractionResult {
   /** Concaténation de tous les chunks — pour le hash (§4.7) et le classifieur (§5.1), qui n'ont besoin d'aucune structure. */
@@ -57,7 +80,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
     }
 
     if (mimeType === MimeTypeStrings.GOOGLE_DOCS) {
-      const text = DocumentApp.openById(fileId).getBody().getText();
+      const text = exportAsText_(fileId);
       return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
     }
 
@@ -78,22 +101,13 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
     }
 
     if (mimeType === MimeTypeStrings.GOOGLE_SLIDES) {
-      const chunks: ExtractionChunk[] = [];
-      SlidesApp.openById(fileId)
-        .getSlides()
-        .forEach((slide, index) => {
-          let slideText = '';
-          slide.getShapes().forEach(shape => {
-            try {
-              if (shape.getText) slideText += shape.getText().asString() + '\n';
-            } catch {
-              // forme sans texte (image, ligne...) : ignorée.
-            }
-          });
-          // objectId : ID natif stable de la diapositive (survit à un réordonnancement), contrairement à sa position ("Slide N") gardée ici seulement comme anchor d'affichage.
-          if (slideText) chunks.push({ stableKey: slide.getObjectId(), anchor: `Slide ${index + 1}`, text: slideText });
-        });
-      return { text: chunks.map(c => c.text).join('\n'), chunks };
+      // Export texte brut via l'API Drive (voir exportAsText_) : on perd le
+      // découpage par diapositive qu'offrait SlidesApp (stableKey objectId,
+      // anchor "Slide N") au profit d'un chunk unique 'body' — même
+      // granularité que Docs/PDF. À restaurer si les scopes dédiés
+      // deviennent accessibles un jour sur le déploiement Workspace.
+      const text = exportAsText_(fileId);
+      return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
     }
 
     if (mimeType === MimeTypeStrings.PDF) {
@@ -113,10 +127,15 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       // attendant.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const tempFile = (Drive.Files as any).insert({ title: 'Temp OCR' }, blob, { ocr: true });
-      const text = DocumentApp.openById(tempFile.id).getBody().getText();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (Drive.Files as any).remove(tempFile.id);
-      return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
+      try {
+        // Export texte brut du Doc temporaire (voir exportAsText_) plutôt que
+        // DocumentApp.openById, dont le scope auth/documents n'est pas accordé.
+        const text = exportAsText_(tempFile.id);
+        return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
+      } finally {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (Drive.Files as any).remove(tempFile.id);
+      }
     }
 
     return { text: '', chunks: [] };
