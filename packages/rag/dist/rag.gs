@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 2e77742 — 2026-08-22T12:21:31.385Z
+ * Build   : 5b5a23b — 2026-08-22T12:53:50.065Z
  */
-var BUILD_INFO = { sha: '2e77742', date: '2026-08-22T12:21:31.385Z' };
+var BUILD_INFO = { sha: '5b5a23b', date: '2026-08-22T12:53:50.065Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1735,17 +1735,24 @@ ${stack}`
   }
 
   // src/extractors/index.ts
+  var MimeTypeStrings = {
+    SHORTCUT: "application/vnd.google-apps.shortcut",
+    GOOGLE_DOCS: "application/vnd.google-apps.document",
+    GOOGLE_SHEETS: "application/vnd.google-apps.spreadsheet",
+    GOOGLE_SLIDES: "application/vnd.google-apps.presentation",
+    PDF: "application/pdf"
+  };
   var EXTRACTOR_VERSION = "1";
   function extractContent(fileId, mimeType) {
     try {
-      if (mimeType === MimeType.SHORTCUT) {
+      if (mimeType === MimeTypeStrings.SHORTCUT) {
         throw new Error("Unresolved Drive shortcut (target missing or inaccessible)");
       }
-      if (mimeType === MimeType.GOOGLE_DOCS) {
+      if (mimeType === MimeTypeStrings.GOOGLE_DOCS) {
         const text = DocumentApp.openById(fileId).getBody().getText();
         return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
-      if (mimeType === MimeType.GOOGLE_SHEETS) {
+      if (mimeType === MimeTypeStrings.GOOGLE_SHEETS) {
         const chunks = [];
         SpreadsheetApp.openById(fileId).getSheets().forEach((sheet) => {
           let sheetText = "";
@@ -1757,7 +1764,7 @@ ${stack}`
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
-      if (mimeType === MimeType.GOOGLE_SLIDES) {
+      if (mimeType === MimeTypeStrings.GOOGLE_SLIDES) {
         const chunks = [];
         SlidesApp.openById(fileId).getSlides().forEach((slide, index) => {
           let slideText = "";
@@ -1771,9 +1778,9 @@ ${stack}`
         });
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
-      if (mimeType === MimeType.PDF) {
+      if (mimeType === MimeTypeStrings.PDF) {
         const blob = DriveApp.getFileById(fileId).getBlob();
-        const tempFile = Drive.Files.create({ name: "Temp OCR", mimeType: MimeType.GOOGLE_DOCS }, blob);
+        const tempFile = Drive.Files.create({ name: "Temp OCR", mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob);
         const text = DocumentApp.openById(tempFile.id).getBody().getText();
         Drive.Files.remove(tempFile.id);
         return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
