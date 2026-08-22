@@ -31,9 +31,28 @@ export interface RenderResult {
   budgetUsedPercent: number;
   skippedProjectCodes: string[];
   cancelledProjectCodes: string[];
+  /** Sources dont le contenu intégral a dépassé le plafond par source et a été coupé — §6.4 interdit une coupe silencieuse, celle-ci est annoncée ici, dans le Markdown lui-même et dans les logs. */
+  truncatedSources: TruncatedSource[];
+  /** Sources les plus lourdes du corpus, plus lourde en premier — de quoi rendre le budget actionnable (§6.4) sans ouvrir chaque fichier. */
+  heaviestSources: SourceWeight[];
+}
+
+export interface TruncatedSource {
+  id: string;
+  title: string;
+  keptTokens: number;
+  droppedTokens: number;
+}
+
+export interface SourceWeight {
+  id: string;
+  title: string;
+  tokens: number;
 }
 
 const GEM_TOKEN_BUDGET = 1_000_000;
+/** Nombre de sources remontées dans `heaviestSources` — §9 en prévoit un top 15 dans l'écran dédié ; 15 ici aussi, pour que l'écran n'ait rien à recalculer. */
+const HEAVIEST_SOURCES_REPORTED = 15;
 
 export function renderMarkdown(): RenderResult {
   const config = getConfig();
@@ -68,6 +87,14 @@ export function renderMarkdown(): RenderResult {
   const filesRetired: string[] = [];
   const expectedFileIds = new Set<string>();
   let totalTokens = 0;
+  // Une même source peut appartenir à plusieurs projets (voir
+  // effectiveDriveProjectCodes) : collectée par id pour ne la compter et ne
+  // la signaler qu'une fois, quel que soit le nombre de corpus qui la portent.
+  const budget: BudgetCollector = {
+    tokensPerSource: config.gemTokenBudgetPerSource,
+    truncated: new Map(),
+    weights: new Map()
+  };
 
   byProject.forEach((entry, projectCode) => {
     const project = projects.find(p => p.code === projectCode);
@@ -81,7 +108,7 @@ export function renderMarkdown(): RenderResult {
     totalTokens += estimateTokens(indexContent);
 
     if (entry.docs.length > 0 || entry.threads.length > 0) {
-      const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId);
+      const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId, budget);
       const fileName = `${projectCode}_CORPUS.md`;
       const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
       filesWritten.push(fileName);
@@ -104,8 +131,45 @@ export function renderMarkdown(): RenderResult {
     estimatedTokens: totalTokens,
     budgetUsedPercent: Math.round((totalTokens / GEM_TOKEN_BUDGET) * 10000) / 100,
     skippedProjectCodes: projects.filter(p => !isProjectAutomationEnabled(p.projectStatus)).map(p => p.code),
-    cancelledProjectCodes: projects.filter(p => p.projectStatus === 'cancelled').map(p => p.code)
+    cancelledProjectCodes: projects.filter(p => p.projectStatus === 'cancelled').map(p => p.code),
+    truncatedSources: Array.from(budget.truncated.values()).sort((a, b) => b.droppedTokens - a.droppedTokens),
+    heaviestSources: Array.from(budget.weights.values())
+      .sort((a, b) => b.tokens - a.tokens)
+      .slice(0, HEAVIEST_SOURCES_REPORTED)
   };
+}
+
+export interface BudgetCollector {
+  tokensPerSource: number;
+  truncated: Map<string, TruncatedSource>;
+  weights: Map<string, SourceWeight>;
+}
+
+/**
+ * Applique le plafond par source (§6.4) au contenu intégral d'un
+ * document/fil. La coupe se fait à une frontière de ligne (jamais au milieu
+ * d'un mot ou d'une ligne de tableau) et laisse un marqueur dans le
+ * Markdown : le GEM doit pouvoir constater lui-même qu'il lit un extrait,
+ * sans quoi il citerait un document tronqué comme s'il était complet.
+ * L'appelant remonte en plus la source dans `RenderResult.truncatedSources`
+ * — la conjonction des trois (marqueur, résultat, log) est ce qui rend cette
+ * coupe non silencieuse au sens de §6.4.
+ */
+export function applySourceBudget(id: string, title: string, url: string, text: string, budget: BudgetCollector): string {
+  const tokens = estimateTokens(text);
+  budget.weights.set(id, { id, title, tokens });
+
+  if (budget.tokensPerSource <= 0 || tokens <= budget.tokensPerSource) return text;
+
+  const keptChars = Math.max(0, Math.floor(budget.tokensPerSource * CHARS_PER_TOKEN));
+  const lastLineBreak = text.lastIndexOf('\n', keptChars);
+  const kept = text.slice(0, lastLineBreak > 0 ? lastLineBreak : keptChars).trimEnd();
+  const keptTokens = estimateTokens(kept);
+
+  budget.truncated.set(id, { id, title, keptTokens, droppedTokens: tokens - keptTokens });
+  budget.weights.set(id, { id, title, tokens: keptTokens });
+
+  return `${kept}\n\n> **[EXTRAIT TRONQUÉ]** — ce document dépasse le budget de ${budget.tokensPerSource} tokens par source : seuls les ~${keptTokens} premiers tokens sont reproduits ci-dessus, ~${tokens - keptTokens} ne le sont pas. Ne pas présenter ce contenu comme complet ; consulter [le document d'origine](${url}) pour la suite.`;
 }
 
 /**
@@ -169,7 +233,10 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   if (docs.length > 0) {
     md += `## Documents\n\n`;
     docs.forEach(d => {
-      md += `- **${d.title}** (${d.typeCode}) — [Ouvrir](${d.url})${d.labels.length ? ' — ' + d.labels.join(', ') : ''}\n`;
+      // `id` plutôt que `typeCode`/`labels` recopiés du corpus : c'est la clé
+      // qui permet au GEM de citer l'entrée et de la retrouver dans le
+      // CORPUS, et le seul champ que le corpus ne répète pas juste à côté.
+      md += `- \`${d.id}\` [${d.title}](${d.url})\n`;
     });
     md += '\n';
   }
@@ -177,8 +244,11 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   if (threads.length > 0) {
     md += `## Fils de discussion\n\n`;
     threads.forEach(t => {
-      const summary = t.summary || '(résumé non saisi — compléter la colonne "summary" de THREADS)';
-      md += `- **${t.subject}** — ${summary} (${t.messageCount} message(s), dernier le ${t.lastMessageDate.slice(0, 10)})\n`;
+      // Le résumé, lui, n'est pas dans le corpus sous cette forme : gardé.
+      // La mention "(résumé non saisi…)" ne l'est pas — elle s'adressait à
+      // l'exploitant, pas au GEM, qui la lisait comme du contenu.
+      const summary = t.summary ? ` — ${t.summary}` : '';
+      md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})\n`;
     });
     md += '\n';
   }
@@ -186,24 +256,39 @@ function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: Threa
   return md;
 }
 
-function renderCorpusFile(projectLabel: string, projectCode: string, docs: DocumentEntry[], threads: ThreadEntry[], contentFolderId: string): string {
+function renderCorpusFile(
+  projectLabel: string,
+  projectCode: string,
+  docs: DocumentEntry[],
+  threads: ThreadEntry[],
+  contentFolderId: string,
+  budget: BudgetCollector
+): string {
   let md = `# ${projectLabel} — Corpus\n\n`;
-  md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction.*\n\n---\n\n`;
+  md += `*Instruction GEM : en cas de contradiction entre sources, privilégier la date la plus récente et signaler explicitement la contradiction. Un bloc marqué [EXTRAIT TRONQUÉ] n'est pas le document complet — ne jamais le présenter comme tel.*\n\n---\n\n`;
 
   docs.forEach(d => {
+    // Le titre et l'URL vivent dans le front-matter : le `## titre` et le lien
+    // qui le suivaient recopiaient les deux à l'identique, ~4 lignes par
+    // document sans information neuve. Un seul titre lié les remplace.
     md += frontMatterDocument(d, projectCode) + '\n';
-    md += `## ${d.title}\n\n🔗 [Ouvrir le document](${d.url})\n\n`;
-    md += documentContentBlock(d) + '\n\n---\n\n';
+    md += `## [${d.title}](${d.url})\n\n`;
+    md += applySourceBudget(d.id, d.title, d.url, documentContentBlock(d), budget) + '\n\n---\n\n';
   });
 
   threads.forEach(t => {
+    const url = threadUrl(t);
     md += frontMatterThread(t, projectCode) + '\n';
-    md += `## ${t.subject}\n\n${t.summary ? t.summary + '\n\n' : ''}`;
+    md += `## [${t.subject}](${url})\n\n${t.summary ? t.summary + '\n\n' : ''}`;
     md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*\n\n`;
-    md += threadContentBlock(t, contentFolderId) + '\n\n---\n\n';
+    md += applySourceBudget(t.id, t.subject, url, threadContentBlock(t, contentFolderId), budget) + '\n\n---\n\n';
   });
 
   return md;
+}
+
+function threadUrl(t: ThreadEntry): string {
+  return `https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`;
 }
 
 /**
@@ -257,50 +342,69 @@ function threadContentBlock(t: ThreadEntry, contentFolderId: string): string {
   }
 }
 
+/**
+ * Front-matter réduit aux champs qui portent une information au GEM. Sont
+ * volontairement absents, après comparaison avec l'ancien parser mono-fichier
+ * (`rag_old.gs`, dont le bloc d'en-tête tenait en trois lignes) :
+ *
+ * - `source`, `type: thread` — constants par famille, déductibles de l'URL ;
+ * - `scan_date` — métadonnée d'exploitation, lisible dans DOCUMENTS/THREADS,
+ *   jamais utile pour répondre à une question métier ;
+ * - `status` — le renderer ne publie que des entrées actives (voir le filtre
+ *   `documentStatus: 'active'` en tête de `renderMarkdown`), la ligne valait
+ *   donc toujours `active` ;
+ * - `title`/`url` — désormais portés par le titre lié qui suit immédiatement.
+ *
+ * Les champs à valeur variable (`labels`, `software`, `participants`,
+ * `replaced_by`) ne sont émis que renseignés : `labels: []` répété sur 200
+ * documents coûte le prix d'un document entier et n'apprend rien.
+ */
 function frontMatterThread(t: ThreadEntry, projectCode: string): string {
-  return [
-    '---',
-    `id: ${t.id}`,
-    `title: ${t.subject}`,
-    'source: gmail',
-    `url: https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`,
-    'type: thread',
-    `participants: [${t.participants.join(', ')}]`,
-    `start_date: ${t.startDate.slice(0, 10)}`,
-    `last_message_date: ${t.lastMessageDate.slice(0, 10)}`,
-    `message_count: ${t.messageCount}`,
-    `scan_date: ${t.scanDate.slice(0, 10)}`,
-    `project: ${projectCode}`,
-    `labels: [${t.labels.join(', ')}]`,
-    `software: [${t.software.join(', ')}]`,
-    `regime: ${t.regime}`,
-    `status: active`,
-    'replaced_by: null',
-    '---'
-  ].join('\n');
+  return frontMatter_([
+    ['id', t.id],
+    ['project', projectCode],
+    ['start_date', t.startDate.slice(0, 10)],
+    ['last_message_date', t.lastMessageDate.slice(0, 10)],
+    ['message_count', String(t.messageCount)],
+    ['regime', t.regime],
+    ['participants', listValue_(t.participants)],
+    ['labels', listValue_(t.labels)],
+    ['software', listValue_(t.software)]
+  ]);
 }
 
 function frontMatterDocument(d: DocumentEntry, projectCode: string): string {
-  return [
-    '---',
-    `id: ${d.id}`,
-    `title: ${d.title}`,
-    'source: drive',
-    `url: ${d.url}`,
-    `type: ${d.typeCode}`,
-    `document_date: ${(d.documentDate || '').slice(0, 10)}`,
-    `scan_date: ${(d.scanDate || '').slice(0, 10)}`,
-    `project: ${projectCode}`,
-    `labels: [${d.labels.join(', ')}]`,
-    `software: [${d.software.join(', ')}]`,
-    `status: ${d.documentStatus}`,
-    `replaced_by: ${d.replacedBy || 'null'}`,
-    '---'
-  ].join('\n');
+  return frontMatter_([
+    ['id', d.id],
+    ['project', projectCode],
+    ['type', d.typeCode],
+    ['document_date', (d.documentDate || '').slice(0, 10)],
+    ['labels', listValue_(d.labels)],
+    ['software', listValue_(d.software)],
+    ['replaced_by', d.replacedBy]
+  ]);
 }
 
-function estimateTokens(content: string): number {
-  return Math.ceil(content.length / 4);
+/** Assemble un bloc YAML en omettant les champs vides — voir frontMatterDocument pour le pourquoi. */
+function frontMatter_(fields: Array<[string, string]>): string {
+  const lines = fields.filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`);
+  return ['---', ...lines, '---'].join('\n');
+}
+
+function listValue_(values: string[]): string {
+  return values.length ? `[${values.join(', ')}]` : '';
+}
+
+/**
+ * ~3,5 caractères par token en français (§6.4, "Estimation volontairement
+ * conservatrice"). Le `/4` d'avant était la valeur anglophone : il
+ * sous-estimait le corpus d'environ 14 %, soit le mauvais sens pour un
+ * garde-fou de budget.
+ */
+const CHARS_PER_TOKEN = 3.5;
+
+export function estimateTokens(content: string): number {
+  return Math.ceil(content.length / CHARS_PER_TOKEN);
 }
 
 export function findProjectLabel(projects: Project[], code: string): string {

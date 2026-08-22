@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 5ac7248 — 2026-08-22T13:53:35.548Z
+ * Build   : 0bcf396 — 2026-08-22T14:02:30.151Z
  */
-var BUILD_INFO = { sha: '5ac7248', date: '2026-08-22T13:53:35.548Z' };
+var BUILD_INFO = { sha: '0bcf396', date: '2026-08-22T14:02:30.151Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -48,7 +48,9 @@ var App = (() => {
     { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_MESSAGES_PER_THREAD", label: "Messages repris par fil", labelEn: "Messages kept per thread", description: "D\xE9faut 3 \u2014 nombre de messages les plus r\xE9cents publi\xE9s par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier \xE9change ; les augmenter gonfle le corpus du GEM.", descriptionEn: "Default 3 \u2014 most recent messages published per thread. A 40-message thread is not worth 40\xD7 the latest exchange; raising this inflates the GEM corpus.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 12000 \u2014 plafond du contenu int\xE9gral d'un document/fil dans le corpus. Au-del\xE0, le texte est coup\xE9 \xE0 une fronti\xE8re de ligne avec un marqueur explicite, et la source est signal\xE9e dans le r\xE9sultat du rendu. 0 = pas de plafond.", descriptionEn: "Default 12000 \u2014 cap on one document/thread's full content in the corpus. Beyond it the text is cut at a line boundary with an explicit marker, and the source is reported in the render result. 0 = no cap.", required: false, type: "number", modules: ["rag"], section: "sources" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
@@ -77,12 +79,21 @@ var App = (() => {
       meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
       curatedFolderId: get("CURATED_FOLDER_ID") || "",
       mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
+      mailMessagesPerThread: Number(get("MAIL_MESSAGES_PER_THREAD")) || 3,
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
+      // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
+      // (plafond désactivé), que `||` écraserait par le défaut.
+      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 12e3),
       notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
     return cached;
+  }
+  function numberOrDefault_(raw, fallback) {
+    if (raw === null || raw.trim() === "") return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   }
   function invalidateConfigCache() {
     cached = null;
@@ -2285,13 +2296,14 @@ ${line.text}` : line.text).join("\n\n");
           gmailLabelById,
           routingLabelIds,
           activeProjectCodes,
+          config.mailMessagesPerThread,
           result
         );
       });
     });
     return result;
   }
-  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, activeProjectCodes, result) {
+  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, activeProjectCodes, messagesPerThread, result) {
     const full = Gmail.Users.Threads.get("me", gmailThreadId, { format: "full" });
     const messages = full.messages || [];
     if (messages.length === 0) return;
@@ -2306,7 +2318,7 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
     if (unchanged) return;
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
-    const allBodies = messages.slice(-10).map((m) => messageBodyText(m));
+    const allBodies = messages.slice(-messagesPerThread).map((m) => messageBodyText(m));
     const cleaned = allBodies.map((m) => cleanMailBody(m)).filter(Boolean);
     let cleanedBody = cleaned.join("\n\n---\n\n");
     if (!cleanedBody.trim()) {
@@ -2314,7 +2326,7 @@ ${line.text}` : line.text).join("\n\n");
       cleanedBody = rawExtracts.join("\n\n---\n\n");
     }
     if (!cleanedBody.trim()) {
-      const headers = messages.slice(-10).map((m) => {
+      const headers = messages.slice(-messagesPerThread).map((m) => {
         const from = headerValue(m, "From") || "(exp\xE9diteur inconnu)";
         const date = new Date(Number(m.internalDate)).toISOString().slice(0, 10);
         return `${date} \u2014 ${from} [${describePayloadStructure(m.payload)}]`;
@@ -2696,6 +2708,7 @@ ${line.text}` : line.text).join("\n\n");
 
   // src/renderer/index.ts
   var GEM_TOKEN_BUDGET = 1e6;
+  var HEAVIEST_SOURCES_REPORTED = 15;
   function renderMarkdown() {
     const config = getConfig();
     const mailWindowDays = config.mailWindowDays;
@@ -2719,6 +2732,11 @@ ${line.text}` : line.text).join("\n\n");
     const filesRetired = [];
     const expectedFileIds = /* @__PURE__ */ new Set();
     let totalTokens = 0;
+    const budget = {
+      tokensPerSource: config.gemTokenBudgetPerSource,
+      truncated: /* @__PURE__ */ new Map(),
+      weights: /* @__PURE__ */ new Map()
+    };
     byProject.forEach((entry, projectCode) => {
       const project = projects.find((p) => p.code === projectCode);
       const label = (project == null ? void 0 : project.label) || projectCode;
@@ -2729,7 +2747,7 @@ ${line.text}` : line.text).join("\n\n");
       expectedFileIds.add(indexFileId);
       totalTokens += estimateTokens(indexContent);
       if (entry.docs.length > 0 || entry.threads.length > 0) {
-        const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId);
+        const content = renderCorpusFile(label, projectCode, entry.docs, entry.threads, config.contentFolderId, budget);
         const fileName = `${projectCode}_CORPUS.md`;
         const fileId = DriveIndex.writeMarkdown(config.markdownFolderId, fileName, content);
         filesWritten.push(fileName);
@@ -2750,8 +2768,24 @@ ${line.text}` : line.text).join("\n\n");
       estimatedTokens: totalTokens,
       budgetUsedPercent: Math.round(totalTokens / GEM_TOKEN_BUDGET * 1e4) / 100,
       skippedProjectCodes: projects.filter((p) => !isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code),
-      cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code)
+      cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code),
+      truncatedSources: Array.from(budget.truncated.values()).sort((a, b) => b.droppedTokens - a.droppedTokens),
+      heaviestSources: Array.from(budget.weights.values()).sort((a, b) => b.tokens - a.tokens).slice(0, HEAVIEST_SOURCES_REPORTED)
     };
+  }
+  function applySourceBudget(id, title, url, text, budget) {
+    const tokens = estimateTokens(text);
+    budget.weights.set(id, { id, title, tokens });
+    if (budget.tokensPerSource <= 0 || tokens <= budget.tokensPerSource) return text;
+    const keptChars = Math.max(0, Math.floor(budget.tokensPerSource * CHARS_PER_TOKEN));
+    const lastLineBreak = text.lastIndexOf("\n", keptChars);
+    const kept = text.slice(0, lastLineBreak > 0 ? lastLineBreak : keptChars).trimEnd();
+    const keptTokens = estimateTokens(kept);
+    budget.truncated.set(id, { id, title, keptTokens, droppedTokens: tokens - keptTokens });
+    budget.weights.set(id, { id, title, tokens: keptTokens });
+    return `${kept}
+
+> **[EXTRAIT TRONQU\xC9]** \u2014 ce document d\xE9passe le budget de ${budget.tokensPerSource} tokens par source : seuls les ~${keptTokens} premiers tokens sont reproduits ci-dessus, ~${tokens - keptTokens} ne le sont pas. Ne pas pr\xE9senter ce contenu comme complet ; consulter [le document d'origine](${url}) pour la suite.`;
   }
   function effectiveDriveProjectCodes(driveId, legacyProjectCode, projects, sources, legacyCuratedTargetIds = /* @__PURE__ */ new Set()) {
     const activeCodes = automationEligibleProjectCodes(projects);
@@ -2805,7 +2839,7 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
 
 `;
       docs.forEach((d) => {
-        md += `- **${d.title}** (${d.typeCode}) \u2014 [Ouvrir](${d.url})${d.labels.length ? " \u2014 " + d.labels.join(", ") : ""}
+        md += `- \`${d.id}\` [${d.title}](${d.url})
 `;
       });
       md += "\n";
@@ -2815,43 +2849,45 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
 
 `;
       threads.forEach((t) => {
-        const summary = t.summary || '(r\xE9sum\xE9 non saisi \u2014 compl\xE9ter la colonne "summary" de THREADS)';
-        md += `- **${t.subject}** \u2014 ${summary} (${t.messageCount} message(s), dernier le ${t.lastMessageDate.slice(0, 10)})
+        const summary = t.summary ? ` \u2014 ${t.summary}` : "";
+        md += `- \`${t.id}\` **${t.subject}**${summary} (${t.messageCount} msg, dernier le ${t.lastMessageDate.slice(0, 10)})
 `;
       });
       md += "\n";
     }
     return md;
   }
-  function renderCorpusFile(projectLabel, projectCode, docs, threads, contentFolderId) {
+  function renderCorpusFile(projectLabel, projectCode, docs, threads, contentFolderId, budget) {
     let md = `# ${projectLabel} \u2014 Corpus
 
 `;
-    md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction.*
+    md += `*Instruction GEM : en cas de contradiction entre sources, privil\xE9gier la date la plus r\xE9cente et signaler explicitement la contradiction. Un bloc marqu\xE9 [EXTRAIT TRONQU\xC9] n'est pas le document complet \u2014 ne jamais le pr\xE9senter comme tel.*
 
 ---
 
 `;
     docs.forEach((d) => {
       md += frontMatterDocument(d, projectCode) + "\n";
-      md += `## ${d.title}
-
-\u{1F517} [Ouvrir le document](${d.url})
+      md += `## [${d.title}](${d.url})
 
 `;
-      md += documentContentBlock(d) + "\n\n---\n\n";
+      md += applySourceBudget(d.id, d.title, d.url, documentContentBlock(d), budget) + "\n\n---\n\n";
     });
     threads.forEach((t) => {
+      const url = threadUrl(t);
       md += frontMatterThread(t, projectCode) + "\n";
-      md += `## ${t.subject}
+      md += `## [${t.subject}](${url})
 
 ${t.summary ? t.summary + "\n\n" : ""}`;
       md += `*${t.messageCount} message(s), du ${t.startDate.slice(0, 10)} au ${t.lastMessageDate.slice(0, 10)}.*
 
 `;
-      md += threadContentBlock(t, contentFolderId) + "\n\n---\n\n";
+      md += applySourceBudget(t.id, t.subject, url, threadContentBlock(t, contentFolderId), budget) + "\n\n---\n\n";
     });
     return md;
+  }
+  function threadUrl(t) {
+    return `https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`;
   }
   function documentContentBlock(d) {
     if (!d.contentFileId) {
@@ -2884,47 +2920,39 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     }
   }
   function frontMatterThread(t, projectCode) {
-    return [
-      "---",
-      `id: ${t.id}`,
-      `title: ${t.subject}`,
-      "source: gmail",
-      `url: https://mail.google.com/mail/u/0/#all/${t.gmailThreadId}`,
-      "type: thread",
-      `participants: [${t.participants.join(", ")}]`,
-      `start_date: ${t.startDate.slice(0, 10)}`,
-      `last_message_date: ${t.lastMessageDate.slice(0, 10)}`,
-      `message_count: ${t.messageCount}`,
-      `scan_date: ${t.scanDate.slice(0, 10)}`,
-      `project: ${projectCode}`,
-      `labels: [${t.labels.join(", ")}]`,
-      `software: [${t.software.join(", ")}]`,
-      `regime: ${t.regime}`,
-      `status: active`,
-      "replaced_by: null",
-      "---"
-    ].join("\n");
+    return frontMatter_([
+      ["id", t.id],
+      ["project", projectCode],
+      ["start_date", t.startDate.slice(0, 10)],
+      ["last_message_date", t.lastMessageDate.slice(0, 10)],
+      ["message_count", String(t.messageCount)],
+      ["regime", t.regime],
+      ["participants", listValue_(t.participants)],
+      ["labels", listValue_(t.labels)],
+      ["software", listValue_(t.software)]
+    ]);
   }
   function frontMatterDocument(d, projectCode) {
-    return [
-      "---",
-      `id: ${d.id}`,
-      `title: ${d.title}`,
-      "source: drive",
-      `url: ${d.url}`,
-      `type: ${d.typeCode}`,
-      `document_date: ${(d.documentDate || "").slice(0, 10)}`,
-      `scan_date: ${(d.scanDate || "").slice(0, 10)}`,
-      `project: ${projectCode}`,
-      `labels: [${d.labels.join(", ")}]`,
-      `software: [${d.software.join(", ")}]`,
-      `status: ${d.documentStatus}`,
-      `replaced_by: ${d.replacedBy || "null"}`,
-      "---"
-    ].join("\n");
+    return frontMatter_([
+      ["id", d.id],
+      ["project", projectCode],
+      ["type", d.typeCode],
+      ["document_date", (d.documentDate || "").slice(0, 10)],
+      ["labels", listValue_(d.labels)],
+      ["software", listValue_(d.software)],
+      ["replaced_by", d.replacedBy]
+    ]);
   }
+  function frontMatter_(fields) {
+    const lines = fields.filter(([, value]) => value).map(([key, value]) => `${key}: ${value}`);
+    return ["---", ...lines, "---"].join("\n");
+  }
+  function listValue_(values) {
+    return values.length ? `[${values.join(", ")}]` : "";
+  }
+  var CHARS_PER_TOKEN = 3.5;
   function estimateTokens(content) {
-    return Math.ceil(content.length / 4);
+    return Math.ceil(content.length / CHARS_PER_TOKEN);
   }
 
   // src/documents/index.ts
@@ -3770,6 +3798,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Tokens estim\xE9s',
     'stat.budget': 'Budget GEM',
     'markdown.cancelledWarning': 'Retirer manuellement du Gem les corpus des projets annul\xE9s : {codes}.',
+    'markdown.truncated': '{count} source(s) tronqu\xE9e(s) au budget par source',
+    'markdown.heaviest': 'Sources les plus lourdes',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun \xE9l\xE9ment en quarantaine.',
@@ -3998,6 +4028,8 @@ var STRINGS = {
     'stat.tokensEstimated': 'Estimated tokens',
     'stat.budget': 'GEM budget',
     'markdown.cancelledWarning': 'Manually remove cancelled project corpora from the Gem: {codes}.',
+    'markdown.truncated': '{count} source(s) truncated at the per-source budget',
+    'markdown.heaviest': 'Heaviest sources',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -4374,6 +4406,24 @@ function renderMarkdownResult(r, err) {
   if (r.cancelledProjectCodes && r.cancelledProjectCodes.length) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' +
       escapeHtml(t('markdown.cancelledWarning').replace('{codes}', r.cancelledProjectCodes.join(', '))) + '</div>';
+  }
+  var truncated = r.truncatedSources || [];
+  if (truncated.length) {
+    html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.truncated').replace('{count}', truncated.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + truncated.map(function (s) {
+      return '<li>' + escapeHtml(s.title) +
+        '<br><span class="quarantine-reason">-' + s.droppedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</span></li>';
+    }).join('') + '</ul>';
+  }
+  var heaviest = r.heaviestSources || [];
+  if (heaviest.length) {
+    html += '<details style="margin-top:8px;"><summary class="stat-label" style="cursor:pointer;font-size:12.5px;">' +
+      escapeHtml(t('markdown.heaviest')) + '</summary>';
+    html += '<ul class="quarantine-list">' + heaviest.map(function (s) {
+      return '<li>' + escapeHtml(s.title) + ' \u2014 ' +
+        s.tokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US') + ' tokens</li>';
+    }).join('') + '</ul></details>';
   }
   el.innerHTML = html;
 }
@@ -5903,8 +5953,15 @@ google.script.run
       const result = renderMarkdown();
       Logger_.info(
         "rag.onRenderMarkdownTrigger",
-        `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} budgetUsedPercent=${result.budgetUsedPercent}`
+        `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} estimatedTokens=${result.estimatedTokens} budgetUsedPercent=${result.budgetUsedPercent}`
       );
+      if (result.truncatedSources.length > 0) {
+        Logger_.warn(
+          "rag.onRenderMarkdownTrigger",
+          `${result.truncatedSources.length} source(s) tronqu\xE9e(s) au budget par source`,
+          result.truncatedSources.map((s) => `${s.id} "${s.title}" (-${s.droppedTokens} tokens)`).join(" | ")
+        );
+      }
       if (result.cancelledProjectCodes.length > 0) {
         Logger_.warn(
           "rag.onRenderMarkdownTrigger",

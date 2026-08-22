@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 5ac7248 — 2026-08-22T13:53:35.381Z
+ * Build   : 0bcf396 — 2026-08-22T14:02:30.037Z
  */
-var BUILD_INFO = { sha: '5ac7248', date: '2026-08-22T13:53:35.381Z' };
+var BUILD_INFO = { sha: '0bcf396', date: '2026-08-22T14:02:30.037Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -406,7 +406,9 @@ var App = (() => {
     { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_MESSAGES_PER_THREAD", label: "Messages repris par fil", labelEn: "Messages kept per thread", description: "D\xE9faut 3 \u2014 nombre de messages les plus r\xE9cents publi\xE9s par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier \xE9change ; les augmenter gonfle le corpus du GEM.", descriptionEn: "Default 3 \u2014 most recent messages published per thread. A 40-message thread is not worth 40\xD7 the latest exchange; raising this inflates the GEM corpus.", required: false, type: "number", modules: ["rag"], section: "emails" },
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 12000 \u2014 plafond du contenu int\xE9gral d'un document/fil dans le corpus. Au-del\xE0, le texte est coup\xE9 \xE0 une fronti\xE8re de ligne avec un marqueur explicite, et la source est signal\xE9e dans le r\xE9sultat du rendu. 0 = pas de plafond.", descriptionEn: "Default 12000 \u2014 cap on one document/thread's full content in the corpus. Beyond it the text is cut at a line boundary with an explicit marker, and the source is reported in the render result. 0 = no cap.", required: false, type: "number", modules: ["rag"], section: "sources" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
@@ -435,12 +437,21 @@ var App = (() => {
       meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
       curatedFolderId: get("CURATED_FOLDER_ID") || "",
       mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
+      mailMessagesPerThread: Number(get("MAIL_MESSAGES_PER_THREAD")) || 3,
       mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
       mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
+      // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
+      // (plafond désactivé), que `||` écraserait par le défaut.
+      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 12e3),
       notifyEmail: get("NOTIFY_EMAIL") || "",
       environment
     };
     return cached;
+  }
+  function numberOrDefault_(raw, fallback) {
+    if (raw === null || raw.trim() === "") return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   }
   function invalidateConfigCache() {
     cached = null;

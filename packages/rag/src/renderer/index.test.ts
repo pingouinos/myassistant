@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DriveSourceEntry, Project, ProjectStatus } from '@myassistant/core';
-import { automationEligibleProjectCodes, effectiveDriveProjectCodes, markdownFileOwner } from './index';
+import { applySourceBudget, automationEligibleProjectCodes, effectiveDriveProjectCodes, estimateTokens, markdownFileOwner } from './index';
+import type { BudgetCollector } from './index';
 
 function project(code: string, projectStatus: ProjectStatus): Project {
   return {
@@ -85,5 +86,57 @@ describe('markdownFileOwner', () => {
     expect(markdownFileOwner('A_B_THEME.md', ['A', 'A_B'])).toBe('A_B');
     expect(markdownFileOwner('INDEX_A.md', ['A', 'A_B'])).toBe('A');
     expect(markdownFileOwner('unrelated.md', ['A'])).toBeNull();
+  });
+});
+
+describe('applySourceBudget', () => {
+  function collector(tokensPerSource: number): BudgetCollector {
+    return { tokensPerSource, truncated: new Map(), weights: new Map() };
+  }
+
+  // 10 lignes de 100 caractères ≈ 1000 caractères ≈ 286 tokens à 3,5 c/token.
+  const longText = Array.from({ length: 10 }, (_, i) => `${i}`.repeat(100)).join('\n');
+
+  it('leaves a source under budget untouched and still weighs it', () => {
+    const budget = collector(1000);
+    expect(applySourceBudget('DOC-1', 'Court', 'url', longText, budget)).toBe(longText);
+    expect(budget.truncated.size).toBe(0);
+    expect(budget.weights.get('DOC-1')!.tokens).toBe(estimateTokens(longText));
+  });
+
+  it('treats a zero budget as "no cap" rather than "cut everything"', () => {
+    const budget = collector(0);
+    expect(applySourceBudget('DOC-1', 'Illimité', 'url', longText, budget)).toBe(longText);
+    expect(budget.truncated.size).toBe(0);
+  });
+
+  it('cuts at a line boundary and marks the truncation in the output', () => {
+    const budget = collector(100);
+    const out = applySourceBudget('DOC-1', 'Long', 'https://drive/1', longText, budget);
+
+    expect(out).toContain('[EXTRAIT TRONQUÉ]');
+    expect(out).toContain('https://drive/1');
+    // Le texte conservé s'arrête net sur une fin de ligne, jamais au milieu.
+    const kept = out.split('\n\n> **[EXTRAIT TRONQUÉ]**')[0];
+    expect(longText.startsWith(kept)).toBe(true);
+    expect(longText[kept.length]).toBe('\n');
+  });
+
+  it('reports what was kept and what was dropped', () => {
+    const budget = collector(100);
+    applySourceBudget('DOC-1', 'Long', 'url', longText, budget);
+
+    const truncated = budget.truncated.get('DOC-1')!;
+    expect(truncated.keptTokens).toBeLessThanOrEqual(100);
+    expect(truncated.droppedTokens).toBeGreaterThan(0);
+    expect(truncated.keptTokens + truncated.droppedTokens).toBe(estimateTokens(longText));
+    // Le poids retenu est celui réellement publié, pas celui d'avant la coupe.
+    expect(budget.weights.get('DOC-1')!.tokens).toBe(truncated.keptTokens);
+  });
+});
+
+describe('estimateTokens', () => {
+  it('uses the conservative French ratio of §6.4, not the English one', () => {
+    expect(estimateTokens('a'.repeat(350))).toBe(100);
   });
 });
