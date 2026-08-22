@@ -8,6 +8,15 @@
 
 import { ExtractionError } from '@myassistant/core';
 
+/** MIME types as strings — Apps Script MimeType class lacks PDF. */
+const MimeTypeStrings = {
+  SHORTCUT: 'application/vnd.google-apps.shortcut',
+  GOOGLE_DOCS: 'application/vnd.google-apps.document',
+  GOOGLE_SHEETS: 'application/vnd.google-apps.spreadsheet',
+  GOOGLE_SLIDES: 'application/vnd.google-apps.presentation',
+  PDF: 'application/pdf'
+};
+
 /**
  * Un chunk = une unité adressable du document (§4.3.9, §6.2 "contenu
  * intégral"). `anchor` identifie l'unité pour un humain (n° de slide, nom
@@ -43,16 +52,16 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
     // fallback silencieux `{text: '', chunks: []}` ci-dessous — fait
     // remonter l'échec dans le chemin déjà protégé/quarantiné de JobRunner
     // via processDiscoveredFile, sans inventer de nouveau canal d'erreur.
-    if (mimeType === MimeType.SHORTCUT) {
+    if (mimeType === MimeTypeStrings.SHORTCUT) {
       throw new Error('Unresolved Drive shortcut (target missing or inaccessible)');
     }
 
-    if (mimeType === MimeType.GOOGLE_DOCS) {
+    if (mimeType === MimeTypeStrings.GOOGLE_DOCS) {
       const text = DocumentApp.openById(fileId).getBody().getText();
       return { text, chunks: [{ stableKey: 'body', anchor: '', text }] };
     }
 
-    if (mimeType === MimeType.GOOGLE_SHEETS) {
+    if (mimeType === MimeTypeStrings.GOOGLE_SHEETS) {
       const chunks: ExtractionChunk[] = [];
       SpreadsheetApp.openById(fileId)
         .getSheets()
@@ -68,7 +77,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
 
-    if (mimeType === MimeType.GOOGLE_SLIDES) {
+    if (mimeType === MimeTypeStrings.GOOGLE_SLIDES) {
       const chunks: ExtractionChunk[] = [];
       SlidesApp.openById(fileId)
         .getSlides()
@@ -87,7 +96,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       return { text: chunks.map(c => c.text).join('\n'), chunks };
     }
 
-    if (mimeType === MimeType.PDF) {
+    if (mimeType === MimeTypeStrings.PDF) {
       const blob = DriveApp.getFileById(fileId).getBlob();
       // Conservé à l'identique de l'ancien Code.gs (service avancé Drive v2,
       // appelé ici avec la forme "create"/"name" plutôt que "insert"/"title")
@@ -99,7 +108,7 @@ export function extractContent(fileId: string, mimeType: string): ExtractionResu
       // mais les détecter proprement (éléments PageBreak) reste à faire —
       // pas de pagination inventée en attendant.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const tempFile = (Drive.Files as any).create({ name: 'Temp OCR', mimeType: MimeType.GOOGLE_DOCS }, blob);
+      const tempFile = (Drive.Files as any).create({ name: 'Temp OCR', mimeType: MimeTypeStrings.GOOGLE_DOCS }, blob);
       const text = DocumentApp.openById(tempFile.id).getBody().getText();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (Drive.Files as any).remove(tempFile.id);
