@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 5f049e8 — 2026-08-22T12:18:20.862Z
+ * Build   : 2e77742 — 2026-08-22T12:59:27.893Z
  */
-var BUILD_INFO = { sha: '5f049e8', date: '2026-08-22T12:18:20.862Z' };
+var BUILD_INFO = { sha: '2e77742', date: '2026-08-22T12:59:27.893Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5849,6 +5849,9 @@ google.script.run
     Logger_.runTrigger(operationalSpreadsheetId(), "rag.onScanDriveTrigger", getConfig().notifyEmail, () => {
       const result = JobRunner.run(driveJobHandler());
       Logger_.info("rag.onScanDriveTrigger", `processed=${result.processed} failed=${result.failed} remaining=${result.remaining}`);
+      if (result.quarantined.length > 0) {
+        Logger_.warn("rag.onScanDriveTrigger", `${result.quarantined.length} items quarantined after repeated failures`, result.quarantined.join(", "));
+      }
     });
   }
   function onScanMailTrigger() {
