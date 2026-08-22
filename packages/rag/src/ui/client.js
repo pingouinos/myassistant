@@ -618,6 +618,12 @@ function renderDriveResult(r, err) {
     statRow('stat.failed', r.failed, r.failed > 0 ? 'warning' : null) +
     statRow('stat.remaining', r.remaining) +
     statRow('stat.duration', Math.round(r.durationMs / 1000) + t('unit.seconds'));
+  var failureKeys = r.failures ? Object.keys(r.failures) : [];
+  if (failureKeys.length) {
+    html += '<ul class="quarantine-list">' + failureKeys.map(function (key) {
+      return '<li>' + escapeHtml(key) + '<br><span class="quarantine-reason">' + escapeHtml(r.failures[key]) + '</span></li>';
+    }).join('') + '</ul>';
+  }
   if (r.quarantined.length) {
     html += '<div class="pill pill-danger" style="margin-top:4px;">' + iconSvg('alertTriangle') + ' ' + r.quarantined.length + ' ' + escapeHtml(t('quarantine.badge')) + '</div>';
   }
