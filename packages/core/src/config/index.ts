@@ -82,11 +82,18 @@ export interface AppConfig {
   mailLabelPrefix: string;
   /**
    * Plafond de tokens estimés pour le contenu intégral d'UNE source dans le
-   * corpus (§6.4). Au-delà, le renderer coupe à une frontière de ligne et
-   * inscrit un marqueur explicite dans le Markdown, remonte la source dans
-   * `RenderResult.truncatedSources` et la journalise — jamais de coupe
-   * silencieuse, que §6.4 interdit. 0 désactive le plafond (intégral
-   * systématique, comportement d'avant ce garde-fou).
+   * corpus (§6.4). Au-delà, la source passe en `index_seul` (§6.2) : elle
+   * reste listée dans l'INDEX avec son titre, son id et son URL, mais son
+   * contenu n'est PAS publié — ni en entier, ni tronqué. Un extrait partiel
+   * serait pire que pas d'extrait du tout : le GEM répondrait avec assurance
+   * à partir d'un fragment, sans moyen de savoir qu'il lui manque le reste.
+   * Ici il voit la source, sait qu'elle n'est pas chargée, et renvoie à
+   * l'original.
+   *
+   * Défaut 0 = aucun plafond, toutes les sources publiées intégralement.
+   * C'est un outil à activer sciemment quand `RenderResult.heaviestSources`
+   * montre qu'une poignée de sources écrase le budget, pas un réglage qui
+   * retire du contenu dans le dos de l'exploitant.
    */
   gemTokenBudgetPerSource: number;
   notifyEmail: string;
@@ -136,7 +143,7 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'MAIL_WINDOW_DAYS', label: 'Fenêtre glissante Gmail (jours)', labelEn: 'Gmail sliding window (days)', description: 'Défaut 120 — voir §5.2.1.', descriptionEn: 'Default 120 — see §5.2.1.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
   { key: 'MAIL_MESSAGES_PER_THREAD', label: 'Messages repris par fil', labelEn: 'Messages kept per thread', description: 'Défaut 3 — nombre de messages les plus récents publiés par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier échange ; les augmenter gonfle le corpus du GEM.', descriptionEn: 'Default 3 — most recent messages published per thread. A 40-message thread is not worth 40× the latest exchange; raising this inflates the GEM corpus.', required: false, type: 'number', modules: ['rag'], section: 'emails' },
   { key: 'MAIL_PERMANENT_LABEL', label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "Défaut 'PLM/Permanent' — promeut un fil hors fenêtre glissante.", descriptionEn: "Default 'PLM/Permanent' — promotes a thread out of the sliding window.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
-  { key: 'GEM_TOKEN_BUDGET_PER_SOURCE', label: 'Budget tokens par source', labelEn: 'Token budget per source', description: "Défaut 12000 — plafond du contenu intégral d'un document/fil dans le corpus. Au-delà, le texte est coupé à une frontière de ligne avec un marqueur explicite, et la source est signalée dans le résultat du rendu. 0 = pas de plafond.", descriptionEn: 'Default 12000 — cap on one document/thread\'s full content in the corpus. Beyond it the text is cut at a line boundary with an explicit marker, and the source is reported in the render result. 0 = no cap.', required: false, type: 'number', modules: ['rag'], section: 'sources' },
+  { key: 'GEM_TOKEN_BUDGET_PER_SOURCE', label: 'Budget tokens par source', labelEn: 'Token budget per source', description: "Défaut 0 = pas de plafond, tout est publié intégralement. Si renseigné, une source dépassant ce poids n'est PAS tronquée : elle reste listée dans l'INDEX (titre, id, lien) mais son contenu n'est pas publié, et le GEM est instruit de renvoyer à l'original. À activer seulement si « Sources les plus lourdes » montre que quelques sources écrasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: 'number', modules: ['rag'], section: 'sources' },
   { key: 'MAIL_LABEL_PREFIX', label: 'Préfixe des labels Gmail projet', labelEn: 'Gmail project label prefix', description: "Défaut 'PLM/' — voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' — see scripts/sync-gmail-labels.mjs.", required: false, type: 'string', modules: ['rag'], section: 'emails' },
   { key: 'NOTIFY_EMAIL', label: "E-mail d'alerte", labelEn: 'Alert email', description: 'Destinataire du mail récapitulatif en cas de trigger en échec.', descriptionEn: 'Recipient of the summary email when a trigger fails.', required: true, type: 'email', modules: ['rag', 'backlog', 'planner'], section: 'general' }
 ];
@@ -176,7 +183,7 @@ export function getConfig(forceRefresh = false): AppConfig {
     mailLabelPrefix: get('MAIL_LABEL_PREFIX') || 'PLM/',
     // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
     // (plafond désactivé), que `||` écraserait par le défaut.
-    gemTokenBudgetPerSource: numberOrDefault_(get('GEM_TOKEN_BUDGET_PER_SOURCE'), 12000),
+    gemTokenBudgetPerSource: numberOrDefault_(get('GEM_TOKEN_BUDGET_PER_SOURCE'), 0),
     notifyEmail: get('NOTIFY_EMAIL') || '',
     environment
   };

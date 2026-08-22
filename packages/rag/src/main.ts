@@ -99,12 +99,12 @@ export function onRenderMarkdownTrigger(): void {
       'rag.onRenderMarkdownTrigger',
       `filesWritten=${result.filesWritten.length} filesRetired=${result.filesRetired.length} estimatedTokens=${result.estimatedTokens} budgetUsedPercent=${result.budgetUsedPercent}`
     );
-    // §6.4 : une coupe au budget par source ne doit jamais passer inaperçue.
-    if (result.truncatedSources.length > 0) {
+    // §6.2/§6.4 : une source écartée du corpus ne doit jamais passer inaperçue.
+    if (result.indexOnlySources.length > 0) {
       Logger_.warn(
         'rag.onRenderMarkdownTrigger',
-        `${result.truncatedSources.length} source(s) tronquée(s) au budget par source`,
-        result.truncatedSources.map(s => `${s.id} "${s.title}" (-${s.droppedTokens} tokens)`).join(' | ')
+        `${result.indexOnlySources.length} source(s) en index seul — contenu non publié, au-delà du budget par source`,
+        result.indexOnlySources.map(s => `${s.id} "${s.title}" (${s.tokens} tokens)`).join(' | ')
       );
     }
     if (result.cancelledProjectCodes.length > 0) {
