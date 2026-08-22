@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 5019236 — 2026-08-22T13:38:27.450Z
+ * Build   : 5a43614 — 2026-08-22T13:45:02.241Z
  */
-var BUILD_INFO = { sha: '5019236', date: '2026-08-22T13:38:27.450Z' };
+var BUILD_INFO = { sha: '5a43614', date: '2026-08-22T13:45:02.241Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1753,14 +1753,25 @@ ${stack}`
     GOOGLE_SLIDES: "application/vnd.google-apps.presentation",
     PDF: "application/pdf"
   };
-  var EXTRACTOR_VERSION = "1";
+  var EXTRACTOR_VERSION = "2";
+  function exportAsText_(fileId) {
+    const response = UrlFetchApp.fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text%2Fplain&supportsAllDrives=true`,
+      { headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }, muteHttpExceptions: true }
+    );
+    const code = response.getResponseCode();
+    if (code !== 200) {
+      throw new Error(`Drive export failed (HTTP ${code}): ${response.getContentText().slice(0, 300)}`);
+    }
+    return response.getContentText();
+  }
   function extractContent(fileId, mimeType) {
     try {
       if (mimeType === MimeTypeStrings.SHORTCUT) {
         throw new Error("Unresolved Drive shortcut (target missing or inaccessible)");
       }
       if (mimeType === MimeTypeStrings.GOOGLE_DOCS) {
-        const text = DocumentApp.openById(fileId).getBody().getText();
+        const text = exportAsText_(fileId);
         return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       if (mimeType === MimeTypeStrings.GOOGLE_SHEETS) {
@@ -1776,25 +1787,18 @@ ${stack}`
         return { text: chunks.map((c) => c.text).join("\n"), chunks };
       }
       if (mimeType === MimeTypeStrings.GOOGLE_SLIDES) {
-        const chunks = [];
-        SlidesApp.openById(fileId).getSlides().forEach((slide, index) => {
-          let slideText = "";
-          slide.getShapes().forEach((shape) => {
-            try {
-              if (shape.getText) slideText += shape.getText().asString() + "\n";
-            } catch {
-            }
-          });
-          if (slideText) chunks.push({ stableKey: slide.getObjectId(), anchor: `Slide ${index + 1}`, text: slideText });
-        });
-        return { text: chunks.map((c) => c.text).join("\n"), chunks };
+        const text = exportAsText_(fileId);
+        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
       }
       if (mimeType === MimeTypeStrings.PDF) {
         const blob = DriveApp.getFileById(fileId).getBlob();
         const tempFile = Drive.Files.insert({ title: "Temp OCR" }, blob, { ocr: true });
-        const text = DocumentApp.openById(tempFile.id).getBody().getText();
-        Drive.Files.remove(tempFile.id);
-        return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
+        try {
+          const text = exportAsText_(tempFile.id);
+          return { text, chunks: [{ stableKey: "body", anchor: "", text }] };
+        } finally {
+          Drive.Files.remove(tempFile.id);
+        }
       }
       return { text: "", chunks: [] };
     } catch (e) {
