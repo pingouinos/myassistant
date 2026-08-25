@@ -6,7 +6,7 @@
  * des décisions plutôt que de faire échouer quoi que ce soit.
  */
 import { describe, expect, it } from 'vitest';
-import { RELATIONS } from './index';
+import { RELATIONS, linksSheetName, linksReadOrder, linksPartitionSheets, LINKS_SCHEMA, LEGACY_LINKS_SHEET_NAME } from './index';
 import { Ids } from '../ids';
 
 describe('RELATIONS', () => {
@@ -45,5 +45,27 @@ describe('RELATIONS', () => {
     // peuvent pas se confondre, l'ID étant dérivé du triplet (D-003).
     const ids = RELATIONS.map(relation => Ids.linkId('DEC-000001', relation, 'CRV-0123456789ab'));
     expect(new Set(ids).size).toBe(RELATIONS.length);
+  });
+});
+
+describe('partitioning (D-015)', () => {
+  it('gives each Apps Script project its own physical sheet', () => {
+    expect(linksSheetName('rag')).toBe('LINKS_RAG');
+    expect(linksSheetName('backlog')).toBe('LINKS_BACKLOG');
+    expect(linksSheetName('planner')).toBe('LINKS_PLANNER');
+  });
+
+  it('reads partitions before the legacy sheet, which mergePartitionRows turns into precedence', () => {
+    // L'ordre n'est pas cosmétique : c'est lui qui fait qu'une arête
+    // migrée dans une partition l'emporte sur sa copie encore présente
+    // dans la feuille `LINKS` d'avant D-015.
+    expect(linksReadOrder()).toEqual(['LINKS_RAG', 'LINKS_BACKLOG', 'LINKS_PLANNER', 'LINKS']);
+    expect(linksReadOrder()[linksReadOrder().length - 1]).toBe(LEGACY_LINKS_SHEET_NAME);
+  });
+
+  it('lays out the three partitions for the installer, all on the same schema', () => {
+    const sheets = linksPartitionSheets();
+    expect(sheets.map(([name]) => name)).toEqual(['LINKS_RAG', 'LINKS_BACKLOG', 'LINKS_PLANNER']);
+    sheets.forEach(([, schema]) => expect(schema).toBe(LINKS_SCHEMA));
   });
 });

@@ -1,19 +1,35 @@
 /**
- * Le graphe inter-entités (ARCHITECTURE.md §4.5) — feuille `LINKS` du
- * classeur partagé `MyAssistant_Index` (§4.3bis, `indexSpreadsheetId` —
- * pas le référentiel curaté `MyAssistant_Reference`). C'est la pièce qui
- * casse les silos : une action pointe vers le fil de mail qui l'a produite,
- * une tâche de planning vers la note qui justifie un report.
+ * Le graphe inter-entités (ARCHITECTURE.md §4.5) — dans le classeur
+ * partagé `MyAssistant_Index` (§4.3bis, `indexSpreadsheetId` — pas le
+ * référentiel curaté `MyAssistant_Reference`). C'est la pièce qui casse
+ * les silos : une action pointe vers le fil de mail qui l'a produite, une
+ * tâche de planning vers la note qui justifie un report, une décision vers
+ * les révisions de chunks qui l'étayent.
  *
- * Écrit par les trois modules (seule exception à la règle d'or #7 "un type
- * d'entité, un seul module écrivain") — voir core/ids pour pourquoi ça ne
- * collisionne jamais : l'identifiant est dérivé du triplet, pas une
- * séquence. L'ID de classeur est passé en paramètre par l'appelant (jamais
- * résolu ici via core/config) pour garder ce module pur/testable hors GAS.
+ * `LINKS` est une **vue logique** : physiquement, chaque module écrit dans
+ * sa propre partition (`LINKS_RAG`, `LINKS_BACKLOG`, `LINKS_PLANNER`,
+ * D-015), ce qui laisse un seul projet Apps Script écrivain par feuille —
+ * donc un `LockService` suffisant, là où une feuille commune resterait
+ * exposée à deux `getLastRow() → append` concurrents. La règle d'or #7
+ * tient donc ici comme ailleurs : ce module n'y fait aucune exception.
+ *
+ * L'ID de classeur est passé en paramètre par l'appelant (jamais résolu
+ * ici via core/config) pour garder ce module pur/testable hors GAS.
  */
 
 import { Ids } from '../ids';
-import { SheetRepository, Entity, Schema } from '../data';
+import {
+  SheetRepository,
+  Entity,
+  Schema,
+  ModuleWriter,
+  MODULE_WRITERS,
+  partitionSheetName,
+  mergePartitionRows,
+  existingSheetNames,
+  ensureWorkbook,
+  schemaColumns
+} from '../data';
 
 /**
  * Les onze relations de ARCHITECTURE.md §4.5, dans l'ordre de la spec.
@@ -62,7 +78,31 @@ export interface LinkedEntity {
   relation: Relation;
 }
 
-export const LINKS_SHEET_NAME = 'LINKS';
+export const LINKS_SHEET_BASE = 'LINKS';
+
+/**
+ * Feuille unique d'avant D-015. Encore **lue** (en dernier, donc perdante
+ * sur une partition portant la même arête) pour qu'un déploiement pas
+ * encore migré ne voie pas ses liens disparaître de l'affichage ; plus
+ * jamais écrite. À retirer une fois `scripts/migrate-links-partitions.mjs`
+ * passé partout.
+ */
+export const LEGACY_LINKS_SHEET_NAME = 'LINKS';
+
+/** Nom physique de la partition d'un écrivain — `LINKS_BACKLOG`, etc. */
+export function linksSheetName(writer: ModuleWriter): string {
+  return partitionSheetName(LINKS_SHEET_BASE, writer);
+}
+
+/** Partitions puis feuille héritée : l'ordre de préséance de `mergePartitionRows`. */
+export function linksReadOrder(): string[] {
+  return [...MODULE_WRITERS.map(linksSheetName), LEGACY_LINKS_SHEET_NAME];
+}
+
+/** Les trois partitions à poser à l'installation (rag crée le classeur partagé, §3.8) — pour que backlog et planner n'aient jamais à créer une feuille chez le voisin. */
+export function linksPartitionSheets(): Array<[string, Schema<Link>]> {
+  return MODULE_WRITERS.map(writer => [linksSheetName(writer), LINKS_SCHEMA]);
+}
 
 export const LINKS_SCHEMA: Schema<Link> = {
   id: { column: 'id', type: 'string' },
@@ -75,18 +115,63 @@ export const LINKS_SCHEMA: Schema<Link> = {
   status: { column: 'status', type: 'string' }
 };
 
-export class LinkGraph {
-  private static repo(referentielSpreadsheetId: string): SheetRepository<Link> {
-    return new SheetRepository<Link>(referentielSpreadsheetId, LINKS_SHEET_NAME, LINKS_SCHEMA);
-  }
+/** Titre dupliqué depuis core/referentiel — éviter un import circulaire, même raison que dans core/labels. */
+const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
 
+const ensuredSheets = new Set<string>();
+
+/** La partition d'un module n'existe pas tant qu'il n'a rien écrit : on la crée à la première écriture, jamais à la lecture. */
+function ensurePartition_(spreadsheetId: string, sheetName: string): void {
+  const key = `${spreadsheetId}|${sheetName}`;
+  if (ensuredSheets.has(key)) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (!ensuredSheets.has(key)) {
+      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[sheetName, schemaColumns(LINKS_SCHEMA)]]);
+      ensuredSheets.add(key);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function writeRepo_(spreadsheetId: string, writer: ModuleWriter): SheetRepository<Link> {
+  const sheetName = linksSheetName(writer);
+  ensurePartition_(spreadsheetId, sheetName);
+  return new SheetRepository<Link>(spreadsheetId, sheetName, LINKS_SCHEMA);
+}
+
+/**
+ * Union des partitions présentes + feuille héritée. Lue `includeDeleted`
+ * puis dédupliquée : c'est `mergePartitionRows` qui écarte les `deleted`,
+ * afin qu'une arête retirée dans une partition ne réapparaisse pas depuis
+ * la feuille héritée.
+ */
+function readAll_(spreadsheetId: string): Link[] {
+  const groups = existingSheetNames(spreadsheetId, linksReadOrder()).map(sheetName =>
+    new SheetRepository<Link>(spreadsheetId, sheetName, LINKS_SCHEMA).findAll(true)
+  );
+  return mergePartitionRows(groups);
+}
+
+export class LinkGraph {
   /**
    * Idempotent : la même arête (source, relation, cible) ne crée jamais de
    * doublon, l'ID étant dérivé du contenu — un second passage du
    * connecteur qui relie deux fois les mêmes entités est donc un no-op.
+   * `writer` désigne la partition écrite, jamais l'auteur métier (c'est
+   * `createdBy`) : un module n'écrit que dans la sienne.
    */
-  static link(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation, createdBy = ''): Link {
-    const repo = LinkGraph.repo(referentielSpreadsheetId);
+  static link(
+    indexSpreadsheetId: string,
+    writer: ModuleWriter,
+    sourceId: string,
+    targetId: string,
+    relation: Relation,
+    createdBy = ''
+  ): Link {
+    const repo = writeRepo_(indexSpreadsheetId, writer);
     const id = Ids.linkId(sourceId, relation, targetId);
     const existing = repo.findById(id);
     if (existing) return existing;
@@ -94,24 +179,40 @@ export class LinkGraph {
   }
 
   /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
-  static neighbors(referentielSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
-    return LinkGraph.repo(referentielSpreadsheetId)
-      .findAll()
+  static neighbors(indexSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
+    return readAll_(indexSpreadsheetId)
       .filter(l => l.sourceId === id && (!relation || l.relation === relation))
       .map(l => ({ id: l.targetId, relation: l.relation }));
   }
 
   /** Entités qui référencent `id` (arêtes entrantes), optionnellement filtrées par relation. */
-  static backlinks(referentielSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
-    return LinkGraph.repo(referentielSpreadsheetId)
-      .findAll()
+  static backlinks(indexSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
+    return readAll_(indexSpreadsheetId)
       .filter(l => l.targetId === id && (!relation || l.relation === relation))
       .map(l => ({ id: l.sourceId, relation: l.relation }));
   }
 
-  static unlink(referentielSpreadsheetId: string, sourceId: string, targetId: string, relation: Relation): void {
-    const repo = LinkGraph.repo(referentielSpreadsheetId);
+  /**
+   * Retire l'arête de la partition de `writer`. Une arête encore présente
+   * dans la feuille héritée est masquée par le `deleted` de la partition
+   * (voir `mergePartitionRows`), pas supprimée sur place : ce module
+   * n'écrit jamais hors de sa partition.
+   */
+  static unlink(indexSpreadsheetId: string, writer: ModuleWriter, sourceId: string, targetId: string, relation: Relation): void {
+    const repo = writeRepo_(indexSpreadsheetId, writer);
     const id = Ids.linkId(sourceId, relation, targetId);
-    if (repo.findById(id)) repo.softDelete(id);
+    if (repo.findById(id)) {
+      repo.softDelete(id);
+      return;
+    }
+    // L'arête vient de la feuille héritée (ou d'une autre partition) : on
+    // pose une pierre tombale dans la nôtre plutôt que d'aller la modifier
+    // là où elle est — seul retrait possible sans écrire chez un autre
+    // écrivain, et `mergePartitionRows` la fera gagner. Conditionné à son
+    // existence réelle : retirer une arête qui n'existe nulle part reste
+    // un no-op, jamais une ligne fantôme.
+    if (readAll_(indexSpreadsheetId).some(l => l.id === id)) {
+      repo.insertWithId({ id, sourceId, targetId, relation, createdBy: writer, status: 'deleted' });
+    }
   }
 }

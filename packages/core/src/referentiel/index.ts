@@ -61,7 +61,7 @@ export * from './types';
 export const REFERENTIEL_WORKBOOK_TITLE = 'MyAssistant_Reference';
 export const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
 
-/** Config curatée à la main — voir §4.3. `LINKS` n'y est pas : il vit dans INDEX_SHEET_SCHEMAS malgré la règle #7 (les trois modules l'écrivent), voir core/links. */
+/** Config curatée à la main — voir §4.3. Les partitions `LINKS_*` n'y sont pas : elles vivent dans le classeur d'index (§4.3bis), posées par `linksPartitionSheets()` — voir core/links. */
 export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
   [LABELS_SHEET_NAME, LABELS_SCHEMA],
@@ -73,7 +73,7 @@ export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: 
   [CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA]
 ];
 
-/** Registres générés par les scans — voir §4.3bis. `LINKS_SCHEMA` vit dans core/links (importé séparément par l'appelant) pour ne pas faire dépendre core/referentiel de core/links. */
+/** Registres générés par les scans — voir §4.3bis. Les partitions `LINKS_*` et `ENTITY_LABELS_*` vivent dans core/links et core/labels (importées séparément par l'appelant) pour ne pas faire dépendre core/referentiel de ces deux modules. */
 export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
   [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],

@@ -34,6 +34,25 @@ export const REFERENTIEL_SHEETS_SPEC = [
   ['CLEANING_RULES', ['type', 'pattern', 'active', 'comment']]
 ];
 
+// Vues logiques `LINKS` et `ENTITY_LABELS`, physiquement partitionnées par
+// module écrivain (DECISIONS.md D-015) : une feuille par projet Apps
+// Script, donc un LockService suffisant par feuille. Les façades du core
+// (LinkGraph, EntityLabels) en lisent l'union — voir
+// packages/core/src/data/index.ts (partitionSheetName/mergePartitionRows).
+// Miroir de linksPartitionSheets()/entityLabelsPartitionSheets().
+const MODULE_WRITERS = ['RAG', 'BACKLOG', 'PLANNER'];
+
+const LINKS_HEADERS = ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status'];
+
+const ENTITY_LABELS_HEADERS = [
+  'id', 'entityId', 'labelCode', 'origin', 'disposition', 'propagation', 'ruleIds', 'confidence',
+  'validationStatus', 'evidenceRevisionIds', 'validatedBy', 'validatedAt', 'createdAt', 'updatedAt', 'status'
+];
+
+export const LINKS_PARTITIONS = MODULE_WRITERS.map(writer => [`LINKS_${writer}`, LINKS_HEADERS]);
+
+export const ENTITY_LABELS_PARTITIONS = MODULE_WRITERS.map(writer => [`ENTITY_LABELS_${writer}`, ENTITY_LABELS_HEADERS]);
+
 // Registres générés par les scans rag/backlog, jamais édités à la main —
 // classeur MyAssistant_Index (INDEX_SPREADSHEET_ID), séparé du référentiel
 // ci-dessus pour ne pas mélanger config curatée et données qui grossissent
@@ -73,15 +92,10 @@ export const INDEX_SHEETS_SPEC = [
     ]
   ],
   ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
-  ['LINKS', ['id', 'sourceId', 'targetId', 'relation', 'createdBy', 'createdAt', 'updatedAt', 'status']],
-  [
-    'ENTITY_LABELS_RAG',
-    [
-      'id', 'entityId', 'labelCode', 'origin', 'disposition', 'propagation', 'ruleIds', 'confidence',
-      'validationStatus', 'evidenceRevisionIds', 'validatedBy', 'validatedAt', 'createdAt', 'updatedAt', 'status'
-    ]
-  ]
+  ...LINKS_PARTITIONS,
+  ...ENTITY_LABELS_PARTITIONS
 ];
+
 
 // Jeu initial de logiciels connus (§8 étape 5 d'ARCHITECTURE.md) — à ajuster
 // à la main une fois le classeur créé (rôles/statuts de migration réels).

@@ -32,7 +32,18 @@
  */
 
 import { Ids } from '../ids';
-import { SheetRepository, Entity, Schema, ensureWorkbook, schemaColumns } from '../data';
+import {
+  SheetRepository,
+  Entity,
+  Schema,
+  ensureWorkbook,
+  schemaColumns,
+  ModuleWriter,
+  MODULE_WRITERS,
+  partitionSheetName,
+  mergePartitionRows,
+  existingSheetNames
+} from '../data';
 
 /** 'manual' = saisi dans l'app ; 'gmail' = lu depuis les labels réellement appliqués à un thread Gmail — les deux sont validés d'emblée et coexistent (union), chacun ne retirant que ses propres lignes au fil des scans/éditions. */
 export type LabelOrigin = 'rule' | 'manual' | 'gmail';
@@ -55,7 +66,15 @@ export interface EntityLabel extends Entity {
   validatedAt: string;
 }
 
-export const ENTITY_LABELS_RAG_SHEET_NAME = 'ENTITY_LABELS_RAG';
+export const ENTITY_LABELS_SHEET_BASE = 'ENTITY_LABELS';
+
+/** Nom physique de la partition d'un écrivain — `ENTITY_LABELS_BACKLOG`, etc. (D-015). */
+export function entityLabelsSheetName(writer: ModuleWriter): string {
+  return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
+}
+
+/** Conservé : `ENTITY_LABELS_RAG` existait avant les autres partitions et garde ses lignes telles quelles. */
+export const ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName('rag');
 
 /** Titre dupliqué depuis core/referentiel's INDEX_WORKBOOK_TITLE — éviter un import circulaire (referentiel délègue vers ce module). */
 const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
@@ -78,25 +97,48 @@ export const ENTITY_LABELS_SCHEMA: Schema<EntityLabel> = {
   status: { column: 'status', type: 'string' }
 };
 
-let ensuredSpreadsheetId = '';
+/** Les trois partitions à poser à l'installation (rag crée le classeur partagé, §3.8). */
+export function entityLabelsPartitionSheets(): Array<[string, Schema<EntityLabel>]> {
+  return MODULE_WRITERS.map(writer => [entityLabelsSheetName(writer), ENTITY_LABELS_SCHEMA]);
+}
 
-function ensureSheet_(spreadsheetId: string): void {
-  if (ensuredSpreadsheetId === spreadsheetId) return;
+const ensuredSheets = new Set<string>();
+
+/** La partition d'un module n'existe pas tant qu'il n'a rien écrit : créée à la première écriture, jamais à la lecture. */
+function ensureSheet_(spreadsheetId: string, sheetName: string): void {
+  const key = `${spreadsheetId}|${sheetName}`;
+  if (ensuredSheets.has(key)) return;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    if (ensuredSpreadsheetId !== spreadsheetId) {
-      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
-      ensuredSpreadsheetId = spreadsheetId;
+    if (!ensuredSheets.has(key)) {
+      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[sheetName, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+      ensuredSheets.add(key);
     }
   } finally {
     lock.releaseLock();
   }
 }
 
-function repo(spreadsheetId: string): SheetRepository<EntityLabel> {
-  ensureSheet_(spreadsheetId);
-  return new SheetRepository<EntityLabel>(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+/** Partition d'écriture d'un module — il n'écrit jamais ailleurs (D-015). */
+function writeRepo_(spreadsheetId: string, writer: ModuleWriter): SheetRepository<EntityLabel> {
+  const sheetName = entityLabelsSheetName(writer);
+  ensureSheet_(spreadsheetId, sheetName);
+  return new SheetRepository<EntityLabel>(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA);
+}
+
+/**
+ * Union des partitions présentes, dédupliquée par ID dérivé — les chemins
+ * de lecture voient les labels de tous les modules (une décision labellisée
+ * par `backlog` apparaît dans les vues de `rag`), là où `reconcile` reste
+ * cantonné à la partition de son écrivain.
+ */
+function readAll_(spreadsheetId: string, predicate: (row: EntityLabel) => boolean): EntityLabel[] {
+  const sheetNames = existingSheetNames(spreadsheetId, MODULE_WRITERS.map(entityLabelsSheetName));
+  const groups = sheetNames.map(sheetName =>
+    new SheetRepository<EntityLabel>(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA).findAll(true).filter(predicate)
+  );
+  return mergePartitionRows(groups);
 }
 
 export interface EntityLabelFilter {
@@ -270,9 +312,25 @@ export class EntityLabels {
    * sans changement — alors aucune écriture ni relecture). Remplace un
    * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
    * relisant toute la feuille sans cache.
+   *
+   * Lit et écrit **la seule partition de `writer`**, là où `forEntity` et
+   * `list` lisent l'union. Deux raisons : `planEntityLabelWrites` produit
+   * des `toUpdate` ciblant des lignes existantes, qui iraient donc écrire
+   * chez un autre écrivain si le plan était calculé sur l'union ; et un
+   * scan appelle cette méthode une fois par entité, où deux lectures de
+   * feuille supplémentaires se paieraient à chaque document. Les codes
+   * effectifs renvoyés restent donc ceux de la partition — correct tant
+   * qu'un type d'entité n'est labellisé que par un module (rag pose les
+   * labels de DOC/CHK/THR, backlog ceux de DEC/RSK), ce que la règle d'or
+   * #7 garantit déjà pour l'entité elle-même.
    */
-  static reconcile(indexSpreadsheetId: string, entityId: string, plan: EntityLabelReconciliationPlan): string[] {
-    const r = repo(indexSpreadsheetId);
+  static reconcile(
+    indexSpreadsheetId: string,
+    writer: ModuleWriter,
+    entityId: string,
+    plan: EntityLabelReconciliationPlan
+  ): string[] {
+    const r = writeRepo_(indexSpreadsheetId, writer);
     const existingRows = r.findBy(row => row.entityId === entityId);
     const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, new Date().toISOString());
 
@@ -284,11 +342,11 @@ export class EntityLabels {
   }
 
   static forEntity(indexSpreadsheetId: string, entityId: string): EntityLabel[] {
-    return repo(indexSpreadsheetId).findBy(row => row.entityId === entityId);
+    return readAll_(indexSpreadsheetId, row => row.entityId === entityId);
   }
 
   static list(indexSpreadsheetId: string, filter?: EntityLabelFilter): EntityLabel[] {
-    return repo(indexSpreadsheetId).findBy(row => !filter?.entityId || row.entityId === filter.entityId);
+    return readAll_(indexSpreadsheetId, row => !filter?.entityId || row.entityId === filter.entityId);
   }
 }
 

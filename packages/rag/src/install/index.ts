@@ -27,7 +27,7 @@
 import {
   getConfig, setConfigValues, ensureWorkbook, ensureColumnListValidation, schemaColumns, DriveIndex,
   REFERENTIEL_WORKBOOK_TITLE, INDEX_WORKBOOK_TITLE, REFERENTIEL_SHEET_SCHEMAS, INDEX_SHEET_SCHEMAS,
-  LINKS_SHEET_NAME, LINKS_SCHEMA, LOG_SHEET_NAME, LOG_HEADERS,
+  linksPartitionSheets, entityLabelsPartitionSheets, LOG_SHEET_NAME, LOG_HEADERS,
   PROJECTS_SHEET_NAME, PROJECT_STATUS_VALUES
 } from '@myassistant/core';
 
@@ -72,7 +72,11 @@ export function installMyAssistant(): InstallResult {
   const indexSpreadsheetId = ensureWorkbook(
     config.indexSpreadsheetId,
     INDEX_WORKBOOK_TITLE,
-    toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]]),
+    // rag crée le classeur partagé (§3.8), donc il y pose les six
+    // partitions d'un coup — backlog et planner n'ont jamais à créer une
+    // feuille chez le voisin, et `ENTITY_LABELS_RAG` déjà présent est
+    // conservé tel quel par ensureWorkbook.
+    toColumnSheets_([...INDEX_SHEET_SCHEMAS, ...linksPartitionSheets(), ...entityLabelsPartitionSheets()]),
     rootFolderId
   );
 
