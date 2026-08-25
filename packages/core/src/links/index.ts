@@ -15,7 +15,40 @@
 import { Ids } from '../ids';
 import { SheetRepository, Entity, Schema } from '../data';
 
-export type Relation = 'derived_from' | 'addresses' | 'blocks' | 'documents' | 'replaces' | 'mentions';
+/**
+ * Les onze relations de ARCHITECTURE.md §4.5, dans l'ordre de la spec.
+ * Deux familles, que le type ne distingue pas mais que les appelants
+ * doivent respecter :
+ *
+ * - **probatoires** (`derived_from`, `confirmed_by`, `supports`,
+ *   `contradicts`) — elles affirment qu'un texte précis étaye ou infirme
+ *   une entité métier. Elles ciblent donc une révision immuable `CRV`,
+ *   jamais un `CHK` dont le contenu courant peut encore changer (§4.3.9bis) :
+ *   une preuve dont le texte bouge après coup n'est plus une preuve.
+ * - **structurelles** (`supersedes`, `implements`, `addresses`, `blocks`,
+ *   `documents`, `replaces`, `mentions`) — elles relient deux entités sans
+ *   prétendre à un ancrage textuel.
+ *
+ * Une relation affirme toujours quelque chose de plus précis que « les deux
+ * entités parlent du même sujet » : les rapprochements par projet ou par
+ * thème passent par `ENTITY_LABELS` (règle d'or #7 ter), jamais par une
+ * arête, sans quoi le graphe explose sans gagner de sens.
+ */
+export const RELATIONS = [
+  'derived_from',
+  'confirmed_by',
+  'supports',
+  'contradicts',
+  'supersedes',
+  'implements',
+  'addresses',
+  'blocks',
+  'documents',
+  'replaces',
+  'mentions'
+] as const;
+
+export type Relation = typeof RELATIONS[number];
 
 export interface Link extends Entity {
   sourceId: string;
