@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DecisionEntry } from '@myassistant/core';
-import { evidenceTargetRejection, isProbativeRelation, matchesDecisionQuery, PROBATIVE_RELATIONS } from './decisions';
+import {
+  evidenceTargetRejection,
+  isProbativeRelation,
+  matchesDecisionQuery,
+  unaddressedSourceIds,
+  PROBATIVE_RELATIONS
+} from './decisions';
 
 function decision(overrides: Partial<DecisionEntry> = {}): DecisionEntry {
   return {
@@ -120,5 +126,43 @@ describe('matchesDecisionQuery', () => {
     const labels = ['MIGRATION'];
     expect(matchesDecisionQuery(decision(), labels, { labelCodes: ['MIGRATION'], statut: 'confirmed', text: 'STEP' })).toBe(true);
     expect(matchesDecisionQuery(decision(), labels, { labelCodes: ['MIGRATION'], statut: 'candidate', text: 'STEP' })).toBe(false);
+  });
+});
+
+describe('unaddressedSourceIds', () => {
+  const threads = [{ id: 'THR-000001' }, { id: 'THR-000002' }, { id: 'THR-000003' }];
+
+  it('keeps every thread when no decision cites any of them', () => {
+    expect(unaddressedSourceIds([], threads).map(t => t.id)).toEqual(['THR-000001', 'THR-000002', 'THR-000003']);
+  });
+
+  it('drops a thread a decision already cites', () => {
+    const links = [{ sourceId: 'DEC-000001', targetId: 'THR-000002' }];
+    expect(unaddressedSourceIds(links, threads).map(t => t.id)).toEqual(['THR-000001', 'THR-000003']);
+  });
+
+  it('ignores links coming from anything other than a decision', () => {
+    // Le cas qui viderait la file à tort : une action née d'un fil ne
+    // formalise aucun arbitrage, le fil reste donc à traiter.
+    const links = [
+      { sourceId: 'ACT-000001', targetId: 'THR-000001' },
+      { sourceId: 'MTG-000001', targetId: 'THR-000002' },
+      { sourceId: 'TSK-000001', targetId: 'THR-000003' }
+    ];
+    expect(unaddressedSourceIds(links, threads)).toHaveLength(3);
+  });
+
+  it('ignores the direction: a link INTO a decision does not count as addressed', () => {
+    // `THR --mentions--> DEC` ne dit pas que le fil a produit la décision.
+    const links = [{ sourceId: 'THR-000001', targetId: 'DEC-000001' }];
+    expect(unaddressedSourceIds(links, threads)).toHaveLength(3);
+  });
+
+  it('handles several decisions citing the same thread without duplicating the exclusion', () => {
+    const links = [
+      { sourceId: 'DEC-000001', targetId: 'THR-000001' },
+      { sourceId: 'DEC-000002', targetId: 'THR-000001' }
+    ];
+    expect(unaddressedSourceIds(links, threads).map(t => t.id)).toEqual(['THR-000002', 'THR-000003']);
   });
 });

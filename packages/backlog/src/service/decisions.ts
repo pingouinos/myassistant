@@ -95,7 +95,8 @@ function indexId(): string {
   return getConfig().indexSpreadsheetId;
 }
 
-function toPayload(entity: DecisionEntry): DecisionPayload {
+/** Champs portés par la ligne elle-même — sans les labels ni les arêtes, qui coûtent une lecture chacun. */
+function scalarPayload(entity: DecisionEntry): Omit<DecisionPayload, 'labels' | 'evidence'> {
   return {
     id: entity.id,
     objet: entity.objet,
@@ -108,7 +109,14 @@ function toPayload(entity: DecisionEntry): DecisionPayload {
     dateRevue: entity.dateRevue,
     decideurs: entity.decideurs,
     projetPrincipal: entity.projetPrincipal,
-    confidentiality: entity.confidentiality,
+    confidentiality: entity.confidentiality
+  };
+}
+
+/** Version unitaire — les deux lectures supplémentaires sont acceptables après une écriture, jamais dans une boucle. */
+function toPayload(entity: DecisionEntry): DecisionPayload {
+  return {
+    ...scalarPayload(entity),
     labels: EntityLabels.forEntity(indexId(), entity.id)
       .filter(row => row.disposition !== 'exclude')
       .map(row => row.labelCode),
@@ -248,8 +256,93 @@ export function setDecisionLabels(id: string, labelCodes: string[]): string[] {
   });
 }
 
+/**
+ * Assemblage en LOT : deux lectures de feuille pour toute la liste (les
+ * labels de `backlog`, les arêtes), là où `toPayload` en fait deux PAR
+ * décision. Sur une centaine de lignes, la différence est entre un écran
+ * qui s'affiche et un écran qui expire.
+ */
+function toPayloads(entities: DecisionEntry[]): DecisionPayload[] {
+  if (!entities.length) return [];
+
+  const labelsById: Record<string, string[]> = {};
+  EntityLabels.list(indexId(), { entityIdPrefix: 'DEC-', writers: ['backlog'] })
+    .filter(row => row.disposition !== 'exclude')
+    .forEach(row => {
+      if (!labelsById[row.entityId]) labelsById[row.entityId] = [];
+      labelsById[row.entityId].push(row.labelCode);
+    });
+
+  const evidenceById: Record<string, Array<{ id: string; relation: Relation }>> = {};
+  LinkGraph.list(indexId()).forEach(link => {
+    if (!evidenceById[link.sourceId]) evidenceById[link.sourceId] = [];
+    evidenceById[link.sourceId].push({ id: link.targetId, relation: link.relation });
+  });
+
+  return entities.map(entity => ({
+    ...scalarPayload(entity),
+    labels: labelsById[entity.id] || [],
+    evidence: evidenceById[entity.id] || []
+  }));
+}
+
 export function listDecisions(filter?: DecisionFilter): DecisionPayload[] {
-  return Referentiel.decisions(filter).map(toPayload);
+  return toPayloads(Referentiel.decisions(filter));
+}
+
+/** Une source candidate à formaliser — un fil promu `permanent` (§5.2.1) sans décision rattachée. */
+export interface DecisionSource {
+  id: string;
+  subject: string;
+  summary: string;
+  projectCode: string;
+  labels: string[];
+  lastMessageDate: string;
+}
+
+/**
+ * Cœur pur de la file de travail — testable hors GAS.
+ *
+ * Seules les arêtes dont la SOURCE est une décision comptent : un fil relié
+ * à une action (`ACT --derived_from--> THR`) n'a rien d'un arbitrage
+ * formalisé, et le compter sortirait le fil de la file alors que sa
+ * décision reste à écrire.
+ */
+export function unaddressedSourceIds<T extends { id: string }>(
+  links: Array<{ sourceId: string; targetId: string }>,
+  threads: T[]
+): T[] {
+  const cited: Record<string, boolean> = {};
+  links.forEach(link => {
+    if (link.sourceId.indexOf('DEC-') === 0) cited[link.targetId] = true;
+  });
+  return threads.filter(thread => !cited[thread.id]);
+}
+
+/**
+ * La file de travail : les fils que tu as toi-même jugés importants en
+ * posant le label Gmail `permanent`, et dont aucun arbitrage n'a encore été
+ * formalisé. C'est le détecteur de décisions du système — humain, posé au
+ * moment de la lecture, sans IA ni regex et donc sans faux positif.
+ */
+export function listDecisionSources(): DecisionSource[] {
+  return unaddressedSourceIds(LinkGraph.list(indexId()), Referentiel.threads({ regime: 'permanent' }))
+    .map(thread => ({
+      id: thread.id,
+      subject: thread.subject,
+      summary: thread.summary,
+      projectCode: thread.projectCode,
+      labels: thread.labels,
+      lastMessageDate: thread.lastMessageDate
+    }));
+}
+
+/** Vocabulaire des sélecteurs de l'UI, en un aller-retour au lieu de trois. */
+export function listDecisionRefData(): { projects: Array<{ code: string; label: string }>; labels: Array<{ code: string; label: string }> } {
+  return {
+    projects: Referentiel.projects().map(p => ({ code: p.code, label: p.label })),
+    labels: Referentiel.labels().map(l => ({ code: l.code, label: l.label }))
+  };
 }
 
 export interface DecisionQuery {
@@ -316,9 +409,9 @@ export function searchDecisions(query: DecisionQuery): DecisionPayload[] {
       labelsByDecision[row.entityId].push(row.labelCode);
     });
 
-  return Referentiel.decisions()
-    .filter(decision => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query))
-    .map(toPayload);
+  return toPayloads(
+    Referentiel.decisions().filter(decision => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query))
+  );
 }
 
 // ---------------------------------------------------------------------------

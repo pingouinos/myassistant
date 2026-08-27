@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 1615a08 — 2026-08-27T20:31:13.202Z
+ * Build   : 32d11fe — 2026-08-27T21:12:37.276Z
  */
-var BUILD_INFO = { sha: '1615a08', date: '2026-08-27T20:31:13.202Z' };
+var BUILD_INFO = { sha: '32d11fe', date: '2026-08-27T21:12:37.276Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1369,6 +1369,15 @@ var App = (() => {
       if (existing) return existing;
       return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
     }
+    /**
+     * Toutes les arêtes, une seule lecture de l'union. Pour les appelants qui
+     * doivent résoudre le voisinage de N entités : `neighbors` relit les
+     * feuilles à chaque appel, donc l'appeler en boucle coûte N lectures là
+     * où celle-ci en coûte une (voir listDecisions côté backlog).
+     */
+    static list(indexSpreadsheetId) {
+      return readAll_2(indexSpreadsheetId);
+    }
     /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
     static neighbors(indexSpreadsheetId, id, relation) {
       return readAll_2(indexSpreadsheetId).filter((l) => l.sourceId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.targetId, relation: l.relation }));
@@ -1810,7 +1819,7 @@ ${stack}`
   function indexId2() {
     return getConfig().indexSpreadsheetId;
   }
-  function toPayload2(entity) {
+  function scalarPayload(entity) {
     return {
       id: entity.id,
       objet: entity.objet,
@@ -1823,7 +1832,12 @@ ${stack}`
       dateRevue: entity.dateRevue,
       decideurs: entity.decideurs,
       projetPrincipal: entity.projetPrincipal,
-      confidentiality: entity.confidentiality,
+      confidentiality: entity.confidentiality
+    };
+  }
+  function toPayload2(entity) {
+    return {
+      ...scalarPayload(entity),
       labels: EntityLabels.forEntity(indexId2(), entity.id).filter((row) => row.disposition !== "exclude").map((row) => row.labelCode),
       evidence: LinkGraph.neighbors(indexId2(), entity.id)
     };
@@ -1910,8 +1924,49 @@ ${stack}`
       reconcileOrigins: ["manual"]
     });
   }
+  function toPayloads(entities) {
+    if (!entities.length) return [];
+    const labelsById = {};
+    EntityLabels.list(indexId2(), { entityIdPrefix: "DEC-", writers: ["backlog"] }).filter((row) => row.disposition !== "exclude").forEach((row) => {
+      if (!labelsById[row.entityId]) labelsById[row.entityId] = [];
+      labelsById[row.entityId].push(row.labelCode);
+    });
+    const evidenceById = {};
+    LinkGraph.list(indexId2()).forEach((link) => {
+      if (!evidenceById[link.sourceId]) evidenceById[link.sourceId] = [];
+      evidenceById[link.sourceId].push({ id: link.targetId, relation: link.relation });
+    });
+    return entities.map((entity) => ({
+      ...scalarPayload(entity),
+      labels: labelsById[entity.id] || [],
+      evidence: evidenceById[entity.id] || []
+    }));
+  }
   function listDecisions(filter) {
-    return Referentiel.decisions(filter).map(toPayload2);
+    return toPayloads(Referentiel.decisions(filter));
+  }
+  function unaddressedSourceIds(links, threads) {
+    const cited = {};
+    links.forEach((link) => {
+      if (link.sourceId.indexOf("DEC-") === 0) cited[link.targetId] = true;
+    });
+    return threads.filter((thread) => !cited[thread.id]);
+  }
+  function listDecisionSources() {
+    return unaddressedSourceIds(LinkGraph.list(indexId2()), Referentiel.threads({ regime: "permanent" })).map((thread) => ({
+      id: thread.id,
+      subject: thread.subject,
+      summary: thread.summary,
+      projectCode: thread.projectCode,
+      labels: thread.labels,
+      lastMessageDate: thread.lastMessageDate
+    }));
+  }
+  function listDecisionRefData() {
+    return {
+      projects: Referentiel.projects().map((p) => ({ code: p.code, label: p.label })),
+      labels: Referentiel.labels().map((l) => ({ code: l.code, label: l.label }))
+    };
   }
   var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
   var UNACCENTED = "aaaceeeeiioouuuy";
@@ -1946,7 +2001,9 @@ ${stack}`
       if (!labelsByDecision[row.entityId]) labelsByDecision[row.entityId] = [];
       labelsByDecision[row.entityId].push(row.labelCode);
     });
-    return Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query)).map(toPayload2);
+    return toPayloads(
+      Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query))
+    );
   }
   function listRaid(filter) {
     return Referentiel.raid(filter);
@@ -2092,6 +2149,14 @@ ${stack}`
   </div>
 
   <div class="filters-area">
+    <!-- Deux entit\xE9s distinctes, deux jeux de filtres : \`display:contents\`
+         sur les conteneurs pour qu'ils restent transparents au flex parent. -->
+    <div class="mode-switch">
+      <button id="btnModeActions" class="active" onclick="switchMode('actions')" data-i18n="mode.actions"></button>
+      <button id="btnModeDecisions" onclick="switchMode('decisions')" data-i18n="mode.decisions"></button>
+    </div>
+
+    <div id="actionsFilters" class="mode-pane">
     <div class="filter-group">
       <label data-i18n="filter.projects"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('projectMenu', event)">
@@ -2135,6 +2200,40 @@ ${stack}`
     </div>
 
     <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+    </div>
+
+    <div id="decisionsFilters" class="mode-pane" style="display:none;">
+      <div class="filter-group">
+        <label data-i18n="filter.projects"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decProjectMenu', event)">
+          <span id="decProjectBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decProjectMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.labels"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decLabelMenu', event)">
+          <span id="decLabelBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decLabelMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.statuses"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
+          <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decStatusMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.search"></label>
+        <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
+      </div>
+
+      <button class="btn-primary" onclick="openDecisionModalForCreate('')" data-i18n="decision.new"></button>
+    </div>
     <div class="lang-switch" id="lang-switch">
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -2164,6 +2263,39 @@ ${stack}`
       </thead>
       <tbody id="tableBody"></tbody>
     </table>
+  </div>
+
+  <div id="decisionsView" style="display: none;">
+    <!-- La file de travail : ce que TU as marqu\xE9 important dans Gmail et qui
+         n'a pas encore d'arbitrage formalis\xE9 (\xA75.2.1). C'est le seul
+         "d\xE9tecteur" du syst\xE8me, et il est humain. -->
+    <section class="worklist">
+      <div class="worklist-header">
+        <strong data-i18n="worklist.title"></strong>
+        <span class="badge" id="worklistCount">0</span>
+      </div>
+      <p class="settings-hint" data-i18n="worklist.hint"></p>
+      <div id="worklistItems" class="worklist-items"></div>
+    </section>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th data-i18n="table.objet"></th>
+            <th data-i18n="table.decision"></th>
+            <th data-i18n="table.project"></th>
+            <th data-i18n="table.labels"></th>
+            <th data-i18n="table.evidence"></th>
+            <th data-i18n="table.dateEffet"></th>
+            <th data-i18n="table.status"></th>
+            <th data-i18n="table.actions"></th>
+          </tr>
+        </thead>
+        <tbody id="decisionsTableBody"></tbody>
+      </table>
+    </div>
   </div>
 </main>
 
@@ -2243,6 +2375,104 @@ ${stack}`
   </div>
 </div>
 
+<!-- D\xE9cision : cr\xE9ation d'un candidat, \xE9dition tant qu'il l'est, et
+     consultation fig\xE9e ensuite. Le formulaire passe en lecture seule d\xE8s
+     que la d\xE9cision est confirm\xE9e (D-014) \u2014 le serveur refuse de toute
+     fa\xE7on, mais griser les champs vaut mieux qu'une erreur apr\xE8s coup. -->
+<div class="modal-overlay" id="decisionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="decisionModalTitle" data-i18n="decision.newTitle"></h3>
+      <button type="button" onclick="closeDecisionModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div id="decisionForm">
+      <input type="hidden" id="editDecisionId" value="">
+      <input type="hidden" id="decisionSourceId" value="">
+      <input type="hidden" id="supersedesId" value="">
+
+      <div id="decisionFrozenBanner" class="frozen-banner" style="display:none;" data-i18n="decision.frozenBanner"></div>
+
+      <div class="form-group">
+        <label data-i18n="form.objet"></label>
+        <input type="text" id="inputObjet" required data-i18n-placeholder="placeholder.objet">
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.decision"></label>
+        <textarea id="inputDecision" rows="2" required data-i18n-placeholder="placeholder.decision"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.motif"></label>
+        <textarea id="inputMotif" rows="2" data-i18n-placeholder="placeholder.motif"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.alternatives"></label>
+        <textarea id="inputAlternatives" rows="2" data-i18n-placeholder="placeholder.alternatives"></textarea>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.projetPrincipal"></label>
+          <input type="text" id="inputProjetPrincipal" data-i18n-placeholder="placeholder.projetPrincipal">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.decideurs"></label>
+          <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.dateDecision"></label>
+          <input type="text" id="inputDateDecision" data-i18n-placeholder="placeholder.date">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.dateEffet"></label>
+          <input type="text" id="inputDateEffet" data-i18n-placeholder="placeholder.date">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.dateRevue"></label>
+          <input type="text" id="inputDateRevue" data-i18n-placeholder="placeholder.date">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.confidentiality"></label>
+          <select id="inputConfidentiality" style="height:34px; padding:6px;">
+            <option value="restricted">restricted</option>
+            <option value="normal">normal</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Les labels ne sont pas d\xE9coratifs : sans eux la d\xE9cision n'entre
+           dans aucun scope GEM et reste introuvable par la recherche, d'o\xF9
+           le refus serveur \xE0 la confirmation. -->
+      <div class="form-group">
+        <label data-i18n="form.labels"></label>
+        <div id="decisionLabelPicker" class="label-picker"></div>
+      </div>
+
+      <div class="form-group" id="decisionEvidenceGroup">
+        <label data-i18n="form.evidence"></label>
+        <div id="decisionEvidenceList" class="evidence-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
+        <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
+        <button type="button" id="btnSupersedeDecision" onclick="handleSupersedeDecision()" data-i18n="decision.supersede" style="display:none;"></button>
+        <button type="button" id="btnConfirmDecision" onclick="handleConfirmDecision()" data-i18n="decision.confirm" style="display:none;"></button>
+        <button type="button" class="btn-primary" id="btnSaveDecision" onclick="handleDecisionSubmit()" data-i18n="action.save"></button>
+      </div>
+      <div id="decisionStatus" style="padding: 0 20px 16px; font-size: 0.8rem;"></div>
+    </div>
+  </div>
+</div>
+
 <!-- R\xE9glages : propri\xE9t\xE9s de script de ce projet (n'affecte que backlog). -->
 <div class="modal-overlay" id="settingsModal">
   <div class="modal">
@@ -2273,565 +2503,7 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = `/* Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */
-:root {
-  --bg-primary: #f4f6f9;
-  --panel-bg: #ffffff;
-  --text-main: #1f2937;
-  --text-muted: #6b7280;
-  --border-color: #d1d5db;
-  --primary-color: #2563eb;
-  --primary-hover: #1d4ed8;
-}
-
-.lang-switch {
-  display: inline-flex;
-  flex-shrink: 0;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  overflow: hidden;
-  height: 34px;
-}
-.lang-btn {
-  background: white;
-  border: none;
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  padding: 0 10px;
-  cursor: pointer;
-}
-.lang-btn.active { background: var(--primary-color); color: #fff; }
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
-
-body {
-  background-color: var(--bg-primary);
-  color: var(--text-main);
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-header {
-  background: var(--panel-bg);
-  border-bottom: 1px solid #e5e7eb;
-  padding: 10px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-}
-
-.logo-area h1 {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #111827;
-}
-
-.filters-area {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  flex-grow: 1;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-
-.filter-group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  position: relative;
-}
-
-.search-input { height: 34px; width: 150px; }
-
-/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne
-   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le
-   nombre de retours \xE0 la ligne n\xE9cessaires. */
-@media (max-width: 900px) {
-  .search-input { width: 110px; }
-}
-
-.filter-group label {
-  font-size: 0.65rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-input,
-button,
-select {
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
-  font-size: 0.825rem;
-  outline: none;
-}
-
-input:focus,
-textarea:focus {
-  border-color: var(--primary-color);
-}
-
-.custom-dropdown-btn {
-  background: white;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 0.825rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 130px;
-  height: 34px;
-  user-select: none;
-}
-
-.custom-dropdown-btn:hover {
-  border-color: #9ca3af;
-}
-
-.custom-dropdown-btn::after {
-  content: "\u25BC";
-  font-size: 0.6rem;
-  color: var(--text-muted);
-}
-
-.custom-dropdown-menu {
-  display: none;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  margin-top: 4px;
-  background: white;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
-  z-index: 999;
-  min-width: 180px;
-  max-height: 250px;
-  overflow-y: auto;
-  padding: 6px;
-}
-
-.custom-dropdown-menu.show {
-  display: block !important;
-}
-
-.dropdown-item {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding: 5px 8px;
-  font-size: 0.8rem;
-  border-radius: 4px;
-  cursor: pointer;
-  user-select: none;
-  color: var(--text-main);
-}
-
-.dropdown-item:hover {
-  background: #f3f4f6;
-}
-
-.dropdown-item input[type="checkbox"] {
-  cursor: pointer;
-  accent-color: var(--primary-color);
-  width: 14px;
-  height: 14px;
-}
-
-.btn-primary {
-  background-color: var(--primary-color);
-  color: white;
-  border: none;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
-  height: 34px;
-}
-
-.btn-primary:hover {
-  background-color: var(--primary-hover);
-}
-
-.view-toggle {
-  display: flex;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  overflow: hidden;
-  height: 34px;
-}
-
-.view-toggle button {
-  border: none;
-  border-radius: 0;
-  background: white;
-  cursor: pointer;
-  padding: 6px 12px;
-  color: var(--text-muted);
-  height: 100%;
-}
-
-.view-toggle button.active {
-  background: #e0e7ff;
-  color: var(--primary-color);
-  font-weight: 600;
-}
-
-main {
-  flex: 1;
-  padding: 14px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 58px);
-}
-
-.kanban-board {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(250px, 1fr));
-  gap: 14px;
-  height: 100%;
-  align-items: stretch;
-  overflow-x: auto;
-}
-
-.kanban-col {
-  background: #ebedf0;
-  border-radius: 8px;
-  padding: 10px;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  transition: background 0.2s;
-  overflow: hidden;
-}
-
-.kanban-col.drag-over {
-  background: #dbeafe;
-  border: 2px dashed #2563eb;
-}
-
-.kanban-col-header {
-  font-weight: 700;
-  font-size: 0.875rem;
-  margin-bottom: 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  color: #374151;
-  flex-shrink: 0;
-}
-
-.kanban-col-count {
-  background: #d1d5db;
-  padding: 2px 8px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-}
-
-.kanban-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  flex: 1;
-  padding-right: 4px;
-}
-
-.card {
-  position: relative;
-  background: white;
-  border-radius: 6px;
-  padding: 10px 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  cursor: move;
-  transition: transform 0.15s, box-shadow 0.15s;
-  border-left: 4px solid #3b82f6;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
-}
-
-.card.dragging {
-  opacity: 0.3;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-  padding-right: 20px;
-}
-
-.card-title {
-  font-weight: 500;
-  font-size: 0.85rem;
-  margin: 6px 0;
-  line-height: 1.35;
-  color: #1f2937;
-  word-break: break-word;
-}
-
-.card-tags {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-
-.tag {
-  font-size: 0.68rem;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: #f3f4f6;
-  color: #4b5563;
-  font-weight: 500;
-}
-
-.tag-freq {
-  background: #e0f2fe;
-  color: #0369a1;
-}
-
-.tag-nature {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.card-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  border-top: 1px solid #f3f4f6;
-  padding-top: 6px;
-  margin-top: 4px;
-}
-
-.btn-edit-card {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-size: 0.85rem;
-  opacity: 0.4;
-  transition: opacity 0.2s;
-  padding: 2px;
-}
-
-.card:hover .btn-edit-card {
-  opacity: 1;
-}
-
-.tooltip-icon {
-  display: inline-block;
-  margin-left: 4px;
-  cursor: help;
-  font-size: 0.8rem;
-}
-
-[data-tooltip] {
-  position: relative;
-}
-
-[data-tooltip]:hover::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: #1f2937;
-  color: #ffffff;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 400;
-  white-space: pre-wrap;
-  max-width: 240px;
-  width: max-content;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
-  z-index: 100;
-  pointer-events: none;
-  margin-bottom: 6px;
-}
-
-.prio-Haute,
-.prio-High,
-.prio-P1 {
-  border-left-color: #ef4444;
-}
-
-.prio-Moyenne,
-.prio-Medium,
-.prio-P2 {
-  border-left-color: #f59e0b;
-}
-
-.prio-Basse,
-.prio-Low,
-.prio-P3 {
-  border-left-color: #10b981;
-}
-
-.table-container {
-  background: white;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  overflow: auto;
-  height: 100%;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.85rem;
-}
-
-th,
-td {
-  padding: 10px 14px;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-th {
-  background: #f9fafb;
-  font-weight: 600;
-  position: sticky;
-  top: 0;
-}
-
-tbody tr:hover {
-  background: #f9fafb;
-}
-
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-}
-
-.modal-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.modal {
-  background: white;
-  border-radius: 8px;
-  width: 100%;
-  max-width: 550px;
-  padding: 20px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-}
-
-.settings-install-row {
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  background: #f8fafc;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-}
-.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }
-
-.settings-hint {
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  margin: 0 0 8px;
-}
-
-.settings-discover-row {
-  margin-bottom: 14px;
-}
-
-.form-group {
-  margin-bottom: 10px;
-}
-
-.form-group label {
-  display: block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  margin-bottom: 3px;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-  width: 100%;
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-#toast {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  background: #1f2937;
-  color: white;
-  padding: 12px 20px;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  display: none;
-  z-index: 2000;
-}
-`;
+  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.settings-discover-row {\n  margin-bottom: 14px;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* File de travail : les fils promus `permanent` sans d\xE9cision formalis\xE9e. */\n.worklist { margin: 16px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }\n.worklist-header { display: flex; align-items: center; gap: 8px; }\n.worklist-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }\n.worklist-item {\n  display: flex; align-items: center; gap: 10px; padding: 8px 10px;\n  background: #fff; border: 1px solid #fef3c7; border-radius: 6px; font-size: 0.85rem;\n}\n.worklist-item .worklist-subject { flex: 1; font-weight: 500; }\n.worklist-empty { font-size: 0.85rem; color: #6b7280; font-style: italic; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.label-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.label-picker label {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid #d1d5db; border-radius: 12px; font-size: 0.78rem; cursor: pointer;\n}\n.label-picker input { margin: 0; }\n\n.evidence-list { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }\n.evidence-item { display: flex; gap: 8px; align-items: center; }\n.evidence-relation { font-family: monospace; font-size: 0.72rem; color: #6b7280; }\n';
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2927,7 +2599,57 @@ const STRINGS = {
     'validation.required': 'Projet, porteur et description sont obligatoires.',
     'common.loading': 'Chargement...',
     'common.saving': 'Enregistrement...',
-    'common.error': 'Erreur : '
+    'common.error': 'Erreur : ',
+    'mode.actions': 'Actions',
+    'mode.decisions': 'D\xE9cisions',
+    'filter.labels': 'Labels',
+    'filter.decSearchPlaceholder': 'Objet / d\xE9cision / motif...',
+    'table.objet': 'Objet',
+    'table.decision': 'D\xE9cision',
+    'table.labels': 'Labels',
+    'table.evidence': 'Preuves',
+    'table.dateEffet': "Date d'effet",
+    'decision.new': '+ D\xE9cision',
+    'decision.newTitle': 'Nouvelle d\xE9cision (candidate)',
+    'decision.editTitle': 'D\xE9cision {id}',
+    'decision.confirm': 'Confirmer',
+    'decision.revoke': 'R\xE9voquer',
+    'decision.supersede': 'Remplacer',
+    'decision.frozenBanner': 'D\xE9cision confirm\xE9e : son contenu est fig\xE9. Pour la corriger, cr\xE9ez une d\xE9cision qui la remplace.',
+    'decision.confirmNeedsLabel': 'Au moins un label est requis avant de confirmer.',
+    'decision.confirmed': 'D\xE9cision {id} confirm\xE9e.',
+    'decision.revoked': 'D\xE9cision {id} r\xE9voqu\xE9e.',
+    'decision.saved': 'D\xE9cision {id} enregistr\xE9e.',
+    'decision.supersedePrompt': 'La nouvelle d\xE9cision remplacera {id} une fois confirm\xE9e.',
+    'decision.fromSource': 'D\xE9cision cr\xE9\xE9e depuis {id}',
+    'status.candidate': 'Candidate',
+    'status.confirmed': 'Confirm\xE9e',
+    'status.superseded': 'Remplac\xE9e',
+    'status.revoked': 'R\xE9voqu\xE9e',
+    'form.objet': 'Objet',
+    'form.decision': 'D\xE9cision retenue',
+    'form.motif': 'Motif',
+    'form.alternatives': 'Alternatives \xE9cart\xE9es',
+    'form.projetPrincipal': 'Projet principal',
+    'form.decideurs': 'D\xE9cideurs',
+    'form.dateDecision': 'Date de d\xE9cision',
+    'form.dateEffet': "Date d'effet",
+    'form.dateRevue': 'Date de revue',
+    'form.confidentiality': 'Confidentialit\xE9',
+    'form.labels': 'Labels (projet et sujet)',
+    'form.evidence': 'Preuves et liens',
+    'placeholder.objet': "Ex. Format d'\xE9change CATIA vers Capital",
+    'placeholder.decision': 'Ex. Passer par STEP AP242',
+    'placeholder.motif': 'Pourquoi cet arbitrage a \xE9t\xE9 rendu',
+    'placeholder.alternatives': 'Ex. IGES, export natif',
+    'placeholder.projetPrincipal': 'Code projet',
+    'placeholder.decideurs': 'Codes s\xE9par\xE9s par des virgules',
+    'placeholder.date': 'AAAA-MM-JJ',
+    'worklist.title': 'Fils \xE0 formaliser',
+    'worklist.hint': "Fils que vous avez marqu\xE9s \xAB permanent \xBB dans Gmail et dont aucune d\xE9cision n'a encore \xE9t\xE9 tir\xE9e.",
+    'worklist.empty': 'Aucun fil en attente.',
+    'worklist.promote': 'Cr\xE9er une d\xE9cision',
+    'toast.noEvidence': 'Aucune preuve rattach\xE9e.'
   },
   en: {
     'filter.projects': 'Projects',
@@ -3009,7 +2731,57 @@ const STRINGS = {
     'validation.required': 'Project, owner and description are required.',
     'common.loading': 'Loading...',
     'common.saving': 'Saving...',
-    'common.error': 'Error: '
+    'common.error': 'Error: ',
+    'mode.actions': 'Actions',
+    'mode.decisions': 'Decisions',
+    'filter.labels': 'Labels',
+    'filter.decSearchPlaceholder': 'Subject / decision / rationale...',
+    'table.objet': 'Subject',
+    'table.decision': 'Decision',
+    'table.labels': 'Labels',
+    'table.evidence': 'Evidence',
+    'table.dateEffet': 'Effective date',
+    'decision.new': '+ Decision',
+    'decision.newTitle': 'New decision (candidate)',
+    'decision.editTitle': 'Decision {id}',
+    'decision.confirm': 'Confirm',
+    'decision.revoke': 'Revoke',
+    'decision.supersede': 'Supersede',
+    'decision.frozenBanner': 'Confirmed decision: its content is frozen. To correct it, create a decision that supersedes it.',
+    'decision.confirmNeedsLabel': 'At least one label is required before confirming.',
+    'decision.confirmed': 'Decision {id} confirmed.',
+    'decision.revoked': 'Decision {id} revoked.',
+    'decision.saved': 'Decision {id} saved.',
+    'decision.supersedePrompt': 'The new decision will supersede {id} once confirmed.',
+    'decision.fromSource': 'Decision created from {id}',
+    'status.candidate': 'Candidate',
+    'status.confirmed': 'Confirmed',
+    'status.superseded': 'Superseded',
+    'status.revoked': 'Revoked',
+    'form.objet': 'Subject',
+    'form.decision': 'Decision made',
+    'form.motif': 'Rationale',
+    'form.alternatives': 'Alternatives rejected',
+    'form.projetPrincipal': 'Main project',
+    'form.decideurs': 'Deciders',
+    'form.dateDecision': 'Decision date',
+    'form.dateEffet': 'Effective date',
+    'form.dateRevue': 'Review date',
+    'form.confidentiality': 'Confidentiality',
+    'form.labels': 'Labels (project and subject)',
+    'form.evidence': 'Evidence and links',
+    'placeholder.objet': 'e.g. CATIA to Capital exchange format',
+    'placeholder.decision': 'e.g. Use STEP AP242',
+    'placeholder.motif': 'Why this call was made',
+    'placeholder.alternatives': 'e.g. IGES, native export',
+    'placeholder.projetPrincipal': 'Project code',
+    'placeholder.decideurs': 'Comma-separated codes',
+    'placeholder.date': 'YYYY-MM-DD',
+    'worklist.title': 'Threads to formalise',
+    'worklist.hint': 'Threads you flagged "permanent" in Gmail that no decision has been drawn from yet.',
+    'worklist.empty': 'Nothing pending.',
+    'worklist.promote': 'Create a decision',
+    'toast.noEvidence': 'No evidence attached.'
   }
 };
 
@@ -3061,6 +2833,11 @@ function setLang(lang) {
   applyTranslations();
   populateDynamicDropdowns();
   render();
+  if (rawDecisionsData.length || decisionRefData.labels.length) {
+    populateDecisionDropdowns();
+    renderDecisions();
+    renderWorklist();
+  }
 }
 
 function wireLangSwitch() {
@@ -3604,6 +3381,467 @@ function handleSaveSettings() {
     })
     .api_setConfigValues(values);
 }
+
+// ======================================================================
+// D\xE9cisions (ARCHITECTURE.md \xA77, DECISIONS.md D-014)
+//
+// M\xEAme parti pris que les actions : on charge une fois, on filtre c\xF4t\xE9
+// client. \`api_searchDecisions\` existe c\xF4t\xE9 serveur mais n'est pas appel\xE9
+// \xE0 chaque frappe \u2014 une table curat\xE9e de quelques centaines de lignes tient
+// en m\xE9moire, et un aller-retour par caract\xE8re serait un g\xE2chis de quota.
+// ======================================================================
+
+const DECISION_STATUSES = ['candidate', 'confirmed', 'superseded', 'revoked'];
+const DECISION_STATUS_LABEL_KEYS = {
+  candidate: 'status.candidate',
+  confirmed: 'status.confirmed',
+  superseded: 'status.superseded',
+  revoked: 'status.revoked'
+};
+
+let currentMode = 'actions';
+let rawDecisionsData = [];
+let filteredDecisionsData = [];
+let decisionSources = [];
+let decisionRefData = { projects: [], labels: [] };
+
+let selectedDecProjects = [];
+let selectedDecLabels = [];
+let selectedDecStatuses = [];
+
+function decisionStatusLabel(value) {
+  return DECISION_STATUS_LABEL_KEYS[value] ? t(DECISION_STATUS_LABEL_KEYS[value]) : value;
+}
+
+function switchMode(mode) {
+  currentMode = mode;
+  document.getElementById('btnModeActions').classList.toggle('active', mode === 'actions');
+  document.getElementById('btnModeDecisions').classList.toggle('active', mode === 'decisions');
+  document.getElementById('actionsFilters').style.display = mode === 'actions' ? '' : 'none';
+  document.getElementById('decisionsFilters').style.display = mode === 'decisions' ? '' : 'none';
+  document.getElementById('decisionsView').style.display = mode === 'decisions' ? 'block' : 'none';
+
+  // Les deux vues d'actions sont pilot\xE9es par switchView : en mode
+  // d\xE9cisions, on les masque toutes les deux sans toucher \xE0 currentView,
+  // pour retrouver la vue choisie en revenant.
+  document.getElementById('kanbanView').style.display = mode === 'actions' && currentView === 'kanban' ? 'grid' : 'none';
+  document.getElementById('tableView').style.display = mode === 'actions' && currentView === 'table' ? 'block' : 'none';
+
+  if (mode === 'decisions' && !rawDecisionsData.length) fetchDecisionsData();
+}
+
+function fetchDecisionsData() {
+  showToast(t('toast.loadingData'));
+  google.script.run
+    .withSuccessHandler(data => {
+      rawDecisionsData = data;
+      populateDecisionDropdowns();
+      applyDecisionFilters();
+      showToast(t('toast.dataUpToDate'));
+    })
+    .withFailureHandler(err => showToast(t('toast.loadError') + err.message, true))
+    .api_getDecisionsData();
+
+  google.script.run
+    .withSuccessHandler(data => { decisionSources = data; renderWorklist(); })
+    .withFailureHandler(() => { decisionSources = []; renderWorklist(); })
+    .api_getDecisionSources();
+
+  google.script.run
+    .withSuccessHandler(data => { decisionRefData = data; populateDecisionDropdowns(); })
+    .withFailureHandler(() => {})
+    .api_getDecisionRefData();
+}
+
+function populateDecisionDropdowns() {
+  // Les projets et labels viennent du r\xE9f\xE9rentiel, PAS des d\xE9cisions
+  // existantes : on doit pouvoir filtrer sur un label qu'aucune d\xE9cision ne
+  // porte encore (r\xE9sultat vide, mais question l\xE9gitime).
+  fillCheckboxMenu('decProjectMenu', decisionRefData.projects.map(p => p.code), onDecProjectChange);
+  fillCheckboxMenu('decLabelMenu', decisionRefData.labels.map(l => l.code), onDecLabelChange);
+  fillCheckboxMenu('decStatusMenu', DECISION_STATUSES, onDecStatusChange, decisionStatusLabel);
+}
+
+function fillCheckboxMenu(menuId, values, onChange, labelFn) {
+  const menu = document.getElementById(menuId);
+  if (!menu) return;
+  const previously = Array.prototype.slice
+    .call(menu.querySelectorAll('input:checked'))
+    .map(cb => cb.value);
+  menu.innerHTML = '';
+  values.forEach(value => {
+    const item = document.createElement('label');
+    item.className = 'dropdown-item';
+    item.innerHTML = \`<input type="checkbox" value="\${escapeHtml(value)}" \${previously.indexOf(value) !== -1 ? 'checked' : ''}> \${escapeHtml(labelFn ? labelFn(value) : value)}\`;
+    item.querySelector('input').addEventListener('change', onChange);
+    menu.appendChild(item);
+  });
+  onChange();
+}
+
+function onDecProjectChange() {
+  const boxes = document.querySelectorAll('#decProjectMenu input:checked');
+  selectedDecProjects = Array.prototype.slice.call(boxes).map(cb => cb.value);
+  updateLabel('decProjectBtnLabel', selectedDecProjects, boxes, t('filter.all'));
+  applyDecisionFilters();
+}
+
+function onDecLabelChange() {
+  const boxes = document.querySelectorAll('#decLabelMenu input:checked');
+  selectedDecLabels = Array.prototype.slice.call(boxes).map(cb => cb.value);
+  updateLabel('decLabelBtnLabel', selectedDecLabels, boxes, t('filter.all'));
+  applyDecisionFilters();
+}
+
+function onDecStatusChange() {
+  const boxes = document.querySelectorAll('#decStatusMenu input:checked');
+  selectedDecStatuses = Array.prototype.slice.call(boxes).map(cb => cb.value);
+  updateLabel('decStatusBtnLabel', selectedDecStatuses, boxes, t('filter.all'), decisionStatusLabel);
+  applyDecisionFilters();
+}
+
+/**
+ * Miroir client de \`matchesDecisionQuery\` (service/decisions.ts) : les
+ * labels se combinent en ET \u2014 \xAB projet X ET sujet Y \xBB \u2014, pas en OU. C'est
+ * ce qui rend la question \xAB les d\xE9cisions de ce projet sur ce sujet \xBB
+ * exprimable sans index.
+ */
+/**
+ * Miroir de \`normalize()\` dans service/decisions.ts. Le filtrage se faisant
+ * ici et pas sur le serveur, sans cette table la recherche de l'\xE9cran serait
+ * sensible aux accents alors que celle de l'API ne l'est pas \u2014 \xAB geometrique \xBB
+ * ne trouverait pas \xAB g\xE9om\xE9trique \xBB.
+ */
+const ACCENTED = '\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF';
+const UNACCENTED = 'aaaceeeeiioouuuy';
+
+function foldAccents(value) {
+  const lower = String(value || '').toLowerCase();
+  let out = '';
+  for (let i = 0; i < lower.length; i++) {
+    const index = ACCENTED.indexOf(lower.charAt(i));
+    out += index === -1 ? lower.charAt(i) : UNACCENTED.charAt(index);
+  }
+  return out;
+}
+
+function applyDecisionFilters() {
+  const search = foldAccents(document.getElementById('decFilterSearch').value);
+
+  filteredDecisionsData = rawDecisionsData.filter(d => {
+    const labels = d.labels || [];
+    const matchProject = selectedDecProjects.length === 0 ||
+      selectedDecProjects.indexOf(d.projetPrincipal) !== -1 ||
+      selectedDecProjects.some(code => labels.indexOf(code) !== -1);
+    const matchLabels = selectedDecLabels.length === 0 ||
+      selectedDecLabels.every(code => labels.indexOf(code) !== -1);
+    const matchStatus = selectedDecStatuses.length === 0 || selectedDecStatuses.indexOf(d.statut) !== -1;
+    const matchSearch = !search ||
+      [d.id, d.objet, d.decision, d.motif, d.alternativesEcartees]
+        .some(field => field && foldAccents(field).indexOf(search) !== -1);
+
+    return matchProject && matchLabels && matchStatus && matchSearch;
+  });
+
+  renderDecisions();
+}
+
+function renderDecisions() {
+  const tbody = document.getElementById('decisionsTableBody');
+  tbody.innerHTML = '';
+
+  filteredDecisionsData.forEach(d => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = \`
+      <td><strong>\${escapeHtml(d.id)}</strong></td>
+      <td>\${escapeHtml(d.objet)}</td>
+      <td>\${escapeHtml(d.decision)}</td>
+      <td>\${escapeHtml(d.projetPrincipal || '-')}</td>
+      <td>\${(d.labels || []).map(c => \`<span class="tag tag-nature">\${escapeHtml(c)}</span>\`).join(' ') || '-'}</td>
+      <td>\${(d.evidence || []).length || '-'}</td>
+      <td>\${escapeHtml(d.dateEffet || '-')}</td>
+      <td><span class="badge dec-\${escapeHtml(d.statut)}">\${escapeHtml(decisionStatusLabel(d.statut))}</span></td>
+      <td><button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">\u{1F50D}</button></td>
+    \`;
+    tr.querySelector('.btn-edit-row').addEventListener('click', () => openDecisionModalForEdit(d.id));
+    tbody.appendChild(tr);
+  });
+}
+
+function renderWorklist() {
+  const container = document.getElementById('worklistItems');
+  document.getElementById('worklistCount').textContent = decisionSources.length;
+  container.innerHTML = '';
+
+  if (!decisionSources.length) {
+    container.innerHTML = \`<div class="worklist-empty">\${escapeHtml(t('worklist.empty'))}</div>\`;
+    return;
+  }
+
+  decisionSources.forEach(source => {
+    const row = document.createElement('div');
+    row.className = 'worklist-item';
+    row.innerHTML = \`
+      <strong>\${escapeHtml(source.id)}</strong>
+      <span class="worklist-subject">\${escapeHtml(source.subject || '')}</span>
+      <span class="tag tag-freq">\${escapeHtml(source.projectCode || '-')}</span>
+      <span>\${escapeHtml(source.lastMessageDate || '')}</span>
+      <button class="btn-primary btn-promote">\${escapeHtml(t('worklist.promote'))}</button>
+    \`;
+    row.querySelector('.btn-promote').addEventListener('click', () => openDecisionModalForCreate(source.id, source));
+    container.appendChild(row);
+  });
+}
+
+// ----------------------------------------------------------------------
+// Modal d\xE9cision. Les gardes serveur (immuabilit\xE9, label obligatoire \xE0 la
+// confirmation, transitions) restent la seule autorit\xE9 \u2014 l'UI se contente
+// de ne pas proposer ce qui sera refus\xE9, et d'afficher le motif quand \xE7a
+// l'est quand m\xEAme.
+// ----------------------------------------------------------------------
+
+const DECISION_FIELD_IDS = [
+  'inputObjet', 'inputDecision', 'inputMotif', 'inputAlternatives',
+  'inputProjetPrincipal', 'inputDecideurs', 'inputDateDecision',
+  'inputDateEffet', 'inputDateRevue', 'inputConfidentiality'
+];
+
+function renderLabelPicker(selected) {
+  const picker = document.getElementById('decisionLabelPicker');
+  picker.innerHTML = '';
+  const chosen = selected || [];
+  decisionRefData.labels.forEach(label => {
+    const item = document.createElement('label');
+    item.innerHTML = \`<input type="checkbox" value="\${escapeHtml(label.code)}" \${chosen.indexOf(label.code) !== -1 ? 'checked' : ''}> \${escapeHtml(label.code)}\`;
+    picker.appendChild(item);
+  });
+}
+
+function selectedDecisionLabels() {
+  return Array.prototype.slice
+    .call(document.querySelectorAll('#decisionLabelPicker input:checked'))
+    .map(cb => cb.value);
+}
+
+function renderEvidence(evidence) {
+  const list = document.getElementById('decisionEvidenceList');
+  list.innerHTML = '';
+  if (!evidence || !evidence.length) {
+    list.innerHTML = \`<div class="worklist-empty">\${escapeHtml(t('toast.noEvidence'))}</div>\`;
+    return;
+  }
+  evidence.forEach(link => {
+    const row = document.createElement('div');
+    row.className = 'evidence-item';
+    row.innerHTML = \`<span class="evidence-relation">\${escapeHtml(link.relation)}</span><strong>\${escapeHtml(link.id)}</strong>\`;
+    list.appendChild(row);
+  });
+}
+
+function setDecisionFormReadonly(readonly) {
+  DECISION_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = readonly;
+  });
+  document.querySelectorAll('#decisionLabelPicker input').forEach(cb => { cb.disabled = readonly; });
+  document.getElementById('decisionFrozenBanner').style.display = readonly ? 'block' : 'none';
+  document.getElementById('btnSaveDecision').style.display = readonly ? 'none' : '';
+}
+
+function openDecisionModalForCreate(sourceId, source) {
+  document.getElementById('decisionModalTitle').textContent = t('decision.newTitle');
+  document.getElementById('editDecisionId').value = '';
+  document.getElementById('decisionSourceId').value = sourceId || '';
+  document.getElementById('supersedesId').value = '';
+  document.getElementById('decisionStatus').textContent = sourceId ? t('decision.fromSource', { id: sourceId }) : '';
+
+  DECISION_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = id === 'inputConfidentiality' ? 'restricted' : '';
+  });
+
+  // Pr\xE9-remplissage depuis le fil : le sujet du mail est un point de d\xE9part
+  // pour l'objet, jamais la d\xE9cision elle-m\xEAme \u2014 la reformulation est le
+  // geste qui a de la valeur, on ne peut pas la deviner.
+  if (source) {
+    document.getElementById('inputObjet').value = source.subject || '';
+    document.getElementById('inputProjetPrincipal').value = source.projectCode || '';
+  }
+
+  renderLabelPicker(source ? source.labels : []);
+  renderEvidence([]);
+  setDecisionFormReadonly(false);
+  ['btnConfirmDecision', 'btnRevokeDecision', 'btnSupersedeDecision'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('decisionModal').classList.add('active');
+}
+
+function openDecisionModalForEdit(id) {
+  const d = rawDecisionsData.find(x => x.id === id);
+  if (!d) return;
+
+  document.getElementById('decisionModalTitle').textContent = t('decision.editTitle', { id: d.id });
+  document.getElementById('editDecisionId').value = d.id;
+  document.getElementById('decisionSourceId').value = '';
+  document.getElementById('decisionStatus').textContent = '';
+
+  document.getElementById('inputObjet').value = d.objet || '';
+  document.getElementById('inputDecision').value = d.decision || '';
+  document.getElementById('inputMotif').value = d.motif || '';
+  document.getElementById('inputAlternatives').value = d.alternativesEcartees || '';
+  document.getElementById('inputProjetPrincipal').value = d.projetPrincipal || '';
+  document.getElementById('inputDecideurs').value = (d.decideurs || []).join(', ');
+  document.getElementById('inputDateDecision').value = d.dateDecision || '';
+  document.getElementById('inputDateEffet').value = d.dateEffet || '';
+  document.getElementById('inputDateRevue').value = d.dateRevue || '';
+  document.getElementById('inputConfidentiality').value = d.confidentiality || 'restricted';
+
+  renderLabelPicker(d.labels);
+  renderEvidence(d.evidence);
+
+  const frozen = d.statut !== 'candidate';
+  setDecisionFormReadonly(frozen);
+  document.getElementById('btnConfirmDecision').style.display = d.statut === 'candidate' ? '' : 'none';
+  document.getElementById('btnRevokeDecision').style.display = d.statut === 'candidate' || d.statut === 'confirmed' ? '' : 'none';
+  document.getElementById('btnSupersedeDecision').style.display = d.statut === 'confirmed' ? '' : 'none';
+
+  document.getElementById('decisionModal').classList.add('active');
+}
+
+function closeDecisionModal() {
+  // \`.active\`, pas \`style.display\` : l'overlay est d\xE9j\xE0 \`display:flex\` en
+  // permanence et ne se r\xE9v\xE8le que par opacity/pointer-events (styles.css).
+  // Le piloter par display le laisse transparent et incliquable.
+  document.getElementById('decisionModal').classList.remove('active');
+}
+
+function decisionInputFromForm() {
+  return {
+    objet: document.getElementById('inputObjet').value.trim(),
+    decision: document.getElementById('inputDecision').value.trim(),
+    motif: document.getElementById('inputMotif').value.trim(),
+    alternativesEcartees: document.getElementById('inputAlternatives').value.trim(),
+    projetPrincipal: document.getElementById('inputProjetPrincipal').value.trim(),
+    decideurs: document.getElementById('inputDecideurs').value.split(',').map(v => v.trim()).filter(Boolean),
+    dateDecision: document.getElementById('inputDateDecision').value.trim(),
+    dateEffet: document.getElementById('inputDateEffet').value.trim(),
+    dateRevue: document.getElementById('inputDateRevue').value.trim(),
+    confidentiality: document.getElementById('inputConfidentiality').value,
+    labels: selectedDecisionLabels()
+  };
+}
+
+function decisionFailure(err) {
+  document.getElementById('decisionStatus').textContent = t('common.error') + err.message;
+  showToast(err.message, true);
+}
+
+function handleDecisionSubmit() {
+  const id = document.getElementById('editDecisionId').value;
+  const sourceId = document.getElementById('decisionSourceId').value;
+  const input = decisionInputFromForm();
+
+  if (!input.objet || !input.decision) {
+    showToast(t('common.error') + t('form.objet') + ' / ' + t('form.decision'), true);
+    return;
+  }
+  document.getElementById('decisionStatus').textContent = t('common.saving');
+
+  if (!id) {
+    // Remplacement : \`supersedeDecision\` cr\xE9e le candidat ET pose l'ar\xEAte
+    // \`supersedes\`. Passer par \`createDecisionCandidate\` produirait une
+    // d\xE9cision orpheline, sans lien vers celle qu'elle corrige.
+    const supersedes = document.getElementById('supersedesId').value;
+    const runner = google.script.run
+      .withSuccessHandler(created => {
+        // Le lien de preuve est pos\xE9 APR\xC8S la cr\xE9ation : la d\xE9cision doit
+        // exister pour \xEAtre la source de l'ar\xEAte.
+        if (sourceId) {
+          google.script.run
+            .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id: created.id })))
+            .withFailureHandler(decisionFailure)
+            .api_linkDecisionEvidence(created.id, sourceId, 'derived_from');
+        } else {
+          afterDecisionWrite(t('decision.saved', { id: created.id }));
+        }
+      })
+      .withFailureHandler(decisionFailure);
+
+    if (supersedes) runner.api_supersedeDecision(supersedes, input);
+    else runner.api_createDecisionCandidate(input);
+    return;
+  }
+
+  const labels = input.labels;
+  delete input.labels;
+  google.script.run
+    .withSuccessHandler(() => {
+      google.script.run
+        .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id })))
+        .withFailureHandler(decisionFailure)
+        .api_setDecisionLabels(id, labels);
+    })
+    .withFailureHandler(decisionFailure)
+    .api_updateDecision(id, input);
+}
+
+function handleConfirmDecision() {
+  const id = document.getElementById('editDecisionId').value;
+  if (!id) return;
+  if (!selectedDecisionLabels().length) {
+    // Le serveur refuserait de toute fa\xE7on (D-014) \u2014 autant le dire avant
+    // l'aller-retour, avec le motif plut\xF4t qu'un message d'erreur brut.
+    showToast(t('decision.confirmNeedsLabel'), true);
+    return;
+  }
+  document.getElementById('decisionStatus').textContent = t('common.saving');
+  google.script.run
+    .withSuccessHandler(() => afterDecisionWrite(t('decision.confirmed', { id })))
+    .withFailureHandler(decisionFailure)
+    .api_confirmDecision(id);
+}
+
+function handleRevokeDecision() {
+  const id = document.getElementById('editDecisionId').value;
+  if (!id) return;
+  document.getElementById('decisionStatus').textContent = t('common.saving');
+  google.script.run
+    .withSuccessHandler(() => afterDecisionWrite(t('decision.revoked', { id })))
+    .withFailureHandler(decisionFailure)
+    .api_revokeDecision(id);
+}
+
+/**
+ * Remplacer = ouvrir un formulaire vierge pr\xE9-rempli depuis l'ancienne, que
+ * l'utilisateur corrige. L'ancienne ne bascule en \`superseded\` qu'\xE0 la
+ * confirmation de la nouvelle : tant que la rempla\xE7ante est candidate,
+ * c'est l'ancienne qui fait foi.
+ */
+function handleSupersedeDecision() {
+  const id = document.getElementById('editDecisionId').value;
+  const previous = rawDecisionsData.find(x => x.id === id);
+  if (!previous) return;
+
+  closeDecisionModal();
+  openDecisionModalForCreate('', {
+    subject: previous.objet,
+    projectCode: previous.projetPrincipal,
+    labels: previous.labels
+  });
+  document.getElementById('inputDecision').value = previous.decision || '';
+  document.getElementById('inputMotif').value = previous.motif || '';
+  document.getElementById('supersedesId').value = id;
+  document.getElementById('decisionStatus').textContent = t('decision.supersedePrompt', { id });
+}
+
+function afterDecisionWrite(message) {
+  document.getElementById('supersedesId').value = '';
+  closeDecisionModal();
+  showToast(message);
+  rawDecisionsData = [];
+  fetchDecisionsData();
+}
 `;
 
   // src/main.ts
@@ -3656,6 +3894,13 @@ function handleSaveSettings() {
     setDecisionLabels(id, labelCodes) {
       return setDecisionLabels(id, labelCodes);
     },
+    /** File de travail : les fils promus `permanent` sans décision rattachée (§5.2.1). */
+    getDecisionSources() {
+      return listDecisionSources();
+    },
+    getDecisionRefData() {
+      return listDecisionRefData();
+    },
     getRaidData() {
       return listRaid();
     },
@@ -3700,6 +3945,8 @@ function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id,
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_linkDecisionEvidence(id, targetId, relation) { return App.api.linkDecisionEvidence(id, targetId, relation); }
 function api_setDecisionLabels(id, codes) { return App.api.setDecisionLabels(id, codes); }
+function api_getDecisionSources() { return App.api.getDecisionSources(); }
+function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
 function api_getRaidData() { return App.api.getRaidData(); }
 function api_createRaid(input) { return App.api.createRaid(input); }
 function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }

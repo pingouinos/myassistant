@@ -21,6 +21,8 @@ const footerFunctions = [
   'function api_revokeDecision(id) { return App.api.revokeDecision(id); }',
   'function api_linkDecisionEvidence(id, targetId, relation) { return App.api.linkDecisionEvidence(id, targetId, relation); }',
   'function api_setDecisionLabels(id, codes) { return App.api.setDecisionLabels(id, codes); }',
+  'function api_getDecisionSources() { return App.api.getDecisionSources(); }',
+  'function api_getDecisionRefData() { return App.api.getDecisionRefData(); }',
   'function api_getRaidData() { return App.api.getRaidData(); }',
   'function api_createRaid(input) { return App.api.createRaid(input); }',
   'function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }',
