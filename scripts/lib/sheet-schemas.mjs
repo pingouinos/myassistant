@@ -92,6 +92,20 @@ export const INDEX_SHEETS_SPEC = [
     ]
   ],
   ['EMAILS', ['id', 'threadId', 'gmailMessageId', 'sender', 'date', 'hasAttachments', 'extractionDate', 'createdAt', 'updatedAt', 'status']],
+  [
+    'DECISIONS',
+    [
+      'id', 'objet', 'decision', 'alternativesEcartees', 'motif', 'statut', 'dateDecision', 'dateEffet',
+      'dateRevue', 'decideurs', 'projetPrincipal', 'confidentiality', 'createdAt', 'updatedAt', 'status'
+    ]
+  ],
+  [
+    'RAID',
+    [
+      'id', 'type', 'libelle', 'probabilite', 'impact', 'mitigation', 'proprietaire', 'statut',
+      'dateRevue', 'confidentiality', 'createdAt', 'updatedAt', 'status'
+    ]
+  ],
   ...LINKS_PARTITIONS,
   ...ENTITY_LABELS_PARTITIONS
 ];

@@ -695,6 +695,171 @@ export const EMAILS_SCHEMA: Schema<EmailEntry> = {
 };
 
 // ---------------------------------------------------------------------------
+// DECISIONS (§7, D-014) — l'entité qui répond, dans huit mois, à « pourquoi
+// cet arbitrage a-t-il été rendu ». Écrivain unique : `backlog` ; `rag` et
+// `planner` la lisent, d'où sa place dans l'index partagé et non dans le
+// classeur propre de backlog.
+//
+// Aucun `sourceId` : une décision peut être proposée dans un fil, confirmée
+// en réunion, puis documentée dans une spécification. Ses preuves sont donc
+// des arêtes multiples (`derived_from`, `confirmed_by`, `supports`) ciblant
+// une CHUNK_REVISION quand l'ancrage textuel précis est connu, et son
+// historique passe par `supersedes` — jamais par une réécriture sur place.
+//
+// Thèmes, logiciels et projets secondaires passent par ENTITY_LABELS :
+// `projetPrincipal` n'est qu'une projection d'affichage, jamais le filtre
+// canonique (même règle que `THREADS.projectCode`, §5.2.4).
+// ---------------------------------------------------------------------------
+
+export const DECISION_STATUSES = ['candidate', 'confirmed', 'superseded', 'revoked'] as const;
+
+export type DecisionStatus = typeof DECISION_STATUSES[number];
+
+/**
+ * Le contenu figé dès la confirmation (D-014). `statut`, `dateRevue`,
+ * `decideurs`, `confidentiality` et les champs d'audit restent modifiables :
+ * ce sont eux qui portent la vie de la décision après coup. Corriger le
+ * fond d'une décision confirmée demande une NOUVELLE décision reliée par
+ * `supersedes`.
+ */
+export const DECISION_FROZEN_FIELDS = ['objet', 'decision', 'alternativesEcartees', 'motif', 'dateEffet'] as const;
+
+export type DecisionFrozenField = typeof DECISION_FROZEN_FIELDS[number];
+
+/**
+ * Champs nommés d'après §7, y compris leurs formes françaises : le
+ * document de spec est le contrat, et les en-têtes de la feuille, du
+ * template `.xlsx` et du seed doivent coïncider avec lui au caractère près.
+ */
+export interface DecisionEntry extends Entity {
+  objet: string;
+  decision: string;
+  alternativesEcartees: string;
+  motif: string;
+  statut: DecisionStatus;
+  dateDecision: string;
+  dateEffet: string;
+  dateRevue: string;
+  /** Codes PEOPLE ; une valeur non résolue est conservée telle quelle plutôt que rejetée (règle d'or #3 ter, gouvernance souple). */
+  decideurs: string[];
+  /** Projection d'affichage. Le filtre canonique par projet reste les labels validés — §6.5. */
+  projetPrincipal: string;
+  confidentiality: Confidentiality;
+}
+
+export interface DecisionFilter {
+  statut?: DecisionStatus;
+  projetPrincipal?: string;
+  confidentiality?: Confidentiality;
+}
+
+export const DECISIONS_SHEET_NAME = 'DECISIONS';
+export const DECISIONS_SCHEMA: Schema<DecisionEntry> = {
+  id: { column: 'id', type: 'string' },
+  objet: { column: 'objet', type: 'string' },
+  decision: { column: 'decision', type: 'string' },
+  alternativesEcartees: { column: 'alternativesEcartees', type: 'string' },
+  motif: { column: 'motif', type: 'string' },
+  statut: { column: 'statut', type: 'string' },
+  dateDecision: { column: 'dateDecision', type: 'string' },
+  dateEffet: { column: 'dateEffet', type: 'string' },
+  dateRevue: { column: 'dateRevue', type: 'string' },
+  decideurs: { column: 'decideurs', type: 'stringArray' },
+  projetPrincipal: { column: 'projetPrincipal', type: 'string' },
+  confidentiality: { column: 'confidentiality', type: 'string' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+/** Valide une valeur venant d'une source non typée (feuille, formulaire) — même forme qu'isValidProjectStatus. */
+export function isValidDecisionStatus(value: unknown): value is DecisionStatus {
+  return typeof value === 'string' && (DECISION_STATUSES as readonly string[]).includes(value);
+}
+
+/** Seul `candidate` autorise l'édition du fond ; tous les autres états sont figés (D-014). */
+export function isDecisionFrozen(statut: DecisionStatus): boolean {
+  return statut !== 'candidate';
+}
+
+/**
+ * Champs figés que ce correctif changerait RÉELLEMENT — cœur pur de la
+ * garde d'immuabilité, testable hors GAS.
+ *
+ * Réécrire un champ figé avec sa valeur actuelle n'est pas une violation :
+ * une UI renvoie le formulaire entier à chaque enregistrement, et refuser
+ * ce cas rendrait impossible la seule chose encore permise après
+ * confirmation — changer le statut ou la date de revue.
+ */
+export function decisionFrozenViolations(current: DecisionEntry, patch: Partial<DecisionEntry>): DecisionFrozenField[] {
+  if (!isDecisionFrozen(current.statut)) return [];
+  return DECISION_FROZEN_FIELDS.filter(
+    field => patch[field] !== undefined && patch[field] !== current[field]
+  );
+}
+
+/**
+ * Transitions autorisées. `confirmed` ne redevient jamais `candidate` :
+ * ce retour en arrière rouvrirait l'édition d'un contenu déjà figé et
+ * viderait D-014 de son sens. `superseded` et `revoked` sont terminaux.
+ */
+export function isAllowedDecisionTransition(from: DecisionStatus, to: DecisionStatus): boolean {
+  if (from === to) return true;
+  if (from === 'candidate') return to === 'confirmed' || to === 'revoked';
+  if (from === 'confirmed') return to === 'superseded' || to === 'revoked';
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// RAID (§7) — risques, hypothèses, issues, dépendances. Même classeur, même
+// écrivain unique que DECISIONS, forme volontairement plus simple : pas de
+// contenu figé, un élément RAID vit et se met à jour jusqu'à sa clôture.
+// ---------------------------------------------------------------------------
+
+export const RAID_TYPES = ['risque', 'hypothese', 'issue', 'dependance'] as const;
+
+export type RaidType = typeof RAID_TYPES[number];
+
+export interface RaidEntry extends Entity {
+  type: RaidType;
+  libelle: string;
+  probabilite: string;
+  impact: string;
+  mitigation: string;
+  /** Code PEOPLE, même souplesse que `decideurs`. */
+  proprietaire: string;
+  statut: string;
+  dateRevue: string;
+  confidentiality: Confidentiality;
+}
+
+export interface RaidFilter {
+  type?: RaidType;
+  confidentiality?: Confidentiality;
+}
+
+export const RAID_SHEET_NAME = 'RAID';
+export const RAID_SCHEMA: Schema<RaidEntry> = {
+  id: { column: 'id', type: 'string' },
+  type: { column: 'type', type: 'string' },
+  libelle: { column: 'libelle', type: 'string' },
+  probabilite: { column: 'probabilite', type: 'string' },
+  impact: { column: 'impact', type: 'string' },
+  mitigation: { column: 'mitigation', type: 'string' },
+  proprietaire: { column: 'proprietaire', type: 'string' },
+  statut: { column: 'statut', type: 'string' },
+  dateRevue: { column: 'dateRevue', type: 'string' },
+  confidentiality: { column: 'confidentiality', type: 'string' },
+  createdAt: { column: 'createdAt', type: 'date' },
+  updatedAt: { column: 'updatedAt', type: 'date' },
+  status: { column: 'status', type: 'string' }
+};
+
+export function isValidRaidType(value: unknown): value is RaidType {
+  return typeof value === 'string' && (RAID_TYPES as readonly string[]).includes(value);
+}
+
+// ---------------------------------------------------------------------------
 // CLASSIFICATION_RULES — pré-classification par regex, avant validation humaine.
 // ---------------------------------------------------------------------------
 

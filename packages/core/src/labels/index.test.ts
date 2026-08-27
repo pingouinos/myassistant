@@ -9,6 +9,7 @@ import {
   entityLabelsPartitionSheets,
   ENTITY_LABELS_RAG_SHEET_NAME,
   ENTITY_LABELS_SCHEMA,
+  matchesEntityLabelFilter,
   EntityLabel
 } from './index';
 
@@ -183,5 +184,39 @@ describe('partitioning (D-015)', () => {
     const sheets = entityLabelsPartitionSheets();
     expect(sheets.map(([name]) => name)).toEqual(['ENTITY_LABELS_RAG', 'ENTITY_LABELS_BACKLOG', 'ENTITY_LABELS_PLANNER']);
     sheets.forEach(([, schema]) => expect(schema).toBe(ENTITY_LABELS_SCHEMA));
+  });
+});
+
+describe('matchesEntityLabelFilter', () => {
+  const row = (entityId: string, labelCode: string): EntityLabel => label({ entityId, labelCode });
+
+  it('matches everything without a filter', () => {
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'))).toBe(true);
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), {})).toBe(true);
+  });
+
+  it('finds every entity carrying a code — the "by subject" axis of the search', () => {
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), { labelCode: 'MIGRATION' })).toBe(true);
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'INTEROP'), { labelCode: 'MIGRATION' })).toBe(false);
+  });
+
+  it('narrows to one entity type by id prefix', () => {
+    // Sans le préfixe, chercher les décisions d'un label ramènerait aussi
+    // les documents et les fils qui le portent : un entityId ne dit pas sa
+    // table.
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(true);
+    expect(matchesEntityLabelFilter(row('THR-000073', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+    expect(matchesEntityLabelFilter(row('DOC-000412', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+  });
+
+  it('anchors the prefix at the start, never mid-id', () => {
+    expect(matchesEntityLabelFilter(row('CRV-00DEC-99', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+  });
+
+  it('combines criteria as a conjunction', () => {
+    const target = row('DEC-000001', 'MIGRATION');
+    expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'MIGRATION' })).toBe(true);
+    expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'AUTRE' })).toBe(false);
+    expect(matchesEntityLabelFilter(target, { entityId: 'DEC-000002', labelCode: 'MIGRATION' })).toBe(false);
   });
 });

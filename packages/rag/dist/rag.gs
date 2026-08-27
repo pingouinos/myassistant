@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 3e226de — 2026-08-25T04:44:15.156Z
+ * Build   : 505b2d2 — 2026-08-27T20:15:03.753Z
  */
-var BUILD_INFO = { sha: '3e226de', date: '2026-08-25T04:44:15.156Z' };
+var BUILD_INFO = { sha: '505b2d2', date: '2026-08-27T20:15:03.753Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -529,12 +529,20 @@ var App = (() => {
     ensureSheet_(spreadsheetId, sheetName);
     return new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA);
   }
-  function readAll_(spreadsheetId, predicate) {
-    const sheetNames = existingSheetNames(spreadsheetId, MODULE_WRITERS.map(entityLabelsSheetName));
+  function readAll_(spreadsheetId, predicate, writers) {
+    const wanted = writers && writers.length ? writers : MODULE_WRITERS;
+    const sheetNames = existingSheetNames(spreadsheetId, wanted.map(entityLabelsSheetName));
     const groups = sheetNames.map(
       (sheetName) => new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA).findAll(true).filter(predicate)
     );
     return mergePartitionRows(groups);
+  }
+  function matchesEntityLabelFilter(row, filter) {
+    if (!filter) return true;
+    if (filter.entityId && row.entityId !== filter.entityId) return false;
+    if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
+    if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+    return true;
   }
   function canOverwriteWithSuggestion(existing) {
     return !existing || existing.validationStatus === "suggested";
@@ -660,7 +668,7 @@ var App = (() => {
       return readAll_(indexSpreadsheetId, (row) => row.entityId === entityId);
     }
     static list(indexSpreadsheetId, filter) {
-      return readAll_(indexSpreadsheetId, (row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+      return readAll_(indexSpreadsheetId, (row) => matchesEntityLabelFilter(row, filter), filter == null ? void 0 : filter.writers);
     }
   };
   function dedupe(codes) {
@@ -933,6 +941,40 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
+  var DECISIONS_SHEET_NAME = "DECISIONS";
+  var DECISIONS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    objet: { column: "objet", type: "string" },
+    decision: { column: "decision", type: "string" },
+    alternativesEcartees: { column: "alternativesEcartees", type: "string" },
+    motif: { column: "motif", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateDecision: { column: "dateDecision", type: "string" },
+    dateEffet: { column: "dateEffet", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    decideurs: { column: "decideurs", type: "stringArray" },
+    projetPrincipal: { column: "projetPrincipal", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var RAID_SHEET_NAME = "RAID";
+  var RAID_SCHEMA = {
+    id: { column: "id", type: "string" },
+    type: { column: "type", type: "string" },
+    libelle: { column: "libelle", type: "string" },
+    probabilite: { column: "probabilite", type: "string" },
+    impact: { column: "impact", type: "string" },
+    mitigation: { column: "mitigation", type: "string" },
+    proprietaire: { column: "proprietaire", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var CLASSIFICATION_RULES_SHEET_NAME = "CLASSIFICATION_RULES";
   var CLASSIFICATION_RULES_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -969,7 +1011,9 @@ var App = (() => {
     [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
     [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
     [THREADS_SHEET_NAME, THREADS_SCHEMA],
-    [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
+    [EMAILS_SHEET_NAME, EMAILS_SCHEMA],
+    [DECISIONS_SHEET_NAME, DECISIONS_SCHEMA],
+    [RAID_SHEET_NAME, RAID_SCHEMA]
   ];
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v4";
@@ -1239,6 +1283,26 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /**
+     * Décisions confirmées, candidates et historiques (§7). Lecture ouverte
+     * aux trois modules ; seul `backlog` écrit. Le filtrage fin « par projet
+     * et par sujet » ne se fait PAS ici : il passe par les labels validés
+     * (§6.5), `projetPrincipal` n'étant qu'une projection d'affichage.
+     */
+    static decisions(filter) {
+      let all = decisionsRepo().findAll();
+      if (filter == null ? void 0 : filter.statut) all = all.filter((d) => d.statut === filter.statut);
+      if (filter == null ? void 0 : filter.projetPrincipal) all = all.filter((d) => d.projetPrincipal === filter.projetPrincipal);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((d) => d.confidentiality === filter.confidentiality);
+      return all;
+    }
+    /** Éléments RAID — mêmes règles de lecture/écriture que `decisions`. */
+    static raid(filter) {
+      let all = raidRepo().findAll();
+      if (filter == null ? void 0 : filter.type) all = all.filter((r) => r.type === filter.type);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((r) => r.confidentiality === filter.confidentiality);
+      return all;
+    }
     /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
     static entityLabels(filter) {
       return EntityLabels.list(indexId(), filter);
@@ -1320,6 +1384,32 @@ var App = (() => {
   }
   function emailsRepo() {
     return new SheetRepository(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
+  }
+  var ensuredPmoSheetsSpreadsheetId = "";
+  function ensurePmoSheets_() {
+    const spreadsheetId = indexId();
+    if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
+          [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
+          [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
+        ]);
+        ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function decisionsRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
+  }
+  function raidRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 
   // ../core/src/links/index.ts

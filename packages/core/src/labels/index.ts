@@ -133,8 +133,9 @@ function writeRepo_(spreadsheetId: string, writer: ModuleWriter): SheetRepositor
  * par `backlog` apparaît dans les vues de `rag`), là où `reconcile` reste
  * cantonné à la partition de son écrivain.
  */
-function readAll_(spreadsheetId: string, predicate: (row: EntityLabel) => boolean): EntityLabel[] {
-  const sheetNames = existingSheetNames(spreadsheetId, MODULE_WRITERS.map(entityLabelsSheetName));
+function readAll_(spreadsheetId: string, predicate: (row: EntityLabel) => boolean, writers?: ModuleWriter[]): EntityLabel[] {
+  const wanted = writers && writers.length ? writers : MODULE_WRITERS;
+  const sheetNames = existingSheetNames(spreadsheetId, wanted.map(entityLabelsSheetName));
   const groups = sheetNames.map(sheetName =>
     new SheetRepository<EntityLabel>(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA).findAll(true).filter(predicate)
   );
@@ -143,6 +144,32 @@ function readAll_(spreadsheetId: string, predicate: (row: EntityLabel) => boolea
 
 export interface EntityLabelFilter {
   entityId?: string;
+  /** Toutes les entités portant ce code — l'axe « par sujet » de la recherche (§6.5). */
+  labelCode?: string;
+  /**
+   * Restreint à un type d'entité par son préfixe d'ID (`DEC-`, `THR-`…).
+   * Sans lui, chercher les décisions d'un label ramènerait aussi les
+   * documents et les fils qui le portent : le préfixe est le seul
+   * discriminant de type, un `entityId` ne disant pas sa table.
+   */
+  entityIdPrefix?: string;
+  /**
+   * Partitions à LIRE. Sans elle, l'union lit les trois feuilles avant de
+   * filtrer en mémoire : chercher des labels de décisions balaierait aussi
+   * les milliers de lignes posées par les scans de `rag`. Un type d'entité
+   * n'étant labellisé que par son module écrivain, l'appelant qui le sait
+   * peut se limiter à la bonne partition. Défaut : les trois.
+   */
+  writers?: ModuleWriter[];
+}
+
+/** Cœur pur du filtrage — testable hors GAS, et une seule définition de « correspond » pour les deux chemins de lecture. */
+export function matchesEntityLabelFilter(row: EntityLabel, filter?: EntityLabelFilter): boolean {
+  if (!filter) return true;
+  if (filter.entityId && row.entityId !== filter.entityId) return false;
+  if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
+  if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+  return true;
 }
 
 export interface EntityLabelSuggestion {
@@ -346,7 +373,7 @@ export class EntityLabels {
   }
 
   static list(indexSpreadsheetId: string, filter?: EntityLabelFilter): EntityLabel[] {
-    return readAll_(indexSpreadsheetId, row => !filter?.entityId || row.entityId === filter.entityId);
+    return readAll_(indexSpreadsheetId, row => matchesEntityLabelFilter(row, filter), filter?.writers);
   }
 }
 
