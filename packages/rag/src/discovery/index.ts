@@ -253,7 +253,7 @@ export function processDiscoveredFile(item: DiscoveredFile): void {
   // classifieur propose (origin:'rule', toujours 'suggested'), la source
   // gouvernée valide (origin:'manual', ne recrée jamais une suggestion
   // écrasée). Un seul appel groupé : une lecture, un lot d'écritures.
-  const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+  const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, 'rag', documentId, {
     suggested: classification.labels.map(labelCode => ({ labelCode })),
     validated: governedLabelCodes.map(labelCode => ({ labelCode, origin: 'manual' as const })),
     reconcileOrigins: ['manual']

@@ -33,6 +33,68 @@ export function schemaColumns(schema: Record<string, { column: string }>): strin
   return Object.values(schema).map(f => f.column);
 }
 
+// ---------------------------------------------------------------------------
+// Partitions physiques par module écrivain (DECISIONS.md D-015).
+//
+// `PropertiesService` et `LockService` sont cloisonnés par projet Apps
+// Script : trois projets standalone, trois verrous mutuellement aveugles.
+// Deux d'entre eux ne peuvent donc pas enchaîner `getLastRow() → append`
+// sur la même feuille sans risquer d'écraser la ligne de l'autre — et un
+// identifiant dérivé du contenu (D-003) n'y change rien, il garantit
+// l'idempotence logique, pas l'ordonnancement de deux écritures.
+//
+// D'où : une feuille physique par écrivain (`LINKS_RAG`, `LINKS_BACKLOG`,
+// ...), chacune avec un seul projet écrivain donc un verrou suffisant, et
+// des façades (`LinkGraph`, `EntityLabels`) qui exposent l'union. Les
+// appelants ne manipulent jamais les noms physiques.
+// ---------------------------------------------------------------------------
+
+export const MODULE_WRITERS = ['rag', 'backlog', 'planner'] as const;
+
+export type ModuleWriter = typeof MODULE_WRITERS[number];
+
+/** `LINKS` + `backlog` → `LINKS_BACKLOG`. Un seul endroit construit ces noms. */
+export function partitionSheetName(base: string, writer: ModuleWriter): string {
+  return `${base}_${writer.toUpperCase()}`;
+}
+
+/**
+ * Union de partitions, dédupliquée par identifiant dérivé — cœur pur,
+ * testable hors GAS.
+ *
+ * Deux subtilités qui ne sont pas cosmétiques :
+ *
+ * 1. Les groupes sont lus **`includeDeleted`**, et le filtrage des
+ *    `deleted` n'a lieu qu'ici, après déduplication. Sinon une arête
+ *    soft-deletée dans une partition laisserait réapparaître son jumeau
+ *    encore actif dans une autre (typiquement la feuille `LINKS` héritée) :
+ *    un `unlink` semblerait ne pas prendre.
+ * 2. La première occurrence gagne, d'où l'ordre des groupes passé par
+ *    l'appelant : partitions d'abord, feuille héritée en dernier.
+ */
+export function mergePartitionRows<T extends Entity>(groups: T[][]): T[] {
+  const byId = new Map<string, T>();
+  groups.forEach(rows => {
+    rows.forEach(row => {
+      if (!byId.has(row.id)) byId.set(row.id, row);
+    });
+  });
+  return Array.from(byId.values()).filter(row => row.status !== 'deleted');
+}
+
+/**
+ * Filtre une liste de noms d'onglets sur ceux qui existent réellement, en
+ * un seul `openById`. Permet à une façade de lire l'union sans exiger que
+ * les trois partitions soient déjà créées (un module qui n'a jamais écrit
+ * n'a pas de feuille), tout en laissant une `SchemaError` remonter si une
+ * feuille existante a de mauvais en-têtes — ce qu'un simple try/catch
+ * autour de la lecture masquerait.
+ */
+export function existingSheetNames(spreadsheetId: string, candidates: string[]): string[] {
+  const present = new Set(SpreadsheetApp.openById(spreadsheetId).getSheets().map(sheet => sheet.getName()));
+  return candidates.filter(name => present.has(name));
+}
+
 /**
  * Cherche un classeur par NOM dans `parentFolderId`, pour ne jamais créer
  * de doublon quand `spreadsheetId` est vide mais qu'un classeur du même

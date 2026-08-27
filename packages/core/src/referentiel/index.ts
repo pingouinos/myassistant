@@ -42,6 +42,8 @@ import {
   MeetingEntry, MEETINGS_SHEET_NAME, MEETINGS_SCHEMA,
   ThreadEntry, ThreadFilter, THREADS_SHEET_NAME, THREADS_SCHEMA,
   EmailEntry, EMAILS_SHEET_NAME, EMAILS_SCHEMA,
+  DecisionEntry, DecisionFilter, DECISIONS_SHEET_NAME, DECISIONS_SCHEMA,
+  RaidEntry, RaidFilter, RAID_SHEET_NAME, RAID_SCHEMA,
   ClassificationRule, CLASSIFICATION_RULES_SHEET_NAME, CLASSIFICATION_RULES_SCHEMA,
   CleaningRule, CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA
 } from './types';
@@ -61,7 +63,7 @@ export * from './types';
 export const REFERENTIEL_WORKBOOK_TITLE = 'MyAssistant_Reference';
 export const INDEX_WORKBOOK_TITLE = 'MyAssistant_Index';
 
-/** Config curatée à la main — voir §4.3. `LINKS` n'y est pas : il vit dans INDEX_SHEET_SCHEMAS malgré la règle #7 (les trois modules l'écrivent), voir core/links. */
+/** Config curatée à la main — voir §4.3. Les partitions `LINKS_*` n'y sont pas : elles vivent dans le classeur d'index (§4.3bis), posées par `linksPartitionSheets()` — voir core/links. */
 export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [PROJECTS_SHEET_NAME, PROJECTS_SCHEMA],
   [LABELS_SHEET_NAME, LABELS_SCHEMA],
@@ -73,7 +75,7 @@ export const REFERENTIEL_SHEET_SCHEMAS: Array<[string, Record<string, { column: 
   [CLEANING_RULES_SHEET_NAME, CLEANING_RULES_SCHEMA]
 ];
 
-/** Registres générés par les scans — voir §4.3bis. `LINKS_SCHEMA` vit dans core/links (importé séparément par l'appelant) pour ne pas faire dépendre core/referentiel de core/links. */
+/** Registres générés par les scans — voir §4.3bis. Les partitions `LINKS_*` et `ENTITY_LABELS_*` vivent dans core/links et core/labels (importées séparément par l'appelant) pour ne pas faire dépendre core/referentiel de ces deux modules. */
 export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string }>]> = [
   [DRIVE_SOURCES_SHEET_NAME, DRIVE_SOURCES_SCHEMA],
   [DOCUMENTS_SHEET_NAME, DOCUMENTS_SCHEMA],
@@ -81,7 +83,9 @@ export const INDEX_SHEET_SCHEMAS: Array<[string, Record<string, { column: string
   [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
   [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
   [THREADS_SHEET_NAME, THREADS_SCHEMA],
-  [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
+  [EMAILS_SHEET_NAME, EMAILS_SCHEMA],
+  [DECISIONS_SHEET_NAME, DECISIONS_SCHEMA],
+  [RAID_SHEET_NAME, RAID_SCHEMA]
 ];
 
 const CACHE_TTL_SECONDS = 21600; // 6h — voir §4.3
@@ -444,6 +448,28 @@ export class Referentiel {
     return all;
   }
 
+  /**
+   * Décisions confirmées, candidates et historiques (§7). Lecture ouverte
+   * aux trois modules ; seul `backlog` écrit. Le filtrage fin « par projet
+   * et par sujet » ne se fait PAS ici : il passe par les labels validés
+   * (§6.5), `projetPrincipal` n'étant qu'une projection d'affichage.
+   */
+  static decisions(filter?: DecisionFilter): DecisionEntry[] {
+    let all = decisionsRepo().findAll();
+    if (filter?.statut) all = all.filter(d => d.statut === filter.statut);
+    if (filter?.projetPrincipal) all = all.filter(d => d.projetPrincipal === filter.projetPrincipal);
+    if (filter?.confidentiality) all = all.filter(d => d.confidentiality === filter.confidentiality);
+    return all;
+  }
+
+  /** Éléments RAID — mêmes règles de lecture/écriture que `decisions`. */
+  static raid(filter?: RaidFilter): RaidEntry[] {
+    let all = raidRepo().findAll();
+    if (filter?.type) all = all.filter(r => r.type === filter.type);
+    if (filter?.confidentiality) all = all.filter(r => r.confidentiality === filter.confidentiality);
+    return all;
+  }
+
   /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
   static entityLabels(filter?: EntityLabelFilter): EntityLabel[] {
     return EntityLabels.list(indexId(), filter);
@@ -564,4 +590,47 @@ export function threadsRepo(): SheetRepository<ThreadEntry> {
 
 export function emailsRepo(): SheetRepository<EmailEntry> {
   return new SheetRepository<EmailEntry>(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next('MSG'));
+}
+
+let ensuredPmoSheetsSpreadsheetId = '';
+
+/**
+ * `DECISIONS` et `RAID` — provisionnés ensemble, même assurance additive
+ * que `ensureChunkSheets_` : ces deux onglets arrivent après que des
+ * installations existent sur le terrain, seuls les absents sont créés.
+ */
+function ensurePmoSheets_(): void {
+  const spreadsheetId = indexId();
+  if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
+      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [
+        [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
+        [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
+      ]);
+      ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+    }
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Écrivain unique : `backlog` (règle d'or #7, D-014). Le repository est
+ * exposé ici parce que `rag` (rendu du fichier décisions/RAID du GEM,
+ * calcul de la confidentialité effective) et `planner` doivent LIRE ces
+ * lignes — les lire depuis le classeur propre de backlog aurait obligé
+ * chaque module à connaître un second classeur.
+ */
+export function decisionsRepo(): SheetRepository<DecisionEntry> {
+  ensurePmoSheets_();
+  return new SheetRepository<DecisionEntry>(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next('DEC'));
+}
+
+/** Même écrivain unique et mêmes lecteurs que `decisionsRepo`. */
+export function raidRepo(): SheetRepository<RaidEntry> {
+  ensurePmoSheets_();
+  return new SheetRepository<RaidEntry>(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next('RSK'));
 }

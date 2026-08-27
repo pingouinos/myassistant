@@ -4,6 +4,25 @@
  */
 
 import { listActions, createAction, updateAction, updateActionStatus, ActionPayload } from './service';
+import {
+  listDecisions,
+  searchDecisions,
+  createDecisionCandidate,
+  updateDecision,
+  confirmDecision,
+  supersedeDecision,
+  revokeDecision,
+  linkDecisionEvidence,
+  setDecisionLabels,
+  listRaid,
+  createRaid,
+  updateRaid,
+  DecisionPayload,
+  DecisionInput,
+  DecisionQuery,
+  RaidInput
+} from './service/decisions';
+import { DecisionEntry, RaidEntry, Relation } from '@myassistant/core';
 import { syncMeetingNotesTrigger } from './sync';
 import { installBacklog, InstallResult } from './install';
 import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
@@ -39,6 +58,44 @@ export const api = {
   },
   updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
     return updateActionStatus(id, newStatus);
+  },
+  // --- DECISIONS (§7, D-014) — backlog est le seul écrivain -----------------
+  getDecisionsData(): DecisionPayload[] {
+    return listDecisions();
+  },
+  /** Recherche déterministe par facettes + texte, sans IA ni index (§6.5). */
+  searchDecisions(query: DecisionQuery): DecisionPayload[] {
+    return searchDecisions(query);
+  },
+  createDecisionCandidate(input: DecisionInput): DecisionPayload {
+    return createDecisionCandidate(input);
+  },
+  updateDecision(id: string, patch: Partial<DecisionEntry>): DecisionPayload {
+    return updateDecision(id, patch);
+  },
+  confirmDecision(id: string): DecisionPayload {
+    return confirmDecision(id);
+  },
+  supersedeDecision(supersededId: string, input: DecisionInput): DecisionPayload {
+    return supersedeDecision(supersededId, input);
+  },
+  revokeDecision(id: string): DecisionPayload {
+    return revokeDecision(id);
+  },
+  linkDecisionEvidence(id: string, targetId: string, relation: Relation): DecisionPayload {
+    return linkDecisionEvidence(id, targetId, relation);
+  },
+  setDecisionLabels(id: string, labelCodes: string[]): string[] {
+    return setDecisionLabels(id, labelCodes);
+  },
+  getRaidData(): RaidEntry[] {
+    return listRaid();
+  },
+  createRaid(input: RaidInput): RaidEntry {
+    return createRaid(input);
+  },
+  updateRaid(id: string, patch: Partial<RaidEntry>): RaidEntry {
+    return updateRaid(id, patch);
   },
   getConfigFields(): ConfigFieldDescriptor[] {
     return CONFIG_FIELDS.filter(f => f.modules.includes('backlog'));

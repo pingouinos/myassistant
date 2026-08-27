@@ -264,7 +264,7 @@ function updateLegacyDocumentProjection_(targetId: string, projectCodes: string[
   if (!document) return;
 
   const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, document.id, {
+  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, 'rag', document.id, {
     validated: labelCodes.map(labelCode => ({ labelCode, origin: 'manual' as const })),
     reconcileOrigins: ['manual']
   });

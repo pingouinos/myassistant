@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { Ids } from '../ids';
-import { canOverwriteWithSuggestion, labelsToRetireByOrigin, computeEffectiveCodes, planEntityLabelWrites, EntityLabel } from './index';
+import {
+  canOverwriteWithSuggestion,
+  labelsToRetireByOrigin,
+  computeEffectiveCodes,
+  planEntityLabelWrites,
+  entityLabelsSheetName,
+  entityLabelsPartitionSheets,
+  ENTITY_LABELS_RAG_SHEET_NAME,
+  ENTITY_LABELS_SCHEMA,
+  matchesEntityLabelFilter,
+  EntityLabel
+} from './index';
 
 const NOW = '2026-08-16T12:00:00.000Z';
 
@@ -153,5 +164,59 @@ describe('planEntityLabelWrites', () => {
     expect(plan.toInsert).toEqual([]);
     expect(plan.toUpdate).toHaveLength(1);
     expect(plan.toUpdate[0]).toMatchObject({ id: rows[0].id, status: 'active', validationStatus: 'validated' });
+  });
+});
+
+describe('partitioning (D-015)', () => {
+  it('gives each Apps Script project its own physical sheet', () => {
+    expect(entityLabelsSheetName('rag')).toBe('ENTITY_LABELS_RAG');
+    expect(entityLabelsSheetName('backlog')).toBe('ENTITY_LABELS_BACKLOG');
+    expect(entityLabelsSheetName('planner')).toBe('ENTITY_LABELS_PLANNER');
+  });
+
+  it('keeps ENTITY_LABELS_RAG on its historical name, so existing rows stay put', () => {
+    // Cette partition existait avant les deux autres : la renommer aurait
+    // rendu invisibles les labels déjà posés par tous les scans passés.
+    expect(ENTITY_LABELS_RAG_SHEET_NAME).toBe('ENTITY_LABELS_RAG');
+  });
+
+  it('lays out the three partitions for the installer, all on the same schema', () => {
+    const sheets = entityLabelsPartitionSheets();
+    expect(sheets.map(([name]) => name)).toEqual(['ENTITY_LABELS_RAG', 'ENTITY_LABELS_BACKLOG', 'ENTITY_LABELS_PLANNER']);
+    sheets.forEach(([, schema]) => expect(schema).toBe(ENTITY_LABELS_SCHEMA));
+  });
+});
+
+describe('matchesEntityLabelFilter', () => {
+  const row = (entityId: string, labelCode: string): EntityLabel => label({ entityId, labelCode });
+
+  it('matches everything without a filter', () => {
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'))).toBe(true);
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), {})).toBe(true);
+  });
+
+  it('finds every entity carrying a code — the "by subject" axis of the search', () => {
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), { labelCode: 'MIGRATION' })).toBe(true);
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'INTEROP'), { labelCode: 'MIGRATION' })).toBe(false);
+  });
+
+  it('narrows to one entity type by id prefix', () => {
+    // Sans le préfixe, chercher les décisions d'un label ramènerait aussi
+    // les documents et les fils qui le portent : un entityId ne dit pas sa
+    // table.
+    expect(matchesEntityLabelFilter(row('DEC-000001', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(true);
+    expect(matchesEntityLabelFilter(row('THR-000073', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+    expect(matchesEntityLabelFilter(row('DOC-000412', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+  });
+
+  it('anchors the prefix at the start, never mid-id', () => {
+    expect(matchesEntityLabelFilter(row('CRV-00DEC-99', 'MIGRATION'), { entityIdPrefix: 'DEC-' })).toBe(false);
+  });
+
+  it('combines criteria as a conjunction', () => {
+    const target = row('DEC-000001', 'MIGRATION');
+    expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'MIGRATION' })).toBe(true);
+    expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'AUTRE' })).toBe(false);
+    expect(matchesEntityLabelFilter(target, { entityId: 'DEC-000002', labelCode: 'MIGRATION' })).toBe(false);
   });
 });

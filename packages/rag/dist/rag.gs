@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 8dbda40 — 2026-08-22T14:11:11.915Z
+ * Build   : 505b2d2 — 2026-08-27T20:15:03.753Z
  */
-var BUILD_INFO = { sha: '8dbda40', date: '2026-08-22T14:11:11.915Z' };
+var BUILD_INFO = { sha: '505b2d2', date: '2026-08-27T20:15:03.753Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -40,7 +40,7 @@ var App = (() => {
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
-    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu extrait", labelEn: "Drive folder \u2014 extracted content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail et de chaque document scann\xE9 \u2014 repris tel quel dans les Markdown du GEM.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread and each scanned document \u2014 reused as-is in the GEM Markdown files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -140,6 +140,23 @@ var App = (() => {
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
     return Object.values(schema).map((f) => f.column);
+  }
+  var MODULE_WRITERS = ["rag", "backlog", "planner"];
+  function partitionSheetName(base, writer) {
+    return `${base}_${writer.toUpperCase()}`;
+  }
+  function mergePartitionRows(groups) {
+    const byId = /* @__PURE__ */ new Map();
+    groups.forEach((rows) => {
+      rows.forEach((row) => {
+        if (!byId.has(row.id)) byId.set(row.id, row);
+      });
+    });
+    return Array.from(byId.values()).filter((row) => row.status !== "deleted");
+  }
+  function existingSheetNames(spreadsheetId, candidates) {
+    const present = new Set(SpreadsheetApp.openById(spreadsheetId).getSheets().map((sheet) => sheet.getName()));
+    return candidates.filter((name) => present.has(name));
   }
   function findWorkbookInFolder_(parentFolderId, title) {
     const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
@@ -466,7 +483,11 @@ var App = (() => {
   };
 
   // ../core/src/labels/index.ts
-  var ENTITY_LABELS_RAG_SHEET_NAME = "ENTITY_LABELS_RAG";
+  var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
+  function entityLabelsSheetName(writer) {
+    return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
+  }
+  var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
   var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
   var ENTITY_LABELS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -485,23 +506,43 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  var ensuredSpreadsheetId = "";
-  function ensureSheet_(spreadsheetId) {
-    if (ensuredSpreadsheetId === spreadsheetId) return;
+  function entityLabelsPartitionSheets() {
+    return MODULE_WRITERS.map((writer) => [entityLabelsSheetName(writer), ENTITY_LABELS_SCHEMA]);
+  }
+  var ensuredSheets = /* @__PURE__ */ new Set();
+  function ensureSheet_(spreadsheetId, sheetName) {
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredSheets.has(key)) return;
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      if (ensuredSpreadsheetId !== spreadsheetId) {
-        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
-        ensuredSpreadsheetId = spreadsheetId;
+      if (!ensuredSheets.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[sheetName, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+        ensuredSheets.add(key);
       }
     } finally {
       lock.releaseLock();
     }
   }
-  function repo(spreadsheetId) {
-    ensureSheet_(spreadsheetId);
-    return new SheetRepository(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+  function writeRepo_(spreadsheetId, writer) {
+    const sheetName = entityLabelsSheetName(writer);
+    ensureSheet_(spreadsheetId, sheetName);
+    return new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA);
+  }
+  function readAll_(spreadsheetId, predicate, writers) {
+    const wanted = writers && writers.length ? writers : MODULE_WRITERS;
+    const sheetNames = existingSheetNames(spreadsheetId, wanted.map(entityLabelsSheetName));
+    const groups = sheetNames.map(
+      (sheetName) => new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA).findAll(true).filter(predicate)
+    );
+    return mergePartitionRows(groups);
+  }
+  function matchesEntityLabelFilter(row, filter) {
+    if (!filter) return true;
+    if (filter.entityId && row.entityId !== filter.entityId) return false;
+    if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
+    if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+    return true;
   }
   function canOverwriteWithSuggestion(existing) {
     return !existing || existing.validationStatus === "suggested";
@@ -602,9 +643,20 @@ var App = (() => {
      * sans changement — alors aucune écriture ni relecture). Remplace un
      * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
      * relisant toute la feuille sans cache.
+     *
+     * Lit et écrit **la seule partition de `writer`**, là où `forEntity` et
+     * `list` lisent l'union. Deux raisons : `planEntityLabelWrites` produit
+     * des `toUpdate` ciblant des lignes existantes, qui iraient donc écrire
+     * chez un autre écrivain si le plan était calculé sur l'union ; et un
+     * scan appelle cette méthode une fois par entité, où deux lectures de
+     * feuille supplémentaires se paieraient à chaque document. Les codes
+     * effectifs renvoyés restent donc ceux de la partition — correct tant
+     * qu'un type d'entité n'est labellisé que par un module (rag pose les
+     * labels de DOC/CHK/THR, backlog ceux de DEC/RSK), ce que la règle d'or
+     * #7 garantit déjà pour l'entité elle-même.
      */
-    static reconcile(indexSpreadsheetId, entityId, plan) {
-      const r = repo(indexSpreadsheetId);
+    static reconcile(indexSpreadsheetId, writer, entityId, plan) {
+      const r = writeRepo_(indexSpreadsheetId, writer);
       const existingRows = r.findBy((row) => row.entityId === entityId);
       const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
       if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
@@ -613,10 +665,10 @@ var App = (() => {
       return computeEffectiveCodes(r.findBy((row) => row.entityId === entityId));
     }
     static forEntity(indexSpreadsheetId, entityId) {
-      return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
+      return readAll_(indexSpreadsheetId, (row) => row.entityId === entityId);
     }
     static list(indexSpreadsheetId, filter) {
-      return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+      return readAll_(indexSpreadsheetId, (row) => matchesEntityLabelFilter(row, filter), filter == null ? void 0 : filter.writers);
     }
   };
   function dedupe(codes) {
@@ -889,6 +941,40 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
+  var DECISIONS_SHEET_NAME = "DECISIONS";
+  var DECISIONS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    objet: { column: "objet", type: "string" },
+    decision: { column: "decision", type: "string" },
+    alternativesEcartees: { column: "alternativesEcartees", type: "string" },
+    motif: { column: "motif", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateDecision: { column: "dateDecision", type: "string" },
+    dateEffet: { column: "dateEffet", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    decideurs: { column: "decideurs", type: "stringArray" },
+    projetPrincipal: { column: "projetPrincipal", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  var RAID_SHEET_NAME = "RAID";
+  var RAID_SCHEMA = {
+    id: { column: "id", type: "string" },
+    type: { column: "type", type: "string" },
+    libelle: { column: "libelle", type: "string" },
+    probabilite: { column: "probabilite", type: "string" },
+    impact: { column: "impact", type: "string" },
+    mitigation: { column: "mitigation", type: "string" },
+    proprietaire: { column: "proprietaire", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
   var CLASSIFICATION_RULES_SHEET_NAME = "CLASSIFICATION_RULES";
   var CLASSIFICATION_RULES_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -925,7 +1011,9 @@ var App = (() => {
     [CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA],
     [MEETINGS_SHEET_NAME, MEETINGS_SCHEMA],
     [THREADS_SHEET_NAME, THREADS_SCHEMA],
-    [EMAILS_SHEET_NAME, EMAILS_SCHEMA]
+    [EMAILS_SHEET_NAME, EMAILS_SCHEMA],
+    [DECISIONS_SHEET_NAME, DECISIONS_SCHEMA],
+    [RAID_SHEET_NAME, RAID_SCHEMA]
   ];
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v4";
@@ -1195,6 +1283,26 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /**
+     * Décisions confirmées, candidates et historiques (§7). Lecture ouverte
+     * aux trois modules ; seul `backlog` écrit. Le filtrage fin « par projet
+     * et par sujet » ne se fait PAS ici : il passe par les labels validés
+     * (§6.5), `projetPrincipal` n'étant qu'une projection d'affichage.
+     */
+    static decisions(filter) {
+      let all = decisionsRepo().findAll();
+      if (filter == null ? void 0 : filter.statut) all = all.filter((d) => d.statut === filter.statut);
+      if (filter == null ? void 0 : filter.projetPrincipal) all = all.filter((d) => d.projetPrincipal === filter.projetPrincipal);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((d) => d.confidentiality === filter.confidentiality);
+      return all;
+    }
+    /** Éléments RAID — mêmes règles de lecture/écriture que `decisions`. */
+    static raid(filter) {
+      let all = raidRepo().findAll();
+      if (filter == null ? void 0 : filter.type) all = all.filter((r) => r.type === filter.type);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((r) => r.confidentiality === filter.confidentiality);
+      return all;
+    }
     /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
     static entityLabels(filter) {
       return EntityLabels.list(indexId(), filter);
@@ -1277,9 +1385,41 @@ var App = (() => {
   function emailsRepo() {
     return new SheetRepository(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
   }
+  var ensuredPmoSheetsSpreadsheetId = "";
+  function ensurePmoSheets_() {
+    const spreadsheetId = indexId();
+    if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
+          [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
+          [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
+        ]);
+        ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function decisionsRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
+  }
+  function raidRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
+  }
 
   // ../core/src/links/index.ts
-  var LINKS_SHEET_NAME = "LINKS";
+  var LINKS_SHEET_BASE = "LINKS";
+  function linksSheetName(writer) {
+    return partitionSheetName(LINKS_SHEET_BASE, writer);
+  }
+  function linksPartitionSheets() {
+    return MODULE_WRITERS.map((writer) => [linksSheetName(writer), LINKS_SCHEMA]);
+  }
   var LINKS_SCHEMA = {
     id: { column: "id", type: "string" },
     sourceId: { column: "sourceId", type: "string" },
@@ -1719,7 +1859,11 @@ ${stack}`
     const indexSpreadsheetId = ensureWorkbook(
       config.indexSpreadsheetId,
       INDEX_WORKBOOK_TITLE2,
-      toColumnSheets_([...INDEX_SHEET_SCHEMAS, [LINKS_SHEET_NAME, LINKS_SCHEMA]]),
+      // rag crée le classeur partagé (§3.8), donc il y pose les six
+      // partitions d'un coup — backlog et planner n'ont jamais à créer une
+      // feuille chez le voisin, et `ENTITY_LABELS_RAG` déjà présent est
+      // conservé tel quel par ensureWorkbook.
+      toColumnSheets_([...INDEX_SHEET_SCHEMAS, ...linksPartitionSheets(), ...entityLabelsPartitionSheets()]),
       rootFolderId
     );
     const ragFolderId = DriveIndex.ensureFolder(RAG_MODULE_FOLDER_NAME, rootFolderId);
@@ -2059,8 +2203,8 @@ ${line.text}` : line.text).join("\n\n");
     const file = resolved.file;
     const governedProjectCodes = resolved.projectCodes;
     const governedLabelCodes = resolved.labelCodes;
-    const repo2 = documentsRepo();
-    const existing = repo2.findAll().find((document) => document.driveId === file.fileId) || null;
+    const repo = documentsRepo();
+    const existing = repo.findAll().find((document) => document.driveId === file.fileId) || null;
     const extraction = extractContent(file.fileId, file.mimeType);
     const cleanedChunks = extraction.chunks.map((chunk) => ({ stableKey: chunk.stableKey, anchor: chunk.anchor, text: cleanExtractedText(chunk.text) })).filter((chunk) => chunk.text);
     const cleanedText = cleanedChunks.map((chunk) => chunk.text).join("\n\n");
@@ -2068,7 +2212,7 @@ ${line.text}` : line.text).join("\n\n");
     const unchanged = existing && !DriveIndex.hasChanged(existing.contentHash, cleanedText) && existing.extractorVersion === EXTRACTOR_VERSION && existing.chunkerVersion === CHUNKER_VERSION;
     if (unchanged) {
       if (projectedProjectCode && existing.projectCode !== projectedProjectCode) {
-        repo2.update(existing.id, { projectCode: projectedProjectCode });
+        repo.update(existing.id, { projectCode: projectedProjectCode });
       }
       return;
     }
@@ -2091,7 +2235,7 @@ ${line.text}` : line.text).join("\n\n");
     if (plan.revisionsToInsert.length) {
       chunkRevisionsRepo().insertManyWithId(plan.revisionsToInsert.map((revision) => ({ ...revision, contentFileId })));
     }
-    const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, documentId, {
+    const effectiveLabels = EntityLabels.reconcile(config.indexSpreadsheetId, "rag", documentId, {
       suggested: classification.labels.map((labelCode) => ({ labelCode })),
       validated: governedLabelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
       reconcileOrigins: ["manual"]
@@ -2118,9 +2262,9 @@ ${line.text}` : line.text).join("\n\n");
       writable: DriveIndex.isWritable(file.fileId)
     };
     if (existing) {
-      repo2.update(existing.id, patch);
+      repo.update(existing.id, patch);
     } else {
-      repo2.insertWithId({ ...patch, id: documentId, author: "", replacedBy: "" });
+      repo.insertWithId({ ...patch, id: documentId, author: "", replacedBy: "" });
     }
   }
 
@@ -2338,7 +2482,7 @@ ${line.text}` : line.text).join("\n\n");
     const appliedGmailLabelIds = /* @__PURE__ */ new Set();
     messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
     const contentLabelCodes = Array.from(appliedGmailLabelIds).filter((id) => gmailLabelById.has(id) && !routingLabelIds.has(id)).map((id) => sanitizeLabelCode(gmailLabelById.get(id))).filter(Boolean);
-    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, "rag", threadId, {
       validated: contentLabelCodes.map((labelCode) => ({ labelCode, origin: "gmail" })),
       reconcileOrigins: ["gmail"]
     });
@@ -2372,8 +2516,8 @@ ${line.text}` : line.text).join("\n\n");
     result.messagesIngested += ingestNewMails(threadId, messages);
   }
   function ingestNewMails(threadId, messages) {
-    const repo2 = emailsRepo();
-    const known = new Set(repo2.findAll().filter((m) => m.threadId === threadId).map((m) => m.gmailMessageId));
+    const repo = emailsRepo();
+    const known = new Set(repo.findAll().filter((m) => m.threadId === threadId).map((m) => m.gmailMessageId));
     const toInsert = messages.filter((m) => !known.has(m.id)).map((m) => ({
       threadId,
       gmailMessageId: m.id,
@@ -2382,7 +2526,7 @@ ${line.text}` : line.text).join("\n\n");
       hasAttachments: hasAttachments(m.payload),
       extractionDate: (/* @__PURE__ */ new Date()).toISOString()
     }));
-    if (toInsert.length > 0) repo2.insertMany(toInsert);
+    if (toInsert.length > 0) repo.insertMany(toInsert);
     return toInsert.length;
   }
   function headerValue(message, name) {
@@ -2560,7 +2704,7 @@ ${line.text}` : line.text).join("\n\n");
     return Array.from(targets).sort();
   }
   function upsertBinding_(targetId, shortcutId, targetName, kind, projectCodes, labelCodes) {
-    const repo2 = driveSourcesRepo();
+    const repo = driveSourcesRepo();
     const patch = {
       driveId: targetId,
       shortcutId,
@@ -2571,26 +2715,26 @@ ${line.text}` : line.text).join("\n\n");
       labelCodes,
       status: "active"
     };
-    const initialMatches = repo2.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
+    const initialMatches = repo.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
     if (initialMatches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
     const reservedId = initialMatches.length ? "" : Ids.next("SRC");
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      const matches = repo2.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
+      const matches = repo.findAll(true).filter((source) => source.itemType === "file" && source.driveId === targetId);
       if (matches.length > 1) throw new ValidationError(`Duplicate DRIVE_SOURCES bindings for file ${targetId}.`);
       const existing = matches[0];
-      return existing ? repo2.update(existing.id, patch) : repo2.insertWithId({ id: reservedId, ...patch });
+      return existing ? repo.update(existing.id, patch) : repo.insertWithId({ id: reservedId, ...patch });
     } finally {
       lock.releaseLock();
     }
   }
   function updateLegacyDocumentProjection_(targetId, projectCodes, labelCodes, kind) {
-    const repo2 = documentsRepo();
-    const document = repo2.findAll(true).find((entry) => entry.driveId === targetId);
+    const repo = documentsRepo();
+    const document = repo.findAll(true).find((entry) => entry.driveId === targetId);
     if (!document) return;
     const indexSpreadsheetId = getConfig().indexSpreadsheetId;
-    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, document.id, {
+    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, "rag", document.id, {
       validated: labelCodes.map((labelCode) => ({ labelCode, origin: "manual" })),
       reconcileOrigins: ["manual"]
     });
@@ -2599,7 +2743,7 @@ ${line.text}` : line.text).join("\n\n");
     };
     if (projectCodes.length) patch.projectCode = projectCodes[0];
     if (kind === "meetingNote") patch.typeCode = "NOTE_REUNION";
-    repo2.update(document.id, patch);
+    repo.update(document.id, patch);
   }
   function resetDriveCursor_() {
     JobRunner.resetCursor(DRIVE_SCAN_JOB_NAME);
@@ -2653,12 +2797,12 @@ ${line.text}` : line.text).join("\n\n");
       (candidate) => candidate.sourceId === sourceIdOrShortcutId || candidate.shortcutId === sourceIdOrShortcutId
     );
     if (!source) throw new ValidationError(`Drive source "${sourceIdOrShortcutId}" not found.`);
-    const repo2 = driveSourcesRepo();
-    let binding = source.sourceId ? repo2.findById(source.sourceId) : repo2.findAll(true).find((row) => row.driveId === source.targetId);
+    const repo = driveSourcesRepo();
+    let binding = source.sourceId ? repo.findById(source.sourceId) : repo.findAll(true).find((row) => row.driveId === source.targetId);
     if (!binding && source.targetId) {
       binding = upsertBinding_(source.targetId, source.shortcutId, source.targetName, source.kind, [], []);
     }
-    if (binding && binding.status !== "deleted") repo2.softDelete(binding.id);
+    if (binding && binding.status !== "deleted") repo.softDelete(binding.id);
     if (source.shortcutId) {
       try {
         DriveIndex.trashFile(source.shortcutId);

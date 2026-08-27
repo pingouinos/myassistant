@@ -174,7 +174,7 @@ function processThread(
     .filter(id => gmailLabelById.has(id) && !routingLabelIds.has(id))
     .map(id => sanitizeLabelCode(gmailLabelById.get(id)!))
     .filter(Boolean);
-  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, threadId, {
+  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, 'rag', threadId, {
     validated: contentLabelCodes.map(labelCode => ({ labelCode, origin: 'gmail' as const })),
     reconcileOrigins: ['gmail']
   });

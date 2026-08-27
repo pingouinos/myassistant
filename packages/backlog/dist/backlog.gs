@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 8dbda40 — 2026-08-22T14:11:11.482Z
+ * Build   : 505b2d2 — 2026-08-27T20:15:03.461Z
  */
-var BUILD_INFO = { sha: '8dbda40', date: '2026-08-22T14:11:11.482Z' };
+var BUILD_INFO = { sha: '505b2d2', date: '2026-08-27T20:15:03.461Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -38,7 +38,7 @@ var App = (() => {
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
-    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS/DECISIONS/RAID de backlog.", descriptionEn: "backlog's ACTIONS/DECISIONS/RAID workbook.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
     { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
     { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu extrait", labelEn: "Drive folder \u2014 extracted content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail et de chaque document scann\xE9 \u2014 repris tel quel dans les Markdown du GEM.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread and each scanned document \u2014 reused as-is in the GEM Markdown files.", required: false, type: "string", modules: ["rag"], section: "sources" },
@@ -148,6 +148,23 @@ var App = (() => {
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
     return Object.values(schema).map((f) => f.column);
+  }
+  var MODULE_WRITERS = ["rag", "backlog", "planner"];
+  function partitionSheetName(base, writer) {
+    return `${base}_${writer.toUpperCase()}`;
+  }
+  function mergePartitionRows(groups) {
+    const byId = /* @__PURE__ */ new Map();
+    groups.forEach((rows) => {
+      rows.forEach((row) => {
+        if (!byId.has(row.id)) byId.set(row.id, row);
+      });
+    });
+    return Array.from(byId.values()).filter((row) => row.status !== "deleted");
+  }
+  function existingSheetNames(spreadsheetId, candidates) {
+    const present = new Set(SpreadsheetApp.openById(spreadsheetId).getSheets().map((sheet) => sheet.getName()));
+    return candidates.filter((name) => present.has(name));
   }
   function findWorkbookInFolder_(parentFolderId, title) {
     const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
@@ -460,7 +477,11 @@ var App = (() => {
   };
 
   // ../core/src/labels/index.ts
-  var ENTITY_LABELS_RAG_SHEET_NAME = "ENTITY_LABELS_RAG";
+  var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
+  function entityLabelsSheetName(writer) {
+    return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
+  }
+  var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
   var INDEX_WORKBOOK_TITLE = "MyAssistant_Index";
   var ENTITY_LABELS_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -479,23 +500,40 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  var ensuredSpreadsheetId = "";
-  function ensureSheet_(spreadsheetId) {
-    if (ensuredSpreadsheetId === spreadsheetId) return;
+  var ensuredSheets = /* @__PURE__ */ new Set();
+  function ensureSheet_(spreadsheetId, sheetName) {
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredSheets.has(key)) return;
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      if (ensuredSpreadsheetId !== spreadsheetId) {
-        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[ENTITY_LABELS_RAG_SHEET_NAME, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
-        ensuredSpreadsheetId = spreadsheetId;
+      if (!ensuredSheets.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[sheetName, schemaColumns(ENTITY_LABELS_SCHEMA)]]);
+        ensuredSheets.add(key);
       }
     } finally {
       lock.releaseLock();
     }
   }
-  function repo(spreadsheetId) {
-    ensureSheet_(spreadsheetId);
-    return new SheetRepository(spreadsheetId, ENTITY_LABELS_RAG_SHEET_NAME, ENTITY_LABELS_SCHEMA);
+  function writeRepo_(spreadsheetId, writer) {
+    const sheetName = entityLabelsSheetName(writer);
+    ensureSheet_(spreadsheetId, sheetName);
+    return new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA);
+  }
+  function readAll_(spreadsheetId, predicate, writers) {
+    const wanted = writers && writers.length ? writers : MODULE_WRITERS;
+    const sheetNames = existingSheetNames(spreadsheetId, wanted.map(entityLabelsSheetName));
+    const groups = sheetNames.map(
+      (sheetName) => new SheetRepository(spreadsheetId, sheetName, ENTITY_LABELS_SCHEMA).findAll(true).filter(predicate)
+    );
+    return mergePartitionRows(groups);
+  }
+  function matchesEntityLabelFilter(row, filter) {
+    if (!filter) return true;
+    if (filter.entityId && row.entityId !== filter.entityId) return false;
+    if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
+    if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+    return true;
   }
   function canOverwriteWithSuggestion(existing) {
     return !existing || existing.validationStatus === "suggested";
@@ -596,9 +634,20 @@ var App = (() => {
      * sans changement — alors aucune écriture ni relecture). Remplace un
      * appel par label (`suggest`/`setValidated`/`retireOrigin`), chacun
      * relisant toute la feuille sans cache.
+     *
+     * Lit et écrit **la seule partition de `writer`**, là où `forEntity` et
+     * `list` lisent l'union. Deux raisons : `planEntityLabelWrites` produit
+     * des `toUpdate` ciblant des lignes existantes, qui iraient donc écrire
+     * chez un autre écrivain si le plan était calculé sur l'union ; et un
+     * scan appelle cette méthode une fois par entité, où deux lectures de
+     * feuille supplémentaires se paieraient à chaque document. Les codes
+     * effectifs renvoyés restent donc ceux de la partition — correct tant
+     * qu'un type d'entité n'est labellisé que par un module (rag pose les
+     * labels de DOC/CHK/THR, backlog ceux de DEC/RSK), ce que la règle d'or
+     * #7 garantit déjà pour l'entité elle-même.
      */
-    static reconcile(indexSpreadsheetId, entityId, plan) {
-      const r = repo(indexSpreadsheetId);
+    static reconcile(indexSpreadsheetId, writer, entityId, plan) {
+      const r = writeRepo_(indexSpreadsheetId, writer);
       const existingRows = r.findBy((row) => row.entityId === entityId);
       const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
       if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
@@ -607,10 +656,10 @@ var App = (() => {
       return computeEffectiveCodes(r.findBy((row) => row.entityId === entityId));
     }
     static forEntity(indexSpreadsheetId, entityId) {
-      return repo(indexSpreadsheetId).findBy((row) => row.entityId === entityId);
+      return readAll_(indexSpreadsheetId, (row) => row.entityId === entityId);
     }
     static list(indexSpreadsheetId, filter) {
-      return repo(indexSpreadsheetId).findBy((row) => !(filter == null ? void 0 : filter.entityId) || row.entityId === filter.entityId);
+      return readAll_(indexSpreadsheetId, (row) => matchesEntityLabelFilter(row, filter), filter == null ? void 0 : filter.writers);
     }
   };
   function dedupe(codes) {
@@ -819,6 +868,60 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
+  var DECISION_FROZEN_FIELDS = ["objet", "decision", "alternativesEcartees", "motif", "dateEffet"];
+  var DECISIONS_SHEET_NAME = "DECISIONS";
+  var DECISIONS_SCHEMA = {
+    id: { column: "id", type: "string" },
+    objet: { column: "objet", type: "string" },
+    decision: { column: "decision", type: "string" },
+    alternativesEcartees: { column: "alternativesEcartees", type: "string" },
+    motif: { column: "motif", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateDecision: { column: "dateDecision", type: "string" },
+    dateEffet: { column: "dateEffet", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    decideurs: { column: "decideurs", type: "stringArray" },
+    projetPrincipal: { column: "projetPrincipal", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  function isDecisionFrozen(statut) {
+    return statut !== "candidate";
+  }
+  function decisionFrozenViolations(current, patch) {
+    if (!isDecisionFrozen(current.statut)) return [];
+    return DECISION_FROZEN_FIELDS.filter(
+      (field) => patch[field] !== void 0 && patch[field] !== current[field]
+    );
+  }
+  function isAllowedDecisionTransition(from, to) {
+    if (from === to) return true;
+    if (from === "candidate") return to === "confirmed" || to === "revoked";
+    if (from === "confirmed") return to === "superseded" || to === "revoked";
+    return false;
+  }
+  var RAID_TYPES = ["risque", "hypothese", "issue", "dependance"];
+  var RAID_SHEET_NAME = "RAID";
+  var RAID_SCHEMA = {
+    id: { column: "id", type: "string" },
+    type: { column: "type", type: "string" },
+    libelle: { column: "libelle", type: "string" },
+    probabilite: { column: "probabilite", type: "string" },
+    impact: { column: "impact", type: "string" },
+    mitigation: { column: "mitigation", type: "string" },
+    proprietaire: { column: "proprietaire", type: "string" },
+    statut: { column: "statut", type: "string" },
+    dateRevue: { column: "dateRevue", type: "string" },
+    confidentiality: { column: "confidentiality", type: "string" },
+    createdAt: { column: "createdAt", type: "date" },
+    updatedAt: { column: "updatedAt", type: "date" },
+    status: { column: "status", type: "string" }
+  };
+  function isValidRaidType(value) {
+    return typeof value === "string" && RAID_TYPES.includes(value);
+  }
   var CLASSIFICATION_RULES_SHEET_NAME = "CLASSIFICATION_RULES";
   var CLASSIFICATION_RULES_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -1105,6 +1208,26 @@ var App = (() => {
       if (filter == null ? void 0 : filter.confidentiality) all = all.filter((t) => t.confidentiality === filter.confidentiality);
       return all;
     }
+    /**
+     * Décisions confirmées, candidates et historiques (§7). Lecture ouverte
+     * aux trois modules ; seul `backlog` écrit. Le filtrage fin « par projet
+     * et par sujet » ne se fait PAS ici : il passe par les labels validés
+     * (§6.5), `projetPrincipal` n'étant qu'une projection d'affichage.
+     */
+    static decisions(filter) {
+      let all = decisionsRepo().findAll();
+      if (filter == null ? void 0 : filter.statut) all = all.filter((d) => d.statut === filter.statut);
+      if (filter == null ? void 0 : filter.projetPrincipal) all = all.filter((d) => d.projetPrincipal === filter.projetPrincipal);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((d) => d.confidentiality === filter.confidentiality);
+      return all;
+    }
+    /** Éléments RAID — mêmes règles de lecture/écriture que `decisions`. */
+    static raid(filter) {
+      let all = raidRepo().findAll();
+      if (filter == null ? void 0 : filter.type) all = all.filter((r) => r.type === filter.type);
+      if (filter == null ? void 0 : filter.confidentiality) all = all.filter((r) => r.confidentiality === filter.confidentiality);
+      return all;
+    }
     /** Labels génériques par entité — délègue à core/labels, qui porte le partitionnement par écrivain. */
     static entityLabels(filter) {
       return EntityLabels.list(indexId(), filter);
@@ -1158,9 +1281,42 @@ var App = (() => {
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
   }
+  var ensuredPmoSheetsSpreadsheetId = "";
+  function ensurePmoSheets_() {
+    const spreadsheetId = indexId();
+    if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
+          [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
+          [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
+        ]);
+        ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function decisionsRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
+  }
+  function raidRepo() {
+    ensurePmoSheets_();
+    return new SheetRepository(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
+  }
 
   // ../core/src/links/index.ts
-  var LINKS_SHEET_NAME = "LINKS";
+  var LINKS_SHEET_BASE = "LINKS";
+  var LEGACY_LINKS_SHEET_NAME = "LINKS";
+  function linksSheetName(writer) {
+    return partitionSheetName(LINKS_SHEET_BASE, writer);
+  }
+  function linksReadOrder() {
+    return [...MODULE_WRITERS.map(linksSheetName), LEGACY_LINKS_SHEET_NAME];
+  }
   var LINKS_SCHEMA = {
     id: { column: "id", type: "string" },
     sourceId: { column: "sourceId", type: "string" },
@@ -1171,34 +1327,72 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  var LinkGraph = class _LinkGraph {
-    static repo(referentielSpreadsheetId) {
-      return new SheetRepository(referentielSpreadsheetId, LINKS_SHEET_NAME, LINKS_SCHEMA);
+  var INDEX_WORKBOOK_TITLE3 = "MyAssistant_Index";
+  var ensuredSheets2 = /* @__PURE__ */ new Set();
+  function ensurePartition_(spreadsheetId, sheetName) {
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredSheets2.has(key)) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (!ensuredSheets2.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE3, [[sheetName, schemaColumns(LINKS_SCHEMA)]]);
+        ensuredSheets2.add(key);
+      }
+    } finally {
+      lock.releaseLock();
     }
+  }
+  function writeRepo_2(spreadsheetId, writer) {
+    const sheetName = linksSheetName(writer);
+    ensurePartition_(spreadsheetId, sheetName);
+    return new SheetRepository(spreadsheetId, sheetName, LINKS_SCHEMA);
+  }
+  function readAll_2(spreadsheetId) {
+    const groups = existingSheetNames(spreadsheetId, linksReadOrder()).map(
+      (sheetName) => new SheetRepository(spreadsheetId, sheetName, LINKS_SCHEMA).findAll(true)
+    );
+    return mergePartitionRows(groups);
+  }
+  var LinkGraph = class {
     /**
      * Idempotent : la même arête (source, relation, cible) ne crée jamais de
      * doublon, l'ID étant dérivé du contenu — un second passage du
      * connecteur qui relie deux fois les mêmes entités est donc un no-op.
+     * `writer` désigne la partition écrite, jamais l'auteur métier (c'est
+     * `createdBy`) : un module n'écrit que dans la sienne.
      */
-    static link(referentielSpreadsheetId, sourceId, targetId, relation, createdBy = "") {
-      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
+    static link(indexSpreadsheetId, writer, sourceId, targetId, relation, createdBy = "") {
+      const repo = writeRepo_2(indexSpreadsheetId, writer);
       const id = Ids.linkId(sourceId, relation, targetId);
-      const existing = repo2.findById(id);
+      const existing = repo.findById(id);
       if (existing) return existing;
-      return repo2.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
+      return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
     }
     /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
-    static neighbors(referentielSpreadsheetId, id, relation) {
-      return _LinkGraph.repo(referentielSpreadsheetId).findAll().filter((l) => l.sourceId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.targetId, relation: l.relation }));
+    static neighbors(indexSpreadsheetId, id, relation) {
+      return readAll_2(indexSpreadsheetId).filter((l) => l.sourceId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.targetId, relation: l.relation }));
     }
     /** Entités qui référencent `id` (arêtes entrantes), optionnellement filtrées par relation. */
-    static backlinks(referentielSpreadsheetId, id, relation) {
-      return _LinkGraph.repo(referentielSpreadsheetId).findAll().filter((l) => l.targetId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.sourceId, relation: l.relation }));
+    static backlinks(indexSpreadsheetId, id, relation) {
+      return readAll_2(indexSpreadsheetId).filter((l) => l.targetId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.sourceId, relation: l.relation }));
     }
-    static unlink(referentielSpreadsheetId, sourceId, targetId, relation) {
-      const repo2 = _LinkGraph.repo(referentielSpreadsheetId);
+    /**
+     * Retire l'arête de la partition de `writer`. Une arête encore présente
+     * dans la feuille héritée est masquée par le `deleted` de la partition
+     * (voir `mergePartitionRows`), pas supprimée sur place : ce module
+     * n'écrit jamais hors de sa partition.
+     */
+    static unlink(indexSpreadsheetId, writer, sourceId, targetId, relation) {
+      const repo = writeRepo_2(indexSpreadsheetId, writer);
       const id = Ids.linkId(sourceId, relation, targetId);
-      if (repo2.findById(id)) repo2.softDelete(id);
+      if (repo.findById(id)) {
+        repo.softDelete(id);
+        return;
+      }
+      if (readAll_2(indexSpreadsheetId).some((l) => l.id === id)) {
+        repo.insertWithId({ id, sourceId, targetId, relation, createdBy: writer, status: "deleted" });
+      }
     }
   };
 
@@ -1597,8 +1791,184 @@ ${stack}`
       comments: "",
       sourceId: input.sourceId
     });
-    LinkGraph.link(getConfig().indexSpreadsheetId, entity.id, input.sourceId, input.relation, "backlog.sync");
+    LinkGraph.link(getConfig().indexSpreadsheetId, "backlog", entity.id, input.sourceId, input.relation, "backlog.sync");
     return toPayload(entity);
+  }
+
+  // src/service/decisions.ts
+  var PROBATIVE_RELATIONS = ["derived_from", "confirmed_by", "supports", "contradicts"];
+  function isProbativeRelation(relation) {
+    return PROBATIVE_RELATIONS.indexOf(relation) !== -1;
+  }
+  function evidenceTargetRejection(relation, targetId) {
+    if (!targetId) return "Un lien de preuve exige une cible.";
+    if (isProbativeRelation(relation) && targetId.indexOf("CHK-") === 0) {
+      return `Une relation probatoire (${relation}) ne peut pas cibler le chunk ${targetId}, dont le texte change \xE0 chaque scan : viser sa r\xE9vision fig\xE9e (CRV-) ou la source enti\xE8re.`;
+    }
+    return null;
+  }
+  function indexId2() {
+    return getConfig().indexSpreadsheetId;
+  }
+  function toPayload2(entity) {
+    return {
+      id: entity.id,
+      objet: entity.objet,
+      decision: entity.decision,
+      alternativesEcartees: entity.alternativesEcartees,
+      motif: entity.motif,
+      statut: entity.statut,
+      dateDecision: entity.dateDecision,
+      dateEffet: entity.dateEffet,
+      dateRevue: entity.dateRevue,
+      decideurs: entity.decideurs,
+      projetPrincipal: entity.projetPrincipal,
+      confidentiality: entity.confidentiality,
+      labels: EntityLabels.forEntity(indexId2(), entity.id).filter((row) => row.disposition !== "exclude").map((row) => row.labelCode),
+      evidence: LinkGraph.neighbors(indexId2(), entity.id)
+    };
+  }
+  function createDecisionCandidate(input) {
+    if (!input.objet || !input.objet.trim()) throw new Error("Une d\xE9cision exige un objet.");
+    if (!input.decision || !input.decision.trim()) throw new Error("Une d\xE9cision exige son \xE9nonc\xE9.");
+    const entity = decisionsRepo().insert({
+      objet: input.objet.trim(),
+      decision: input.decision.trim(),
+      alternativesEcartees: input.alternativesEcartees || "",
+      motif: input.motif || "",
+      statut: "candidate",
+      dateDecision: input.dateDecision || "",
+      dateEffet: input.dateEffet || "",
+      dateRevue: input.dateRevue || "",
+      decideurs: input.decideurs || [],
+      projetPrincipal: input.projetPrincipal || "",
+      confidentiality: input.confidentiality || "restricted"
+    });
+    if (input.labels && input.labels.length) setDecisionLabels(entity.id, input.labels);
+    return toPayload2(entity);
+  }
+  function updateDecision(id, patch) {
+    const current = decisionsRepo().findById(id);
+    if (!current) throw new Error(`D\xE9cision introuvable : ${id}`);
+    const violations = decisionFrozenViolations(current, patch);
+    if (violations.length) {
+      throw new Error(
+        `D\xE9cision ${id} (${current.statut}) : ${violations.join(", ")} ne peuvent plus \xEAtre modifi\xE9s. Corriger une d\xE9cision confirm\xE9e demande une nouvelle d\xE9cision qui la remplace (supersedeDecision).`
+      );
+    }
+    if (patch.statut !== void 0 && patch.statut !== current.statut) {
+      throw new Error(
+        `D\xE9cision ${id} : le statut ne se change pas par une \xE9dition. Utiliser confirmDecision, supersedeDecision ou revokeDecision.`
+      );
+    }
+    return toPayload2(decisionsRepo().update(id, patch));
+  }
+  function confirmDecision(id) {
+    const current = decisionsRepo().findById(id);
+    if (!current) throw new Error(`D\xE9cision introuvable : ${id}`);
+    if (!isAllowedDecisionTransition(current.statut, "confirmed")) {
+      throw new Error(`Transition interdite : ${current.statut} vers confirmed.`);
+    }
+    const labels = EntityLabels.forEntity(indexId2(), id).filter((row) => row.disposition !== "exclude");
+    if (!labels.length) {
+      throw new Error(
+        `D\xE9cision ${id} : au moins un label est requis avant confirmation, sans quoi elle n'appara\xEEtrait dans aucun scope ni aucune recherche.`
+      );
+    }
+    const repo = decisionsRepo();
+    const confirmed = repo.update(id, { statut: "confirmed" });
+    const toSupersede = LinkGraph.neighbors(indexId2(), id, "supersedes").map(({ id: supersededId }) => repo.findById(supersededId)).filter((row) => !!row && isAllowedDecisionTransition(row.statut, "superseded")).map((row) => ({ id: row.id, statut: "superseded" }));
+    if (toSupersede.length) repo.updateMany(toSupersede);
+    return toPayload2(confirmed);
+  }
+  function supersedeDecision(supersededId, input) {
+    const superseded = decisionsRepo().findById(supersededId);
+    if (!superseded) throw new Error(`D\xE9cision introuvable : ${supersededId}`);
+    const replacement = createDecisionCandidate(input);
+    LinkGraph.link(indexId2(), "backlog", replacement.id, supersededId, "supersedes", "backlog.decisions");
+    return { ...replacement, evidence: LinkGraph.neighbors(indexId2(), replacement.id) };
+  }
+  function revokeDecision(id) {
+    const current = decisionsRepo().findById(id);
+    if (!current) throw new Error(`D\xE9cision introuvable : ${id}`);
+    if (!isAllowedDecisionTransition(current.statut, "revoked")) {
+      throw new Error(`Transition interdite : ${current.statut} vers revoked.`);
+    }
+    return toPayload2(decisionsRepo().update(id, { statut: "revoked" }));
+  }
+  function linkDecisionEvidence(id, targetId, relation) {
+    const current = decisionsRepo().findById(id);
+    if (!current) throw new Error(`D\xE9cision introuvable : ${id}`);
+    const rejection = evidenceTargetRejection(relation, targetId);
+    if (rejection) throw new Error(rejection);
+    LinkGraph.link(indexId2(), "backlog", id, targetId, relation, "backlog.decisions");
+    return toPayload2(current);
+  }
+  function setDecisionLabels(id, labelCodes) {
+    return EntityLabels.reconcile(indexId2(), "backlog", id, {
+      validated: labelCodes.map((labelCode) => ({ labelCode, origin: "manual", validatedBy: "backlog.decisions" })),
+      reconcileOrigins: ["manual"]
+    });
+  }
+  function listDecisions(filter) {
+    return Referentiel.decisions(filter).map(toPayload2);
+  }
+  var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
+  var UNACCENTED = "aaaceeeeiioouuuy";
+  function normalize(value) {
+    const lower = (value || "").toLowerCase();
+    let out = "";
+    for (let i = 0; i < lower.length; i++) {
+      const index = ACCENTED.indexOf(lower.charAt(i));
+      out += index === -1 ? lower.charAt(i) : UNACCENTED.charAt(index);
+    }
+    return out;
+  }
+  function matchesDecisionQuery(decision, labelCodes, query) {
+    if (query.statut && decision.statut !== query.statut) return false;
+    if (query.labelCodes && query.labelCodes.length) {
+      const carried = {};
+      labelCodes.forEach((code) => {
+        carried[code] = true;
+      });
+      if (!query.labelCodes.every((code) => carried[code])) return false;
+    }
+    if (query.text && query.text.trim()) {
+      const needle = normalize(query.text.trim());
+      const haystack = normalize([decision.objet, decision.decision, decision.motif, decision.alternativesEcartees].join("  "));
+      if (haystack.indexOf(needle) === -1) return false;
+    }
+    return true;
+  }
+  function searchDecisions(query) {
+    const labelsByDecision = {};
+    EntityLabels.list(indexId2(), { entityIdPrefix: "DEC-", writers: ["backlog"] }).filter((row) => row.disposition !== "exclude").forEach((row) => {
+      if (!labelsByDecision[row.entityId]) labelsByDecision[row.entityId] = [];
+      labelsByDecision[row.entityId].push(row.labelCode);
+    });
+    return Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query)).map(toPayload2);
+  }
+  function listRaid(filter) {
+    return Referentiel.raid(filter);
+  }
+  function createRaid(input) {
+    if (!isValidRaidType(input.type)) throw new Error(`Type RAID inconnu : ${input.type}`);
+    if (!input.libelle || !input.libelle.trim()) throw new Error("Un \xE9l\xE9ment RAID exige un libell\xE9.");
+    return raidRepo().insert({
+      type: input.type,
+      libelle: input.libelle.trim(),
+      probabilite: input.probabilite || "",
+      impact: input.impact || "",
+      mitigation: input.mitigation || "",
+      proprietaire: input.proprietaire || "",
+      statut: input.statut || "",
+      dateRevue: input.dateRevue || "",
+      confidentiality: input.confidentiality || "restricted"
+    });
+  }
+  function updateRaid(id, patch) {
+    if (!raidRepo().findById(id)) throw new Error(`\xC9l\xE9ment RAID introuvable : ${id}`);
+    return raidRepo().update(id, patch);
   }
 
   // src/sync/index.ts
@@ -3257,6 +3627,44 @@ function handleSaveSettings() {
     updateActionStatus(id, newStatus) {
       return updateActionStatus(id, newStatus);
     },
+    // --- DECISIONS (§7, D-014) — backlog est le seul écrivain -----------------
+    getDecisionsData() {
+      return listDecisions();
+    },
+    /** Recherche déterministe par facettes + texte, sans IA ni index (§6.5). */
+    searchDecisions(query) {
+      return searchDecisions(query);
+    },
+    createDecisionCandidate(input) {
+      return createDecisionCandidate(input);
+    },
+    updateDecision(id, patch) {
+      return updateDecision(id, patch);
+    },
+    confirmDecision(id) {
+      return confirmDecision(id);
+    },
+    supersedeDecision(supersededId, input) {
+      return supersedeDecision(supersededId, input);
+    },
+    revokeDecision(id) {
+      return revokeDecision(id);
+    },
+    linkDecisionEvidence(id, targetId, relation) {
+      return linkDecisionEvidence(id, targetId, relation);
+    },
+    setDecisionLabels(id, labelCodes) {
+      return setDecisionLabels(id, labelCodes);
+    },
+    getRaidData() {
+      return listRaid();
+    },
+    createRaid(input) {
+      return createRaid(input);
+    },
+    updateRaid(id, patch) {
+      return updateRaid(id, patch);
+    },
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.modules.includes("backlog"));
     },
@@ -3283,6 +3691,18 @@ function api_getActionsData() { return App.api.getActionsData(); }
 function api_createAction(p) { return App.api.createAction(p); }
 function api_updateAction(p) { return App.api.updateAction(p); }
 function api_updateActionStatus(id, status) { return App.api.updateActionStatus(id, status); }
+function api_getDecisionsData() { return App.api.getDecisionsData(); }
+function api_searchDecisions(q) { return App.api.searchDecisions(q); }
+function api_createDecisionCandidate(input) { return App.api.createDecisionCandidate(input); }
+function api_updateDecision(id, patch) { return App.api.updateDecision(id, patch); }
+function api_confirmDecision(id) { return App.api.confirmDecision(id); }
+function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id, input); }
+function api_revokeDecision(id) { return App.api.revokeDecision(id); }
+function api_linkDecisionEvidence(id, targetId, relation) { return App.api.linkDecisionEvidence(id, targetId, relation); }
+function api_setDecisionLabels(id, codes) { return App.api.setDecisionLabels(id, codes); }
+function api_getRaidData() { return App.api.getRaidData(); }
+function api_createRaid(input) { return App.api.createRaid(input); }
+function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
