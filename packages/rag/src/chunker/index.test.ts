@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DriveIndex, Ids, ChunkEntry, ChunkStatus } from '@myassistant/core';
+import { DriveIndex, Ids, ChunkEntry, ChunkStatus, estimateTokens } from '@myassistant/core';
 import { ExtractionChunk } from '../extractors';
 import { serializeJsonlCache, parseJsonlCache, renderChunkLinesAsText, reconcileChunks, JsonlChunkLine } from './index';
 
@@ -22,7 +22,10 @@ function chunk(overrides: Partial<ChunkEntry> = {}): ChunkEntry {
     summary: '',
     synthese: '',
     injectionLevelOverride: '',
-    tokensIntegral: 0,
+    // Cohérent avec le contentHash de 'Hello' ci-dessus : un fixture qui
+    // porterait 0 déclencherait le rattrapage de tokensIntegral et le test
+    // de no-op ne prouverait plus rien.
+    tokensIntegral: estimateTokens('Hello'),
     tokensSynthese: 0,
     chunkStatus: 'active' as ChunkStatus,
     createdAt: '2026-08-16T00:00:00.000Z',
@@ -127,7 +130,9 @@ describe('reconcileChunks', () => {
     const plan = reconcileChunks('DOC-000001', [extracted('body', 'Hello again', 'Anchor')], [existing], () => []);
 
     expect(plan.chunksToInsert).toEqual([]);
-    expect(plan.chunksToUpdate).toEqual([{ id: existing.id, chunkStatus: 'active', ordinal: 1, anchor: 'Anchor' }]);
+    expect(plan.chunksToUpdate).toEqual([
+      { id: existing.id, chunkStatus: 'active', ordinal: 1, anchor: 'Anchor', tokensIntegral: estimateTokens('Hello again') }
+    ]);
   });
 
   it('allocates ids only for genuinely new stableKeys, leaving matched ones untouched', () => {
@@ -143,5 +148,33 @@ describe('reconcileChunks', () => {
       }
     );
     expect(requestedCount).toBe(1);
+  });
+});
+
+describe('reconcileChunks — mesure du volume (§6.4)', () => {
+  it('measures every new chunk, so the corpus volume is known without rendering', () => {
+    const plan = reconcileChunks('DOC-000001', [extracted('body', 'Hello world')], [], () => ['CHK-000001']);
+    expect(plan.chunksToInsert[0].tokensIntegral).toBe(estimateTokens('Hello world'));
+  });
+
+  it('backfills a chunk written before the measurement existed', () => {
+    // Les lignes déjà en base portent 0 : un re-scan sans changement de
+    // contenu doit poser la valeur, sinon la jauge sous-estime le corpus
+    // tant que la source n'a pas bougé.
+    const existing = chunk({ contentHash: DriveIndex.contentHash('Hello'), tokensIntegral: 0 });
+    const plan = reconcileChunks('DOC-000001', [extracted('body', 'Hello')], [existing], () => []);
+    expect(plan.chunksToUpdate).toEqual([{ id: 'CHK-000001', tokensIntegral: estimateTokens('Hello') }]);
+  });
+
+  it('stays a no-op once the value is in place', () => {
+    const existing = chunk({ contentHash: DriveIndex.contentHash('Hello') });
+    const plan = reconcileChunks('DOC-000001', [extracted('body', 'Hello')], [existing], () => []);
+    expect(plan.chunksToUpdate).toEqual([]);
+  });
+
+  it('re-measures when the content changes', () => {
+    const existing = chunk({ contentHash: DriveIndex.contentHash('Old text'), tokensIntegral: estimateTokens('Old text') });
+    const plan = reconcileChunks('DOC-000001', [extracted('body', 'A much longer replacement text')], [existing], () => []);
+    expect(plan.chunksToUpdate[0].tokensIntegral).toBe(estimateTokens('A much longer replacement text'));
   });
 });

@@ -14,6 +14,7 @@ const footerFunctions = [
   'function api_triggerDriveScan() { return App.api.triggerDriveScan(); }',
   'function api_triggerMailScan() { return App.api.triggerMailScan(); }',
   'function api_triggerRenderMarkdown() { return App.api.triggerRenderMarkdown(); }',
+  'function api_getCorpusVolume() { return App.api.getCorpusVolume(); }',
   'function api_clearDriveQuarantine() { return App.api.clearDriveQuarantine(); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',

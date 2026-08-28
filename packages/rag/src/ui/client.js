@@ -56,6 +56,17 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) en index seul (contenu non publié)',
     'markdown.indexOnlyReason': '~{tokens} tokens — au-delà du budget par source ; aucun extrait publié, le GEM renvoie à l\'original',
     'markdown.heaviest': 'Sources les plus lourdes',
+    'volume.title': 'Volume du corpus',
+    'volume.desc': "Volume actuellement retenu pour le GEM, mesuré sans régénérer les fichiers.",
+    'volume.estimated': 'Estimation courante',
+    'volume.byProject': 'Par projet',
+    'volume.indexOnly': '{count} source(s) au-delà du plafond — contenu non publié',
+    'volume.lastRender': 'Dernier rendu réel',
+    'volume.lastRenderNever': 'aucun depuis le déploiement',
+    'volume.approxNote': "Estimation du contenu seul : le rendu ajoute front-matter, en-têtes et fichiers INDEX, non comptés ici. Le chiffre exact est celui du dernier rendu.",
+    'volume.measuredAt': 'Mesuré à',
+    'volume.projectLine': '{docs} doc / {threads} fil',
+    'volume.overCap': '{count} hors plafond',
     'stat.driveCursor': 'Curseur du scan Drive',
     'stat.quarantineCount': 'En quarantaine',
     'quarantine.empty': 'Aucun élément en quarantaine.',
@@ -287,6 +298,17 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) index-only (content not published)',
     'markdown.indexOnlyReason': '~{tokens} tokens — above the per-source budget; no excerpt published, the GEM points to the original',
     'markdown.heaviest': 'Heaviest sources',
+    'volume.title': 'Corpus volume',
+    'volume.desc': 'Volume currently selected for the GEM, measured without regenerating the files.',
+    'volume.estimated': 'Current estimate',
+    'volume.byProject': 'By project',
+    'volume.indexOnly': '{count} source(s) over the cap — content not published',
+    'volume.lastRender': 'Last actual render',
+    'volume.lastRenderNever': 'none since deployment',
+    'volume.approxNote': 'Content-only estimate: rendering adds front-matter, headers and INDEX files, not counted here. The exact figure is the last render.',
+    'volume.measuredAt': 'Measured at',
+    'volume.projectLine': '{docs} doc / {threads} threads',
+    'volume.overCap': '{count} over cap',
     'stat.driveCursor': 'Drive scan cursor',
     'stat.quarantineCount': 'Quarantined',
     'quarantine.empty': 'Nothing in quarantine.',
@@ -501,11 +523,14 @@ function setLang(lang) {
   // Les zones de résultat déjà affichées contiennent du texte figé dans
   // l'ancienne langue : on les revide plutôt que de les traduire en place,
   // plus simple et sans risque d'incohérence partielle.
-  ['drive-result', 'mail-result', 'render-result'].forEach(function (id) {
+  ['drive-result', 'mail-result', 'render-result', 'volume-result'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.innerHTML = '';
   });
   refreshStatus();
+  // La jauge porte des libellés traduits : on la relit plutôt que de la
+  // laisser vide après un changement de langue.
+  refreshCorpusVolume();
   if (configFormLoaded) { configFormLoaded = false; loadConfigForm(); }
   if (documentsLoaded) {
     // Les données ne changent pas avec la langue, seuls les libellés
@@ -2151,10 +2176,68 @@ document.getElementById('folder-picker').addEventListener('click', function (eve
 
 runAction('btn-drive-scan', 'api_triggerDriveScan', function (r, err) { renderDriveResult(r, err); refreshStatus(); });
 runAction('btn-mail-scan', 'api_triggerMailScan', renderMailResult);
-runAction('btn-render', 'api_triggerRenderMarkdown', renderMarkdownResult);
+function renderCorpusVolume(v, err) {
+  var el = document.getElementById('volume-result');
+  if (err) { el.innerHTML = '<div class="error-text">' + escapeHtml(errorMessage(err)) + '</div>'; return; }
+
+  var locale = currentLang === 'fr' ? 'fr-FR' : 'en-US';
+  var pct = Math.min(v.budgetUsedPercent, 100);
+  var tone = v.budgetUsedPercent >= 90 ? 'danger' : v.budgetUsedPercent >= 70 ? 'warn' : 'ok';
+
+  var html = statRow('volume.estimated', v.contentTokens.toLocaleString(locale)) +
+    '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + v.budgetUsedPercent + '%</span></div>' +
+    '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+
+  // Le chiffre EXACT du dernier rendu, à côté de l'estimation : les deux se
+  // complètent, l'estimation étant structurellement inférieure.
+  var last = v.lastRender;
+  html += statRow(
+    'volume.lastRender',
+    last ? last.estimatedTokens.toLocaleString(locale) + ' (' + last.budgetUsedPercent + '%) — ' + String(last.at).slice(0, 10) : t('volume.lastRenderNever'),
+    last ? null : 'muted'
+  );
+
+  var overBudget = (v.heaviestSources || []).filter(function (s2) { return s2.overBudget; });
+  if (overBudget.length) {
+    html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('volume.indexOnly').replace('{count}', overBudget.length)) + '</div>';
+  }
+
+  var projects = v.byProject || [];
+  if (projects.length) {
+    html += '<div class="stat-row" style="margin-top:8px;"><span class="stat-label">' + escapeHtml(t('volume.byProject')) + '</span></div>';
+    html += '<ul class="quarantine-list">' + projects.map(function (p) {
+      var counts = t('volume.projectLine').replace('{docs}', p.documents).replace('{threads}', p.threads);
+      if (p.indexOnlySources) counts += ', ' + t('volume.overCap').replace('{count}', p.indexOnlySources);
+      return '<li>' + escapeHtml(p.label) + ' — ' + escapeHtml(p.contentTokens.toLocaleString(locale)) +
+        ' (' + escapeHtml(counts) + ')</li>';
+    }).join('') + '</ul>';
+  }
+
+  html += '<p class="settings-hint" style="margin-top:8px;">' + escapeHtml(t('volume.approxNote')) + '</p>';
+  el.innerHTML = html;
+}
+
+function refreshCorpusVolume() {
+  google.script.run
+    .withSuccessHandler(function (v) { renderCorpusVolume(v); })
+    .withFailureHandler(function (err) { renderCorpusVolume(null, err); })
+    .api_getCorpusVolume();
+}
+
+runAction('btn-render', 'api_triggerRenderMarkdown', function (r) {
+  renderMarkdownResult(r);
+  // Une génération vient de poser un nouveau « dernier rendu » : la jauge
+  // doit le refléter sans que l'utilisateur ait à la rafraîchir.
+  refreshCorpusVolume();
+});
+document.getElementById('btn-volume').addEventListener('click', refreshCorpusVolume);
 document.getElementById('btn-status').addEventListener('click', refreshStatus);
 
 refreshStatus();
+// Le volume est lu à l'ouverture : c'est tout l'intérêt, connaître l'état
+// sans avoir à déclencher une génération.
+refreshCorpusVolume();
 
 google.script.run
   .withSuccessHandler(function (info) {

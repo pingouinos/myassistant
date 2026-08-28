@@ -11,7 +11,7 @@
  * branchés ici — voir ARCHITECTURE.md §9 pour les étapes suivantes.
  */
 
-import { ChunkEntry, ChunkRevisionEntry, ChunkStatus, Ids, DriveIndex } from '@myassistant/core';
+import { ChunkEntry, ChunkRevisionEntry, ChunkStatus, Ids, DriveIndex, estimateTokens } from '@myassistant/core';
 import { ExtractionChunk } from '../extractors';
 
 /** Change à chaque évolution de la logique de réconciliation ci-dessous — même rôle qu'EXTRACTOR_VERSION (voir extractors/index.ts). */
@@ -120,12 +120,18 @@ export function reconcileChunks(
     seenStableKeys.add(stableKey);
     const ordinal = index + 1;
     const contentHash = DriveIndex.contentHash(text);
+    const tokens = estimateTokens(text);
     const existing = existingByStableKey.get(stableKey);
 
     if (existing && existing.contentHash === contentHash) {
       jsonlLines.push({ revisionId: existing.currentRevisionId, chunkId: existing.id, stableKey, anchor, contentHash, text });
       if (existing.chunkStatus === 'superseded') {
-        chunksToUpdate.push({ id: existing.id, chunkStatus: 'active' as ChunkStatus, ordinal, anchor });
+        chunksToUpdate.push({ id: existing.id, chunkStatus: 'active' as ChunkStatus, ordinal, anchor, tokensIntegral: tokens });
+      } else if (existing.tokensIntegral !== tokens) {
+        // Rattrapage : les lignes écrites avant que la mesure existe portent
+        // 0. Conditionné à la différence, donc un re-scan reste un vrai no-op
+        // une fois la valeur posée.
+        chunksToUpdate.push({ id: existing.id, tokensIntegral: tokens });
       }
       return;
     }
@@ -140,7 +146,8 @@ export function reconcileChunks(
         contentHash,
         ordinal,
         anchor,
-        chunkStatus: 'active' as ChunkStatus
+        chunkStatus: 'active' as ChunkStatus,
+        tokensIntegral: tokens
       });
       revisionsToInsert.push({ id: revisionId, chunkId: existing.id, sourceId, contentHash, contentKey: revisionId, anchor });
       jsonlLines.push({ revisionId, chunkId: existing.id, stableKey, anchor, contentHash, text });
@@ -163,7 +170,11 @@ export function reconcileChunks(
       summary: '',
       synthese: '',
       injectionLevelOverride: '',
-      tokensIntegral: 0,
+      // Mesuré ici, où le texte est déjà en main : c'est ce qui permet de
+      // connaître le volume du corpus sans relancer une génération (§6.4).
+      tokensIntegral: tokens,
+      // La synthèse n'existe pas encore à la création du chunk ; elle est
+      // mesurée le jour où elle est écrite.
       tokensSynthese: 0,
       chunkStatus: 'active'
     });
