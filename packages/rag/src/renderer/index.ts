@@ -21,11 +21,25 @@ import {
   Project,
   isProjectAutomationEnabled,
   estimateTokens,
-  budgetUsedPercent
+  budgetUsedPercent,
+  LinkGraph,
+  EntityLabels,
+  chunksRepo,
+  chunkRevisionsRepo,
+  meetingsRepo,
+  Relation
 } from '@myassistant/core';
 import { listCuratedShortcutTargetIds } from '../sources';
 import { parseJsonlCache, renderChunkLinesAsText } from '../chunker';
 import { writeLastRenderSummary } from './volume';
+import {
+  buildEvidenceConfidentiality,
+  decisionProjectCodes,
+  effectiveConfidentiality,
+  renderDecisionsMarkdown,
+  selectDecisionsForProject,
+  DecisionSelectionInput
+} from './decisions';
 
 export interface RenderResult {
   filesWritten: string[];
@@ -38,6 +52,15 @@ export interface RenderResult {
   indexOnlySources: IndexOnlySource[];
   /** Sources les plus lourdes du corpus, plus lourde en premier — de quoi rendre le budget actionnable (§6.4) sans ouvrir chaque fichier. */
   heaviestSources: SourceWeight[];
+  /** Décisions publiées, en vigueur puis historiques. */
+  decisionsPublished: number;
+  /**
+   * Décisions écartées par la confidentialité effective (§7) — une preuve
+   * `restricted` suffit. Remontées pour que l'exclusion soit visible : une
+   * décision qui n'atteint jamais le GEM sans que personne le sache est
+   * exactement le genre de perte que §6.4 interdit.
+   */
+  decisionsExcluded: Array<{ id: string; reason: string }>;
 }
 
 export interface IndexOnlySource {
@@ -122,6 +145,17 @@ export function renderMarkdown(): RenderResult {
     config.mailWindowDays
   );
 
+  // Décisions : préparées UNE fois pour toute la génération (résolution de
+  // la confidentialité des preuves, périmètre projet), puis distribuées par
+  // projet. Les refaire par projet relirait les mêmes feuilles N fois.
+  const decisionInputs = prepareDecisionInputs(projects);
+  const decisionsExcluded: Array<{ id: string; reason: string }> = [];
+  // Compté par ID : une décision multi-projets apparaît dans plusieurs
+  // fichiers mais reste UNE décision publiée — sinon ce compteur et celui
+  // des exclusions, lui dédupliqué, ne mesureraient pas la même chose.
+  const publishedDecisionIds: Record<string, boolean> = {};
+  const generatedAt = new Date().toISOString();
+
   const filesWritten: string[] = [];
   const filesRetired: string[] = [];
   const expectedFileIds = new Set<string>();
@@ -152,6 +186,21 @@ export function renderMarkdown(): RenderResult {
       totalTokens += estimateTokens(content);
     }
 
+    // Le fichier décisions est écrit MÊME vide : son URL Drive doit rester
+    // stable, sinon un GEM qui l'a attaché en source perd la référence dès
+    // qu'un projet passe une génération sans décision publiable.
+    const decisionSelection = selectDecisionsForProject(decisionInputs, projectCode);
+    const decisionsContent = renderDecisionsMarkdown(label, projectCode, decisionSelection, generatedAt);
+    const decisionsFileName = `${projectCode}_DECISIONS.md`;
+    const decisionsFileId = DriveIndex.writeMarkdown(config.markdownFolderId, decisionsFileName, decisionsContent);
+    filesWritten.push(decisionsFileName);
+    expectedFileIds.add(decisionsFileId);
+    totalTokens += estimateTokens(decisionsContent);
+    decisionSelection.current.concat(decisionSelection.historical).forEach(d => {
+      publishedDecisionIds[d.decision.id] = true;
+    });
+    decisionSelection.excluded.forEach(e => decisionsExcluded.push(e));
+
     const indexContent = renderIndex(label, entry.docs, entry.threads, budget);
     const indexFileName = `INDEX_${projectCode}.md`;
     const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
@@ -178,7 +227,11 @@ export function renderMarkdown(): RenderResult {
     indexOnlySources: Array.from(budget.indexOnly.values()).sort((a, b) => b.tokens - a.tokens),
     heaviestSources: Array.from(budget.weights.values())
       .sort((a, b) => b.tokens - a.tokens)
-      .slice(0, HEAVIEST_SOURCES_REPORTED)
+      .slice(0, HEAVIEST_SOURCES_REPORTED),
+    decisionsPublished: Object.keys(publishedDecisionIds).length,
+    // Une même décision peut être écartée dans plusieurs projets : dédupliquée
+    // pour que le compte reflète des décisions, pas des occurrences.
+    decisionsExcluded: dedupeById(decisionsExcluded)
   };
 
   // Consigné pour que la jauge puisse afficher le chiffre EXACT du dernier
@@ -282,6 +335,66 @@ function isWithinWindowOrPermanent(thread: ThreadEntry, windowDays: number): boo
   const lastMs = new Date(thread.lastMessageDate).getTime();
   if (isNaN(lastMs)) return false;
   return Date.now() - lastMs <= windowDays * 86400000;
+}
+
+/**
+ * Rassemble tout ce que le rendu des décisions exige : leur périmètre
+ * projet et leur confidentialité effective, calculée sur des preuves
+ * résolues jusqu'à leur source (§7). Rien n'est réécrit — `rag` ne touche
+ * jamais aux lignes de `backlog`.
+ */
+function prepareDecisionInputs(projects: Project[]): DecisionSelectionInput[] {
+  const config = getConfig();
+  const decisions = Referentiel.decisions();
+  if (!decisions.length) return [];
+
+  const confidentialityByEntity = buildEvidenceConfidentiality(
+    // TOUS les documents, pas seulement les actifs : une preuve figée peut
+    // citer un document depuis archivé, et le laisser non résolu exclurait
+    // la décision pour une mauvaise raison (fail-closed sur lien pendant).
+    Referentiel.documents({}),
+    Referentiel.threads(),
+    meetingsRepo().findAll(),
+    chunkRevisionsRepo().findAll(),
+    chunksRepo().findAll()
+  );
+
+  // Une lecture pour toutes les arêtes et une pour tous les labels : les
+  // résoudre décision par décision relirait les feuilles N fois.
+  const edgesBySource: Record<string, Array<{ id: string; relation: Relation }>> = {};
+  LinkGraph.list(config.indexSpreadsheetId).forEach(link => {
+    if (!edgesBySource[link.sourceId]) edgesBySource[link.sourceId] = [];
+    edgesBySource[link.sourceId].push({ id: link.targetId, relation: link.relation });
+  });
+
+  const labelsByDecision: Record<string, string[]> = {};
+  EntityLabels.list(config.indexSpreadsheetId, { entityIdPrefix: 'DEC-', writers: ['backlog'] })
+    .filter(row => row.disposition !== 'exclude')
+    .forEach(row => {
+      if (!labelsByDecision[row.entityId]) labelsByDecision[row.entityId] = [];
+      labelsByDecision[row.entityId].push(row.labelCode);
+    });
+
+  const knownProjectCodes = new Set(projects.map(p => p.code));
+
+  return decisions.map(decision => {
+    const evidence = edgesBySource[decision.id] || [];
+    return {
+      decision,
+      evidence,
+      projectCodes: decisionProjectCodes(decision, labelsByDecision[decision.id] || [], knownProjectCodes),
+      confidentiality: effectiveConfidentiality(decision.confidentiality, evidence, confidentialityByEntity)
+    };
+  });
+}
+
+function dedupeById<T extends { id: string }>(rows: T[]): T[] {
+  const seen: Record<string, boolean> = {};
+  return rows.filter(row => {
+    if (seen[row.id]) return false;
+    seen[row.id] = true;
+    return true;
+  });
 }
 
 function renderIndex(projectLabel: string, docs: DocumentEntry[], threads: ThreadEntry[], budget: BudgetCollector): string {

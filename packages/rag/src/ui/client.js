@@ -56,6 +56,9 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) en index seul (contenu non publié)',
     'markdown.indexOnlyReason': '~{tokens} tokens — au-delà du budget par source ; aucun extrait publié, le GEM renvoie à l\'original',
     'markdown.heaviest': 'Sources les plus lourdes',
+    'stat.decisionsPublished': 'Décisions publiées',
+    'markdown.decisionsExcluded': '{count} décision(s) écartée(s) — confidentialité effective',
+    'markdown.decisionsExcludedReason': 'une preuve restreinte, ou un lien de preuve non résolu, suffit à exclure la décision du corpus',
     'volume.title': 'Volume du corpus',
     'volume.desc': "Volume actuellement retenu pour le GEM, mesuré sans régénérer les fichiers.",
     'volume.estimated': 'Estimation courante',
@@ -298,6 +301,9 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) index-only (content not published)',
     'markdown.indexOnlyReason': '~{tokens} tokens — above the per-source budget; no excerpt published, the GEM points to the original',
     'markdown.heaviest': 'Heaviest sources',
+    'stat.decisionsPublished': 'Decisions published',
+    'markdown.decisionsExcluded': '{count} decision(s) excluded — effective confidentiality',
+    'markdown.decisionsExcludedReason': 'one restricted proof, or one unresolved evidence link, is enough to keep a decision out of the corpus',
     'volume.title': 'Corpus volume',
     'volume.desc': 'Volume currently selected for the GEM, measured without regenerating the files.',
     'volume.estimated': 'Current estimate',
@@ -682,6 +688,18 @@ function renderMarkdownResult(r, err) {
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  html += statRow('stat.decisionsPublished', r.decisionsPublished || 0);
+  var decisionsExcluded = r.decisionsExcluded || [];
+  if (decisionsExcluded.length) {
+    // L'exclusion doit être VUE : une décision qui n'atteint jamais le GEM
+    // sans que personne le sache est la perte silencieuse que §6.4 interdit.
+    html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.decisionsExcluded').replace('{count}', decisionsExcluded.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + decisionsExcluded.map(function (d) {
+      return '<li>' + escapeHtml(d.id) + ' <span class="quarantine-reason">' + escapeHtml(d.reason) + '</span></li>';
+    }).join('') + '</ul>';
+    html += '<p class="settings-hint">' + escapeHtml(t('markdown.decisionsExcludedReason')) + '</p>';
+  }
   if (r.skippedProjectCodes && r.skippedProjectCodes.length) {
     html += statRow('stat.projectsSkipped', r.skippedProjectCodes.length, 'muted');
   }
