@@ -19,10 +19,13 @@ import {
   DriveSourceEntry,
   ThreadEntry,
   Project,
-  isProjectAutomationEnabled
+  isProjectAutomationEnabled,
+  estimateTokens,
+  budgetUsedPercent
 } from '@myassistant/core';
 import { listCuratedShortcutTargetIds } from '../sources';
 import { parseJsonlCache, renderChunkLinesAsText } from '../chunker';
+import { writeLastRenderSummary } from './volume';
 
 export interface RenderResult {
   filesWritten: string[];
@@ -51,24 +54,44 @@ export interface SourceWeight {
   tokens: number;
 }
 
-const GEM_TOKEN_BUDGET = 1_000_000;
 /** Nombre de sources remontées dans `heaviestSources` — §9 en prévoit un top 15 dans l'écran dédié ; 15 ici aussi, pour que l'écran n'ait rien à recalculer. */
 const HEAVIEST_SOURCES_REPORTED = 15;
 
-export function renderMarkdown(): RenderResult {
-  const config = getConfig();
-  const mailWindowDays = config.mailWindowDays;
-  const projects = Referentiel.projects();
+export interface ProjectBucket {
+  docs: DocumentEntry[];
+  threads: ThreadEntry[];
+}
+
+export interface CorpusSelection {
+  activeProjectCodes: Set<string>;
+  byProject: Map<string, ProjectBucket>;
+}
+
+/**
+ * Quelles sources entreraient dans le corpus, et sous quel projet — sans
+ * écrire quoi que ce soit.
+ *
+ * Extraite de `renderMarkdown` pour que l'estimation de volume (§6.4) et la
+ * génération partagent EXACTEMENT le même périmètre. Deux implémentations
+ * auraient dérivé au premier changement de règle, et une jauge qui ne
+ * mesure pas ce qui sera publié ne vaut rien.
+ */
+export function selectCorpusSources(
+  projects: Project[],
+  allDocuments: DocumentEntry[],
+  allThreads: ThreadEntry[],
+  driveSources: DriveSourceEntry[],
+  legacyCuratedTargetIds: Set<string>,
+  mailWindowDays: number
+): CorpusSelection {
   const activeProjectCodes = automationEligibleProjectCodes(projects);
-  const driveSources = Referentiel.driveSources(true);
-  const legacyCuratedTargetIds = new Set(listCuratedShortcutTargetIds());
 
-  const documents = Referentiel.documents({ documentStatus: 'active' })
-    .filter(d => d.confidentiality !== 'restricted');
-  const threads = Referentiel.threads()
-    .filter(t => t.confidentiality !== 'restricted' && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays));
+  const documents = allDocuments.filter(d => d.confidentiality !== 'restricted');
+  const threads = allThreads.filter(
+    t => t.confidentiality !== 'restricted' && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays)
+  );
 
-  const byProject = new Map<string, { docs: DocumentEntry[]; threads: ThreadEntry[] }>();
+  const byProject = new Map<string, ProjectBucket>();
   const bucket = (code: string) => {
     if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
     return byProject.get(code)!;
@@ -83,6 +106,21 @@ export function renderMarkdown(): RenderResult {
       .forEach(code => bucket(code).docs.push(document));
   });
   threads.forEach(t => bucket(t.projectCode || 'NON_CLASSE').threads.push(t));
+
+  return { activeProjectCodes, byProject };
+}
+
+export function renderMarkdown(): RenderResult {
+  const config = getConfig();
+  const projects = Referentiel.projects();
+  const { activeProjectCodes, byProject } = selectCorpusSources(
+    projects,
+    Referentiel.documents({ documentStatus: 'active' }),
+    Referentiel.threads(),
+    Referentiel.driveSources(true),
+    new Set(listCuratedShortcutTargetIds()),
+    config.mailWindowDays
+  );
 
   const filesWritten: string[] = [];
   const filesRetired: string[] = [];
@@ -130,11 +168,11 @@ export function renderMarkdown(): RenderResult {
     filesRetired.push(file.name);
   });
 
-  return {
+  const result: RenderResult = {
     filesWritten,
     filesRetired,
     estimatedTokens: totalTokens,
-    budgetUsedPercent: Math.round((totalTokens / GEM_TOKEN_BUDGET) * 10000) / 100,
+    budgetUsedPercent: budgetUsedPercent(totalTokens),
     skippedProjectCodes: projects.filter(p => !isProjectAutomationEnabled(p.projectStatus)).map(p => p.code),
     cancelledProjectCodes: projects.filter(p => p.projectStatus === 'cancelled').map(p => p.code),
     indexOnlySources: Array.from(budget.indexOnly.values()).sort((a, b) => b.tokens - a.tokens),
@@ -142,6 +180,11 @@ export function renderMarkdown(): RenderResult {
       .sort((a, b) => b.tokens - a.tokens)
       .slice(0, HEAVIEST_SOURCES_REPORTED)
   };
+
+  // Consigné pour que la jauge puisse afficher le chiffre EXACT du dernier
+  // rendu à côté de l'estimation courante, sans avoir à régénérer (§6.4).
+  writeLastRenderSummary(result, new Date().toISOString());
+  return result;
 }
 
 export interface BudgetCollector {
@@ -422,11 +465,8 @@ function listValue_(values: string[]): string {
  * sous-estimait le corpus d'environ 14 %, soit le mauvais sens pour un
  * garde-fou de budget.
  */
-const CHARS_PER_TOKEN = 3.5;
-
-export function estimateTokens(content: string): number {
-  return Math.ceil(content.length / CHARS_PER_TOKEN);
-}
+/** Réexporté depuis core/tokens, où il a migré pour que le chunker puisse mesurer chaque chunk sans importer le renderer (import circulaire). */
+export { estimateTokens };
 
 export function findProjectLabel(projects: Project[], code: string): string {
   return projects.find(p => p.code === code)?.label || code;

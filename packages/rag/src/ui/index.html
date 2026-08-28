@@ -61,6 +61,19 @@
           <div id="render-result" class="stat-list"></div>
         </article>
 
+        <!-- Jauge de volume : lue à l'ouverture et rafraîchissable, SANS
+             régénérer. Une mesure ne doit pas réécrire les fichiers Drive
+             pour se consulter (§6.4). -->
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon" data-icon="fileText"></span>
+            <h2 data-i18n="volume.title"></h2>
+            <button id="btn-volume" type="button" class="btn-ghost btn-small"><span data-icon="refreshCw"></span> <span data-i18n="action.refresh"></span></button>
+          </div>
+          <p data-i18n="volume.desc"></p>
+          <div id="volume-result" class="stat-list"></div>
+        </article>
+
         <article class="card card-wide">
           <div class="card-head">
             <span class="card-icon" data-icon="alertTriangle"></span>

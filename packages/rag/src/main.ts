@@ -14,6 +14,7 @@ import { installMyAssistant, InstallResult } from './install';
 import { enumerateScanFolderFiles, processDiscoveredFile, DiscoveredFile } from './discovery';
 import { fetchAndIngestMailThreads, MailFetchResult } from './mail/fetch';
 import { renderMarkdown, RenderResult } from './renderer';
+import { estimateCorpusVolume, CorpusVolume } from './renderer/volume';
 import {
   listCuratedSources,
   addCuratedSource,
@@ -209,6 +210,14 @@ export const api = {
   },
   triggerRenderMarkdown(): RenderResult {
     return renderMarkdown();
+  },
+  /**
+   * Volume courant du corpus, SANS régénérer : une jauge ne doit pas
+   * republier les fichiers Drive pour se lire (§6.4). Sûr à appeler à
+   * l'ouverture de l'écran et après chaque scan.
+   */
+  getCorpusVolume(): CorpusVolume {
+    return estimateCorpusVolume();
   },
   clearDriveQuarantine(): void {
     JobRunner.clearQuarantine(DRIVE_SCAN_JOB_NAME);

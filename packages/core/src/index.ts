@@ -8,6 +8,7 @@ export * from './config';
 export * from './data';
 export * from './referentiel';
 export * from './ids';
+export * from './tokens';
 export * from './links';
 export * from './labels';
 export * from './jobs';
