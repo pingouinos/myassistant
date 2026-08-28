@@ -14,6 +14,9 @@ import {
   revokeDecision,
   linkDecisionEvidence,
   setDecisionLabels,
+  listDecisionSources,
+  listDecisionRefData,
+  DecisionSource,
   listRaid,
   createRaid,
   updateRaid,
@@ -87,6 +90,13 @@ export const api = {
   },
   setDecisionLabels(id: string, labelCodes: string[]): string[] {
     return setDecisionLabels(id, labelCodes);
+  },
+  /** File de travail : les fils promus `permanent` sans décision rattachée (§5.2.1). */
+  getDecisionSources(): DecisionSource[] {
+    return listDecisionSources();
+  },
+  getDecisionRefData(): { projects: Array<{ code: string; label: string }>; labels: Array<{ code: string; label: string }> } {
+    return listDecisionRefData();
   },
   getRaidData(): RaidEntry[] {
     return listRaid();

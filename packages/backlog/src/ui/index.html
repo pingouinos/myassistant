@@ -7,6 +7,14 @@
   </div>
 
   <div class="filters-area">
+    <!-- Deux entités distinctes, deux jeux de filtres : `display:contents`
+         sur les conteneurs pour qu'ils restent transparents au flex parent. -->
+    <div class="mode-switch">
+      <button id="btnModeActions" class="active" onclick="switchMode('actions')" data-i18n="mode.actions"></button>
+      <button id="btnModeDecisions" onclick="switchMode('decisions')" data-i18n="mode.decisions"></button>
+    </div>
+
+    <div id="actionsFilters" class="mode-pane">
     <div class="filter-group">
       <label data-i18n="filter.projects"></label>
       <div class="custom-dropdown-btn" onclick="toggleDropdown('projectMenu', event)">
@@ -50,6 +58,40 @@
     </div>
 
     <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+    </div>
+
+    <div id="decisionsFilters" class="mode-pane" style="display:none;">
+      <div class="filter-group">
+        <label data-i18n="filter.projects"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decProjectMenu', event)">
+          <span id="decProjectBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decProjectMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.labels"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decLabelMenu', event)">
+          <span id="decLabelBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decLabelMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.statuses"></label>
+        <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
+          <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
+        </div>
+        <div class="custom-dropdown-menu" id="decStatusMenu"></div>
+      </div>
+
+      <div class="filter-group">
+        <label data-i18n="filter.search"></label>
+        <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
+      </div>
+
+      <button class="btn-primary" onclick="openDecisionModalForCreate('')" data-i18n="decision.new"></button>
+    </div>
     <div class="lang-switch" id="lang-switch">
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
@@ -79,6 +121,39 @@
       </thead>
       <tbody id="tableBody"></tbody>
     </table>
+  </div>
+
+  <div id="decisionsView" style="display: none;">
+    <!-- La file de travail : ce que TU as marqué important dans Gmail et qui
+         n'a pas encore d'arbitrage formalisé (§5.2.1). C'est le seul
+         "détecteur" du système, et il est humain. -->
+    <section class="worklist">
+      <div class="worklist-header">
+        <strong data-i18n="worklist.title"></strong>
+        <span class="badge" id="worklistCount">0</span>
+      </div>
+      <p class="settings-hint" data-i18n="worklist.hint"></p>
+      <div id="worklistItems" class="worklist-items"></div>
+    </section>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th data-i18n="table.objet"></th>
+            <th data-i18n="table.decision"></th>
+            <th data-i18n="table.project"></th>
+            <th data-i18n="table.labels"></th>
+            <th data-i18n="table.evidence"></th>
+            <th data-i18n="table.dateEffet"></th>
+            <th data-i18n="table.status"></th>
+            <th data-i18n="table.actions"></th>
+          </tr>
+        </thead>
+        <tbody id="decisionsTableBody"></tbody>
+      </table>
+    </div>
   </div>
 </main>
 
@@ -154,6 +229,104 @@
         <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
         <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Décision : création d'un candidat, édition tant qu'il l'est, et
+     consultation figée ensuite. Le formulaire passe en lecture seule dès
+     que la décision est confirmée (D-014) — le serveur refuse de toute
+     façon, mais griser les champs vaut mieux qu'une erreur après coup. -->
+<div class="modal-overlay" id="decisionModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="decisionModalTitle" data-i18n="decision.newTitle"></h3>
+      <button type="button" onclick="closeDecisionModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+    </div>
+    <div id="decisionForm">
+      <input type="hidden" id="editDecisionId" value="">
+      <input type="hidden" id="decisionSourceId" value="">
+      <input type="hidden" id="supersedesId" value="">
+
+      <div id="decisionFrozenBanner" class="frozen-banner" style="display:none;" data-i18n="decision.frozenBanner"></div>
+
+      <div class="form-group">
+        <label data-i18n="form.objet"></label>
+        <input type="text" id="inputObjet" required data-i18n-placeholder="placeholder.objet">
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.decision"></label>
+        <textarea id="inputDecision" rows="2" required data-i18n-placeholder="placeholder.decision"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.motif"></label>
+        <textarea id="inputMotif" rows="2" data-i18n-placeholder="placeholder.motif"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.alternatives"></label>
+        <textarea id="inputAlternatives" rows="2" data-i18n-placeholder="placeholder.alternatives"></textarea>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.projetPrincipal"></label>
+          <input type="text" id="inputProjetPrincipal" data-i18n-placeholder="placeholder.projetPrincipal">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.decideurs"></label>
+          <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.dateDecision"></label>
+          <input type="text" id="inputDateDecision" data-i18n-placeholder="placeholder.date">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.dateEffet"></label>
+          <input type="text" id="inputDateEffet" data-i18n-placeholder="placeholder.date">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label data-i18n="form.dateRevue"></label>
+          <input type="text" id="inputDateRevue" data-i18n-placeholder="placeholder.date">
+        </div>
+        <div class="form-group">
+          <label data-i18n="form.confidentiality"></label>
+          <select id="inputConfidentiality" style="height:34px; padding:6px;">
+            <option value="restricted">restricted</option>
+            <option value="normal">normal</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Les labels ne sont pas décoratifs : sans eux la décision n'entre
+           dans aucun scope GEM et reste introuvable par la recherche, d'où
+           le refus serveur à la confirmation. -->
+      <div class="form-group">
+        <label data-i18n="form.labels"></label>
+        <div id="decisionLabelPicker" class="label-picker"></div>
+      </div>
+
+      <div class="form-group" id="decisionEvidenceGroup">
+        <label data-i18n="form.evidence"></label>
+        <div id="decisionEvidenceList" class="evidence-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
+        <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
+        <button type="button" id="btnSupersedeDecision" onclick="handleSupersedeDecision()" data-i18n="decision.supersede" style="display:none;"></button>
+        <button type="button" id="btnConfirmDecision" onclick="handleConfirmDecision()" data-i18n="decision.confirm" style="display:none;"></button>
+        <button type="button" class="btn-primary" id="btnSaveDecision" onclick="handleDecisionSubmit()" data-i18n="action.save"></button>
+      </div>
+      <div id="decisionStatus" style="padding: 0 20px 16px; font-size: 0.8rem;"></div>
     </div>
   </div>
 </div>

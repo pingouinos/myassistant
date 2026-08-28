@@ -178,6 +178,16 @@ export class LinkGraph {
     return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: 'active' });
   }
 
+  /**
+   * Toutes les arêtes, une seule lecture de l'union. Pour les appelants qui
+   * doivent résoudre le voisinage de N entités : `neighbors` relit les
+   * feuilles à chaque appel, donc l'appeler en boucle coûte N lectures là
+   * où celle-ci en coûte une (voir listDecisions côté backlog).
+   */
+  static list(indexSpreadsheetId: string): Link[] {
+    return readAll_(indexSpreadsheetId);
+  }
+
   /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
   static neighbors(indexSpreadsheetId: string, id: string, relation?: Relation): LinkedEntity[] {
     return readAll_(indexSpreadsheetId)
