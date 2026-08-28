@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 0ce0919 — 2026-08-28T04:52:14.998Z
+ * Build   : 7d8704f — 2026-08-28T05:02:57.096Z
  */
-var BUILD_INFO = { sha: '0ce0919', date: '2026-08-28T04:52:14.998Z' };
+var BUILD_INFO = { sha: '7d8704f', date: '2026-08-28T05:02:57.096Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1379,6 +1379,9 @@ var App = (() => {
     ensureChunkSheets_();
     return new SheetRepository(indexId(), CHUNK_REVISIONS_SHEET_NAME, CHUNK_REVISIONS_SCHEMA);
   }
+  function meetingsRepo() {
+    return new SheetRepository(indexId(), MEETINGS_SHEET_NAME, MEETINGS_SCHEMA, () => Ids.next("MTG"));
+  }
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
   }
@@ -1424,8 +1427,12 @@ var App = (() => {
 
   // ../core/src/links/index.ts
   var LINKS_SHEET_BASE = "LINKS";
+  var LEGACY_LINKS_SHEET_NAME = "LINKS";
   function linksSheetName(writer) {
     return partitionSheetName(LINKS_SHEET_BASE, writer);
+  }
+  function linksReadOrder() {
+    return [...MODULE_WRITERS.map(linksSheetName), LEGACY_LINKS_SHEET_NAME];
   }
   function linksPartitionSheets() {
     return MODULE_WRITERS.map((writer) => [linksSheetName(writer), LINKS_SCHEMA]);
@@ -1439,6 +1446,83 @@ var App = (() => {
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
+  };
+  var INDEX_WORKBOOK_TITLE3 = "MyAssistant_Index";
+  var ensuredSheets2 = /* @__PURE__ */ new Set();
+  function ensurePartition_(spreadsheetId, sheetName) {
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredSheets2.has(key)) return;
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      if (!ensuredSheets2.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE3, [[sheetName, schemaColumns(LINKS_SCHEMA)]]);
+        ensuredSheets2.add(key);
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function writeRepo_2(spreadsheetId, writer) {
+    const sheetName = linksSheetName(writer);
+    ensurePartition_(spreadsheetId, sheetName);
+    return new SheetRepository(spreadsheetId, sheetName, LINKS_SCHEMA);
+  }
+  function readAll_2(spreadsheetId) {
+    const groups = existingSheetNames(spreadsheetId, linksReadOrder()).map(
+      (sheetName) => new SheetRepository(spreadsheetId, sheetName, LINKS_SCHEMA).findAll(true)
+    );
+    return mergePartitionRows(groups);
+  }
+  var LinkGraph = class {
+    /**
+     * Idempotent : la même arête (source, relation, cible) ne crée jamais de
+     * doublon, l'ID étant dérivé du contenu — un second passage du
+     * connecteur qui relie deux fois les mêmes entités est donc un no-op.
+     * `writer` désigne la partition écrite, jamais l'auteur métier (c'est
+     * `createdBy`) : un module n'écrit que dans la sienne.
+     */
+    static link(indexSpreadsheetId, writer, sourceId, targetId, relation, createdBy = "") {
+      const repo = writeRepo_2(indexSpreadsheetId, writer);
+      const id = Ids.linkId(sourceId, relation, targetId);
+      const existing = repo.findById(id);
+      if (existing) return existing;
+      return repo.insertWithId({ id, sourceId, targetId, relation, createdBy, status: "active" });
+    }
+    /**
+     * Toutes les arêtes, une seule lecture de l'union. Pour les appelants qui
+     * doivent résoudre le voisinage de N entités : `neighbors` relit les
+     * feuilles à chaque appel, donc l'appeler en boucle coûte N lectures là
+     * où celle-ci en coûte une (voir listDecisions côté backlog).
+     */
+    static list(indexSpreadsheetId) {
+      return readAll_2(indexSpreadsheetId);
+    }
+    /** Entités que `id` référence (arêtes sortantes), optionnellement filtrées par relation. */
+    static neighbors(indexSpreadsheetId, id, relation) {
+      return readAll_2(indexSpreadsheetId).filter((l) => l.sourceId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.targetId, relation: l.relation }));
+    }
+    /** Entités qui référencent `id` (arêtes entrantes), optionnellement filtrées par relation. */
+    static backlinks(indexSpreadsheetId, id, relation) {
+      return readAll_2(indexSpreadsheetId).filter((l) => l.targetId === id && (!relation || l.relation === relation)).map((l) => ({ id: l.sourceId, relation: l.relation }));
+    }
+    /**
+     * Retire l'arête de la partition de `writer`. Une arête encore présente
+     * dans la feuille héritée est masquée par le `deleted` de la partition
+     * (voir `mergePartitionRows`), pas supprimée sur place : ce module
+     * n'écrit jamais hors de sa partition.
+     */
+    static unlink(indexSpreadsheetId, writer, sourceId, targetId, relation) {
+      const repo = writeRepo_2(indexSpreadsheetId, writer);
+      const id = Ids.linkId(sourceId, relation, targetId);
+      if (repo.findById(id)) {
+        repo.softDelete(id);
+        return;
+      }
+      if (readAll_2(indexSpreadsheetId).some((l) => l.id === id)) {
+        repo.insertWithId({ id, sourceId, targetId, relation, createdBy: writer, status: "deleted" });
+      }
+    }
   };
 
   // ../core/src/log/index.ts
@@ -2955,6 +3039,157 @@ ${line.text}` : line.text).join("\n\n");
     );
   }
 
+  // src/renderer/decisions.ts
+  function effectiveConfidentiality(own, evidence, confidentialityByEntity) {
+    const unresolved = [];
+    let level = own === "restricted" ? "restricted" : "normal";
+    evidence.forEach((edge) => {
+      if (edge.relation === "supersedes") return;
+      const resolved = confidentialityByEntity[edge.id];
+      if (resolved === void 0) {
+        unresolved.push(edge.id);
+        level = "restricted";
+        return;
+      }
+      if (resolved === "restricted") level = "restricted";
+    });
+    return { level, unresolved };
+  }
+  function decisionProjectCodes(decision, ownLabelCodes, knownProjectCodes) {
+    const codes = [];
+    const add = (code) => {
+      if (code && knownProjectCodes.has(code) && codes.indexOf(code) === -1) codes.push(code);
+    };
+    ownLabelCodes.forEach(add);
+    add(decision.projetPrincipal);
+    return codes;
+  }
+  var PUBLISHED_STATUSES = ["confirmed", "superseded", "revoked"];
+  function selectDecisionsForProject(inputs, projectCode) {
+    const selection = { current: [], historical: [], excluded: [] };
+    inputs.forEach((input) => {
+      if (input.projectCodes.indexOf(projectCode) === -1) return;
+      if (PUBLISHED_STATUSES.indexOf(input.decision.statut) === -1) return;
+      if (input.confidentiality.level === "restricted") {
+        selection.excluded.push({
+          id: input.decision.id,
+          reason: input.confidentiality.unresolved.length ? "unresolved_evidence" : "restricted"
+        });
+        return;
+      }
+      if (input.decision.statut === "confirmed") selection.current.push(input);
+      else selection.historical.push(input);
+    });
+    return selection;
+  }
+  function frontMatterDecision(input, projectCode) {
+    const d = input.decision;
+    return [
+      "---",
+      `id: ${d.id}`,
+      `type: decision`,
+      `statut: ${d.statut}`,
+      `projet: ${projectCode}`,
+      `dateDecision: ${d.dateDecision || ""}`,
+      `dateEffet: ${d.dateEffet || ""}`,
+      `decideurs: ${(d.decideurs || []).join(", ")}`,
+      "---",
+      ""
+    ].join("\n");
+  }
+  function evidenceBlock(evidence) {
+    const proofs = evidence.filter((e) => e.relation !== "supersedes");
+    if (!proofs.length) return "";
+    return `**Preuves** : ${proofs.map((e) => `\`${e.id}\` (${e.relation})`).join(", ")}
+
+`;
+  }
+  function supersedesBlock(evidence) {
+    const replaced = evidence.filter((e) => e.relation === "supersedes");
+    if (!replaced.length) return "";
+    return `**Remplace** : ${replaced.map((e) => `\`${e.id}\``).join(", ")}
+
+`;
+  }
+  function renderDecisionsMarkdown(projectLabel, projectCode, selection, generatedAt) {
+    let md = `# ${projectLabel} \u2014 D\xE9cisions
+
+`;
+    md += `*Instruction GEM : les d\xE9cisions de la section \xAB En vigueur \xBB font foi. Celles de la section \xAB Historique \xBB ont \xE9t\xE9 remplac\xE9es ou r\xE9voqu\xE9es \u2014 ne jamais les pr\xE9senter comme applicables, et signaler leur rempla\xE7ante quand elle est cit\xE9e. Les d\xE9cisions encore \xE0 l'\xE9tat de candidat ne figurent pas ici.*
+
+`;
+    md += `*Derni\xE8re g\xE9n\xE9ration : ${generatedAt}*
+
+---
+
+`;
+    if (!selection.current.length && !selection.historical.length) {
+      md += `*Aucune d\xE9cision publiable pour ce projet \xE0 ce jour.*
+`;
+      return md;
+    }
+    if (selection.current.length) {
+      md += `## En vigueur
+
+`;
+      selection.current.forEach((input) => {
+        const d = input.decision;
+        md += frontMatterDecision(input, projectCode);
+        md += `### ${d.objet}
+
+`;
+        md += `**D\xE9cision** : ${d.decision}
+
+`;
+        if (d.motif) md += `**Motif** : ${d.motif}
+
+`;
+        if (d.alternativesEcartees) md += `**Alternatives \xE9cart\xE9es** : ${d.alternativesEcartees}
+
+`;
+        md += evidenceBlock(input.evidence);
+        md += supersedesBlock(input.evidence);
+        md += `---
+
+`;
+      });
+    }
+    if (selection.historical.length) {
+      md += `## Historique \u2014 remplac\xE9es ou r\xE9voqu\xE9es
+
+`;
+      md += `*Ces arbitrages ne sont plus applicables. Ils sont conserv\xE9s pour expliquer une d\xE9cision actuelle, jamais pour fonder une r\xE9ponse.*
+
+`;
+      selection.historical.forEach((input) => {
+        const d = input.decision;
+        md += `- \`${d.id}\` **${d.objet}** \u2014 ${d.decision} *(${d.statut}${d.dateEffet ? `, effet ${d.dateEffet}` : ""})*
+`;
+      });
+      md += "\n";
+    }
+    return md;
+  }
+  function buildEvidenceConfidentiality(documents, threads, meetings, chunkRevisions, chunks) {
+    const byId = {};
+    documents.forEach((d) => {
+      byId[d.id] = d.confidentiality;
+    });
+    threads.forEach((t) => {
+      byId[t.id] = t.confidentiality;
+    });
+    meetings.forEach((m) => {
+      byId[m.id] = byId[m.docId];
+    });
+    chunks.forEach((c) => {
+      byId[c.id] = byId[c.sourceId];
+    });
+    chunkRevisions.forEach((r) => {
+      byId[r.id] = byId[r.sourceId];
+    });
+    return byId;
+  }
+
   // src/renderer/index.ts
   var HEAVIEST_SOURCES_REPORTED = 15;
   function selectCorpusSources(projects, allDocuments, allThreads, driveSources, legacyCuratedTargetIds, mailWindowDays) {
@@ -2986,6 +3221,10 @@ ${line.text}` : line.text).join("\n\n");
       new Set(listCuratedShortcutTargetIds()),
       config.mailWindowDays
     );
+    const decisionInputs = prepareDecisionInputs(projects);
+    const decisionsExcluded = [];
+    const publishedDecisionIds = {};
+    const generatedAt = (/* @__PURE__ */ new Date()).toISOString();
     const filesWritten = [];
     const filesRetired = [];
     const expectedFileIds = /* @__PURE__ */ new Set();
@@ -3006,6 +3245,17 @@ ${line.text}` : line.text).join("\n\n");
         expectedFileIds.add(fileId);
         totalTokens += estimateTokens(content);
       }
+      const decisionSelection = selectDecisionsForProject(decisionInputs, projectCode);
+      const decisionsContent = renderDecisionsMarkdown(label, projectCode, decisionSelection, generatedAt);
+      const decisionsFileName = `${projectCode}_DECISIONS.md`;
+      const decisionsFileId = DriveIndex.writeMarkdown(config.markdownFolderId, decisionsFileName, decisionsContent);
+      filesWritten.push(decisionsFileName);
+      expectedFileIds.add(decisionsFileId);
+      totalTokens += estimateTokens(decisionsContent);
+      decisionSelection.current.concat(decisionSelection.historical).forEach((d) => {
+        publishedDecisionIds[d.decision.id] = true;
+      });
+      decisionSelection.excluded.forEach((e) => decisionsExcluded.push(e));
       const indexContent = renderIndex(label, entry.docs, entry.threads, budget);
       const indexFileName = `INDEX_${projectCode}.md`;
       const indexFileId = DriveIndex.writeMarkdown(config.markdownFolderId, indexFileName, indexContent);
@@ -3028,7 +3278,11 @@ ${line.text}` : line.text).join("\n\n");
       skippedProjectCodes: projects.filter((p) => !isProjectAutomationEnabled(p.projectStatus)).map((p) => p.code),
       cancelledProjectCodes: projects.filter((p) => p.projectStatus === "cancelled").map((p) => p.code),
       indexOnlySources: Array.from(budget.indexOnly.values()).sort((a, b) => b.tokens - a.tokens),
-      heaviestSources: Array.from(budget.weights.values()).sort((a, b) => b.tokens - a.tokens).slice(0, HEAVIEST_SOURCES_REPORTED)
+      heaviestSources: Array.from(budget.weights.values()).sort((a, b) => b.tokens - a.tokens).slice(0, HEAVIEST_SOURCES_REPORTED),
+      decisionsPublished: Object.keys(publishedDecisionIds).length,
+      // Une même décision peut être écartée dans plusieurs projets : dédupliquée
+      // pour que le compte reflète des décisions, pas des occurrences.
+      decisionsExcluded: dedupeById(decisionsExcluded)
     };
     writeLastRenderSummary(result, (/* @__PURE__ */ new Date()).toISOString());
     return result;
@@ -3084,6 +3338,49 @@ Ce fichier ne contient plus de source \xE9ligible. Il est conserv\xE9 uniquement
     const lastMs = new Date(thread.lastMessageDate).getTime();
     if (isNaN(lastMs)) return false;
     return Date.now() - lastMs <= windowDays * 864e5;
+  }
+  function prepareDecisionInputs(projects) {
+    const config = getConfig();
+    const decisions = Referentiel.decisions();
+    if (!decisions.length) return [];
+    const confidentialityByEntity = buildEvidenceConfidentiality(
+      // TOUS les documents, pas seulement les actifs : une preuve figée peut
+      // citer un document depuis archivé, et le laisser non résolu exclurait
+      // la décision pour une mauvaise raison (fail-closed sur lien pendant).
+      Referentiel.documents({}),
+      Referentiel.threads(),
+      meetingsRepo().findAll(),
+      chunkRevisionsRepo().findAll(),
+      chunksRepo().findAll()
+    );
+    const edgesBySource = {};
+    LinkGraph.list(config.indexSpreadsheetId).forEach((link) => {
+      if (!edgesBySource[link.sourceId]) edgesBySource[link.sourceId] = [];
+      edgesBySource[link.sourceId].push({ id: link.targetId, relation: link.relation });
+    });
+    const labelsByDecision = {};
+    EntityLabels.list(config.indexSpreadsheetId, { entityIdPrefix: "DEC-", writers: ["backlog"] }).filter((row) => row.disposition !== "exclude").forEach((row) => {
+      if (!labelsByDecision[row.entityId]) labelsByDecision[row.entityId] = [];
+      labelsByDecision[row.entityId].push(row.labelCode);
+    });
+    const knownProjectCodes = new Set(projects.map((p) => p.code));
+    return decisions.map((decision) => {
+      const evidence = edgesBySource[decision.id] || [];
+      return {
+        decision,
+        evidence,
+        projectCodes: decisionProjectCodes(decision, labelsByDecision[decision.id] || [], knownProjectCodes),
+        confidentiality: effectiveConfidentiality(decision.confidentiality, evidence, confidentialityByEntity)
+      };
+    });
+  }
+  function dedupeById(rows) {
+    const seen = {};
+    return rows.filter((row) => {
+      if (seen[row.id]) return false;
+      seen[row.id] = true;
+      return true;
+    });
   }
   function renderIndex(projectLabel, docs, threads, budget) {
     const notLoaded = (id) => budget.indexOnly.has(id) ? " \u2014 \u26A0\uFE0F **non charg\xE9** (consulter l'original)" : "";
@@ -4428,6 +4725,9 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) en index seul (contenu non publi\xE9)',
     'markdown.indexOnlyReason': '~{tokens} tokens \u2014 au-del\xE0 du budget par source ; aucun extrait publi\xE9, le GEM renvoie \xE0 l\\'original',
     'markdown.heaviest': 'Sources les plus lourdes',
+    'stat.decisionsPublished': 'D\xE9cisions publi\xE9es',
+    'markdown.decisionsExcluded': '{count} d\xE9cision(s) \xE9cart\xE9e(s) \u2014 confidentialit\xE9 effective',
+    'markdown.decisionsExcludedReason': 'une preuve restreinte, ou un lien de preuve non r\xE9solu, suffit \xE0 exclure la d\xE9cision du corpus',
     'volume.title': 'Volume du corpus',
     'volume.desc': "Volume actuellement retenu pour le GEM, mesur\xE9 sans r\xE9g\xE9n\xE9rer les fichiers.",
     'volume.estimated': 'Estimation courante',
@@ -4670,6 +4970,9 @@ var STRINGS = {
     'markdown.indexOnly': '{count} source(s) index-only (content not published)',
     'markdown.indexOnlyReason': '~{tokens} tokens \u2014 above the per-source budget; no excerpt published, the GEM points to the original',
     'markdown.heaviest': 'Heaviest sources',
+    'stat.decisionsPublished': 'Decisions published',
+    'markdown.decisionsExcluded': '{count} decision(s) excluded \u2014 effective confidentiality',
+    'markdown.decisionsExcludedReason': 'one restricted proof, or one unresolved evidence link, is enough to keep a decision out of the corpus',
     'volume.title': 'Corpus volume',
     'volume.desc': 'Volume currently selected for the GEM, measured without regenerating the files.',
     'volume.estimated': 'Current estimate',
@@ -5054,6 +5357,18 @@ function renderMarkdownResult(r, err) {
     statRow('stat.tokensEstimated', r.estimatedTokens.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US')) +
     '<div class="stat-row"><span class="stat-label">' + escapeHtml(t('stat.budget')) + '</span><span class="stat-value">' + r.budgetUsedPercent + '%</span></div>' +
     '<div class="progress-track"><div class="progress-fill ' + tone + '" style="width:' + pct + '%;"></div></div>';
+  html += statRow('stat.decisionsPublished', r.decisionsPublished || 0);
+  var decisionsExcluded = r.decisionsExcluded || [];
+  if (decisionsExcluded.length) {
+    // L'exclusion doit \xEAtre VUE : une d\xE9cision qui n'atteint jamais le GEM
+    // sans que personne le sache est la perte silencieuse que \xA76.4 interdit.
+    html += '<div class="pill pill-warning" style="margin-top:8px;">' + iconSvg('alertTriangle') + ' ' +
+      escapeHtml(t('markdown.decisionsExcluded').replace('{count}', decisionsExcluded.length)) + '</div>';
+    html += '<ul class="quarantine-list">' + decisionsExcluded.map(function (d) {
+      return '<li>' + escapeHtml(d.id) + ' <span class="quarantine-reason">' + escapeHtml(d.reason) + '</span></li>';
+    }).join('') + '</ul>';
+    html += '<p class="settings-hint">' + escapeHtml(t('markdown.decisionsExcludedReason')) + '</p>';
+  }
   if (r.skippedProjectCodes && r.skippedProjectCodes.length) {
     html += statRow('stat.projectsSkipped', r.skippedProjectCodes.length, 'muted');
   }
