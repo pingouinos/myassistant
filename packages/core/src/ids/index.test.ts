@@ -57,6 +57,14 @@ describe('Ids.labelId', () => {
     expect(Ids.labelId('DOC-000002', 'MIGRATION')).not.toBe(base);
     expect(Ids.labelId('DOC-000001', 'CUTOVER')).not.toBe(base);
   });
+
+  it('separates a typed project facet from a homonymous legacy content label', () => {
+    const legacy = Ids.labelId('THR-000001', 'A');
+    const project = Ids.labelId('THR-000001', 'A', 'project');
+    expect(project).toMatch(/^LBL-[0-9a-f]{12}$/);
+    expect(project).not.toBe(legacy);
+    expect(Ids.labelId('THR-000001', 'A', 'project')).toBe(project);
+  });
 });
 
 describe('Ids.next for governed Drive sources', () => {

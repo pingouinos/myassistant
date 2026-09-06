@@ -18,12 +18,32 @@
  * Labels de classification (`ThreadEntry.labels`) : Gmail est l'unique
  * référentiel, jamais d'édition manuelle côté MyAssistant. Les labels
  * réellement appliqués au fil sont importés à chaque scan (origin:'gmail',
- * voir core/labels), hors labels de routage (projet, permanent) déjà
- * capturés par projectCode/regime.
+ * voir core/labels), hors labels de routage. Tous les projets reconnus sont
+ * conservés comme autorisations validées `source_authorization` ; le
+ * `projectCode` singulier n'est qu'une projection de compatibilité.
  */
 
-import { getConfig, Referentiel, threadsRepo, emailsRepo, ThreadEntry, DriveIndex, Ids, EntityLabels } from '@myassistant/core';
-import { listActiveProjectLabels, resolvePermanentLabelId, listUserGmailLabels, sanitizeLabelCode } from './labels';
+import {
+  getConfig,
+  Referentiel,
+  threadsRepo,
+  emailsRepo,
+  ThreadEntry,
+  DriveIndex,
+  Ids,
+  EntityLabels,
+  EntityLabel,
+  Project,
+  validatedProjectAuthorizationCodes
+} from '@myassistant/core';
+import {
+  activeProjectLabels,
+  projectLabels,
+  projectCodesForLabelIds,
+  resolvePermanentLabelId,
+  listUserGmailLabels,
+  sanitizeLabelCode
+} from './labels';
 import { cleanMailBody, extractBodyText } from './clean';
 
 export interface MailFetchResult {
@@ -37,14 +57,16 @@ const MAX_THREADS_PER_PROJECT_PER_RUN = 25;
 
 export function fetchAndIngestMailThreads(): MailFetchResult {
   const config = getConfig();
-  const projectLabels = listActiveProjectLabels();
+  const projects = Referentiel.projects();
+  const queryProjectLabels = activeProjectLabels(projects);
   const result: MailFetchResult = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [] };
 
   // Important : sortir avant resolvePermanentLabelId(), qui appelle lui-même
   // l'API Gmail. Aucun projet actif signifie réellement zéro lecture Gmail.
-  if (projectLabels.length === 0) return result;
+  if (queryProjectLabels.length === 0) return result;
 
-  const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
+  const activeProjectCodes = new Set(queryProjectLabels.map(({ project }) => project.code));
+  const knownProjectCodes = projects.map(project => project.code);
   const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
   const windowStartMs = Date.now() - config.mailWindowDays * 86400000;
 
@@ -54,38 +76,52 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
   // Les labels de routage (projet, permanent) sont exclus : déjà capturés par
   // projectCode/regime, les reprendre comme "labels de contenu" ferait doublon.
   const gmailLabelById = new Map(listUserGmailLabels().map(l => [l.id, l.name]));
-  const routingLabelIds = new Set([...projectLabels.map(({ labelId }) => labelId), permanentLabelId].filter((id): id is string => !!id));
+  const routingLabelIds = new Set([...projectLabels(projects).map(({ labelId }) => labelId), permanentLabelId].filter((id): id is string => !!id));
 
   const existingThreads = threadsRepo().findAll();
   const existingByGmailId = new Map(existingThreads.map(t => [t.gmailThreadId, t]));
+  const authorizationRowsByThread = groupLabelsByEntity(EntityLabels.list(config.indexSpreadsheetId, {
+    entityIdPrefix: 'THR-',
+    origin: 'source_authorization',
+    writers: ['rag']
+  }));
 
   // Fils déjà connus, non permanents, désormais hors fenêtre : journalisés (perte observable), pas re-scannés.
   existingThreads.forEach(t => {
-    if (!activeProjectCodes.has(t.projectCode) || t.regime === 'permanent') return;
+    const authorizedCodes = validatedProjectAuthorizationCodes(authorizationRowsByThread.get(t.id) || [], knownProjectCodes);
+    if (!authorizedCodes.some(code => activeProjectCodes.has(code)) || t.regime === 'permanent') return;
     const lastMs = new Date(t.lastMessageDate).getTime();
     if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
   });
 
-  projectLabels.forEach(({ project, labelId }) => {
+  // Plusieurs projets peuvent partager un même label Gmail, et un fil peut
+  // apparaître dans plusieurs requêtes : les deux niveaux sont dédupliqués
+  // avant le premier Threads.get.
+  const gmailThreadIds = new Set<string>();
+  Array.from(new Set(queryProjectLabels.map(({ labelId }) => labelId))).forEach(labelId => {
     // Non-null assertions : le service avancé Gmail est déclaré dans appsscript.json
     // (voir §3.6), @types/google-apps-script type juste ces sous-espaces en optionnels.
     const page = Gmail.Users!.Threads!.list('me', { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
     (page.threads || []).forEach(stub => {
-      processThread(
-        stub.id!,
-        project.code,
-        permanentLabelId,
-        windowStartMs,
-        existingByGmailId,
-        config.contentFolderId,
-        config.indexSpreadsheetId,
-        gmailLabelById,
-        routingLabelIds,
-        activeProjectCodes,
-        config.mailMessagesPerThread,
-        result
-      );
+      if (stub.id) gmailThreadIds.add(stub.id);
     });
+  });
+
+  Array.from(gmailThreadIds).sort().forEach(gmailThreadId => {
+    processThread(
+      gmailThreadId,
+      projects,
+      permanentLabelId,
+      windowStartMs,
+      existingByGmailId,
+      config.contentFolderId,
+      config.indexSpreadsheetId,
+      gmailLabelById,
+      routingLabelIds,
+      activeProjectCodes,
+      config.mailMessagesPerThread,
+      result
+    );
   });
 
   return result;
@@ -93,7 +129,7 @@ export function fetchAndIngestMailThreads(): MailFetchResult {
 
 function processThread(
   gmailThreadId: string,
-  projectCode: string,
+  projects: Project[],
   permanentLabelId: string | null,
   windowStartMs: number,
   existingByGmailId: Map<string, ThreadEntry>,
@@ -113,6 +149,11 @@ function processThread(
   const lastMessage = messages[messages.length - 1];
   const lastMessageDate = new Date(Number(lastMessage.internalDate)).toISOString();
 
+  const appliedGmailLabelIds = new Set<string>();
+  messages.forEach(m => (m.labelIds || []).forEach(id => appliedGmailLabelIds.add(id)));
+  const projectCodes = projectCodesForLabelIds(projects, appliedGmailLabelIds);
+  const projectCode = projectCodes[0] || '';
+
   const isPermanentNow = !!permanentLabelId && messages.some(m => (m.labelIds || []).includes(permanentLabelId));
   const regime: ThreadEntry['regime'] = existing?.regime === 'permanent' || isPermanentNow ? 'permanent' : 'window';
 
@@ -120,8 +161,53 @@ function processThread(
   if (!withinWindow) return; // filtre de volume : rien à faire pour un fil déjà hors fenêtre (§5.2.1)
 
   const lastHistoryId = String(full.historyId || '');
-  const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
-  if (unchanged) return;
+  const contentLabelCodes = Array.from(new Set(Array.from(appliedGmailLabelIds)
+    .filter(id => gmailLabelById.has(id) && !routingLabelIds.has(id))
+    .map(id => sanitizeLabelCode(gmailLabelById.get(id)!))
+    .filter(Boolean)))
+    .sort();
+
+  // Un label a pu disparaître entre Threads.list et Threads.get. Dans ce
+  // cas, retirer l'autorisation existante et échouer fermé ; un résultat de
+  // recherche périmé ne doit jamais maintenir une publication.
+  if (!projectCodes.some(code => activeProjectCodes.has(code))) {
+    if (existing) {
+      const effectiveLabels = reconcileThreadLabels(indexSpreadsheetId, existing.id, contentLabelCodes, projectCodes);
+      threadsRepo().update(existing.id, {
+        projectCode,
+        labels: effectiveLabels,
+        scanStatus: projectCodes.length ? 'inactive' : 'unassigned',
+        scanDate: new Date().toISOString()
+      });
+      result.threadsUpdated++;
+    }
+    return;
+  }
+
+  const unchangedContent = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
+  if (existing && unchangedContent) {
+    // Les changements de labels Gmail ne sont pas un signal fiable de
+    // changement de corps. Réconcilier le scope avant le return évite de
+    // perdre B sur un fil A+B sans réécrire son cache ni ses EMAILS.
+    const effectiveLabels = reconcileThreadLabels(indexSpreadsheetId, existing.id, contentLabelCodes, projectCodes);
+    const projectionChanged =
+      existing.projectCode !== projectCode ||
+      existing.regime !== regime ||
+      existing.scanStatus !== 'scanned' ||
+      !sameStringArray(existing.labels, effectiveLabels);
+    if (projectionChanged) {
+      threadsRepo().update(existing.id, {
+        projectCode,
+        labels: effectiveLabels,
+        regime,
+        scanStatus: 'scanned',
+        scanDate: new Date().toISOString()
+      });
+      result.threadsUpdated++;
+    }
+    if (existing.regime === 'window' && regime === 'permanent') result.promoted++;
+    return;
+  }
 
   if (existing?.regime === 'window' && regime === 'permanent') result.promoted++;
 
@@ -164,20 +250,7 @@ function processThread(
   // qu'un insert() suivi d'un second appel).
   const threadId = existing?.id || Ids.next('THR');
 
-  // Gmail est le référentiel : les labels réellement appliqués au fil
-  // deviennent ses labels de classification, hors labels de routage (déjà
-  // capturés par projectCode/regime). Réconciliation par origin:'gmail'
-  // uniquement — n'affecterait aucun autre mécanisme même s'il existait.
-  const appliedGmailLabelIds = new Set<string>();
-  messages.forEach(m => (m.labelIds || []).forEach(id => appliedGmailLabelIds.add(id)));
-  const contentLabelCodes = Array.from(appliedGmailLabelIds)
-    .filter(id => gmailLabelById.has(id) && !routingLabelIds.has(id))
-    .map(id => sanitizeLabelCode(gmailLabelById.get(id)!))
-    .filter(Boolean);
-  const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, 'rag', threadId, {
-    validated: contentLabelCodes.map(labelCode => ({ labelCode, origin: 'gmail' as const })),
-    reconcileOrigins: ['gmail']
-  });
+  const effectiveLabels = reconcileThreadLabels(indexSpreadsheetId, threadId, contentLabelCodes, projectCodes);
 
   const threadPatch: Omit<ThreadEntry, 'id' | 'createdAt' | 'updatedAt'> = {
     gmailThreadId,
@@ -194,8 +267,10 @@ function processThread(
     lastHistoryId,
     contentFileId,
     regime,
-    // Défaut 'restricted' sauf si le fil porte un label de projet reconnu (§5.2.2 : "Passage à `normal` uniquement si le fil porte un label de projet reconnu")
-    confidentiality: existing?.confidentiality || (activeProjectCodes.has(projectCode) ? 'normal' : 'restricted'),
+    // Défaut 'restricted' sauf si le fil porte au moins un label de projet
+    // reconnu (§5.2.2). Le premier code trié peut être en pause : la décision
+    // dépend donc de l'ensemble, pas de la projection principale.
+    confidentiality: existing?.confidentiality || (projectCodes.length > 0 ? 'normal' : 'restricted'),
     scanStatus: 'scanned',
     scanDate: new Date().toISOString()
   };
@@ -209,6 +284,34 @@ function processThread(
   result.threadsUpdated++;
 
   result.messagesIngested += ingestNewMails(threadId, messages);
+}
+
+function reconcileThreadLabels(
+  indexSpreadsheetId: string,
+  threadId: string,
+  contentLabelCodes: string[],
+  projectCodes: string[]
+): string[] {
+  return EntityLabels.reconcile(indexSpreadsheetId, 'rag', threadId, {
+    validated: [
+      ...contentLabelCodes.map(labelCode => ({ labelCode, origin: 'gmail' as const })),
+      ...projectCodes.map(labelCode => ({ labelCode, origin: 'source_authorization' as const }))
+    ],
+    reconcileOrigins: ['gmail', 'source_authorization']
+  });
+}
+
+function groupLabelsByEntity(rows: EntityLabel[]): Map<string, EntityLabel[]> {
+  const grouped = new Map<string, EntityLabel[]>();
+  rows.forEach(row => {
+    if (!grouped.has(row.entityId)) grouped.set(row.entityId, []);
+    grouped.get(row.entityId)!.push(row);
+  });
+  return grouped;
+}
+
+function sameStringArray(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 /** N'ingère que les gmailMessageId absents de EMAILS (§5.2.5) — aucun corps de message en cellule (règle d'or #15), le contenu nettoyé du fil part déjà sur Drive au niveau du fil. */

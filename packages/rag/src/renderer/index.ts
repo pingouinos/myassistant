@@ -27,7 +27,9 @@ import {
   chunksRepo,
   chunkRevisionsRepo,
   meetingsRepo,
-  Relation
+  Relation,
+  EntityLabel,
+  validatedProjectAuthorizationCodes
 } from '@myassistant/core';
 import { listCuratedShortcutTargetIds } from '../sources';
 import { parseJsonlCache, renderChunkLinesAsText } from '../chunker';
@@ -105,14 +107,14 @@ export function selectCorpusSources(
   allThreads: ThreadEntry[],
   driveSources: DriveSourceEntry[],
   legacyCuratedTargetIds: Set<string>,
-  mailWindowDays: number
+  mailWindowDays: number,
+  threadAuthorizationLabels: EntityLabel[] = []
 ): CorpusSelection {
   const activeProjectCodes = automationEligibleProjectCodes(projects);
 
   const documents = allDocuments.filter(d => d.confidentiality !== 'restricted');
-  const threads = allThreads.filter(
-    t => t.confidentiality !== 'restricted' && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays)
-  );
+  const threads = allThreads.filter(t => t.confidentiality !== 'restricted' && isWithinWindowOrPermanent(t, mailWindowDays));
+  const threadLabelsByEntity = groupEntityLabels(threadAuthorizationLabels);
 
   const byProject = new Map<string, ProjectBucket>();
   const bucket = (code: string) => {
@@ -128,7 +130,10 @@ export function selectCorpusSources(
     effectiveDriveProjectCodes(document.driveId, document.projectCode, projects, driveSources, legacyCuratedTargetIds)
       .forEach(code => bucket(code).docs.push(document));
   });
-  threads.forEach(t => bucket(t.projectCode || 'NON_CLASSE').threads.push(t));
+  threads.forEach(thread => {
+    effectiveThreadProjectCodes(thread.id, projects, threadLabelsByEntity.get(thread.id) || [])
+      .forEach(code => bucket(code).threads.push(thread));
+  });
 
   return { activeProjectCodes, byProject };
 }
@@ -142,7 +147,12 @@ export function renderMarkdown(): RenderResult {
     Referentiel.threads(),
     Referentiel.driveSources(true),
     new Set(listCuratedShortcutTargetIds()),
-    config.mailWindowDays
+    config.mailWindowDays,
+    EntityLabels.list(config.indexSpreadsheetId, {
+      entityIdPrefix: 'THR-',
+      origin: 'source_authorization',
+      writers: ['rag']
+    })
   );
 
   // Décisions : préparées UNE fois pour toute la génération (résolution de
@@ -309,6 +319,30 @@ export function effectiveDriveProjectCodes(
   }
   if (legacyCuratedTargetIds.has(driveId)) return [];
   return legacyProjectCode && activeCodes.has(legacyProjectCode) ? [legacyProjectCode] : [];
+}
+
+/**
+ * Périmètre canonique d'un fil Gmail. Seules les associations projet
+ * validées et gouvernées comptent ; la projection `THREADS.projectCode`
+ * n'est jamais consultée. Un code inconnu invalide tout le périmètre.
+ */
+export function effectiveThreadProjectCodes(
+  threadId: string,
+  projects: Project[],
+  authorizationLabels: EntityLabel[]
+): string[] {
+  const activeCodes = automationEligibleProjectCodes(projects);
+  return validatedProjectAuthorizationCodes(authorizationLabels.filter(row => row.entityId === threadId), projects.map(project => project.code))
+    .filter(code => activeCodes.has(code));
+}
+
+function groupEntityLabels(rows: EntityLabel[]): Map<string, EntityLabel[]> {
+  const grouped = new Map<string, EntityLabel[]>();
+  rows.forEach(row => {
+    if (!grouped.has(row.entityId)) grouped.set(row.entityId, []);
+    grouped.get(row.entityId)!.push(row);
+  });
+  return grouped;
 }
 
 /** Propriétaire d'un artefact de l'ancien renderer, avec codes imbriqués. */

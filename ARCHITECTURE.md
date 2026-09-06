@@ -596,7 +596,7 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 | `subject` | Objet du fil |
 | `summary` | Résumé global de confort pour l'UI ; jamais publié tel quel dans un scope partiel |
 | `synthese` | Synthèse globale de confort ; publiable seulement si le scope retient tout le fil |
-| `projectCode` | Projet principal résolu depuis le label Gmail |
+| `projectCode` | Projection principale déterministe (premier code trié) des projets résolus depuis les labels Gmail ; compatibilité uniquement |
 | `themes[]`, `subThemes[]`, `software[]` | Vues dénormalisées des labels validés ; la classification canonique et ses preuves vivent dans `ENTITY_LABELS` |
 | `participants[]` | Codes `PEOPLE` — non résolus en champ libre |
 | `startDate`, `lastMessageDate` | Bornes du fil |
@@ -612,6 +612,8 @@ Une note de réunion est un document ; une réunion n'en est pas un.
 | `tokensIntegral`, `tokensSynthese` | Volumétrie estimée |
 
 Le `summary` global reste utile à l'opérateur, mais le manifest utilise un résumé `source × scope` : un objet de mail seul ne dit pas de quoi le fil traite, et un résumé global pourrait divulguer un autre projet.
+
+Le périmètre projet canonique d'un fil vit dans ses associations `ENTITY_LABELS` validées d'origine `source_authorization`. Toutes les associations reconnues sont conservées, y compris pour un projet en pause ; le statut courant décide ensuite si le scan et la publication sont autorisés. Le renderer ne replie jamais ce périmètre multi-projet sur `THREADS.projectCode`.
 
 #### 4.3.8 `EMAILS`
 
@@ -648,6 +650,8 @@ Le fichier extrait d'une source est un **cache unique**, au format versionné JS
 Une révision fige le contenu qui a servi de preuve à une décision. `id` = `CRV-{hash(chunkId|contentHash)}`, puis `chunkId`, `sourceId`, `contentHash`, `contentFileId`, `contentKey`, `anchor`, `createdAt`, `status`. Les champs de contenu et d'ancrage sont **immuables** ; seul le `status` technique peut évoluer. `rag` en est l'écrivain unique. Un lien de simple navigation peut cibler `CHK`, mais toute relation probatoire (`derived_from`, `confirmed_by`, `supports`, `contradicts`) cible `CRV`. Une révision liée à une entité métier n'est jamais retirée du JSONL, même lorsque la source évolue.
 
 #### 4.3.10 `ENTITY_LABELS`
+
+**Compatibilité de l'implémentation actuelle (#81).** Le stockage existant conserve les labels de contenu plats, sans colonne `dimension`. Les autorisations Gmail utilisent l'origine réservée `source_authorization`, qui identifie la facette `project`, et un ID calculé sur `entityId|project|labelCode`. Les labels de contenu gardent leur ID historique `entityId|labelCode` : un code projet et un label homonyme peuvent coexister. La projection `THREADS.labels` exclut les autorisations. Cette représentation additive ne requiert aucun changement d'en-tête ; le schéma à facettes ci-dessous reste la cible générale.
 
 Les référentiels typés (`PROJECTS`, `THEMES`, `SUBTHEMES`, `SOFTWARE`, `PEOPLE`, `DOC_TYPES`) restent les vocabulaires contrôlés. `ENTITY_LABELS` est la table d'association générique qui permet d'appliquer leurs codes à n'importe quelle entité globale sans transformer les attributs métier en texte libre.
 

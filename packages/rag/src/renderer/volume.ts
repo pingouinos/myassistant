@@ -25,7 +25,8 @@ import {
   chunksRepo,
   Project,
   budgetUsedPercent,
-  estimateTokens
+  estimateTokens,
+  EntityLabels
 } from '@myassistant/core';
 import { listCuratedShortcutTargetIds } from '../sources';
 import { selectCorpusSources, CorpusSelection, RenderResult } from './index';
@@ -180,7 +181,12 @@ export function estimateCorpusVolume(): CorpusVolume {
     Referentiel.threads(),
     Referentiel.driveSources(true),
     new Set(listCuratedShortcutTargetIds()),
-    config.mailWindowDays
+    config.mailWindowDays,
+    EntityLabels.list(config.indexSpreadsheetId, {
+      entityIdPrefix: 'THR-',
+      origin: 'source_authorization',
+      writers: ['rag']
+    })
   );
 
   return summariseCorpusVolume(

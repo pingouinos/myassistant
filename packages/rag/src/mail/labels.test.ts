@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, ProjectStatus } from '@myassistant/core';
-import { activeProjectLabels, sanitizeLabelCode } from './labels';
+import { activeProjectLabels, projectCodesForLabelIds, projectLabels, sanitizeLabelCode } from './labels';
 
 function project(code: string, projectStatus: ProjectStatus, gmailLabelIds: string[]): Project {
   return {
@@ -42,6 +42,31 @@ describe('activeProjectLabels', () => {
     const legacy = project('LEGACY', 'in_progress', ['Label_1']);
     (legacy as unknown as { projectStatus: string }).projectStatus = 'active';
     expect(activeProjectLabels([legacy])).toEqual([]);
+  });
+});
+
+describe('multi-project label resolution', () => {
+  const projects = [
+    project('B', 'paused', ['Label_B', 'Shared']),
+    project('A', 'in_progress', ['Label_A', 'Shared']),
+    project('C', 'completed', [])
+  ];
+
+  it('keeps routing labels from active and inactive projects', () => {
+    expect(projectLabels(projects).map(label => [label.project.code, label.labelId])).toEqual([
+      ['B', 'Label_B'],
+      ['B', 'Shared'],
+      ['A', 'Label_A'],
+      ['A', 'Shared']
+    ]);
+  });
+
+  it('resolves every known project independently of status, deduplicated and sorted', () => {
+    expect(projectCodesForLabelIds(projects, ['Label_B', 'Shared', 'unknown', 'Label_B'])).toEqual(['A', 'B']);
+  });
+
+  it('does not infer a project from an unknown label', () => {
+    expect(projectCodesForLabelIds(projects, ['unknown'])).toEqual([]);
   });
 });
 

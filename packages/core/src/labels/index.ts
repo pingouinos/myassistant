@@ -4,10 +4,11 @@
  * (pas résolu ici via core/config) pour garder ce module pur/testable hors
  * GAS, même choix que core/links.
  *
- * Un seul concept de label, pas de dimension séparée par facette — un
- * document ou un thread porte une liste plate de codes `LABELS`, comme un
- * label Gmail. `project` reste un mécanisme séparé (autorisation de
- * lecture, DRIVE_SOURCES.projectCodes[]), jamais un label ici.
+ * Les labels de contenu restent une liste plate de codes `LABELS`, comme un
+ * label Gmail. Les autorisations projet sont aussi matérialisées ici, avec
+ * `origin:'source_authorization'` et un ID dérivé incluant la dimension
+ * `project`. Cette origine gouvernée permet de les lire séparément sans les
+ * mélanger à la projection `DOCUMENTS.labels` / `THREADS.labels`.
  *
  * Partitionné par module écrivain comme `LINKS` (`ENTITY_LABELS_RAG` /
  * `_BACKLOG` / `_PLANNER`) : chaque feuille n'a qu'un seul écrivain. Seul
@@ -45,9 +46,9 @@ import {
   existingSheetNames
 } from '../data';
 
-/** 'manual' = saisi dans l'app ; 'gmail' = lu depuis les labels réellement appliqués à un thread Gmail — les deux sont validés d'emblée et coexistent (union), chacun ne retirant que ses propres lignes au fil des scans/éditions. */
-export type LabelOrigin = 'rule' | 'manual' | 'gmail';
-export type ValidatedLabelOrigin = 'manual' | 'gmail';
+/** `source_authorization` matérialise un périmètre projet gouverné ; `manual` et `gmail` restent les origines des labels de contenu. Chaque origine ne retire que ses propres lignes lors d'une réconciliation. */
+export type LabelOrigin = 'rule' | 'manual' | 'gmail' | 'source_authorization';
+export type ValidatedLabelOrigin = 'manual' | 'gmail' | 'source_authorization';
 export type LabelDisposition = 'include' | 'exclude';
 export type LabelPropagation = 'self_only' | 'to_chunks';
 export type LabelValidationStatus = 'suggested' | 'validated' | 'rejected';
@@ -153,6 +154,8 @@ export interface EntityLabelFilter {
    * discriminant de type, un `entityId` ne disant pas sa table.
    */
   entityIdPrefix?: string;
+  /** Origine exacte, notamment `source_authorization` pour isoler les rattachements projet gouvernés. */
+  origin?: LabelOrigin;
   /**
    * Partitions à LIRE. Sans elle, l'union lit les trois feuilles avant de
    * filtrer en mémoire : chercher des labels de décisions balaierait aussi
@@ -169,6 +172,7 @@ export function matchesEntityLabelFilter(row: EntityLabel, filter?: EntityLabelF
   if (filter.entityId && row.entityId !== filter.entityId) return false;
   if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
   if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+  if (filter.origin && row.origin !== filter.origin) return false;
   return true;
 }
 
@@ -211,7 +215,7 @@ export function canOverwriteWithSuggestion(existing: EntityLabel | undefined): b
 /** Lignes de cette origine à retirer (soft-delete) car leur code n'est plus dans `keepCodes` — ne touche jamais une autre origine (une réconciliation Gmail ne retire jamais un label saisi manuellement, et réciproquement). */
 export function labelsToRetireByOrigin(rows: EntityLabel[], origin: ValidatedLabelOrigin, keepCodes: string[]): EntityLabel[] {
   const keep = new Set(keepCodes);
-  return rows.filter(row => row.origin === origin && !keep.has(row.labelCode));
+  return rows.filter(row => row.status !== 'deleted' && row.origin === origin && !keep.has(row.labelCode));
 }
 
 /**
@@ -222,9 +226,31 @@ export function labelsToRetireByOrigin(rows: EntityLabel[], origin: ValidatedLab
  * sans geste humain).
  */
 export function computeEffectiveCodes(rows: EntityLabel[]): string[] {
-  const validated = dedupe(rows.filter(r => r.validationStatus === 'validated' && r.disposition !== 'exclude').map(r => r.labelCode));
+  // Les autorisations projet ont leur propre projection et ne doivent jamais
+  // apparaître parmi les labels de contenu historiques.
+  const contentRows = rows.filter(r => r.status !== 'deleted' && r.origin !== 'source_authorization');
+  const validated = dedupe(contentRows.filter(r => r.validationStatus === 'validated' && r.disposition !== 'exclude').map(r => r.labelCode));
   if (validated.length) return validated;
-  return dedupe(rows.filter(r => r.validationStatus === 'suggested' && r.disposition !== 'exclude').map(r => r.labelCode));
+  return dedupe(contentRows.filter(r => r.validationStatus === 'suggested' && r.disposition !== 'exclude').map(r => r.labelCode));
+}
+
+/**
+ * Codes projet gouvernés d'une source. Une association inconnue invalide le
+ * périmètre complet (fail closed) au lieu d'être ignorée silencieusement.
+ */
+export function validatedProjectAuthorizationCodes(rows: EntityLabel[], knownProjectCodes: Iterable<string>): string[] {
+  const known = new Set(knownProjectCodes);
+  const assigned = dedupe(rows
+    .filter(row =>
+      row.status === 'active' &&
+      row.origin === 'source_authorization' &&
+      row.validationStatus === 'validated' &&
+      row.disposition === 'include'
+    )
+    .map(row => row.labelCode.trim())
+    .filter(Boolean));
+  if (!assigned.length || assigned.some(code => !known.has(code))) return [];
+  return assigned;
 }
 
 /**
@@ -274,7 +300,7 @@ export function planEntityLabelWrites(
   });
 
   (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
-    const id = Ids.labelId(entityId, labelCode);
+    const id = Ids.labelId(entityId, labelCode, origin === 'source_authorization' ? 'project' : undefined);
     const existing = byId.get(id);
     const normalizedValidatedBy = validatedBy || '';
     if (!existing) {
@@ -358,7 +384,9 @@ export class EntityLabels {
     plan: EntityLabelReconciliationPlan
   ): string[] {
     const r = writeRepo_(indexSpreadsheetId, writer);
-    const existingRows = r.findBy(row => row.entityId === entityId);
+    // Inclure les lignes soft-deleted : une association retirée puis remise
+    // doit être réactivée sous son ID déterministe, jamais dupliquée.
+    const existingRows = r.findAll(true).filter(row => row.entityId === entityId);
     const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, new Date().toISOString());
 
     if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);

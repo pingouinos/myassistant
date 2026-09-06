@@ -21,9 +21,27 @@ export function listActiveProjectLabels(): ProjectLabel[] {
 
 /** Variante pure pour garder la règle multi-label testable hors Apps Script. */
 export function activeProjectLabels(projects: Project[]): ProjectLabel[] {
+  return projectLabels(projects.filter(p => isProjectAutomationEnabled(p.projectStatus)));
+}
+
+/** Tous les labels de routage connus, y compris ceux des projets inactifs. */
+export function projectLabels(projects: Project[]): ProjectLabel[] {
   return projects
-    .filter(p => p.gmailLabelIds.length && isProjectAutomationEnabled(p.projectStatus))
+    .filter(p => p.gmailLabelIds.length)
     .flatMap(p => p.gmailLabelIds.map(labelId => ({ project: p, labelId })));
+}
+
+/**
+ * Résout toutes les associations projet portées par le fil depuis les IDs
+ * Gmail, indépendamment du statut courant du projet. Le statut gouverne la
+ * lecture et la publication ; il ne doit jamais effacer une association.
+ */
+export function projectCodesForLabelIds(projects: Project[], labelIds: Iterable<string>): string[] {
+  const applied = new Set(labelIds);
+  return Array.from(new Set(projectLabels(projects)
+    .filter(({ labelId }) => applied.has(labelId))
+    .map(({ project }) => project.code)))
+    .sort();
 }
 
 /** Résout le projet correspondant à un ensemble de labelIds Gmail portés par un message (il peut en avoir plusieurs). */

@@ -1739,6 +1739,13 @@ function threadLabelsHtml(thread) {
   return (thread.labelLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
+function threadProjectsHtml(thread) {
+  var labels = thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : []);
+  return labels.length
+    ? labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ')
+    : '<span class="empty-hint">—</span>';
+}
+
 function renderThreadsTable(threads) {
   document.getElementById('threads-count').textContent = threads.length + t('threads.countSuffix');
   var tbody = document.getElementById('threads-tbody');
@@ -1753,7 +1760,7 @@ function renderThreadsTable(threads) {
   tbody.innerHTML = threads.map(function (thread) {
     return '<tr>' +
       '<td>' + escapeHtml(thread.subject) + '</td>' +
-      '<td>' + (thread.projectLabel ? '<span class="pill pill-muted">' + escapeHtml(thread.projectLabel) + '</span>' : '<span class="empty-hint">—</span>') + '</td>' +
+      '<td class="tags-cell">' + threadProjectsHtml(thread) + '</td>' +
       '<td class="tags-cell">' + threadLabelsHtml(thread) + '</td>' +
       '<td>' + thread.messageCount + '</td>' +
       '<td>' + (thread.lastMessageDate ? escapeHtml(thread.lastMessageDate.slice(0, 10)) : '<span class="empty-hint">—</span>') + '</td>' +
@@ -1767,7 +1774,8 @@ function applyThreadFilters() {
 
   var filtered = allThreads.filter(function (thread) {
     if (search && thread.subject.toLowerCase().indexOf(search) === -1) return false;
-    if (project && thread.projectLabel !== project) return false;
+    var projectLabels = thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : []);
+    if (project && projectLabels.indexOf(project) === -1) return false;
     return true;
   });
   renderThreadsTable(filtered);
@@ -1781,7 +1789,11 @@ function loadThreads() {
   google.script.run
     .withSuccessHandler(function (threads) {
       allThreads = threads;
-      populateSelectOptions(document.getElementById('threads-filter-project'), threads.map(function (t2) { return t2.projectLabel; }).filter(Boolean), 'documents.filter.allProjects');
+      populateSelectOptions(
+        document.getElementById('threads-filter-project'),
+        threads.reduce(function (labels, thread) { return labels.concat(thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : [])); }, []),
+        'documents.filter.allProjects'
+      );
       applyThreadFilters();
     })
     .withFailureHandler(function (err) {

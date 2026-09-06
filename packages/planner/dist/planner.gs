@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : a9a7d99 — 2026-08-28T06:58:56.228Z
+ * Build   : e76c7b7 — 2026-09-06T14:50:50.274Z
  */
-var BUILD_INFO = { sha: 'a9a7d99', date: '2026-08-28T06:58:56.228Z' };
+var BUILD_INFO = { sha: 'e76c7b7', date: '2026-09-06T14:50:50.274Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -590,12 +590,14 @@ var App = (() => {
     }
     /**
      * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
-     * — même construction que `linkId`/`chunkRevisionId`. La même association
-     * (entité, code) produit toujours le même ID : une règle qui re-matche
-     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     * — même construction que `linkId`/`chunkRevisionId`. La dimension reste
+     * optionnelle afin de préserver les IDs historiques des labels de contenu ;
+     * les nouvelles facettes typées (notamment `project`) la fournissent pour
+     * qu'un code projet puisse coexister avec un label de contenu homonyme.
      */
-    static labelId(entityId, labelCode) {
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+    static labelId(entityId, labelCode, dimension) {
+      const identity = dimension ? `${entityId}|${dimension}|${labelCode}` : `${entityId}|${labelCode}`;
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, identity);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LBL-${hex}`;
     }

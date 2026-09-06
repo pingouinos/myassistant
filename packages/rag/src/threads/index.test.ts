@@ -1,16 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  threads: [] as Array<Record<string, unknown>>
+  threads: [] as Array<Record<string, unknown>>,
+  authorizationRows: [] as Array<Record<string, unknown>>
 }));
 
-vi.mock('@myassistant/core', () => ({
-  Referentiel: {
-    labels: () => [{ code: 'MIGRATION', label: 'Migration' }],
-    projects: () => [{ code: 'ALPHA', label: 'Projet Alpha' }],
-    threads: () => mocks.threads
-  }
-}));
+vi.mock('@myassistant/core', async importOriginal => {
+  const actual = await importOriginal<typeof import('@myassistant/core')>();
+  return {
+    ...actual,
+    getConfig: () => ({ indexSpreadsheetId: 'index-sheet' }),
+    EntityLabels: { list: () => mocks.authorizationRows },
+    Referentiel: {
+      labels: () => [{ code: 'MIGRATION', label: 'Migration' }],
+      projects: () => [
+        { code: 'ALPHA', label: 'Projet Alpha' },
+        { code: 'BETA', label: 'Projet Beta' }
+      ],
+      threads: () => mocks.threads
+    }
+  };
+});
 
 import { buildThreadSummaries } from '.';
 
@@ -35,10 +45,15 @@ function threadEntry(overrides: Partial<Record<string, unknown>> = {}): Record<s
 describe('buildThreadSummaries', () => {
   beforeEach(() => {
     mocks.threads = [];
+    mocks.authorizationRows = [];
   });
 
   it('resolves project and label codes to display names', () => {
     mocks.threads = [threadEntry({ labels: ['MIGRATION'] })];
+    mocks.authorizationRows = [
+      authorization('THR-000001', 'BETA'),
+      authorization('THR-000001', 'ALPHA')
+    ];
 
     const summaries = buildThreadSummaries();
 
@@ -46,6 +61,8 @@ describe('buildThreadSummaries', () => {
     expect(summaries[0]).toMatchObject({
       projectCode: 'ALPHA',
       projectLabel: 'Projet Alpha',
+      projectCodes: ['ALPHA', 'BETA'],
+      projectLabels: ['Projet Alpha', 'Projet Beta'],
       labels: ['MIGRATION'],
       labelLabels: ['Migration']
     });
@@ -64,3 +81,23 @@ describe('buildThreadSummaries', () => {
     expect(buildThreadSummaries().map(s => s.id)).toEqual(['THR-000002', 'THR-000001']);
   });
 });
+
+function authorization(entityId: string, labelCode: string): Record<string, unknown> {
+  return {
+    id: `LBL-${entityId}-${labelCode}`,
+    entityId,
+    labelCode,
+    origin: 'source_authorization',
+    disposition: 'include',
+    propagation: 'to_chunks',
+    ruleIds: [],
+    confidence: null,
+    validationStatus: 'validated',
+    evidenceRevisionIds: [],
+    validatedBy: '',
+    validatedAt: '',
+    createdAt: '',
+    updatedAt: '',
+    status: 'active'
+  };
+}

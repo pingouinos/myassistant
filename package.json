@@ -13,7 +13,8 @@
     "push": "npm run push --workspaces --if-present",
     "templates": "node scripts/generate-xlsx-templates.mjs",
     "migrate:project-status": "node scripts/migrate-project-statuses.mjs",
-    "migrate:links-partitions": "node scripts/migrate-links-partitions.mjs"
+    "migrate:links-partitions": "node scripts/migrate-links-partitions.mjs",
+    "migrate:thread-project-labels": "node scripts/migrate-thread-project-labels.mjs"
   },
   "devDependencies": {
     "@google/clasp": "^2.4.2",

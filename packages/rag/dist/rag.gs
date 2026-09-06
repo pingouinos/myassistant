@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : a9a7d99 — 2026-08-28T06:58:56.357Z
+ * Build   : e76c7b7 — 2026-09-06T14:50:50.387Z
  */
-var BUILD_INFO = { sha: 'a9a7d99', date: '2026-08-28T06:58:56.357Z' };
+var BUILD_INFO = { sha: 'e76c7b7', date: '2026-09-06T14:50:50.387Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -471,12 +471,14 @@ var App = (() => {
     }
     /**
      * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
-     * — même construction que `linkId`/`chunkRevisionId`. La même association
-     * (entité, code) produit toujours le même ID : une règle qui re-matche
-     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     * — même construction que `linkId`/`chunkRevisionId`. La dimension reste
+     * optionnelle afin de préserver les IDs historiques des labels de contenu ;
+     * les nouvelles facettes typées (notamment `project`) la fournissent pour
+     * qu'un code projet puisse coexister avec un label de contenu homonyme.
      */
-    static labelId(entityId, labelCode) {
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+    static labelId(entityId, labelCode, dimension) {
+      const identity = dimension ? `${entityId}|${dimension}|${labelCode}` : `${entityId}|${labelCode}`;
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, identity);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LBL-${hex}`;
     }
@@ -542,6 +544,7 @@ var App = (() => {
     if (filter.entityId && row.entityId !== filter.entityId) return false;
     if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
     if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+    if (filter.origin && row.origin !== filter.origin) return false;
     return true;
   }
   function canOverwriteWithSuggestion(existing) {
@@ -549,12 +552,21 @@ var App = (() => {
   }
   function labelsToRetireByOrigin(rows, origin, keepCodes) {
     const keep = new Set(keepCodes);
-    return rows.filter((row) => row.origin === origin && !keep.has(row.labelCode));
+    return rows.filter((row) => row.status !== "deleted" && row.origin === origin && !keep.has(row.labelCode));
   }
   function computeEffectiveCodes(rows) {
-    const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
+    const contentRows = rows.filter((r) => r.status !== "deleted" && r.origin !== "source_authorization");
+    const validated = dedupe(contentRows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
     if (validated.length) return validated;
-    return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+    return dedupe(contentRows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+  }
+  function validatedProjectAuthorizationCodes(rows, knownProjectCodes) {
+    const known = new Set(knownProjectCodes);
+    const assigned = dedupe(rows.filter(
+      (row) => row.status === "active" && row.origin === "source_authorization" && row.validationStatus === "validated" && row.disposition === "include"
+    ).map((row) => row.labelCode.trim()).filter(Boolean));
+    if (!assigned.length || assigned.some((code) => !known.has(code))) return [];
+    return assigned;
   }
   function planEntityLabelWrites(entityId, existingRows, plan, now) {
     const byId = new Map(existingRows.map((row) => [row.id, row]));
@@ -589,7 +601,7 @@ var App = (() => {
       toUpdate.push({ id, status: "active", ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
     });
     (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
-      const id = Ids.labelId(entityId, labelCode);
+      const id = Ids.labelId(entityId, labelCode, origin === "source_authorization" ? "project" : void 0);
       const existing = byId.get(id);
       const normalizedValidatedBy = validatedBy || "";
       if (!existing) {
@@ -657,7 +669,7 @@ var App = (() => {
      */
     static reconcile(indexSpreadsheetId, writer, entityId, plan) {
       const r = writeRepo_(indexSpreadsheetId, writer);
-      const existingRows = r.findBy((row) => row.entityId === entityId);
+      const existingRows = r.findAll(true).filter((row) => row.entityId === entityId);
       const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
       if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
       if (toInsert.length) r.insertManyWithId(toInsert);
@@ -2371,11 +2383,15 @@ ${line.text}` : line.text).join("\n\n");
   }
 
   // src/mail/labels.ts
-  function listActiveProjectLabels() {
-    return activeProjectLabels(Referentiel.projects());
-  }
   function activeProjectLabels(projects) {
-    return projects.filter((p) => p.gmailLabelIds.length && isProjectAutomationEnabled(p.projectStatus)).flatMap((p) => p.gmailLabelIds.map((labelId) => ({ project: p, labelId })));
+    return projectLabels(projects.filter((p) => isProjectAutomationEnabled(p.projectStatus)));
+  }
+  function projectLabels(projects) {
+    return projects.filter((p) => p.gmailLabelIds.length).flatMap((p) => p.gmailLabelIds.map((labelId) => ({ project: p, labelId })));
+  }
+  function projectCodesForLabelIds(projects, labelIds) {
+    const applied = new Set(labelIds);
+    return Array.from(new Set(projectLabels(projects).filter(({ labelId }) => applied.has(labelId)).map(({ project }) => project.code))).sort();
   }
   function listUserGmailLabels() {
     const list = Gmail.Users.Labels.list("me");
@@ -2513,56 +2529,101 @@ ${line.text}` : line.text).join("\n\n");
   var MAX_THREADS_PER_PROJECT_PER_RUN = 25;
   function fetchAndIngestMailThreads() {
     const config = getConfig();
-    const projectLabels = listActiveProjectLabels();
+    const projects = Referentiel.projects();
+    const queryProjectLabels = activeProjectLabels(projects);
     const result = { threadsUpdated: 0, messagesIngested: 0, promoted: 0, windowExits: [] };
-    if (projectLabels.length === 0) return result;
-    const activeProjectCodes = new Set(projectLabels.map(({ project }) => project.code));
+    if (queryProjectLabels.length === 0) return result;
+    const activeProjectCodes = new Set(queryProjectLabels.map(({ project }) => project.code));
+    const knownProjectCodes = projects.map((project) => project.code);
     const permanentLabelId = resolvePermanentLabelId(config.mailPermanentLabel);
     const windowStartMs = Date.now() - config.mailWindowDays * 864e5;
     const gmailLabelById = new Map(listUserGmailLabels().map((l) => [l.id, l.name]));
-    const routingLabelIds = new Set([...projectLabels.map(({ labelId }) => labelId), permanentLabelId].filter((id) => !!id));
+    const routingLabelIds = new Set([...projectLabels(projects).map(({ labelId }) => labelId), permanentLabelId].filter((id) => !!id));
     const existingThreads = threadsRepo().findAll();
     const existingByGmailId = new Map(existingThreads.map((t) => [t.gmailThreadId, t]));
+    const authorizationRowsByThread = groupLabelsByEntity(EntityLabels.list(config.indexSpreadsheetId, {
+      entityIdPrefix: "THR-",
+      origin: "source_authorization",
+      writers: ["rag"]
+    }));
     existingThreads.forEach((t) => {
-      if (!activeProjectCodes.has(t.projectCode) || t.regime === "permanent") return;
+      const authorizedCodes = validatedProjectAuthorizationCodes(authorizationRowsByThread.get(t.id) || [], knownProjectCodes);
+      if (!authorizedCodes.some((code) => activeProjectCodes.has(code)) || t.regime === "permanent") return;
       const lastMs = new Date(t.lastMessageDate).getTime();
       if (!isNaN(lastMs) && lastMs < windowStartMs) result.windowExits.push(t.id);
     });
-    projectLabels.forEach(({ project, labelId }) => {
+    const gmailThreadIds = /* @__PURE__ */ new Set();
+    Array.from(new Set(queryProjectLabels.map(({ labelId }) => labelId))).forEach((labelId) => {
       const page = Gmail.Users.Threads.list("me", { labelIds: [labelId], maxResults: MAX_THREADS_PER_PROJECT_PER_RUN });
       (page.threads || []).forEach((stub) => {
-        processThread(
-          stub.id,
-          project.code,
-          permanentLabelId,
-          windowStartMs,
-          existingByGmailId,
-          config.contentFolderId,
-          config.indexSpreadsheetId,
-          gmailLabelById,
-          routingLabelIds,
-          activeProjectCodes,
-          config.mailMessagesPerThread,
-          result
-        );
+        if (stub.id) gmailThreadIds.add(stub.id);
       });
+    });
+    Array.from(gmailThreadIds).sort().forEach((gmailThreadId) => {
+      processThread(
+        gmailThreadId,
+        projects,
+        permanentLabelId,
+        windowStartMs,
+        existingByGmailId,
+        config.contentFolderId,
+        config.indexSpreadsheetId,
+        gmailLabelById,
+        routingLabelIds,
+        activeProjectCodes,
+        config.mailMessagesPerThread,
+        result
+      );
     });
     return result;
   }
-  function processThread(gmailThreadId, projectCode, permanentLabelId, windowStartMs, existingByGmailId, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, activeProjectCodes, messagesPerThread, result) {
+  function processThread(gmailThreadId, projects, permanentLabelId, windowStartMs, existingByGmailId, contentFolderId, indexSpreadsheetId, gmailLabelById, routingLabelIds, activeProjectCodes, messagesPerThread, result) {
     const full = Gmail.Users.Threads.get("me", gmailThreadId, { format: "full" });
     const messages = full.messages || [];
     if (messages.length === 0) return;
     const existing = existingByGmailId.get(gmailThreadId) || null;
     const lastMessage = messages[messages.length - 1];
     const lastMessageDate = new Date(Number(lastMessage.internalDate)).toISOString();
+    const appliedGmailLabelIds = /* @__PURE__ */ new Set();
+    messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
+    const projectCodes = projectCodesForLabelIds(projects, appliedGmailLabelIds);
+    const projectCode = projectCodes[0] || "";
     const isPermanentNow = !!permanentLabelId && messages.some((m) => (m.labelIds || []).includes(permanentLabelId));
     const regime = (existing == null ? void 0 : existing.regime) === "permanent" || isPermanentNow ? "permanent" : "window";
     const withinWindow = regime === "permanent" || new Date(lastMessageDate).getTime() >= windowStartMs;
     if (!withinWindow) return;
     const lastHistoryId = String(full.historyId || "");
-    const unchanged = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
-    if (unchanged) return;
+    const contentLabelCodes = Array.from(new Set(Array.from(appliedGmailLabelIds).filter((id) => gmailLabelById.has(id) && !routingLabelIds.has(id)).map((id) => sanitizeLabelCode(gmailLabelById.get(id))).filter(Boolean))).sort();
+    if (!projectCodes.some((code) => activeProjectCodes.has(code))) {
+      if (existing) {
+        const effectiveLabels2 = reconcileThreadLabels(indexSpreadsheetId, existing.id, contentLabelCodes, projectCodes);
+        threadsRepo().update(existing.id, {
+          projectCode,
+          labels: effectiveLabels2,
+          scanStatus: projectCodes.length ? "inactive" : "unassigned",
+          scanDate: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        result.threadsUpdated++;
+      }
+      return;
+    }
+    const unchangedContent = !!existing && existing.messageCount === messages.length && existing.lastHistoryId === lastHistoryId;
+    if (existing && unchangedContent) {
+      const effectiveLabels2 = reconcileThreadLabels(indexSpreadsheetId, existing.id, contentLabelCodes, projectCodes);
+      const projectionChanged = existing.projectCode !== projectCode || existing.regime !== regime || existing.scanStatus !== "scanned" || !sameStringArray2(existing.labels, effectiveLabels2);
+      if (projectionChanged) {
+        threadsRepo().update(existing.id, {
+          projectCode,
+          labels: effectiveLabels2,
+          regime,
+          scanStatus: "scanned",
+          scanDate: (/* @__PURE__ */ new Date()).toISOString()
+        });
+        result.threadsUpdated++;
+      }
+      if (existing.regime === "window" && regime === "permanent") result.promoted++;
+      return;
+    }
     if ((existing == null ? void 0 : existing.regime) === "window" && regime === "permanent") result.promoted++;
     const allBodies = messages.slice(-messagesPerThread).map((m) => messageBodyText(m));
     const cleaned = allBodies.map((m) => cleanMailBody(m)).filter(Boolean);
@@ -2581,13 +2642,7 @@ ${line.text}` : line.text).join("\n\n");
     }
     const contentFileId = DriveIndex.writeContent(contentFolderId, `thread-${gmailThreadId}.md`, cleanedBody);
     const threadId = (existing == null ? void 0 : existing.id) || Ids.next("THR");
-    const appliedGmailLabelIds = /* @__PURE__ */ new Set();
-    messages.forEach((m) => (m.labelIds || []).forEach((id) => appliedGmailLabelIds.add(id)));
-    const contentLabelCodes = Array.from(appliedGmailLabelIds).filter((id) => gmailLabelById.has(id) && !routingLabelIds.has(id)).map((id) => sanitizeLabelCode(gmailLabelById.get(id))).filter(Boolean);
-    const effectiveLabels = EntityLabels.reconcile(indexSpreadsheetId, "rag", threadId, {
-      validated: contentLabelCodes.map((labelCode) => ({ labelCode, origin: "gmail" })),
-      reconcileOrigins: ["gmail"]
-    });
+    const effectiveLabels = reconcileThreadLabels(indexSpreadsheetId, threadId, contentLabelCodes, projectCodes);
     const threadPatch = {
       gmailThreadId,
       subject: headerValue(lastMessage, "Subject") || (existing == null ? void 0 : existing.subject) || "",
@@ -2603,8 +2658,10 @@ ${line.text}` : line.text).join("\n\n");
       lastHistoryId,
       contentFileId,
       regime,
-      // Défaut 'restricted' sauf si le fil porte un label de projet reconnu (§5.2.2 : "Passage à `normal` uniquement si le fil porte un label de projet reconnu")
-      confidentiality: (existing == null ? void 0 : existing.confidentiality) || (activeProjectCodes.has(projectCode) ? "normal" : "restricted"),
+      // Défaut 'restricted' sauf si le fil porte au moins un label de projet
+      // reconnu (§5.2.2). Le premier code trié peut être en pause : la décision
+      // dépend donc de l'ensemble, pas de la projection principale.
+      confidentiality: (existing == null ? void 0 : existing.confidentiality) || (projectCodes.length > 0 ? "normal" : "restricted"),
       scanStatus: "scanned",
       scanDate: (/* @__PURE__ */ new Date()).toISOString()
     };
@@ -2616,6 +2673,26 @@ ${line.text}` : line.text).join("\n\n");
     }
     result.threadsUpdated++;
     result.messagesIngested += ingestNewMails(threadId, messages);
+  }
+  function reconcileThreadLabels(indexSpreadsheetId, threadId, contentLabelCodes, projectCodes) {
+    return EntityLabels.reconcile(indexSpreadsheetId, "rag", threadId, {
+      validated: [
+        ...contentLabelCodes.map((labelCode) => ({ labelCode, origin: "gmail" })),
+        ...projectCodes.map((labelCode) => ({ labelCode, origin: "source_authorization" }))
+      ],
+      reconcileOrigins: ["gmail", "source_authorization"]
+    });
+  }
+  function groupLabelsByEntity(rows) {
+    const grouped = /* @__PURE__ */ new Map();
+    rows.forEach((row) => {
+      if (!grouped.has(row.entityId)) grouped.set(row.entityId, []);
+      grouped.get(row.entityId).push(row);
+    });
+    return grouped;
+  }
+  function sameStringArray2(a, b) {
+    return a.length === b.length && a.every((value, index) => value === b[index]);
   }
   function ingestNewMails(threadId, messages) {
     const repo = emailsRepo();
@@ -3027,7 +3104,12 @@ ${line.text}` : line.text).join("\n\n");
       Referentiel.threads(),
       Referentiel.driveSources(true),
       new Set(listCuratedShortcutTargetIds()),
-      config.mailWindowDays
+      config.mailWindowDays,
+      EntityLabels.list(config.indexSpreadsheetId, {
+        entityIdPrefix: "THR-",
+        origin: "source_authorization",
+        writers: ["rag"]
+      })
     );
     return summariseCorpusVolume(
       selection,
@@ -3192,12 +3274,11 @@ ${line.text}` : line.text).join("\n\n");
 
   // src/renderer/index.ts
   var HEAVIEST_SOURCES_REPORTED = 15;
-  function selectCorpusSources(projects, allDocuments, allThreads, driveSources, legacyCuratedTargetIds, mailWindowDays) {
+  function selectCorpusSources(projects, allDocuments, allThreads, driveSources, legacyCuratedTargetIds, mailWindowDays, threadAuthorizationLabels = []) {
     const activeProjectCodes = automationEligibleProjectCodes(projects);
     const documents = allDocuments.filter((d) => d.confidentiality !== "restricted");
-    const threads = allThreads.filter(
-      (t) => t.confidentiality !== "restricted" && activeProjectCodes.has(t.projectCode) && isWithinWindowOrPermanent(t, mailWindowDays)
-    );
+    const threads = allThreads.filter((t) => t.confidentiality !== "restricted" && isWithinWindowOrPermanent(t, mailWindowDays));
+    const threadLabelsByEntity = groupEntityLabels(threadAuthorizationLabels);
     const byProject = /* @__PURE__ */ new Map();
     const bucket = (code) => {
       if (!byProject.has(code)) byProject.set(code, { docs: [], threads: [] });
@@ -3207,7 +3288,9 @@ ${line.text}` : line.text).join("\n\n");
     documents.forEach((document) => {
       effectiveDriveProjectCodes(document.driveId, document.projectCode, projects, driveSources, legacyCuratedTargetIds).forEach((code) => bucket(code).docs.push(document));
     });
-    threads.forEach((t) => bucket(t.projectCode || "NON_CLASSE").threads.push(t));
+    threads.forEach((thread) => {
+      effectiveThreadProjectCodes(thread.id, projects, threadLabelsByEntity.get(thread.id) || []).forEach((code) => bucket(code).threads.push(thread));
+    });
     return { activeProjectCodes, byProject };
   }
   function renderMarkdown() {
@@ -3219,7 +3302,12 @@ ${line.text}` : line.text).join("\n\n");
       Referentiel.threads(),
       Referentiel.driveSources(true),
       new Set(listCuratedShortcutTargetIds()),
-      config.mailWindowDays
+      config.mailWindowDays,
+      EntityLabels.list(config.indexSpreadsheetId, {
+        entityIdPrefix: "THR-",
+        origin: "source_authorization",
+        writers: ["rag"]
+      })
     );
     const decisionInputs = prepareDecisionInputs(projects);
     const decisionsExcluded = [];
@@ -3318,6 +3406,18 @@ ${line.text}` : line.text).join("\n\n");
     }
     if (legacyCuratedTargetIds.has(driveId)) return [];
     return legacyProjectCode && activeCodes.has(legacyProjectCode) ? [legacyProjectCode] : [];
+  }
+  function effectiveThreadProjectCodes(threadId, projects, authorizationLabels) {
+    const activeCodes = automationEligibleProjectCodes(projects);
+    return validatedProjectAuthorizationCodes(authorizationLabels.filter((row) => row.entityId === threadId), projects.map((project) => project.code)).filter((code) => activeCodes.has(code));
+  }
+  function groupEntityLabels(rows) {
+    const grouped = /* @__PURE__ */ new Map();
+    rows.forEach((row) => {
+      if (!grouped.has(row.entityId)) grouped.set(row.entityId, []);
+      grouped.get(row.entityId).push(row);
+    });
+    return grouped;
   }
   function markdownFileOwner(filename, projectCodes) {
     const indexOwner = projectCodes.find((code) => filename === `INDEX_${code}.md`);
@@ -3527,7 +3627,7 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   function buildDocumentSummaries() {
     const labelNames = labelMap_(Referentiel.labels());
     const softwareLabels = labelMap_(Referentiel.software());
-    const projectLabels = labelMap_(Referentiel.projects());
+    const projectLabels2 = labelMap_(Referentiel.projects());
     const typeLabels = labelMap_(Referentiel.docTypes());
     const driveSources = Referentiel.driveSources(true);
     const curatedSourceList = listCuratedSources(driveSources);
@@ -3549,9 +3649,9 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
         typeCode: doc.typeCode,
         typeLabel: typeLabels.get(doc.typeCode) || doc.typeCode,
         projectCode: doc.projectCode,
-        projectLabel: projectLabels.get(doc.projectCode) || doc.projectCode,
+        projectLabel: projectLabels2.get(doc.projectCode) || doc.projectCode,
         projectCodes: effectiveProjectCodes,
-        projectLabels: labelsFor_(effectiveProjectCodes, projectLabels),
+        projectLabels: labelsFor_(effectiveProjectCodes, projectLabels2),
         labels: effectiveLabelCodes,
         labelLabels: labelsFor_(effectiveLabelCodes, labelNames),
         software: doc.software,
@@ -3581,9 +3681,9 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
         typeCode,
         typeLabel: typeLabels.get(typeCode) || "",
         projectCode: projectCodes[0] || "",
-        projectLabel: projectCodes.length ? projectLabels.get(projectCodes[0]) || projectCodes[0] : "",
+        projectLabel: projectCodes.length ? projectLabels2.get(projectCodes[0]) || projectCodes[0] : "",
         projectCodes,
-        projectLabels: labelsFor_(projectCodes, projectLabels),
+        projectLabels: labelsFor_(projectCodes, projectLabels2),
         labels: source.labelCodes,
         labelLabels: labelsFor_(source.labelCodes, labelNames),
         software: [],
@@ -3610,22 +3710,42 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
   }
   function buildThreadSummaries() {
     const labelNames = labelMap_2(Referentiel.labels());
-    const projectLabels = labelMap_2(Referentiel.projects());
-    return Referentiel.threads().map((thread) => ({
-      id: thread.id,
-      subject: thread.subject,
-      summary: thread.summary,
-      projectCode: thread.projectCode,
-      projectLabel: projectLabels.get(thread.projectCode) || thread.projectCode,
-      labels: thread.labels,
-      labelLabels: thread.labels.map((code) => labelNames.get(code) || code),
-      participants: thread.participants,
-      startDate: thread.startDate,
-      lastMessageDate: thread.lastMessageDate,
-      messageCount: thread.messageCount,
-      regime: thread.regime,
-      confidentiality: thread.confidentiality
-    })).sort((a, b) => b.lastMessageDate.localeCompare(a.lastMessageDate));
+    const projects = Referentiel.projects();
+    const projectNames = labelMap_2(projects);
+    const authorizationRows = groupByEntity_(EntityLabels.list(getConfig().indexSpreadsheetId, {
+      entityIdPrefix: "THR-",
+      origin: "source_authorization",
+      writers: ["rag"]
+    }));
+    const knownProjectCodes = projects.map((project) => project.code);
+    return Referentiel.threads().map((thread) => {
+      const projectCodes = validatedProjectAuthorizationCodes(authorizationRows.get(thread.id) || [], knownProjectCodes);
+      return {
+        id: thread.id,
+        subject: thread.subject,
+        summary: thread.summary,
+        projectCode: thread.projectCode,
+        projectLabel: projectNames.get(thread.projectCode) || thread.projectCode,
+        projectCodes,
+        projectLabels: projectCodes.map((code) => projectNames.get(code) || code),
+        labels: thread.labels,
+        labelLabels: thread.labels.map((code) => labelNames.get(code) || code),
+        participants: thread.participants,
+        startDate: thread.startDate,
+        lastMessageDate: thread.lastMessageDate,
+        messageCount: thread.messageCount,
+        regime: thread.regime,
+        confidentiality: thread.confidentiality
+      };
+    }).sort((a, b) => b.lastMessageDate.localeCompare(a.lastMessageDate));
+  }
+  function groupByEntity_(rows) {
+    const grouped = /* @__PURE__ */ new Map();
+    rows.forEach((row) => {
+      if (!grouped.has(row.entityId)) grouped.set(row.entityId, []);
+      grouped.get(row.entityId).push(row);
+    });
+    return grouped;
   }
 
   // src/automation.ts
@@ -6408,6 +6528,13 @@ function threadLabelsHtml(thread) {
   return (thread.labelLabels || []).map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ');
 }
 
+function threadProjectsHtml(thread) {
+  var labels = thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : []);
+  return labels.length
+    ? labels.map(function (label) { return '<span class="pill pill-muted">' + escapeHtml(label) + '</span>'; }).join(' ')
+    : '<span class="empty-hint">\u2014</span>';
+}
+
 function renderThreadsTable(threads) {
   document.getElementById('threads-count').textContent = threads.length + t('threads.countSuffix');
   var tbody = document.getElementById('threads-tbody');
@@ -6422,7 +6549,7 @@ function renderThreadsTable(threads) {
   tbody.innerHTML = threads.map(function (thread) {
     return '<tr>' +
       '<td>' + escapeHtml(thread.subject) + '</td>' +
-      '<td>' + (thread.projectLabel ? '<span class="pill pill-muted">' + escapeHtml(thread.projectLabel) + '</span>' : '<span class="empty-hint">\u2014</span>') + '</td>' +
+      '<td class="tags-cell">' + threadProjectsHtml(thread) + '</td>' +
       '<td class="tags-cell">' + threadLabelsHtml(thread) + '</td>' +
       '<td>' + thread.messageCount + '</td>' +
       '<td>' + (thread.lastMessageDate ? escapeHtml(thread.lastMessageDate.slice(0, 10)) : '<span class="empty-hint">\u2014</span>') + '</td>' +
@@ -6436,7 +6563,8 @@ function applyThreadFilters() {
 
   var filtered = allThreads.filter(function (thread) {
     if (search && thread.subject.toLowerCase().indexOf(search) === -1) return false;
-    if (project && thread.projectLabel !== project) return false;
+    var projectLabels = thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : []);
+    if (project && projectLabels.indexOf(project) === -1) return false;
     return true;
   });
   renderThreadsTable(filtered);
@@ -6450,7 +6578,11 @@ function loadThreads() {
   google.script.run
     .withSuccessHandler(function (threads) {
       allThreads = threads;
-      populateSelectOptions(document.getElementById('threads-filter-project'), threads.map(function (t2) { return t2.projectLabel; }).filter(Boolean), 'documents.filter.allProjects');
+      populateSelectOptions(
+        document.getElementById('threads-filter-project'),
+        threads.reduce(function (labels, thread) { return labels.concat(thread.projectLabels || (thread.projectLabel ? [thread.projectLabel] : [])); }, []),
+        'documents.filter.allProjects'
+      );
       applyThreadFilters();
     })
     .withFailureHandler(function (err) {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : a9a7d99 — 2026-08-28T06:58:56.106Z
+ * Build   : e76c7b7 — 2026-09-06T14:50:50.164Z
  */
-var BUILD_INFO = { sha: 'a9a7d99', date: '2026-08-28T06:58:56.106Z' };
+var BUILD_INFO = { sha: 'e76c7b7', date: '2026-09-06T14:50:50.164Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -465,12 +465,14 @@ var App = (() => {
     }
     /**
      * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
-     * — même construction que `linkId`/`chunkRevisionId`. La même association
-     * (entité, code) produit toujours le même ID : une règle qui re-matche
-     * après un rejet humain retombe sur la même ligne au lieu d'en recréer une.
+     * — même construction que `linkId`/`chunkRevisionId`. La dimension reste
+     * optionnelle afin de préserver les IDs historiques des labels de contenu ;
+     * les nouvelles facettes typées (notamment `project`) la fournissent pour
+     * qu'un code projet puisse coexister avec un label de contenu homonyme.
      */
-    static labelId(entityId, labelCode) {
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${entityId}|${labelCode}`);
+    static labelId(entityId, labelCode, dimension) {
+      const identity = dimension ? `${entityId}|${dimension}|${labelCode}` : `${entityId}|${labelCode}`;
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, identity);
       const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
       return `LBL-${hex}`;
     }
@@ -533,6 +535,7 @@ var App = (() => {
     if (filter.entityId && row.entityId !== filter.entityId) return false;
     if (filter.labelCode && row.labelCode !== filter.labelCode) return false;
     if (filter.entityIdPrefix && row.entityId.indexOf(filter.entityIdPrefix) !== 0) return false;
+    if (filter.origin && row.origin !== filter.origin) return false;
     return true;
   }
   function canOverwriteWithSuggestion(existing) {
@@ -540,12 +543,13 @@ var App = (() => {
   }
   function labelsToRetireByOrigin(rows, origin, keepCodes) {
     const keep = new Set(keepCodes);
-    return rows.filter((row) => row.origin === origin && !keep.has(row.labelCode));
+    return rows.filter((row) => row.status !== "deleted" && row.origin === origin && !keep.has(row.labelCode));
   }
   function computeEffectiveCodes(rows) {
-    const validated = dedupe(rows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
+    const contentRows = rows.filter((r) => r.status !== "deleted" && r.origin !== "source_authorization");
+    const validated = dedupe(contentRows.filter((r) => r.validationStatus === "validated" && r.disposition !== "exclude").map((r) => r.labelCode));
     if (validated.length) return validated;
-    return dedupe(rows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
+    return dedupe(contentRows.filter((r) => r.validationStatus === "suggested" && r.disposition !== "exclude").map((r) => r.labelCode));
   }
   function planEntityLabelWrites(entityId, existingRows, plan, now) {
     const byId = new Map(existingRows.map((row) => [row.id, row]));
@@ -580,7 +584,7 @@ var App = (() => {
       toUpdate.push({ id, status: "active", ruleIds: normalizedRuleIds, confidence: normalizedConfidence });
     });
     (plan.validated || []).forEach(({ labelCode, origin, validatedBy }) => {
-      const id = Ids.labelId(entityId, labelCode);
+      const id = Ids.labelId(entityId, labelCode, origin === "source_authorization" ? "project" : void 0);
       const existing = byId.get(id);
       const normalizedValidatedBy = validatedBy || "";
       if (!existing) {
@@ -648,7 +652,7 @@ var App = (() => {
      */
     static reconcile(indexSpreadsheetId, writer, entityId, plan) {
       const r = writeRepo_(indexSpreadsheetId, writer);
-      const existingRows = r.findBy((row) => row.entityId === entityId);
+      const existingRows = r.findAll(true).filter((row) => row.entityId === entityId);
       const { toInsert, toUpdate } = planEntityLabelWrites(entityId, existingRows, plan, (/* @__PURE__ */ new Date()).toISOString());
       if (!toInsert.length && !toUpdate.length) return computeEffectiveCodes(existingRows);
       if (toInsert.length) r.insertManyWithId(toInsert);

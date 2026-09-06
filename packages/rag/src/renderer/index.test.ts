@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DriveSourceEntry, Project, ProjectStatus } from '@myassistant/core';
-import { applySourceBudget, automationEligibleProjectCodes, effectiveDriveProjectCodes, estimateTokens, markdownFileOwner } from './index';
+import type { DriveSourceEntry, EntityLabel, Project, ProjectStatus, ThreadEntry } from '@myassistant/core';
+import {
+  applySourceBudget,
+  automationEligibleProjectCodes,
+  effectiveDriveProjectCodes,
+  effectiveThreadProjectCodes,
+  estimateTokens,
+  markdownFileOwner,
+  selectCorpusSources
+} from './index';
 import type { BudgetCollector } from './index';
 
 function project(code: string, projectStatus: ProjectStatus): Project {
@@ -33,6 +41,36 @@ function source(projectCodes: string[], status: 'active' | 'deleted' = 'active')
     updatedAt: '2026-08-16T00:00:00.000Z',
     status
   };
+}
+
+function authorization(threadId: string, projectCode: string, overrides: Partial<EntityLabel> = {}): EntityLabel {
+  return {
+    id: `LBL-${threadId}-${projectCode}`,
+    entityId: threadId,
+    labelCode: projectCode,
+    origin: 'source_authorization',
+    disposition: 'include',
+    propagation: 'to_chunks',
+    ruleIds: [],
+    confidence: null,
+    validationStatus: 'validated',
+    evidenceRevisionIds: [],
+    validatedBy: '',
+    validatedAt: '2026-09-06T00:00:00.000Z',
+    createdAt: '2026-09-06T00:00:00.000Z',
+    updatedAt: '2026-09-06T00:00:00.000Z',
+    status: 'active',
+    ...overrides
+  };
+}
+
+function thread(id: string, projectCode = 'LEGACY'): ThreadEntry {
+  return {
+    id,
+    projectCode,
+    confidentiality: 'normal',
+    regime: 'permanent'
+  } as ThreadEntry;
 }
 
 describe('automationEligibleProjectCodes', () => {
@@ -78,6 +116,52 @@ describe('effectiveDriveProjectCodes', () => {
 
   it('keeps the legacy projection for ordinary globally scanned files', () => {
     expect(effectiveDriveProjectCodes('ordinary', 'A', projects, [])).toEqual(['A']);
+  });
+});
+
+describe('effectiveThreadProjectCodes', () => {
+  it('publishes one thread in every authorized active project', () => {
+    const projects = [project('A', 'in_progress'), project('B', 'in_progress')];
+    expect(effectiveThreadProjectCodes('THR-1', projects, [
+      authorization('THR-1', 'B'),
+      authorization('THR-1', 'A')
+    ])).toEqual(['A', 'B']);
+  });
+
+  it('retains only active scopes when a project status changes', () => {
+    const labels = [authorization('THR-1', 'A'), authorization('THR-1', 'B')];
+    expect(effectiveThreadProjectCodes('THR-1', [
+      project('A', 'in_progress'),
+      project('B', 'paused')
+    ], labels)).toEqual(['A']);
+    expect(effectiveThreadProjectCodes('THR-1', [
+      project('A', 'completed'),
+      project('B', 'cancelled')
+    ], labels)).toEqual([]);
+  });
+
+  it('fails closed on an unknown authorization and never falls back to projectCode', () => {
+    const projects = [project('A', 'in_progress')];
+    expect(effectiveThreadProjectCodes('THR-1', projects, [
+      authorization('THR-1', 'A'),
+      authorization('THR-1', 'UNKNOWN')
+    ])).toEqual([]);
+
+    const selection = selectCorpusSources(projects, [], [thread('THR-1', 'A')], [], new Set(), 30, []);
+    expect(selection.byProject.get('A')!.threads).toEqual([]);
+  });
+
+  it('places the same source once in each active bucket from its labels', () => {
+    const projects = [project('A', 'in_progress'), project('B', 'in_progress')];
+    const shared = thread('THR-1', 'B');
+    const selection = selectCorpusSources(projects, [], [shared], [], new Set(), 30, [
+      authorization('THR-1', 'A'),
+      authorization('THR-1', 'B'),
+      // Doublon physique toléré à la lecture : le bucket reste unique.
+      authorization('THR-1', 'A', { id: 'LBL-duplicate' })
+    ]);
+    expect(selection.byProject.get('A')!.threads).toEqual([shared]);
+    expect(selection.byProject.get('B')!.threads).toEqual([shared]);
   });
 });
 

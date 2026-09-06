@@ -10,6 +10,7 @@ import {
   ENTITY_LABELS_RAG_SHEET_NAME,
   ENTITY_LABELS_SCHEMA,
   matchesEntityLabelFilter,
+  validatedProjectAuthorizationCodes,
   EntityLabel
 } from './index';
 
@@ -18,10 +19,11 @@ const NOW = '2026-08-16T12:00:00.000Z';
 /** `id` par défaut = le vrai hash Ids.labelId(entityId, labelCode) — planEntityLabelWrites s'en sert pour retrouver une ligne existante, un id factice le manquerait silencieusement. */
 function label(overrides: Partial<EntityLabel> & Pick<EntityLabel, 'labelCode'>): EntityLabel {
   const entityId = overrides.entityId || 'DOC-000001';
+  const origin = overrides.origin || 'rule';
   return {
-    id: Ids.labelId(entityId, overrides.labelCode),
+    id: Ids.labelId(entityId, overrides.labelCode, origin === 'source_authorization' ? 'project' : undefined),
     entityId,
-    origin: 'rule',
+    origin,
     disposition: 'include',
     propagation: 'self_only',
     ruleIds: [],
@@ -79,6 +81,11 @@ describe('labelsToRetireByOrigin', () => {
 });
 
 describe('computeEffectiveCodes', () => {
+  it('does not return a deleted label on a reconciliation no-op', () => {
+    expect(computeEffectiveCodes([
+      label({ labelCode: 'OLD', origin: 'gmail', validationStatus: 'validated', status: 'deleted' })
+    ])).toEqual([]);
+  });
   it('returns suggested codes when nothing is validated yet — no regression vs. today\'s zero-friction classifier output', () => {
     const rows = [label({ labelCode: 'MIGRATION', validationStatus: 'suggested' }), label({ labelCode: 'CUTOVER', validationStatus: 'suggested' })];
     expect(computeEffectiveCodes(rows)).toEqual(['CUTOVER', 'MIGRATION']);
@@ -113,6 +120,43 @@ describe('computeEffectiveCodes', () => {
       label({ labelCode: 'GOUVERNANCE', validationStatus: 'validated', origin: 'gmail' })
     ];
     expect(computeEffectiveCodes(rows)).toEqual(['GOUVERNANCE', 'MIGRATION']);
+  });
+
+  it('keeps project authorizations out of the flat content-label projection', () => {
+    const rows = [
+      label({ labelCode: 'PROJECT_A', origin: 'source_authorization', validationStatus: 'validated' }),
+      label({ labelCode: 'MIGRATION', origin: 'gmail', validationStatus: 'validated' })
+    ];
+    expect(computeEffectiveCodes(rows)).toEqual(['MIGRATION']);
+  });
+});
+
+describe('validatedProjectAuthorizationCodes', () => {
+  it('returns only active, validated source authorizations, sorted and deduplicated', () => {
+    const rows = [
+      label({ labelCode: 'B', origin: 'source_authorization', validationStatus: 'validated' }),
+      label({ labelCode: 'A', origin: 'source_authorization', validationStatus: 'validated' }),
+      label({ labelCode: 'A', id: 'LBL-duplicate', origin: 'source_authorization', validationStatus: 'validated' }),
+      label({ labelCode: 'CONTENT', origin: 'gmail', validationStatus: 'validated' })
+    ];
+    expect(validatedProjectAuthorizationCodes(rows, ['A', 'B'])).toEqual(['A', 'B']);
+  });
+
+  it('fails closed when any governed project code is unknown', () => {
+    const rows = [
+      label({ labelCode: 'A', origin: 'source_authorization', validationStatus: 'validated' }),
+      label({ labelCode: 'UNKNOWN', origin: 'source_authorization', validationStatus: 'validated' })
+    ];
+    expect(validatedProjectAuthorizationCodes(rows, ['A'])).toEqual([]);
+  });
+
+  it('ignores deleted, rejected and excluded rows', () => {
+    const rows = [
+      label({ labelCode: 'DELETED', origin: 'source_authorization', validationStatus: 'validated', status: 'deleted' }),
+      label({ labelCode: 'REJECTED', origin: 'source_authorization', validationStatus: 'rejected' }),
+      label({ labelCode: 'EXCLUDED', origin: 'source_authorization', validationStatus: 'validated', disposition: 'exclude' })
+    ];
+    expect(validatedProjectAuthorizationCodes(rows, ['DELETED', 'REJECTED', 'EXCLUDED'])).toEqual([]);
   });
 });
 
@@ -164,6 +208,25 @@ describe('planEntityLabelWrites', () => {
     expect(plan.toInsert).toEqual([]);
     expect(plan.toUpdate).toHaveLength(1);
     expect(plan.toUpdate[0]).toMatchObject({ id: rows[0].id, status: 'active', validationStatus: 'validated' });
+  });
+
+  it('stores a project authorization beside a homonymous content label', () => {
+    const content = label({ entityId: 'THR-000001', labelCode: 'A', origin: 'gmail', validationStatus: 'validated' });
+    const plan = planEntityLabelWrites(
+      'THR-000001',
+      [content],
+      { validated: [{ labelCode: 'A', origin: 'source_authorization' }] },
+      NOW
+    );
+
+    expect(plan.toInsert).toHaveLength(1);
+    expect(plan.toInsert[0]).toMatchObject({
+      id: Ids.labelId('THR-000001', 'A', 'project'),
+      labelCode: 'A',
+      origin: 'source_authorization',
+      validationStatus: 'validated'
+    });
+    expect(plan.toInsert[0].id).not.toBe(content.id);
   });
 });
 
@@ -218,5 +281,12 @@ describe('matchesEntityLabelFilter', () => {
     expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'MIGRATION' })).toBe(true);
     expect(matchesEntityLabelFilter(target, { entityIdPrefix: 'DEC-', labelCode: 'AUTRE' })).toBe(false);
     expect(matchesEntityLabelFilter(target, { entityId: 'DEC-000002', labelCode: 'MIGRATION' })).toBe(false);
+  });
+
+  it('filters project authorizations by origin', () => {
+    const project = label({ entityId: 'THR-000001', labelCode: 'A', origin: 'source_authorization', validationStatus: 'validated' });
+    const content = label({ entityId: 'THR-000001', labelCode: 'A', origin: 'gmail', validationStatus: 'validated' });
+    expect(matchesEntityLabelFilter(project, { origin: 'source_authorization' })).toBe(true);
+    expect(matchesEntityLabelFilter(content, { origin: 'source_authorization' })).toBe(false);
   });
 });
