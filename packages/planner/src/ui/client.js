@@ -2210,6 +2210,44 @@ function handleExportConfirm_() {
   exportChartAsPng_(from, to);
 }
 
+/**
+ * Redessine le losange des jalons (milestones) directement sur le canvas
+ * capturé — DHTMLX dessine ce losange en CSS via une rotation 45° sur un
+ * élément absolument positionné dans un conteneur à défilement, ce
+ * qu'html2canvas ne rasterise pas (le losange reste vide à l'export, voir
+ * issue #83, alors qu'il s'affiche normalement à l'écran). On contourne en
+ * lisant la position/couleur réelles de chaque tâche milestone dans le DOM
+ * (déjà dans son état "plage complète, sans défilement" à cet instant, voir
+ * exportChartAsPng_) et en traçant nous-mêmes le losange en 2D.
+ */
+function drawMilestoneDiamonds_(canvas, timeline, scale) {
+  var ctx = canvas.getContext('2d');
+  var timelineRect = timeline.getBoundingClientRect();
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    if (taskHasChildren_(id) || task.start !== task.end) return;
+    var node = gantt.getTaskNode(id);
+    if (!node) return; // hors de la plage exportée, ou tâche masquée (voir hiddenRootIds_)
+    var rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var cx = (rect.left - timelineRect.left + rect.width / 2) * scale;
+    var cy = (rect.top - timelineRect.top + rect.height / 2) * scale;
+    var half = Math.min(rect.width, rect.height) / 2 * scale;
+    var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForRootAncestor_(rootAncestorId_(task));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - half);
+    ctx.lineTo(cx + half, cy);
+    ctx.lineTo(cx, cy + half);
+    ctx.lineTo(cx - half, cy);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 /** Génère et télécharge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/défilement affiché à l'écran. */
 function exportChartAsPng_(fromIso, toIso) {
   if (typeof html2canvas === 'undefined') {
@@ -2241,9 +2279,11 @@ function exportChartAsPng_(fromIso, toIso) {
 
   // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
   // asynchrone) avant de capturer, sinon la capture peut arriver trop tôt.
+  var exportScale = 2;
   setTimeout(function () {
-    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
+    html2canvas(timeline, { backgroundColor: '#ffffff', scale: exportScale })
       .then(function (canvas) {
+        drawMilestoneDiamonds_(canvas, timeline, exportScale);
         downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
       })
       .catch(function (err) {
