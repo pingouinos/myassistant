@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 0a248fd — 2026-09-06T14:51:58.616Z
+ * Build   : 414570f — 2026-09-09T14:32:52.884Z
  */
-var BUILD_INFO = { sha: '0a248fd', date: '2026-09-06T14:51:58.616Z' };
+var BUILD_INFO = { sha: '414570f', date: '2026-09-09T14:32:52.884Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4607,6 +4607,44 @@ function handleExportConfirm_() {
   exportChartAsPng_(from, to);
 }
 
+/**
+ * Redessine le losange des jalons (milestones) directement sur le canvas
+ * captur\xE9 \u2014 DHTMLX dessine ce losange en CSS via une rotation 45\xB0 sur un
+ * \xE9l\xE9ment absolument positionn\xE9 dans un conteneur \xE0 d\xE9filement, ce
+ * qu'html2canvas ne rasterise pas (le losange reste vide \xE0 l'export, voir
+ * issue #83, alors qu'il s'affiche normalement \xE0 l'\xE9cran). On contourne en
+ * lisant la position/couleur r\xE9elles de chaque t\xE2che milestone dans le DOM
+ * (d\xE9j\xE0 dans son \xE9tat "plage compl\xE8te, sans d\xE9filement" \xE0 cet instant, voir
+ * exportChartAsPng_) et en tra\xE7ant nous-m\xEAmes le losange en 2D.
+ */
+function drawMilestoneDiamonds_(canvas, timeline, scale) {
+  var ctx = canvas.getContext('2d');
+  var timelineRect = timeline.getBoundingClientRect();
+  Object.keys(currentTasksById).forEach(function (id) {
+    var task = currentTasksById[id];
+    if (taskHasChildren_(id) || task.start !== task.end) return;
+    var node = gantt.getTaskNode(id);
+    if (!node) return; // hors de la plage export\xE9e, ou t\xE2che masqu\xE9e (voir hiddenRootIds_)
+    var rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var cx = (rect.left - timelineRect.left + rect.width / 2) * scale;
+    var cy = (rect.top - timelineRect.top + rect.height / 2) * scale;
+    var half = Math.min(rect.width, rect.height) / 2 * scale;
+    var color = /^#([0-9a-f]{3}){1,2}$/i.test(task.color || '') ? task.color : colorForRootAncestor_(rootAncestorId_(task));
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - half);
+    ctx.lineTo(cx + half, cy);
+    ctx.lineTo(cx, cy + half);
+    ctx.lineTo(cx - half, cy);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 /** G\xE9n\xE8re et t\xE9l\xE9charge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/d\xE9filement affich\xE9 \xE0 l'\xE9cran. */
 function exportChartAsPng_(fromIso, toIso) {
   if (typeof html2canvas === 'undefined') {
@@ -4638,9 +4676,11 @@ function exportChartAsPng_(fromIso, toIso) {
 
   // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
   // asynchrone) avant de capturer, sinon la capture peut arriver trop t\xF4t.
+  var exportScale = 2;
   setTimeout(function () {
-    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
+    html2canvas(timeline, { backgroundColor: '#ffffff', scale: exportScale })
       .then(function (canvas) {
+        drawMilestoneDiamonds_(canvas, timeline, exportScale);
         downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
       })
       .catch(function (err) {
