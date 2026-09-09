@@ -65,7 +65,7 @@ var STRINGS = {
     'toolbar.zoomInTitle': 'Zoom avant',
     'toolbar.todayTitle': "Aller à aujourd'hui",
     'toolbar.today': "Aujourd'hui",
-    'toolbar.exportPngTitle': 'Exporter en PNG',
+    'toolbar.exportPngTitle': 'Exporter le planning',
     'toolbar.refreshTitle': 'Rafraîchir',
     'toolbar.switchProjectTitle': 'Changer de projet',
     'loading.plan': 'Chargement du planning…',
@@ -103,7 +103,10 @@ var STRINGS = {
     'sharedConfig.discover': 'Découvrir la config partagée',
     'sharedConfig.discoverNone': "Aucune config partagée trouvée — installe d'abord rag depuis ses réglages.",
     'sharedConfig.discoverApplied': 'Config partagée appliquée au champ ci-dessus — vérifie puis enregistre.',
-    'export.title': 'Exporter en PNG',
+    'export.title': 'Exporter le planning',
+    'export.format': 'Format',
+    'export.formatPng': 'Image (PNG)',
+    'export.formatPdf': 'Document (PDF)',
     'export.from': 'Du',
     'export.to': 'Au',
     'export.hint': 'Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le défilement actuels.',
@@ -146,8 +149,9 @@ var STRINGS = {
     'toast.invalidDateRange': 'Choisissez une plage de dates valide ("Au" doit être postérieur ou égal à "Du").',
     'toast.generatingImage': "Génération de l'image…",
     'toast.html2canvasMissing': "Export impossible : la bibliothèque html2canvas n'a pas pu se charger.",
+    'toast.jsPdfMissing': "Export impossible : la bibliothèque jsPDF n'a pas pu se charger.",
     'toast.exportFailed': "Échec de l'export : ",
-    'toast.imageExported': 'Image exportée.',
+    'toast.imageExported': 'Export terminé.',
     'toast.missingDates': 'Date de début/fin manquante ou invalide, non affichée sur le planning : ',
     'toast.saveFailed': "Échec de l'enregistrement : ",
     'toast.dependencyCreateFailed': 'Impossible de créer la dépendance : ',
@@ -187,7 +191,7 @@ var STRINGS = {
     'toolbar.zoomInTitle': 'Zoom in',
     'toolbar.todayTitle': 'Jump to today',
     'toolbar.today': 'Today',
-    'toolbar.exportPngTitle': 'Export as PNG',
+    'toolbar.exportPngTitle': 'Export the plan',
     'toolbar.refreshTitle': 'Refresh',
     'toolbar.switchProjectTitle': 'Switch project',
     'loading.plan': 'Loading plan…',
@@ -225,7 +229,10 @@ var STRINGS = {
     'sharedConfig.discover': 'Discover shared config',
     'sharedConfig.discoverNone': 'No shared config found — install rag from its own settings first.',
     'sharedConfig.discoverApplied': 'Shared config applied to the field above — check, then save.',
-    'export.title': 'Export as PNG',
+    'export.title': 'Export the plan',
+    'export.format': 'Format',
+    'export.formatPng': 'Image (PNG)',
+    'export.formatPdf': 'Document (PDF)',
     'export.from': 'From',
     'export.to': 'To',
     'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position.',
@@ -268,8 +275,9 @@ var STRINGS = {
     'toast.invalidDateRange': 'Please choose a valid date range (To must be on or after From).',
     'toast.generatingImage': 'Generating image…',
     'toast.html2canvasMissing': 'Could not export: the html2canvas library failed to load.',
+    'toast.jsPdfMissing': 'Could not export: the jsPDF library failed to load.',
     'toast.exportFailed': 'Export failed: ',
-    'toast.imageExported': 'Image exported.',
+    'toast.imageExported': 'Export complete.',
     'toast.missingDates': 'Missing/invalid start or end date, not shown on the timeline: ',
     'toast.saveFailed': 'Save failed: ',
     'toast.dependencyCreateFailed': 'Could not create dependency: ',
@@ -2162,15 +2170,17 @@ function applyReadOnlyMode_() {
 }
 
 // ----------------------------------------------------------------------
-// Export du planning en image PNG (voir btnExportPng) : capture 100% côté
+// Export du planning en PNG ou PDF (voir btnExportPng) : capture 100% côté
 // navigateur (html2canvas), rien n'est envoyé à un service tiers — à la
-// différence de l'API d'export cloud native de DHTMLX. L'utilisateur choisit
-// une plage de dates indépendante du zoom/défilement courant à l'écran (le
-// niveau de zoom affiché n'est pas forcément celui qu'on veut pour l'export) :
-// on bascule temporairement gantt.config.start_date/end_date sur cette plage,
-// on agrandit #timeline pour qu'elle tienne entière sans aucun défilement
-// (DHTMLX redimensionne alors tout seul son rendu interne pour remplir ce nouvel
-// espace, via son propre ResizeObserver), on capture, puis on restaure tout.
+// différence de l'API d'export cloud native de DHTMLX. Le PDF réutilise la
+// même capture, simplement encapsulée dans une page via jsPDF (voir
+// captureChartCanvas_). L'utilisateur choisit une plage de dates indépendante
+// du zoom/défilement courant à l'écran (le niveau de zoom affiché n'est pas
+// forcément celui qu'on veut pour l'export) : on bascule temporairement
+// gantt.config.start_date/end_date sur cette plage, on agrandit #timeline
+// pour qu'elle tienne entière sans aucun défilement (DHTMLX redimensionne
+// alors tout seul son rendu interne pour remplir ce nouvel espace, via son
+// propre ResizeObserver), on capture, puis on restaure tout.
 // ----------------------------------------------------------------------
 function wireExportModalEvents_() {
   document.getElementById('exportModalClose').addEventListener('click', closeExportModal_);
@@ -2206,25 +2216,28 @@ function handleExportConfirm_() {
     showToast_(t('toast.invalidDateRange'), 'error');
     return;
   }
+  var format = document.getElementById('exportFormat').value;
   closeExportModal_();
-  exportChartAsPng_(from, to);
+  if (format === 'pdf') {
+    exportChartAsPdf_(from, to);
+  } else {
+    exportChartAsPng_(from, to);
+  }
 }
 
-/** Génère et télécharge un PNG du planning pour la plage [fromIso, toIso], quel que soit le zoom/défilement affiché à l'écran. */
-function exportChartAsPng_(fromIso, toIso) {
-  if (typeof html2canvas === 'undefined') {
-    showToast_(t('toast.html2canvasMissing'), 'error');
-    return;
-  }
-
+/**
+ * Redimensionne temporairement #timeline pour couvrir [fromIso, toIso] en pleine
+ * largeur/hauteur (quel que soit le zoom/défilement affiché à l'écran), capture
+ * via html2canvas, puis restaure l'état précédent. Résout avec le <canvas> obtenu
+ * — commun aux exports PNG et PDF, qui ne diffèrent qu'à l'étape de téléchargement.
+ */
+function captureChartCanvas_(fromIso, toIso) {
   var timeline = document.getElementById('timeline');
   var prevStart = gantt.config.start_date;
   var prevEnd = gantt.config.end_date;
   var prevBodyOverflow = document.body.style.overflow;
   var prevWidth = timeline.style.width;
   var prevHeight = timeline.style.height;
-
-  showToast_(t('toast.generatingImage'), 'info');
 
   gantt.config.start_date = isoToDateObj_(fromIso);
   gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive côté DHTMLX
@@ -2239,26 +2252,59 @@ function exportChartAsPng_(fromIso, toIso) {
   timeline.style.height = totalHeight + 'px';
   gantt.render();
 
-  // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
-  // asynchrone) avant de capturer, sinon la capture peut arriver trop tôt.
-  setTimeout(function () {
-    html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 })
-      .then(function (canvas) {
-        downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
-      })
-      .catch(function (err) {
-        showToast_(t('toast.exportFailed') + errorMessage_(err), 'error');
-      })
-      .finally(function () {
-        document.body.style.overflow = prevBodyOverflow;
-        timeline.style.width = prevWidth;
-        timeline.style.height = prevHeight;
-        gantt.config.start_date = prevStart;
-        gantt.config.end_date = prevEnd;
-        gantt.render();
-        refreshTodayMarker_();
-      });
-  }, 80);
+  function restore() {
+    document.body.style.overflow = prevBodyOverflow;
+    timeline.style.width = prevWidth;
+    timeline.style.height = prevHeight;
+    gantt.config.start_date = prevStart;
+    gantt.config.end_date = prevEnd;
+    gantt.render();
+    refreshTodayMarker_();
+  }
+
+  return new Promise(function (resolve, reject) {
+    // Laisse DHTMLX finir de redessiner son layout interne (ResizeObserver
+    // asynchrone) avant de capturer, sinon la capture peut arriver trop tôt.
+    setTimeout(function () {
+      html2canvas(timeline, { backgroundColor: '#ffffff', scale: 2 }).then(resolve, reject);
+    }, 80);
+  }).finally(restore);
+}
+
+/** Génère et télécharge un PNG du planning pour la plage [fromIso, toIso]. */
+function exportChartAsPng_(fromIso, toIso) {
+  if (typeof html2canvas === 'undefined') {
+    showToast_(t('toast.html2canvasMissing'), 'error');
+    return;
+  }
+  showToast_(t('toast.generatingImage'), 'info');
+  captureChartCanvas_(fromIso, toIso)
+    .then(function (canvas) {
+      downloadCanvasAsPng_(canvas, 'gantt_' + fromIso + '_' + toIso + '.png');
+    })
+    .catch(function (err) {
+      showToast_(t('toast.exportFailed') + errorMessage_(err), 'error');
+    });
+}
+
+/** Génère et télécharge un PDF (une page, dimensionnée à l'image) du planning pour la plage [fromIso, toIso]. */
+function exportChartAsPdf_(fromIso, toIso) {
+  if (typeof html2canvas === 'undefined') {
+    showToast_(t('toast.html2canvasMissing'), 'error');
+    return;
+  }
+  if (typeof jspdf === 'undefined') {
+    showToast_(t('toast.jsPdfMissing'), 'error');
+    return;
+  }
+  showToast_(t('toast.generatingImage'), 'info');
+  captureChartCanvas_(fromIso, toIso)
+    .then(function (canvas) {
+      downloadCanvasAsPdf_(canvas, 'gantt_' + fromIso + '_' + toIso + '.pdf');
+    })
+    .catch(function (err) {
+      showToast_(t('toast.exportFailed') + errorMessage_(err), 'error');
+    });
 }
 
 /** Déclenche le téléchargement d'un <canvas> en PNG. */
@@ -2274,6 +2320,15 @@ function downloadCanvasAsPng_(canvas, filename) {
     URL.revokeObjectURL(url);
     showToast_(t('toast.imageExported'), 'info');
   }, 'image/png');
+}
+
+/** Déclenche le téléchargement d'un <canvas> en PDF : une seule page, dimensionnée en pixels sur la taille de l'image. */
+function downloadCanvasAsPdf_(canvas, filename) {
+  var orientation = canvas.width >= canvas.height ? 'landscape' : 'portrait';
+  var pdf = new jspdf.jsPDF({ orientation: orientation, unit: 'px', format: [canvas.width, canvas.height] });
+  pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, canvas.width, canvas.height);
+  pdf.save(filename);
+  showToast_(t('toast.imageExported'), 'info');
 }
 
 // ----------------------------------------------------------------------

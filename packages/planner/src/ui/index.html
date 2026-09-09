@@ -129,15 +129,23 @@
   </div>
 </div>
 
-<!-- Export as PNG: pick a date range independent from the current zoom/scroll
-     (see openExportModal_ / exportChartAsPng_ in client.js). -->
+<!-- Export as PNG or PDF: pick a format and a date range independent from the
+     current zoom/scroll (see openExportModal_ / exportChartAsPng_ /
+     exportChartAsPdf_ in client.js). -->
 <div id="exportOverlay" class="modal-overlay">
   <div class="modal" style="max-width:420px;">
     <div class="modal-header">
-      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export as PNG</span></h2>
+      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export the plan</span></h2>
       <button id="exportModalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
+      <div class="form-field">
+        <label data-i18n="export.format">Format</label>
+        <select id="exportFormat">
+          <option value="png" data-i18n="export.formatPng">Image (PNG)</option>
+          <option value="pdf" data-i18n="export.formatPdf">Document (PDF)</option>
+        </select>
+      </div>
       <div class="form-row">
         <div class="form-field half">
           <label data-i18n="export.from">From</label>
@@ -177,6 +185,16 @@
 <script>
   if (typeof html2canvas === 'undefined') {
     document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\/script>');
+  }
+</script>
+
+<!-- jsPDF : encapsule la capture html2canvas ci-dessus dans un PDF (voir
+     btnExportPng / exportChartAsPdf_ dans client.js) — même principe de
+     capture 100% côté navigateur, aucune donnée envoyée à un service tiers. -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"></script>
+<script>
+  if (typeof jspdf === 'undefined') {
+    document.write('<script src="https://unpkg.com/jspdf@2/dist/jspdf.umd.min.js"><\/script>');
   }
 </script>
 
