@@ -134,7 +134,7 @@
 <div id="exportOverlay" class="modal-overlay">
   <div class="modal" style="max-width:420px;">
     <div class="modal-header">
-      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export as PNG</span></h2>
+      <h2><span data-icon="download"></span> <span data-i18n="export.title">Export the chart</span></h2>
       <button id="exportModalClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body">
@@ -146,6 +146,15 @@
         <div class="form-field half">
           <label data-i18n="export.to">To</label>
           <input type="date" id="exportTo">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="exportFormat" data-i18n="export.format">Format</label>
+          <select id="exportFormat">
+            <option value="png" data-i18n="export.formatPng">PNG image</option>
+            <option value="pdf" data-i18n="export.formatPdf">PDF document</option>
+          </select>
         </div>
       </div>
       <div class="field-hint" data-i18n="export.hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
@@ -171,12 +180,22 @@
 </script>
 
 <!-- html2canvas : capture 100% côté navigateur (voir btnExportPng /
-     exportChartAsPng_ dans client.js) — aucune donnée du planning n'est
+     renderChartToCanvas_ dans client.js) — aucune donnée du planning n'est
      envoyée à un service tiers. -->
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"></script>
 <script>
   if (typeof html2canvas === 'undefined') {
     document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\/script>');
+  }
+</script>
+
+<!-- jsPDF : export PDF 100% côté navigateur (voir downloadCanvasAsPdf_
+     dans client.js), à partir du même canvas que l'export PNG — aucune
+     donnée du planning n'est envoyée à un service tiers. -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"></script>
+<script>
+  if (typeof jspdf === 'undefined') {
+    document.write('<script src="https://unpkg.com/jspdf@2/dist/jspdf.umd.min.js"><\/script>');
   }
 </script>
 
