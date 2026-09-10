@@ -58,7 +58,6 @@ var STRINGS = {
     'toolbar.columns': 'Colonnes',
     'toolbar.searchPlaceholder': 'Rechercher une tâche…',
     'toolbar.detailTitle': 'Choisir le nombre de niveaux affichés — vue simplifiée pour un export vers des slides',
-    'toolbar.detail': 'Détail',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
     'toolbar.criticalPath': 'Chemin critique',
     'toolbar.zoomOutTitle': 'Zoom arrière',
@@ -169,10 +168,12 @@ var STRINGS = {
     'common.saving': 'Enregistrement…',
     'common.error': 'Erreur : ',
     'common.unknownError': 'Erreur inconnue.',
+    'detail.panelLabel': 'Niveaux affichés',
     'detail.all': 'Tous les niveaux',
+    'detail.allShort': 'Tous',
     'detail.levelOne': '1 niveau',
     'detail.levelMany': '{n} niveaux',
-    'detail.hint': "Ne garde que les N premiers niveaux de la hiérarchie, les tâches plus profondes étant repliées dans leur parent. L'export (PNG/PDF) reprend exactement ce qui est affiché.",
+    'detail.hint': "Les tâches plus profondes sont repliées dans leur parent. L'export PNG/PDF reprend exactement ce qui est affiché.",
     'error.appLoad': "Erreur de chargement de l'application",
     'error.consoleHint': 'Ouvrez la console du navigateur (F12) pour plus de détails.'
   },
@@ -189,7 +190,6 @@ var STRINGS = {
     'toolbar.columns': 'Columns',
     'toolbar.searchPlaceholder': 'Search tasks…',
     'toolbar.detailTitle': 'Choose how many levels are shown — a simplified view to export into slides',
-    'toolbar.detail': 'Detail',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
     'toolbar.criticalPath': 'Critical Path',
     'toolbar.zoomOutTitle': 'Zoom out',
@@ -300,10 +300,12 @@ var STRINGS = {
     'common.saving': 'Saving…',
     'common.error': 'Error: ',
     'common.unknownError': 'Unknown error.',
+    'detail.panelLabel': 'Levels shown',
     'detail.all': 'All levels',
+    'detail.allShort': 'All',
     'detail.levelOne': '1 level',
     'detail.levelMany': '{n} levels',
-    'detail.hint': 'Keeps only the first N levels of the hierarchy, deeper tasks being collapsed into their parent. The export (PNG/PDF) captures exactly what is displayed.',
+    'detail.hint': 'Deeper tasks are collapsed into their parent. The PNG/PDF export captures exactly what is displayed.',
     'error.appLoad': 'Error loading the application',
     'error.consoleHint': 'Open the browser console (F12) for more details.'
   }
@@ -1614,9 +1616,11 @@ function applyDetailLevel_(level) {
 }
 
 /**
- * Panneau "Détail" : un seul choix à la fois (boutons radio), contraire-
- * ment au panneau "Colonnes" et ses cases à cocher indépendantes — un
- * nombre de niveaux affichés est par nature exclusif.
+ * Panneau "Détail" : un contrôle segmenté (un seul segment sélectionné à
+ * la fois), et non les cases à cocher indépendantes du panneau "Colonnes"
+ * — un nombre de niveaux affichés est par nature exclusif. Les segments
+ * ne portent qu'un chiffre, l'intitulé du panneau disant de quoi il
+ * s'agit ; leur aria-label reste la formulation complète ("2 niveaux").
  */
 function wireDetailLevelEvents_() {
   var btn = document.getElementById('btnDetailLevel');
@@ -1637,38 +1641,64 @@ function renderDetailLevelPanel_() {
   var maxLevel = maxTaskLevel_();
 
   // Le nombre de niveaux le plus profond n'est pas proposé : tout garder
-  // revient exactement à tout déplier, déjà offert par "Tous les niveaux".
-  var options = [{ value: 0, label: t('detail.all') }];
+  // revient exactement à tout déplier, déjà offert par "Tous".
+  var options = [{ value: 0, text: t('detail.allShort'), aria: t('detail.all') }];
   for (var level = 1; level < maxLevel; level++) {
-    options.push({ value: level, label: detailLevelLabel_(level) });
+    options.push({ value: level, text: String(level), aria: detailLevelLabel_(level) });
   }
 
-  panel.innerHTML = options.map(function (opt) {
-    var checked = currentDetailLevel_ === opt.value ? ' checked' : '';
-    return '<label class="dep-option"><input type="radio" name="detailLevel" class="detail-level-radio" value="' + opt.value + '"' + checked + '> ' + escapeHtml_(opt.label) + '</label>';
-  }).join('') + '<div class="field-hint">' + escapeHtml_(t('detail.hint')) + '</div>';
+  panel.innerHTML =
+    '<div class="panel-label">' + escapeHtml_(t('detail.panelLabel')) + '</div>' +
+    '<div class="level-choice" role="group" aria-label="' + attr_(t('detail.panelLabel')) + '">' +
+      options.map(function (opt) {
+        return '<button type="button" class="level-choice-btn" data-level="' + opt.value + '" ' +
+               'aria-label="' + attr_(opt.aria) + '" title="' + attr_(opt.aria) + '">' + escapeHtml_(opt.text) + '</button>';
+      }).join('') +
+    '</div>' +
+    '<div class="field-hint">' + escapeHtml_(t('detail.hint')) + '</div>';
 
-  panel.querySelectorAll('.detail-level-radio').forEach(function (radio) {
-    radio.addEventListener('change', function () {
-      applyDetailLevel_(parseInt(radio.value, 10));
+  selectDetailLevelSegment_(panel);
+
+  panel.querySelectorAll('.level-choice-btn').forEach(function (segment) {
+    segment.addEventListener('click', function () {
+      applyDetailLevel_(parseInt(segment.dataset.level, 10));
+      // Le panneau reste ouvert pour enchaîner les essais avant un export.
+      // On repeint la sélection en place plutôt que de régénérer le
+      // panneau : régénérer détacherait le bouton cliqué du DOM, et le
+      // gestionnaire de fermeture global (qui teste panel.contains(cible))
+      // refermerait alors le panneau sur ce même clic.
+      selectDetailLevelSegment_(panel);
     });
+  });
+}
+
+/** Marque le segment correspondant au niveau courant (aucun si l'affichage est "personnalisé"). */
+function selectDetailLevelSegment_(panel) {
+  panel.querySelectorAll('.level-choice-btn').forEach(function (segment) {
+    var isSelected = parseInt(segment.dataset.level, 10) === currentDetailLevel_;
+    segment.classList.toggle('is-selected', isSelected);
+    segment.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
   });
 }
 
 /**
  * Masque le bouton "Détail" sur un planning entièrement plat (rien à
- * replier), et affiche sinon le nombre de niveaux actif directement sur le
- * bouton — l'information compte au moment de préparer un export, où l'on
- * veut savoir d'un coup d'œil à quel point la vue est résumée.
+ * replier). Sinon, une pastille chiffrée rappelle le nombre de niveaux
+ * affichés : l'information compte au moment de préparer un export, où l'on
+ * veut savoir d'un coup d'œil à quel point la vue est résumée — et une
+ * pastille en coin, contrairement à un libellé, ne change pas la largeur
+ * du bouton (donc ne décale pas le reste de la barre d'outils).
  */
 function updateDetailLevelButtonState_() {
   var btn = document.getElementById('btnDetailLevel');
   var isCapped = currentDetailLevel_ !== null && currentDetailLevel_ > 0;
   btn.parentElement.style.display = maxTaskLevel_() > 1 ? '' : 'none';
   btn.classList.toggle('active', isCapped);
-  var labelEl = btn.querySelector('.detail-level-label');
-  if (labelEl) {
-    labelEl.textContent = isCapped ? detailLevelLabel_(currentDetailLevel_) : t('toolbar.detail');
+  var badge = btn.querySelector('.detail-level-badge');
+  if (badge) {
+    badge.textContent = isCapped ? String(currentDetailLevel_) : '';
+    badge.hidden = !isCapped;
+    badge.title = isCapped ? detailLevelLabel_(currentDetailLevel_) : '';
   }
 }
 

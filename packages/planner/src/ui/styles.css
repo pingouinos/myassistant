@@ -109,10 +109,78 @@ button {
   z-index: 40;
 }
 .dropdown-panel.open { display: block; }
-/* Note explicative en pied de panneau (voir renderDetailLevelPanel_) :
-   détachée des options qui la précèdent, contrairement au même .field-hint
-   collé sous son champ dans une modale. */
-.dropdown-panel .field-hint { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
+
+/* Intitulé de panneau (voir renderDetailLevelPanel_) : ce qui permet aux
+   segments de ne porter qu'un chiffre. */
+.dropdown-panel .panel-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+/* Note explicative en pied de panneau : détachée de ce qui la précède,
+   contrairement au même .field-hint collé sous son champ dans une modale. */
+.dropdown-panel .field-hint { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--color-border); }
+
+/* Contrôle segmenté du panneau "Détail" : un seul segment sélectionné, le
+   choix entier visible d'un coup — plus direct qu'une liste de boutons
+   radio pour un réglage à trois ou quatre valeurs. */
+/* Un peu plus large que le panneau "Colonnes" : la note de pied y tient en
+   deux lignes plutôt que quatre. */
+.detail-level-panel { min-width: 240px; }
+
+.level-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  background: #eef1f5;
+  border-radius: 7px;
+}
+.level-choice-btn {
+  flex: 1;
+  min-width: 34px;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  transition: background .12s, color .12s;
+}
+.level-choice-btn:hover { background: rgba(255,255,255,0.65); color: var(--color-text); }
+.level-choice-btn.is-selected {
+  background: var(--color-panel);
+  color: var(--color-primary);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+}
+
+/* Pastille du bouton "Détail" : rappelle le nombre de niveaux affichés
+   sans élargir le bouton (voir updateDetailLevelButtonState_). Elle
+   n'apparaît que lorsqu'un niveau est appliqué, donc toujours sur le
+   bouton actif (fond bleu plein) — d'où le contraste inversé. */
+.detail-level-btn { position: relative; }
+.detail-level-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 999px;
+  border: 1px solid var(--color-primary-dark);
+  background: var(--color-panel);
+  color: var(--color-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+}
+.detail-level-badge[hidden] { display: none; }
 
 .project-label {
   display: inline-flex;
