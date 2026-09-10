@@ -55,7 +55,7 @@ var STRINGS = {
     'toolbar.taskListTitle': 'Afficher/masquer la liste des tâches',
     'toolbar.taskList': 'Liste des tâches',
     'toolbar.columnsTitle': 'Choisir les colonnes affichées',
-    'toolbar.columns': 'Colonnes',
+    'columns.panelLabel': 'Colonnes affichées',
     'toolbar.searchPlaceholder': 'Rechercher une tâche…',
     'toolbar.detailTitle': 'Choisir le nombre de niveaux affichés — vue simplifiée pour un export vers des slides',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
@@ -187,7 +187,7 @@ var STRINGS = {
     'toolbar.taskListTitle': 'Show/hide task list',
     'toolbar.taskList': 'Task List',
     'toolbar.columnsTitle': 'Choose displayed columns',
-    'toolbar.columns': 'Columns',
+    'columns.panelLabel': 'Columns shown',
     'toolbar.searchPlaceholder': 'Search tasks…',
     'toolbar.detailTitle': 'Choose how many levels are shown — a simplified view to export into slides',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
@@ -1738,10 +1738,15 @@ function wireColumnsVisibilityEvents_() {
 
 function renderColumnsVisibilityPanel_() {
   var panel = document.getElementById('columnsVisibilityPanel');
-  panel.innerHTML = TOGGLEABLE_COLUMNS_.map(function (col) {
-    var checked = hiddenColumns_[col.name] ? '' : ' checked';
-    return '<label class="dep-option"><input type="checkbox" class="column-visibility-checkbox" value="' + col.name + '"' + checked + '> ' + escapeHtml_(t(col.labelKey)) + '</label>';
-  }).join('');
+  // Intitulé indispensable depuis que le bouton est réduit à son icône :
+  // c'est lui qui dit de quoi ce panneau est le réglage (même patron que
+  // le panneau "Détail").
+  panel.innerHTML =
+    '<div class="panel-label">' + escapeHtml_(t('columns.panelLabel')) + '</div>' +
+    TOGGLEABLE_COLUMNS_.map(function (col) {
+      var checked = hiddenColumns_[col.name] ? '' : ' checked';
+      return '<label class="dep-option"><input type="checkbox" class="column-visibility-checkbox" value="' + col.name + '"' + checked + '> ' + escapeHtml_(t(col.labelKey)) + '</label>';
+    }).join('');
 
   panel.querySelectorAll('.column-visibility-checkbox').forEach(function (cb) {
     cb.addEventListener('change', function () {
