@@ -57,9 +57,7 @@ var STRINGS = {
     'toolbar.columnsTitle': 'Choisir les colonnes affichées',
     'toolbar.columns': 'Colonnes',
     'toolbar.searchPlaceholder': 'Rechercher une tâche…',
-    'toolbar.phasesTitle': 'Afficher/masquer des phases',
-    'toolbar.phases': 'Phases',
-    'toolbar.detailTitle': 'Replier le planning à un niveau de détail — vue simplifiée pour un export vers des slides',
+    'toolbar.detailTitle': 'Choisir le nombre de niveaux affichés — vue simplifiée pour un export vers des slides',
     'toolbar.detail': 'Détail',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
     'toolbar.criticalPath': 'Chemin critique',
@@ -171,11 +169,10 @@ var STRINGS = {
     'common.saving': 'Enregistrement…',
     'common.error': 'Erreur : ',
     'common.unknownError': 'Erreur inconnue.',
-    'phases.noneYet': 'Aucune tâche de premier niveau pour le moment',
     'detail.all': 'Tous les niveaux',
-    'detail.level': "Jusqu'au niveau {n}",
-    'detail.levelShort': 'Niveau {n}',
-    'detail.hint': "Replie toutes les tâches sous ce niveau. L'export (PNG/PDF) reprend exactement ce qui est affiché.",
+    'detail.levelOne': '1 niveau',
+    'detail.levelMany': '{n} niveaux',
+    'detail.hint': "Ne garde que les N premiers niveaux de la hiérarchie, les tâches plus profondes étant repliées dans leur parent. L'export (PNG/PDF) reprend exactement ce qui est affiché.",
     'error.appLoad': "Erreur de chargement de l'application",
     'error.consoleHint': 'Ouvrez la console du navigateur (F12) pour plus de détails.'
   },
@@ -191,9 +188,7 @@ var STRINGS = {
     'toolbar.columnsTitle': 'Choose displayed columns',
     'toolbar.columns': 'Columns',
     'toolbar.searchPlaceholder': 'Search tasks…',
-    'toolbar.phasesTitle': 'Show/hide phases',
-    'toolbar.phases': 'Phases',
-    'toolbar.detailTitle': 'Collapse the chart to a level of detail — a simplified view to export into slides',
+    'toolbar.detailTitle': 'Choose how many levels are shown — a simplified view to export into slides',
     'toolbar.detail': 'Detail',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
     'toolbar.criticalPath': 'Critical Path',
@@ -305,11 +300,10 @@ var STRINGS = {
     'common.saving': 'Saving…',
     'common.error': 'Error: ',
     'common.unknownError': 'Unknown error.',
-    'phases.noneYet': 'No top-level task yet',
     'detail.all': 'All levels',
-    'detail.level': 'Up to level {n}',
-    'detail.levelShort': 'Level {n}',
-    'detail.hint': 'Collapses every task below that level. The export (PNG/PDF) captures exactly what is displayed.',
+    'detail.levelOne': '1 level',
+    'detail.levelMany': '{n} levels',
+    'detail.hint': 'Keeps only the first N levels of the hierarchy, deeper tasks being collapsed into their parent. The export (PNG/PDF) captures exactly what is displayed.',
     'error.appLoad': 'Error loading the application',
     'error.consoleHint': 'Open the browser console (F12) for more details.'
   }
@@ -468,18 +462,12 @@ var currentDetailLevel_ = null;
 // currentDetailLevel_ sur "personnalisé" (voir rememberTaskCollapse_).
 var isApplyingDetailLevel_ = false;
 
-// ID de tâche racine (sans parent) -> true si masquée entièrement (elle et
-// toute sa descendance) via le panneau "Phases" — utile pour préparer des
-// exports "scénario" ne montrant que certaines phases (voir
-// wirePhaseVisibilityEvents_/onBeforeTaskDisplay).
-var hiddenRootIds_ = {};
-
 // nom de colonne DHTMLX (resource/start_date/duration) -> true si masquée
 // via le panneau "Columns" (voir buildGanttColumns_/wireColumnsVisibilityEvents_).
 // Préférence d'affichage, pas une donnée de projet : contrairement à
-// hiddenRootIds_/collapsedTasks_, volontairement PAS remise à zéro dans
-// onProjectReady_ — un changement de projet ne doit pas réafficher des
-// colonnes qu'on venait de masquer.
+// collapsedTasks_/currentDetailLevel_, volontairement PAS remise à zéro
+// dans onProjectReady_ — un changement de projet ne doit pas réafficher
+// des colonnes qu'on venait de masquer.
 var hiddenColumns_ = {};
 
 // ----------------------------------------------------------------------
@@ -513,7 +501,7 @@ var ICON_PATHS = {
   columns: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
-  layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>'
+  chevronsDown: '<polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline>'
 };
 
 /** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
@@ -833,10 +821,6 @@ function setupGanttEvents_() {
 
   gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
     var t = currentTasksById[id];
-    // Phase masquée via le panneau "Phases" (voir wirePhaseVisibilityEvents_) :
-    // elle et toute sa descendance disparaissent entièrement de l'affichage
-    // (et donc aussi de l'export PNG, qui capture ce qui est affiché).
-    if (t && hiddenRootIds_[rootAncestorId_(t)]) return false;
     // Une tâche sommaire reste toujours visible (pour que ses enfants
     // restent atteignables), même si son propre nom ne correspond pas à
     // la recherche — seules les tâches "feuilles" sont filtrées.
@@ -1155,7 +1139,6 @@ function onProjectReady_(info) {
   currentTasksById = {};
   collapsedTasks_ = {};
   currentDetailLevel_ = null;
-  hiddenRootIds_ = {};
   rootColorAssignment_ = {};
   nextPaletteIndex = 0;
   searchQuery = '';
@@ -1520,14 +1503,7 @@ function renderGanttFromState_() {
     isRebuildingGantt_ = false;
   }
   refreshTodayMarker_();
-  updatePhaseVisibilityButtonState_();
   updateDetailLevelButtonState_();
-}
-
-/** N'affiche le bouton "Phases" (masquage de phases entières) que s'il y a au moins 2 tâches de premier niveau à filtrer — avec une seule, la case à cocher ne servirait à rien. */
-function updatePhaseVisibilityButtonState_() {
-  var rootCount = Object.keys(currentTasksById).filter(function (id) { return !currentTasksById[id].parent; }).length;
-  document.getElementById('btnPhaseVisibility').parentElement.style.display = rootCount > 1 ? '' : 'none';
 }
 
 /**
@@ -1568,16 +1544,25 @@ function wireSearchInput_() {
 }
 
 // ----------------------------------------------------------------------
-// Niveau de détail : replier d'un coup tout le planning au-delà d'un
-// niveau de hiérarchie donné (niveau 1 = les seules "phases", niveau 2 =
-// elles + leurs enfants directs, etc.). C'est le levier prévu pour
-// préparer un export "slides" : une vue simplifiée, dont les tâches
-// sommaires portent les barres agrégées de toute leur descendance, sans
-// avoir à replier chaque branche à la main ni à masquer des phases
-// entières (panneau "Phases", qui lui retire de l'information au lieu de
-// la résumer). L'export PNG/PDF capture ce qui est affiché : régler le
-// niveau ici suffit à changer le rendu exporté.
+// Niveau de détail : ne garder que les N premiers niveaux de la
+// hiérarchie, tout ce qui est plus profond étant replié dans son parent
+// (1 niveau = les seules tâches sans parent, 2 = elles + leurs enfants
+// directs, etc.). C'est le levier prévu pour préparer un export "slides" :
+// une vue simplifiée, dont les tâches sommaires portent les barres
+// agrégées de toute leur descendance, sans avoir à replier chaque branche
+// à la main. Remplace un panneau "Phases" qui masquait des tâches de
+// premier niveau entières : il retirait de l'information au lieu de la
+// résumer, et parlait de "phases" alors qu'il n'existe pas d'objet phase
+// dans le modèle — seulement des tâches et leurs regroupements
+// (ARCHITECTURE.md §5.4, "une phase n'est qu'une tâche sans parent").
+// L'export PNG/PDF capture ce qui est affiché : régler le niveau ici
+// suffit à changer le rendu exporté.
 // ----------------------------------------------------------------------
+
+/** Libellé d'un nombre de niveaux ("1 niveau" / "3 niveaux"), la forme sous laquelle le choix est présenté et rappelé sur le bouton. */
+function detailLevelLabel_(level) {
+  return level === 1 ? t('detail.levelOne') : t('detail.levelMany', { n: level });
+}
 
 /** Niveau (1-based) le plus profond présent dans le planning : 1 si aucune tâche n'a de sous-tâche. */
 function maxTaskLevel_() {
@@ -1593,7 +1578,7 @@ function maxTaskLevel_() {
  * Reporte currentDetailLevel_ sur collapsedTasks_ (la source de vérité du
  * repli, relue par buildGanttPayload_ à chaque gantt.parse()) sans toucher
  * à DHTMLX. Appelée avant chaque reconstruction pour que les tâches
- * apparues depuis — une sous-tâche créée sous une phase repliée, ou un
+ * apparues depuis — une sous-tâche créée sous un parent replié, ou un
  * rechargement complet des données — adoptent elles aussi le niveau choisi
  * au lieu de s'afficher dépliées.
  */
@@ -1629,9 +1614,9 @@ function applyDetailLevel_(level) {
 }
 
 /**
- * Panneau "Détail" : un seul choix de niveau à la fois (boutons radio),
- * contrairement aux panneaux "Phases"/"Colonnes" et leurs cases à cocher
- * indépendantes — un niveau de détail est par nature exclusif.
+ * Panneau "Détail" : un seul choix à la fois (boutons radio), contraire-
+ * ment au panneau "Colonnes" et ses cases à cocher indépendantes — un
+ * nombre de niveaux affichés est par nature exclusif.
  */
 function wireDetailLevelEvents_() {
   var btn = document.getElementById('btnDetailLevel');
@@ -1651,11 +1636,11 @@ function renderDetailLevelPanel_() {
   var panel = document.getElementById('detailLevelPanel');
   var maxLevel = maxTaskLevel_();
 
-  // Le niveau le plus profond n'est pas proposé : y replier le planning
+  // Le nombre de niveaux le plus profond n'est pas proposé : tout garder
   // revient exactement à tout déplier, déjà offert par "Tous les niveaux".
   var options = [{ value: 0, label: t('detail.all') }];
   for (var level = 1; level < maxLevel; level++) {
-    options.push({ value: level, label: t('detail.level', { n: level }) });
+    options.push({ value: level, label: detailLevelLabel_(level) });
   }
 
   panel.innerHTML = options.map(function (opt) {
@@ -1672,9 +1657,9 @@ function renderDetailLevelPanel_() {
 
 /**
  * Masque le bouton "Détail" sur un planning entièrement plat (rien à
- * replier), et affiche sinon le niveau actif directement sur le bouton —
- * l'information compte au moment de préparer un export, où l'on veut
- * savoir d'un coup d'œil à quel niveau la vue est figée.
+ * replier), et affiche sinon le nombre de niveaux actif directement sur le
+ * bouton — l'information compte au moment de préparer un export, où l'on
+ * veut savoir d'un coup d'œil à quel point la vue est résumée.
  */
 function updateDetailLevelButtonState_() {
   var btn = document.getElementById('btnDetailLevel');
@@ -1683,48 +1668,8 @@ function updateDetailLevelButtonState_() {
   btn.classList.toggle('active', isCapped);
   var labelEl = btn.querySelector('.detail-level-label');
   if (labelEl) {
-    labelEl.textContent = isCapped ? t('detail.levelShort', { n: currentDetailLevel_ }) : t('toolbar.detail');
+    labelEl.textContent = isCapped ? detailLevelLabel_(currentDetailLevel_) : t('toolbar.detail');
   }
-}
-
-/**
- * Panneau "Phases" : liste à cocher des seules tâches de premier niveau
- * (sans parent) pour masquer/afficher entièrement une phase et toute sa
- * descendance — pratique pour préparer un export PNG "scénario" ne
- * montrant qu'une partie du planning (voir onBeforeTaskDisplay).
- */
-function wirePhaseVisibilityEvents_() {
-  var btn = document.getElementById('btnPhaseVisibility');
-  var panel = document.getElementById('phaseVisibilityPanel');
-
-  btn.addEventListener('click', function (e) {
-    e.stopPropagation();
-    renderPhaseVisibilityPanel_();
-    panel.classList.toggle('open');
-  });
-  document.addEventListener('click', function (e) {
-    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
-  });
-}
-
-function renderPhaseVisibilityPanel_() {
-  var panel = document.getElementById('phaseVisibilityPanel');
-  var roots = Object.keys(currentTasksById)
-    .map(function (id) { return currentTasksById[id]; })
-    .filter(function (t) { return !t.parent; })
-    .sort(function (a, b) { return (a._order || 0) - (b._order || 0); });
-
-  panel.innerHTML = roots.length ? roots.map(function (t) {
-    var checked = hiddenRootIds_[t.id] ? '' : ' checked';
-    return '<label class="dep-option"><input type="checkbox" class="phase-visibility-checkbox" value="' + attr_(t.id) + '"' + checked + '> ' + escapeHtml_(t.name) + '</label>';
-  }).join('') : '<em>' + escapeHtml_(t('phases.noneYet')) + '</em>';
-
-  panel.querySelectorAll('.phase-visibility-checkbox').forEach(function (cb) {
-    cb.addEventListener('change', function () {
-      hiddenRootIds_[cb.value] = !cb.checked;
-      gantt.render();
-    });
-  });
 }
 
 // Colonnes proposées dans le panneau "Columns" — quickAdd (la colonne "+")
@@ -1745,7 +1690,7 @@ var TOGGLEABLE_COLUMNS_ = [
  * Panneau "Columns" : à cocher/décocher individuellement, contrairement au
  * bouton "Task List" qui masque tout le panneau de gauche d'un coup — utile
  * sur un écran étroit pour ne garder que l'essentiel (voir aussi le panneau
- * "Phases", même patron d'implémentation).
+ * "Détail", même patron d'implémentation).
  */
 function wireColumnsVisibilityEvents_() {
   var btn = document.getElementById('btnColumnsVisibility');
@@ -2312,7 +2257,8 @@ function handleDeleteClick_() {
 function wireToolbarEvents_() {
   // Mode lecture seule : pas de création de tâche, pas de changement de
   // feuille source (action "admin" qui affecterait tout le monde) — le
-  // reste (recherche, zoom, notes, export, phases...) reste utilisable,
+  // reste (recherche, zoom, notes, export, niveau de détail...) reste
+  // utilisable,
   // ce sont de pures vues, sans écriture. isReadOnly_ est relu au clic
   // (pas seulement ici, au câblage) car son statut peut changer après un
   // changement de projet (voir applyReadOnlyMode_/onProjectReady_).
@@ -2334,7 +2280,6 @@ function wireToolbarEvents_() {
   document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
   wireSearchInput_();
   wireDetailLevelEvents_();
-  wirePhaseVisibilityEvents_();
   wireColumnsVisibilityEvents_();
   wireExportModalEvents_();
 }
@@ -2374,12 +2319,16 @@ function wireExportModalEvents_() {
   document.getElementById('btnExportConfirm').addEventListener('click', handleExportConfirm_);
 }
 
-/** Ouvre la modale d'export, pré-remplie avec la plage couvrant les tâches actuellement visibles (hors phases masquées, voir hiddenRootIds_). */
+/**
+ * Ouvre la modale d'export, pré-remplie avec la plage couvrant tout le
+ * planning — y compris les tâches repliées par le panneau "Détail" : elles
+ * restent représentées à l'écran par la barre agrégée de leur parent, donc
+ * leurs dates comptent toujours dans la plage à capturer.
+ */
 function openExportModal_() {
   var minStart = null, maxEnd = null;
   Object.keys(currentTasksById).forEach(function (id) {
     var task = currentTasksById[id];
-    if (hiddenRootIds_[rootAncestorId_(task)]) return;
     if (!minStart || task.start < minStart) minStart = task.start;
     if (!maxEnd || task.end > maxEnd) maxEnd = task.end;
   });
