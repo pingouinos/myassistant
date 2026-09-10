@@ -109,6 +109,10 @@ button {
   z-index: 40;
 }
 .dropdown-panel.open { display: block; }
+/* Note explicative en pied de panneau (voir renderDetailLevelPanel_) :
+   détachée des options qui la précèdent, contrairement au même .field-hint
+   collé sous son champ dans une modale. */
+.dropdown-panel .field-hint { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--color-border); }
 
 .project-label {
   display: inline-flex;
