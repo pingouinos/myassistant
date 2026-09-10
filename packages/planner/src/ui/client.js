@@ -1734,6 +1734,11 @@ function wireColumnsVisibilityEvents_() {
   document.addEventListener('click', function (e) {
     if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
   });
+
+  // hiddenColumns_ n'est volontairement pas remis à zéro d'un projet à
+  // l'autre (voir sa déclaration) : l'état du bouton se calcule donc dès
+  // le câblage, pas seulement au premier changement.
+  updateColumnsVisibilityButtonState_();
 }
 
 function renderColumnsVisibilityPanel_() {
@@ -1760,6 +1765,18 @@ function renderColumnsVisibilityPanel_() {
 function applyColumnVisibility_() {
   gantt.config.columns = buildGanttColumns_();
   gantt.render();
+  updateColumnsVisibilityButtonState_();
+}
+
+/**
+ * Allume le bouton "Colonnes" dès qu'au moins une colonne est masquée —
+ * même rôle que l'état actif du bouton "Détail" : un bouton réduit à son
+ * icône ne dirait sinon rien du fait que la vue (et donc l'export) est
+ * amputée d'une colonne.
+ */
+function updateColumnsVisibilityButtonState_() {
+  var anyHidden = TOGGLEABLE_COLUMNS_.some(function (col) { return !!hiddenColumns_[col.name]; });
+  document.getElementById('btnColumnsVisibility').classList.toggle('active', anyHidden);
 }
 
 function toggleArrowsVisible_() {
