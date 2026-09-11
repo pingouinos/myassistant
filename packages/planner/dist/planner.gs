@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 299431b — 2026-09-11T13:40:22.856Z
+ * Build   : 9ce3b08 — 2026-09-11T13:50:40.805Z
  */
-var BUILD_INFO = { sha: '299431b', date: '2026-09-11T13:40:22.856Z' };
+var BUILD_INFO = { sha: '9ce3b08', date: '2026-09-11T13:50:40.805Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5103,7 +5103,10 @@ function downloadCanvasAsPng_(canvas, filename) {
 // cas d'usage.
 // ----------------------------------------------------------------------
 var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter'];
-var currentZoomIndex = 0;
+// Vue "quarter" par d\xE9faut \xE0 l'ouverture (niveau le plus macro disponible) :
+// une vue d'ensemble du planning plut\xF4t qu'un niveau jour illisible sur un
+// programme de plusieurs mois (voir issue #89).
+var currentZoomIndex = ZOOM_LEVELS.length - 1;
 
 function changeZoom_(delta) {
   currentZoomIndex = clampNumber_(currentZoomIndex + delta, 0, ZOOM_LEVELS.length - 1);
