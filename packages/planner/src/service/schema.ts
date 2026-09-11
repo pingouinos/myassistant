@@ -23,7 +23,8 @@ export const FIELD_SYNONYMS: Record<string, string[]> = {
   resource: ['ressource', 'resource', 'assigne', 'responsable', 'owner', 'assignee'],
   color: ['couleur', 'color', 'couleurhex', 'hexcolor'],
   parent: ['parent', 'tacheparent', 'tacheparente', 'parenttask', 'soustachede', 'phaseparente'],
-  locked: ['locked', 'verrouille', 'verrouillee', 'verrou', 'lock', 'fige', 'figee']
+  locked: ['locked', 'verrouille', 'verrouillee', 'verrou', 'lock', 'fige', 'figee'],
+  tags: ['tags', 'tag', 'etiquette', 'etiquettes', 'label', 'labels']
 };
 
 export interface ColumnInfo {

@@ -81,8 +81,8 @@ function buildPlannerWorkbook() {
 
   const tasksSheet = wb.addWorksheet(PLANNER_SHEET_NAME);
   tasksSheet.addRow(PLANNER_TASKS_HEADERS).font = { bold: true };
-  PLANNER_SAMPLE_TASKS.forEach(([id, task, parent, startOffset, endOffset, progress, deps, resource, color, notes, locked]) => {
-    tasksSheet.addRow([id, task, parent, fromOffset(today, startOffset), fromOffset(today, endOffset), progress, deps, resource, color, notes, locked]);
+  PLANNER_SAMPLE_TASKS.forEach(([id, task, parent, startOffset, endOffset, progress, deps, resource, tags, color, notes, locked]) => {
+    tasksSheet.addRow([id, task, parent, fromOffset(today, startOffset), fromOffset(today, endOffset), progress, deps, resource, tags, color, notes, locked]);
   });
   tasksSheet.getColumn(4).numFmt = 'yyyy-mm-dd';
   tasksSheet.getColumn(5).numFmt = 'yyyy-mm-dd';

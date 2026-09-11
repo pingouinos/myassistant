@@ -112,6 +112,7 @@ function buildGanttPayload_() {
       parent: validParentTaskId || 0,
       color: color,
       resource: task.resource || '',
+      tags: task.tags || [],
       note: getTaskNoteValue_(task),
       conflict: !!task.conflict
     };

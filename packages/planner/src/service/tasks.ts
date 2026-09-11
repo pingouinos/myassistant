@@ -67,6 +67,7 @@ export interface TaskFormData {
   color?: string;
   parent?: string;
   locked?: boolean;
+  tags?: string[];
   extra?: Record<string, unknown>;
 }
 
@@ -458,6 +459,10 @@ function rowToTask(row: unknown[], schema: Schema, rowNumber: number): Task {
     parent: schema.map.parent ? String(get('parent') || '') : '',
     locked: schema.map.locked ? parseBoolean(get('locked')) : false,
     conflict: false,
+    // Même parseur que "Dependencies" : une liste séparée par des virgules
+    // dans une seule cellule — la sémantique diffère (texte libre plutôt
+    // qu'IDs de tâches) mais le format et le parsing sont identiques.
+    tags: schema.map.tags ? parseDependencies(get('tags')) : [],
     extra: {},
     row: rowNumber
   };
@@ -482,6 +487,7 @@ function taskToRowArray(task: Task, schema: Schema): unknown[] {
   if (schema.map.color) row[schema.map.color.index] = task.color || '';
   if (schema.map.parent) row[schema.map.parent.index] = task.parent || '';
   if (schema.map.locked) row[schema.map.locked.index] = !!task.locked;
+  if (schema.map.tags) row[schema.map.tags.index] = joinDependencies(task.tags || []);
 
   schema.extra.forEach(col => {
     const hasValue = task.extra && Object.prototype.hasOwnProperty.call(task.extra, col.header);
@@ -510,6 +516,7 @@ function normalizeIncomingTask(data: TaskFormData): Partial<Task> {
     color: data.color ? String(data.color).trim() : '',
     parent: data.parent ? String(data.parent).trim() : '',
     locked: !!data.locked,
+    tags: Array.isArray(data.tags) ? data.tags.map(tag => String(tag).trim()).filter(Boolean) : [],
     extra: data.extra && typeof data.extra === 'object' ? data.extra : {}
   };
 }
