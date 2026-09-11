@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : fd31d9a — 2026-09-11T07:34:05.007Z
+ * Build   : 299431b — 2026-09-11T13:40:22.856Z
  */
-var BUILD_INFO = { sha: 'fd31d9a', date: '2026-09-11T07:34:05.007Z' };
+var BUILD_INFO = { sha: '299431b', date: '2026-09-11T13:40:22.856Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1670,20 +1670,27 @@ ${stack}`
     <span data-icon="fileText"></span><span class="project-label-text"></span>
   </span>
 
-  <button id="btnNewTask" class="btn btn-primary" data-i18n-title="toolbar.newTaskTitle"><span data-icon="plus"></span> <span data-i18n="toolbar.newTask">New Task</span></button>
-  <button id="btnToggleArrows" class="btn active" data-i18n-title="toolbar.linksTitle"><span data-icon="eye"></span> <span data-i18n="toolbar.links">Links</span></button>
-  <button id="btnToggleNotes" class="btn" data-i18n-title="toolbar.notesTitle"><span data-icon="fileText"></span> <span data-i18n="toolbar.notes">Notes</span></button>
-  <button id="btnToggleGrid" class="btn active" data-i18n-title="toolbar.taskListTitle"><span data-icon="sidebar"></span> <span data-i18n="toolbar.taskList">Task List</span></button>
-  <div class="dropdown">
-    <button id="btnColumnsVisibility" class="btn btn-icon" data-i18n-title="toolbar.columnsTitle" data-i18n-aria="toolbar.columnsTitle"><span data-icon="columns"></span></button>
-    <div id="columnsVisibilityPanel" class="dropdown-panel"></div>
+  <div class="search-wrap">
+    <span data-icon="search"></span>
+    <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="toolbar.searchPlaceholder" placeholder="Search tasks\u2026">
   </div>
 
   <div class="toolbar-sep"></div>
 
-  <div class="search-wrap">
-    <span data-icon="search"></span>
-    <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="toolbar.searchPlaceholder" placeholder="Search tasks\u2026">
+  <button id="btnNewTask" class="btn btn-primary" data-i18n-title="toolbar.newTaskTitle"><span data-icon="plus"></span> <span data-i18n="toolbar.newTask">New Task</span></button>
+
+  <!-- Boutons de visibilit\xE9 : ic\xF4ne seule + tooltip (data-i18n-title) partout,
+       pour ne plus m\xE9langer ic\xF4ne seule et ic\xF4ne+texte dans la m\xEAme barre
+       (issue #87). Le libell\xE9 visible reste r\xE9serv\xE9 \xE0 btnNewTask, seule
+       action principale de la barre. -->
+  <div class="btn-cluster">
+    <button id="btnToggleArrows" class="btn btn-icon active" data-i18n-title="toolbar.linksTitle" data-i18n-aria="toolbar.linksTitle"><span data-icon="eye"></span></button>
+    <button id="btnToggleNotes" class="btn btn-icon" data-i18n-title="toolbar.notesTitle" data-i18n-aria="toolbar.notesTitle"><span data-icon="fileText"></span></button>
+    <button id="btnToggleGrid" class="btn btn-icon active" data-i18n-title="toolbar.taskListTitle" data-i18n-aria="toolbar.taskListTitle"><span data-icon="sidebar"></span></button>
+    <div class="dropdown">
+      <button id="btnColumnsVisibility" class="btn btn-icon" data-i18n-title="toolbar.columnsTitle" data-i18n-aria="toolbar.columnsTitle"><span data-icon="columns"></span></button>
+      <div id="columnsVisibilityPanel" class="dropdown-panel"></div>
+    </div>
   </div>
 
   <div class="dropdown">
@@ -1691,15 +1698,15 @@ ${stack}`
     <div id="detailLevelPanel" class="dropdown-panel detail-level-panel"></div>
   </div>
 
-  <div class="toolbar-sep"></div>
-
-  <button id="btnToggleCriticalPath" class="btn" data-i18n-title="toolbar.criticalPathTitle"><span data-icon="flag"></span> <span data-i18n="toolbar.criticalPath">Critical Path</span></button>
+  <button id="btnToggleCriticalPath" class="btn btn-icon" data-i18n-title="toolbar.criticalPathTitle" data-i18n-aria="toolbar.criticalPathTitle"><span data-icon="flag"></span></button>
 
   <div class="toolbar-sep"></div>
 
-  <button id="btnZoomOut" class="btn btn-icon" data-i18n-title="toolbar.zoomOutTitle"><span data-icon="minus"></span></button>
-  <button id="btnZoomIn" class="btn btn-icon" data-i18n-title="toolbar.zoomInTitle"><span data-icon="plus"></span></button>
-  <button id="btnToday" class="btn" data-i18n-title="toolbar.todayTitle"><span data-icon="target"></span> <span data-i18n="toolbar.today">Today</span></button>
+  <div class="btn-cluster">
+    <button id="btnZoomOut" class="btn btn-icon" data-i18n-title="toolbar.zoomOutTitle" data-i18n-aria="toolbar.zoomOutTitle"><span data-icon="minus"></span></button>
+    <button id="btnZoomIn" class="btn btn-icon" data-i18n-title="toolbar.zoomInTitle" data-i18n-aria="toolbar.zoomInTitle"><span data-icon="plus"></span></button>
+  </div>
+  <button id="btnToday" class="btn btn-icon" data-i18n-title="toolbar.todayTitle" data-i18n-aria="toolbar.todayTitle"><span data-icon="target"></span></button>
 
   <div class="toolbar-spacer"></div>
 
@@ -1708,9 +1715,11 @@ ${stack}`
     <button type="button" class="lang-btn" data-lang="fr">FR</button>
     <button type="button" class="lang-btn" data-lang="en">EN</button>
   </div>
-  <button id="btnExportPng" class="btn btn-icon" data-i18n-title="toolbar.exportPngTitle"><span data-icon="download"></span></button>
-  <button id="btnRefresh" class="btn btn-icon" data-i18n-title="toolbar.refreshTitle"><span data-icon="refreshCw"></span></button>
-  <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
+  <div class="btn-cluster">
+    <button id="btnExportPng" class="btn btn-icon" data-i18n-title="toolbar.exportPngTitle" data-i18n-aria="toolbar.exportPngTitle"><span data-icon="download"></span></button>
+    <button id="btnRefresh" class="btn btn-icon" data-i18n-title="toolbar.refreshTitle" data-i18n-aria="toolbar.refreshTitle"><span data-icon="refreshCw"></span></button>
+    <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" data-i18n-aria="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
+  </div>
 </header>
 
 <main>
@@ -1935,6 +1944,13 @@ button {
   background: var(--color-border);
   margin: 0 4px;
 }
+
+/* Regroupe visuellement des ic\xF4nes de nature proche (visibilit\xE9, zoom,
+   export/rafra\xEEchissement/r\xE9glages) avec un espacement plus serr\xE9 que le
+   reste de la barre, sans fusionner leurs bordures \u2014 \xE9vite tout risque de
+   \`overflow:hidden\` qui couperait un panneau d\xE9roulant contenu dedans
+   (ex: btnColumnsVisibility). Voir issue #87. */
+.btn-cluster { display: inline-flex; align-items: center; gap: 3px; }
 
 .toolbar-spacer { flex: 1; }
 /* Quand la barre d'outils passe \xE0 la ligne (\xE9cran \xE9troit), \`.toolbar-spacer\`
