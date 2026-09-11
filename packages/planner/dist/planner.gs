@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 9ce3b08 — 2026-09-11T13:50:40.805Z
+ * Build   : 8341ce1 — 2026-09-11T15:21:48.889Z
  */
-var BUILD_INFO = { sha: '9ce3b08', date: '2026-09-11T13:50:40.805Z' };
+var BUILD_INFO = { sha: '8341ce1', date: '2026-09-11T15:21:48.889Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -904,7 +904,7 @@ ${stack}`
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
 
   // ../core/src/planner-workbook/index.ts
-  var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Color", "Notes", "Locked"];
+  var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
 
   // src/service/cache.ts
   var CACHE_CHUNK_SIZE = 4e4;
@@ -1119,7 +1119,8 @@ ${stack}`
     resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
     color: ["couleur", "color", "couleurhex", "hexcolor"],
     parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
-    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"]
+    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"],
+    tags: ["tags", "tag", "etiquette", "etiquettes", "label", "labels"]
   };
   function getTasksSheet() {
     const id = getActiveSpreadsheetId();
@@ -1497,6 +1498,10 @@ ${stack}`
       parent: schema.map.parent ? String(get("parent") || "") : "",
       locked: schema.map.locked ? parseBoolean(get("locked")) : false,
       conflict: false,
+      // Même parseur que "Dependencies" : une liste séparée par des virgules
+      // dans une seule cellule — la sémantique diffère (texte libre plutôt
+      // qu'IDs de tâches) mais le format et le parsing sont identiques.
+      tags: schema.map.tags ? parseDependencies(get("tags")) : [],
       extra: {},
       row: rowNumber
     };
@@ -1517,6 +1522,7 @@ ${stack}`
     if (schema.map.color) row[schema.map.color.index] = task.color || "";
     if (schema.map.parent) row[schema.map.parent.index] = task.parent || "";
     if (schema.map.locked) row[schema.map.locked.index] = !!task.locked;
+    if (schema.map.tags) row[schema.map.tags.index] = joinDependencies(task.tags || []);
     schema.extra.forEach((col) => {
       const hasValue = task.extra && Object.prototype.hasOwnProperty.call(task.extra, col.header);
       row[col.index] = hasValue ? task.extra[col.header] : "";
@@ -1541,6 +1547,7 @@ ${stack}`
       color: data.color ? String(data.color).trim() : "",
       parent: data.parent ? String(data.parent).trim() : "",
       locked: !!data.locked,
+      tags: Array.isArray(data.tags) ? data.tags.map((tag) => String(tag).trim()).filter(Boolean) : [],
       extra: data.extra && typeof data.extra === "object" ? data.extra : {}
     };
   }
@@ -1605,20 +1612,20 @@ ${stack}`
       return dt;
     };
     const rows = [
-      ["TSK-000001", "Phase 1 - Preparation", "", d(0), d(5), 63, "", "", "", "", false],
-      ["TSK-000002", "Project scoping", "TSK-000001", d(0), d(2), 100, "", "Alice", "#4f8cff", "", false],
-      ["TSK-000003", "Requirements document", "TSK-000001", d(2), d(5), 60, "TSK-000002", "Alice", "#4f8cff", "", false],
-      ["TSK-000004", "Client sign-off", "TSK-000001", d(5), d(5), 0, "TSK-000003", "Bob", "#4f8cff", "", false],
-      ["TSK-000005", "Phase 2 - Design", "", d(5), d(9), 0, "", "", "", "", false],
-      ["TSK-000006", "UI mockups", "TSK-000005", d(5), d(9), 0, "TSK-000004", "Chloe", "#f5a623", "", false],
-      ["TSK-000007", "Technical architecture", "TSK-000005", d(5), d(8), 0, "TSK-000004", "David", "#f5a623", "", false],
-      ["TSK-000008", "Phase 3 - Build", "", d(9), d(23), 0, "", "", "", "", false],
-      ["TSK-000009", "Development", "TSK-000008", d(9), d(19), 0, "", "", "", "", false],
-      ["TSK-000010", "Backend implementation", "TSK-000009", d(9), d(15), 0, "TSK-000006,TSK-000007", "David", "#7ed321", "", false],
-      ["TSK-000011", "Frontend implementation", "TSK-000009", d(9), d(19), 0, "TSK-000006,TSK-000007", "David", "#7ed321", "", false],
-      ["TSK-000012", "Testing & QA", "TSK-000008", d(19), d(23), 0, "TSK-000009", "Bob, Chloe", "#7ed321", "", false],
-      ["TSK-000013", "Phase 4 - Launch", "", d(23), d(23), 0, "", "", "", "", false],
-      ["TSK-000014", "Go live", "TSK-000013", d(23), d(23), 0, "TSK-000012", "Alice", "#d0021b", "", false]
+      ["TSK-000001", "Phase 1 - Preparation", "", d(0), d(5), 63, "", "", "", "", "", false],
+      ["TSK-000002", "Project scoping", "TSK-000001", d(0), d(2), 100, "", "Alice", "scoping", "#4f8cff", "", false],
+      ["TSK-000003", "Requirements document", "TSK-000001", d(2), d(5), 60, "TSK-000002", "Alice", "docs", "#4f8cff", "", false],
+      ["TSK-000004", "Client sign-off", "TSK-000001", d(5), d(5), 0, "TSK-000003", "Bob", "sign-off", "#4f8cff", "", false],
+      ["TSK-000005", "Phase 2 - Design", "", d(5), d(9), 0, "", "", "", "", "", false],
+      ["TSK-000006", "UI mockups", "TSK-000005", d(5), d(9), 0, "TSK-000004", "Chloe", "design", "#f5a623", "", false],
+      ["TSK-000007", "Technical architecture", "TSK-000005", d(5), d(8), 0, "TSK-000004", "David", "design,architecture", "#f5a623", "", false],
+      ["TSK-000008", "Phase 3 - Build", "", d(9), d(23), 0, "", "", "", "", "", false],
+      ["TSK-000009", "Development", "TSK-000008", d(9), d(19), 0, "", "", "", "", "", false],
+      ["TSK-000010", "Backend implementation", "TSK-000009", d(9), d(15), 0, "TSK-000006,TSK-000007", "David", "backend,dev", "#7ed321", "", false],
+      ["TSK-000011", "Frontend implementation", "TSK-000009", d(9), d(19), 0, "TSK-000006,TSK-000007", "David", "frontend,dev", "#7ed321", "", false],
+      ["TSK-000012", "Testing & QA", "TSK-000008", d(19), d(23), 0, "TSK-000009", "Bob, Chloe", "qa,testing", "#7ed321", "", false],
+      ["TSK-000013", "Phase 4 - Launch", "", d(23), d(23), 0, "", "", "", "", "", false],
+      ["TSK-000014", "Go live", "TSK-000013", d(23), d(23), 0, "TSK-000012", "Alice", "launch", "#d0021b", "", false]
     ];
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold").setBackground("#f1f3f4");
     sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
@@ -2570,7 +2577,7 @@ var STRINGS = {
     'toolbar.taskList': 'Liste des t\xE2ches',
     'toolbar.columnsTitle': 'Choisir les colonnes affich\xE9es',
     'columns.panelLabel': 'Colonnes affich\xE9es',
-    'toolbar.searchPlaceholder': 'Rechercher une t\xE2che\u2026',
+    'toolbar.searchPlaceholder': 'Rechercher une t\xE2che ou un tag\u2026',
     'toolbar.detailTitle': 'Choisir le nombre de niveaux affich\xE9s \u2014 vue simplifi\xE9e pour un export vers des slides',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
     'toolbar.criticalPath': 'Chemin critique',
@@ -2632,6 +2639,8 @@ var STRINGS = {
     'field.lockedCheckbox': 'Ne jamais d\xE9placer automatiquement cette t\xE2che (dates manuelles uniquement)',
     'field.progress': 'Avancement (%)',
     'field.resource': 'Ressource',
+    'field.tags': 'Tags',
+    'field.tagsPlaceholder': 'ex : design, urgent',
     'field.color': 'Couleur',
     'field.dependencies': 'D\xE9pendances (t\xE2ches pr\xE9d\xE9cesseurs)',
     'field.parentTask': 'T\xE2che parente',
@@ -2642,10 +2651,12 @@ var STRINGS = {
     'hint.noOtherTasks': 'Aucune autre t\xE2che',
     'hint.summaryDependencies': "Cette t\xE2che a des sous-t\xE2ches : son planning est d\xE9riv\xE9 d'elles, elle ne peut donc pas d\xE9pendre directement d'une autre t\xE2che. Rattachez plut\xF4t la d\xE9pendance \xE0 la/aux sous-t\xE2che(s) concern\xE9e(s).",
     'hint.parentTask': "Fait de cette t\xE2che une sous-t\xE2che (ou laissez vide pour une t\xE2che/phase de premier niveau) : les dates/l'avancement du parent s\xE9lectionn\xE9 seront alors calcul\xE9s \xE0 partir de ses enfants.",
+    'hint.tags': "S\xE9parez plusieurs tags par une virgule. Tapez un nouveau nom pour cr\xE9er un tag, ou choisissez-en un existant dans la liste propos\xE9e.",
     'color.custom': 'Couleur personnalis\xE9e',
     'gantt.colId': 'ID',
     'gantt.colTask': 'T\xE2che',
     'gantt.colResource': 'Ressource',
+    'gantt.colTags': 'Tags',
     'gantt.colStart': 'D\xE9but',
     'gantt.colDays': 'Jours',
     'gantt.quickAddTitle': 'Ajouter une t\xE2che/sous-t\xE2che ici',
@@ -2702,7 +2713,7 @@ var STRINGS = {
     'toolbar.taskList': 'Task List',
     'toolbar.columnsTitle': 'Choose displayed columns',
     'columns.panelLabel': 'Columns shown',
-    'toolbar.searchPlaceholder': 'Search tasks\u2026',
+    'toolbar.searchPlaceholder': 'Search tasks or tags\u2026',
     'toolbar.detailTitle': 'Choose how many levels are shown \u2014 a simplified view to export into slides',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
     'toolbar.criticalPath': 'Critical Path',
@@ -2764,6 +2775,8 @@ var STRINGS = {
     'field.lockedCheckbox': 'Never move this task automatically (manual dates only)',
     'field.progress': 'Progress (%)',
     'field.resource': 'Resource',
+    'field.tags': 'Tags',
+    'field.tagsPlaceholder': 'e.g. design, urgent',
     'field.color': 'Color',
     'field.dependencies': 'Dependencies (predecessor tasks)',
     'field.parentTask': 'Parent Task',
@@ -2774,10 +2787,12 @@ var STRINGS = {
     'hint.noOtherTasks': 'No other tasks',
     'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
     'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
+    'hint.tags': 'Separate multiple tags with a comma. Type a new name to create a tag, or pick an existing one from the suggested list.',
     'color.custom': 'Custom color',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Task',
     'gantt.colResource': 'Resource',
+    'gantt.colTags': 'Tags',
     'gantt.colStart': 'Start',
     'gantt.colDays': 'Days',
     'gantt.quickAddTitle': 'Add a task/sub-task here',
@@ -2879,6 +2894,8 @@ function buildGanttColumns_() {
       } },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
+    hiddenColumns_.tags ? null : { name: 'tags', label: t('gantt.colTags'), width: 130, align: 'center', resize: true,
+      template: function (task) { return (task.tags || []).map(function (tag) { return '#' + tag; }).join(' '); } },
     // sort: true active le tri au clic sur l'en-t\xEAte \u2014 DHTMLX trie les
     // fr\xE8res et s\u0153urs \xE0 chaque niveau de la hi\xE9rarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
@@ -2892,7 +2909,7 @@ function buildGanttColumns_() {
 /** R\xE9applique les libell\xE9s des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
 function applyGanttColumnLabels_() {
   if (!gantt.config || !gantt.config.columns) return;
-  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
+  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
   gantt.config.columns.forEach(function (col) {
     if (labelKeys[col.name]) col.label = t(labelKeys[col.name]);
   });
@@ -2942,7 +2959,7 @@ var currentProjectInfo = null; // projet actif (= la Google Sheet source courant
 var isReadOnly_ = false;
 var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilis\xE9 par handleSaveAdmins_
 
-var searchQuery = ''; // recherche par nom de t\xE2che (minuscules)
+var searchQuery = ''; // recherche par nom de t\xE2che OU par tag (minuscules) \u2014 voir onBeforeTaskDisplay
 var linksVisible = true; // affichage des fl\xE8ches de d\xE9pendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
@@ -3341,7 +3358,9 @@ function setupGanttEvents_() {
     // restent atteignables), m\xEAme si son propre nom ne correspond pas \xE0
     // la recherche \u2014 seules les t\xE2ches "feuilles" sont filtr\xE9es.
     if (!searchQuery || taskHasChildren_(id)) return true;
-    return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
+    if (!t) return false;
+    if (t.name.toLowerCase().indexOf(searchQuery) !== -1) return true;
+    return (t.tags || []).some(function (tag) { return tag.toLowerCase().indexOf(searchQuery) !== -1; });
   });
 }
 
@@ -3474,14 +3493,14 @@ function persistTaskFieldUpdate_(task, changes) {
   var previous = Object.assign({}, task);
   Object.assign(task, changes);
 
-  // Envoie explicitement parent/locked malgr\xE9 qu'ils ne changent pas ici :
-  // updateTask (c\xF4t\xE9 serveur) les remet \xE0 '' / false si absents du
-  // payload, ce qui aurait silencieusement d\xE9-parent\xE9 ou d\xE9verrouill\xE9 la
-  // t\xE2che \xE0 chaque gliss\xE9 d'avancement.
+  // Envoie explicitement parent/locked/tags malgr\xE9 qu'ils ne changent pas
+  // ici : updateTask (c\xF4t\xE9 serveur) les remet \xE0 '' / false / [] si absents
+  // du payload, ce qui aurait silencieusement d\xE9-parent\xE9, d\xE9verrouill\xE9 ou
+  // d\xE9tagg\xE9 la t\xE2che \xE0 chaque gliss\xE9 d'avancement.
   var payload = {
     id: task.id, name: task.name, start: task.start, end: task.end,
     progress: task.progress, resource: task.resource, color: task.color,
-    parent: task.parent, locked: task.locked,
+    parent: task.parent, locked: task.locked, tags: task.tags,
     dependencies: task.dependencies, extra: task.extra
   };
 
@@ -4226,6 +4245,7 @@ var TOGGLEABLE_COLUMNS_ = [
   { name: 'id', labelKey: 'gantt.colId' },
   { name: 'text', labelKey: 'gantt.colTask' },
   { name: 'resource', labelKey: 'gantt.colResource' },
+  { name: 'tags', labelKey: 'gantt.colTags' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
   { name: 'duration', labelKey: 'gantt.colDays' }
 ];
@@ -4408,10 +4428,10 @@ function openTaskModal_(task, presetDefaults) {
   // bloc i18n en t\xEAte de fichier) \u2014 un nom de variable local \`t\` la
   // masquerait pour tout le reste de cette fonction.
   var tk = task
-    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
+    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), tags: (task.tags || []).slice(), extra: Object.assign({}, task.extra) })
     : Object.assign({
         id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
-        progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
+        progress: 0, dependencies: [], resource: '', tags: [], color: '', parent: '', locked: false, conflict: false, extra: {}
       }, presetDefaults || {});
 
   document.getElementById('modalTitle').textContent = isReadOnly_ ? t('modal.detailsTitle') : (isNew ? t('modal.newTitle') : t('modal.editTitle'));
@@ -4488,6 +4508,9 @@ function buildFormFieldsHtml_(schema, tk) {
   if (schema.map.resource) {
     html += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
   }
+  if (schema.map.tags) {
+    html += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
+  }
   if (schema.map.color) {
     html += field_(t('field.color'), buildColorPickerHtml_(tk.color));
   }
@@ -4552,8 +4575,8 @@ function field_(label, inputHtml, half) {
   return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
 }
 
-/** D\xE9coupe la valeur de la colonne Resource ("Alice, Bob") en tableau ['Alice','Bob']. */
-function splitResourceList_(str) {
+/** D\xE9coupe une liste s\xE9par\xE9e par des virgules ("Alice, Bob") en tableau ['Alice','Bob'] \u2014 Resource et Tags partagent le m\xEAme format de cellule. */
+function splitCommaList_(str) {
   return String(str || '').split(',')
     .map(function (s) { return s.trim(); })
     .filter(function (s) { return s !== ''; });
@@ -4571,7 +4594,7 @@ function buildResourcePickerHtml_(currentValue) {
     return '<input type="text" id="inputResource" name="resource" value="' + attr_(currentValue) + '">';
   }
 
-  var selected = splitResourceList_(currentValue);
+  var selected = splitCommaList_(currentValue);
   var options = currentResourcesList.map(function (name) {
     var checked = selected.indexOf(name) !== -1 ? ' checked' : '';
     return '<label class="dep-option"><input type="checkbox" class="resource-checkbox" value="' + attr_(name) + '"' + checked + '> ' + escapeHtml_(name) + '</label>';
@@ -4579,6 +4602,37 @@ function buildResourcePickerHtml_(currentValue) {
 
   return '<div class="dep-box">' + options + '</div>' +
          '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/** Tags d\xE9j\xE0 utilis\xE9s sur au moins une t\xE2che du projet courant, tri\xE9s \u2014 sert de suggestions pour buildTagsPickerHtml_. */
+function computeKnownTags_() {
+  var seen = {};
+  var tags = [];
+  Object.keys(currentTasksById).forEach(function (id) {
+    (currentTasksById[id].tags || []).forEach(function (tag) {
+      var key = tag.toLowerCase();
+      if (!seen[key]) { seen[key] = true; tags.push(tag); }
+    });
+  });
+  return tags.sort(function (a, b) { return a.localeCompare(b); });
+}
+
+/**
+ * Champ texte libre pour les tags ("Alice, urgent") plut\xF4t qu'un
+ * s\xE9lecteur \xE0 cases \xE0 cocher (contrairement \xE0 buildResourcePickerHtml_) :
+ * il faut pouvoir cr\xE9er un nouveau tag \xE0 la vol\xE9e (issue #91), pas
+ * seulement choisir parmi une liste ferm\xE9e. La balise <datalist> propose
+ * les tags d\xE9j\xE0 utilis\xE9s ailleurs dans le projet en autocompl\xE9tion
+ * native du navigateur, sans emp\xEAcher de taper un nom in\xE9dit.
+ */
+function buildTagsPickerHtml_(currentTags) {
+  var options = computeKnownTags_().map(function (tag) {
+    return '<option value="' + attr_(tag) + '">';
+  }).join('');
+
+  return '<input type="text" id="inputTags" name="tags" list="tagsDatalist" placeholder="' + attr_(t('field.tagsPlaceholder')) + '" value="' + attr_((currentTags || []).join(', ')) + '">' +
+         '<datalist id="tagsDatalist">' + options + '</datalist>' +
+         '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
 /**
@@ -4702,6 +4756,7 @@ function handleFormSubmit_(e) {
     end: byId('inputEnd').value,
     progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
     resource: byId('inputResource') ? byId('inputResource').value : '',
+    tags: byId('inputTags') ? splitCommaList_(byId('inputTags').value) : [],
     color: byId('inputColor') ? byId('inputColor').value : '',
     parent: byId('inputParent') ? byId('inputParent').value : '',
     locked: byId('inputLocked') ? byId('inputLocked').checked : false,
@@ -5363,6 +5418,7 @@ function buildGanttPayload_() {
       parent: validParentTaskId || 0,
       color: color,
       resource: task.resource || '',
+      tags: task.tags || [],
       note: getTaskNoteValue_(task),
       conflict: !!task.conflict
     };
