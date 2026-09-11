@@ -76,6 +76,13 @@ button {
   margin: 0 4px;
 }
 
+/* Regroupe visuellement des icônes de nature proche (visibilité, zoom,
+   export/rafraîchissement/réglages) avec un espacement plus serré que le
+   reste de la barre, sans fusionner leurs bordures — évite tout risque de
+   `overflow:hidden` qui couperait un panneau déroulant contenu dedans
+   (ex: btnColumnsVisibility). Voir issue #87. */
+.btn-cluster { display: inline-flex; align-items: center; gap: 3px; }
+
 .toolbar-spacer { flex: 1; }
 /* Quand la barre d'outils passe à la ligne (écran étroit), `.toolbar-spacer`
    ne pousse plus rien : il reste sur la ligne précédente. Cette marge auto
