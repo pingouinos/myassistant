@@ -25,6 +25,7 @@ export interface Task {
   parent: string;
   locked: boolean;
   conflict: boolean;
+  tags: string[];
   extra: Record<string, unknown>;
   row?: number;
 }

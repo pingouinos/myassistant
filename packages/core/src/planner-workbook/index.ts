@@ -14,7 +14,7 @@
 
 import { ensureWorkbook } from '../data';
 
-export const PLANNER_TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes', 'Locked'];
+export const PLANNER_TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Tags', 'Color', 'Notes', 'Locked'];
 export const PLANNER_RESOURCES_HEADERS = ['Name'];
 
 /** Crée (ou complète) un classeur Tasks + Resources vide pour un projet. */

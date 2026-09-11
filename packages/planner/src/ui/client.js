@@ -56,7 +56,7 @@ var STRINGS = {
     'toolbar.taskList': 'Liste des tâches',
     'toolbar.columnsTitle': 'Choisir les colonnes affichées',
     'columns.panelLabel': 'Colonnes affichées',
-    'toolbar.searchPlaceholder': 'Rechercher une tâche…',
+    'toolbar.searchPlaceholder': 'Rechercher une tâche ou un tag…',
     'toolbar.detailTitle': 'Choisir le nombre de niveaux affichés — vue simplifiée pour un export vers des slides',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
     'toolbar.criticalPath': 'Chemin critique',
@@ -118,6 +118,8 @@ var STRINGS = {
     'field.lockedCheckbox': 'Ne jamais déplacer automatiquement cette tâche (dates manuelles uniquement)',
     'field.progress': 'Avancement (%)',
     'field.resource': 'Ressource',
+    'field.tags': 'Tags',
+    'field.tagsPlaceholder': 'ex : design, urgent',
     'field.color': 'Couleur',
     'field.dependencies': 'Dépendances (tâches prédécesseurs)',
     'field.parentTask': 'Tâche parente',
@@ -128,10 +130,12 @@ var STRINGS = {
     'hint.noOtherTasks': 'Aucune autre tâche',
     'hint.summaryDependencies': "Cette tâche a des sous-tâches : son planning est dérivé d'elles, elle ne peut donc pas dépendre directement d'une autre tâche. Rattachez plutôt la dépendance à la/aux sous-tâche(s) concernée(s).",
     'hint.parentTask': "Fait de cette tâche une sous-tâche (ou laissez vide pour une tâche/phase de premier niveau) : les dates/l'avancement du parent sélectionné seront alors calculés à partir de ses enfants.",
+    'hint.tags': "Séparez plusieurs tags par une virgule. Tapez un nouveau nom pour créer un tag, ou choisissez-en un existant dans la liste proposée.",
     'color.custom': 'Couleur personnalisée',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Tâche',
     'gantt.colResource': 'Ressource',
+    'gantt.colTags': 'Tags',
     'gantt.colStart': 'Début',
     'gantt.colDays': 'Jours',
     'gantt.quickAddTitle': 'Ajouter une tâche/sous-tâche ici',
@@ -188,7 +192,7 @@ var STRINGS = {
     'toolbar.taskList': 'Task List',
     'toolbar.columnsTitle': 'Choose displayed columns',
     'columns.panelLabel': 'Columns shown',
-    'toolbar.searchPlaceholder': 'Search tasks…',
+    'toolbar.searchPlaceholder': 'Search tasks or tags…',
     'toolbar.detailTitle': 'Choose how many levels are shown — a simplified view to export into slides',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
     'toolbar.criticalPath': 'Critical Path',
@@ -250,6 +254,8 @@ var STRINGS = {
     'field.lockedCheckbox': 'Never move this task automatically (manual dates only)',
     'field.progress': 'Progress (%)',
     'field.resource': 'Resource',
+    'field.tags': 'Tags',
+    'field.tagsPlaceholder': 'e.g. design, urgent',
     'field.color': 'Color',
     'field.dependencies': 'Dependencies (predecessor tasks)',
     'field.parentTask': 'Parent Task',
@@ -260,10 +266,12 @@ var STRINGS = {
     'hint.noOtherTasks': 'No other tasks',
     'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
     'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
+    'hint.tags': 'Separate multiple tags with a comma. Type a new name to create a tag, or pick an existing one from the suggested list.',
     'color.custom': 'Custom color',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Task',
     'gantt.colResource': 'Resource',
+    'gantt.colTags': 'Tags',
     'gantt.colStart': 'Start',
     'gantt.colDays': 'Days',
     'gantt.quickAddTitle': 'Add a task/sub-task here',
@@ -365,6 +373,8 @@ function buildGanttColumns_() {
       } },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
+    hiddenColumns_.tags ? null : { name: 'tags', label: t('gantt.colTags'), width: 130, align: 'center', resize: true,
+      template: function (task) { return (task.tags || []).map(function (tag) { return '#' + tag; }).join(' '); } },
     // sort: true active le tri au clic sur l'en-tête — DHTMLX trie les
     // frères et sœurs à chaque niveau de la hiérarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
@@ -378,7 +388,7 @@ function buildGanttColumns_() {
 /** Réapplique les libellés des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
 function applyGanttColumnLabels_() {
   if (!gantt.config || !gantt.config.columns) return;
-  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
+  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
   gantt.config.columns.forEach(function (col) {
     if (labelKeys[col.name]) col.label = t(labelKeys[col.name]);
   });
@@ -428,7 +438,7 @@ var currentProjectInfo = null; // projet actif (= la Google Sheet source courant
 var isReadOnly_ = false;
 var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilisé par handleSaveAdmins_
 
-var searchQuery = ''; // recherche par nom de tâche (minuscules)
+var searchQuery = ''; // recherche par nom de tâche OU par tag (minuscules) — voir onBeforeTaskDisplay
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
@@ -827,7 +837,9 @@ function setupGanttEvents_() {
     // restent atteignables), même si son propre nom ne correspond pas à
     // la recherche — seules les tâches "feuilles" sont filtrées.
     if (!searchQuery || taskHasChildren_(id)) return true;
-    return !t || t.name.toLowerCase().indexOf(searchQuery) !== -1;
+    if (!t) return false;
+    if (t.name.toLowerCase().indexOf(searchQuery) !== -1) return true;
+    return (t.tags || []).some(function (tag) { return tag.toLowerCase().indexOf(searchQuery) !== -1; });
   });
 }
 
@@ -960,14 +972,14 @@ function persistTaskFieldUpdate_(task, changes) {
   var previous = Object.assign({}, task);
   Object.assign(task, changes);
 
-  // Envoie explicitement parent/locked malgré qu'ils ne changent pas ici :
-  // updateTask (côté serveur) les remet à '' / false si absents du
-  // payload, ce qui aurait silencieusement dé-parenté ou déverrouillé la
-  // tâche à chaque glissé d'avancement.
+  // Envoie explicitement parent/locked/tags malgré qu'ils ne changent pas
+  // ici : updateTask (côté serveur) les remet à '' / false / [] si absents
+  // du payload, ce qui aurait silencieusement dé-parenté, déverrouillé ou
+  // détaggé la tâche à chaque glissé d'avancement.
   var payload = {
     id: task.id, name: task.name, start: task.start, end: task.end,
     progress: task.progress, resource: task.resource, color: task.color,
-    parent: task.parent, locked: task.locked,
+    parent: task.parent, locked: task.locked, tags: task.tags,
     dependencies: task.dependencies, extra: task.extra
   };
 
@@ -1712,6 +1724,7 @@ var TOGGLEABLE_COLUMNS_ = [
   { name: 'id', labelKey: 'gantt.colId' },
   { name: 'text', labelKey: 'gantt.colTask' },
   { name: 'resource', labelKey: 'gantt.colResource' },
+  { name: 'tags', labelKey: 'gantt.colTags' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
   { name: 'duration', labelKey: 'gantt.colDays' }
 ];
@@ -1894,10 +1907,10 @@ function openTaskModal_(task, presetDefaults) {
   // bloc i18n en tête de fichier) — un nom de variable local `t` la
   // masquerait pour tout le reste de cette fonction.
   var tk = task
-    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), extra: Object.assign({}, task.extra) })
+    ? Object.assign({}, task, { dependencies: (task.dependencies || []).slice(), tags: (task.tags || []).slice(), extra: Object.assign({}, task.extra) })
     : Object.assign({
         id: '', name: '', start: toIsoDate_(new Date()), end: toIsoDate_(addDays_(new Date(), 1)),
-        progress: 0, dependencies: [], resource: '', color: '', parent: '', locked: false, conflict: false, extra: {}
+        progress: 0, dependencies: [], resource: '', tags: [], color: '', parent: '', locked: false, conflict: false, extra: {}
       }, presetDefaults || {});
 
   document.getElementById('modalTitle').textContent = isReadOnly_ ? t('modal.detailsTitle') : (isNew ? t('modal.newTitle') : t('modal.editTitle'));
@@ -1974,6 +1987,9 @@ function buildFormFieldsHtml_(schema, tk) {
   if (schema.map.resource) {
     html += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
   }
+  if (schema.map.tags) {
+    html += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
+  }
   if (schema.map.color) {
     html += field_(t('field.color'), buildColorPickerHtml_(tk.color));
   }
@@ -2038,8 +2054,8 @@ function field_(label, inputHtml, half) {
   return '<div class="form-field' + (half ? ' half' : '') + '"><label>' + label + '</label>' + inputHtml + '</div>';
 }
 
-/** Découpe la valeur de la colonne Resource ("Alice, Bob") en tableau ['Alice','Bob']. */
-function splitResourceList_(str) {
+/** Découpe une liste séparée par des virgules ("Alice, Bob") en tableau ['Alice','Bob'] — Resource et Tags partagent le même format de cellule. */
+function splitCommaList_(str) {
   return String(str || '').split(',')
     .map(function (s) { return s.trim(); })
     .filter(function (s) { return s !== ''; });
@@ -2057,7 +2073,7 @@ function buildResourcePickerHtml_(currentValue) {
     return '<input type="text" id="inputResource" name="resource" value="' + attr_(currentValue) + '">';
   }
 
-  var selected = splitResourceList_(currentValue);
+  var selected = splitCommaList_(currentValue);
   var options = currentResourcesList.map(function (name) {
     var checked = selected.indexOf(name) !== -1 ? ' checked' : '';
     return '<label class="dep-option"><input type="checkbox" class="resource-checkbox" value="' + attr_(name) + '"' + checked + '> ' + escapeHtml_(name) + '</label>';
@@ -2065,6 +2081,37 @@ function buildResourcePickerHtml_(currentValue) {
 
   return '<div class="dep-box">' + options + '</div>' +
          '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
+}
+
+/** Tags déjà utilisés sur au moins une tâche du projet courant, triés — sert de suggestions pour buildTagsPickerHtml_. */
+function computeKnownTags_() {
+  var seen = {};
+  var tags = [];
+  Object.keys(currentTasksById).forEach(function (id) {
+    (currentTasksById[id].tags || []).forEach(function (tag) {
+      var key = tag.toLowerCase();
+      if (!seen[key]) { seen[key] = true; tags.push(tag); }
+    });
+  });
+  return tags.sort(function (a, b) { return a.localeCompare(b); });
+}
+
+/**
+ * Champ texte libre pour les tags ("Alice, urgent") plutôt qu'un
+ * sélecteur à cases à cocher (contrairement à buildResourcePickerHtml_) :
+ * il faut pouvoir créer un nouveau tag à la volée (issue #91), pas
+ * seulement choisir parmi une liste fermée. La balise <datalist> propose
+ * les tags déjà utilisés ailleurs dans le projet en autocomplétion
+ * native du navigateur, sans empêcher de taper un nom inédit.
+ */
+function buildTagsPickerHtml_(currentTags) {
+  var options = computeKnownTags_().map(function (tag) {
+    return '<option value="' + attr_(tag) + '">';
+  }).join('');
+
+  return '<input type="text" id="inputTags" name="tags" list="tagsDatalist" placeholder="' + attr_(t('field.tagsPlaceholder')) + '" value="' + attr_((currentTags || []).join(', ')) + '">' +
+         '<datalist id="tagsDatalist">' + options + '</datalist>' +
+         '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
 /**
@@ -2188,6 +2235,7 @@ function handleFormSubmit_(e) {
     end: byId('inputEnd').value,
     progress: byId('inputProgress') ? Number(byId('inputProgress').value) : 0,
     resource: byId('inputResource') ? byId('inputResource').value : '',
+    tags: byId('inputTags') ? splitCommaList_(byId('inputTags').value) : [],
     color: byId('inputColor') ? byId('inputColor').value : '',
     parent: byId('inputParent') ? byId('inputParent').value : '',
     locked: byId('inputLocked') ? byId('inputLocked').checked : false,

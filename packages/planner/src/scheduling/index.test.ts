@@ -27,6 +27,7 @@ function task(overrides: Partial<Task> & { id: string }): Task {
     parent: '',
     locked: false,
     conflict: false,
+    tags: [],
     extra: {},
     ...overrides
   };

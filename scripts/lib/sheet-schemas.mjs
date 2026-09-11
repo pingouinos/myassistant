@@ -138,26 +138,26 @@ export const ACTIONS_HEADERS = [
 // aussi bien du français que des variantes anglaises sur un Sheet existant.
 export const PLANNER_SHEET_NAME = 'Tasks';
 export const PLANNER_RESOURCES_SHEET_NAME = 'Resources';
-export const PLANNER_TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Color', 'Notes', 'Locked'];
+export const PLANNER_TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Tags', 'Color', 'Notes', 'Locked'];
 
-// [id, task, parent, startOffsetDays, endOffsetDays, progress, dependencies, resource, color, notes, locked] —
+// [id, task, parent, startOffsetDays, endOffsetDays, progress, dependencies, resource, tags, color, notes, locked] —
 // décalages en jours depuis la date de génération, résolus en vraies dates
 // par generate-xlsx-templates.mjs (même principe que d() dans setup.ts).
 export const PLANNER_SAMPLE_TASKS = [
-  ['TSK-000001', 'Phase 1 - Preparation', '', 0, 5, 63, '', '', '', '', false],
-  ['TSK-000002', 'Project scoping', 'TSK-000001', 0, 2, 100, '', 'Alice', '#4f8cff', '', false],
-  ['TSK-000003', 'Requirements document', 'TSK-000001', 2, 5, 60, 'TSK-000002', 'Alice', '#4f8cff', '', false],
-  ['TSK-000004', 'Client sign-off', 'TSK-000001', 5, 5, 0, 'TSK-000003', 'Bob', '#4f8cff', '', false],
-  ['TSK-000005', 'Phase 2 - Design', '', 5, 9, 0, '', '', '', '', false],
-  ['TSK-000006', 'UI mockups', 'TSK-000005', 5, 9, 0, 'TSK-000004', 'Chloe', '#f5a623', '', false],
-  ['TSK-000007', 'Technical architecture', 'TSK-000005', 5, 8, 0, 'TSK-000004', 'David', '#f5a623', '', false],
-  ['TSK-000008', 'Phase 3 - Build', '', 9, 23, 0, '', '', '', '', false],
-  ['TSK-000009', 'Development', 'TSK-000008', 9, 19, 0, '', '', '', '', false],
-  ['TSK-000010', 'Backend implementation', 'TSK-000009', 9, 15, 0, 'TSK-000006,TSK-000007', 'David', '#7ed321', '', false],
-  ['TSK-000011', 'Frontend implementation', 'TSK-000009', 9, 19, 0, 'TSK-000006,TSK-000007', 'David', '#7ed321', '', false],
-  ['TSK-000012', 'Testing & QA', 'TSK-000008', 19, 23, 0, 'TSK-000009', 'Bob, Chloe', '#7ed321', '', false],
-  ['TSK-000013', 'Phase 4 - Launch', '', 23, 23, 0, '', '', '', '', false],
-  ['TSK-000014', 'Go live', 'TSK-000013', 23, 23, 0, 'TSK-000012', 'Alice', '#d0021b', '', false]
+  ['TSK-000001', 'Phase 1 - Preparation', '', 0, 5, 63, '', '', '', '', '', false],
+  ['TSK-000002', 'Project scoping', 'TSK-000001', 0, 2, 100, '', 'Alice', 'scoping', '#4f8cff', '', false],
+  ['TSK-000003', 'Requirements document', 'TSK-000001', 2, 5, 60, 'TSK-000002', 'Alice', 'docs', '#4f8cff', '', false],
+  ['TSK-000004', 'Client sign-off', 'TSK-000001', 5, 5, 0, 'TSK-000003', 'Bob', 'sign-off', '#4f8cff', '', false],
+  ['TSK-000005', 'Phase 2 - Design', '', 5, 9, 0, '', '', '', '', '', false],
+  ['TSK-000006', 'UI mockups', 'TSK-000005', 5, 9, 0, 'TSK-000004', 'Chloe', 'design', '#f5a623', '', false],
+  ['TSK-000007', 'Technical architecture', 'TSK-000005', 5, 8, 0, 'TSK-000004', 'David', 'design,architecture', '#f5a623', '', false],
+  ['TSK-000008', 'Phase 3 - Build', '', 9, 23, 0, '', '', '', '', '', false],
+  ['TSK-000009', 'Development', 'TSK-000008', 9, 19, 0, '', '', '', '', '', false],
+  ['TSK-000010', 'Backend implementation', 'TSK-000009', 9, 15, 0, 'TSK-000006,TSK-000007', 'David', 'backend,dev', '#7ed321', '', false],
+  ['TSK-000011', 'Frontend implementation', 'TSK-000009', 9, 19, 0, 'TSK-000006,TSK-000007', 'David', 'frontend,dev', '#7ed321', '', false],
+  ['TSK-000012', 'Testing & QA', 'TSK-000008', 19, 23, 0, 'TSK-000009', 'Bob, Chloe', 'qa,testing', '#7ed321', '', false],
+  ['TSK-000013', 'Phase 4 - Launch', '', 23, 23, 0, '', '', '', '', '', false],
+  ['TSK-000014', 'Go live', 'TSK-000013', 23, 23, 0, 'TSK-000012', 'Alice', 'launch', '#d0021b', '', false]
 ];
 
 export const PLANNER_RESOURCES_HEADERS = ['Name'];
