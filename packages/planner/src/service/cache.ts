@@ -18,7 +18,7 @@ export const CACHE_KEYS = {
   TASKS: 'planner_tasks_v1',
   IDROWMAP: 'planner_idrowmap_v1',
   RESOURCES: 'planner_resources_v1',
-  ADMINS: 'planner_admins_v1'
+  MEMBERS: 'planner_members_v1'
 };
 
 function namespacedCacheKey(key: string): string {
@@ -83,5 +83,5 @@ export function clearAllCaches(): void {
   cacheRemove(CACHE_KEYS.TASKS);
   cacheRemove(CACHE_KEYS.IDROWMAP);
   cacheRemove(CACHE_KEYS.RESOURCES);
-  cacheRemove(CACHE_KEYS.ADMINS);
+  cacheRemove(CACHE_KEYS.MEMBERS);
 }

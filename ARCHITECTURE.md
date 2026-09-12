@@ -975,6 +975,25 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 - **Détection de cycle obligatoire** avant enregistrement d'une dépendance.
 - Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
 
+**Administration et profils d'accès.** L'administration de `planner` est une
+page dédiée, distincte du Gantt, avec trois sections : projet actif,
+utilisateurs et réglages partagés. Les accès propres à un classeur vivent dans
+son onglet `Users` (`Email`, `Role`, `Updated At`, `Updated By`) et acceptent
+exactement trois profils : `admin`, `editor`, `viewer`. `admin` gère le planning,
+les utilisateurs et la configuration ; `editor` modifie uniquement le planning ;
+`viewer` consulte, filtre et exporte. Chaque endpoint serveur de mutation applique
+le profil requis : masquer un contrôle dans le navigateur n'est jamais une
+autorisation. Une ACL structurée invalide échoue fermée et doit toujours garder
+au moins un administrateur.
+
+L'ancien onglet `Admins` reste lisible temporairement et chaque ligne y vaut
+`admin`. Son absence ou une liste vide conserve le mode ouvert historique. La
+première modification d'accès migre atomiquement le classeur vers `Users` et
+inscrit l'appelant comme premier administrateur si nécessaire. Pour une bascule
+préparée avant déploiement, `scripts/migrate-planner-users.mjs` réalise la même
+migration en dry-run par défaut. Les permissions Drive du classeur et de la
+webapp restent une frontière externe : un profil Planner ne les accorde pas.
+
 ### 5.6 `rag` — webapp de contrôle et tableau de bord
 
 Seule interface du module. Elle remplace le menu `onOpen` perdu avec les projets standalone, et porte le pilotage de la volumétrie.

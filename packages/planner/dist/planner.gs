@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 387dffc — 2026-09-12T18:12:18.775Z
+ * Build   : 219f3e6 — 2026-09-12T21:37:46.233Z
  */
-var BUILD_INFO = { sha: '387dffc', date: '2026-09-12T18:12:18.775Z' };
+var BUILD_INFO = { sha: '219f3e6', date: '2026-09-12T21:37:46.233Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -915,7 +915,7 @@ ${stack}`
     TASKS: "planner_tasks_v1",
     IDROWMAP: "planner_idrowmap_v1",
     RESOURCES: "planner_resources_v1",
-    ADMINS: "planner_admins_v1"
+    MEMBERS: "planner_members_v1"
   };
   function namespacedCacheKey(key) {
     const id = getActiveSpreadsheetId();
@@ -970,11 +970,92 @@ ${stack}`
     cacheRemove(CACHE_KEYS.TASKS);
     cacheRemove(CACHE_KEYS.IDROWMAP);
     cacheRemove(CACHE_KEYS.RESOURCES);
-    cacheRemove(CACHE_KEYS.ADMINS);
+    cacheRemove(CACHE_KEYS.MEMBERS);
+  }
+
+  // src/service/access.ts
+  var PROJECT_ROLES = ["admin", "editor", "viewer"];
+  function normalizeMemberEmail(value) {
+    const email = String(value || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+      throw new Error("Enter a valid email address.");
+    }
+    return email;
+  }
+  function normalizeProjectRole(value) {
+    const role = String(value || "").trim().toLowerCase();
+    if (PROJECT_ROLES.indexOf(role) === -1) {
+      throw new Error(`Invalid project role "${role || String(value || "")}". Expected admin, editor or viewer.`);
+    }
+    return role;
+  }
+  function parseProjectMemberRows(rows, legacyAdmins = false) {
+    const members = [];
+    const seen = {};
+    rows.forEach((row, index) => {
+      const rawEmail = row[0];
+      const rawRole = row[1];
+      const hasAnyValue = row.some((value) => String(value || "").trim() !== "");
+      if (!hasAnyValue) return;
+      let email;
+      try {
+        email = normalizeMemberEmail(rawEmail);
+      } catch {
+        throw new Error(`Invalid email in project access row ${index + 2}.`);
+      }
+      if (seen[email]) throw new Error(`Duplicate project member "${email}".`);
+      seen[email] = true;
+      members.push({
+        email,
+        role: legacyAdmins ? "admin" : normalizeProjectRole(rawRole),
+        updatedAt: String(row[2] || "").trim(),
+        updatedBy: String(row[3] || "").trim().toLowerCase()
+      });
+    });
+    return members;
+  }
+  function resolveProjectRole(mode, members, email) {
+    if (mode === "open") return "admin";
+    const normalized = String(email || "").trim().toLowerCase();
+    const member = members.find((candidate) => candidate.email === normalized);
+    return member ? member.role : "viewer";
+  }
+  function roleCanEdit(role) {
+    return role === "admin" || role === "editor";
+  }
+  function roleCanAdminister(role) {
+    return role === "admin";
+  }
+  function assertHasAdministrator(members) {
+    if (!members.some((member) => member.role === "admin")) {
+      throw new Error("The project must keep at least one administrator.");
+    }
+  }
+  function upsertProjectMemberList(members, input, updatedAt, updatedBy) {
+    const email = normalizeMemberEmail(input.email);
+    const role = normalizeProjectRole(input.role);
+    const next = members.map((member) => ({ ...member }));
+    const index = next.findIndex((member) => member.email === email);
+    const value = { email, role, updatedAt, updatedBy: String(updatedBy || "").trim().toLowerCase() };
+    if (index >= 0) next[index] = value;
+    else next.push(value);
+    assertHasAdministrator(next);
+    return next;
+  }
+  function deleteProjectMemberFromList(members, emailValue) {
+    const email = normalizeMemberEmail(emailValue);
+    if (!members.some((member) => member.email === email)) {
+      throw new Error(`Project member "${email}" was not found.`);
+    }
+    const next = members.filter((member) => member.email !== email).map((member) => ({ ...member }));
+    assertHasAdministrator(next);
+    return next;
   }
 
   // src/service/config.ts
-  var ADMINS_SHEET_NAME = "Admins";
+  var USERS_SHEET_NAME = "Users";
+  var LEGACY_ADMINS_SHEET_NAME = "Admins";
+  var USERS_HEADERS = ["Email", "Role", "Updated At", "Updated By"];
   function getActiveSpreadsheetId() {
     return getConfig().plannerSpreadsheetId || null;
   }
@@ -986,8 +1067,15 @@ ${stack}`
     throw new Error("Invalid Google Sheet URL or ID. Paste the full sheet URL (e.g. https://docs.google.com/spreadsheets/d/xxxxxxxx/edit).");
   }
   function setActiveSpreadsheet(urlOrId) {
-    if (getActiveSpreadsheetId() && getProjectAdmins(false).length && !isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    const currentId = getActiveSpreadsheetId();
+    if (currentId) {
+      let currentWorkbookIsAccessible = false;
+      try {
+        SpreadsheetApp.openById(currentId);
+        currentWorkbookIsAccessible = true;
+      } catch {
+      }
+      if (currentWorkbookIsAccessible) assertIsAdmin();
     }
     const id = extractSpreadsheetId(urlOrId);
     let ss;
@@ -998,7 +1086,16 @@ ${stack}`
     }
     setConfigValue("PLANNER_SPREADSHEET_ID", id);
     clearAllCaches();
-    return { id, name: ss.getName(), url: ss.getUrl(), isAdmin: isCurrentUserAdmin(), currentUserEmail: getCurrentUserEmail() };
+    const role = getCurrentProjectRole(true);
+    return {
+      id,
+      name: ss.getName(),
+      url: ss.getUrl(),
+      isAdmin: roleCanAdminister(role),
+      canEdit: roleCanEdit(role),
+      currentUserRole: role,
+      currentUserEmail: getCurrentUserEmail()
+    };
   }
   function getCurrentUserEmail() {
     try {
@@ -1009,84 +1106,209 @@ ${stack}`
   }
   function getActiveProjectInfo() {
     const id = getActiveSpreadsheetId();
-    if (!id) return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
-    try {
-      const ss = SpreadsheetApp.openById(id);
+    if (!id) {
       return {
-        configured: true,
-        id,
-        name: ss.getName(),
-        url: ss.getUrl(),
-        isAdmin: isCurrentUserAdmin(),
+        configured: false,
+        id: null,
+        name: null,
+        url: null,
+        isAdmin: true,
+        canEdit: true,
+        currentUserRole: "admin",
         currentUserEmail: getCurrentUserEmail()
       };
-    } catch {
-      return { configured: false, id: null, name: null, url: null, isAdmin: true, currentUserEmail: getCurrentUserEmail() };
     }
-  }
-  function getProjectAdmins(forceRefresh = false) {
-    if (!forceRefresh) {
-      const cached2 = cacheGet(CACHE_KEYS.ADMINS);
-      if (cached2) return cached2;
-    }
-    const id = getActiveSpreadsheetId();
-    if (!id) return [];
     let ss;
     try {
       ss = SpreadsheetApp.openById(id);
     } catch {
-      return [];
+      return {
+        configured: false,
+        id: null,
+        name: null,
+        url: null,
+        isAdmin: true,
+        canEdit: true,
+        currentUserRole: "admin",
+        currentUserEmail: getCurrentUserEmail()
+      };
     }
-    const sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
-    if (!sheet) return [];
-    const lastRow = sheet.getLastRow();
-    const emails = [];
-    if (lastRow >= 2) {
-      const seen = {};
-      sheet.getRange(2, 1, lastRow - 1, 1).getValues().forEach((row) => {
-        const email = String(row[0] || "").trim().toLowerCase();
-        if (email && !seen[email]) {
-          seen[email] = true;
-          emails.push(email);
-        }
-      });
+    const role = getCurrentProjectRole(false);
+    return {
+      configured: true,
+      id,
+      name: ss.getName(),
+      url: ss.getUrl(),
+      isAdmin: roleCanAdminister(role),
+      canEdit: roleCanEdit(role),
+      currentUserRole: role,
+      currentUserEmail: getCurrentUserEmail()
+    };
+  }
+  function getProjectAccessSnapshot(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cached2 = cacheGet(CACHE_KEYS.MEMBERS);
+      if (cached2) return cached2;
     }
-    cacheSet(CACHE_KEYS.ADMINS, emails, 300);
-    return emails;
+    const id = getActiveSpreadsheetId();
+    if (!id) return { mode: "open", source: "none", members: [] };
+    const ss = SpreadsheetApp.openById(id);
+    const usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    const legacySheet = ss.getSheetByName(LEGACY_ADMINS_SHEET_NAME);
+    if (usersSheet && legacySheet) {
+      throw new Error("Both Users and legacy Admins sheets exist. Resolve this ambiguous access configuration before continuing.");
+    }
+    let snapshot;
+    if (usersSheet) {
+      const lastRow = usersSheet.getLastRow();
+      if (lastRow < 1) throw new Error("The Users sheet has no header row. Access is blocked until it is repaired.");
+      const values = usersSheet.getRange(1, 1, lastRow, USERS_HEADERS.length).getValues();
+      const headers = values[0].map((value) => String(value || "").trim().toLowerCase());
+      const expected = USERS_HEADERS.map((value) => value.toLowerCase());
+      if (expected.some((header, index) => headers[index] !== header)) {
+        throw new Error(`Invalid Users sheet headers. Expected: ${USERS_HEADERS.join(", ")}.`);
+      }
+      const members = parseProjectMemberRows(values.slice(1), false);
+      assertHasAdministrator(members);
+      snapshot = { mode: "managed", source: "users", members };
+    } else if (legacySheet) {
+      const lastRow = legacySheet.getLastRow();
+      const rows = lastRow >= 2 ? legacySheet.getRange(2, 1, lastRow - 1, 1).getValues() : [];
+      const members = parseProjectMemberRows(rows, true);
+      snapshot = members.length ? { mode: "managed", source: "legacy", members } : { mode: "open", source: "legacy", members: [] };
+    } else {
+      snapshot = { mode: "open", source: "none", members: [] };
+    }
+    cacheSet(CACHE_KEYS.MEMBERS, snapshot, 300);
+    return snapshot;
+  }
+  function getCurrentProjectRole(forceRefresh = false) {
+    const snapshot = getProjectAccessSnapshot(forceRefresh);
+    return resolveProjectRole(snapshot.mode, snapshot.members, getCurrentUserEmail());
+  }
+  function accessInfo(snapshot) {
+    const currentUserEmail = getCurrentUserEmail();
+    const currentUserRole = resolveProjectRole(snapshot.mode, snapshot.members, currentUserEmail);
+    return {
+      accessMode: snapshot.mode,
+      members: snapshot.members,
+      currentUserEmail,
+      currentUserRole,
+      canEdit: roleCanEdit(currentUserRole),
+      isAdmin: roleCanAdminister(currentUserRole)
+    };
+  }
+  function getProjectMembers() {
+    assertIsAdmin();
+    return accessInfo(getProjectAccessSnapshot(false));
   }
   function isCurrentUserAdmin() {
-    const admins = getProjectAdmins(false);
-    if (!admins.length) return true;
-    const email = getCurrentUserEmail();
-    return !!email && admins.indexOf(email) !== -1;
+    return roleCanAdminister(getCurrentProjectRole(false));
+  }
+  function canCurrentUserEdit() {
+    return roleCanEdit(getCurrentProjectRole(false));
   }
   function assertIsAdmin() {
     if (!isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+      throw new Error("Administrator access is required for this operation.");
     }
   }
-  function setProjectAdmins(emails) {
+  function assertCanEdit() {
+    if (!canCurrentUserEdit()) {
+      throw new Error("Editor or administrator access is required for this operation.");
+    }
+  }
+  function assertAdminForSnapshot(snapshot, email) {
+    if (!roleCanAdminister(resolveProjectRole(snapshot.mode, snapshot.members, email))) {
+      throw new Error("Administrator access is required for this operation.");
+    }
+  }
+  function writeUsersHeader(sheet) {
+    sheet.getRange(1, 1, 1, USERS_HEADERS.length).setValues([USERS_HEADERS]).setFontWeight("bold").setBackground("#f1f3f4");
+    sheet.setFrozenRows(1);
+  }
+  function ensureCanonicalUsersSheet(ss, snapshot, actorEmail, timestamp) {
+    let usersSheet = ss.getSheetByName(USERS_SHEET_NAME);
+    const legacySheet = ss.getSheetByName(LEGACY_ADMINS_SHEET_NAME);
+    if (usersSheet && legacySheet) {
+      throw new Error("Both Users and legacy Admins sheets exist. Resolve this ambiguous access configuration before continuing.");
+    }
+    if (usersSheet) return { sheet: usersSheet, members: snapshot.members };
+    if (!actorEmail) {
+      throw new Error("Your Google account email is unavailable. Access control cannot be initialized safely.");
+    }
+    usersSheet = legacySheet || ss.insertSheet(USERS_SHEET_NAME);
+    if (legacySheet) usersSheet.setName(USERS_SHEET_NAME);
+    let members = snapshot.members.map((member) => ({
+      ...member,
+      updatedAt: member.updatedAt || timestamp,
+      updatedBy: member.updatedBy || actorEmail
+    }));
+    if (!members.length) {
+      members = [{ email: actorEmail, role: "admin", updatedAt: timestamp, updatedBy: actorEmail }];
+    }
+    assertHasAdministrator(members);
+    usersSheet.clearContents();
+    writeUsersHeader(usersSheet);
+    usersSheet.getRange(2, 1, members.length, USERS_HEADERS.length).setValues(members.map((member) => [member.email, member.role, member.updatedAt, member.updatedBy]));
+    usersSheet.autoResizeColumns(1, USERS_HEADERS.length);
+    return { sheet: usersSheet, members };
+  }
+  function findMemberRow(sheet, email) {
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return null;
+    const values = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    const index = values.findIndex((row) => String(row[0] || "").trim().toLowerCase() === email);
+    return index >= 0 ? index + 2 : null;
+  }
+  function cacheManagedMembers(members) {
+    const snapshot = { mode: "managed", source: "users", members };
+    cacheSet(CACHE_KEYS.MEMBERS, snapshot, 300);
+    return snapshot;
+  }
+  function upsertProjectMember(input) {
     const id = getActiveSpreadsheetId();
     if (!id) throw new Error("No active project configured.");
-    const currentAdmins = getProjectAdmins(false);
-    if (currentAdmins.length && !isCurrentUserAdmin()) {
-      throw new Error("You do not have edit access to this project. Ask a project admin for access.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      const actorEmail = getCurrentUserEmail();
+      const before = getProjectAccessSnapshot(true);
+      assertAdminForSnapshot(before, actorEmail);
+      const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+      const ss = SpreadsheetApp.openById(id);
+      const canonical = ensureCanonicalUsersSheet(ss, before, actorEmail, timestamp);
+      const members = upsertProjectMemberList(canonical.members, input, timestamp, actorEmail);
+      const email = normalizeMemberEmail(input.email);
+      const member = members.find((candidate) => candidate.email === email);
+      const row = findMemberRow(canonical.sheet, email) || canonical.sheet.getLastRow() + 1;
+      canonical.sheet.getRange(row, 1, 1, USERS_HEADERS.length).setValues([[member.email, member.role, member.updatedAt, member.updatedBy]]);
+      return accessInfo(cacheManagedMembers(members));
+    } finally {
+      lock.releaseLock();
     }
-    const normalized = (Array.isArray(emails) ? emails : []).map((e) => String(e || "").trim().toLowerCase()).filter((e, idx, arr) => e && arr.indexOf(e) === idx);
-    const ss = SpreadsheetApp.openById(id);
-    let sheet = ss.getSheetByName(ADMINS_SHEET_NAME);
-    if (sheet) {
-      sheet.clear();
-    } else {
-      sheet = ss.insertSheet(ADMINS_SHEET_NAME);
+  }
+  function deleteProjectMember(emailValue) {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error("No active project configured.");
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      const actorEmail = getCurrentUserEmail();
+      const before = getProjectAccessSnapshot(true);
+      assertAdminForSnapshot(before, actorEmail);
+      const timestamp = (/* @__PURE__ */ new Date()).toISOString();
+      const ss = SpreadsheetApp.openById(id);
+      const canonical = ensureCanonicalUsersSheet(ss, before, actorEmail, timestamp);
+      const email = normalizeMemberEmail(emailValue);
+      const members = deleteProjectMemberFromList(canonical.members, email);
+      const row = findMemberRow(canonical.sheet, email);
+      if (row === null) throw new Error(`Project member "${email}" was not found.`);
+      canonical.sheet.deleteRow(row);
+      return accessInfo(cacheManagedMembers(members));
+    } finally {
+      lock.releaseLock();
     }
-    sheet.getRange(1, 1, 1, 1).setValues([["Email"]]).setFontWeight("bold").setBackground("#f1f3f4");
-    if (normalized.length) {
-      sheet.getRange(2, 1, normalized.length, 1).setValues(normalized.map((e) => [e]));
-    }
-    sheet.setFrozenRows(1);
-    cacheSet(CACHE_KEYS.ADMINS, normalized, 300);
-    return normalized;
   }
   function getPlannerConfigFields() {
     return CONFIG_FIELDS.filter((f) => f.modules.includes("planner"));
@@ -1229,7 +1451,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       validateTaskInput(taskFormData);
       const sheet = getTasksSheet();
@@ -1262,7 +1484,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       validateTaskInput(taskFormData);
       const sheet = getTasksSheet();
@@ -1310,7 +1532,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       if (!schema.map.start || !schema.map.end) throw new Error("Date columns not found in the sheet.");
       let tasks = cacheGet(CACHE_KEYS.TASKS);
@@ -1340,7 +1562,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       const sheet = getTasksSheet();
       let tasks = cacheGet(CACHE_KEYS.TASKS);
@@ -1384,7 +1606,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
       let tasks = cacheGet(CACHE_KEYS.TASKS);
@@ -1414,7 +1636,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
       let tasks = cacheGet(CACHE_KEYS.TASKS);
@@ -1437,7 +1659,7 @@ ${stack}`
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      assertIsAdmin();
+      assertCanEdit();
       const schema = getSchema(false);
       const sheet = getTasksSheet();
       let tasks = cacheGet(CACHE_KEYS.TASKS);
@@ -1648,6 +1870,7 @@ ${stack}`
   function installPlanner() {
     const info = getActiveProjectInfo();
     const alreadyConfigured = info.configured;
+    if (alreadyConfigured) assertIsAdmin();
     const shared = DriveIndex.discoverSharedConfig();
     const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : void 0;
     const plannerSpreadsheetId = ensureWorkbook(alreadyConfigured ? info.id : "", PLANNER_WORKBOOK_TITLE, [[SHEET_NAME, PLANNER_TASKS_HEADERS]], parentFolderId);
@@ -1730,11 +1953,134 @@ ${stack}`
 </header>
 
 <main>
-  <div id="loadingOverlay" class="loading-overlay visible">
-    <div class="spinner"></div>
-    <span data-i18n="loading.plan">Loading plan\u2026</span>
+  <div id="plannerPage" class="planner-page">
+    <div id="loadingOverlay" class="loading-overlay visible">
+      <div class="spinner"></div>
+      <span data-i18n="loading.plan">Loading plan\u2026</span>
+    </div>
+    <div id="timeline"></div>
   </div>
-  <div id="timeline"></div>
+
+  <!-- Full-page administration view: project connection, members and shared settings. -->
+  <section id="adminPage" class="admin-page" hidden>
+    <div class="admin-shell">
+      <div class="admin-page-header">
+        <div>
+          <div class="admin-eyebrow" data-i18n="admin.eyebrow">Planner administration</div>
+          <h2 data-i18n="admin.title">Administration</h2>
+          <p data-i18n="admin.desc">Manage the active project, user access and shared settings.</p>
+        </div>
+        <button id="btnAdminBack" class="btn btn-ghost" type="button">
+          <span data-icon="arrowLeft"></span><span data-i18n="admin.back">Back to planning</span>
+        </button>
+      </div>
+
+      <div class="admin-layout">
+        <nav class="admin-nav" data-i18n-aria="admin.navLabel" aria-label="Administration sections">
+          <button type="button" class="admin-nav-item active" data-admin-panel="project">
+            <span data-icon="fileText"></span><span data-i18n="admin.navProject">Project</span>
+          </button>
+          <button type="button" class="admin-nav-item" data-admin-panel="users">
+            <span data-icon="users"></span><span data-i18n="admin.navUsers">Users & access</span>
+          </button>
+          <button type="button" class="admin-nav-item" data-admin-panel="shared">
+            <span data-icon="settings"></span><span data-i18n="admin.navShared">Shared settings</span>
+          </button>
+        </nav>
+
+        <div class="admin-content">
+          <section id="adminPanelProject" class="admin-panel active" data-admin-panel-content="project">
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div>
+                  <h3 data-i18n="config.connectTitle">Connect to a Google Sheet</h3>
+                  <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.</p>
+                </div>
+                <a id="adminProjectLink" class="admin-project-link" href="#" target="_blank" hidden data-i18n="admin.openSheet">Open sheet</a>
+              </div>
+              <div id="adminProjectSummary" class="admin-project-summary" hidden></div>
+              <div class="admin-inline-form">
+                <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/\u2026">
+                <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
+              </div>
+              <div id="configStatus" class="config-status"></div>
+            </div>
+
+            <div class="admin-card">
+              <h3 data-i18n="install.title">Planner workbook</h3>
+              <p data-i18n="install.desc">Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.</p>
+              <div class="config-actions left">
+                <button id="btnInstallPlanner" class="btn btn-ghost" type="button"><span data-icon="folder"></span> <span data-i18n="install.run">Create a workbook for me</span></button>
+              </div>
+              <div id="installStatus" class="config-status"></div>
+            </div>
+          </section>
+
+          <section id="adminPanelUsers" class="admin-panel" data-admin-panel-content="users">
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div>
+                  <h3 data-i18n="members.title">Users and access</h3>
+                  <p data-i18n="members.desc">Assign a profile to each person who can use this planning.</p>
+                </div>
+              </div>
+              <div id="accessModeBanner" class="access-mode-banner" hidden></div>
+
+              <form id="memberAddForm" class="member-add-form">
+                <div class="form-field">
+                  <label for="memberEmail" data-i18n="members.email">Email</label>
+                  <input type="email" id="memberEmail" autocomplete="email" data-i18n-placeholder="members.emailPlaceholder" placeholder="person@example.com" required>
+                </div>
+                <div class="form-field member-role-field">
+                  <label for="memberRole" data-i18n="members.profile">Profile</label>
+                  <select id="memberRole">
+                    <option value="editor" data-i18n="members.roleEditor">Editor</option>
+                    <option value="viewer" data-i18n="members.roleViewer">Viewer</option>
+                    <option value="admin" data-i18n="members.roleAdmin">Administrator</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary"><span data-icon="plus"></span> <span data-i18n="members.add">Add user</span></button>
+              </form>
+
+              <div class="members-table-wrap">
+                <table class="members-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="members.user">User</th>
+                      <th data-i18n="members.profile">Profile</th>
+                      <th class="member-actions-heading" data-i18n="members.actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="membersTableBody"></tbody>
+                </table>
+                <div id="membersEmpty" class="members-empty" hidden data-i18n="members.empty">No managed users yet.</div>
+              </div>
+              <div id="membersStatus" class="config-status"></div>
+            </div>
+
+            <div class="role-guide">
+              <div><strong data-i18n="members.roleAdmin">Administrator</strong><span data-i18n="members.roleAdminDesc">Planning, users and settings.</span></div>
+              <div><strong data-i18n="members.roleEditor">Editor</strong><span data-i18n="members.roleEditorDesc">Can update tasks and dependencies.</span></div>
+              <div><strong data-i18n="members.roleViewer">Viewer</strong><span data-i18n="members.roleViewerDesc">Read, filter and export only.</span></div>
+            </div>
+          </section>
+
+          <section id="adminPanelShared" class="admin-panel" data-admin-panel-content="shared">
+            <div class="admin-card">
+              <h3 data-i18n="sharedConfig.title">Shared settings</h3>
+              <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project.</p>
+              <div id="sharedConfigFields" class="shared-config-fields"></div>
+              <div class="config-actions">
+                <button type="button" class="btn btn-ghost" id="btnDiscoverSharedConfig"><span data-icon="search"></span> <span data-i18n="sharedConfig.discover">Discover shared config</span></button>
+                <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
+              </div>
+              <div id="sharedConfigStatus" class="config-status"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- Task creation / edit modal -->
@@ -1751,51 +2097,6 @@ ${stack}`
         <button id="modalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
         <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="action.save">Save</span></button>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
-<div id="configOverlay" class="config-overlay">
-  <div class="config-box">
-    <h2><span data-icon="link2"></span> <span data-i18n="config.connectTitle">Connect to a Google Sheet</span></h2>
-    <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
-       You can switch sheets at any time via the settings button in the toolbar.</p>
-    <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/\u2026">
-    <div class="config-actions">
-      <button id="btnConfigCancel" class="btn btn-ghost" type="button" data-i18n="action.cancel" style="display:none;">Cancel</button>
-      <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
-    </div>
-    <div id="configStatus" class="config-status"></div>
-
-    <div class="install-divider" data-i18n="install.or">or</div>
-    <p data-i18n="install.desc">Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.</p>
-    <div class="config-actions">
-      <button id="btnInstallPlanner" class="btn btn-ghost" type="button"><span data-icon="folder"></span> <span data-i18n="install.run">Create a workbook for me</span></button>
-    </div>
-    <div id="installStatus" class="config-status"></div>
-
-    <div id="adminsSection" class="admins-section">
-      <h2><span data-icon="settings"></span> <span data-i18n="admins.title">Project Admins</span></h2>
-      <p data-i18n="admins.desc">Only these Google accounts can edit this project (create/move/delete tasks,
-         switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
-      <textarea id="adminsInput" class="admins-textarea" rows="4" data-i18n-placeholder="admins.placeholder" placeholder="alice@example.com&#10;bob@example.com"></textarea>
-      <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> <span data-i18n="admins.save">Save Admins</span></button>
-      </div>
-      <div id="adminsStatus" class="config-status"></div>
-    </div>
-
-    <div id="sharedConfigSection" class="admins-section">
-      <h2><span data-icon="settings"></span> <span data-i18n="sharedConfig.title">Shared settings</span></h2>
-      <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
-         Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.</p>
-      <div id="sharedConfigFields"></div>
-      <div class="config-actions">
-        <button type="button" class="btn btn-ghost" id="btnDiscoverSharedConfig"><span data-icon="search"></span> <span data-i18n="sharedConfig.discover">Discover shared config</span></button>
-        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
-      </div>
-      <div id="sharedConfigStatus" class="config-status"></div>
     </div>
   </div>
 </div>
@@ -2163,8 +2464,10 @@ main {
   flex: 1;
   min-height: 0;
   background: var(--color-panel);
+  overflow: hidden;
 }
 
+.planner-page { position: relative; width: 100%; height: 100%; }
 #timeline {
   height: 100%;
   width: 100%;
@@ -2425,80 +2728,176 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 }
 .modal-footer-right { display: flex; gap: 8px; }
 
-.config-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 22, 30, 0.55);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 150;
-}
-.config-overlay.open { display: flex; }
-
-.config-box {
-  background: var(--color-panel);
-  border-radius: 12px;
-  width: 100%;
-  max-width: 480px;
-  max-height: 88vh;
-  overflow-y: auto;
-  padding: 24px;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-}
-.config-box h2 { margin: 0 0 8px; font-size: 17px; }
-.config-box p { margin: 0 0 16px; font-size: 13px; color: var(--color-text-muted); line-height: 1.5; }
-.config-box input[type="text"] {
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 10px 12px;
-  font-size: 13px;
-  margin-bottom: 14px;
-}
-.config-box input[type="text"]:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
-
-.install-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 4px 0 12px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-}
-.install-divider::before,
-.install-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-
 .config-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.config-actions.left { justify-content: flex-start; }
 
 .config-status { margin-top: 16px; font-size: 13px; }
 .config-status .config-success { color: var(--color-success); margin-bottom: 10px; }
 .config-status .config-error { color: var(--color-danger); margin-bottom: 10px; }
 .config-status .config-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.admins-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--color-border); display: none; }
-.admins-section.visible { display: block; }
-.admins-section h2 { font-size: 15px; }
-.admins-textarea {
+/* Page d'administration : une vraie vue de l'application, jamais un overlay.
+   Le rail reste stable pendant que le contenu central d\xE9file. */
+.admin-page {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+.admin-page[hidden] { display: none; }
+.admin-shell { max-width: 1120px; margin: 0 auto; padding: 30px 28px 48px; }
+.admin-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 26px;
+}
+.admin-eyebrow {
+  margin-bottom: 5px;
+  color: var(--color-primary-dark);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.admin-page-header h2 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+.admin-page-header p { margin: 7px 0 0; color: var(--color-text-muted); font-size: 14px; }
+.admin-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+.admin-nav {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-panel);
+}
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.admin-nav-item:hover:not(:disabled) { background: #f0f4fb; color: var(--color-text); }
+.admin-nav-item.active { background: #eaf1ff; color: var(--color-primary-dark); }
+.admin-nav-item:disabled { cursor: not-allowed; opacity: .45; }
+.admin-panel { display: none; }
+.admin-panel.active { display: block; }
+.admin-card {
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-panel);
+  box-shadow: 0 2px 8px rgba(31, 36, 48, .04);
+}
+.admin-card + .admin-card { margin-top: 18px; }
+.admin-card h3 { margin: 0 0 7px; font-size: 17px; }
+.admin-card p { margin: 0 0 18px; color: var(--color-text-muted); font-size: 13px; line-height: 1.5; }
+.admin-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.admin-project-link { color: var(--color-primary-dark); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.admin-project-summary {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #cfe0ff;
+  border-radius: 8px;
+  background: #f5f8ff;
+  font-size: 13px;
+}
+.admin-project-summary strong { display: block; margin-bottom: 3px; }
+.admin-project-summary span { color: var(--color-text-muted); font-size: 11px; word-break: break-all; }
+.admin-inline-form { display: flex; gap: 10px; align-items: center; }
+.admin-inline-form input { flex: 1; min-width: 0; }
+.admin-page input[type="text"],
+.admin-page input[type="email"],
+.admin-page input[type="number"],
+.admin-page select {
   width: 100%;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 13px;
+  border-radius: 7px;
+  padding: 9px 11px;
+  background: #fff;
+  color: var(--color-text);
   font-family: inherit;
-  resize: vertical;
-  min-height: 80px;
+  font-size: 13px;
 }
-.admins-textarea:focus { outline: 2px solid rgba(79,140,255,0.35); border-color: var(--color-primary); }
-.admins-textarea:disabled { background: #f1f3f5; color: var(--color-text-muted); cursor: not-allowed; }
+.admin-page input:focus,
+.admin-page select:focus { outline: 2px solid rgba(79,140,255,0.28); border-color: var(--color-primary); }
+.member-add-form {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 180px auto;
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+.member-add-form .btn { min-height: 37px; }
+.access-mode-banner {
+  margin: 0 0 18px;
+  padding: 11px 13px;
+  border: 1px solid #f1d58b;
+  border-radius: 8px;
+  background: #fff9e8;
+  color: #725410;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.access-mode-banner[hidden] { display: none; }
+.members-table-wrap { border: 1px solid var(--color-border); border-radius: 9px; overflow: hidden; }
+.members-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.members-table th {
+  padding: 9px 12px;
+  background: #f6f7f9;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  letter-spacing: .04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.members-table td { padding: 11px 12px; border-top: 1px solid var(--color-border); vertical-align: middle; }
+.members-table tbody tr:hover { background: #fafbfc; }
+.member-email { font-weight: 600; word-break: break-all; }
+.member-current-badge {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #eaf1ff;
+  color: var(--color-primary-dark);
+  font-size: 10px;
+  font-weight: 700;
+}
+.member-role-select { min-width: 145px; }
+.member-actions-heading, .member-actions { width: 76px; text-align: right !important; }
+.member-delete { padding: 6px 8px; }
+.members-empty { padding: 24px; color: var(--color-text-muted); font-size: 13px; text-align: center; }
+.members-empty[hidden] { display: none; }
+.role-guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+.role-guide > div { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-panel); }
+.role-guide strong, .role-guide span { display: block; }
+.role-guide strong { margin-bottom: 4px; font-size: 12px; }
+.role-guide span { color: var(--color-text-muted); font-size: 11px; line-height: 1.4; }
+.shared-config-fields { display: flex; flex-direction: column; gap: 13px; margin-bottom: 18px; }
+
+@media (max-width: 760px) {
+  .admin-shell { padding: 22px 16px 36px; }
+  .admin-page-header, .admin-card-header { flex-direction: column; }
+  .admin-layout { grid-template-columns: 1fr; }
+  .admin-nav { position: static; flex-direction: row; overflow-x: auto; }
+  .admin-nav-item { width: auto; flex: 0 0 auto; }
+  .member-add-form { grid-template-columns: 1fr; }
+  .role-guide { grid-template-columns: 1fr; }
+  .members-table th:nth-child(3), .members-table td:nth-child(3) { width: 54px; }
+}
 
 .toast-container {
   position: fixed;
@@ -2596,7 +2995,7 @@ var STRINGS = {
     'toolbar.today': "Aujourd'hui",
     'toolbar.exportPngTitle': 'Exporter le planning (PNG ou PDF)',
     'toolbar.refreshTitle': 'Rafra\xEEchir',
-    'toolbar.switchProjectTitle': 'Changer de projet',
+    'toolbar.switchProjectTitle': "Ouvrir l'administration",
     'loading.plan': 'Chargement du planning\u2026',
     'modal.taskTitle': 'T\xE2che',
     'modal.close': 'Fermer',
@@ -2606,6 +3005,16 @@ var STRINGS = {
     'action.delete': 'Supprimer',
     'action.cancel': 'Annuler',
     'action.save': 'Enregistrer',
+    'admin.eyebrow': 'Administration Planner',
+    'admin.title': 'Administration',
+    'admin.desc': 'G\xE9rez le projet actif, les acc\xE8s utilisateurs et les r\xE9glages partag\xE9s.',
+    'admin.back': 'Retour au planning',
+    'admin.navLabel': "Sections d'administration",
+    'admin.navProject': 'Projet',
+    'admin.navUsers': 'Utilisateurs et acc\xE8s',
+    'admin.navShared': 'R\xE9glages partag\xE9s',
+    'admin.openSheet': 'Ouvrir la feuille',
+    'admin.projectId': 'ID du classeur',
     'config.connectTitle': 'Se connecter \xE0 une Google Sheet',
     'config.connectDesc': "Collez l'URL (ou l'ID) de la Google Sheet \xE0 utiliser comme source de donn\xE9es pour ce planning. Vous pouvez changer de feuille \xE0 tout moment via le bouton de r\xE9glages dans la barre d'outils.",
     'config.sheetUrlPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
@@ -2616,15 +3025,32 @@ var STRINGS = {
     'config.createSampleBtn': 'Cr\xE9er un exemple ici',
     'config.confirmReplaceSheet': 'Une feuille "Tasks" existe d\xE9j\xE0 dans cette Google Sheet. La remplacer par les donn\xE9es d\\'exemple ?',
     'install.or': 'ou',
+    'install.title': 'Classeur Planner',
     'install.desc': 'Pas encore de feuille ? Cr\xE9e-en une automatiquement, pr\xE9-remplie avec un exemple de planning.',
     'install.run': 'Cr\xE9er un classeur pour moi',
     'install.done': 'Classeur cr\xE9\xE9 \u2014 chargement du planning...',
     'install.alreadyDone': 'Un classeur est d\xE9j\xE0 configur\xE9 \u2014 chargement du planning...',
-    'admins.title': 'Administrateurs du projet',
-    'admins.desc': 'Seuls ces comptes Google peuvent modifier ce projet (cr\xE9er/d\xE9placer/supprimer des t\xE2ches, changer la feuille source). Laissez vide pour que toute personne ayant acc\xE8s \xE0 cette appli puisse modifier.',
-    'admins.placeholder': 'alice@example.com\\nbob@example.com',
-    'admins.save': 'Enregistrer les administrateurs',
-    'admins.savedMsg': 'Liste des administrateurs enregistr\xE9e ({n}).',
+    'members.title': 'Utilisateurs et acc\xE8s',
+    'members.desc': 'Attribuez un profil \xE0 chaque personne autoris\xE9e \xE0 utiliser ce planning.',
+    'members.email': 'Adresse e-mail',
+    'members.emailPlaceholder': 'personne@exemple.com',
+    'members.profile': 'Profil',
+    'members.add': 'Ajouter un utilisateur',
+    'members.user': 'Utilisateur',
+    'members.actions': 'Actions',
+    'members.current': 'Vous',
+    'members.empty': 'Aucun utilisateur g\xE9r\xE9 pour le moment.',
+    'members.openMode': "Acc\xE8s historique ouvert : toute personne ayant acc\xE8s \xE0 la webapp peut actuellement administrer le planning. Le premier ajout cr\xE9e la liste contr\xF4l\xE9e et vous conserve comme administrateur.",
+    'members.roleAdmin': 'Administrateur',
+    'members.roleEditor': '\xC9diteur',
+    'members.roleViewer': 'Lecteur',
+    'members.roleAdminDesc': 'Planning, utilisateurs et r\xE9glages.',
+    'members.roleEditorDesc': 'Peut modifier les t\xE2ches et d\xE9pendances.',
+    'members.roleViewerDesc': 'Consultation, filtres et exports uniquement.',
+    'members.confirmDelete': 'Supprimer l\u2019acc\xE8s de {email} ?',
+    'members.saved': 'Acc\xE8s de {email} enregistr\xE9.',
+    'members.deleted': 'Acc\xE8s de {email} supprim\xE9.',
+    'members.selfRoleChanged': 'Votre profil a chang\xE9. Retour au planning.',
     'sharedConfig.title': 'R\xE9glages partag\xE9s',
     'sharedConfig.desc': "Propri\xE9t\xE9s de script de ce projet Apps Script (feuille r\xE9f\xE9rentiel, e-mail d'alerte...). Affecte ce d\xE9ploiement pour tout le monde \u2014 m\xEAme principe que l'\xE9cran de r\xE9glages de rag/backlog.",
     'sharedConfig.save': 'Enregistrer les r\xE9glages',
@@ -2738,7 +3164,7 @@ var STRINGS = {
     'toolbar.today': 'Today',
     'toolbar.exportPngTitle': 'Export the chart (PNG or PDF)',
     'toolbar.refreshTitle': 'Refresh',
-    'toolbar.switchProjectTitle': 'Switch project',
+    'toolbar.switchProjectTitle': 'Open administration',
     'loading.plan': 'Loading plan\u2026',
     'modal.taskTitle': 'Task',
     'modal.close': 'Close',
@@ -2748,6 +3174,16 @@ var STRINGS = {
     'action.delete': 'Delete',
     'action.cancel': 'Cancel',
     'action.save': 'Save',
+    'admin.eyebrow': 'Planner administration',
+    'admin.title': 'Administration',
+    'admin.desc': 'Manage the active project, user access and shared settings.',
+    'admin.back': 'Back to planning',
+    'admin.navLabel': 'Administration sections',
+    'admin.navProject': 'Project',
+    'admin.navUsers': 'Users & access',
+    'admin.navShared': 'Shared settings',
+    'admin.openSheet': 'Open sheet',
+    'admin.projectId': 'Spreadsheet ID',
     'config.connectTitle': 'Connect to a Google Sheet',
     'config.connectDesc': 'Paste the URL (or ID) of the Google Sheet to use as the data source for this plan. You can switch sheets at any time via the settings button in the toolbar.',
     'config.sheetUrlPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
@@ -2758,15 +3194,32 @@ var STRINGS = {
     'config.createSampleBtn': 'Create sample here',
     'config.confirmReplaceSheet': 'A "Tasks" sheet already exists in this Google Sheet. Replace it with the sample data?',
     'install.or': 'or',
+    'install.title': 'Planner workbook',
     'install.desc': "Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.",
     'install.run': 'Create a workbook for me',
     'install.done': 'Workbook created \u2014 loading the plan...',
     'install.alreadyDone': 'A workbook is already configured \u2014 loading the plan...',
-    'admins.title': 'Project Admins',
-    'admins.desc': 'Only these Google accounts can edit this project (create/move/delete tasks, switch the source sheet). Leave empty so everyone with access to this app can edit.',
-    'admins.placeholder': 'alice@example.com\\nbob@example.com',
-    'admins.save': 'Save Admins',
-    'admins.savedMsg': 'Admin list saved ({n}).',
+    'members.title': 'Users and access',
+    'members.desc': 'Assign a profile to each person authorized to use this planning.',
+    'members.email': 'Email address',
+    'members.emailPlaceholder': 'person@example.com',
+    'members.profile': 'Profile',
+    'members.add': 'Add user',
+    'members.user': 'User',
+    'members.actions': 'Actions',
+    'members.current': 'You',
+    'members.empty': 'No managed users yet.',
+    'members.openMode': 'Legacy open access: anyone with access to the web app can currently administer the planning. Adding the first user creates the controlled list and keeps you as an administrator.',
+    'members.roleAdmin': 'Administrator',
+    'members.roleEditor': 'Editor',
+    'members.roleViewer': 'Viewer',
+    'members.roleAdminDesc': 'Planning, users and settings.',
+    'members.roleEditorDesc': 'Can update tasks and dependencies.',
+    'members.roleViewerDesc': 'Read, filter and export only.',
+    'members.confirmDelete': 'Remove access for {email}?',
+    'members.saved': 'Access for {email} saved.',
+    'members.deleted': 'Access for {email} removed.',
+    'members.selfRoleChanged': 'Your profile changed. Returning to the planning.',
     'sharedConfig.title': 'Shared settings',
     'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone \u2014 same idea as the settings screen in rag/backlog.',
     'sharedConfig.save': 'Save settings',
@@ -2878,6 +3331,13 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
   document.querySelectorAll('.lang-btn').forEach(function (btn) { btn.classList.toggle('active', btn.dataset.lang === currentLang); });
   document.documentElement.lang = currentLang;
+  var adminPage = document.getElementById('adminPage');
+  if (adminPage && !adminPage.hidden) {
+    renderAdminProjectSummary_();
+    renderMembersTable_();
+    var banner = document.getElementById('accessModeBanner');
+    if (banner && !banner.hidden) banner.textContent = t('members.openMode');
+  }
 }
 
 /**
@@ -2970,15 +3430,15 @@ var currentResourcesList = []; // liste de r\xE9f\xE9rence lue depuis l'onglet "
 var currentTasksById = {}; // id -> t\xE2che (source de v\xE9rit\xE9 c\xF4t\xE9 client)
 var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
 
-// Mode lecture seule : vrai si l'utilisateur courant n'est pas administrateur
-// du projet actif (voir isAdmin dans la r\xE9ponse de getActiveProjectInfo/
-// setActiveSpreadsheet, et isCurrentUserAdmin_ c\xF4t\xE9 serveur). D\xE9termin\xE9 une
-// fois pour toutes par bootstrapProject_ avant l'initialisation du Gantt.
-// Cette valeur pilote l'interface (masque/d\xE9sactive les contr\xF4les
-// d'\xE9dition) ; l'application r\xE9elle de la restriction se fait c\xF4t\xE9 serveur
-// (assertIsAdmin_ dans DataService.gs, voir aussi ProjectConfig.gs).
+// Acc\xE8s courant : admin et editor peuvent modifier le Gantt, viewer reste
+// en lecture seule. Seul admin voit la page d'administration. Ces drapeaux
+// pilotent l'UI ; les m\xEAmes r\xE8gles sont r\xE9appliqu\xE9es par le serveur sur
+// chaque endpoint de mutation.
 var isReadOnly_ = false;
-var currentUserEmail_ = ''; // e-mail de l'utilisateur courant (voir currentUserEmail dans getActiveProjectInfo), utilis\xE9 par handleSaveAdmins_
+var canAdminister_ = true;
+var currentUserRole_ = 'admin';
+var currentUserEmail_ = '';
+var currentProjectMembers_ = [];
 
 var searchQuery = ''; // recherche par nom de t\xE2che OU par tag (minuscules) \u2014 voir onBeforeTaskDisplay
 var linksVisible = true; // affichage des fl\xE8ches de d\xE9pendances (bouton "Links")
@@ -3055,7 +3515,9 @@ var ICON_PATHS = {
   columns: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
-  chevronsDown: '<polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline>'
+  chevronsDown: '<polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline>',
+  arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>'
 };
 
 /** Construit le balisage SVG d'une ic\xF4ne (voir ICON_PATHS). */
@@ -3644,24 +4106,34 @@ function removeDependencyOptimistic_(fromId, toId) {
 // feuille source est configur\xE9e ; sinon on affiche l'\xE9cran de
 // configuration avant tout chargement de planning.
 // ----------------------------------------------------------------------
+function applyAccessInfo_(info) {
+  currentUserRole_ = info && info.currentUserRole
+    ? info.currentUserRole
+    : (info && info.isAdmin === false ? 'viewer' : 'admin');
+  currentUserEmail_ = (info && info.currentUserEmail) || currentUserEmail_;
+  canAdminister_ = currentUserRole_ === 'admin';
+  isReadOnly_ = info && typeof info.canEdit === 'boolean'
+    ? !info.canEdit
+    : currentUserRole_ === 'viewer';
+}
+
 function bootstrapProject_() {
   google.script.run
     .withSuccessHandler(function (info) {
-      isReadOnly_ = info.configured && info.isAdmin === false;
-      currentUserEmail_ = info.currentUserEmail || '';
+      applyAccessInfo_(info);
       initGantt_();
       wireToolbarEvents_();
       if (info.configured) {
         onProjectReady_(info);
       } else {
-        showConfigScreen_(false);
+        showAdminPage_(false, 'project');
       }
     })
     .withFailureHandler(function (err) {
       initGantt_();
       wireToolbarEvents_();
       showToast_(t('common.error') + errorMessage_(err), 'error');
-      showConfigScreen_(false);
+      showAdminPage_(false, 'project');
     })
     .getActiveProjectInfo();
 }
@@ -3669,18 +4141,8 @@ function bootstrapProject_() {
 /** Appel\xE9e une fois qu'un projet (Google Sheet) est confirm\xE9 actif : bascule sur le planning. */
 function onProjectReady_(info) {
   currentProjectInfo = info;
-
-  // info.isAdmin peut diff\xE9rer de l'ancien projet actif (basculement vers
-  // une feuille o\xF9 l'utilisateur courant n'est pas administrateur, ou
-  // inversement) \u2014 voir applyReadOnlyMode_. Note : la colonne "+" (quickAdd)
-  // n'est elle d\xE9cid\xE9e qu'au tout premier chargement du Gantt (initGantt_)
-  // et ne se remet pas \xE0 jour ici ; un rechargement complet de la page
-  // suffit si besoin apr\xE8s un changement de projet.
-  if (typeof info.isAdmin === 'boolean') {
-    isReadOnly_ = !info.isAdmin;
-    currentUserEmail_ = info.currentUserEmail || currentUserEmail_;
-    applyReadOnlyMode_();
-  }
+  applyAccessInfo_(info);
+  applyReadOnlyMode_();
 
   var label = document.getElementById('activeProjectLabel');
   var labelText = label.querySelector('.project-label-text');
@@ -3688,7 +4150,7 @@ function onProjectReady_(info) {
   label.title = info.url;
   label.style.display = '';
 
-  hideConfigScreen_();
+  hideAdminPage_();
 
   // On repart d'un planning vide : \xE9vite d'afficher un instant les
   // barres de l'ancien projet si l'utilisateur vient de changer de feuille.
@@ -3749,92 +4211,190 @@ function loadProjectData_(forceRefresh) {
 }
 
 // ----------------------------------------------------------------------
-// Configuration screen ("admin mode"): connecting to a Google Sheet
+// Page d'administration : projet, utilisateurs et r\xE9glages partag\xE9s
 // ----------------------------------------------------------------------
 function wireConfigEvents_() {
   document.getElementById('btnSwitchProject').addEventListener('click', function () {
+    if (!canAdminister_) return;
     document.getElementById('configSheetUrl').value = currentProjectInfo ? currentProjectInfo.url : '';
     document.getElementById('configStatus').innerHTML = '';
-    showConfigScreen_(true);
-    renderAdminsSection_();
-    renderSharedConfigSection_();
+    showAdminPage_(true, 'project');
   });
-  document.getElementById('btnConfigCancel').addEventListener('click', hideConfigScreen_);
+  document.getElementById('btnAdminBack').addEventListener('click', hideAdminPage_);
+  document.querySelectorAll('.admin-nav-item').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (!button.disabled) selectAdminPanel_(button.dataset.adminPanel);
+    });
+  });
   document.getElementById('btnConfigConnect').addEventListener('click', handleConfigConnect_);
   document.getElementById('btnInstallPlanner').addEventListener('click', handleInstallPlanner_);
   document.getElementById('configSheetUrl').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); handleConfigConnect_(); }
   });
-  document.getElementById('btnSaveAdmins').addEventListener('click', handleSaveAdmins_);
+  document.getElementById('memberAddForm').addEventListener('submit', handleAddMember_);
+  document.getElementById('membersTableBody').addEventListener('change', handleMemberRoleChange_);
+  document.getElementById('membersTableBody').addEventListener('click', handleMemberDelete_);
   document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
   document.getElementById('btnDiscoverSharedConfig').addEventListener('click', handleDiscoverSharedConfig_);
 }
 
-/**
- * Affiche/masque et alimente la section "Project Admins" de l'\xE9cran de
- * configuration : uniquement visible pour un administrateur courant et
- * un projet d\xE9j\xE0 actif (pas de sens tant qu'aucune feuille n'est
- * configur\xE9e \u2014 il n'y a pas encore d'onglet "Admins" possible).
- */
-function renderAdminsSection_() {
-  var section = document.getElementById('adminsSection');
-  if (isReadOnly_ || !currentProjectInfo) {
-    section.classList.remove('visible');
-    return;
-  }
-  section.classList.add('visible');
-  document.getElementById('adminsStatus').innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
-  document.getElementById('adminsInput').value = '';
-
-  google.script.run
-    .withSuccessHandler(function (emails) {
-      document.getElementById('adminsInput').value = emails.join('\\n');
-      document.getElementById('adminsStatus').innerHTML = '';
-    })
-    .withFailureHandler(function (err) {
-      document.getElementById('adminsStatus').innerHTML =
-        '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
-    })
-    .getProjectAdmins();
+function selectAdminPanel_(name) {
+  if (!currentProjectInfo && name !== 'project') name = 'project';
+  document.querySelectorAll('.admin-nav-item').forEach(function (button) {
+    button.classList.toggle('active', button.dataset.adminPanel === name);
+  });
+  document.querySelectorAll('.admin-panel').forEach(function (panel) {
+    panel.classList.toggle('active', panel.dataset.adminPanelContent === name);
+  });
+  if (name === 'users') renderMembersSection_();
+  if (name === 'shared') renderSharedConfigSection_();
 }
 
-/** Enregistre la liste d'administrateurs saisie (une adresse par ligne, virgules tol\xE9r\xE9es) ; voir setProjectAdmins c\xF4t\xE9 serveur. */
-function handleSaveAdmins_() {
-  var raw = document.getElementById('adminsInput').value;
-  var emails = raw.split(/[\\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
-  var statusEl = document.getElementById('adminsStatus');
+function renderAdminProjectSummary_() {
+  var summary = document.getElementById('adminProjectSummary');
+  var link = document.getElementById('adminProjectLink');
+  if (!currentProjectInfo) {
+    summary.hidden = true;
+    link.hidden = true;
+    return;
+  }
+  summary.innerHTML = '<strong>' + escapeHtml_(currentProjectInfo.name || '') + '</strong>' +
+    '<span>' + escapeHtml_(t('admin.projectId')) + ': ' + escapeHtml_(currentProjectInfo.id || '') + '</span>';
+  summary.hidden = false;
+  link.href = currentProjectInfo.url || '#';
+  link.hidden = !currentProjectInfo.url;
+}
+
+function renderMembersSection_() {
+  if (!currentProjectInfo || !canAdminister_) return;
+  var statusEl = document.getElementById('membersStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (access) {
+      applyMemberAccessResult_(access, false);
+      statusEl.innerHTML = '';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML =
+        '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getProjectMembers();
+}
+
+function roleLabel_(role) {
+  var keys = { admin: 'members.roleAdmin', editor: 'members.roleEditor', viewer: 'members.roleViewer' };
+  return t(keys[role] || role);
+}
+
+function roleOptionsHtml_(selectedRole) {
+  return ['admin', 'editor', 'viewer'].map(function (role) {
+    return '<option value="' + role + '"' + (role === selectedRole ? ' selected' : '') + '>' +
+      escapeHtml_(roleLabel_(role)) + '</option>';
+  }).join('');
+}
+
+function renderMembersTable_() {
+  var body = document.getElementById('membersTableBody');
+  var empty = document.getElementById('membersEmpty');
+  if (!body || !empty) return;
+  body.innerHTML = currentProjectMembers_.map(function (member) {
+    var isCurrent = member.email === currentUserEmail_;
+    return '<tr>' +
+      '<td><span class="member-email">' + escapeHtml_(member.email) + '</span>' +
+        (isCurrent ? '<span class="member-current-badge">' + escapeHtml_(t('members.current')) + '</span>' : '') + '</td>' +
+      '<td><select class="member-role-select" data-member-email="' + attr_(member.email) + '" ' +
+        'aria-label="' + attr_(t('members.profile') + ' \u2014 ' + member.email) + '">' + roleOptionsHtml_(member.role) + '</select></td>' +
+      '<td class="member-actions"><button type="button" class="btn btn-danger btn-icon member-delete" ' +
+        'data-member-email="' + attr_(member.email) + '" title="' + attr_(t('action.delete')) + '" aria-label="' +
+        attr_(t('action.delete') + ' ' + member.email) + '">' + iconSvg_('trash2') + '</button></td>' +
+      '</tr>';
+  }).join('');
+  empty.hidden = currentProjectMembers_.length > 0;
+}
+
+function applyMemberAccessResult_(access, leaveAdminIfNeeded) {
+  currentProjectMembers_ = access.members || [];
+  applyAccessInfo_(access);
+  if (currentProjectInfo) {
+    currentProjectInfo.isAdmin = access.isAdmin;
+    currentProjectInfo.canEdit = access.canEdit;
+    currentProjectInfo.currentUserRole = access.currentUserRole;
+  }
+  var banner = document.getElementById('accessModeBanner');
+  banner.hidden = access.accessMode !== 'open';
+  banner.textContent = access.accessMode === 'open' ? t('members.openMode') : '';
+  renderMembersTable_();
+  applyReadOnlyMode_();
+  if (leaveAdminIfNeeded && !canAdminister_) {
+    hideAdminPage_();
+    showToast_(t('members.selfRoleChanged'), 'info');
+  }
+}
+
+function handleAddMember_(event) {
+  event.preventDefault();
+  var emailInput = document.getElementById('memberEmail');
+  var roleInput = document.getElementById('memberRole');
+  saveMember_({ email: emailInput.value, role: roleInput.value }, function () {
+    emailInput.value = '';
+  });
+}
+
+function handleMemberRoleChange_(event) {
+  var select = event.target.closest('.member-role-select');
+  if (!select) return;
+  saveMember_({ email: select.dataset.memberEmail, role: select.value });
+}
+
+function saveMember_(payload, onSuccess) {
+  var statusEl = document.getElementById('membersStatus');
   statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
 
   google.script.run
-    .withSuccessHandler(function (saved) {
-      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' + escapeHtml_(t('admins.savedMsg', { n: saved.length })) + '</div>';
-      // Si la sauvegarde vient de retirer (ou d'ajouter) l'utilisateur
-      // courant de la liste, son propre statut change imm\xE9diatement.
-      isReadOnly_ = saved.length > 0 && saved.indexOf(currentUserEmail_) === -1;
-      applyReadOnlyMode_();
-      if (isReadOnly_) renderAdminsSection_(); // se masque d'elle-m\xEAme si on vient de se retirer soi-m\xEAme
+    .withSuccessHandler(function (access) {
+      applyMemberAccessResult_(access, payload.email.toLowerCase() === currentUserEmail_);
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t('members.saved', { email: payload.email })) + '</div>';
+      if (onSuccess) onSuccess();
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+      renderMembersTable_();
+    })
+    .upsertProjectMember(payload);
+}
+
+function handleMemberDelete_(event) {
+  var button = event.target.closest('.member-delete');
+  if (!button) return;
+  var email = button.dataset.memberEmail;
+  if (!confirm(t('members.confirmDelete', { email: email }))) return;
+  var statusEl = document.getElementById('membersStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (access) {
+      applyMemberAccessResult_(access, email === currentUserEmail_);
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t('members.deleted', { email: email })) + '</div>';
     })
     .withFailureHandler(function (err) {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
-    .setProjectAdmins(emails);
+    .deleteProjectMember(email);
 }
 
 /**
  * Affiche/masque et alimente la section "Shared settings" : m\xEAmes r\xE8gles
- * de visibilit\xE9 que "Project Admins" (admin courant + projet d\xE9j\xE0 actif).
+ * de visibilit\xE9 que "Utilisateurs et acc\xE8s" (admin courant + projet actif).
  * Construit le formulaire dynamiquement \xE0 partir de getPlannerConfigFields()
  * (description des champs, voir core/config CONFIG_FIELDS) plut\xF4t que de
  * coder les champs en dur ici \u2014 coh\xE9rent avec le principe d\xE9j\xE0 appliqu\xE9 au
  * formulaire de t\xE2che (buildFormFieldsHtml_).
  */
 function renderSharedConfigSection_() {
-  var section = document.getElementById('sharedConfigSection');
-  if (isReadOnly_ || !currentProjectInfo) {
-    section.classList.remove('visible');
-    return;
-  }
-  section.classList.add('visible');
+  if (!canAdminister_ || !currentProjectInfo) return;
   var statusEl = document.getElementById('sharedConfigStatus');
   var fieldsContainer = document.getElementById('sharedConfigFields');
   statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
@@ -3915,15 +4475,26 @@ function handleSaveSharedConfig_() {
     .setSharedConfigValues(values);
 }
 
-function showConfigScreen_(cancelable) {
+function showAdminPage_(cancelable, panelName) {
   document.getElementById('loadingOverlay').classList.remove('visible');
-  document.getElementById('configOverlay').classList.add('open');
-  document.getElementById('btnConfigCancel').style.display = cancelable ? '' : 'none';
+  document.getElementById('plannerPage').hidden = true;
+  document.getElementById('adminPage').hidden = false;
+  document.body.classList.add('admin-mode');
+  document.getElementById('btnAdminBack').style.display = cancelable ? '' : 'none';
+  document.querySelectorAll('.admin-nav-item').forEach(function (button) {
+    button.disabled = !currentProjectInfo && button.dataset.adminPanel !== 'project';
+  });
+  renderAdminProjectSummary_();
+  selectAdminPanel_(panelName || 'project');
   document.getElementById('configSheetUrl').focus();
 }
 
-function hideConfigScreen_() {
-  document.getElementById('configOverlay').classList.remove('open');
+function hideAdminPage_() {
+  if (!currentProjectInfo) return;
+  document.getElementById('adminPage').hidden = true;
+  document.getElementById('plannerPage').hidden = false;
+  document.body.classList.remove('admin-mode');
+  gantt.setSizes();
 }
 
 function handleConfigConnect_() {
@@ -4429,9 +5000,9 @@ function wireEscapeKey_() {
       closeTaskModal_();
     } else if (document.getElementById('exportOverlay').classList.contains('open')) {
       closeExportModal_();
-    } else if (document.getElementById('configOverlay').classList.contains('open') &&
-               document.getElementById('btnConfigCancel').style.display !== 'none') {
-      hideConfigScreen_();
+    } else if (!document.getElementById('adminPage').hidden &&
+               document.getElementById('btnAdminBack').style.display !== 'none') {
+      hideAdminPage_();
     }
   });
 }
@@ -4927,17 +5498,14 @@ function wireToolbarEvents_() {
 }
 
 /**
- * Applique l'\xE9tat courant de isReadOnly_ \xE0 l'interface : bouton "New Task",
- * bouton des param\xE8tres (changement de feuille source), et mode natif
- * DHTMLX (bloque glisser-d\xE9poser/lightbox/add-delete). Appel\xE9e au premier
- * c\xE2blage de la barre d'outils, et \xE0 nouveau apr\xE8s un changement de projet
- * si le statut administrateur diff\xE8re de l'ancien projet (voir
- * onProjectReady_) \u2014 le statut peut donc changer en cours de session.
+ * Applique le profil courant : admin/editor peuvent \xE9diter le Gantt, seul
+ * admin ouvre l'administration, viewer reste strictement en lecture seule.
  */
 function applyReadOnlyMode_() {
   gantt.config.readonly = isReadOnly_;
   document.getElementById('btnNewTask').style.display = isReadOnly_ ? 'none' : '';
-  document.getElementById('btnSwitchProject').style.display = (isReadOnly_ || !currentProjectInfo) ? 'none' : '';
+  document.getElementById('btnSwitchProject').style.display = (canAdminister_ && currentProjectInfo) ? '' : 'none';
+  gantt.config.columns = buildGanttColumns_();
   gantt.render();
 }
 
@@ -5560,8 +6128,9 @@ function colorForRootAncestor_(rootId) {
   var api = {
     getActiveProjectInfo,
     setActiveSpreadsheet,
-    getProjectAdmins,
-    setProjectAdmins,
+    getProjectMembers,
+    upsertProjectMember: (payload) => upsertProjectMember(payload),
+    deleteProjectMember,
     getPlannerConfigFields,
     getSharedConfigValues,
     setSharedConfigValues: (values) => setSharedConfigValues(values),
@@ -5583,8 +6152,9 @@ function colorForRootAncestor_(rootId) {
 function doGet(e) { return App.doGet(e); }
 function getActiveProjectInfo() { return App.api.getActiveProjectInfo(); }
 function setActiveSpreadsheet(urlOrId) { return App.api.setActiveSpreadsheet(urlOrId); }
-function getProjectAdmins() { return App.api.getProjectAdmins(); }
-function setProjectAdmins(emails) { return App.api.setProjectAdmins(emails); }
+function getProjectMembers() { return App.api.getProjectMembers(); }
+function upsertProjectMember(payload) { return App.api.upsertProjectMember(payload); }
+function deleteProjectMember(email) { return App.api.deleteProjectMember(email); }
 function getPlannerConfigFields() { return App.api.getPlannerConfigFields(); }
 function getSharedConfigValues() { return App.api.getSharedConfigValues(); }
 function setSharedConfigValues(values) { return App.api.setSharedConfigValues(values); }

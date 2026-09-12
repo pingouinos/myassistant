@@ -17,7 +17,7 @@
 import { setConfigValue, ensureWorkbook, DriveIndex, PLANNER_TASKS_HEADERS } from '@myassistant/core';
 import { SHEET_NAME } from '../service/schema';
 import { setupSampleSheet } from '../service/setup';
-import { getActiveProjectInfo } from '../service/config';
+import { assertIsAdmin, getActiveProjectInfo } from '../service/config';
 
 const PLANNER_WORKBOOK_TITLE = 'MyAssistant_Planner';
 
@@ -36,6 +36,7 @@ export function installPlanner(): InstallResult {
   // planter sur SpreadsheetApp.openById(id-mort) dans ensureWorkbook.
   const info = getActiveProjectInfo();
   const alreadyConfigured = info.configured;
+  if (alreadyConfigured) assertIsAdmin();
 
   const shared = DriveIndex.discoverSharedConfig();
   const parentFolderId = shared && shared.plannerFolderId ? shared.plannerFolderId : undefined;
