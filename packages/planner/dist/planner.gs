@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 8341ce1 — 2026-09-11T15:21:48.889Z
+ * Build   : 9176736 — 2026-09-12T16:36:43.040Z
  */
-var BUILD_INFO = { sha: '8341ce1', date: '2026-09-11T15:21:48.889Z' };
+var BUILD_INFO = { sha: '9176736', date: '2026-09-12T16:36:43.040Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1828,6 +1828,15 @@ ${stack}`
           </select>
         </div>
       </div>
+      <div class="form-row">
+        <div class="form-field">
+          <label for="exportDetail" data-i18n="export.detail">Meeting view</label>
+          <select id="exportDetail">
+            <option value="current" data-i18n="export.detailCurrent">Current view</option>
+          </select>
+          <div class="field-hint" data-i18n="export.detailHint">Executive and summary views temporarily collapse lower-level tasks without changing the working view.</div>
+        </div>
+      </div>
       <div class="field-hint" data-i18n="export.hint">Captures this date range at full width/height, regardless of the current zoom or scroll position.</div>
     </div>
     <div class="modal-footer">
@@ -2629,7 +2638,13 @@ var STRINGS = {
     'export.format': 'Format',
     'export.formatPng': 'Image PNG',
     'export.formatPdf': 'Document PDF',
-    'export.hint': "Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le d\xE9filement actuels. Le niveau de d\xE9tail affich\xE9 (bouton \xAB D\xE9tail \xBB) est repris tel quel : replier le planning avant d'exporter donne une vue simplifi\xE9e, pr\xEAte pour des slides.",
+    'export.detail': 'Vue pour la r\xE9union',
+    'export.detailCurrent': 'Vue actuelle',
+    'export.detailExecutive': 'Vue ex\xE9cutive \u2014 1 niveau',
+    'export.detailSummary': 'Vue synth\xE8se \u2014 {n} niveaux',
+    'export.detailAll': 'Vue d\xE9taill\xE9e \u2014 tous les niveaux',
+    'export.detailHint': 'Les vues ex\xE9cutive et synth\xE8se replient temporairement les sous-t\xE2ches. Le planning de travail est restaur\xE9 apr\xE8s la capture.',
+    'export.hint': 'Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le d\xE9filement actuels.',
     'export.export': 'Exporter',
     'field.name': 'Nom *',
     'field.startDate': 'Date de d\xE9but *',
@@ -2765,7 +2780,13 @@ var STRINGS = {
     'export.format': 'Format',
     'export.formatPng': 'PNG image',
     'export.formatPdf': 'PDF document',
-    'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position. The level of detail on screen ("Detail" button) is captured as is: collapsing the chart before exporting gives a simplified view, ready for slides.',
+    'export.detail': 'Meeting view',
+    'export.detailCurrent': 'Current view',
+    'export.detailExecutive': 'Executive view \u2014 1 level',
+    'export.detailSummary': 'Summary view \u2014 {n} levels',
+    'export.detailAll': 'Detailed view \u2014 all levels',
+    'export.detailHint': 'Executive and summary views temporarily collapse lower-level tasks. The working view is restored after capture.',
+    'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position.',
     'export.export': 'Export',
     'field.name': 'Name *',
     'field.startDate': 'Start Date *',
@@ -4955,7 +4976,33 @@ function openExportModal_() {
   });
   document.getElementById('exportFrom').value = minStart || toIsoDate_(new Date());
   document.getElementById('exportTo').value = maxEnd || toIsoDate_(addDays_(new Date(), 30));
+  renderExportDetailOptions_();
   document.getElementById('exportOverlay').classList.add('open');
+}
+
+/**
+ * Propose les niveaux r\xE9ellement utiles pour ce planning. Le dernier niveau
+ * n'est pas list\xE9 s\xE9par\xE9ment : il \xE9quivaut \xE0 \xAB tous les niveaux \xBB.
+ * \xAB Vue actuelle \xBB conserve aussi les replis manuels branche par branche.
+ */
+function renderExportDetailOptions_() {
+  var select = document.getElementById('exportDetail');
+  var maxLevel = maxTaskLevel_();
+  var options = [{ value: 'current', label: t('export.detailCurrent') }];
+
+  // M\xEAme sur un planning plat, garder l'option ex\xE9cutive rend le mode
+  // explicite ; elle produit naturellement le m\xEAme r\xE9sultat que la vue
+  // compl\xE8te puisqu'il n'existe alors aucune sous-t\xE2che \xE0 replier.
+  options.push({ value: '1', label: t('export.detailExecutive') });
+  for (var level = 2; level < maxLevel; level++) {
+    options.push({ value: String(level), label: t('export.detailSummary', { n: level }) });
+  }
+  options.push({ value: 'all', label: t('export.detailAll') });
+
+  select.innerHTML = options.map(function (option) {
+    return '<option value="' + attr_(option.value) + '">' + escapeHtml_(option.label) + '</option>';
+  }).join('');
+  select.value = 'current';
 }
 
 function closeExportModal_() {
@@ -4970,8 +5017,13 @@ function handleExportConfirm_() {
     return;
   }
   var formatEl = document.getElementById('exportFormat');
+  var detailEl = document.getElementById('exportDetail');
+  var detailValue = detailEl ? detailEl.value : 'current';
+  var detailLevel;
+  if (detailValue === 'all') detailLevel = 0;
+  else if (detailValue !== 'current') detailLevel = parseInt(detailValue, 10);
   closeExportModal_();
-  exportChart_(from, to, formatEl ? formatEl.value : 'png');
+  exportChart_(from, to, formatEl ? formatEl.value : 'png', detailLevel);
 }
 
 // Facteur de sur\xE9chantillonnage de la capture : le canvas est rendu \xE0 2x la
@@ -5033,13 +5085,27 @@ function drawMilestoneDiamonds_(canvas, timeline, scale) {
  * soit le zoom/d\xE9filement affich\xE9 \xE0 l'\xE9cran, et restaure ensuite l'\xE9tat de
  * la vue. Socle commun des exports PNG et PDF.
  */
-function renderChartToCanvas_(fromIso, toIso) {
+function renderChartToCanvas_(fromIso, toIso, detailLevel) {
   var timeline = document.getElementById('timeline');
   var prevStart = gantt.config.start_date;
   var prevEnd = gantt.config.end_date;
   var prevBodyOverflow = document.body.style.overflow;
   var prevWidth = timeline.style.width;
   var prevHeight = timeline.style.height;
+  var prevCollapsedTasks = Object.assign({}, collapsedTasks_);
+  var hasTemporaryDetail = typeof detailLevel === 'number' && !isNaN(detailLevel);
+
+  if (hasTemporaryDetail) {
+    // Appliquer le repli directement aux t\xE2ches DHTMLX, sans modifier
+    // currentDetailLevel_ ni la pastille \xAB D\xE9tail \xBB : il s'agit d'un \xE9tat
+    // d'export transitoire, pas d'une pr\xE9f\xE9rence de travail.
+    Object.keys(currentTasksById).forEach(function (id) {
+      if (!taskHasChildren_(id) || !gantt.isTaskExists(id)) return;
+      collapsedTasks_[id] = detailLevel > 0 &&
+        taskDepth_(currentTasksById[id]) >= detailLevel - 1;
+      gantt.getTask(id).open = !collapsedTasks_[id];
+    });
+  }
 
   gantt.config.start_date = isoToDateObj_(fromIso);
   gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive c\xF4t\xE9 DHTMLX
@@ -5060,6 +5126,13 @@ function renderChartToCanvas_(fromIso, toIso) {
     timeline.style.height = prevHeight;
     gantt.config.start_date = prevStart;
     gantt.config.end_date = prevEnd;
+    if (hasTemporaryDetail) {
+      collapsedTasks_ = prevCollapsedTasks;
+      Object.keys(currentTasksById).forEach(function (id) {
+        if (!taskHasChildren_(id) || !gantt.isTaskExists(id)) return;
+        gantt.getTask(id).open = !collapsedTasks_[id];
+      });
+    }
     gantt.render();
     refreshTodayMarker_();
   }
@@ -5082,7 +5155,7 @@ function renderChartToCanvas_(fromIso, toIso) {
 }
 
 /** G\xE9n\xE8re et t\xE9l\xE9charge le planning pour la plage [fromIso, toIso], en PNG ou en PDF. */
-function exportChart_(fromIso, toIso, format) {
+function exportChart_(fromIso, toIso, format, detailLevel) {
   if (typeof html2canvas === 'undefined') {
     showToast_(t('toast.html2canvasMissing'), 'error');
     return;
@@ -5094,7 +5167,7 @@ function exportChart_(fromIso, toIso, format) {
 
   showToast_(format === 'pdf' ? t('toast.generatingPdf') : t('toast.generatingImage'), 'info');
 
-  renderChartToCanvas_(fromIso, toIso)
+  renderChartToCanvas_(fromIso, toIso, detailLevel)
     .then(function (canvas) {
       var name = 'gantt_' + fromIso + '_' + toIso;
       if (format === 'pdf') downloadCanvasAsPdf_(canvas, name + '.pdf');
@@ -5300,7 +5373,6 @@ function errorMessage_(err) {
   if (!err) return t('common.unknownError');
   return err.message || String(err);
 }
-
 `;
 
   // src/ui/gantt-adapter.js
