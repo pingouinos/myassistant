@@ -108,7 +108,13 @@ var STRINGS = {
     'export.format': 'Format',
     'export.formatPng': 'Image PNG',
     'export.formatPdf': 'Document PDF',
-    'export.hint': "Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le défilement actuels. Le niveau de détail affiché (bouton « Détail ») est repris tel quel : replier le planning avant d'exporter donne une vue simplifiée, prête pour des slides.",
+    'export.detail': 'Vue pour la réunion',
+    'export.detailCurrent': 'Vue actuelle',
+    'export.detailExecutive': 'Vue exécutive — 1 niveau',
+    'export.detailSummary': 'Vue synthèse — {n} niveaux',
+    'export.detailAll': 'Vue détaillée — tous les niveaux',
+    'export.detailHint': 'Les vues exécutive et synthèse replient temporairement les sous-tâches. Le planning de travail est restauré après la capture.',
+    'export.hint': 'Capture cette plage de dates en pleine largeur/hauteur, quel que soit le zoom ou le défilement actuels.',
     'export.export': 'Exporter',
     'field.name': 'Nom *',
     'field.startDate': 'Date de début *',
@@ -244,7 +250,13 @@ var STRINGS = {
     'export.format': 'Format',
     'export.formatPng': 'PNG image',
     'export.formatPdf': 'PDF document',
-    'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position. The level of detail on screen ("Detail" button) is captured as is: collapsing the chart before exporting gives a simplified view, ready for slides.',
+    'export.detail': 'Meeting view',
+    'export.detailCurrent': 'Current view',
+    'export.detailExecutive': 'Executive view — 1 level',
+    'export.detailSummary': 'Summary view — {n} levels',
+    'export.detailAll': 'Detailed view — all levels',
+    'export.detailHint': 'Executive and summary views temporarily collapse lower-level tasks. The working view is restored after capture.',
+    'export.hint': 'Captures this date range at full width/height, regardless of the current zoom or scroll position.',
     'export.export': 'Export',
     'field.name': 'Name *',
     'field.startDate': 'Start Date *',
@@ -2434,7 +2446,33 @@ function openExportModal_() {
   });
   document.getElementById('exportFrom').value = minStart || toIsoDate_(new Date());
   document.getElementById('exportTo').value = maxEnd || toIsoDate_(addDays_(new Date(), 30));
+  renderExportDetailOptions_();
   document.getElementById('exportOverlay').classList.add('open');
+}
+
+/**
+ * Propose les niveaux réellement utiles pour ce planning. Le dernier niveau
+ * n'est pas listé séparément : il équivaut à « tous les niveaux ».
+ * « Vue actuelle » conserve aussi les replis manuels branche par branche.
+ */
+function renderExportDetailOptions_() {
+  var select = document.getElementById('exportDetail');
+  var maxLevel = maxTaskLevel_();
+  var options = [{ value: 'current', label: t('export.detailCurrent') }];
+
+  // Même sur un planning plat, garder l'option exécutive rend le mode
+  // explicite ; elle produit naturellement le même résultat que la vue
+  // complète puisqu'il n'existe alors aucune sous-tâche à replier.
+  options.push({ value: '1', label: t('export.detailExecutive') });
+  for (var level = 2; level < maxLevel; level++) {
+    options.push({ value: String(level), label: t('export.detailSummary', { n: level }) });
+  }
+  options.push({ value: 'all', label: t('export.detailAll') });
+
+  select.innerHTML = options.map(function (option) {
+    return '<option value="' + attr_(option.value) + '">' + escapeHtml_(option.label) + '</option>';
+  }).join('');
+  select.value = 'current';
 }
 
 function closeExportModal_() {
@@ -2449,8 +2487,13 @@ function handleExportConfirm_() {
     return;
   }
   var formatEl = document.getElementById('exportFormat');
+  var detailEl = document.getElementById('exportDetail');
+  var detailValue = detailEl ? detailEl.value : 'current';
+  var detailLevel;
+  if (detailValue === 'all') detailLevel = 0;
+  else if (detailValue !== 'current') detailLevel = parseInt(detailValue, 10);
   closeExportModal_();
-  exportChart_(from, to, formatEl ? formatEl.value : 'png');
+  exportChart_(from, to, formatEl ? formatEl.value : 'png', detailLevel);
 }
 
 // Facteur de suréchantillonnage de la capture : le canvas est rendu à 2x la
@@ -2512,13 +2555,27 @@ function drawMilestoneDiamonds_(canvas, timeline, scale) {
  * soit le zoom/défilement affiché à l'écran, et restaure ensuite l'état de
  * la vue. Socle commun des exports PNG et PDF.
  */
-function renderChartToCanvas_(fromIso, toIso) {
+function renderChartToCanvas_(fromIso, toIso, detailLevel) {
   var timeline = document.getElementById('timeline');
   var prevStart = gantt.config.start_date;
   var prevEnd = gantt.config.end_date;
   var prevBodyOverflow = document.body.style.overflow;
   var prevWidth = timeline.style.width;
   var prevHeight = timeline.style.height;
+  var prevCollapsedTasks = Object.assign({}, collapsedTasks_);
+  var hasTemporaryDetail = typeof detailLevel === 'number' && !isNaN(detailLevel);
+
+  if (hasTemporaryDetail) {
+    // Appliquer le repli directement aux tâches DHTMLX, sans modifier
+    // currentDetailLevel_ ni la pastille « Détail » : il s'agit d'un état
+    // d'export transitoire, pas d'une préférence de travail.
+    Object.keys(currentTasksById).forEach(function (id) {
+      if (!taskHasChildren_(id) || !gantt.isTaskExists(id)) return;
+      collapsedTasks_[id] = detailLevel > 0 &&
+        taskDepth_(currentTasksById[id]) >= detailLevel - 1;
+      gantt.getTask(id).open = !collapsedTasks_[id];
+    });
+  }
 
   gantt.config.start_date = isoToDateObj_(fromIso);
   gantt.config.end_date = addDays_(isoToDateObj_(toIso), 1); // borne de fin exclusive côté DHTMLX
@@ -2539,6 +2596,13 @@ function renderChartToCanvas_(fromIso, toIso) {
     timeline.style.height = prevHeight;
     gantt.config.start_date = prevStart;
     gantt.config.end_date = prevEnd;
+    if (hasTemporaryDetail) {
+      collapsedTasks_ = prevCollapsedTasks;
+      Object.keys(currentTasksById).forEach(function (id) {
+        if (!taskHasChildren_(id) || !gantt.isTaskExists(id)) return;
+        gantt.getTask(id).open = !collapsedTasks_[id];
+      });
+    }
     gantt.render();
     refreshTodayMarker_();
   }
@@ -2561,7 +2625,7 @@ function renderChartToCanvas_(fromIso, toIso) {
 }
 
 /** Génère et télécharge le planning pour la plage [fromIso, toIso], en PNG ou en PDF. */
-function exportChart_(fromIso, toIso, format) {
+function exportChart_(fromIso, toIso, format, detailLevel) {
   if (typeof html2canvas === 'undefined') {
     showToast_(t('toast.html2canvasMissing'), 'error');
     return;
@@ -2573,7 +2637,7 @@ function exportChart_(fromIso, toIso, format) {
 
   showToast_(format === 'pdf' ? t('toast.generatingPdf') : t('toast.generatingImage'), 'info');
 
-  renderChartToCanvas_(fromIso, toIso)
+  renderChartToCanvas_(fromIso, toIso, detailLevel)
     .then(function (canvas) {
       var name = 'gantt_' + fromIso + '_' + toIso;
       if (format === 'pdf') downloadCanvasAsPdf_(canvas, name + '.pdf');
@@ -2779,4 +2843,3 @@ function errorMessage_(err) {
   if (!err) return t('common.unknownError');
   return err.message || String(err);
 }
-
