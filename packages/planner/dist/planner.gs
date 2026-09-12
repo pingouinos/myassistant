@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 7b2cbf3 — 2026-09-12T21:44:12.387Z
+ * Build   : c14a5a5 — 2026-09-12T21:51:17.181Z
  */
-var BUILD_INFO = { sha: '7b2cbf3', date: '2026-09-12T21:44:12.387Z' };
+var BUILD_INFO = { sha: 'c14a5a5', date: '2026-09-12T21:51:17.181Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5795,13 +5795,13 @@ function downloadCanvasAsPng_(canvas, filename) {
 
 // ----------------------------------------------------------------------
 // \xC9chelle de temps / zoom : quelques niveaux pr\xE9d\xE9finis (jour, semaine,
-// mois, trimestre), plus simples et pr\xE9visibles qu'un zoom continu pour ce
-// cas d'usage.
+// mois, trimestre, ann\xE9e), plus simples et pr\xE9visibles qu'un zoom continu
+// pour ce cas d'usage.
 // ----------------------------------------------------------------------
-var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter'];
-// Vue "quarter" par d\xE9faut \xE0 l'ouverture (niveau le plus macro disponible) :
+var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+// Vue "year" par d\xE9faut \xE0 l'ouverture (niveau le plus macro disponible) :
 // une vue d'ensemble du planning plut\xF4t qu'un niveau jour illisible sur un
-// programme de plusieurs mois (voir issue #89).
+// programme couvrant plusieurs ann\xE9es (voir issue #95).
 var currentZoomIndex = ZOOM_LEVELS.length - 1;
 
 function changeZoom_(delta) {
@@ -5827,8 +5827,8 @@ function applyZoom_() {
       { unit: 'year', step: 1, format: '%Y' },
       { unit: 'month', step: 1, format: '%M' }
     ];
-  } else {
-    // "quarter" : vue la plus macro, pour un programme trop long pour tenir
+  } else if (unit === 'quarter') {
+    // "quarter" : vue interm\xE9diaire pour un programme trop long pour tenir
     // lisiblement au mois. Voir l'enregistrement de gantt.date.quarter_start
     // / add_quarter dans initGantt_ \u2014 sans lui l'\xE9chelle "month" \xE0 step:3
     // se recalerait sur le d\xE9but de la vue affich\xE9e au lieu de trimestres
@@ -5838,6 +5838,13 @@ function applyZoom_() {
       { unit: 'quarter', step: 1, template: function (date) {
           return t('gantt.quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
         } }
+    ];
+  } else {
+    // "year" : une seule ligne d'\xE9chelle, sans subdivision trimestrielle.
+    // Chaque cellule couvre une ann\xE9e civile compl\xE8te et n'affiche que son
+    // libell\xE9 num\xE9rique, ind\xE9pendamment de la langue active.
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' }
     ];
   }
 }

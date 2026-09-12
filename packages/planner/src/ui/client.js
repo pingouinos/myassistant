@@ -2866,13 +2866,13 @@ function downloadCanvasAsPng_(canvas, filename) {
 
 // ----------------------------------------------------------------------
 // Échelle de temps / zoom : quelques niveaux prédéfinis (jour, semaine,
-// mois, trimestre), plus simples et prévisibles qu'un zoom continu pour ce
-// cas d'usage.
+// mois, trimestre, année), plus simples et prévisibles qu'un zoom continu
+// pour ce cas d'usage.
 // ----------------------------------------------------------------------
-var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter'];
-// Vue "quarter" par défaut à l'ouverture (niveau le plus macro disponible) :
+var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+// Vue "year" par défaut à l'ouverture (niveau le plus macro disponible) :
 // une vue d'ensemble du planning plutôt qu'un niveau jour illisible sur un
-// programme de plusieurs mois (voir issue #89).
+// programme couvrant plusieurs années (voir issue #95).
 var currentZoomIndex = ZOOM_LEVELS.length - 1;
 
 function changeZoom_(delta) {
@@ -2898,8 +2898,8 @@ function applyZoom_() {
       { unit: 'year', step: 1, format: '%Y' },
       { unit: 'month', step: 1, format: '%M' }
     ];
-  } else {
-    // "quarter" : vue la plus macro, pour un programme trop long pour tenir
+  } else if (unit === 'quarter') {
+    // "quarter" : vue intermédiaire pour un programme trop long pour tenir
     // lisiblement au mois. Voir l'enregistrement de gantt.date.quarter_start
     // / add_quarter dans initGantt_ — sans lui l'échelle "month" à step:3
     // se recalerait sur le début de la vue affichée au lieu de trimestres
@@ -2909,6 +2909,13 @@ function applyZoom_() {
       { unit: 'quarter', step: 1, template: function (date) {
           return t('gantt.quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
         } }
+    ];
+  } else {
+    // "year" : une seule ligne d'échelle, sans subdivision trimestrielle.
+    // Chaque cellule couvre une année civile complète et n'affiche que son
+    // libellé numérique, indépendamment de la langue active.
+    gantt.config.scales = [
+      { unit: 'year', step: 1, format: '%Y' }
     ];
   }
 }
