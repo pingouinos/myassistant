@@ -7,13 +7,15 @@ import { getProjectData, getCriticalPath, createTask, updateTask, updateTaskSche
 import {
   getActiveProjectInfo,
   setActiveSpreadsheet,
-  getProjectAdmins,
-  setProjectAdmins,
+  getProjectMembers,
+  upsertProjectMember,
+  deleteProjectMember,
   getPlannerConfigFields,
   getSharedConfigValues,
   setSharedConfigValues,
   discoverSharedConfig
 } from './service/config';
+import type { ProjectMemberInput } from './service/access';
 import { setupSampleSheet } from './service/setup';
 import { installPlanner, InstallResult } from './install';
 import type { TaskFormData } from './service/tasks';
@@ -42,8 +44,9 @@ export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
 export const api = {
   getActiveProjectInfo,
   setActiveSpreadsheet,
-  getProjectAdmins,
-  setProjectAdmins,
+  getProjectMembers,
+  upsertProjectMember: (payload: ProjectMemberInput) => upsertProjectMember(payload),
+  deleteProjectMember,
   getPlannerConfigFields,
   getSharedConfigValues,
   setSharedConfigValues: (values: Record<string, string>) => setSharedConfigValues(values),

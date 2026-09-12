@@ -17,7 +17,7 @@ import {
   CriticalPathResult
 } from '../scheduling';
 import { getSchema, getTasksSheet, getResourcesList, Schema } from './schema';
-import { assertIsAdmin } from './config';
+import { assertCanEdit } from './config';
 import { CACHE_KEYS, cacheGet, cacheSet, cacheRemove } from './cache';
 import { formatDateForClient, formatDateForSheet, parseDependencies, joinDependencies, parseBoolean, clamp } from './utils';
 import { Ids } from '@myassistant/core';
@@ -87,7 +87,7 @@ export function createTask(taskFormData: TaskFormData): TaskResult {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     validateTaskInput(taskFormData);
 
@@ -128,7 +128,7 @@ export function updateTask(taskFormData: TaskFormData): TaskResult {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     validateTaskInput(taskFormData);
 
@@ -196,7 +196,7 @@ export function updateTaskSchedule(id: string, startISO: string, endISO: string)
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     if (!schema.map.start || !schema.map.end) throw new Error('Date columns not found in the sheet.');
 
@@ -241,7 +241,7 @@ export function deleteTask(id: string): DeleteResult {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     const sheet = getTasksSheet();
 
@@ -302,7 +302,7 @@ export function addDependency(fromId: string, toId: string): DependencyResult {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
@@ -347,7 +347,7 @@ export function removeDependency(fromId: string, toId: string): RemoveDependency
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
@@ -376,7 +376,7 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
   const lock = LockService.getScriptLock();
   lock.waitLock(30000); // Augmenté de 20s à 30s pour éviter les timeouts
   try {
-    assertIsAdmin();
+    assertCanEdit();
     const schema = getSchema(false);
     const sheet = getTasksSheet();
 

@@ -68,11 +68,134 @@
 </header>
 
 <main>
-  <div id="loadingOverlay" class="loading-overlay visible">
-    <div class="spinner"></div>
-    <span data-i18n="loading.plan">Loading plan…</span>
+  <div id="plannerPage" class="planner-page">
+    <div id="loadingOverlay" class="loading-overlay visible">
+      <div class="spinner"></div>
+      <span data-i18n="loading.plan">Loading plan…</span>
+    </div>
+    <div id="timeline"></div>
   </div>
-  <div id="timeline"></div>
+
+  <!-- Full-page administration view: project connection, members and shared settings. -->
+  <section id="adminPage" class="admin-page" hidden>
+    <div class="admin-shell">
+      <div class="admin-page-header">
+        <div>
+          <div class="admin-eyebrow" data-i18n="admin.eyebrow">Planner administration</div>
+          <h2 data-i18n="admin.title">Administration</h2>
+          <p data-i18n="admin.desc">Manage the active project, user access and shared settings.</p>
+        </div>
+        <button id="btnAdminBack" class="btn btn-ghost" type="button">
+          <span data-icon="arrowLeft"></span><span data-i18n="admin.back">Back to planning</span>
+        </button>
+      </div>
+
+      <div class="admin-layout">
+        <nav class="admin-nav" data-i18n-aria="admin.navLabel" aria-label="Administration sections">
+          <button type="button" class="admin-nav-item active" data-admin-panel="project">
+            <span data-icon="fileText"></span><span data-i18n="admin.navProject">Project</span>
+          </button>
+          <button type="button" class="admin-nav-item" data-admin-panel="users">
+            <span data-icon="users"></span><span data-i18n="admin.navUsers">Users & access</span>
+          </button>
+          <button type="button" class="admin-nav-item" data-admin-panel="shared">
+            <span data-icon="settings"></span><span data-i18n="admin.navShared">Shared settings</span>
+          </button>
+        </nav>
+
+        <div class="admin-content">
+          <section id="adminPanelProject" class="admin-panel active" data-admin-panel-content="project">
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div>
+                  <h3 data-i18n="config.connectTitle">Connect to a Google Sheet</h3>
+                  <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.</p>
+                </div>
+                <a id="adminProjectLink" class="admin-project-link" href="#" target="_blank" hidden data-i18n="admin.openSheet">Open sheet</a>
+              </div>
+              <div id="adminProjectSummary" class="admin-project-summary" hidden></div>
+              <div class="admin-inline-form">
+                <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/…">
+                <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
+              </div>
+              <div id="configStatus" class="config-status"></div>
+            </div>
+
+            <div class="admin-card">
+              <h3 data-i18n="install.title">Planner workbook</h3>
+              <p data-i18n="install.desc">Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.</p>
+              <div class="config-actions left">
+                <button id="btnInstallPlanner" class="btn btn-ghost" type="button"><span data-icon="folder"></span> <span data-i18n="install.run">Create a workbook for me</span></button>
+              </div>
+              <div id="installStatus" class="config-status"></div>
+            </div>
+          </section>
+
+          <section id="adminPanelUsers" class="admin-panel" data-admin-panel-content="users">
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div>
+                  <h3 data-i18n="members.title">Users and access</h3>
+                  <p data-i18n="members.desc">Assign a profile to each person who can use this planning.</p>
+                </div>
+              </div>
+              <div id="accessModeBanner" class="access-mode-banner" hidden></div>
+
+              <form id="memberAddForm" class="member-add-form">
+                <div class="form-field">
+                  <label for="memberEmail" data-i18n="members.email">Email</label>
+                  <input type="email" id="memberEmail" autocomplete="email" data-i18n-placeholder="members.emailPlaceholder" placeholder="person@example.com" required>
+                </div>
+                <div class="form-field member-role-field">
+                  <label for="memberRole" data-i18n="members.profile">Profile</label>
+                  <select id="memberRole">
+                    <option value="editor" data-i18n="members.roleEditor">Editor</option>
+                    <option value="viewer" data-i18n="members.roleViewer">Viewer</option>
+                    <option value="admin" data-i18n="members.roleAdmin">Administrator</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary"><span data-icon="plus"></span> <span data-i18n="members.add">Add user</span></button>
+              </form>
+
+              <div class="members-table-wrap">
+                <table class="members-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="members.user">User</th>
+                      <th data-i18n="members.profile">Profile</th>
+                      <th class="member-actions-heading" data-i18n="members.actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="membersTableBody"></tbody>
+                </table>
+                <div id="membersEmpty" class="members-empty" hidden data-i18n="members.empty">No managed users yet.</div>
+              </div>
+              <div id="membersStatus" class="config-status"></div>
+            </div>
+
+            <div class="role-guide">
+              <div><strong data-i18n="members.roleAdmin">Administrator</strong><span data-i18n="members.roleAdminDesc">Planning, users and settings.</span></div>
+              <div><strong data-i18n="members.roleEditor">Editor</strong><span data-i18n="members.roleEditorDesc">Can update tasks and dependencies.</span></div>
+              <div><strong data-i18n="members.roleViewer">Viewer</strong><span data-i18n="members.roleViewerDesc">Read, filter and export only.</span></div>
+            </div>
+          </section>
+
+          <section id="adminPanelShared" class="admin-panel" data-admin-panel-content="shared">
+            <div class="admin-card">
+              <h3 data-i18n="sharedConfig.title">Shared settings</h3>
+              <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project.</p>
+              <div id="sharedConfigFields" class="shared-config-fields"></div>
+              <div class="config-actions">
+                <button type="button" class="btn btn-ghost" id="btnDiscoverSharedConfig"><span data-icon="search"></span> <span data-i18n="sharedConfig.discover">Discover shared config</span></button>
+                <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
+              </div>
+              <div id="sharedConfigStatus" class="config-status"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- Task creation / edit modal -->
@@ -89,51 +212,6 @@
         <button id="modalCancel" type="button" class="btn btn-ghost" data-i18n="action.cancel">Cancel</button>
         <button id="btnSaveTask" type="submit" form="taskForm" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="action.save">Save</span></button>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- Configuration screen / "admin mode": choosing the source Google Sheet -->
-<div id="configOverlay" class="config-overlay">
-  <div class="config-box">
-    <h2><span data-icon="link2"></span> <span data-i18n="config.connectTitle">Connect to a Google Sheet</span></h2>
-    <p data-i18n="config.connectDesc">Paste the URL (or ID) of the Google Sheet to use as the data source for this plan.
-       You can switch sheets at any time via the settings button in the toolbar.</p>
-    <input type="text" id="configSheetUrl" data-i18n-placeholder="config.sheetUrlPlaceholder" placeholder="https://docs.google.com/spreadsheets/d/…">
-    <div class="config-actions">
-      <button id="btnConfigCancel" class="btn btn-ghost" type="button" data-i18n="action.cancel" style="display:none;">Cancel</button>
-      <button id="btnConfigConnect" class="btn btn-primary" type="button" data-i18n="config.connect">Connect</button>
-    </div>
-    <div id="configStatus" class="config-status"></div>
-
-    <div class="install-divider" data-i18n="install.or">or</div>
-    <p data-i18n="install.desc">Don't have a sheet yet? Create one automatically, pre-filled with a sample plan.</p>
-    <div class="config-actions">
-      <button id="btnInstallPlanner" class="btn btn-ghost" type="button"><span data-icon="folder"></span> <span data-i18n="install.run">Create a workbook for me</span></button>
-    </div>
-    <div id="installStatus" class="config-status"></div>
-
-    <div id="adminsSection" class="admins-section">
-      <h2><span data-icon="settings"></span> <span data-i18n="admins.title">Project Admins</span></h2>
-      <p data-i18n="admins.desc">Only these Google accounts can edit this project (create/move/delete tasks,
-         switch the source sheet). Leave empty so everyone with access to this app can edit.</p>
-      <textarea id="adminsInput" class="admins-textarea" rows="4" data-i18n-placeholder="admins.placeholder" placeholder="alice@example.com&#10;bob@example.com"></textarea>
-      <div class="config-actions">
-        <button type="button" class="btn btn-primary" id="btnSaveAdmins"><span data-icon="save"></span> <span data-i18n="admins.save">Save Admins</span></button>
-      </div>
-      <div id="adminsStatus" class="config-status"></div>
-    </div>
-
-    <div id="sharedConfigSection" class="admins-section">
-      <h2><span data-icon="settings"></span> <span data-i18n="sharedConfig.title">Shared settings</span></h2>
-      <p data-i18n="sharedConfig.desc">Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...).
-         Affects this deployment for everyone — same idea as the settings screen in rag/backlog.</p>
-      <div id="sharedConfigFields"></div>
-      <div class="config-actions">
-        <button type="button" class="btn btn-ghost" id="btnDiscoverSharedConfig"><span data-icon="search"></span> <span data-i18n="sharedConfig.discover">Discover shared config</span></button>
-        <button type="button" class="btn btn-primary" id="btnSaveSharedConfig"><span data-icon="save"></span> <span data-i18n="sharedConfig.save">Save settings</span></button>
-      </div>
-      <div id="sharedConfigStatus" class="config-status"></div>
     </div>
   </div>
 </div>

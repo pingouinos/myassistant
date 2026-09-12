@@ -274,6 +274,35 @@ L'inventaire de ce que `planner` consomme a tranché : `PROJETS`, `PERSONNES`, `
 
 ---
 
+## D-019 — Profils Planner dans un onglet `Users` et administration dédiée
+
+**Date** : 2026-09-12 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §5.4 · **Issue** : #94
+
+**Décision.** `planner` remplace la popup de configuration et la zone de texte
+des administrateurs par une page d'administration dédiée. L'ACL canonique est
+l'onglet `Users`, avec les colonnes `Email`, `Role`, `Updated At`, `Updated By`
+et trois profils fermés : `admin`, `editor`, `viewer`. Le premier administre le
+projet et ses accès, le deuxième modifie le Gantt, le troisième consulte et
+exporte. Tous les contrôles sont appliqués côté serveur ; l'interface ne fait
+que refléter les capacités reçues.
+
+**Migration et compatibilité.** Un onglet historique `Admins` non vide est lu
+comme une liste d'admins puis renommé et enrichi au premier changement d'accès,
+ou explicitement avec `scripts/migrate-planner-users.mjs`. Sans onglet ou avec
+une liste vide, le mode ouvert historique est conservé. Sa première mutation
+crée `Users` et inscrit l'appelant comme administrateur avant d'ajouter le
+membre demandé. Créer un onglet `Users` vide dans les modèles est donc écarté :
+il verrouillerait immédiatement tout nouveau classeur.
+
+**Garde-fous.** Une fois `Users` présent, une ligne invalide, un rôle inconnu,
+un doublon, la coexistence de `Users` et `Admins`, ou l'absence d'admin bloque
+les accès gérés. Les mutations utilisent un verrou Apps Script, invalident le
+cache et refusent la suppression ou la rétrogradation du dernier admin. Les
+droits Drive et le contrôle d'accès de la webapp restent nécessaires et ne sont
+jamais remplacés par cette ACL applicative.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
