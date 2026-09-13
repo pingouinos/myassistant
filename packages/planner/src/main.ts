@@ -16,6 +16,8 @@ import {
   discoverSharedConfig
 } from './service/config';
 import type { ProjectMemberInput } from './service/access';
+import { getTagsList, upsertTag, deleteTag } from './service/tags';
+import type { TagInput } from './service/tags';
 import { setupSampleSheet } from './service/setup';
 import { installPlanner, InstallResult } from './install';
 import type { TaskFormData } from './service/tasks';
@@ -51,6 +53,9 @@ export const api = {
   getSharedConfigValues,
   setSharedConfigValues: (values: Record<string, string>) => setSharedConfigValues(values),
   discoverSharedConfig,
+  getTags: (forceRefresh?: boolean) => getTagsList(!!forceRefresh),
+  upsertTag: (payload: TagInput) => upsertTag(payload),
+  deleteTag,
   setupSampleSheet,
   installPlanner: (): InstallResult => installPlanner(),
   getProjectData,

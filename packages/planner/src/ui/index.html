@@ -98,6 +98,9 @@
           <button type="button" class="admin-nav-item" data-admin-panel="users">
             <span data-icon="users"></span><span data-i18n="admin.navUsers">Users & access</span>
           </button>
+          <button type="button" class="admin-nav-item" data-admin-panel="tags">
+            <span data-icon="tag"></span><span data-i18n="admin.navTags">Tags</span>
+          </button>
           <button type="button" class="admin-nav-item" data-admin-panel="shared">
             <span data-icon="settings"></span><span data-i18n="admin.navShared">Shared settings</span>
           </button>
@@ -177,6 +180,44 @@
               <div><strong data-i18n="members.roleAdmin">Administrator</strong><span data-i18n="members.roleAdminDesc">Planning, users and settings.</span></div>
               <div><strong data-i18n="members.roleEditor">Editor</strong><span data-i18n="members.roleEditorDesc">Can update tasks and dependencies.</span></div>
               <div><strong data-i18n="members.roleViewer">Viewer</strong><span data-i18n="members.roleViewerDesc">Read, filter and export only.</span></div>
+            </div>
+          </section>
+
+          <section id="adminPanelTags" class="admin-panel" data-admin-panel-content="tags">
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div>
+                  <h3 data-i18n="tags.title">Tags</h3>
+                  <p data-i18n="tags.desc">Give tags a color so they stand out as labels in the plan.</p>
+                </div>
+              </div>
+
+              <form id="tagAddForm" class="member-add-form">
+                <div class="form-field">
+                  <label for="tagName" data-i18n="tags.name">Name</label>
+                  <input type="text" id="tagName" data-i18n-placeholder="tags.namePlaceholder" placeholder="urgent" required>
+                </div>
+                <div class="form-field member-role-field">
+                  <label for="tagColor" data-i18n="tags.color">Color</label>
+                  <input type="color" id="tagColor" value="#4f8cff">
+                </div>
+                <button type="submit" class="btn btn-primary"><span data-icon="plus"></span> <span data-i18n="tags.add">Add tag</span></button>
+              </form>
+
+              <div class="members-table-wrap">
+                <table class="members-table">
+                  <thead>
+                    <tr>
+                      <th data-i18n="tags.name">Name</th>
+                      <th data-i18n="tags.color">Color</th>
+                      <th class="member-actions-heading" data-i18n="members.actions">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tagsTableBody"></tbody>
+                </table>
+                <div id="tagsEmpty" class="members-empty" hidden data-i18n="tags.empty">No tags yet.</div>
+              </div>
+              <div id="tagsStatus" class="config-status"></div>
             </div>
           </section>
 

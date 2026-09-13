@@ -279,7 +279,7 @@ Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devie
     └── Planner/   (planner y crée MyAssistant_Planner lui-même)
   ```
   Enregistre directement les ScriptProperties de rag (`setConfigValues`, plus besoin de vérifier puis cliquer "Enregistrer" séparément) et publie les classeurs partagés + les ID des dossiers `Backlog/`/`Planner/` dans le fichier de découverte.
-- **`backlog`** (`packages/backlog/src/install/`, bouton "Installation" dans Réglages) et **`planner`** (`packages/planner/src/install/`, bouton "Create a workbook for me" sur l'écran de connexion — visible même sans classeur actif, contrairement aux Réglages partagés qui exigent déjà un projet actif) créent chacun leur propre classeur (`ACTIONS` pour l'un, `Tasks`+`Resources` pour l'autre — `planner` réutilise `setupSampleSheet` pour le jeu d'exemple, pas une troisième copie) dans le dossier publié par `rag` — jamais l'inverse, aucun des deux n'a besoin de connaître le schéma de l'autre ni celui de `rag`. Si `rag` n'a pas encore été installé, le classeur est quand même créé (à la racine du Drive plutôt que dans le bon dossier) — jamais bloquant.
+- **`backlog`** (`packages/backlog/src/install/`, bouton "Installation" dans Réglages) et **`planner`** (`packages/planner/src/install/`, bouton "Create a workbook for me" sur l'écran de connexion — visible même sans classeur actif, contrairement aux Réglages partagés qui exigent déjà un projet actif) créent chacun leur propre classeur (`ACTIONS` pour l'un, `Tasks`+`Resources`+`Tags` pour l'autre — `planner` réutilise `setupSampleSheet` pour le jeu d'exemple, pas une troisième copie) dans le dossier publié par `rag` — jamais l'inverse, aucun des deux n'a besoin de connaître le schéma de l'autre ni celui de `rag`. Si `rag` n'a pas encore été installé, le classeur est quand même créé (à la racine du Drive plutôt que dans le bon dossier) — jamais bloquant.
 - **Découverte** (`core/drive`'s `DriveIndex.writeSharedConfig`/`discoverSharedConfig`) : chaque installation publie ses propres ID dans un fichier `myassistant-config.json` sur le Drive du compte — retrouvé **par nom**, jamais par ID. `writeSharedConfig` **fusionne** à l'existant plutôt que d'écraser : les trois installations sont indépendantes et peuvent s'exécuter dans n'importe quel ordre sans s'effacer l'une l'autre. `backlog`/`planner` ont aussi un bouton "Découvrir la config partagée" pour relire manuellement ce fichier et pré-remplir un champ (utile si un ID a été saisi à la main plutôt que via Installation).
 
 **Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — aucune des trois installations n'élimine le geste d'ouvrir chacun des trois écrans Réglages au moins une fois. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre — mais chaque bouton "Installation" écrit désormais directement les siennes, un seul clic par module au lieu de "vérifier les champs puis cliquer Enregistrer".
@@ -976,8 +976,8 @@ Aucune synchronisation bidirectionnelle : rien à arbitrer, aucun conflit possib
 - Chemin critique calculé côté serveur (`scheduling/`), testable hors GAS.
 
 **Administration et profils d'accès.** L'administration de `planner` est une
-page dédiée, distincte du Gantt, avec trois sections : projet actif,
-utilisateurs et réglages partagés. Les accès propres à un classeur vivent dans
+page dédiée, distincte du Gantt, avec quatre sections : projet actif,
+utilisateurs, tags et réglages partagés. Les accès propres à un classeur vivent dans
 son onglet `Users` (`Email`, `Role`, `Updated At`, `Updated By`) et acceptent
 exactement trois profils : `admin`, `editor`, `viewer`. `admin` gère le planning,
 les utilisateurs et la configuration ; `editor` modifie uniquement le planning ;
@@ -985,6 +985,17 @@ les utilisateurs et la configuration ; `editor` modifie uniquement le planning ;
 le profil requis : masquer un contrôle dans le navigateur n'est jamais une
 autorisation. Une ACL structurée invalide échoue fermée et doit toujours garder
 au moins un administrateur.
+
+**Tags colorés.** Chaque classeur `planner` a son propre onglet `Tags`
+(`Name`, `Color`) faisant la correspondance nom de tag → couleur, affichée en
+étiquette dans la grille du Gantt. Un tag saisi sur une tâche sans encore
+figurer dans ce registre s'y auto-enregistre avec une couleur de palette
+cyclique ; un administrateur peut ensuite l'ajuster (ou supprimer l'entrée —
+le tag reste alors en texte libre sur les tâches, simplement sans couleur)
+depuis la section "Tags" de l'administration. Volontairement scopé au
+classeur d'un seul projet (comme `Resources`), pas dans `core/referentiel` :
+contrairement à `LABELS`, ce n'est pas un vocabulaire partagé entre
+`rag`/`backlog`/`planner`.
 
 L'ancien onglet `Admins` reste lisible temporairement et chaque ligne y vaut
 `admin`. Son absence ou une liste vide conserve le mode ouvert historique. La

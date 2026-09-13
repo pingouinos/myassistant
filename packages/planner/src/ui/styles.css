@@ -254,6 +254,22 @@ button {
 .status-pill.saved { background: #e6f7ef; color: var(--color-success); }
 .status-pill.error { background: #fdecec; color: var(--color-danger); }
 
+/* Étiquette colorée d'un tag — couleur de fond fournie inline par tag
+   (registre "Tags", voir tagColor_ dans client.js), le texte alterne
+   noir/blanc selon le contraste (tagTextColor_). */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  margin: 1px 3px 1px 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.tags-chip-preview { margin-top: 6px; min-height: 20px; }
+
 .lang-switch {
   display: inline-flex;
   flex-shrink: 0;
@@ -695,6 +711,8 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
 .member-delete { padding: 6px 8px; }
 .members-empty { padding: 24px; color: var(--color-text-muted); font-size: 13px; text-align: center; }
 .members-empty[hidden] { display: none; }
+.tag-color-input { min-width: 60px; height: 33px; padding: 2px 4px; cursor: pointer; }
+.tag-name-cell { display: flex; align-items: center; gap: 8px; }
 .role-guide { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
 .role-guide > div { padding: 13px 14px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-panel); }
 .role-guide strong, .role-guide span { display: block; }

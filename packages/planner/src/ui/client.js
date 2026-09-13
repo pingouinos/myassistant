@@ -83,6 +83,7 @@ var STRINGS = {
     'admin.navLabel': "Sections d'administration",
     'admin.navProject': 'Projet',
     'admin.navUsers': 'Utilisateurs et accès',
+    'admin.navTags': 'Tags',
     'admin.navShared': 'Réglages partagés',
     'admin.openSheet': 'Ouvrir la feuille',
     'admin.projectId': 'ID du classeur',
@@ -122,6 +123,16 @@ var STRINGS = {
     'members.saved': 'Accès de {email} enregistré.',
     'members.deleted': 'Accès de {email} supprimé.',
     'members.selfRoleChanged': 'Votre profil a changé. Retour au planning.',
+    'tags.title': 'Tags',
+    'tags.desc': 'Attribuez une couleur aux tags pour les distinguer sous forme d’étiquettes dans le planning.',
+    'tags.name': 'Nom',
+    'tags.namePlaceholder': 'urgent',
+    'tags.color': 'Couleur',
+    'tags.add': 'Ajouter un tag',
+    'tags.empty': 'Aucun tag pour le moment.',
+    'tags.confirmDelete': 'Supprimer le tag « {name} » ? Il restera sur les tâches concernées, mais sans couleur.',
+    'tags.saved': 'Tag « {name} » enregistré.',
+    'tags.deleted': 'Tag « {name} » supprimé.',
     'sharedConfig.title': 'Réglages partagés',
     'sharedConfig.desc': "Propriétés de script de ce projet Apps Script (feuille référentiel, e-mail d'alerte...). Affecte ce déploiement pour tout le monde — même principe que l'écran de réglages de rag/backlog.",
     'sharedConfig.save': 'Enregistrer les réglages',
@@ -252,6 +263,7 @@ var STRINGS = {
     'admin.navLabel': 'Administration sections',
     'admin.navProject': 'Project',
     'admin.navUsers': 'Users & access',
+    'admin.navTags': 'Tags',
     'admin.navShared': 'Shared settings',
     'admin.openSheet': 'Open sheet',
     'admin.projectId': 'Spreadsheet ID',
@@ -291,6 +303,16 @@ var STRINGS = {
     'members.saved': 'Access for {email} saved.',
     'members.deleted': 'Access for {email} removed.',
     'members.selfRoleChanged': 'Your profile changed. Returning to the planning.',
+    'tags.title': 'Tags',
+    'tags.desc': 'Give tags a color so they stand out as labels in the plan.',
+    'tags.name': 'Name',
+    'tags.namePlaceholder': 'urgent',
+    'tags.color': 'Color',
+    'tags.add': 'Add tag',
+    'tags.empty': 'No tags yet.',
+    'tags.confirmDelete': 'Delete tag "{name}"? It stays on the tasks that use it, just without a color.',
+    'tags.saved': 'Tag "{name}" saved.',
+    'tags.deleted': 'Tag "{name}" deleted.',
     'sharedConfig.title': 'Shared settings',
     'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone — same idea as the settings screen in rag/backlog.',
     'sharedConfig.save': 'Save settings',
@@ -406,6 +428,7 @@ function applyTranslations() {
   if (adminPage && !adminPage.hidden) {
     renderAdminProjectSummary_();
     renderMembersTable_();
+    renderTagsTable_();
     var banner = document.getElementById('accessModeBanner');
     if (banner && !banner.hidden) banner.textContent = t('members.openMode');
   }
@@ -447,7 +470,7 @@ function buildGanttColumns_() {
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     hiddenColumns_.tags ? null : { name: 'tags', label: t('gantt.colTags'), width: 130, align: 'center', resize: true,
-      template: function (task) { return (task.tags || []).map(function (tag) { return '#' + tag; }).join(' '); } },
+      template: function (task) { return (task.tags || []).map(tagChipHtml_).join(''); } },
     // sort: true active le tri au clic sur l'en-tête — DHTMLX trie les
     // frères et sœurs à chaque niveau de la hiérarchie (sans la casser),
     // c'est un tri d'affichage uniquement : l'ordre des lignes de la
@@ -498,6 +521,7 @@ var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
 var currentSchema = null;
 var currentResourcesList = []; // liste de référence lue depuis l'onglet "Resources" (facultatif)
+var currentTagsList_ = []; // registre nom -> couleur lu depuis l'onglet "Tags" (facultatif), voir tagColor_
 var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
 
@@ -588,7 +612,8 @@ var ICON_PATHS = {
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line>',
   chevronsDown: '<polyline points="7 13 12 18 17 13"></polyline><polyline points="7 6 12 11 17 6"></polyline>',
   arrowLeft: '<line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline>',
-  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>'
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+  tag: '<path d="M20.59 13.41L11 3.83A2 2 0 0 0 9.59 3.24H4a1 1 0 0 0-1 1v5.59a2 2 0 0 0 .59 1.41l9.58 9.59a2 2 0 0 0 2.82 0l4.6-4.6a2 2 0 0 0 0-2.82z"></path><line x1="7" y1="7.5" x2="7.01" y2="7.5"></line>'
 };
 
 /** Construit le balisage SVG d'une icône (voir ICON_PATHS). */
@@ -1305,6 +1330,9 @@ function wireConfigEvents_() {
   document.getElementById('memberAddForm').addEventListener('submit', handleAddMember_);
   document.getElementById('membersTableBody').addEventListener('change', handleMemberRoleChange_);
   document.getElementById('membersTableBody').addEventListener('click', handleMemberDelete_);
+  document.getElementById('tagAddForm').addEventListener('submit', handleAddTag_);
+  document.getElementById('tagsTableBody').addEventListener('change', handleTagColorChange_);
+  document.getElementById('tagsTableBody').addEventListener('click', handleTagDelete_);
   document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
   document.getElementById('btnDiscoverSharedConfig').addEventListener('click', handleDiscoverSharedConfig_);
 }
@@ -1318,6 +1346,7 @@ function selectAdminPanel_(name) {
     panel.classList.toggle('active', panel.dataset.adminPanelContent === name);
   });
   if (name === 'users') renderMembersSection_();
+  if (name === 'tags') renderTagsSection_();
   if (name === 'shared') renderSharedConfigSection_();
 }
 
@@ -1454,6 +1483,100 @@ function handleMemberDelete_(event) {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .deleteProjectMember(email);
+}
+
+// ----------------------------------------------------------------------
+// Panneau d'administration "Tags" — même structure que "Users" ci-dessus
+// (formulaire d'ajout + tableau), voir tagColor_/tagChipHtml_ pour le
+// rendu des étiquettes colorées côté planning.
+// ----------------------------------------------------------------------
+function renderTagsSection_() {
+  if (!currentProjectInfo || !canAdminister_) return;
+  var statusEl = document.getElementById('tagsStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (tags) {
+      currentTagsList_ = tags || [];
+      renderTagsTable_();
+      statusEl.innerHTML = '';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .getTags(false);
+}
+
+function renderTagsTable_() {
+  var body = document.getElementById('tagsTableBody');
+  var empty = document.getElementById('tagsEmpty');
+  if (!body || !empty) return;
+  body.innerHTML = currentTagsList_.map(function (tag) {
+    return '<tr>' +
+      '<td><div class="tag-name-cell">' + tagChipHtml_(tag.name) + '</div></td>' +
+      '<td><input type="color" class="tag-color-input" data-tag-name="' + attr_(tag.name) + '" value="' + attr_(tag.color || DEFAULT_TAG_COLOR_) + '" ' +
+        'aria-label="' + attr_(t('tags.color') + ' — ' + tag.name) + '"></td>' +
+      '<td class="member-actions"><button type="button" class="btn btn-danger btn-icon tag-delete" ' +
+        'data-tag-name="' + attr_(tag.name) + '" title="' + attr_(t('action.delete')) + '" aria-label="' +
+        attr_(t('action.delete') + ' ' + tag.name) + '">' + iconSvg_('trash2') + '</button></td>' +
+      '</tr>';
+  }).join('');
+  empty.hidden = currentTagsList_.length > 0;
+}
+
+function handleAddTag_(event) {
+  event.preventDefault();
+  var nameInput = document.getElementById('tagName');
+  var colorInput = document.getElementById('tagColor');
+  saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
+    nameInput.value = '';
+  });
+}
+
+function handleTagColorChange_(event) {
+  var input = event.target.closest('.tag-color-input');
+  if (!input) return;
+  saveTag_({ name: input.dataset.tagName, color: input.value });
+}
+
+function saveTag_(payload, onSuccess) {
+  var statusEl = document.getElementById('tagsStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (tags) {
+      currentTagsList_ = tags || [];
+      renderTagsTable_();
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t('tags.saved', { name: payload.name })) + '</div>';
+      if (onSuccess) onSuccess();
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+      renderTagsTable_();
+    })
+    .upsertTag(payload);
+}
+
+function handleTagDelete_(event) {
+  var button = event.target.closest('.tag-delete');
+  if (!button) return;
+  var name = button.dataset.tagName;
+  if (!confirm(t('tags.confirmDelete', { name: name }))) return;
+  var statusEl = document.getElementById('tagsStatus');
+  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
+
+  google.script.run
+    .withSuccessHandler(function (tags) {
+      currentTagsList_ = tags || [];
+      renderTagsTable_();
+      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
+        escapeHtml_(t('tags.deleted', { name: name })) + '</div>';
+    })
+    .withFailureHandler(function (err) {
+      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
+    })
+    .deleteTag(name);
 }
 
 /**
@@ -1659,6 +1782,7 @@ function seedThenLoad_(info, overwrite) {
 function renderProject_(data) {
   currentSchema = data.schema;
   currentResourcesList = data.resources || [];
+  currentTagsList_ = data.tags || [];
   currentTasksById = {};
   var skippedTaskNames = [];
 
@@ -2105,6 +2229,7 @@ function openTaskModal_(task, presetDefaults) {
   document.getElementById('btnSaveTask').style.display = isReadOnly_ ? 'none' : '';
   wireColorPicker_(form);
   wireResourcePicker_(form);
+  wireTagsPicker_(form);
   wireDurationSync_(form);
 
   // Lecture seule : verrouille tout le formulaire d'un coup plutôt que de
@@ -2267,6 +2392,35 @@ function buildResourcePickerHtml_(currentValue) {
          '<input type="hidden" id="inputResource" value="' + attr_(currentValue) + '">';
 }
 
+var DEFAULT_TAG_COLOR_ = '#eef1f5';
+
+/** Couleur enregistrée pour ce tag (onglet "Tags", voir currentTagsList_) — gris neutre si le tag n'a pas encore de couleur assignée. */
+function tagColor_(name) {
+  var key = String(name || '').toLowerCase();
+  for (var i = 0; i < currentTagsList_.length; i++) {
+    if (currentTagsList_[i].name.toLowerCase() === key) return currentTagsList_[i].color || DEFAULT_TAG_COLOR_;
+  }
+  return DEFAULT_TAG_COLOR_;
+}
+
+/** Noir ou blanc selon la luminance perçue du fond — garde le texte de l'étiquette lisible quelle que soit la couleur choisie. */
+function tagTextColor_(hexColor) {
+  var hex = String(hexColor || '').replace('#', '');
+  if (hex.length !== 6) return '#1f2937';
+  var r = parseInt(hex.substring(0, 2), 16);
+  var g = parseInt(hex.substring(2, 4), 16);
+  var b = parseInt(hex.substring(4, 6), 16);
+  var luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.6 ? '#1f2937' : '#ffffff';
+}
+
+/** Étiquette colorée d'un tag (grille Gantt, aperçu de la modale) — voir .tag-chip dans styles.css. */
+function tagChipHtml_(name) {
+  var color = tagColor_(name);
+  return '<span class="tag-chip" style="background:' + attr_(color) + ';color:' + attr_(tagTextColor_(color)) + ';">' +
+    escapeHtml_(name) + '</span>';
+}
+
 /** Tags déjà utilisés sur au moins une tâche du projet courant, triés — sert de suggestions pour buildTagsPickerHtml_. */
 function computeKnownTags_() {
   var seen = {};
@@ -2295,7 +2449,19 @@ function buildTagsPickerHtml_(currentTags) {
 
   return '<input type="text" id="inputTags" name="tags" list="tagsDatalist" placeholder="' + attr_(t('field.tagsPlaceholder')) + '" value="' + attr_((currentTags || []).join(', ')) + '">' +
          '<datalist id="tagsDatalist">' + options + '</datalist>' +
+         '<div id="tagsChipPreview" class="tags-chip-preview">' + (currentTags || []).map(tagChipHtml_).join('') + '</div>' +
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
+}
+
+/** Aperçu live des étiquettes colorées pendant la saisie — le tag garde sa couleur si déjà connue (currentTagsList_), sinon la couleur par défaut jusqu'à l'enregistrement (auto-assignée côté serveur, voir ensureTagsRegistered). */
+function wireTagsPicker_(form) {
+  var input = form.querySelector('#inputTags');
+  var preview = form.querySelector('#tagsChipPreview');
+  if (!input || !preview) return;
+
+  input.addEventListener('input', function () {
+    preview.innerHTML = splitCommaList_(input.value).map(tagChipHtml_).join('');
+  });
 }
 
 /**

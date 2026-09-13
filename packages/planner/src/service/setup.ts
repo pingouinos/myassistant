@@ -8,6 +8,7 @@
 import { PLANNER_TASKS_HEADERS } from '@myassistant/core';
 import { getActiveSpreadsheetId, assertIsAdmin } from './config';
 import { SHEET_NAME, RESOURCES_SHEET_NAME } from './schema';
+import { TAGS_SHEET_NAME } from './tags';
 import { clearAllCaches } from './cache';
 
 export interface SetupResult {
@@ -78,6 +79,30 @@ export function setupSampleSheet(overwrite: boolean): SetupResult {
     resourcesSheet.getRange(2, 1, 4, 1).setValues([['Alice'], ['Bob'], ['Chloe'], ['David']]);
     resourcesSheet.setFrozenRows(1);
     resourcesSheet.autoResizeColumns(1, 1);
+  }
+
+  // Couleurs des tags de l'exemple ci-dessus — mêmes valeurs que
+  // PLANNER_SAMPLE_TAGS dans scripts/lib/sheet-schemas.mjs, à garder
+  // synchrones (voir en-tête de ce fichier).
+  if (!ss.getSheetByName(TAGS_SHEET_NAME)) {
+    const tagsSheet = ss.insertSheet(TAGS_SHEET_NAME);
+    const tagRows: unknown[][] = [
+      ['scoping', '#4f8cff'],
+      ['docs', '#f5a623'],
+      ['sign-off', '#7ed321'],
+      ['design', '#d0021b'],
+      ['architecture', '#9013fe'],
+      ['backend', '#50e3c2'],
+      ['dev', '#b8860b'],
+      ['frontend', '#ff6f91'],
+      ['qa', '#4f8cff'],
+      ['testing', '#f5a623'],
+      ['launch', '#7ed321']
+    ];
+    tagsSheet.getRange(1, 1, 1, 2).setValues([['Name', 'Color']]).setFontWeight('bold').setBackground('#f1f3f4');
+    tagsSheet.getRange(2, 1, tagRows.length, 2).setValues(tagRows);
+    tagsSheet.setFrozenRows(1);
+    tagsSheet.autoResizeColumns(1, 2);
   }
 
   clearAllCaches();
