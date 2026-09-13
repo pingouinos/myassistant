@@ -16,15 +16,17 @@ import { ensureWorkbook } from '../data';
 
 export const PLANNER_TASKS_HEADERS = ['ID', 'Task', 'Parent', 'Start Date', 'End Date', 'Progress', 'Dependencies', 'Resource', 'Tags', 'Color', 'Notes', 'Locked'];
 export const PLANNER_RESOURCES_HEADERS = ['Name'];
+export const PLANNER_TAGS_HEADERS = ['Name', 'Color'];
 
-/** Crée (ou complète) un classeur Tasks + Resources vide pour un projet. */
+/** Crée (ou complète) un classeur Tasks + Resources + Tags vide pour un projet. */
 export function ensurePlannerWorkbook(spreadsheetId: string, title: string, parentFolderId?: string): string {
   return ensureWorkbook(
     spreadsheetId,
     title,
     [
       ['Tasks', PLANNER_TASKS_HEADERS],
-      ['Resources', PLANNER_RESOURCES_HEADERS]
+      ['Resources', PLANNER_RESOURCES_HEADERS],
+      ['Tags', PLANNER_TAGS_HEADERS]
     ],
     parentFolderId
   );
