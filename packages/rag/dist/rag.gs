@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : ce80f18 — 2026-09-12T22:03:12.182Z
+ * Build   : 40eff18 — 2026-09-13T16:17:41.374Z
  */
-var BUILD_INFO = { sha: 'ce80f18', date: '2026-09-12T22:03:12.182Z' };
+var BUILD_INFO = { sha: '40eff18', date: '2026-09-13T16:17:41.374Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1925,13 +1925,15 @@ ${stack}`
   // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
   var PLANNER_RESOURCES_HEADERS = ["Name"];
+  var PLANNER_TAGS_HEADERS = ["Name", "Color"];
   function ensurePlannerWorkbook(spreadsheetId, title, parentFolderId) {
     return ensureWorkbook(
       spreadsheetId,
       title,
       [
         ["Tasks", PLANNER_TASKS_HEADERS],
-        ["Resources", PLANNER_RESOURCES_HEADERS]
+        ["Resources", PLANNER_RESOURCES_HEADERS],
+        ["Tags", PLANNER_TAGS_HEADERS]
       ],
       parentFolderId
     );
