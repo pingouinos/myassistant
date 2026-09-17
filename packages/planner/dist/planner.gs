@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 37f4710 — 2026-09-17T13:14:29.977Z
+ * Build   : eff711a — 2026-09-17T15:46:07.057Z
  */
-var BUILD_INFO = { sha: '37f4710', date: '2026-09-17T13:14:29.977Z' };
+var BUILD_INFO = { sha: 'eff711a', date: '2026-09-17T15:46:07.057Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5717,14 +5717,48 @@ function buildTagsPickerHtml_(currentTags) {
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
-/** Aper\xE7u live des \xE9tiquettes color\xE9es pendant la saisie \u2014 le tag garde sa couleur si d\xE9j\xE0 connue (currentTagsList_), sinon la couleur par d\xE9faut jusqu'\xE0 l'enregistrement (auto-assign\xE9e c\xF4t\xE9 serveur, voir ensureTagsRegistered). */
+/**
+ * Aper\xE7u live des \xE9tiquettes color\xE9es pendant la saisie \u2014 le tag garde sa
+ * couleur si d\xE9j\xE0 connue (currentTagsList_), sinon la couleur par d\xE9faut
+ * jusqu'\xE0 l'enregistrement (auto-assign\xE9e c\xF4t\xE9 serveur, voir
+ * ensureTagsRegistered).
+ *
+ * R\xE9g\xE9n\xE8re aussi le <datalist> \xE0 chaque frappe (issue #104) : un
+ * <datalist> HTML5 filtre ses <option> par pr\xE9fixe sur la valeur
+ * *enti\xE8re* du champ, alors qu'\`#inputTags\` contient toute la liste
+ * "tag1, tag2, ..." s\xE9par\xE9e par des virgules \u2014 d\xE8s que le champ n'est
+ * plus vide (donc d\xE8s l'\xE9dition d'une t\xE2che d\xE9j\xE0 tagu\xE9e, ou d\xE8s le
+ * deuxi\xE8me tag saisi), aucune <option> ("design") ne commence plus par
+ * la valeur du champ ("urgent, ") et la liste propos\xE9e par le navigateur
+ * para\xEEt vide. On reconstruit donc les <option> avec le pr\xE9fixe d\xE9j\xE0
+ * saisi ("urgent, design") pour que le filtrage natif porte sur le
+ * segment en cours de frappe uniquement.
+ */
 function wireTagsPicker_(form) {
   var input = form.querySelector('#inputTags');
   var preview = form.querySelector('#tagsChipPreview');
+  var datalist = form.querySelector('#tagsDatalist');
   if (!input || !preview) return;
 
+  function refreshSuggestions() {
+    if (!datalist) return;
+    var value = input.value;
+    var lastComma = value.lastIndexOf(',');
+    var prefix = lastComma === -1 ? '' : value.slice(0, lastComma + 1).replace(/,?\\s*$/, ', ');
+    var committed = splitCommaList_(lastComma === -1 ? '' : value.slice(0, lastComma));
+    var committedKeys = {};
+    committed.forEach(function (tag) { committedKeys[tag.toLowerCase()] = true; });
+
+    datalist.innerHTML = computeTagSuggestions_()
+      .filter(function (tag) { return !committedKeys[tag.toLowerCase()]; })
+      .map(function (tag) { return '<option value="' + attr_(prefix + tag) + '">'; })
+      .join('');
+  }
+
+  refreshSuggestions();
   input.addEventListener('input', function () {
     preview.innerHTML = splitCommaList_(input.value).map(tagChipHtml_).join('');
+    refreshSuggestions();
   });
 }
 
