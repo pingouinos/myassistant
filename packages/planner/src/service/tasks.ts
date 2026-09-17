@@ -391,7 +391,7 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
     const dragged = tasks.find(t => t.id === draggedId);
     const target = tasks.find(t => t.id === targetId);
     if (!dragged || !target) throw new Error('Task not found.');
-    if ((dragged.parent || '') !== (target.parent || '')) {
+    if (effectiveParent(dragged, tasks) !== effectiveParent(target, tasks)) {
       throw new Error('Tasks must have the same parent to be reordered this way.');
     }
 
@@ -424,6 +424,23 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
 // -------------------------------------------------------------------
 // Fonctions internes
 // -------------------------------------------------------------------
+
+/**
+ * Parent "effectif" d'une tâche pour la validation de reorderTask — même
+ * règle que resolveGanttParentId_/validParentTaskId côté client (voir
+ * client.js/gantt-adapter.js) : une tâche parente sans dates propres n'est
+ * jamais rendue dans le Gantt, donc ses enfants y apparaissent à plat, au
+ * niveau racine, aux yeux de l'utilisateur ET de DHTMLX. Comparer les
+ * `parent` bruts ici (plutôt que ce parent "tel qu'affiché") rejetait à
+ * tort, avec "Tasks must have the same parent...", tout réordonnancement
+ * entre ces enfants "orphelins visuellement" et de vraies tâches racines —
+ * pourtant un glisser-déposer parfaitement cohérent à l'écran.
+ */
+export function effectiveParent(task: Task, tasks: Task[]): string {
+  if (!task.parent || task.parent === task.id) return '';
+  const parentTask = tasks.find(t => t.id === task.parent);
+  return (parentTask && parentTask.start && parentTask.end) ? task.parent : '';
+}
 
 function persistScheduleUpdates(updates: CascadeResult['updates'], schema: Schema, sheet: GoogleAppsScript.Spreadsheet.Sheet): void {
   updates.forEach(u => {

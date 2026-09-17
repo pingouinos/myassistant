@@ -1150,7 +1150,27 @@ function handleTaskReorder_(id) {
 
   setSaveStatus_('saving');
   google.script.run
-    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withSuccessHandler(function () {
+      // currentTasksById[x]._order pilote le tri de buildGanttPayload_ ; sans
+      // le mettre à jour ici, le nouvel ordre ne survit que tant que DHTMLX
+      // garde son propre état interne — le prochain renderGanttFromState_
+      // (reconstruction complète : autre CRUD, changement de projet, cache de
+      // session expiré) repartirait de l'ancien ordre et la tâche semblerait
+      // revenir toute seule à sa position d'origine. On réassigne aux
+      // frères et sœurs, dans leur nouvel ordre, le même ENSEMBLE de valeurs
+      // _order qu'ils avaient déjà (juste triées puis redistribuées) : ça
+      // encode le nouveau rang relatif sans jamais entrer en collision avec
+      // les _order d'une autre fratrie.
+      var orderValues = siblings
+        .map(function (sid) { var st = currentTasksById[sid]; return st ? st._order : undefined; })
+        .filter(function (v) { return v !== undefined; })
+        .sort(function (a, b) { return a - b; });
+      siblings.forEach(function (sid, i) {
+        var st = currentTasksById[sid];
+        if (st && orderValues[i] !== undefined) st._order = orderValues[i];
+      });
+      setSaveStatus_('saved');
+    })
     .withFailureHandler(function (err) {
       setSaveStatus_('error');
       showToast_(t('toast.reorderFailed') + errorMessage_(err), 'error');
