@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 4b8a594 — 2026-09-17T12:45:16.847Z
+ * Build   : 37f4710 — 2026-09-17T13:14:29.977Z
  */
-var BUILD_INFO = { sha: '4b8a594', date: '2026-09-17T12:45:16.847Z' };
+var BUILD_INFO = { sha: '37f4710', date: '2026-09-17T13:14:29.977Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5661,7 +5661,7 @@ function tagChipHtml_(name) {
     escapeHtml_(name) + '</span>';
 }
 
-/** Tags d\xE9j\xE0 utilis\xE9s sur au moins une t\xE2che du projet courant, tri\xE9s \u2014 sert de suggestions pour buildTagsPickerHtml_. */
+/** Tags d\xE9j\xE0 utilis\xE9s sur au moins une t\xE2che du projet courant, tri\xE9s \u2014 sert de base au panneau "Filtrer par tag" (filtrer sur un tag inutilis\xE9 ne donnerait jamais de r\xE9sultat). */
 function computeKnownTags_() {
   var seen = {};
   var tags = [];
@@ -5675,15 +5675,39 @@ function computeKnownTags_() {
 }
 
 /**
+ * Tags propos\xE9s en suggestion dans le champ de la modale de t\xE2che : le
+ * registre "Tags" (currentTagsList_, aliment\xE9 par l'\xE9cran d'administration
+ * et par ensureTagsRegistered c\xF4t\xE9 serveur) compl\xE9t\xE9 par computeKnownTags_
+ * en garde-fou. Sans currentTagsList_, un tag cr\xE9\xE9 depuis l'\xE9cran "Tags"
+ * mais pas encore pos\xE9 sur une t\xE2che n'apparaissait jamais dans la liste
+ * (issue #102) \u2014 seuls les tags d\xE9j\xE0 pr\xE9sents sur une t\xE2che charg\xE9e
+ * ressortaient de computeKnownTags_.
+ */
+function computeTagSuggestions_() {
+  var seen = {};
+  var tags = [];
+  currentTagsList_.forEach(function (tagDef) {
+    var key = tagDef.name.toLowerCase();
+    if (!seen[key]) { seen[key] = true; tags.push(tagDef.name); }
+  });
+  computeKnownTags_().forEach(function (tag) {
+    var key = tag.toLowerCase();
+    if (!seen[key]) { seen[key] = true; tags.push(tag); }
+  });
+  return tags.sort(function (a, b) { return a.localeCompare(b); });
+}
+
+/**
  * Champ texte libre pour les tags ("Alice, urgent") plut\xF4t qu'un
  * s\xE9lecteur \xE0 cases \xE0 cocher (contrairement \xE0 buildResourcePickerHtml_) :
  * il faut pouvoir cr\xE9er un nouveau tag \xE0 la vol\xE9e (issue #91), pas
  * seulement choisir parmi une liste ferm\xE9e. La balise <datalist> propose
- * les tags d\xE9j\xE0 utilis\xE9s ailleurs dans le projet en autocompl\xE9tion
- * native du navigateur, sans emp\xEAcher de taper un nom in\xE9dit.
+ * les tags existants (registre "Tags" + tags d\xE9j\xE0 pos\xE9s ailleurs dans le
+ * projet, voir computeTagSuggestions_) en autocompl\xE9tion native du
+ * navigateur, sans emp\xEAcher de taper un nom in\xE9dit.
  */
 function buildTagsPickerHtml_(currentTags) {
-  var options = computeKnownTags_().map(function (tag) {
+  var options = computeTagSuggestions_().map(function (tag) {
     return '<option value="' + attr_(tag) + '">';
   }).join('');
 
