@@ -2519,7 +2519,7 @@ function tagChipHtml_(name) {
     escapeHtml_(name) + '</span>';
 }
 
-/** Tags déjà utilisés sur au moins une tâche du projet courant, triés — sert de suggestions pour buildTagsPickerHtml_. */
+/** Tags déjà utilisés sur au moins une tâche du projet courant, triés — sert de base au panneau "Filtrer par tag" (filtrer sur un tag inutilisé ne donnerait jamais de résultat). */
 function computeKnownTags_() {
   var seen = {};
   var tags = [];
@@ -2533,15 +2533,39 @@ function computeKnownTags_() {
 }
 
 /**
+ * Tags proposés en suggestion dans le champ de la modale de tâche : le
+ * registre "Tags" (currentTagsList_, alimenté par l'écran d'administration
+ * et par ensureTagsRegistered côté serveur) complété par computeKnownTags_
+ * en garde-fou. Sans currentTagsList_, un tag créé depuis l'écran "Tags"
+ * mais pas encore posé sur une tâche n'apparaissait jamais dans la liste
+ * (issue #102) — seuls les tags déjà présents sur une tâche chargée
+ * ressortaient de computeKnownTags_.
+ */
+function computeTagSuggestions_() {
+  var seen = {};
+  var tags = [];
+  currentTagsList_.forEach(function (tagDef) {
+    var key = tagDef.name.toLowerCase();
+    if (!seen[key]) { seen[key] = true; tags.push(tagDef.name); }
+  });
+  computeKnownTags_().forEach(function (tag) {
+    var key = tag.toLowerCase();
+    if (!seen[key]) { seen[key] = true; tags.push(tag); }
+  });
+  return tags.sort(function (a, b) { return a.localeCompare(b); });
+}
+
+/**
  * Champ texte libre pour les tags ("Alice, urgent") plutôt qu'un
  * sélecteur à cases à cocher (contrairement à buildResourcePickerHtml_) :
  * il faut pouvoir créer un nouveau tag à la volée (issue #91), pas
  * seulement choisir parmi une liste fermée. La balise <datalist> propose
- * les tags déjà utilisés ailleurs dans le projet en autocomplétion
- * native du navigateur, sans empêcher de taper un nom inédit.
+ * les tags existants (registre "Tags" + tags déjà posés ailleurs dans le
+ * projet, voir computeTagSuggestions_) en autocomplétion native du
+ * navigateur, sans empêcher de taper un nom inédit.
  */
 function buildTagsPickerHtml_(currentTags) {
-  var options = computeKnownTags_().map(function (tag) {
+  var options = computeTagSuggestions_().map(function (tag) {
     return '<option value="' + attr_(tag) + '">';
   }).join('');
 
