@@ -167,7 +167,7 @@ var STRINGS = {
     'field.progress': 'Avancement (%)',
     'field.resource': 'Ressource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'ex : design, urgent',
+    'field.tagsPlaceholder': 'Nouveau tag...',
     'field.color': 'Couleur',
     'field.dependencies': 'Dépendances (tâches prédécesseurs)',
     'field.parentTask': 'Tâche parente',
@@ -178,7 +178,7 @@ var STRINGS = {
     'hint.noOtherTasks': 'Aucune autre tâche',
     'hint.summaryDependencies': "Cette tâche a des sous-tâches : son planning est dérivé d'elles, elle ne peut donc pas dépendre directement d'une autre tâche. Rattachez plutôt la dépendance à la/aux sous-tâche(s) concernée(s).",
     'hint.parentTask': "Fait de cette tâche une sous-tâche (ou laissez vide pour une tâche/phase de premier niveau) : les dates/l'avancement du parent sélectionné seront alors calculés à partir de ses enfants.",
-    'hint.tags': "Séparez plusieurs tags par une virgule. Tapez un nouveau nom pour créer un tag, ou choisissez-en un existant dans la liste proposée.",
+    'hint.tags': "Cochez un ou plusieurs tags existants dans la liste, ou tapez un nouveau nom ci-dessous pour créer un tag.",
     'color.custom': 'Couleur personnalisée',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Tâche',
@@ -351,7 +351,7 @@ var STRINGS = {
     'field.progress': 'Progress (%)',
     'field.resource': 'Resource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'e.g. design, urgent',
+    'field.tagsPlaceholder': 'New tag...',
     'field.color': 'Color',
     'field.dependencies': 'Dependencies (predecessor tasks)',
     'field.parentTask': 'Parent Task',
@@ -362,7 +362,7 @@ var STRINGS = {
     'hint.noOtherTasks': 'No other tasks',
     'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
     'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
-    'hint.tags': 'Separate multiple tags with a comma. Type a new name to create a tag, or pick an existing one from the suggested list.',
+    'hint.tags': 'Check one or more existing tags in the list, or type a new name below to create a tag.',
     'color.custom': 'Custom color',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Task',
@@ -2556,68 +2556,103 @@ function computeTagSuggestions_() {
 }
 
 /**
- * Champ texte libre pour les tags ("Alice, urgent") plutôt qu'un
- * sélecteur à cases à cocher (contrairement à buildResourcePickerHtml_) :
- * il faut pouvoir créer un nouveau tag à la volée (issue #91), pas
- * seulement choisir parmi une liste fermée. La balise <datalist> propose
- * les tags existants (registre "Tags" + tags déjà posés ailleurs dans le
- * projet, voir computeTagSuggestions_) en autocomplétion native du
- * navigateur, sans empêcher de taper un nom inédit.
+ * Sélecteur de tags : une case à cocher par tag existant (registre "Tags"
+ * + tags déjà posés ailleurs dans le projet, voir computeTagSuggestions_),
+ * à la manière de buildResourcePickerHtml_ — un vrai menu listant tous les
+ * tags existants (issue #104), plutôt qu'un champ texte dont
+ * l'autocomplétion <datalist> ne se déclenchait qu'après une virgule et
+ * n'affichait donc jamais la liste complète. Un champ texte libre en
+ * complément permet de créer un nouveau tag à la volée (issue #91), coché
+ * automatiquement dans la liste une fois ajouté.
  */
 function buildTagsPickerHtml_(currentTags) {
-  var options = computeTagSuggestions_().map(function (tag) {
-    return '<option value="' + attr_(tag) + '">';
+  var selected = currentTags || [];
+  var suggestions = computeTagSuggestions_();
+  var seen = {};
+  suggestions.forEach(function (tag) { seen[tag.toLowerCase()] = true; });
+  selected.forEach(function (tag) {
+    if (!seen[tag.toLowerCase()]) { seen[tag.toLowerCase()] = true; suggestions.push(tag); }
+  });
+  suggestions.sort(function (a, b) { return a.localeCompare(b); });
+
+  var selectedKeys = {};
+  selected.forEach(function (tag) { selectedKeys[tag.toLowerCase()] = true; });
+
+  var options = suggestions.map(function (tag) {
+    var checked = selectedKeys[tag.toLowerCase()] ? ' checked' : '';
+    return '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(tag) + '"' + checked + '> ' + tagChipHtml_(tag) + '</label>';
   }).join('');
 
-  return '<input type="text" id="inputTags" name="tags" list="tagsDatalist" placeholder="' + attr_(t('field.tagsPlaceholder')) + '" value="' + attr_((currentTags || []).join(', ')) + '">' +
-         '<datalist id="tagsDatalist">' + options + '</datalist>' +
-         '<div id="tagsChipPreview" class="tags-chip-preview">' + (currentTags || []).map(tagChipHtml_).join('') + '</div>' +
+  return '<div class="dep-box" id="tagsCheckboxBox">' + options + '</div>' +
+         '<input type="text" id="inputNewTag" placeholder="' + attr_(t('field.tagsPlaceholder')) + '">' +
+         '<input type="hidden" id="inputTags" name="tags" value="' + attr_(selected.join(', ')) + '">' +
+         '<div id="tagsChipPreview" class="tags-chip-preview">' + selected.map(tagChipHtml_).join('') + '</div>' +
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
 /**
- * Aperçu live des étiquettes colorées pendant la saisie — le tag garde sa
- * couleur si déjà connue (currentTagsList_), sinon la couleur par défaut
- * jusqu'à l'enregistrement (auto-assignée côté serveur, voir
+ * Câble le sélecteur de tags (buildTagsPickerHtml_) : chaque case cochée/
+ * décochée met à jour le champ caché #inputTags (lu par handleFormSubmit_
+ * comme les autres champs) et l'aperçu #tagsChipPreview, qui garde sa
+ * couleur si le tag est déjà connu (currentTagsList_), sinon la couleur
+ * par défaut jusqu'à l'enregistrement (auto-assignée côté serveur, voir
  * ensureTagsRegistered).
  *
- * Régénère aussi le <datalist> à chaque frappe (issue #104) : un
- * <datalist> HTML5 filtre ses <option> par préfixe sur la valeur
- * *entière* du champ, alors qu'`#inputTags` contient toute la liste
- * "tag1, tag2, ..." séparée par des virgules — dès que le champ n'est
- * plus vide (donc dès l'édition d'une tâche déjà taguée, ou dès le
- * deuxième tag saisi), aucune <option> ("design") ne commence plus par
- * la valeur du champ ("urgent, ") et la liste proposée par le navigateur
- * paraît vide. On reconstruit donc les <option> avec le préfixe déjà
- * saisi ("urgent, design") pour que le filtrage natif porte sur le
- * segment en cours de frappe uniquement.
+ * #inputNewTag permet de créer un tag à la volée (issue #91) : Entrée ou
+ * perte de focus l'ajoute — coché — à la liste de cases existante si le
+ * nom correspond déjà à un tag connu (comparaison insensible à la casse),
+ * sinon une nouvelle case est ajoutée dynamiquement au #tagsCheckboxBox.
  */
 function wireTagsPicker_(form) {
   var input = form.querySelector('#inputTags');
   var preview = form.querySelector('#tagsChipPreview');
-  var datalist = form.querySelector('#tagsDatalist');
+  var box = form.querySelector('#tagsCheckboxBox');
+  var newTagInput = form.querySelector('#inputNewTag');
   if (!input || !preview) return;
 
-  function refreshSuggestions() {
-    if (!datalist) return;
-    var value = input.value;
-    var lastComma = value.lastIndexOf(',');
-    var prefix = lastComma === -1 ? '' : value.slice(0, lastComma + 1).replace(/,?\s*$/, ', ');
-    var committed = splitCommaList_(lastComma === -1 ? '' : value.slice(0, lastComma));
-    var committedKeys = {};
-    committed.forEach(function (tag) { committedKeys[tag.toLowerCase()] = true; });
-
-    datalist.innerHTML = computeTagSuggestions_()
-      .filter(function (tag) { return !committedKeys[tag.toLowerCase()]; })
-      .map(function (tag) { return '<option value="' + attr_(prefix + tag) + '">'; })
-      .join('');
+  function checkboxes() {
+    return box ? box.querySelectorAll('.tag-checkbox') : [];
   }
 
-  refreshSuggestions();
-  input.addEventListener('input', function () {
-    preview.innerHTML = splitCommaList_(input.value).map(tagChipHtml_).join('');
-    refreshSuggestions();
-  });
+  function findCheckbox(name) {
+    var key = name.toLowerCase();
+    var cbs = checkboxes();
+    for (var i = 0; i < cbs.length; i++) {
+      if (cbs[i].value.toLowerCase() === key) return cbs[i];
+    }
+    return null;
+  }
+
+  function commit() {
+    var tags = [];
+    checkboxes().forEach(function (cb) { if (cb.checked) tags.push(cb.value); });
+    input.value = tags.join(', ');
+    preview.innerHTML = tags.map(tagChipHtml_).join('');
+  }
+
+  checkboxes().forEach(function (cb) { cb.addEventListener('change', commit); });
+
+  function addNewTag() {
+    var name = newTagInput.value.trim();
+    if (!name) return;
+    newTagInput.value = '';
+    var existing = findCheckbox(name);
+    if (existing) {
+      existing.checked = true;
+    } else if (box) {
+      box.insertAdjacentHTML('beforeend', '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(name) + '" checked> ' + tagChipHtml_(name) + '</label>');
+      var added = findCheckbox(name);
+      if (added) added.addEventListener('change', commit);
+    }
+    commit();
+  }
+
+  if (newTagInput) {
+    newTagInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addNewTag(); }
+    });
+    newTagInput.addEventListener('blur', addNewTag);
+  }
 }
 
 /**
