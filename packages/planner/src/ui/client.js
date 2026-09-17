@@ -56,6 +56,10 @@ var STRINGS = {
     'toolbar.taskList': 'Liste des tâches',
     'toolbar.columnsTitle': 'Choisir les colonnes affichées',
     'columns.panelLabel': 'Colonnes affichées',
+    'toolbar.tagFilterTitle': 'Filtrer par tag',
+    'tagFilter.panelLabel': 'Filtrer par tag',
+    'tagFilter.empty': 'Aucun tag utilisé sur ce projet.',
+    'tagFilter.clear': 'Effacer le filtre',
     'toolbar.searchPlaceholder': 'Rechercher une tâche ou un tag…',
     'toolbar.detailTitle': 'Choisir le nombre de niveaux affichés — vue simplifiée pour un export vers des slides',
     'toolbar.criticalPathTitle': 'Afficher/masquer le chemin critique',
@@ -236,6 +240,10 @@ var STRINGS = {
     'toolbar.taskList': 'Task List',
     'toolbar.columnsTitle': 'Choose displayed columns',
     'columns.panelLabel': 'Columns shown',
+    'toolbar.tagFilterTitle': 'Filter by tag',
+    'tagFilter.panelLabel': 'Filter by tag',
+    'tagFilter.empty': 'No tags used on this project.',
+    'tagFilter.clear': 'Clear filter',
     'toolbar.searchPlaceholder': 'Search tasks or tags…',
     'toolbar.detailTitle': 'Choose how many levels are shown — a simplified view to export into slides',
     'toolbar.criticalPathTitle': 'Show/hide the critical path',
@@ -536,6 +544,7 @@ var currentUserEmail_ = '';
 var currentProjectMembers_ = [];
 
 var searchQuery = ''; // recherche par nom de tâche OU par tag (minuscules) — voir onBeforeTaskDisplay
+var activeTagFilter_ = {}; // nom de tag (minuscules) -> true si coché dans le panneau "Filtrer par tag" (voir onBeforeTaskDisplay) ; vide = pas de filtre
 var linksVisible = true; // affichage des flèches de dépendances (bouton "Links")
 var notesVisible = false; // affichage du texte de la colonne "Notes" sur les barres (bouton "Notes")
 var gridVisible = true; // affichage du panneau de gauche (Task/Resource/Start/Days, bouton "Task List")
@@ -934,12 +943,17 @@ function setupGanttEvents_() {
   gantt.attachEvent('onBeforeTaskDisplay', function (id, task) {
     var t = currentTasksById[id];
     // Une tâche sommaire reste toujours visible (pour que ses enfants
-    // restent atteignables), même si son propre nom ne correspond pas à
-    // la recherche — seules les tâches "feuilles" sont filtrées.
-    if (!searchQuery || taskHasChildren_(id)) return true;
+    // restent atteignables), même si son propre nom/ses tags ne
+    // correspondent ni à la recherche ni au filtre — seules les tâches
+    // "feuilles" sont filtrées.
+    if (taskHasChildren_(id)) return true;
     if (!t) return false;
-    if (t.name.toLowerCase().indexOf(searchQuery) !== -1) return true;
-    return (t.tags || []).some(function (tag) { return tag.toLowerCase().indexOf(searchQuery) !== -1; });
+    if (searchQuery) {
+      var matchesSearch = t.name.toLowerCase().indexOf(searchQuery) !== -1 ||
+        (t.tags || []).some(function (tag) { return tag.toLowerCase().indexOf(searchQuery) !== -1; });
+      if (!matchesSearch) return false;
+    }
+    return taskMatchesTagFilter_(t);
   });
 }
 
@@ -1257,6 +1271,8 @@ function onProjectReady_(info) {
   nextPaletteIndex = 0;
   searchQuery = '';
   document.getElementById('searchInput').value = '';
+  activeTagFilter_ = {};
+  updateTagFilterButtonState_();
   gantt.clearAll();
 
   initFromCacheThenLoad_();
@@ -1863,6 +1879,88 @@ function wireSearchInput_() {
     searchQuery = e.target.value.trim().toLowerCase();
     gantt.render();
   });
+}
+
+// ----------------------------------------------------------------------
+// Filtre par tag (panneau "Filtrer par tag", même patron que le panneau
+// "Columns" — voir wireColumnsVisibilityEvents_) : coche un ou plusieurs
+// tags parmi ceux déjà utilisés sur le projet (computeKnownTags_) pour ne
+// garder que les tâches en portant au moins un (logique OR, comme la
+// recherche texte ci-dessus).
+// ----------------------------------------------------------------------
+function taskMatchesTagFilter_(task) {
+  var filterKeys = Object.keys(activeTagFilter_);
+  if (!filterKeys.length) return true;
+  return (task.tags || []).some(function (tag) { return activeTagFilter_[tag.toLowerCase()]; });
+}
+
+function wireTagFilterEvents_() {
+  var btn = document.getElementById('btnTagFilter');
+  var panel = document.getElementById('tagFilterPanel');
+
+  btn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    renderTagFilterPanel_();
+    panel.classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!panel.contains(e.target) && e.target !== btn) panel.classList.remove('open');
+  });
+
+  updateTagFilterButtonState_();
+}
+
+function renderTagFilterPanel_() {
+  var panel = document.getElementById('tagFilterPanel');
+  var tags = computeKnownTags_();
+
+  if (!tags.length) {
+    panel.innerHTML = '<div class="panel-label">' + escapeHtml_(t('tagFilter.panelLabel')) + '</div>' +
+      '<div class="field-hint">' + escapeHtml_(t('tagFilter.empty')) + '</div>';
+    return;
+  }
+
+  panel.innerHTML =
+    '<div class="panel-label">' + escapeHtml_(t('tagFilter.panelLabel')) + '</div>' +
+    tags.map(function (tag) {
+      var checked = activeTagFilter_[tag.toLowerCase()] ? ' checked' : '';
+      return '<label class="dep-option"><input type="checkbox" class="tag-filter-checkbox" value="' + attr_(tag) + '"' + checked + '> ' + tagChipHtml_(tag) + '</label>';
+    }).join('') +
+    (Object.keys(activeTagFilter_).length
+      ? '<div class="field-hint"><button type="button" class="btn btn-ghost" id="btnClearTagFilter">' + escapeHtml_(t('tagFilter.clear')) + '</button></div>'
+      : '');
+
+  panel.querySelectorAll('.tag-filter-checkbox').forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      var key = cb.value.toLowerCase();
+      if (cb.checked) activeTagFilter_[key] = true; else delete activeTagFilter_[key];
+      applyTagFilter_();
+      renderTagFilterPanel_();
+    });
+  });
+
+  var clearBtn = panel.querySelector('#btnClearTagFilter');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function () {
+      activeTagFilter_ = {};
+      applyTagFilter_();
+      renderTagFilterPanel_();
+    });
+  }
+}
+
+function applyTagFilter_() {
+  gantt.render();
+  updateTagFilterButtonState_();
+}
+
+/** Allume le bouton "Filtrer par tag" et affiche le nombre de tags cochés dès qu'un filtre est actif — même patron que le bouton "Détail" (detail-level-badge). */
+function updateTagFilterButtonState_() {
+  var count = Object.keys(activeTagFilter_).length;
+  document.getElementById('btnTagFilter').classList.toggle('active', count > 0);
+  var badge = document.getElementById('tagFilterBadge');
+  badge.hidden = count === 0;
+  badge.textContent = String(count);
 }
 
 // ----------------------------------------------------------------------
@@ -2729,6 +2827,7 @@ function wireToolbarEvents_() {
   document.getElementById('btnRefresh').addEventListener('click', function () { loadProjectData_(true); });
   document.getElementById('btnExportPng').addEventListener('click', openExportModal_);
   wireSearchInput_();
+  wireTagFilterEvents_();
   wireDetailLevelEvents_();
   wireColumnsVisibilityEvents_();
   wireExportModalEvents_();
