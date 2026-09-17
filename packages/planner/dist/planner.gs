@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : eff711a — 2026-09-17T15:46:07.057Z
+ * Build   : 0c80c83 — 2026-09-17T16:01:21.377Z
  */
-var BUILD_INFO = { sha: 'eff711a', date: '2026-09-17T15:46:07.057Z' };
+var BUILD_INFO = { sha: '0c80c83', date: '2026-09-17T16:01:21.377Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3309,7 +3309,7 @@ var STRINGS = {
     'field.progress': 'Avancement (%)',
     'field.resource': 'Ressource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'ex : design, urgent',
+    'field.tagsPlaceholder': 'Nouveau tag...',
     'field.color': 'Couleur',
     'field.dependencies': 'D\xE9pendances (t\xE2ches pr\xE9d\xE9cesseurs)',
     'field.parentTask': 'T\xE2che parente',
@@ -3320,7 +3320,7 @@ var STRINGS = {
     'hint.noOtherTasks': 'Aucune autre t\xE2che',
     'hint.summaryDependencies': "Cette t\xE2che a des sous-t\xE2ches : son planning est d\xE9riv\xE9 d'elles, elle ne peut donc pas d\xE9pendre directement d'une autre t\xE2che. Rattachez plut\xF4t la d\xE9pendance \xE0 la/aux sous-t\xE2che(s) concern\xE9e(s).",
     'hint.parentTask': "Fait de cette t\xE2che une sous-t\xE2che (ou laissez vide pour une t\xE2che/phase de premier niveau) : les dates/l'avancement du parent s\xE9lectionn\xE9 seront alors calcul\xE9s \xE0 partir de ses enfants.",
-    'hint.tags': "S\xE9parez plusieurs tags par une virgule. Tapez un nouveau nom pour cr\xE9er un tag, ou choisissez-en un existant dans la liste propos\xE9e.",
+    'hint.tags': "Cochez un ou plusieurs tags existants dans la liste, ou tapez un nouveau nom ci-dessous pour cr\xE9er un tag.",
     'color.custom': 'Couleur personnalis\xE9e',
     'gantt.colId': 'ID',
     'gantt.colTask': 'T\xE2che',
@@ -3493,7 +3493,7 @@ var STRINGS = {
     'field.progress': 'Progress (%)',
     'field.resource': 'Resource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'e.g. design, urgent',
+    'field.tagsPlaceholder': 'New tag...',
     'field.color': 'Color',
     'field.dependencies': 'Dependencies (predecessor tasks)',
     'field.parentTask': 'Parent Task',
@@ -3504,7 +3504,7 @@ var STRINGS = {
     'hint.noOtherTasks': 'No other tasks',
     'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
     'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
-    'hint.tags': 'Separate multiple tags with a comma. Type a new name to create a tag, or pick an existing one from the suggested list.',
+    'hint.tags': 'Check one or more existing tags in the list, or type a new name below to create a tag.',
     'color.custom': 'Custom color',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Task',
@@ -5698,68 +5698,103 @@ function computeTagSuggestions_() {
 }
 
 /**
- * Champ texte libre pour les tags ("Alice, urgent") plut\xF4t qu'un
- * s\xE9lecteur \xE0 cases \xE0 cocher (contrairement \xE0 buildResourcePickerHtml_) :
- * il faut pouvoir cr\xE9er un nouveau tag \xE0 la vol\xE9e (issue #91), pas
- * seulement choisir parmi une liste ferm\xE9e. La balise <datalist> propose
- * les tags existants (registre "Tags" + tags d\xE9j\xE0 pos\xE9s ailleurs dans le
- * projet, voir computeTagSuggestions_) en autocompl\xE9tion native du
- * navigateur, sans emp\xEAcher de taper un nom in\xE9dit.
+ * S\xE9lecteur de tags : une case \xE0 cocher par tag existant (registre "Tags"
+ * + tags d\xE9j\xE0 pos\xE9s ailleurs dans le projet, voir computeTagSuggestions_),
+ * \xE0 la mani\xE8re de buildResourcePickerHtml_ \u2014 un vrai menu listant tous les
+ * tags existants (issue #104), plut\xF4t qu'un champ texte dont
+ * l'autocompl\xE9tion <datalist> ne se d\xE9clenchait qu'apr\xE8s une virgule et
+ * n'affichait donc jamais la liste compl\xE8te. Un champ texte libre en
+ * compl\xE9ment permet de cr\xE9er un nouveau tag \xE0 la vol\xE9e (issue #91), coch\xE9
+ * automatiquement dans la liste une fois ajout\xE9.
  */
 function buildTagsPickerHtml_(currentTags) {
-  var options = computeTagSuggestions_().map(function (tag) {
-    return '<option value="' + attr_(tag) + '">';
+  var selected = currentTags || [];
+  var suggestions = computeTagSuggestions_();
+  var seen = {};
+  suggestions.forEach(function (tag) { seen[tag.toLowerCase()] = true; });
+  selected.forEach(function (tag) {
+    if (!seen[tag.toLowerCase()]) { seen[tag.toLowerCase()] = true; suggestions.push(tag); }
+  });
+  suggestions.sort(function (a, b) { return a.localeCompare(b); });
+
+  var selectedKeys = {};
+  selected.forEach(function (tag) { selectedKeys[tag.toLowerCase()] = true; });
+
+  var options = suggestions.map(function (tag) {
+    var checked = selectedKeys[tag.toLowerCase()] ? ' checked' : '';
+    return '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(tag) + '"' + checked + '> ' + tagChipHtml_(tag) + '</label>';
   }).join('');
 
-  return '<input type="text" id="inputTags" name="tags" list="tagsDatalist" placeholder="' + attr_(t('field.tagsPlaceholder')) + '" value="' + attr_((currentTags || []).join(', ')) + '">' +
-         '<datalist id="tagsDatalist">' + options + '</datalist>' +
-         '<div id="tagsChipPreview" class="tags-chip-preview">' + (currentTags || []).map(tagChipHtml_).join('') + '</div>' +
+  return '<div class="dep-box" id="tagsCheckboxBox">' + options + '</div>' +
+         '<input type="text" id="inputNewTag" placeholder="' + attr_(t('field.tagsPlaceholder')) + '">' +
+         '<input type="hidden" id="inputTags" name="tags" value="' + attr_(selected.join(', ')) + '">' +
+         '<div id="tagsChipPreview" class="tags-chip-preview">' + selected.map(tagChipHtml_).join('') + '</div>' +
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
 /**
- * Aper\xE7u live des \xE9tiquettes color\xE9es pendant la saisie \u2014 le tag garde sa
- * couleur si d\xE9j\xE0 connue (currentTagsList_), sinon la couleur par d\xE9faut
- * jusqu'\xE0 l'enregistrement (auto-assign\xE9e c\xF4t\xE9 serveur, voir
+ * C\xE2ble le s\xE9lecteur de tags (buildTagsPickerHtml_) : chaque case coch\xE9e/
+ * d\xE9coch\xE9e met \xE0 jour le champ cach\xE9 #inputTags (lu par handleFormSubmit_
+ * comme les autres champs) et l'aper\xE7u #tagsChipPreview, qui garde sa
+ * couleur si le tag est d\xE9j\xE0 connu (currentTagsList_), sinon la couleur
+ * par d\xE9faut jusqu'\xE0 l'enregistrement (auto-assign\xE9e c\xF4t\xE9 serveur, voir
  * ensureTagsRegistered).
  *
- * R\xE9g\xE9n\xE8re aussi le <datalist> \xE0 chaque frappe (issue #104) : un
- * <datalist> HTML5 filtre ses <option> par pr\xE9fixe sur la valeur
- * *enti\xE8re* du champ, alors qu'\`#inputTags\` contient toute la liste
- * "tag1, tag2, ..." s\xE9par\xE9e par des virgules \u2014 d\xE8s que le champ n'est
- * plus vide (donc d\xE8s l'\xE9dition d'une t\xE2che d\xE9j\xE0 tagu\xE9e, ou d\xE8s le
- * deuxi\xE8me tag saisi), aucune <option> ("design") ne commence plus par
- * la valeur du champ ("urgent, ") et la liste propos\xE9e par le navigateur
- * para\xEEt vide. On reconstruit donc les <option> avec le pr\xE9fixe d\xE9j\xE0
- * saisi ("urgent, design") pour que le filtrage natif porte sur le
- * segment en cours de frappe uniquement.
+ * #inputNewTag permet de cr\xE9er un tag \xE0 la vol\xE9e (issue #91) : Entr\xE9e ou
+ * perte de focus l'ajoute \u2014 coch\xE9 \u2014 \xE0 la liste de cases existante si le
+ * nom correspond d\xE9j\xE0 \xE0 un tag connu (comparaison insensible \xE0 la casse),
+ * sinon une nouvelle case est ajout\xE9e dynamiquement au #tagsCheckboxBox.
  */
 function wireTagsPicker_(form) {
   var input = form.querySelector('#inputTags');
   var preview = form.querySelector('#tagsChipPreview');
-  var datalist = form.querySelector('#tagsDatalist');
+  var box = form.querySelector('#tagsCheckboxBox');
+  var newTagInput = form.querySelector('#inputNewTag');
   if (!input || !preview) return;
 
-  function refreshSuggestions() {
-    if (!datalist) return;
-    var value = input.value;
-    var lastComma = value.lastIndexOf(',');
-    var prefix = lastComma === -1 ? '' : value.slice(0, lastComma + 1).replace(/,?\\s*$/, ', ');
-    var committed = splitCommaList_(lastComma === -1 ? '' : value.slice(0, lastComma));
-    var committedKeys = {};
-    committed.forEach(function (tag) { committedKeys[tag.toLowerCase()] = true; });
-
-    datalist.innerHTML = computeTagSuggestions_()
-      .filter(function (tag) { return !committedKeys[tag.toLowerCase()]; })
-      .map(function (tag) { return '<option value="' + attr_(prefix + tag) + '">'; })
-      .join('');
+  function checkboxes() {
+    return box ? box.querySelectorAll('.tag-checkbox') : [];
   }
 
-  refreshSuggestions();
-  input.addEventListener('input', function () {
-    preview.innerHTML = splitCommaList_(input.value).map(tagChipHtml_).join('');
-    refreshSuggestions();
-  });
+  function findCheckbox(name) {
+    var key = name.toLowerCase();
+    var cbs = checkboxes();
+    for (var i = 0; i < cbs.length; i++) {
+      if (cbs[i].value.toLowerCase() === key) return cbs[i];
+    }
+    return null;
+  }
+
+  function commit() {
+    var tags = [];
+    checkboxes().forEach(function (cb) { if (cb.checked) tags.push(cb.value); });
+    input.value = tags.join(', ');
+    preview.innerHTML = tags.map(tagChipHtml_).join('');
+  }
+
+  checkboxes().forEach(function (cb) { cb.addEventListener('change', commit); });
+
+  function addNewTag() {
+    var name = newTagInput.value.trim();
+    if (!name) return;
+    newTagInput.value = '';
+    var existing = findCheckbox(name);
+    if (existing) {
+      existing.checked = true;
+    } else if (box) {
+      box.insertAdjacentHTML('beforeend', '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(name) + '" checked> ' + tagChipHtml_(name) + '</label>');
+      var added = findCheckbox(name);
+      if (added) added.addEventListener('change', commit);
+    }
+    commit();
+  }
+
+  if (newTagInput) {
+    newTagInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addNewTag(); }
+    });
+    newTagInput.addEventListener('blur', addNewTag);
+  }
 }
 
 /**
