@@ -2575,14 +2575,48 @@ function buildTagsPickerHtml_(currentTags) {
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
 }
 
-/** Aperçu live des étiquettes colorées pendant la saisie — le tag garde sa couleur si déjà connue (currentTagsList_), sinon la couleur par défaut jusqu'à l'enregistrement (auto-assignée côté serveur, voir ensureTagsRegistered). */
+/**
+ * Aperçu live des étiquettes colorées pendant la saisie — le tag garde sa
+ * couleur si déjà connue (currentTagsList_), sinon la couleur par défaut
+ * jusqu'à l'enregistrement (auto-assignée côté serveur, voir
+ * ensureTagsRegistered).
+ *
+ * Régénère aussi le <datalist> à chaque frappe (issue #104) : un
+ * <datalist> HTML5 filtre ses <option> par préfixe sur la valeur
+ * *entière* du champ, alors qu'`#inputTags` contient toute la liste
+ * "tag1, tag2, ..." séparée par des virgules — dès que le champ n'est
+ * plus vide (donc dès l'édition d'une tâche déjà taguée, ou dès le
+ * deuxième tag saisi), aucune <option> ("design") ne commence plus par
+ * la valeur du champ ("urgent, ") et la liste proposée par le navigateur
+ * paraît vide. On reconstruit donc les <option> avec le préfixe déjà
+ * saisi ("urgent, design") pour que le filtrage natif porte sur le
+ * segment en cours de frappe uniquement.
+ */
 function wireTagsPicker_(form) {
   var input = form.querySelector('#inputTags');
   var preview = form.querySelector('#tagsChipPreview');
+  var datalist = form.querySelector('#tagsDatalist');
   if (!input || !preview) return;
 
+  function refreshSuggestions() {
+    if (!datalist) return;
+    var value = input.value;
+    var lastComma = value.lastIndexOf(',');
+    var prefix = lastComma === -1 ? '' : value.slice(0, lastComma + 1).replace(/,?\s*$/, ', ');
+    var committed = splitCommaList_(lastComma === -1 ? '' : value.slice(0, lastComma));
+    var committedKeys = {};
+    committed.forEach(function (tag) { committedKeys[tag.toLowerCase()] = true; });
+
+    datalist.innerHTML = computeTagSuggestions_()
+      .filter(function (tag) { return !committedKeys[tag.toLowerCase()]; })
+      .map(function (tag) { return '<option value="' + attr_(prefix + tag) + '">'; })
+      .join('');
+  }
+
+  refreshSuggestions();
   input.addEventListener('input', function () {
     preview.innerHTML = splitCommaList_(input.value).map(tagChipHtml_).join('');
+    refreshSuggestions();
   });
 }
 
