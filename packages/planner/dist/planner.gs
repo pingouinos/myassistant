@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 0c80c83 — 2026-09-17T16:01:21.377Z
+ * Build   : 1917e2b — 2026-09-21T15:49:59.105Z
  */
-var BUILD_INFO = { sha: '0c80c83', date: '2026-09-17T16:01:21.377Z' };
+var BUILD_INFO = { sha: '1917e2b', date: '2026-09-21T15:49:59.105Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1797,7 +1797,7 @@ ${stack}`
       const dragged = tasks.find((t) => t.id === draggedId);
       const target = tasks.find((t) => t.id === targetId);
       if (!dragged || !target) throw new Error("Task not found.");
-      if ((dragged.parent || "") !== (target.parent || "")) {
+      if (effectiveParent(dragged, tasks) !== effectiveParent(target, tasks)) {
         throw new Error("Tasks must have the same parent to be reordered this way.");
       }
       const sourceRow = resolveRow(draggedId, schema);
@@ -1814,6 +1814,11 @@ ${stack}`
     } finally {
       lock.releaseLock();
     }
+  }
+  function effectiveParent(task, tasks) {
+    if (!task.parent || task.parent === task.id) return "";
+    const parentTask = tasks.find((t) => t.id === task.parent);
+    return parentTask && parentTask.start && parentTask.end ? task.parent : "";
   }
   function persistScheduleUpdates(updates, schema, sheet) {
     updates.forEach((u) => {
@@ -4292,7 +4297,27 @@ function handleTaskReorder_(id) {
 
   setSaveStatus_('saving');
   google.script.run
-    .withSuccessHandler(function () { setSaveStatus_('saved'); })
+    .withSuccessHandler(function () {
+      // currentTasksById[x]._order pilote le tri de buildGanttPayload_ ; sans
+      // le mettre \xE0 jour ici, le nouvel ordre ne survit que tant que DHTMLX
+      // garde son propre \xE9tat interne \u2014 le prochain renderGanttFromState_
+      // (reconstruction compl\xE8te : autre CRUD, changement de projet, cache de
+      // session expir\xE9) repartirait de l'ancien ordre et la t\xE2che semblerait
+      // revenir toute seule \xE0 sa position d'origine. On r\xE9assigne aux
+      // fr\xE8res et s\u0153urs, dans leur nouvel ordre, le m\xEAme ENSEMBLE de valeurs
+      // _order qu'ils avaient d\xE9j\xE0 (juste tri\xE9es puis redistribu\xE9es) : \xE7a
+      // encode le nouveau rang relatif sans jamais entrer en collision avec
+      // les _order d'une autre fratrie.
+      var orderValues = siblings
+        .map(function (sid) { var st = currentTasksById[sid]; return st ? st._order : undefined; })
+        .filter(function (v) { return v !== undefined; })
+        .sort(function (a, b) { return a - b; });
+      siblings.forEach(function (sid, i) {
+        var st = currentTasksById[sid];
+        if (st && orderValues[i] !== undefined) st._order = orderValues[i];
+      });
+      setSaveStatus_('saved');
+    })
     .withFailureHandler(function (err) {
       setSaveStatus_('error');
       showToast_(t('toast.reorderFailed') + errorMessage_(err), 'error');
