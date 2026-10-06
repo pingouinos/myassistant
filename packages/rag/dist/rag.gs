@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 1917e2b — 2026-09-21T15:49:59.213Z
+ * Build   : dba0b28 — 2026-10-06T12:31:38.496Z
  */
-var BUILD_INFO = { sha: '1917e2b', date: '2026-09-21T15:49:59.213Z' };
+var BUILD_INFO = { sha: 'dba0b28', date: '2026-10-06T12:31:38.496Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -34,11 +34,258 @@ var App = (() => {
     onScanMailTrigger: () => onScanMailTrigger
   });
 
+  // ../core/src/errors/index.ts
+  var AppError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = this.constructor.name;
+    }
+  };
+  var ConfigError = class extends AppError {
+  };
+  var SchemaError = class extends AppError {
+  };
+  var LockTimeoutError = class extends AppError {
+  };
+  var ExtractionError = class extends AppError {
+  };
+  var ReferentielError = class extends AppError {
+  };
+  var ValidationError = class extends AppError {
+  };
+
+  // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
+  var DriveIndex = class _DriveIndex {
+    /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
+    static contentHash(extractedText) {
+      const normalized = extractedText.trim().replace(/\s+/g, " ");
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normalized);
+      return digestBytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    }
+    static hasChanged(previousHash, newText) {
+      return _DriveIndex.contentHash(newText) !== previousHash;
+    }
+    /** Écrase un fichier Markdown existant du même nom dans ce dossier, ou le crée s'il n'existe pas. Retourne son ID Drive (stable). */
+    static writeMarkdown(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
+    static writeContent(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
+    }
+    static writeOrOverwrite(folderId, filename, content) {
+      const folder = DriveApp.getFolderById(folderId);
+      const existing = folder.getFilesByName(filename);
+      if (existing.hasNext()) {
+        const file = existing.next();
+        file.setContent(content);
+        return file.getId();
+      }
+      const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
+      return created.getId();
+    }
+    /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
+    static readFileByName(folderId, filename) {
+      const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
+      return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
+    }
+    /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
+    static isWritable(fileId) {
+      try {
+        const file = DriveApp.getFileById(fileId);
+        const email = Session.getActiveUser().getEmail();
+        const access = file.getAccess(email);
+        return access === DriveApp.Permission.EDIT || access === DriveApp.Permission.OWNER;
+      } catch (e) {
+        throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    /**
+     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+     * dans le dossier de notes" comme parade au balayage limité aux dossiers
+     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+     * jamais : appelée depuis la boucle d'énumération de rag
+     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+     * quelques sauts par prudence (chaîne de raccourcis).
+     */
+    static resolveShortcut(file) {
+      let current = file;
+      for (let hop = 0; hop < 3; hop++) {
+        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+        const targetId = current.getTargetId();
+        if (!targetId) return null;
+        try {
+          current = DriveApp.getFileById(targetId);
+        } catch {
+          return null;
+        }
+      }
+      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+    }
+    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+    static createShortcut(folderId, targetId) {
+      return DriveApp.getFolderById(folderId).createShortcut(targetId);
+    }
+    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+    static listShortcuts(folderId) {
+      const result = [];
+      const it = DriveApp.getFolderById(folderId).getFiles();
+      while (it.hasNext()) {
+        const file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+      }
+      return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
+    }
+    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+    static trashFile(fileId) {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    }
+    /**
+     * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
+     * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
+     * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
+     * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
+     * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
+     * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
+     * sur le Drive. Utilisé par l'installation "un clic" de chaque module
+     * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
+     */
+    static ensureFolder(name, parentFolderId) {
+      if (!parentFolderId) {
+        const existing2 = DriveApp.getFoldersByName(name);
+        if (existing2.hasNext()) return existing2.next().getId();
+        return DriveApp.createFolder(name).getId();
+      }
+      const parent = DriveApp.getFolderById(parentFolderId);
+      const existing = parent.getFoldersByName(name);
+      if (existing.hasNext()) return existing.next().getId();
+      return parent.createFolder(name).getId();
+    }
+    /**
+     * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
+     * entre les trois projets Apps Script — `ScriptProperties` étant
+     * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
+     * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
+     * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
+     * à connaître à l'avance.
+     *
+     * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
+     * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
+     * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
+     * écrit ici.
+     */
+    static writeSharedConfig(values) {
+      const file = _DriveIndex.findSharedConfigFile_();
+      const existing = file ? _DriveIndex.parseSharedConfigFile_(file) : {};
+      const json = JSON.stringify({ ...existing, ...values }, null, 2);
+      if (file) {
+        file.setContent(json);
+      } else {
+        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+      }
+    }
+    /**
+     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+     * pas encore (aucun module n'a encore été installé) — jamais d'erreur
+     * pour une simple absence. Lève en revanche si le nom est ambigu
+     * (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * potentiellement le mauvais classeur.
+     */
+    static discoverSharedConfig() {
+      const file = _DriveIndex.findSharedConfigFile_();
+      return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
+    }
+    static findSharedConfigFile_() {
+      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      if (!it.hasNext()) return null;
+      const file = it.next();
+      if (it.hasNext()) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      }
+      return file;
+    }
+    static parseSharedConfigFile_(file) {
+      try {
+        return JSON.parse(file.getBlob().getDataAsString());
+      } catch (e) {
+        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
+  function parseDriveFileId(input) {
+    const trimmed = (input || "").trim();
+    if (!trimmed) return null;
+    const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
+    for (const pattern of patterns) {
+      const match = trimmed.match(pattern);
+      if (match) return match[1];
+    }
+    return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
+  }
+
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
@@ -67,9 +314,16 @@ var App = (() => {
     const props = PropertiesService.getScriptProperties();
     const environment = currentEnvironment_();
     const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
+    let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
+    if (environment === "prod" && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+      const shared = discoverSharedIds_();
+      referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
+      indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
+    }
     cached = {
-      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
-      indexSpreadsheetId: get("INDEX_SPREADSHEET_ID") || "",
+      referentielSpreadsheetId,
+      indexSpreadsheetId,
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
@@ -89,6 +343,13 @@ var App = (() => {
       environment
     };
     return cached;
+  }
+  function discoverSharedIds_() {
+    try {
+      return DriveIndex.discoverSharedConfig() || {};
+    } catch (e) {
+      return {};
+    }
   }
   function numberOrDefault_(raw, fallback) {
     if (raw === null || raw.trim() === "") return fallback;
@@ -116,26 +377,6 @@ var App = (() => {
     });
     return values;
   }
-
-  // ../core/src/errors/index.ts
-  var AppError = class extends Error {
-    constructor(message) {
-      super(message);
-      this.name = this.constructor.name;
-    }
-  };
-  var ConfigError = class extends AppError {
-  };
-  var SchemaError = class extends AppError {
-  };
-  var LockTimeoutError = class extends AppError {
-  };
-  var ExtractionError = class extends AppError {
-  };
-  var ReferentielError = class extends AppError {
-  };
-  var ValidationError = class extends AppError {
-  };
 
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
@@ -1694,233 +1935,6 @@ ${stack}`
       PropertiesService.getScriptProperties().deleteProperty(`job:${jobName}:cursor`);
     }
   };
-
-  // ../core/src/drive/index.ts
-  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
-  var DriveIndex = class _DriveIndex {
-    /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
-    static contentHash(extractedText) {
-      const normalized = extractedText.trim().replace(/\s+/g, " ");
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normalized);
-      return digestBytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
-    }
-    static hasChanged(previousHash, newText) {
-      return _DriveIndex.contentHash(newText) !== previousHash;
-    }
-    /** Écrase un fichier Markdown existant du même nom dans ce dossier, ou le crée s'il n'existe pas. Retourne son ID Drive (stable). */
-    static writeMarkdown(folderId, filename, content) {
-      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
-    }
-    /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
-    static writeContent(folderId, filename, content) {
-      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
-    }
-    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
-    static listFiles(folderId) {
-      const files = [];
-      const iterator = DriveApp.getFolderById(folderId).getFiles();
-      while (iterator.hasNext()) {
-        const file = iterator.next();
-        files.push({ id: file.getId(), name: file.getName() });
-      }
-      return files;
-    }
-    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
-    static overwriteFile(fileId, content) {
-      DriveApp.getFileById(fileId).setContent(content);
-    }
-    static writeOrOverwrite(folderId, filename, content) {
-      const folder = DriveApp.getFolderById(folderId);
-      const existing = folder.getFilesByName(filename);
-      if (existing.hasNext()) {
-        const file = existing.next();
-        file.setContent(content);
-        return file.getId();
-      }
-      const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
-      return created.getId();
-    }
-    /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
-    static readFileByName(folderId, filename) {
-      const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
-      return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
-    }
-    /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
-    static isWritable(fileId) {
-      try {
-        const file = DriveApp.getFileById(fileId);
-        const email = Session.getActiveUser().getEmail();
-        const access = file.getAccess(email);
-        return access === DriveApp.Permission.EDIT || access === DriveApp.Permission.OWNER;
-      } catch (e) {
-        throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-    /**
-     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
-     * dans le dossier de notes" comme parade au balayage limité aux dossiers
-     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
-     * jamais : appelée depuis la boucle d'énumération de rag
-     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
-     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
-     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
-     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
-     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
-     * quelques sauts par prudence (chaîne de raccourcis).
-     */
-    static resolveShortcut(file) {
-      let current = file;
-      for (let hop = 0; hop < 3; hop++) {
-        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
-        const targetId = current.getTargetId();
-        if (!targetId) return null;
-        try {
-          current = DriveApp.getFileById(targetId);
-        } catch {
-          return null;
-        }
-      }
-      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
-    }
-    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
-    static createShortcut(folderId, targetId) {
-      return DriveApp.getFolderById(folderId).createShortcut(targetId);
-    }
-    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
-    static listShortcuts(folderId) {
-      const result = [];
-      const it = DriveApp.getFolderById(folderId).getFiles();
-      while (it.hasNext()) {
-        const file = it.next();
-        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
-      }
-      return result;
-    }
-    /**
-     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
-     * le service avancé Drive : le filtre par mimeType est appliqué côté
-     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
-     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
-     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
-     *
-     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
-     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
-     */
-    static listShortcutInfos(folderId) {
-      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
-      const infos = [];
-      let pageToken;
-      do {
-        const response = Drive.Files.list({
-          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
-          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
-          maxResults: 1e3,
-          supportsAllDrives: true,
-          includeItemsFromAllDrives: true,
-          pageToken
-        });
-        (response.items || []).forEach((item) => {
-          var _a, _b;
-          infos.push({
-            id: item.id || "",
-            name: item.title || "",
-            url: item.alternateLink || "",
-            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
-            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
-            createdAt: item.createdDate || ""
-          });
-        });
-        pageToken = response.nextPageToken;
-      } while (pageToken);
-      return infos;
-    }
-    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
-    static trashFile(fileId) {
-      DriveApp.getFileById(fileId).setTrashed(true);
-    }
-    /**
-     * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
-     * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
-     * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
-     * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
-     * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
-     * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
-     * sur le Drive. Utilisé par l'installation "un clic" de chaque module
-     * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
-     */
-    static ensureFolder(name, parentFolderId) {
-      if (!parentFolderId) {
-        const existing2 = DriveApp.getFoldersByName(name);
-        if (existing2.hasNext()) return existing2.next().getId();
-        return DriveApp.createFolder(name).getId();
-      }
-      const parent = DriveApp.getFolderById(parentFolderId);
-      const existing = parent.getFoldersByName(name);
-      if (existing.hasNext()) return existing.next().getId();
-      return parent.createFolder(name).getId();
-    }
-    /**
-     * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
-     * entre les trois projets Apps Script — `ScriptProperties` étant
-     * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
-     * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
-     * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
-     * à connaître à l'avance.
-     *
-     * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
-     * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
-     * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
-     * écrit ici.
-     */
-    static writeSharedConfig(values) {
-      const file = _DriveIndex.findSharedConfigFile_();
-      const existing = file ? _DriveIndex.parseSharedConfigFile_(file) : {};
-      const json = JSON.stringify({ ...existing, ...values }, null, 2);
-      if (file) {
-        file.setContent(json);
-      } else {
-        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
-      }
-    }
-    /**
-     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
-     * pas encore (aucun module n'a encore été installé) — jamais d'erreur
-     * pour une simple absence. Lève en revanche si le nom est ambigu
-     * (plusieurs fichiers), plutôt que de résoudre au hasard vers
-     * potentiellement le mauvais classeur.
-     */
-    static discoverSharedConfig() {
-      const file = _DriveIndex.findSharedConfigFile_();
-      return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
-    }
-    static findSharedConfigFile_() {
-      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-      if (!it.hasNext()) return null;
-      const file = it.next();
-      if (it.hasNext()) {
-        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
-      }
-      return file;
-    }
-    static parseSharedConfigFile_(file) {
-      try {
-        return JSON.parse(file.getBlob().getDataAsString());
-      } catch (e) {
-        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-  };
-  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
-  function parseDriveFileId(input) {
-    const trimmed = (input || "").trim();
-    if (!trimmed) return null;
-    const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
-    for (const pattern of patterns) {
-      const match = trimmed.match(pattern);
-      if (match) return match[1];
-    }
-    return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
-  }
 
   // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];

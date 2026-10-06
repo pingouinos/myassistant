@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 1917e2b — 2026-09-21T15:49:59.105Z
+ * Build   : dba0b28 — 2026-10-06T12:31:38.377Z
  */
-var BUILD_INFO = { sha: '1917e2b', date: '2026-09-21T15:49:59.105Z' };
+var BUILD_INFO = { sha: 'dba0b28', date: '2026-10-06T12:31:38.377Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -392,99 +392,6 @@ var App = (() => {
     return Math.max(min, Math.min(max, num));
   }
 
-  // ../core/src/config/index.ts
-  var CONFIG_FIELDS = [
-    { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs).", required: true, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.", required: true, type: "string", modules: ["rag", "backlog"], section: "general" },
-    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
-    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
-    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
-    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu extrait", labelEn: "Drive folder \u2014 extracted content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail et de chaque document scann\xE9 \u2014 repris tel quel dans les Markdown du GEM.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread and each scanned document \u2014 reused as-is in the GEM Markdown files.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "Dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
-    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
-    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
-    { key: "MAIL_MESSAGES_PER_THREAD", label: "Messages repris par fil", labelEn: "Messages kept per thread", description: "D\xE9faut 3 \u2014 nombre de messages les plus r\xE9cents publi\xE9s par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier \xE9change ; les augmenter gonfle le corpus du GEM.", descriptionEn: "Default 3 \u2014 most recent messages published per thread. A 40-message thread is not worth 40\xD7 the latest exchange; raising this inflates the GEM corpus.", required: false, type: "number", modules: ["rag"], section: "emails" },
-    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 0 = pas de plafond, tout est publi\xE9 int\xE9gralement. Si renseign\xE9, une source d\xE9passant ce poids n'est PAS tronqu\xE9e : elle reste list\xE9e dans l'INDEX (titre, id, lien) mais son contenu n'est pas publi\xE9, et le GEM est instruit de renvoyer \xE0 l'original. \xC0 activer seulement si \xAB Sources les plus lourdes \xBB montre que quelques sources \xE9crasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: "number", modules: ["rag"], section: "sources" },
-    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
-  ];
-  var cached = null;
-  function prefixedKey_(bareKey, environment) {
-    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
-  }
-  function currentEnvironment_() {
-    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
-    return raw === "dev" ? "dev" : "prod";
-  }
-  function getConfig(forceRefresh = false) {
-    if (cached && !forceRefresh) return cached;
-    const props = PropertiesService.getScriptProperties();
-    const environment = currentEnvironment_();
-    const get = (key) => props.getProperty(prefixedKey_(key, environment));
-    cached = {
-      referentielSpreadsheetId: get("REFERENTIEL_SPREADSHEET_ID") || "",
-      indexSpreadsheetId: get("INDEX_SPREADSHEET_ID") || "",
-      ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
-      backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
-      plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
-      markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
-      contentFolderId: get("CONTENT_FOLDER_ID") || "",
-      scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
-      meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
-      curatedFolderId: get("CURATED_FOLDER_ID") || "",
-      mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
-      mailMessagesPerThread: Number(get("MAIL_MESSAGES_PER_THREAD")) || 3,
-      mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
-      mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
-      // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
-      // (plafond désactivé), que `||` écraserait par le défaut.
-      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 0),
-      notifyEmail: get("NOTIFY_EMAIL") || "",
-      environment
-    };
-    return cached;
-  }
-  function numberOrDefault_(raw, fallback) {
-    if (raw === null || raw.trim() === "") return fallback;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-  }
-  function invalidateConfigCache() {
-    cached = null;
-  }
-  function setConfigValue(bareKey, value) {
-    if (bareKey === "ENVIRONMENT") {
-      PropertiesService.getScriptProperties().setProperty("ENVIRONMENT", value === "dev" ? "dev" : "prod");
-      invalidateConfigCache();
-      return;
-    }
-    const environment = currentEnvironment_();
-    PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
-    invalidateConfigCache();
-  }
-  function setConfigValues(values) {
-    const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
-    const props = {};
-    Object.keys(values).forEach((bareKey) => {
-      props[bareKey === "ENVIRONMENT" ? "ENVIRONMENT" : prefixedKey_(bareKey, environment)] = values[bareKey];
-    });
-    PropertiesService.getScriptProperties().setProperties(props);
-    invalidateConfigCache();
-  }
-  function getConfigValues() {
-    const environment = currentEnvironment_();
-    const props = PropertiesService.getScriptProperties();
-    const values = {};
-    CONFIG_FIELDS.forEach((field) => {
-      values[field.key] = field.key === "ENVIRONMENT" ? environment : props.getProperty(prefixedKey_(field.key, environment)) || "";
-    });
-    return values;
-  }
-
   // ../core/src/errors/index.ts
   var AppError = class extends Error {
     constructor(message) {
@@ -498,193 +405,6 @@ var App = (() => {
   };
   var ValidationError = class extends AppError {
   };
-
-  // ../core/src/data/index.ts
-  function partitionSheetName(base, writer) {
-    return `${base}_${writer.toUpperCase()}`;
-  }
-  function findWorkbookInFolder_(parentFolderId, title) {
-    const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
-    if (!matches.hasNext()) return "";
-    const file = matches.next();
-    if (matches.hasNext()) {
-      throw new ValidationError(`Multiple files named "${title}" found in this folder \u2014 remove the duplicates before installing again.`);
-    }
-    return file.getId();
-  }
-  function ensureWorkbook(spreadsheetId, title, sheets, parentFolderId) {
-    const resolvedId = spreadsheetId || (parentFolderId ? findWorkbookInFolder_(parentFolderId, title) : "");
-    const isNew = !resolvedId;
-    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(resolvedId);
-    sheets.forEach(([name, headers]) => {
-      const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
-      if (sheet.getLastRow() === 0) {
-        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-      }
-    });
-    if (isNew) {
-      const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
-      if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
-      if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
-    }
-    return ss.getId();
-  }
-
-  // ../core/src/ids/index.ts
-  var SEQUENCE_WIDTH = 6;
-  var LOCK_TIMEOUT_MS = 3e4;
-  var Ids = class _Ids {
-    /** Réserve et retourne le prochain identifiant pour ce préfixe. */
-    static next(prefix) {
-      return _Ids.nextBatch(prefix, 1)[0];
-    }
-    /**
-     * Réserve N identifiants consécutifs sous un seul verrou — à utiliser
-     * systématiquement pour un traitement par lot plutôt que N appels à
-     * next() (chacun prendrait et relâcherait le verrou séparément).
-     */
-    static nextBatch(prefix, count) {
-      if (count <= 0) return [];
-      const lock = LockService.getScriptLock();
-      try {
-        lock.waitLock(LOCK_TIMEOUT_MS);
-      } catch {
-        throw new LockTimeoutError(`Could not acquire script lock to reserve ${count} "${prefix}" id(s) within ${LOCK_TIMEOUT_MS}ms.`);
-      }
-      try {
-        const props = PropertiesService.getScriptProperties();
-        const key = `SEQ_${prefix}`;
-        const current = Number(props.getProperty(key) || "0");
-        const ids = [];
-        for (let i = 1; i <= count; i++) {
-          ids.push(`${prefix}-${String(current + i).padStart(SEQUENCE_WIDTH, "0")}`);
-        }
-        props.setProperty(key, String(current + count));
-        return ids;
-      } finally {
-        lock.releaseLock();
-      }
-    }
-    /**
-     * Identifiant dérivé du contenu pour un lien du graphe (`LNK`), seule
-     * entité à écriture multiple (règle d'or #7). La même arête produit
-     * toujours le même ID : rejouer un scan complet ne duplique jamais un
-     * lien déjà connu, sans qu'aucun module ait besoin de verrouiller les
-     * deux autres pour vérifier l'unicité au préalable.
-     */
-    static linkId(sourceId, relation, targetId) {
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${sourceId}|${relation}|${targetId}`);
-      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
-      return `LNK-${hex}`;
-    }
-    /**
-     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
-     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
-     * révision au contenu identique (même chunk, même hash) produit toujours
-     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
-     */
-    static chunkRevisionId(chunkId, contentHash) {
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
-      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
-      return `CRV-${hex}`;
-    }
-    /**
-     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
-     * — même construction que `linkId`/`chunkRevisionId`. La dimension reste
-     * optionnelle afin de préserver les IDs historiques des labels de contenu ;
-     * les nouvelles facettes typées (notamment `project`) la fournissent pour
-     * qu'un code projet puisse coexister avec un label de contenu homonyme.
-     */
-    static labelId(entityId, labelCode, dimension) {
-      const identity = dimension ? `${entityId}|${dimension}|${labelCode}` : `${entityId}|${labelCode}`;
-      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, identity);
-      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
-      return `LBL-${hex}`;
-    }
-  };
-
-  // ../core/src/labels/index.ts
-  var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
-  function entityLabelsSheetName(writer) {
-    return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
-  }
-  var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
-
-  // ../core/src/log/index.ts
-  var LOG_SHEET_NAME = "LOGS";
-  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
-  var MAX_LOG_ROWS = 1e4;
-  var _Logger_ = class _Logger_ {
-    static info(module, message, detail = "") {
-      _Logger_.push("INFO", module, message, detail);
-    }
-    static warn(module, message, detail = "") {
-      _Logger_.push("WARN", module, message, detail);
-    }
-    static error(module, message, detail = "") {
-      _Logger_.push("ERROR", module, message, detail);
-    }
-    static push(level, module, message, detail) {
-      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
-      _Logger_.buffer.push(entry);
-      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
-    }
-    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
-    static flush(spreadsheetId) {
-      if (_Logger_.buffer.length === 0) return;
-      const entries = _Logger_.buffer;
-      _Logger_.buffer = [];
-      try {
-        const ss = SpreadsheetApp.openById(spreadsheetId);
-        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
-        if (!sheet) {
-          sheet = ss.insertSheet(LOG_SHEET_NAME);
-          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
-          sheet.setFrozenRows(1);
-        }
-        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
-        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
-        const lastRow = sheet.getLastRow();
-        if (lastRow > MAX_LOG_ROWS + 1) {
-          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
-        }
-      } catch (e) {
-        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
-      }
-    }
-    /**
-     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
-     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
-     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
-     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
-     */
-    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
-      try {
-        fn();
-      } catch (e) {
-        const message = e instanceof Error ? e.message : String(e);
-        const stack = e instanceof Error && e.stack ? e.stack : "";
-        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
-        try {
-          MailApp.sendEmail({
-            to: notifyEmail,
-            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
-            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
-
-${message}
-
-${stack}`
-          });
-        } catch (mailError) {
-          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
-        }
-      } finally {
-        _Logger_.flush(spreadsheetId);
-      }
-    }
-  };
-  _Logger_.buffer = [];
-  var Logger_ = _Logger_;
 
   // ../core/src/drive/index.ts
   var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
@@ -902,6 +622,300 @@ ${stack}`
     }
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
+
+  // ../core/src/config/index.ts
+  var CONFIG_FIELDS = [
+    { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
+    { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
+    { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
+    { key: "MARKDOWN_FOLDER_ID", label: "Dossier Drive \u2014 Markdown GEM", labelEn: "Drive folder \u2014 GEM Markdown", description: "Dossier o\xF9 rag \xE9crit les INDEX_*.md et fichiers par th\xE8me.", descriptionEn: "Folder where rag writes the INDEX_*.md and per-theme files.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CONTENT_FOLDER_ID", label: "Dossier Drive \u2014 contenu extrait", labelEn: "Drive folder \u2014 extracted content", description: "Dossier o\xF9 rag \xE9crit le contenu nettoy\xE9 de chaque fil Gmail et de chaque document scann\xE9 \u2014 repris tel quel dans les Markdown du GEM.", descriptionEn: "Folder where rag writes the cleaned content of each Gmail thread and each scanned document \u2014 reused as-is in the GEM Markdown files.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "SCAN_FOLDER_IDS", label: "Dossiers Drive scann\xE9s", labelEn: "Scanned Drive folders", description: "Dossiers balay\xE9s par la d\xE9couverte rag.", descriptionEn: "Folders scanned by rag discovery.", required: false, type: "stringList", modules: ["rag"], section: "sources" },
+    { key: "MEETING_NOTES_FOLDER_ID", label: "Dossier des notes de r\xE9union", labelEn: "Meeting notes folder", description: "Un des dossiers scann\xE9s ci-dessus, d\xE9sign\xE9 comme LE dossier de notes (typeCode = NOTE_REUNION).", descriptionEn: "One of the folders scanned above, designated as THE notes folder (typeCode = NOTE_REUNION).", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "CURATED_FOLDER_ID", label: "Dossier des sources individuelles", labelEn: "Individual sources folder", description: "Dossier GDrive permettant de stocker des URLs de documents individuels.", descriptionEn: "GDrive folder used to store URLs to individual documents.", required: false, type: "string", modules: ["rag"], section: "sources" },
+    { key: "MAIL_WINDOW_DAYS", label: "Fen\xEAtre glissante Gmail (jours)", labelEn: "Gmail sliding window (days)", description: "D\xE9faut 120 \u2014 voir \xA75.2.1.", descriptionEn: "Default 120 \u2014 see \xA75.2.1.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_MESSAGES_PER_THREAD", label: "Messages repris par fil", labelEn: "Messages kept per thread", description: "D\xE9faut 3 \u2014 nombre de messages les plus r\xE9cents publi\xE9s par fil. Un fil de 40 messages ne vaut pas 40 fois le dernier \xE9change ; les augmenter gonfle le corpus du GEM.", descriptionEn: "Default 3 \u2014 most recent messages published per thread. A 40-message thread is not worth 40\xD7 the latest exchange; raising this inflates the GEM corpus.", required: false, type: "number", modules: ["rag"], section: "emails" },
+    { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 0 = pas de plafond, tout est publi\xE9 int\xE9gralement. Si renseign\xE9, une source d\xE9passant ce poids n'est PAS tronqu\xE9e : elle reste list\xE9e dans l'INDEX (titre, id, lien) mais son contenu n'est pas publi\xE9, et le GEM est instruit de renvoyer \xE0 l'original. \xC0 activer seulement si \xAB Sources les plus lourdes \xBB montre que quelques sources \xE9crasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: "number", modules: ["rag"], section: "sources" },
+    { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
+  ];
+  var cached = null;
+  function prefixedKey_(bareKey, environment) {
+    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
+  }
+  function currentEnvironment_() {
+    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
+    return raw === "dev" ? "dev" : "prod";
+  }
+  function getConfig(forceRefresh = false) {
+    if (cached && !forceRefresh) return cached;
+    const props = PropertiesService.getScriptProperties();
+    const environment = currentEnvironment_();
+    const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
+    let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
+    if (environment === "prod" && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+      const shared = discoverSharedIds_();
+      referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
+      indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
+    }
+    cached = {
+      referentielSpreadsheetId,
+      indexSpreadsheetId,
+      ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
+      backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
+      plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
+      markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
+      contentFolderId: get("CONTENT_FOLDER_ID") || "",
+      scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
+      meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
+      curatedFolderId: get("CURATED_FOLDER_ID") || "",
+      mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
+      mailMessagesPerThread: Number(get("MAIL_MESSAGES_PER_THREAD")) || 3,
+      mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
+      mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
+      // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
+      // (plafond désactivé), que `||` écraserait par le défaut.
+      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 0),
+      notifyEmail: get("NOTIFY_EMAIL") || "",
+      environment
+    };
+    return cached;
+  }
+  function discoverSharedIds_() {
+    try {
+      return DriveIndex.discoverSharedConfig() || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function numberOrDefault_(raw, fallback) {
+    if (raw === null || raw.trim() === "") return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  }
+  function invalidateConfigCache() {
+    cached = null;
+  }
+  function setConfigValue(bareKey, value) {
+    if (bareKey === "ENVIRONMENT") {
+      PropertiesService.getScriptProperties().setProperty("ENVIRONMENT", value === "dev" ? "dev" : "prod");
+      invalidateConfigCache();
+      return;
+    }
+    const environment = currentEnvironment_();
+    PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
+    invalidateConfigCache();
+  }
+  function setConfigValues(values) {
+    const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
+    const props = {};
+    Object.keys(values).forEach((bareKey) => {
+      props[bareKey === "ENVIRONMENT" ? "ENVIRONMENT" : prefixedKey_(bareKey, environment)] = values[bareKey];
+    });
+    PropertiesService.getScriptProperties().setProperties(props);
+    invalidateConfigCache();
+  }
+  function getConfigValues() {
+    const environment = currentEnvironment_();
+    const props = PropertiesService.getScriptProperties();
+    const values = {};
+    CONFIG_FIELDS.forEach((field) => {
+      values[field.key] = field.key === "ENVIRONMENT" ? environment : props.getProperty(prefixedKey_(field.key, environment)) || "";
+    });
+    return values;
+  }
+
+  // ../core/src/data/index.ts
+  function partitionSheetName(base, writer) {
+    return `${base}_${writer.toUpperCase()}`;
+  }
+  function findWorkbookInFolder_(parentFolderId, title) {
+    const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
+    if (!matches.hasNext()) return "";
+    const file = matches.next();
+    if (matches.hasNext()) {
+      throw new ValidationError(`Multiple files named "${title}" found in this folder \u2014 remove the duplicates before installing again.`);
+    }
+    return file.getId();
+  }
+  function ensureWorkbook(spreadsheetId, title, sheets, parentFolderId) {
+    const resolvedId = spreadsheetId || (parentFolderId ? findWorkbookInFolder_(parentFolderId, title) : "");
+    const isNew = !resolvedId;
+    const ss = isNew ? SpreadsheetApp.create(title) : SpreadsheetApp.openById(resolvedId);
+    sheets.forEach(([name, headers]) => {
+      const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+      if (sheet.getLastRow() === 0) {
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    });
+    if (isNew) {
+      const defaultSheet = ss.getSheets().find((s) => /^(Feuille ?1|Sheet1)$/i.test(s.getName()));
+      if (defaultSheet && ss.getSheets().length > 1) ss.deleteSheet(defaultSheet);
+      if (parentFolderId) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(parentFolderId));
+    }
+    return ss.getId();
+  }
+
+  // ../core/src/ids/index.ts
+  var SEQUENCE_WIDTH = 6;
+  var LOCK_TIMEOUT_MS = 3e4;
+  var Ids = class _Ids {
+    /** Réserve et retourne le prochain identifiant pour ce préfixe. */
+    static next(prefix) {
+      return _Ids.nextBatch(prefix, 1)[0];
+    }
+    /**
+     * Réserve N identifiants consécutifs sous un seul verrou — à utiliser
+     * systématiquement pour un traitement par lot plutôt que N appels à
+     * next() (chacun prendrait et relâcherait le verrou séparément).
+     */
+    static nextBatch(prefix, count) {
+      if (count <= 0) return [];
+      const lock = LockService.getScriptLock();
+      try {
+        lock.waitLock(LOCK_TIMEOUT_MS);
+      } catch {
+        throw new LockTimeoutError(`Could not acquire script lock to reserve ${count} "${prefix}" id(s) within ${LOCK_TIMEOUT_MS}ms.`);
+      }
+      try {
+        const props = PropertiesService.getScriptProperties();
+        const key = `SEQ_${prefix}`;
+        const current = Number(props.getProperty(key) || "0");
+        const ids = [];
+        for (let i = 1; i <= count; i++) {
+          ids.push(`${prefix}-${String(current + i).padStart(SEQUENCE_WIDTH, "0")}`);
+        }
+        props.setProperty(key, String(current + count));
+        return ids;
+      } finally {
+        lock.releaseLock();
+      }
+    }
+    /**
+     * Identifiant dérivé du contenu pour un lien du graphe (`LNK`), seule
+     * entité à écriture multiple (règle d'or #7). La même arête produit
+     * toujours le même ID : rejouer un scan complet ne duplique jamais un
+     * lien déjà connu, sans qu'aucun module ait besoin de verrouiller les
+     * deux autres pour vérifier l'unicité au préalable.
+     */
+    static linkId(sourceId, relation, targetId) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${sourceId}|${relation}|${targetId}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LNK-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une révision de chunk (`CRV`,
+     * ARCHITECTURE.md §4.3.9bis) — même construction que `linkId`. Une
+     * révision au contenu identique (même chunk, même hash) produit toujours
+     * le même ID : rejouer un scan sans changement ne crée jamais de doublon.
+     */
+    static chunkRevisionId(chunkId, contentHash) {
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, `${chunkId}|${contentHash}`);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `CRV-${hex}`;
+    }
+    /**
+     * Identifiant dérivé du contenu pour une association entité×label (`LBL`)
+     * — même construction que `linkId`/`chunkRevisionId`. La dimension reste
+     * optionnelle afin de préserver les IDs historiques des labels de contenu ;
+     * les nouvelles facettes typées (notamment `project`) la fournissent pour
+     * qu'un code projet puisse coexister avec un label de contenu homonyme.
+     */
+    static labelId(entityId, labelCode, dimension) {
+      const identity = dimension ? `${entityId}|${dimension}|${labelCode}` : `${entityId}|${labelCode}`;
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, identity);
+      const hex = digestBytes.slice(0, 6).map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+      return `LBL-${hex}`;
+    }
+  };
+
+  // ../core/src/labels/index.ts
+  var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
+  function entityLabelsSheetName(writer) {
+    return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
+  }
+  var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
+
+  // ../core/src/log/index.ts
+  var LOG_SHEET_NAME = "LOGS";
+  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
+  var _Logger_ = class _Logger_ {
+    static info(module, message, detail = "") {
+      _Logger_.push("INFO", module, message, detail);
+    }
+    static warn(module, message, detail = "") {
+      _Logger_.push("WARN", module, message, detail);
+    }
+    static error(module, message, detail = "") {
+      _Logger_.push("ERROR", module, message, detail);
+    }
+    static push(level, module, message, detail) {
+      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
+      _Logger_.buffer.push(entry);
+      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
+    }
+    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
+    static flush(spreadsheetId) {
+      if (_Logger_.buffer.length === 0) return;
+      const entries = _Logger_.buffer;
+      _Logger_.buffer = [];
+      try {
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+        if (!sheet) {
+          sheet = ss.insertSheet(LOG_SHEET_NAME);
+          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
+          sheet.setFrozenRows(1);
+        }
+        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+        const lastRow = sheet.getLastRow();
+        if (lastRow > MAX_LOG_ROWS + 1) {
+          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
+        }
+      } catch (e) {
+        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    /**
+     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
+     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
+     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
+     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
+     */
+    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
+      try {
+        fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const stack = e instanceof Error && e.stack ? e.stack : "";
+        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
+        try {
+          MailApp.sendEmail({
+            to: notifyEmail,
+            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
+            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
+
+${message}
+
+${stack}`
+          });
+        } catch (mailError) {
+          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
+        }
+      } finally {
+        _Logger_.flush(spreadsheetId);
+      }
+    }
+  };
+  _Logger_.buffer = [];
+  var Logger_ = _Logger_;
 
   // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
