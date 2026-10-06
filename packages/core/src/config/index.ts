@@ -24,6 +24,8 @@
  * d'écrire dans le classeur de production par accident.
  */
 
+import { DriveIndex } from '../drive';
+
 export interface AppConfig {
   referentielSpreadsheetId: string;
   /**
@@ -130,8 +132,8 @@ export interface ConfigFieldDescriptor {
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'ENVIRONMENT', label: 'Environnement', labelEn: 'Environment', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') — in dev, only DEV_-prefixed keys are read.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
-  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs).', required: true, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
-  { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel.', required: true, type: 'string', modules: ['rag', 'backlog'], section: 'general' },
+  { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partagée).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).', required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel. Laisser vide pour le retrouver automatiquement.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.', required: false, type: 'string', modules: ['rag', 'backlog'], section: 'general' },
   { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur de logs', labelEn: 'rag — logs workbook ID', description: "Classeur où rag écrit ses journaux d'exécution (feuille LOGS — un scan planifié = plusieurs lignes). Optionnel : vide, les logs sont écrits dans le référentiel à la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet — one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: 'string', modules: ['rag'], section: 'general' },
   { key: 'BACKLOG_SPREADSHEET_ID', label: 'backlog — ID du classeur propre', labelEn: 'backlog — own workbook ID', description: 'Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partagé, que rag et planner doivent lire (§7, D-014).', descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (§7, D-014).", required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'PLANNER_SPREADSHEET_ID', label: 'planner — ID du classeur actif', labelEn: 'planner — active workbook ID', description: "Classeur Tasks actuellement servi par ce déploiement — modifiable aussi depuis l'écran de connexion de planner lui-même.", descriptionEn: "Tasks workbook currently served by this deployment — also editable from planner's own connection screen.", required: false, type: 'string', modules: ['planner'], section: 'general' },
@@ -166,9 +168,22 @@ export function getConfig(forceRefresh = false): AppConfig {
   const environment = currentEnvironment_();
   const get = (key: string): string | null => props.getProperty(prefixedKey_(key, environment));
 
+  let referentielSpreadsheetId = get('REFERENTIEL_SPREADSHEET_ID') || '';
+  let indexSpreadsheetId = get('INDEX_SPREADSHEET_ID') || '';
+  // Repli sur le fichier de découverte partagé (écrit par l'installation de
+  // rag) quand l'ID n'est pas saisi à la main : un seul endroit à configurer
+  // au lieu de recopier les mêmes IDs dans chaque module. Prod uniquement —
+  // en dev, jamais de repli silencieux vers des classeurs de prod (voir
+  // l'en-tête). Une valeur saisie explicitement reste prioritaire.
+  if (environment === 'prod' && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+    const shared = discoverSharedIds_();
+    referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || '';
+    indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || '';
+  }
+
   cached = {
-    referentielSpreadsheetId: get('REFERENTIEL_SPREADSHEET_ID') || '',
-    indexSpreadsheetId: get('INDEX_SPREADSHEET_ID') || '',
+    referentielSpreadsheetId,
+    indexSpreadsheetId,
     ragSpreadsheetId: get('RAG_SPREADSHEET_ID') || '',
     backlogSpreadsheetId: get('BACKLOG_SPREADSHEET_ID') || '',
     plannerSpreadsheetId: get('PLANNER_SPREADSHEET_ID') || '',
@@ -188,6 +203,15 @@ export function getConfig(forceRefresh = false): AppConfig {
     environment
   };
   return cached;
+}
+
+/** Lecture best-effort du fichier de découverte partagé — jamais d'erreur ici (absent, doublon, scope Drive manquant : on retombe simplement sur "non configuré", signalé à l'usage). */
+function discoverSharedIds_(): Record<string, string> {
+  try {
+    return DriveIndex.discoverSharedConfig() || {};
+  } catch (e) {
+    return {};
+  }
 }
 
 /** Lit un entier optionnel en préservant 0, que `Number(x) || défaut` écraserait. Vide/absent/illisible retombent sur le défaut. */
