@@ -57,6 +57,10 @@ const STRINGS = {
     'form.priority': 'Priorité',
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
+    'section.main': 'Général',
+    'section.planning': 'Planning',
+    'section.status': 'Statut',
+    'section.notes': 'Notes',
     'placeholder.project': 'ex: FST Transfo Step 2',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description détaillée de l'action...",
@@ -189,6 +193,10 @@ const STRINGS = {
     'form.priority': 'Priority',
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
+    'section.main': 'General',
+    'section.planning': 'Planning',
+    'section.status': 'Status',
+    'section.notes': 'Notes',
     'placeholder.project': 'e.g. FST Transfo Step 2',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
@@ -703,7 +711,12 @@ function handleFormSubmit() {
   }
 }
 
+function collapseActionSections() {
+  document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
+}
+
 function openModalForCreate() {
+  collapseActionSections();
   document.getElementById('editActionId').value = '';
   document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
@@ -723,6 +736,7 @@ function openModalForEdit(id) {
   const action = rawActionsData.find(a => String(a.id) === String(id));
   if (!action) return;
 
+  collapseActionSections();
   document.getElementById('editActionId').value = action.id;
   document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';

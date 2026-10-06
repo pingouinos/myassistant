@@ -167,6 +167,8 @@
     <div id="actionForm">
       <input type="hidden" id="editActionId" value="">
 
+<details class="form-section">
+<summary data-i18n="section.main"></summary>
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
@@ -183,6 +185,10 @@
         <textarea id="inputDescription" rows="3" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
+</details>
+
+<details class="form-section">
+<summary data-i18n="section.planning"></summary>
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.frequency"></label>
@@ -209,6 +215,10 @@
         </div>
       </div>
 
+</details>
+
+<details class="form-section">
+<summary data-i18n="section.status"></summary>
       <div class="form-group">
         <label data-i18n="form.status"></label>
         <select id="inputStatus" style="height:34px; padding:6px;">
@@ -220,10 +230,15 @@
         </select>
       </div>
 
+</details>
+
+<details class="form-section">
+<summary data-i18n="section.notes"></summary>
       <div class="form-group">
         <label data-i18n="form.notes"></label>
-        <textarea id="inputComments" rows="2" data-i18n-placeholder="placeholder.notes"></textarea>
+        <textarea id="inputComments" rows="6" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
+</details>
 
       <div class="modal-footer">
         <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
