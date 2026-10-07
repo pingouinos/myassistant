@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 5b0cfb2 — 2026-10-07T08:30:41.024Z
+ * Build   : 4f891f9 — 2026-10-07T09:51:15.708Z
  */
-var BUILD_INFO = { sha: '5b0cfb2', date: '2026-10-07T08:30:41.024Z' };
+var BUILD_INFO = { sha: '4f891f9', date: '2026-10-07T09:51:15.708Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -292,8 +292,7 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation. Renseign\xE9, il remplace les trois classeurs ci-dessous.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Installation button. When set, it replaces the three workbooks below.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -312,22 +311,18 @@ var App = (() => {
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
   ];
   var cached = null;
-  function prefixedKey_(bareKey, environment) {
-    return environment === "dev" ? `DEV_${bareKey}` : bareKey;
-  }
-  function currentEnvironment_() {
-    const raw = (PropertiesService.getScriptProperties().getProperty("ENVIRONMENT") || "prod").trim();
-    return raw === "dev" ? "dev" : "prod";
+  function readProperty_(props, bareKey) {
+    const value = props.getProperty(bareKey);
+    return value !== null ? value : props.getProperty(`DEV_${bareKey}`);
   }
   function getConfig(forceRefresh = false) {
     if (cached && !forceRefresh) return cached;
     const props = PropertiesService.getScriptProperties();
-    const environment = currentEnvironment_();
-    const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    const get = (key) => readProperty_(props, key);
     const dataSpreadsheetId = get("DATA_SPREADSHEET_ID") || "";
     let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
     let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
-    if (environment === "prod" && !dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+    if (!dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
       const shared = discoverSharedIds_();
       referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
       indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
@@ -351,8 +346,7 @@ var App = (() => {
       // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
       // (plafond désactivé), que `||` écraserait par le défaut.
       gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 0),
-      notifyEmail: get("NOTIFY_EMAIL") || "",
-      environment
+      notifyEmail: get("NOTIFY_EMAIL") || ""
     };
     return cached;
   }
@@ -368,9 +362,8 @@ var App = (() => {
     }
   }
   function configProblem(bareKey) {
-    const config = getConfig();
-    const where = `${prefixedKey_(bareKey, config.environment)} is empty in this project's Script Properties`;
-    if (config.environment === "dev") return `${where} (dev: no auto-discovery)`;
+    getConfig();
+    const where = `${bareKey} is empty in this project's Script Properties`;
     return discoveryProblem ? `${where} and auto-discovery failed: ${discoveryProblem}` : `${where} and ${SHARED_CONFIG_FILENAME} does not contain it`;
   }
   function numberOrDefault_(raw, fallback) {
@@ -382,20 +375,14 @@ var App = (() => {
     cached = null;
   }
   function setConfigValues(values) {
-    const environment = values.ENVIRONMENT === "dev" || values.ENVIRONMENT === "prod" ? values.ENVIRONMENT : currentEnvironment_();
-    const props = {};
-    Object.keys(values).forEach((bareKey) => {
-      props[bareKey === "ENVIRONMENT" ? "ENVIRONMENT" : prefixedKey_(bareKey, environment)] = values[bareKey];
-    });
-    PropertiesService.getScriptProperties().setProperties(props);
+    PropertiesService.getScriptProperties().setProperties(values);
     invalidateConfigCache();
   }
   function getConfigValues() {
-    const environment = currentEnvironment_();
     const props = PropertiesService.getScriptProperties();
     const values = {};
     CONFIG_FIELDS.forEach((field) => {
-      values[field.key] = field.key === "ENVIRONMENT" ? environment : props.getProperty(prefixedKey_(field.key, environment)) || "";
+      values[field.key] = readProperty_(props, field.key) || "";
     });
     return values;
   }
