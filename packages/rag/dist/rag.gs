@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 28fb448 — 2026-10-07T11:17:57.260Z
+ * Build   : 7f467e2 — 2026-10-07T11:58:41.066Z
  */
-var BUILD_INFO = { sha: '28fb448', date: '2026-10-07T11:17:57.260Z' };
+var BUILD_INFO = { sha: '7f467e2', date: '2026-10-07T11:58:41.066Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1332,7 +1332,7 @@ var App = (() => {
     }
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(sheetName);
-    if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+    if (!sheet) return [];
     const lastRow = sheet.getLastRow();
     const lastCol = sheet.getLastColumn();
     if (lastRow < 2) return [];

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 28fb448 — 2026-10-07T11:17:57.042Z
+ * Build   : 7f467e2 — 2026-10-07T11:58:40.818Z
  */
-var BUILD_INFO = { sha: '28fb448', date: '2026-10-07T11:17:57.042Z' };
+var BUILD_INFO = { sha: '7f467e2', date: '2026-10-07T11:58:40.818Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1279,7 +1279,7 @@ var App = (() => {
     }
     const ss = SpreadsheetApp.openById(referentielId());
     const sheet = ss.getSheetByName(sheetName);
-    if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+    if (!sheet) return [];
     const lastRow = sheet.getLastRow();
     const lastCol = sheet.getLastColumn();
     if (lastRow < 2) return [];
@@ -1810,16 +1810,18 @@ ${stack}`
       comments: entity.comments
     };
   }
-  function resolveProjectCode(rawProject) {
-    const needle = rawProject.trim().toLowerCase();
+  function matchCode(raw, entries) {
+    const value = (raw || "").trim();
+    const needle = value.toLowerCase();
     if (!needle) return "";
-    const match = Referentiel.projects().find((p) => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
-    return match ? match.code : rawProject.trim();
+    const match = entries.find((e) => e.code.toLowerCase() === needle || e.label.toLowerCase() === needle);
+    return match ? match.code : value;
+  }
+  function resolveProjectCode(rawProject) {
+    return matchCode(rawProject, Referentiel.projects());
   }
   function resolveStatusCode(rawStatus) {
-    const needle = (rawStatus || "").trim().toLowerCase();
-    const match = Referentiel.statuses("action").find((s) => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
-    return match ? match.code : (rawStatus || "").trim();
+    return matchCode(rawStatus, Referentiel.statuses("action"));
   }
   function listActions() {
     return actionsRepo().findAll().map(toPayload);
@@ -2201,16 +2203,16 @@ ${stack}`
   // src/install/index.ts
   var DATA_WORKBOOK_TITLE = "MyAssistant_Data";
   var DATA_SHEETS = [
-    { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: "referentiel" },
-    { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: "referentiel" },
-    { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: "referentiel" },
-    { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: "referentiel" },
-    { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: "backlog" },
-    { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: "index" },
-    { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: "index" },
-    { name: linksSheetName("backlog"), columns: schemaColumns(LINKS_SCHEMA), origin: "index" },
-    { name: entityLabelsSheetName("backlog"), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: "index" },
-    { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: "none" }
+    { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: "referentiel", required: true },
+    { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: "backlog", required: true },
+    { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: "index", required: true },
+    { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: "index", required: true },
+    { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: "referentiel", required: false },
+    { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: "referentiel", required: false },
+    { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: "referentiel", required: false },
+    { name: linksSheetName("backlog"), columns: schemaColumns(LINKS_SCHEMA), origin: "index", required: false },
+    { name: entityLabelsSheetName("backlog"), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: "index", required: false },
+    { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: "none", required: false }
   ];
   function originId_(origin) {
     const config = getConfig();
@@ -2233,7 +2235,7 @@ ${stack}`
     const dataSpreadsheetId = ensureWorkbook(
       config.dataSpreadsheetId,
       DATA_WORKBOOK_TITLE,
-      DATA_SHEETS.map((sheet) => [sheet.name, sheet.columns]),
+      DATA_SHEETS.filter((sheet) => sheet.required).map((sheet) => [sheet.name, sheet.columns]),
       alreadyConfigured ? void 0 : parentFolderOf_(config.backlogSpreadsheetId)
     );
     const copied = [];
@@ -2256,10 +2258,11 @@ ${stack}`
     if (!config.dataSpreadsheetId) {
       return { dataSpreadsheetId: "", sheets: [], indexFeatures };
     }
+    const optional = new Set(DATA_SHEETS.filter((sheet) => !sheet.required).map((sheet) => sheet.name));
     const sheets = describeSheets(
       config.dataSpreadsheetId,
       DATA_SHEETS.map((sheet) => [sheet.name, sheet.columns])
-    );
+    ).filter((check) => !(check.status === "missing" && optional.has(check.sheet)));
     return { dataSpreadsheetId: config.dataSpreadsheetId, sheets, indexFeatures };
   }
 
@@ -2346,17 +2349,21 @@ ${stack}`
     if (indexes.description === void 0) {
       throw new Error(`Aucune colonne \xAB Action \xBB ou \xAB Description \xBB trouv\xE9e dans l'onglet \xAB ${sheet} \xBB : ce n'est pas un ancien fichier d'actions.`);
     }
+    const projects = Referentiel.projects();
+    const statuses = Referentiel.statuses("action");
+    const resolveProjectCode2 = (raw) => matchCode(raw, projects);
+    const resolveStatusCode2 = (raw) => matchCode(raw, statuses);
     const candidates = rows.map((row) => legacyRowToAction(row, indexes)).filter((a) => a !== null);
     const repo = actionsRepo();
-    const fresh = filterAlreadyImported(candidates, repo.findAll(true), resolveProjectCode);
+    const fresh = filterAlreadyImported(candidates, repo.findAll(true), resolveProjectCode2);
     const ids = Ids.nextBatch("ACT", fresh.length);
     repo.insertManyWithId(fresh.map((action, i) => ({
       id: ids[i],
-      projectCode: resolveProjectCode(action.project),
+      projectCode: resolveProjectCode2(action.project),
       description: action.description,
       owner: action.owner,
       dueDate: action.dueDate,
-      statusCode: resolveStatusCode(action.status || "Not started"),
+      statusCode: resolveStatusCode2(action.status || "Not started"),
       priority: action.priority || "Medium",
       frequency: action.frequency,
       type: action.type,
