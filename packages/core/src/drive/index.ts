@@ -252,13 +252,20 @@ export class DriveIndex {
   }
 
   private static findSharedConfigFile_(): GoogleAppsScript.Drive.File | null {
+    // `getFilesByName` remonte aussi les fichiers de la corbeille : sans ce
+    // filtre, un ancien myassistant-config.json supprimé suffit à rendre la
+    // découverte « ambiguë » et donc à la faire échouer.
+    const files: GoogleAppsScript.Drive.File[] = [];
     const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-    if (!it.hasNext()) return null;
-    const file = it.next();
-    if (it.hasNext()) {
-      throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive — remove the duplicates before discovering config.`);
+    while (it.hasNext()) {
+      const file = it.next();
+      if (!file.isTrashed()) files.push(file);
     }
-    return file;
+    if (!files.length) return null;
+    if (files.length > 1) {
+      throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive (${files.map(f => f.getId()).join(', ')}) — remove the duplicates before discovering config.`);
+    }
+    return files[0];
   }
 
   private static parseSharedConfigFile_(file: GoogleAppsScript.Drive.File): Record<string, string> {

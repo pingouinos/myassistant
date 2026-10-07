@@ -24,7 +24,7 @@
  * d'écrire dans le classeur de production par accident.
  */
 
-import { DriveIndex } from '../drive';
+import { DriveIndex, SHARED_CONFIG_FILENAME } from '../drive';
 
 export interface AppConfig {
   referentielSpreadsheetId: string;
@@ -205,13 +205,31 @@ export function getConfig(forceRefresh = false): AppConfig {
   return cached;
 }
 
-/** Lecture best-effort du fichier de découverte partagé — jamais d'erreur ici (absent, doublon, scope Drive manquant : on retombe simplement sur "non configuré", signalé à l'usage). */
+let discoveryProblem = '';
+
+/** Lecture best-effort du fichier de découverte partagé — jamais d'erreur ici (absent, doublon, scope Drive manquant : on retombe simplement sur "non configuré", signalé à l'usage). La cause est conservée pour que l'erreur levée à l'usage la nomme (voir configProblem). */
 function discoverSharedIds_(): Record<string, string> {
   try {
-    return DriveIndex.discoverSharedConfig() || {};
+    const shared = DriveIndex.discoverSharedConfig();
+    discoveryProblem = shared ? '' : `${SHARED_CONFIG_FILENAME} not found on Drive (run rag's Installation first)`;
+    return shared || {};
   } catch (e) {
+    discoveryProblem = e instanceof Error ? e.message : String(e);
     return {};
   }
+}
+
+/**
+ * Explication lisible d'un ID non résolu, pour les messages d'erreur levés
+ * à l'usage (referentielId/indexId) : dit si la clé manque dans les
+ * propriétés de CE projet, et pourquoi la découverte partagée n'a pas pris
+ * le relais.
+ */
+export function configProblem(bareKey: string): string {
+  const config = getConfig();
+  const where = `${prefixedKey_(bareKey, config.environment)} is empty in this project's Script Properties`;
+  if (config.environment === 'dev') return `${where} (dev: no auto-discovery)`;
+  return discoveryProblem ? `${where} and auto-discovery failed: ${discoveryProblem}` : `${where} and ${SHARED_CONFIG_FILENAME} does not contain it`;
 }
 
 /** Lit un entier optionnel en préservant 0, que `Number(x) || défaut` écraserait. Vide/absent/illisible retombent sur le défaut. */

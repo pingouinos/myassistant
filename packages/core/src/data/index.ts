@@ -252,9 +252,11 @@ export class SheetRepository<T extends Entity> {
   ) {}
 
   private getSheet(): GoogleAppsScript.Spreadsheet.Sheet {
+    // Un ID vide ferait échouer openById avec un message opaque, sans dire quel onglet était attendu.
+    if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" — check this module's Settings.`);
     const ss = SpreadsheetApp.openById(this.spreadsheetId);
     const sheet = ss.getSheetByName(this.sheetName);
-    if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in spreadsheet ${this.spreadsheetId}.`);
+    if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
     return sheet;
   }
 

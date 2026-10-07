@@ -24,7 +24,7 @@
  */
 
 import { SheetRepository, serializeValue, FieldType, ensureWorkbook, schemaColumns } from '../data';
-import { getConfig } from '../config';
+import { getConfig, configProblem } from '../config';
 import { ReferentielError } from '../errors';
 import { Ids } from '../ids';
 import { EntityLabels, EntityLabel, EntityLabelFilter } from '../labels';
@@ -101,14 +101,14 @@ const REFERENCE_TABLE_CACHE_KEYS = [
 
 function referentielId(): string {
   const id = getConfig().referentielSpreadsheetId;
-  if (!id) throw new ReferentielError('REFERENTIEL_SPREADSHEET_ID not configured — see scripts/print-properties.mjs.');
+  if (!id) throw new ReferentielError(`REFERENTIEL_SPREADSHEET_ID not resolved — ${configProblem('REFERENTIEL_SPREADSHEET_ID')}.`);
   return id;
 }
 
 /** Classeur `MyAssistant_Index` (§4.3bis) — registres générés, distinct du référentiel curaté. Mêmes garanties que referentielId : jamais de repli silencieux. */
 function indexId(): string {
   const id = getConfig().indexSpreadsheetId;
-  if (!id) throw new ReferentielError('INDEX_SPREADSHEET_ID not configured — see scripts/print-properties.mjs.');
+  if (!id) throw new ReferentielError(`INDEX_SPREADSHEET_ID not resolved — ${configProblem('INDEX_SPREADSHEET_ID')}.`);
   return id;
 }
 
