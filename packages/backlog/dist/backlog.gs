@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : cf290c6 — 2026-10-07T07:50:19.432Z
+ * Build   : 5b0cfb2 — 2026-10-07T08:30:40.842Z
  */
-var BUILD_INFO = { sha: 'cf290c6', date: '2026-10-07T07:50:19.432Z' };
+var BUILD_INFO = { sha: '5b0cfb2', date: '2026-10-07T08:30:40.842Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -81,6 +81,11 @@ var App = (() => {
         files.push({ id: file.getId(), name: file.getName() });
       }
       return files;
+    }
+    /** Premier dossier parent d'un fichier, '' s'il n'en a pas (fichier partagé hors de "Mon Drive"). */
+    static parentFolderId(fileId) {
+      const parents = DriveApp.getFileById(fileId).getParents();
+      return parents.hasNext() ? parents.next().getId() : "";
     }
     /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
     static overwriteFile(fileId, content) {
@@ -276,6 +281,7 @@ var App = (() => {
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation. Renseign\xE9, il remplace les trois classeurs ci-dessous.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Installation button. When set, it replaces the three workbooks below.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -306,14 +312,16 @@ var App = (() => {
     const props = PropertiesService.getScriptProperties();
     const environment = currentEnvironment_();
     const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    const dataSpreadsheetId = get("DATA_SPREADSHEET_ID") || "";
     let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
     let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
-    if (environment === "prod" && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+    if (environment === "prod" && !dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
       const shared = discoverSharedIds_();
       referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
       indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
     }
     cached = {
+      dataSpreadsheetId,
       referentielSpreadsheetId,
       indexSpreadsheetId,
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
@@ -410,6 +418,33 @@ var App = (() => {
   function existingSheetNames(spreadsheetId, candidates) {
     const present = new Set(SpreadsheetApp.openById(spreadsheetId).getSheets().map((sheet) => sheet.getName()));
     return candidates.filter((name) => present.has(name));
+  }
+  function checkSheetHeaders(sheet, expected, actualHeaders, rows = 0) {
+    if (actualHeaders === null) return { sheet, status: "missing", missingColumns: [], rows: 0 };
+    const present = new Set(actualHeaders.map((h) => String(h || "").trim()));
+    const missingColumns = expected.filter((column) => !present.has(column));
+    return { sheet, status: missingColumns.length ? "columns" : "ok", missingColumns, rows };
+  }
+  function describeSheets(spreadsheetId, sheets) {
+    const ss = SpreadsheetApp.openById(spreadsheetId);
+    return sheets.map(([name, expected]) => {
+      const sheet = ss.getSheetByName(name);
+      if (!sheet) return checkSheetHeaders(name, expected, null);
+      const lastCol = sheet.getLastColumn();
+      const headers = lastCol ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "")) : [];
+      return checkSheetHeaders(name, expected, headers, Math.max(sheet.getLastRow() - 1, 0));
+    });
+  }
+  function copySheetIfEmpty(sourceId, targetId, sheetName) {
+    const source = SpreadsheetApp.openById(sourceId).getSheetByName(sheetName);
+    if (!source || source.getLastRow() < 2) return false;
+    const target = SpreadsheetApp.openById(targetId);
+    const existing = target.getSheetByName(sheetName);
+    if (existing && existing.getLastRow() > 1) return false;
+    const copy = source.copyTo(target);
+    if (existing) target.deleteSheet(existing);
+    copy.setName(sheetName);
+    return true;
   }
   function findWorkbookInFolder_(parentFolderId, title) {
     const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
@@ -1203,7 +1238,9 @@ var App = (() => {
     "cleaningRules"
   ];
   function referentielId() {
-    const id = getConfig().referentielSpreadsheetId;
+    const config = getConfig();
+    if (config.dataSpreadsheetId) return config.dataSpreadsheetId;
+    const id = config.referentielSpreadsheetId;
     if (!id) throw new ReferentielError(`REFERENTIEL_SPREADSHEET_ID not resolved \u2014 ${configProblem("REFERENTIEL_SPREADSHEET_ID")}.`);
     return id;
   }
@@ -1211,6 +1248,10 @@ var App = (() => {
     const id = getConfig().indexSpreadsheetId;
     if (!id) throw new ReferentielError(`INDEX_SPREADSHEET_ID not resolved \u2014 ${configProblem("INDEX_SPREADSHEET_ID")}.`);
     return id;
+  }
+  function pmoSpreadsheetId() {
+    const config = getConfig();
+    return config.dataSpreadsheetId || indexId();
   }
   function coerce(raw, type) {
     if (type === "stringArray") {
@@ -1533,7 +1574,7 @@ var App = (() => {
   }
   var ensuredPmoSheetsSpreadsheetId = "";
   function ensurePmoSheets_() {
-    const spreadsheetId = indexId();
+    const spreadsheetId = pmoSpreadsheetId();
     if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
@@ -1551,11 +1592,11 @@ var App = (() => {
   }
   function decisionsRepo() {
     ensurePmoSheets_();
-    return new SheetRepository(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
+    return new SheetRepository(pmoSpreadsheetId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
   }
   function raidRepo() {
     ensurePmoSheets_();
-    return new SheetRepository(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
+    return new SheetRepository(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 
   // ../core/src/links/index.ts
@@ -1750,7 +1791,8 @@ ${stack}`
     status: { column: "status", type: "string" }
   };
   function actionsRepo() {
-    return new SheetRepository(getConfig().backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
+    const config = getConfig();
+    return new SheetRepository(config.dataSpreadsheetId || config.backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
   }
   function toPayload(entity) {
     const project = Referentiel.projects().find((p) => p.code === entity.projectCode);
@@ -1833,7 +1875,7 @@ ${stack}`
       comments: "",
       sourceId: input.sourceId
     });
-    LinkGraph.link(getConfig().indexSpreadsheetId, "backlog", entity.id, input.sourceId, input.relation, "backlog.sync");
+    LinkGraph.link(pmoSpreadsheetId(), "backlog", entity.id, input.sourceId, input.relation, "backlog.sync");
     return toPayload(entity);
   }
 
@@ -1850,7 +1892,7 @@ ${stack}`
     return null;
   }
   function indexId2() {
-    return getConfig().indexSpreadsheetId;
+    return pmoSpreadsheetId();
   }
   function scalarPayload(entity) {
     return {
@@ -1986,6 +2028,7 @@ ${stack}`
     return threads.filter((thread) => !cited[thread.id]);
   }
   function listDecisionSources() {
+    if (!getConfig().indexSpreadsheetId) return [];
     return unaddressedSourceIds(LinkGraph.list(indexId2()), Referentiel.threads({ regime: "permanent" })).map((thread) => ({
       id: thread.id,
       subject: thread.subject,
@@ -2063,8 +2106,9 @@ ${stack}`
 
   // src/sync/index.ts
   function syncMeetingNotes() {
-    const notes = Referentiel.documents({ typeCode: "NOTE_REUNION", documentStatus: "active" });
     const result = { meetingsProcessed: 0, actionsCreated: 0, actionsSkipped: 0, fallbackCount: 0, errors: 0 };
+    if (!getConfig().indexSpreadsheetId) return result;
+    const notes = Referentiel.documents({ typeCode: "NOTE_REUNION", documentStatus: "active" });
     notes.forEach((note) => {
       try {
         const items = extractChecklistItems(note.driveId);
@@ -2094,7 +2138,7 @@ ${stack}`
   }
   function syncMeetingNotesTrigger() {
     const config = getConfig();
-    Logger_.runTrigger(config.backlogSpreadsheetId || config.referentielSpreadsheetId, "backlog.syncMeetingNotes", config.notifyEmail, () => {
+    Logger_.runTrigger(config.dataSpreadsheetId || config.backlogSpreadsheetId || config.referentielSpreadsheetId, "backlog.syncMeetingNotes", config.notifyEmail, () => {
       const result = syncMeetingNotes();
       Logger_.info(
         "backlog.syncMeetingNotes",
@@ -2153,23 +2197,68 @@ ${stack}`
   }
 
   // src/install/index.ts
-  var BACKLOG_WORKBOOK_TITLE = "MyAssistant_Backlog";
+  var DATA_WORKBOOK_TITLE = "MyAssistant_Data";
+  var DATA_SHEETS = [
+    { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: "referentiel" },
+    { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: "referentiel" },
+    { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: "referentiel" },
+    { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: "referentiel" },
+    { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: "backlog" },
+    { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: "index" },
+    { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: "index" },
+    { name: linksSheetName("backlog"), columns: schemaColumns(LINKS_SCHEMA), origin: "index" },
+    { name: entityLabelsSheetName("backlog"), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: "index" },
+    { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: "none" }
+  ];
+  function originId_(origin) {
+    const config = getConfig();
+    if (origin === "referentiel") return config.referentielSpreadsheetId;
+    if (origin === "index") return config.indexSpreadsheetId;
+    if (origin === "backlog") return config.backlogSpreadsheetId;
+    return "";
+  }
+  function parentFolderOf_(fileId) {
+    if (!fileId) return void 0;
+    try {
+      return DriveIndex.parentFolderId(fileId) || void 0;
+    } catch (e) {
+      return void 0;
+    }
+  }
   function installBacklog() {
     const config = getConfig();
-    const alreadyConfigured = !!config.backlogSpreadsheetId;
-    const shared = DriveIndex.discoverSharedConfig();
-    const parentFolderId = shared && shared.backlogFolderId ? shared.backlogFolderId : void 0;
-    const backlogSpreadsheetId = ensureWorkbook(
-      config.backlogSpreadsheetId,
-      BACKLOG_WORKBOOK_TITLE,
-      [[ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)]],
-      parentFolderId
+    const alreadyConfigured = !!config.dataSpreadsheetId;
+    const dataSpreadsheetId = ensureWorkbook(
+      config.dataSpreadsheetId,
+      DATA_WORKBOOK_TITLE,
+      DATA_SHEETS.map((sheet) => [sheet.name, sheet.columns]),
+      alreadyConfigured ? void 0 : parentFolderOf_(config.backlogSpreadsheetId)
     );
-    if (!alreadyConfigured) {
-      setConfigValue("BACKLOG_SPREADSHEET_ID", backlogSpreadsheetId);
+    const copied = [];
+    DATA_SHEETS.forEach((sheet) => {
+      const sourceId = originId_(sheet.origin);
+      if (sourceId && sourceId !== dataSpreadsheetId && copySheetIfEmpty(sourceId, dataSpreadsheetId, sheet.name)) {
+        copied.push(sheet.name);
+      }
+    });
+    if (config.indexSpreadsheetId && copySheetIfEmpty(config.indexSpreadsheetId, dataSpreadsheetId, LEGACY_LINKS_SHEET_NAME)) {
+      copied.push(LEGACY_LINKS_SHEET_NAME);
     }
-    DriveIndex.writeSharedConfig({ backlogSpreadsheetId });
-    return { backlogSpreadsheetId, alreadyConfigured };
+    if (!alreadyConfigured) setConfigValue("DATA_SPREADSHEET_ID", dataSpreadsheetId);
+    Referentiel.invalidateCache();
+    return { dataSpreadsheetId, alreadyConfigured, copied };
+  }
+  function checkBacklogSetup() {
+    const config = getConfig();
+    const indexFeatures = !!config.indexSpreadsheetId;
+    if (!config.dataSpreadsheetId) {
+      return { dataSpreadsheetId: "", sheets: [], indexFeatures };
+    }
+    const sheets = describeSheets(
+      config.dataSpreadsheetId,
+      DATA_SHEETS.map((sheet) => [sheet.name, sheet.columns])
+    );
+    return { dataSpreadsheetId: config.dataSpreadsheetId, sheets, indexFeatures };
   }
 
   // src/ui/index.html
@@ -2532,9 +2621,8 @@ ${stack}`
       <strong data-i18n="install.title"></strong>
       <p class="settings-hint" data-i18n="install.desc"></p>
       <button type="button" onclick="handleInstall()" data-i18n="install.run"></button>
-    </div>
-    <div class="settings-discover-row">
-      <button type="button" onclick="handleDiscoverSharedConfig()" data-i18n="settings.discover"></button>
+      <button type="button" onclick="handleCheckSetup()" data-i18n="check.run"></button>
+      <div id="setupReport" class="setup-report"></div>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
@@ -2551,7 +2639,7 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.settings-discover-row {\n  margin-bottom: 14px;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* File de travail : les fils promus `permanent` sans d\xE9cision formalis\xE9e. */\n.worklist { margin: 16px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }\n.worklist-header { display: flex; align-items: center; gap: 8px; }\n.worklist-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }\n.worklist-item {\n  display: flex; align-items: center; gap: 10px; padding: 8px 10px;\n  background: #fff; border: 1px solid #fef3c7; border-radius: 6px; font-size: 0.85rem;\n}\n.worklist-item .worklist-subject { flex: 1; font-weight: 500; }\n.worklist-empty { font-size: 0.85rem; color: #6b7280; font-style: italic; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.label-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.label-picker label {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid #d1d5db; border-radius: 12px; font-size: 0.78rem; cursor: pointer;\n}\n.label-picker input { margin: 0; }\n\n.evidence-list { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }\n.evidence-item { display: flex; gap: 8px; align-items: center; }\n.evidence-relation { font-family: monospace; font-size: 0.72rem; color: #6b7280; }\n';
+  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* File de travail : les fils promus `permanent` sans d\xE9cision formalis\xE9e. */\n.worklist { margin: 16px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }\n.worklist-header { display: flex; align-items: center; gap: 8px; }\n.worklist-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }\n.worklist-item {\n  display: flex; align-items: center; gap: 10px; padding: 8px 10px;\n  background: #fff; border: 1px solid #fef3c7; border-radius: 6px; font-size: 0.85rem;\n}\n.worklist-item .worklist-subject { flex: 1; font-weight: 500; }\n.worklist-empty { font-size: 0.85rem; color: #6b7280; font-style: italic; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.label-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.label-picker label {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid #d1d5db; border-radius: 12px; font-size: 0.78rem; cursor: pointer;\n}\n.label-picker input { margin: 0; }\n\n.evidence-list { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }\n.evidence-item { display: flex; gap: 8px; align-items: center; }\n.evidence-relation { font-family: monospace; font-size: 0.72rem; color: #6b7280; }\n';
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2585,14 +2673,21 @@ const STRINGS = {
     'action.updateAction': 'Mettre \xE0 jour',
     'settings.tooltip': 'R\xE9glages',
     'settings.title': 'R\xE9glages',
-    'settings.discover': 'D\xE9couvrir la config partag\xE9e',
-    'settings.discoverNone': 'Aucune config partag\xE9e trouv\xE9e \u2014 installe d\\'abord rag depuis ses r\xE9glages.',
-    'settings.discoverApplied': 'Config partag\xE9e appliqu\xE9e aux champs ci-dessous \u2014 v\xE9rifie puis enregistre.',
     'install.title': 'Installation',
-    'install.desc': 'Cr\xE9e le classeur MyAssistant_Backlog s\\'il n\\'existe pas encore (installe rag en premier pour qu\\'il soit rang\xE9 dans le bon dossier).',
-    'install.run': 'Cr\xE9er mon classeur',
-    'install.done': 'Classeur cr\xE9\xE9 et enregistr\xE9.',
-    'install.alreadyDone': 'Classeur d\xE9j\xE0 configur\xE9 \u2014 rien \xE0 faire.',
+    'install.desc': 'Cr\xE9e le classeur unique MyAssistant_Data et y recopie tes donn\xE9es (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens) depuis les anciens classeurs, sans jamais les modifier. Relan\xE7able sans risque.',
+    'install.run': 'Installer / mettre \xE0 jour',
+    'install.done': 'MyAssistant_Data pr\xEAt et enregistr\xE9.',
+    'install.alreadyDone': 'MyAssistant_Data d\xE9j\xE0 configur\xE9.',
+    'install.copied': 'Onglets recopi\xE9s : {list}.',
+    'install.nothingCopied': 'Aucun onglet \xE0 recopier.',
+    'check.run': 'V\xE9rifier l\\'installation',
+    'check.noData': 'MyAssistant_Data n\\'est pas configur\xE9 : clique sur \xAB Installer / mettre \xE0 jour \xBB.',
+    'check.allOk': 'Tout est en place.',
+    'check.ok': '{sheet} : OK ({rows} lignes)',
+    'check.missing': '{sheet} : onglet manquant',
+    'check.columns': '{sheet} : colonnes manquantes ({list})',
+    'check.indexOn': 'Notes de r\xE9union et fils Gmail : actifs (Index rag configur\xE9).',
+    'check.indexOff': 'Notes de r\xE9union et fils Gmail : d\xE9sactiv\xE9s (pas d\\'Index rag, normal si rag est gel\xE9).',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -2721,14 +2816,21 @@ const STRINGS = {
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
-    'settings.discover': 'Discover shared config',
-    'settings.discoverNone': 'No shared config found \u2014 install rag from its own settings first.',
-    'settings.discoverApplied': 'Shared config applied to the fields below \u2014 check, then save.',
     'install.title': 'Installation',
-    'install.desc': 'Creates the MyAssistant_Backlog workbook if it doesn\\'t exist yet (install rag first so it lands in the right folder).',
-    'install.run': 'Create my workbook',
-    'install.done': 'Workbook created and saved.',
-    'install.alreadyDone': 'Workbook already configured \u2014 nothing to do.',
+    'install.desc': 'Creates the single MyAssistant_Data workbook and copies your data (referentiel, actions, decisions, RAID, links) from the old workbooks, never modifying them. Safe to run again.',
+    'install.run': 'Install / update',
+    'install.done': 'MyAssistant_Data ready and saved.',
+    'install.alreadyDone': 'MyAssistant_Data already configured.',
+    'install.copied': 'Tabs copied: {list}.',
+    'install.nothingCopied': 'No tab to copy.',
+    'check.run': 'Check installation',
+    'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
+    'check.allOk': 'Everything is in place.',
+    'check.ok': '{sheet}: OK ({rows} rows)',
+    'check.missing': '{sheet}: tab missing',
+    'check.columns': '{sheet}: missing columns ({list})',
+    'check.indexOn': 'Meeting notes and Gmail threads: on (rag Index configured).',
+    'check.indexOff': 'Meeting notes and Gmail threads: off (no rag Index, expected if rag is frozen).',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -3340,6 +3442,7 @@ function openSettingsModal() {
   var status = document.getElementById('settingsStatus');
   status.textContent = t('common.loading');
   container.innerHTML = '';
+  document.getElementById('setupReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
   google.script.run
@@ -3375,10 +3478,10 @@ function closeSettingsModal() {
 }
 
 /**
- * Cr\xE9e MyAssistant_Backlog (une fois, jamais destructif \u2014 voir
- * packages/backlog/src/install/index.ts) et enregistre directement son ID :
- * contrairement \xE0 "D\xE9couvrir la config partag\xE9e" ci-dessous, ce geste est
- * d\xE9j\xE0 persist\xE9 c\xF4t\xE9 serveur, pas besoin de cliquer "Enregistrer" apr\xE8s.
+ * Cr\xE9e MyAssistant_Data (une fois, jamais destructif \u2014 voir
+ * packages/backlog/src/install/index.ts, DECISIONS.md D-020), y recopie les
+ * onglets des anciens classeurs, et enregistre directement son ID : pas
+ * besoin de cliquer "Enregistrer" apr\xE8s.
  */
 function handleInstall() {
   var status = document.getElementById('settingsStatus');
@@ -3386,8 +3489,11 @@ function handleInstall() {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      status.textContent = r.alreadyConfigured ? t('install.alreadyDone') : t('install.done');
+      var copied = r.copied && r.copied.length ? t('install.copied', { list: r.copied.join(', ') }) : t('install.nothingCopied');
+      // openSettingsModal() efface settingsStatus \xE0 la fin de son chargement :
+      // le compte rendu d'installation passe donc en t\xEAte du rapport de v\xE9rification.
       openSettingsModal();
+      handleCheckSetup((r.alreadyConfigured ? t('install.alreadyDone') : t('install.done')) + ' ' + copied);
     })
     .withFailureHandler(function (err) {
       status.textContent = t('common.error') + err.message;
@@ -3395,34 +3501,35 @@ function handleInstall() {
     .api_installBacklog();
 }
 
-/**
- * Retrouve les IDs de classeurs publi\xE9s par l'installation de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md \xA73.8) et les applique
- * aux champs du formulaire d\xE9j\xE0 ouvert \u2014 ne fait qu'y \xE9crire les valeurs,
- * l'enregistrement reste un geste explicite (bouton "Enregistrer").
- */
-function handleDiscoverSharedConfig() {
-  var status = document.getElementById('settingsStatus');
-  status.textContent = t('common.loading');
+/** Affiche, onglet par onglet, ce qui est pr\xE9sent, manquant ou incomplet dans MyAssistant_Data. */
+function handleCheckSetup(prefix) {
+  var report = document.getElementById('setupReport');
+  var head = typeof prefix === 'string' && prefix ? '<div>' + escapeHtml(prefix) + '</div>' : '';
+  report.textContent = t('common.loading');
 
   google.script.run
-    .withSuccessHandler(function (shared) {
-      if (!shared) {
-        status.textContent = t('settings.discoverNone');
+    .withSuccessHandler(function (r) {
+      var index = '<div>' + escapeHtml(t(r.indexFeatures ? 'check.indexOn' : 'check.indexOff')) + '</div>';
+      if (!r.dataSpreadsheetId) {
+        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>' + index;
         return;
       }
-      var mapping = { referentielSpreadsheetId: 'REFERENTIEL_SPREADSHEET_ID', indexSpreadsheetId: 'INDEX_SPREADSHEET_ID' };
-      Object.keys(mapping).forEach(function (sharedKey) {
-        if (!shared[sharedKey]) return;
-        var input = document.querySelector('.settings-field[data-key="' + mapping[sharedKey] + '"]');
-        if (input) input.value = shared[sharedKey];
-      });
-      status.textContent = t('settings.discoverApplied');
+      var problems = r.sheets.filter(function (s) { return s.status !== 'ok'; });
+      var items = r.sheets.map(function (s) {
+        var text = s.status === 'ok'
+          ? t('check.ok', { sheet: s.sheet, rows: s.rows })
+          : s.status === 'missing'
+            ? t('check.missing', { sheet: s.sheet })
+            : t('check.columns', { sheet: s.sheet, list: s.missingColumns.join(', ') });
+        return '<li class="' + (s.status === 'ok' ? 'ok' : 'ko') + '">' + escapeHtml(text) + '</li>';
+      }).join('');
+      var summary = problems.length ? '' : '<div class="ok">' + escapeHtml(t('check.allOk')) + '</div>';
+      report.innerHTML = head + summary + '<ul>' + items + '</ul>' + index;
     })
     .withFailureHandler(function (err) {
-      status.textContent = t('common.error') + err.message;
+      report.textContent = t('common.error') + err.message;
     })
-    .api_discoverSharedConfig();
+    .api_checkSetup();
 }
 
 function handleSaveSettings() {
@@ -3982,12 +4089,12 @@ function afterDecisionWrite(message) {
       setConfigValues(values);
       return getConfigValues();
     },
-    /** Retrouve les IDs de classeurs partagés publiés par l'installation de rag (ARCHITECTURE.md §3.8) — `null` si rag n'a encore rien publié. */
-    discoverSharedConfig() {
-      return DriveIndex.discoverSharedConfig();
-    },
     installBacklog() {
       return installBacklog();
+    },
+    /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data (D-020). */
+    checkSetup() {
+      return checkBacklogSetup();
     }
   };
   return __toCommonJS(main_exports);
@@ -4015,6 +4122,6 @@ function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
-function api_discoverSharedConfig() { return App.api.discoverSharedConfig(); }
 function api_installBacklog() { return App.api.installBacklog(); }
+function api_checkSetup() { return App.api.checkSetup(); }
 function version() { return BUILD_INFO; }

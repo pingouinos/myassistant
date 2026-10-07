@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : cf290c6 — 2026-10-07T07:50:19.555Z
+ * Build   : 5b0cfb2 — 2026-10-07T08:30:40.932Z
  */
-var BUILD_INFO = { sha: 'cf290c6', date: '2026-10-07T07:50:19.555Z' };
+var BUILD_INFO = { sha: '5b0cfb2', date: '2026-10-07T08:30:40.932Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -436,6 +436,11 @@ var App = (() => {
       }
       return files;
     }
+    /** Premier dossier parent d'un fichier, '' s'il n'en a pas (fichier partagé hors de "Mon Drive"). */
+    static parentFolderId(fileId) {
+      const parents = DriveApp.getFileById(fileId).getParents();
+      return parents.hasNext() ? parents.next().getId() : "";
+    }
     /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
     static overwriteFile(fileId, content) {
       DriveApp.getFileById(fileId).setContent(content);
@@ -630,6 +635,7 @@ var App = (() => {
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "ENVIRONMENT", label: "Environnement", labelEn: "Environment", description: "'dev' ou 'prod' (d\xE9faut 'prod') \u2014 en dev, seules les cl\xE9s pr\xE9fix\xE9es DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') \u2014 in dev, only DEV_-prefixed keys are read.", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation. Renseign\xE9, il remplace les trois classeurs ci-dessous.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Installation button. When set, it replaces the three workbooks below.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -660,14 +666,16 @@ var App = (() => {
     const props = PropertiesService.getScriptProperties();
     const environment = currentEnvironment_();
     const get = (key) => props.getProperty(prefixedKey_(key, environment));
+    const dataSpreadsheetId = get("DATA_SPREADSHEET_ID") || "";
     let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
     let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
-    if (environment === "prod" && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+    if (environment === "prod" && !dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
       const shared = discoverSharedIds_();
       referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
       indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
     }
     cached = {
+      dataSpreadsheetId,
       referentielSpreadsheetId,
       indexSpreadsheetId,
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
