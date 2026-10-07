@@ -37,8 +37,11 @@ export interface SyncResult {
 }
 
 export function syncMeetingNotes(): SyncResult {
-  const notes = Referentiel.documents({ typeCode: 'NOTE_REUNION', documentStatus: 'active' });
   const result: SyncResult = { meetingsProcessed: 0, actionsCreated: 0, actionsSkipped: 0, fallbackCount: 0, errors: 0 };
+  // Les notes sont repérées par les scans Drive de rag (gelé, D-020) : sans
+  // Index configuré, il n'y a rien à lire — pas une erreur.
+  if (!getConfig().indexSpreadsheetId) return result;
+  const notes = Referentiel.documents({ typeCode: 'NOTE_REUNION', documentStatus: 'active' });
 
   notes.forEach(note => {
     try {
@@ -73,7 +76,7 @@ export function syncMeetingNotes(): SyncResult {
 
 export function syncMeetingNotesTrigger(): void {
   const config = getConfig();
-  Logger_.runTrigger(config.backlogSpreadsheetId || config.referentielSpreadsheetId, 'backlog.syncMeetingNotes', config.notifyEmail, () => {
+  Logger_.runTrigger(config.dataSpreadsheetId || config.backlogSpreadsheetId || config.referentielSpreadsheetId, 'backlog.syncMeetingNotes', config.notifyEmail, () => {
     const result = syncMeetingNotes();
     Logger_.info(
       'backlog.syncMeetingNotes',

@@ -95,6 +95,55 @@ export function existingSheetNames(spreadsheetId: string, candidates: string[]):
   return candidates.filter(name => present.has(name));
 }
 
+/** État d'un onglet attendu, tel que le rapporte `describeSheets` (bouton « Vérifier l'installation »). */
+export interface SheetCheck {
+  sheet: string;
+  status: 'ok' | 'missing' | 'columns';
+  /** En-têtes attendus absents de la ligne 1 — vide sauf pour `columns`. */
+  missingColumns: string[];
+  rows: number;
+}
+
+/** Cœur pur de `describeSheets` — testable hors GAS. `actualHeaders` null = onglet absent. */
+export function checkSheetHeaders(sheet: string, expected: string[], actualHeaders: string[] | null, rows = 0): SheetCheck {
+  if (actualHeaders === null) return { sheet, status: 'missing', missingColumns: [], rows: 0 };
+  const present = new Set(actualHeaders.map(h => String(h || '').trim()));
+  const missingColumns = expected.filter(column => !present.has(column));
+  return { sheet, status: missingColumns.length ? 'columns' : 'ok', missingColumns, rows };
+}
+
+/** Compare chaque onglet attendu (nom + en-têtes) au classeur réel, sans rien modifier. */
+export function describeSheets(spreadsheetId: string, sheets: Array<[string, string[]]>): SheetCheck[] {
+  const ss = SpreadsheetApp.openById(spreadsheetId);
+  return sheets.map(([name, expected]) => {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) return checkSheetHeaders(name, expected, null);
+    const lastCol = sheet.getLastColumn();
+    const headers = lastCol ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '')) : [];
+    return checkSheetHeaders(name, expected, headers, Math.max(sheet.getLastRow() - 1, 0));
+  });
+}
+
+/**
+ * Recopie l'onglet `sheetName` de `sourceId` vers `targetId`, seulement si
+ * la cible n'a encore aucune donnée (absente, ou réduite à sa ligne
+ * d'en-têtes) — jamais d'écrasement. La source n'est jamais modifiée :
+ * c'est ce qui permet de revenir à l'ancien découpage en vidant
+ * `DATA_SPREADSHEET_ID`. `false` si rien n'a été copié (source sans cet
+ * onglet, ou cible déjà remplie).
+ */
+export function copySheetIfEmpty(sourceId: string, targetId: string, sheetName: string): boolean {
+  const source = SpreadsheetApp.openById(sourceId).getSheetByName(sheetName);
+  if (!source || source.getLastRow() < 2) return false;
+  const target = SpreadsheetApp.openById(targetId);
+  const existing = target.getSheetByName(sheetName);
+  if (existing && existing.getLastRow() > 1) return false;
+  const copy = source.copyTo(target);
+  if (existing) target.deleteSheet(existing);
+  copy.setName(sheetName);
+  return true;
+}
+
 /**
  * Cherche un classeur par NOM dans `parentFolderId`, pour ne jamais créer
  * de doublon quand `spreadsheetId` est vide mais qu'un classeur du même

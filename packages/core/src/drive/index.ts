@@ -68,6 +68,12 @@ export class DriveIndex {
     return files;
   }
 
+  /** Premier dossier parent d'un fichier, '' s'il n'en a pas (fichier partagé hors de "Mon Drive"). */
+  static parentFolderId(fileId: string): string {
+    const parents = DriveApp.getFileById(fileId).getParents();
+    return parents.hasNext() ? parents.next().getId() : '';
+  }
+
   /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
   static overwriteFile(fileId: string, content: string): void {
     DriveApp.getFileById(fileId).setContent(content);

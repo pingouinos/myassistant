@@ -29,8 +29,8 @@ const footerFunctions = [
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',
-  'function api_discoverSharedConfig() { return App.api.discoverSharedConfig(); }',
   'function api_installBacklog() { return App.api.installBacklog(); }',
+  'function api_checkSetup() { return App.api.checkSetup(); }',
   'function version() { return BUILD_INFO; }'
 ];
 

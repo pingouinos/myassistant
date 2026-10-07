@@ -27,6 +27,14 @@
 import { DriveIndex, SHARED_CONFIG_FILENAME } from '../drive';
 
 export interface AppConfig {
+  /**
+   * Classeur unique `MyAssistant_Data` (DECISIONS.md D-020) : référentiel,
+   * ACTIONS, DECISIONS, RAID, LINKS et ENTITY_LABELS de backlog. Renseigné,
+   * il prime sur `referentielSpreadsheetId` (tables de référence) et sur
+   * `indexSpreadsheetId` (registres de pilotage) — voir core/referentiel.
+   * Vide, chaque module garde l'ancien découpage en trois classeurs.
+   */
+  dataSpreadsheetId: string;
   referentielSpreadsheetId: string;
   /**
    * Classeur partagé `MyAssistant_Index` (§4.3bis) — les registres générés
@@ -132,6 +140,7 @@ export interface ConfigFieldDescriptor {
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'ENVIRONMENT', label: 'Environnement', labelEn: 'Environment', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') — in dev, only DEV_-prefixed keys are read.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
+  { key: 'DATA_SPREADSHEET_ID', label: 'MyAssistant_Data — ID du classeur', labelEn: 'MyAssistant_Data — Workbook ID', description: "Classeur unique de pilotage (référentiel, actions, décisions, RAID, liens). Rempli par le bouton Installation. Renseigné, il remplace les trois classeurs ci-dessous.", descriptionEn: 'Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Installation button. When set, it replaces the three workbooks below.', required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partagée).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).', required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
   { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel. Laisser vide pour le retrouver automatiquement.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.', required: false, type: 'string', modules: ['rag', 'backlog'], section: 'general' },
   { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur de logs', labelEn: 'rag — logs workbook ID', description: "Classeur où rag écrit ses journaux d'exécution (feuille LOGS — un scan planifié = plusieurs lignes). Optionnel : vide, les logs sont écrits dans le référentiel à la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet — one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: 'string', modules: ['rag'], section: 'general' },
@@ -168,20 +177,24 @@ export function getConfig(forceRefresh = false): AppConfig {
   const environment = currentEnvironment_();
   const get = (key: string): string | null => props.getProperty(prefixedKey_(key, environment));
 
+  const dataSpreadsheetId = get('DATA_SPREADSHEET_ID') || '';
   let referentielSpreadsheetId = get('REFERENTIEL_SPREADSHEET_ID') || '';
   let indexSpreadsheetId = get('INDEX_SPREADSHEET_ID') || '';
   // Repli sur le fichier de découverte partagé (écrit par l'installation de
   // rag) quand l'ID n'est pas saisi à la main : un seul endroit à configurer
   // au lieu de recopier les mêmes IDs dans chaque module. Prod uniquement —
   // en dev, jamais de repli silencieux vers des classeurs de prod (voir
-  // l'en-tête). Une valeur saisie explicitement reste prioritaire.
-  if (environment === 'prod' && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+  // l'en-tête). Une valeur saisie explicitement reste prioritaire. Jamais
+  // avec MyAssistant_Data : ce classeur se suffit à lui-même (D-020), et
+  // la recherche Drive coûterait un appel par exécution pour rien.
+  if (environment === 'prod' && !dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
     const shared = discoverSharedIds_();
     referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || '';
     indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || '';
   }
 
   cached = {
+    dataSpreadsheetId,
     referentielSpreadsheetId,
     indexSpreadsheetId,
     ragSpreadsheetId: get('RAG_SPREADSHEET_ID') || '',

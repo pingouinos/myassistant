@@ -284,6 +284,10 @@ Si oui aux deux, `clasp push` remplace §3.5 et l'inlining de l'UI (§4.9) devie
 
 **Limite qui reste incompressible** : `ScriptProperties` est cloisonné par projet Apps Script (§4.4) — aucune des trois installations n'élimine le geste d'ouvrir chacun des trois écrans Réglages au moins une fois. Sans `clasp`, il n'y a pas de mécanisme pour écrire une `ScriptProperty` d'un projet Apps Script depuis un autre — mais chaque bouton "Installation" écrit désormais directement les siennes, un seul clic par module au lieu de "vérifier les champs puis cliquer Enregistrer".
 
+### 3.9 Classeur unique `MyAssistant_Data` (D-020)
+
+**Prime sur §3.8 pour `backlog`.** Quand `DATA_SPREADSHEET_ID` est renseigné, `core/referentiel`'s `referentielId()` et `pmoSpreadsheetId()` (DECISIONS, RAID, et les partitions LINKS/ENTITY_LABELS de backlog) pointent vers ce classeur, de même que `ACTIONS` ; aucune découverte partagée n'est tentée. La liste des onglets attendus, leurs en-têtes et leur classeur d'origine vivent dans un seul tableau, `DATA_SHEETS` (`packages/backlog/src/install/`), lu à la fois par l'installation (création + recopie non destructive) et par « Vérifier l'installation ». `rag` est gelé (D-020) : `MEETINGS`, `DOCUMENTS`, `THREADS` restent dans l'Index et ne sont lus par backlog que si `INDEX_SPREADSHEET_ID` est configuré.
+
 ### 3.8bis `clasp` — activé pour le déploiement de test (compte perso), pas pour le compte employeur
 
 DECISIONS.md D-011 : deux comptes Google cloisonnés, deux politiques différentes. Le déploiement de test (compte Google personnel) utilise `clasp push` depuis le 2026-08-09 ; le déploiement réel (compte Workspace de l'employeur) reste sur le flux manuel du §3.5/CLAUDE.md, en attente d'un retour architecte — la politique qui bloquerait `clasp` est attachée au **compte**, pas à la machine qui s'y connecte, donc rien ne raccourcit l'attente côté employeur en passant par un autre poste.
