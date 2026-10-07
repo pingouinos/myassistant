@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 4f891f9 — 2026-10-07T09:51:15.444Z
+ * Build   : 28fb448 — 2026-10-07T11:17:57.042Z
  */
-var BUILD_INFO = { sha: '4f891f9', date: '2026-10-07T09:51:15.444Z' };
+var BUILD_INFO = { sha: '28fb448', date: '2026-10-07T11:17:57.042Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -277,6 +277,16 @@ var App = (() => {
     }
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
+  function parseDriveFileId(input) {
+    const trimmed = (input || "").trim();
+    if (!trimmed) return null;
+    const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
+    for (const pattern of patterns) {
+      const match = trimmed.match(pattern);
+      if (match) return match[1];
+    }
+    return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
+  }
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
@@ -415,6 +425,15 @@ var App = (() => {
       const headers = lastCol ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "")) : [];
       return checkSheetHeaders(name, expected, headers, Math.max(sheet.getLastRow() - 1, 0));
     });
+  }
+  function readSheetDisplayRows(spreadsheetId, preferredSheet) {
+    const ss = SpreadsheetApp.openById(spreadsheetId);
+    const sheet = ss.getSheetByName(preferredSheet) || ss.getSheets()[0];
+    const lastRow = sheet.getLastRow();
+    const lastCol = sheet.getLastColumn();
+    if (lastRow < 1 || lastCol < 1) return { sheet: sheet.getName(), headers: [], rows: [] };
+    const values = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+    return { sheet: sheet.getName(), headers: values[0], rows: values.slice(1) };
   }
   function copySheetIfEmpty(sourceId, targetId, sheetName) {
     const source = SpreadsheetApp.openById(sourceId).getSheetByName(sheetName);
@@ -1839,9 +1858,11 @@ ${stack}`
     actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
     return { id, status: newStatus };
   }
+  function dedupKey(projectCode, description) {
+    return `${(projectCode || "").trim().toLowerCase()}|${(description || "").trim().toLowerCase()}`;
+  }
   function createActionFromConnector(input) {
     const existing = actionsRepo().findAll();
-    const dedupKey = (p, d) => `${p.trim().toLowerCase()}|${d.trim().toLowerCase()}`;
     const key = dedupKey(input.projectCode, input.description);
     if (existing.some((a) => dedupKey(a.projectCode, a.description) === key)) return null;
     const entity = actionsRepo().insert({
@@ -2242,6 +2263,116 @@ ${stack}`
     return { dataSpreadsheetId: config.dataSpreadsheetId, sheets, indexFeatures };
   }
 
+  // src/service/legacy-import.ts
+  function legacyMarker(legacyId) {
+    return `[ancien ID ${legacyId}]`;
+  }
+  function normalizeHeader(header) {
+    return String(header || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  var HEADER_ALIASES = {
+    project: ["project", "projet"],
+    tags: ["tags", "tag"],
+    legacyId: ["taskid", "id"],
+    description: ["action", "description"],
+    frequency: ["frequency", "frequence"],
+    nature: ["nature"],
+    owner: ["ownerinvolvedpersons", "owner", "porteur"],
+    status: ["status", "statut"],
+    postDate: ["postdate"],
+    dueDate: ["duedate", "echeance"],
+    priority: ["priority", "priorite"],
+    cw: ["cw"],
+    file: ["file", "fichier"],
+    actionType: ["actiontype", "type"],
+    notes: ["notes", "comments", "commentaires"]
+  };
+  function columnIndexes(headers) {
+    const normalized = headers.map(normalizeHeader);
+    const indexes = {};
+    Object.keys(HEADER_ALIASES).forEach((field) => {
+      for (const alias of HEADER_ALIASES[field]) {
+        const index = normalized.indexOf(alias);
+        if (index !== -1) {
+          indexes[field] = index;
+          break;
+        }
+      }
+    });
+    return indexes;
+  }
+  function legacyRowToAction(row, indexes) {
+    const cell = (field) => {
+      var _a;
+      return indexes[field] === void 0 ? "" : String((_a = row[indexes[field]]) != null ? _a : "").trim();
+    };
+    const description = cell("description");
+    if (!description) return null;
+    const legacyId = cell("legacyId");
+    const extras = [
+      cell("tags") && `Tags : ${cell("tags")}`,
+      cell("nature") && `Nature : ${cell("nature")}`,
+      cell("postDate") && `Cr\xE9\xE9e le : ${cell("postDate")}`,
+      cell("cw") && `CW : ${cell("cw")}`,
+      cell("file") && `Fichier : ${cell("file")}`
+    ].filter(Boolean);
+    const comments = [cell("notes"), extras.join(" \xB7 "), legacyId && legacyMarker(legacyId)].filter(Boolean).join("\n");
+    return {
+      legacyId,
+      project: cell("project"),
+      description,
+      owner: cell("owner"),
+      dueDate: cell("dueDate"),
+      status: cell("status"),
+      priority: cell("priority"),
+      frequency: cell("frequency"),
+      type: cell("actionType") || cell("nature"),
+      comments
+    };
+  }
+  function filterAlreadyImported(candidates, existing, resolveProject) {
+    const seenKeys = new Set(existing.map((a) => dedupKey(a.projectCode, a.description)));
+    return candidates.filter((candidate) => {
+      if (candidate.legacyId) {
+        const marker = legacyMarker(candidate.legacyId);
+        return !existing.some((a) => (a.comments || "").indexOf(marker) !== -1);
+      }
+      return !seenKeys.has(dedupKey(resolveProject(candidate.project), candidate.description));
+    });
+  }
+  function importLegacyActions(sourceSpreadsheetId) {
+    const { sheet, headers, rows } = readSheetDisplayRows(sourceSpreadsheetId, ACTIONS_SHEET_NAME);
+    const indexes = columnIndexes(headers);
+    if (indexes.description === void 0) {
+      throw new Error(`Aucune colonne \xAB Action \xBB ou \xAB Description \xBB trouv\xE9e dans l'onglet \xAB ${sheet} \xBB : ce n'est pas un ancien fichier d'actions.`);
+    }
+    const candidates = rows.map((row) => legacyRowToAction(row, indexes)).filter((a) => a !== null);
+    const repo = actionsRepo();
+    const fresh = filterAlreadyImported(candidates, repo.findAll(true), resolveProjectCode);
+    const ids = Ids.nextBatch("ACT", fresh.length);
+    repo.insertManyWithId(fresh.map((action, i) => ({
+      id: ids[i],
+      projectCode: resolveProjectCode(action.project),
+      description: action.description,
+      owner: action.owner,
+      dueDate: action.dueDate,
+      statusCode: resolveStatusCode(action.status || "Not started"),
+      priority: action.priority || "Medium",
+      frequency: action.frequency,
+      type: action.type,
+      comments: action.comments,
+      sourceId: "",
+      status: "active"
+    })));
+    return {
+      sheet,
+      read: candidates.length,
+      imported: fresh.length,
+      skipped: candidates.length - fresh.length,
+      recognizedColumns: Object.keys(indexes).map((field) => headers[indexes[field]].replace(/\s+/g, " ").trim())
+    };
+  }
+
   // src/ui/index.html
   var ui_default = `<base target="_top">
 <style>/*__CSS__*/</style>
@@ -2605,6 +2736,13 @@ ${stack}`
       <button type="button" onclick="handleCheckSetup()" data-i18n="check.run"></button>
       <div id="setupReport" class="setup-report"></div>
     </div>
+    <div class="settings-install-row">
+      <strong data-i18n="legacy.title"></strong>
+      <p class="settings-hint" data-i18n="legacy.desc"></p>
+      <input type="text" id="legacySource" data-i18n-placeholder="legacy.placeholder" style="width:100%; margin-bottom:6px;">
+      <button type="button" onclick="handleImportLegacy()" data-i18n="legacy.run"></button>
+      <div id="legacyReport" class="setup-report"></div>
+    </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
       <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>
@@ -2661,6 +2799,12 @@ const STRINGS = {
     'install.alreadyDone': 'MyAssistant_Data d\xE9j\xE0 configur\xE9.',
     'install.copied': 'Onglets recopi\xE9s : {list}.',
     'install.nothingCopied': 'Aucun onglet \xE0 recopier.',
+    'legacy.title': 'Importer un ancien fichier d\\'actions',
+    'legacy.desc': 'Colle l\\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status\u2026). Les actions sont ajout\xE9es \xE0 MyAssistant_Data ; l\\'ancien fichier n\\'est jamais modifi\xE9 et relancer l\\'import n\\'ajoute que les nouvelles lignes.',
+    'legacy.placeholder': 'URL ou ID du classeur',
+    'legacy.run': 'Importer les actions',
+    'legacy.done': '{imported} action(s) import\xE9e(s) depuis l\\'onglet \xAB {sheet} \xBB ({skipped} d\xE9j\xE0 pr\xE9sente(s)).',
+    'legacy.columns': 'Colonnes reconnues : {list}.',
     'check.run': 'V\xE9rifier l\\'installation',
     'check.noData': 'MyAssistant_Data n\\'est pas configur\xE9 : clique sur \xAB Installer / mettre \xE0 jour \xBB.',
     'check.allOk': 'Tout est en place.',
@@ -2804,6 +2948,12 @@ const STRINGS = {
     'install.alreadyDone': 'MyAssistant_Data already configured.',
     'install.copied': 'Tabs copied: {list}.',
     'install.nothingCopied': 'No tab to copy.',
+    'legacy.title': 'Import an old actions file',
+    'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status\u2026). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
+    'legacy.placeholder': 'Workbook URL or ID',
+    'legacy.run': 'Import actions',
+    'legacy.done': '{imported} action(s) imported from tab "{sheet}" ({skipped} already present).',
+    'legacy.columns': 'Recognized columns: {list}.',
     'check.run': 'Check installation',
     'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
     'check.allOk': 'Everything is in place.',
@@ -3424,6 +3574,7 @@ function openSettingsModal() {
   status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
+  document.getElementById('legacyReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
   google.script.run
@@ -3511,6 +3662,25 @@ function handleCheckSetup(prefix) {
       report.textContent = t('common.error') + err.message;
     })
     .api_checkSetup();
+}
+
+/** Importe les actions d'un ancien classeur backlog dans MyAssistant_Data (voir service/legacy-import.ts). */
+function handleImportLegacy() {
+  var source = document.getElementById('legacySource').value.trim();
+  var report = document.getElementById('legacyReport');
+  if (!source) return;
+  report.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('legacy.done', { imported: r.imported, sheet: r.sheet, skipped: r.skipped })) + '</div>' +
+        '<div>' + escapeHtml(t('legacy.columns', { list: r.recognizedColumns.join(', ') })) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_importLegacyActions(source);
 }
 
 function handleSaveSettings() {
@@ -4084,6 +4254,12 @@ function afterDecisionWrite(message) {
     /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data (D-020). */
     checkSetup() {
       return checkBacklogSetup();
+    },
+    /** Importe les actions d'un ancien classeur backlog (URL ou ID collé) dans ACTIONS — idempotent, source jamais modifiée. */
+    importLegacyActions(urlOrId) {
+      const id = parseDriveFileId(urlOrId);
+      if (!id) throw new Error(`Impossible de lire un ID de classeur dans \xAB ${urlOrId} \xBB.`);
+      return importLegacyActions(id);
     }
   };
   return __toCommonJS(main_exports);
@@ -4113,4 +4289,5 @@ function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
 function api_installBacklog() { return App.api.installBacklog(); }
 function api_checkSetup() { return App.api.checkSetup(); }
+function api_importLegacyActions(urlOrId) { return App.api.importLegacyActions(urlOrId); }
 function version() { return BUILD_INFO; }
