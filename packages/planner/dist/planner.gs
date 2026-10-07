@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 3f3d89d — 2026-10-06T12:49:09.973Z
+ * Build   : cf290c6 — 2026-10-07T07:50:19.555Z
  */
-var BUILD_INFO = { sha: '3f3d89d', date: '2026-10-06T12:49:09.973Z' };
+var BUILD_INFO = { sha: 'cf290c6', date: '2026-10-07T07:50:19.555Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -605,13 +605,17 @@ var App = (() => {
       return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
     }
     static findSharedConfigFile_() {
+      const files = [];
       const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-      if (!it.hasNext()) return null;
-      const file = it.next();
-      if (it.hasNext()) {
-        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      while (it.hasNext()) {
+        const file = it.next();
+        if (!file.isTrashed()) files.push(file);
       }
-      return file;
+      if (!files.length) return null;
+      if (files.length > 1) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive (${files.map((f) => f.getId()).join(", ")}) \u2014 remove the duplicates before discovering config.`);
+      }
+      return files[0];
     }
     static parseSharedConfigFile_(file) {
       try {
@@ -686,10 +690,14 @@ var App = (() => {
     };
     return cached;
   }
+  var discoveryProblem = "";
   function discoverSharedIds_() {
     try {
-      return DriveIndex.discoverSharedConfig() || {};
+      const shared = DriveIndex.discoverSharedConfig();
+      discoveryProblem = shared ? "" : `${SHARED_CONFIG_FILENAME} not found on Drive (run rag's Installation first)`;
+      return shared || {};
     } catch (e) {
+      discoveryProblem = e instanceof Error ? e.message : String(e);
       return {};
     }
   }

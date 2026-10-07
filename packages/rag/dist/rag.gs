@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 3f3d89d — 2026-10-06T12:49:10.171Z
+ * Build   : cf290c6 — 2026-10-07T07:50:19.674Z
  */
-var BUILD_INFO = { sha: '3f3d89d', date: '2026-10-06T12:49:10.171Z' };
+var BUILD_INFO = { sha: 'cf290c6', date: '2026-10-07T07:50:19.674Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -253,13 +253,17 @@ var App = (() => {
       return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
     }
     static findSharedConfigFile_() {
+      const files = [];
       const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
-      if (!it.hasNext()) return null;
-      const file = it.next();
-      if (it.hasNext()) {
-        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive \u2014 remove the duplicates before discovering config.`);
+      while (it.hasNext()) {
+        const file = it.next();
+        if (!file.isTrashed()) files.push(file);
       }
-      return file;
+      if (!files.length) return null;
+      if (files.length > 1) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive (${files.map((f) => f.getId()).join(", ")}) \u2014 remove the duplicates before discovering config.`);
+      }
+      return files[0];
     }
     static parseSharedConfigFile_(file) {
       try {
@@ -344,12 +348,22 @@ var App = (() => {
     };
     return cached;
   }
+  var discoveryProblem = "";
   function discoverSharedIds_() {
     try {
-      return DriveIndex.discoverSharedConfig() || {};
+      const shared = DriveIndex.discoverSharedConfig();
+      discoveryProblem = shared ? "" : `${SHARED_CONFIG_FILENAME} not found on Drive (run rag's Installation first)`;
+      return shared || {};
     } catch (e) {
+      discoveryProblem = e instanceof Error ? e.message : String(e);
       return {};
     }
+  }
+  function configProblem(bareKey) {
+    const config = getConfig();
+    const where = `${prefixedKey_(bareKey, config.environment)} is empty in this project's Script Properties`;
+    if (config.environment === "dev") return `${where} (dev: no auto-discovery)`;
+    return discoveryProblem ? `${where} and auto-discovery failed: ${discoveryProblem}` : `${where} and ${SHARED_CONFIG_FILENAME} does not contain it`;
   }
   function numberOrDefault_(raw, fallback) {
     if (raw === null || raw.trim() === "") return fallback;
@@ -485,9 +499,10 @@ var App = (() => {
       this.columnMapCache = null;
     }
     getSheet() {
+      if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" \u2014 check this module's Settings.`);
       const ss = SpreadsheetApp.openById(this.spreadsheetId);
       const sheet = ss.getSheetByName(this.sheetName);
-      if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in spreadsheet ${this.spreadsheetId}.`);
+      if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
       return sheet;
     }
     getColumnMap(sheet) {
@@ -1282,12 +1297,12 @@ var App = (() => {
   ];
   function referentielId() {
     const id = getConfig().referentielSpreadsheetId;
-    if (!id) throw new ReferentielError("REFERENTIEL_SPREADSHEET_ID not configured \u2014 see scripts/print-properties.mjs.");
+    if (!id) throw new ReferentielError(`REFERENTIEL_SPREADSHEET_ID not resolved \u2014 ${configProblem("REFERENTIEL_SPREADSHEET_ID")}.`);
     return id;
   }
   function indexId() {
     const id = getConfig().indexSpreadsheetId;
-    if (!id) throw new ReferentielError("INDEX_SPREADSHEET_ID not configured \u2014 see scripts/print-properties.mjs.");
+    if (!id) throw new ReferentielError(`INDEX_SPREADSHEET_ID not resolved \u2014 ${configProblem("INDEX_SPREADSHEET_ID")}.`);
     return id;
   }
   function coerce(raw, type) {
