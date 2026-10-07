@@ -36,6 +36,12 @@ const STRINGS = {
     'install.alreadyDone': 'MyAssistant_Data déjà configuré.',
     'install.copied': 'Onglets recopiés : {list}.',
     'install.nothingCopied': 'Aucun onglet à recopier.',
+    'legacy.title': 'Importer un ancien fichier d\'actions',
+    'legacy.desc': 'Colle l\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status…). Les actions sont ajoutées à MyAssistant_Data ; l\'ancien fichier n\'est jamais modifié et relancer l\'import n\'ajoute que les nouvelles lignes.',
+    'legacy.placeholder': 'URL ou ID du classeur',
+    'legacy.run': 'Importer les actions',
+    'legacy.done': '{imported} action(s) importée(s) depuis l\'onglet « {sheet} » ({skipped} déjà présente(s)).',
+    'legacy.columns': 'Colonnes reconnues : {list}.',
     'check.run': 'Vérifier l\'installation',
     'check.noData': 'MyAssistant_Data n\'est pas configuré : clique sur « Installer / mettre à jour ».',
     'check.allOk': 'Tout est en place.',
@@ -179,6 +185,12 @@ const STRINGS = {
     'install.alreadyDone': 'MyAssistant_Data already configured.',
     'install.copied': 'Tabs copied: {list}.',
     'install.nothingCopied': 'No tab to copy.',
+    'legacy.title': 'Import an old actions file',
+    'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status…). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
+    'legacy.placeholder': 'Workbook URL or ID',
+    'legacy.run': 'Import actions',
+    'legacy.done': '{imported} action(s) imported from tab "{sheet}" ({skipped} already present).',
+    'legacy.columns': 'Recognized columns: {list}.',
     'check.run': 'Check installation',
     'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
     'check.allOk': 'Everything is in place.',
@@ -799,6 +811,7 @@ function openSettingsModal() {
   status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
+  document.getElementById('legacyReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
   google.script.run
@@ -886,6 +899,25 @@ function handleCheckSetup(prefix) {
       report.textContent = t('common.error') + err.message;
     })
     .api_checkSetup();
+}
+
+/** Importe les actions d'un ancien classeur backlog dans MyAssistant_Data (voir service/legacy-import.ts). */
+function handleImportLegacy() {
+  var source = document.getElementById('legacySource').value.trim();
+  var report = document.getElementById('legacyReport');
+  if (!source) return;
+  report.textContent = t('common.loading');
+
+  google.script.run
+    .withSuccessHandler(function (r) {
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('legacy.done', { imported: r.imported, sheet: r.sheet, skipped: r.skipped })) + '</div>' +
+        '<div>' + escapeHtml(t('legacy.columns', { list: r.recognizedColumns.join(', ') })) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_importLegacyActions(source);
 }
 
 function handleSaveSettings() {

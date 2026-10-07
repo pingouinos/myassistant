@@ -360,6 +360,13 @@
       <button type="button" onclick="handleCheckSetup()" data-i18n="check.run"></button>
       <div id="setupReport" class="setup-report"></div>
     </div>
+    <div class="settings-install-row">
+      <strong data-i18n="legacy.title"></strong>
+      <p class="settings-hint" data-i18n="legacy.desc"></p>
+      <input type="text" id="legacySource" data-i18n-placeholder="legacy.placeholder" style="width:100%; margin-bottom:6px;">
+      <button type="button" onclick="handleImportLegacy()" data-i18n="legacy.run"></button>
+      <div id="legacyReport" class="setup-report"></div>
+    </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
       <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>

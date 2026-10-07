@@ -125,6 +125,22 @@ export function describeSheets(spreadsheetId: string, sheets: Array<[string, str
 }
 
 /**
+ * Lecture brute d'un onglet tel qu'affiché (`getDisplayValues` : dates et
+ * nombres déjà formatés comme à l'écran) — pour importer un classeur au
+ * format libre, dont on ne connaît pas le schéma. Prend `preferredSheet`
+ * s'il existe, sinon le premier onglet.
+ */
+export function readSheetDisplayRows(spreadsheetId: string, preferredSheet: string): { sheet: string; headers: string[]; rows: string[][] } {
+  const ss = SpreadsheetApp.openById(spreadsheetId);
+  const sheet = ss.getSheetByName(preferredSheet) || ss.getSheets()[0];
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 1 || lastCol < 1) return { sheet: sheet.getName(), headers: [], rows: [] };
+  const values = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+  return { sheet: sheet.getName(), headers: values[0], rows: values.slice(1) };
+}
+
+/**
  * Recopie l'onglet `sheetName` de `sourceId` vers `targetId`, seulement si
  * la cible n'a encore aucune donnée (absente, ou réduite à sa ligne
  * d'en-têtes) — jamais d'écrasement. La source n'est jamais modifiée :
