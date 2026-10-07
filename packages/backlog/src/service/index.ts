@@ -41,7 +41,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
 };
 
 /** MyAssistant_Data quand il est configuré (D-020), sinon l'ancien MyAssistant_Backlog. */
-function actionsRepo(): SheetRepository<ActionEntity> {
+export function actionsRepo(): SheetRepository<ActionEntity> {
   const config = getConfig();
   return new SheetRepository<ActionEntity>(config.dataSpreadsheetId || config.backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next('ACT'));
 }
@@ -77,14 +77,14 @@ function toPayload(entity: ActionEntity): ActionPayload {
 }
 
 /** Résolution souple (code OU libellé, insensible à la casse) — une valeur non référencée est conservée telle quelle plutôt que rejetée, cohérent avec la gouvernance souple du reste du système. */
-function resolveProjectCode(rawProject: string): string {
+export function resolveProjectCode(rawProject: string): string {
   const needle = rawProject.trim().toLowerCase();
   if (!needle) return '';
   const match = Referentiel.projects().find(p => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
   return match ? match.code : rawProject.trim();
 }
 
-function resolveStatusCode(rawStatus: string): string {
+export function resolveStatusCode(rawStatus: string): string {
   const needle = (rawStatus || '').trim().toLowerCase();
   const match = Referentiel.statuses('action').find(s => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
   return match ? match.code : (rawStatus || '').trim();
@@ -131,6 +131,11 @@ export function updateActionStatus(id: string, newStatus: string): { id: string;
   return { id, status: newStatus };
 }
 
+/** Clé de dédoublonnage (projet, description) normalisés — partagée par le connecteur et l'import d'ancien fichier. */
+export function dedupKey(projectCode: string, description: string): string {
+  return `${(projectCode || '').trim().toLowerCase()}|${(description || '').trim().toLowerCase()}`;
+}
+
 export interface ConnectorActionInput {
   projectCode: string;
   description: string;
@@ -148,7 +153,6 @@ export interface ConnectorActionInput {
  */
 export function createActionFromConnector(input: ConnectorActionInput): ActionPayload | null {
   const existing = actionsRepo().findAll();
-  const dedupKey = (p: string, d: string) => `${p.trim().toLowerCase()}|${d.trim().toLowerCase()}`;
   const key = dedupKey(input.projectCode, input.description);
   if (existing.some(a => dedupKey(a.projectCode, a.description) === key)) return null;
 
