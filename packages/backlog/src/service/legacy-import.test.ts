@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { columnIndexes, legacyRowToAction, filterAlreadyImported, normalizeHeader, legacyMarker } from './legacy-import';
+import { matchCode } from './index';
 
 const HEADERS = ['Project', 'Tags', 'Task ID', 'Action', 'Frequency', 'Nature', 'Owner/\nInvolved Persons', 'Status', 'Post date', 'Due Date', 'Priority', 'CW', 'File', 'Action Type', 'Notes'];
 
@@ -58,5 +59,17 @@ describe('filterAlreadyImported', () => {
       { ...base, legacyId: '', description: 'Nouvelle' }
     ];
     expect(filterAlreadyImported(candidates, existing, identity).map(c => c.description)).toEqual(['B', 'Nouvelle']);
+  });
+});
+
+describe('matchCode', () => {
+  const entries = [{ code: 'MIG', label: 'Migration' }];
+  it('résout par code ou libellé, sans tenir compte de la casse', () => {
+    expect(matchCode('mig', entries)).toBe('MIG');
+    expect(matchCode(' migration ', entries)).toBe('MIG');
+  });
+  it('garde la valeur brute si rien ne correspond, y compris avec une table vide', () => {
+    expect(matchCode('In progress', [])).toBe('In progress');
+    expect(matchCode('', entries)).toBe('');
   });
 });
