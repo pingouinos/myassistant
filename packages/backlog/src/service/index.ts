@@ -77,17 +77,20 @@ function toPayload(entity: ActionEntity): ActionPayload {
 }
 
 /** Résolution souple (code OU libellé, insensible à la casse) — une valeur non référencée est conservée telle quelle plutôt que rejetée, cohérent avec la gouvernance souple du reste du système. */
-export function resolveProjectCode(rawProject: string): string {
-  const needle = rawProject.trim().toLowerCase();
+export function matchCode(raw: string, entries: Array<{ code: string; label: string }>): string {
+  const value = (raw || '').trim();
+  const needle = value.toLowerCase();
   if (!needle) return '';
-  const match = Referentiel.projects().find(p => p.code.toLowerCase() === needle || p.label.toLowerCase() === needle);
-  return match ? match.code : rawProject.trim();
+  const match = entries.find(e => e.code.toLowerCase() === needle || e.label.toLowerCase() === needle);
+  return match ? match.code : value;
+}
+
+export function resolveProjectCode(rawProject: string): string {
+  return matchCode(rawProject, Referentiel.projects());
 }
 
 export function resolveStatusCode(rawStatus: string): string {
-  const needle = (rawStatus || '').trim().toLowerCase();
-  const match = Referentiel.statuses('action').find(s => s.code.toLowerCase() === needle || s.label.toLowerCase() === needle);
-  return match ? match.code : (rawStatus || '').trim();
+  return matchCode(rawStatus, Referentiel.statuses('action'));
 }
 
 export function listActions(): ActionPayload[] {

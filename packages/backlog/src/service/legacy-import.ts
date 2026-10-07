@@ -12,8 +12,8 @@
  * n'ajoute que les nouvelles lignes.
  */
 
-import { Ids, readSheetDisplayRows } from '@myassistant/core';
-import { ActionEntity, ACTIONS_SHEET_NAME, actionsRepo, resolveProjectCode, resolveStatusCode, dedupKey } from './index';
+import { Ids, Referentiel, readSheetDisplayRows } from '@myassistant/core';
+import { ActionEntity, ACTIONS_SHEET_NAME, actionsRepo, matchCode, dedupKey } from './index';
 
 /** Ce que la conversion d'une ligne produit, avant résolution projet/statut contre le référentiel. */
 export interface LegacyAction {
@@ -138,6 +138,14 @@ export function importLegacyActions(sourceSpreadsheetId: string): LegacyImportRe
   if (indexes.description === undefined) {
     throw new Error(`Aucune colonne « Action » ou « Description » trouvée dans l'onglet « ${sheet} » : ce n'est pas un ancien fichier d'actions.`);
   }
+
+  // Projets et statuts lus une seule fois : une table vide (STATUSES juste
+  // après l'installation) n'est pas mise en cache, et la relire à chaque
+  // ligne fait dépasser la limite d'exécution d'Apps Script.
+  const projects = Referentiel.projects();
+  const statuses = Referentiel.statuses('action');
+  const resolveProjectCode = (raw: string): string => matchCode(raw, projects);
+  const resolveStatusCode = (raw: string): string => matchCode(raw, statuses);
 
   const candidates = rows.map(row => legacyRowToAction(row, indexes)).filter((a): a is LegacyAction => a !== null);
   const repo = actionsRepo();

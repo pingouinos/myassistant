@@ -161,7 +161,9 @@ function readReferenceTable<T>(sheetName: string, columnMap: Record<string, { co
 
   const ss = SpreadsheetApp.openById(referentielId());
   const sheet = ss.getSheetByName(sheetName);
-  if (!sheet) throw new ReferentielError(`Sheet "${sheetName}" not found in referentiel.`);
+  // Onglet facultatif absent (MyAssistant_Data ne crée PEOPLE, STATUSES,
+  // LABELS... que s'ils ont du contenu, D-020) : table vide.
+  if (!sheet) return [];
 
   const lastRow = sheet.getLastRow();
   const lastCol = sheet.getLastColumn();

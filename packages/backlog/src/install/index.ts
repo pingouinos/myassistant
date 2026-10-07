@@ -36,18 +36,24 @@ type Origin = 'referentiel' | 'index' | 'backlog' | 'none';
  * en-têtes, et l'ancien classeur d'où l'installation le recopie. C'est la
  * seule liste à tenir à jour — installation et vérification la lisent
  * toutes deux.
+ *
+ * Seuls les onglets `required` sont créés d'office (projets, actions,
+ * décisions, RAID). Les autres n'apparaissent que s'il y a quelque chose à
+ * y mettre : recopiés d'un ancien classeur qui en contient, ou créés à la
+ * première écriture (liens, labels d'entités, LOGS). Leur absence est
+ * normale et lue comme une table vide.
  */
-export const DATA_SHEETS: Array<{ name: string; columns: string[]; origin: Origin }> = [
-  { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: 'referentiel' },
-  { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: 'referentiel' },
-  { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: 'referentiel' },
-  { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: 'referentiel' },
-  { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: 'backlog' },
-  { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: 'index' },
-  { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: 'index' },
-  { name: linksSheetName('backlog'), columns: schemaColumns(LINKS_SCHEMA), origin: 'index' },
-  { name: entityLabelsSheetName('backlog'), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: 'index' },
-  { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: 'none' }
+export const DATA_SHEETS: Array<{ name: string; columns: string[]; origin: Origin; required: boolean }> = [
+  { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: 'referentiel', required: true },
+  { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: 'backlog', required: true },
+  { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: 'index', required: true },
+  { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: 'index', required: true },
+  { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: 'referentiel', required: false },
+  { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: 'referentiel', required: false },
+  { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: 'referentiel', required: false },
+  { name: linksSheetName('backlog'), columns: schemaColumns(LINKS_SCHEMA), origin: 'index', required: false },
+  { name: entityLabelsSheetName('backlog'), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: 'index', required: false },
+  { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: 'none', required: false }
 ];
 
 export interface InstallResult {
@@ -82,7 +88,7 @@ export function installBacklog(): InstallResult {
   const dataSpreadsheetId = ensureWorkbook(
     config.dataSpreadsheetId,
     DATA_WORKBOOK_TITLE,
-    DATA_SHEETS.map((sheet): [string, string[]] => [sheet.name, sheet.columns]),
+    DATA_SHEETS.filter(sheet => sheet.required).map((sheet): [string, string[]] => [sheet.name, sheet.columns]),
     alreadyConfigured ? undefined : parentFolderOf_(config.backlogSpreadsheetId)
   );
 
@@ -121,9 +127,10 @@ export function checkBacklogSetup(): SetupReport {
   if (!config.dataSpreadsheetId) {
     return { dataSpreadsheetId: '', sheets: [], indexFeatures };
   }
+  const optional = new Set(DATA_SHEETS.filter(sheet => !sheet.required).map(sheet => sheet.name));
   const sheets = describeSheets(
     config.dataSpreadsheetId,
     DATA_SHEETS.map((sheet): [string, string[]] => [sheet.name, sheet.columns])
-  );
+  ).filter(check => !(check.status === 'missing' && optional.has(check.sheet)));
   return { dataSpreadsheetId: config.dataSpreadsheetId, sheets, indexFeatures };
 }
