@@ -107,8 +107,16 @@ export const api = {
   updateRaid(id: string, patch: Partial<RaidEntry>): RaidEntry {
     return updateRaid(id, patch);
   },
+  /**
+   * Réglages réduits à l'essentiel (D-020) : l'ID MyAssistant_Data et
+   * l'e-mail d'alerte. Les anciens IDs (référentiel, index, backlog) ne
+   * sont plus affichés mais restent en place : l'installation s'en sert
+   * comme source de recopie, et l'Index garde actives les fonctions
+   * alimentées par rag.
+   */
   getConfigFields(): ConfigFieldDescriptor[] {
-    return CONFIG_FIELDS.filter(f => f.modules.includes('backlog'));
+    const visible = ['DATA_SPREADSHEET_ID', 'NOTIFY_EMAIL'];
+    return CONFIG_FIELDS.filter(f => visible.indexOf(f.key) !== -1);
   },
   getConfigValues(): Record<string, string> {
     return getConfigValues();

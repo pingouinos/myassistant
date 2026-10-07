@@ -24,7 +24,6 @@
  *   "mailLabelPrefix": "PLM/",
  *   "mailSenderWhitelist": ["@entreprise.com", "quelquun@partenaire.com"],
  *   "notifyEmail": "vous@exemple.com",
- *   "environment": "prod",
  *   "gmailLabelMapping": { "CODE_PROJET": "Label Gmail existant/Sous-label" }
  * }
  *
@@ -54,38 +53,36 @@ function loadLocalConfig() {
 }
 
 function propertiesFor(moduleName, config) {
-  const prefix = config.environment === 'dev' ? 'DEV_' : '';
   const common = {
-    ENVIRONMENT: config.environment || 'prod',
-    [`${prefix}REFERENTIEL_SPREADSHEET_ID`]: config.referentielSpreadsheetId,
-    [`${prefix}NOTIFY_EMAIL`]: config.notifyEmail
+    REFERENTIEL_SPREADSHEET_ID: config.referentielSpreadsheetId,
+    NOTIFY_EMAIL: config.notifyEmail
   };
 
   if (moduleName === 'rag') {
     return {
       ...common,
-      [`${prefix}INDEX_SPREADSHEET_ID`]: config.indexSpreadsheetId,
-      [`${prefix}RAG_SPREADSHEET_ID`]: config.ragSpreadsheetId,
-      [`${prefix}MARKDOWN_FOLDER_ID`]: config.markdownFolderId,
-      [`${prefix}CONTENT_FOLDER_ID`]: config.contentFolderId,
-      [`${prefix}SCAN_FOLDER_IDS`]: (config.scanFolderIds || []).join(','),
-      [`${prefix}MEETING_NOTES_FOLDER_ID`]: config.meetingNotesFolderId || '',
-      [`${prefix}CURATED_FOLDER_ID`]: config.curatedFolderId || '',
-      [`${prefix}MAIL_WINDOW_DAYS`]: String(config.mailWindowDays ?? 120),
-      [`${prefix}MAIL_PERMANENT_LABEL`]: config.mailPermanentLabel || 'PLM/Permanent',
-      [`${prefix}MAIL_LABEL_PREFIX`]: config.mailLabelPrefix || 'PLM/',
-      [`${prefix}MAIL_SENDER_WHITELIST`]: (config.mailSenderWhitelist || []).join(',')
+      INDEX_SPREADSHEET_ID: config.indexSpreadsheetId,
+      RAG_SPREADSHEET_ID: config.ragSpreadsheetId,
+      MARKDOWN_FOLDER_ID: config.markdownFolderId,
+      CONTENT_FOLDER_ID: config.contentFolderId,
+      SCAN_FOLDER_IDS: (config.scanFolderIds || []).join(','),
+      MEETING_NOTES_FOLDER_ID: config.meetingNotesFolderId || '',
+      CURATED_FOLDER_ID: config.curatedFolderId || '',
+      MAIL_WINDOW_DAYS: String(config.mailWindowDays ?? 120),
+      MAIL_PERMANENT_LABEL: config.mailPermanentLabel || 'PLM/Permanent',
+      MAIL_LABEL_PREFIX: config.mailLabelPrefix || 'PLM/',
+      MAIL_SENDER_WHITELIST: (config.mailSenderWhitelist || []).join(',')
     };
   }
   if (moduleName === 'backlog') {
     return {
       ...common,
-      [`${prefix}INDEX_SPREADSHEET_ID`]: config.indexSpreadsheetId,
-      [`${prefix}BACKLOG_SPREADSHEET_ID`]: config.backlogSpreadsheetId
+      INDEX_SPREADSHEET_ID: config.indexSpreadsheetId,
+      BACKLOG_SPREADSHEET_ID: config.backlogSpreadsheetId
     };
   }
   if (moduleName === 'planner') {
-    return { ...common, [`${prefix}PLANNER_SPREADSHEET_ID`]: config.plannerSpreadsheetId };
+    return { ...common, PLANNER_SPREADSHEET_ID: config.plannerSpreadsheetId };
   }
   throw new Error(`Unknown module: ${moduleName}`);
 }
