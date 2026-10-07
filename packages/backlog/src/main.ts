@@ -28,7 +28,7 @@ import {
 import { DecisionEntry, RaidEntry, Relation } from '@myassistant/core';
 import { syncMeetingNotesTrigger } from './sync';
 import { installBacklog, InstallResult, checkBacklogSetup, SetupReport } from './install';
-import { CONFIG_FIELDS, getConfig, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
+import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -112,13 +112,10 @@ export const api = {
    * l'e-mail d'alerte. Les anciens IDs (référentiel, index, backlog) ne
    * sont plus affichés mais restent en place : l'installation s'en sert
    * comme source de recopie, et l'Index garde actives les fonctions
-   * alimentées par rag. ENVIRONMENT n'apparaît qu'en dev, pour pouvoir
-   * en sortir.
+   * alimentées par rag.
    */
   getConfigFields(): ConfigFieldDescriptor[] {
-    const visible = getConfig().environment === 'dev'
-      ? ['ENVIRONMENT', 'DATA_SPREADSHEET_ID', 'NOTIFY_EMAIL']
-      : ['DATA_SPREADSHEET_ID', 'NOTIFY_EMAIL'];
+    const visible = ['DATA_SPREADSHEET_ID', 'NOTIFY_EMAIL'];
     return CONFIG_FIELDS.filter(f => visible.indexOf(f.key) !== -1);
   },
   getConfigValues(): Record<string, string> {

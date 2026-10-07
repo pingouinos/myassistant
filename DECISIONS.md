@@ -339,6 +339,23 @@ point : DECISIONS et RAID quittent l'Index pour Data quand celui-ci est configur
 
 ---
 
+## D-021 — Fin du double jeu de propriétés `dev`/`prod`
+
+**Date** : 2026-10-07 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §4.1
+
+**Décision.** La clé `ENVIRONMENT` et les clés préfixées `DEV_*` disparaissent :
+chaque projet Apps Script lit une seule série de clés, sans préfixe. L'isolation
+entre test et production est déjà assurée par D-011 (déploiement de test sur le
+compte personnel, déploiement réel sur le compte employeur, donc deux projets et
+deux Drive distincts) ; un second interrupteur dans le même projet doublait les
+réglages sans protéger davantage.
+
+**Compatibilité.** Une clé `DEV_X` reste lue tant que `X` n'existe pas, si bien
+qu'un projet de test configuré en `dev` continue de fonctionner tel quel ; le
+premier enregistrement depuis les Réglages écrit la clé sans préfixe.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

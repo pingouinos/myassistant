@@ -17,11 +17,12 @@
  * sans être bloqué par l'absence de `REFERENTIEL_SPREADSHEET_ID` — un
  * module doit rester déployable et fonctionnel indépendamment (§9).
  *
- * Jeu de propriétés `dev` distinct **obligatoire** : en environnement
- * `dev`, seules les clés préfixées `DEV_` sont lues, sans repli silencieux
- * sur les clés de prod — un module en `dev` sans sa propre configuration
- * doit échouer bruyamment (au premier usage réel, pas ici) plutôt que
- * d'écrire dans le classeur de production par accident.
+ * Un seul jeu de propriétés par projet (D-021) : l'isolation test/prod
+ * vient de ce que le déploiement de test et le déploiement réel sont deux
+ * projets Apps Script distincts, sur deux comptes Google distincts (D-011),
+ * pas d'un interrupteur dans le même projet. Les anciennes clés `DEV_*`
+ * restent lues en repli tant qu'aucune clé sans préfixe n'existe, pour
+ * qu'un projet de test configuré avant ce changement continue de marcher.
  */
 
 import { DriveIndex, SHARED_CONFIG_FILENAME } from '../drive';
@@ -107,7 +108,6 @@ export interface AppConfig {
    */
   gemTokenBudgetPerSource: number;
   notifyEmail: string;
-  environment: 'dev' | 'prod';
 }
 
 export type ConfigFieldType = 'string' | 'number' | 'stringList' | 'email';
@@ -116,7 +116,7 @@ export type ConfigFieldType = 'string' | 'number' | 'stringList' | 'email';
 export type ConfigSection = 'general' | 'sources' | 'emails';
 
 export interface ConfigFieldDescriptor {
-  /** Clé brute dans ScriptProperties, sans le préfixe DEV_ (voir prefixedKey_). */
+  /** Clé brute dans ScriptProperties (voir readProperty_ pour le repli sur les anciennes clés DEV_). */
   key: string;
   label: string;
   labelEn: string;
@@ -139,7 +139,6 @@ export interface ConfigFieldDescriptor {
  * concernent pas.
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
-  { key: 'ENVIRONMENT', label: 'Environnement', labelEn: 'Environment', description: "'dev' ou 'prod' (défaut 'prod') — en dev, seules les clés préfixées DEV_ sont lues.", descriptionEn: "'dev' or 'prod' (default 'prod') — in dev, only DEV_-prefixed keys are read.", required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
   { key: 'DATA_SPREADSHEET_ID', label: 'MyAssistant_Data — ID du classeur', labelEn: 'MyAssistant_Data — Workbook ID', description: "Classeur unique de pilotage (référentiel, actions, décisions, RAID, liens). Rempli par le bouton Installation.", descriptionEn: 'Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Install button.', required: false, type: 'string', modules: ['backlog'], section: 'general' },
   { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partagée).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).', required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
   { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel. Laisser vide pour le retrouver automatiquement.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.', required: false, type: 'string', modules: ['rag', 'backlog'], section: 'general' },
@@ -161,33 +160,28 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
 
 let cached: AppConfig | null = null;
 
-function prefixedKey_(bareKey: string, environment: 'dev' | 'prod'): string {
-  return environment === 'dev' ? `DEV_${bareKey}` : bareKey;
-}
-
-function currentEnvironment_(): 'dev' | 'prod' {
-  const raw = (PropertiesService.getScriptProperties().getProperty('ENVIRONMENT') || 'prod').trim();
-  return raw === 'dev' ? 'dev' : 'prod';
+/** Clé sans préfixe d'abord, puis l'ancienne clé `DEV_*` (projets de test d'avant D-021). */
+function readProperty_(props: GoogleAppsScript.Properties.Properties, bareKey: string): string | null {
+  const value = props.getProperty(bareKey);
+  return value !== null ? value : props.getProperty(`DEV_${bareKey}`);
 }
 
 export function getConfig(forceRefresh = false): AppConfig {
   if (cached && !forceRefresh) return cached;
 
   const props = PropertiesService.getScriptProperties();
-  const environment = currentEnvironment_();
-  const get = (key: string): string | null => props.getProperty(prefixedKey_(key, environment));
+  const get = (key: string): string | null => readProperty_(props, key);
 
   const dataSpreadsheetId = get('DATA_SPREADSHEET_ID') || '';
   let referentielSpreadsheetId = get('REFERENTIEL_SPREADSHEET_ID') || '';
   let indexSpreadsheetId = get('INDEX_SPREADSHEET_ID') || '';
   // Repli sur le fichier de découverte partagé (écrit par l'installation de
   // rag) quand l'ID n'est pas saisi à la main : un seul endroit à configurer
-  // au lieu de recopier les mêmes IDs dans chaque module. Prod uniquement —
-  // en dev, jamais de repli silencieux vers des classeurs de prod (voir
-  // l'en-tête). Une valeur saisie explicitement reste prioritaire. Jamais
+  // au lieu de recopier les mêmes IDs dans chaque module. Une valeur
+  // saisie explicitement reste prioritaire. Jamais
   // avec MyAssistant_Data : ce classeur se suffit à lui-même (D-020), et
   // la recherche Drive coûterait un appel par exécution pour rien.
-  if (environment === 'prod' && !dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+  if (!dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
     const shared = discoverSharedIds_();
     referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || '';
     indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || '';
@@ -212,8 +206,7 @@ export function getConfig(forceRefresh = false): AppConfig {
     // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
     // (plafond désactivé), que `||` écraserait par le défaut.
     gemTokenBudgetPerSource: numberOrDefault_(get('GEM_TOKEN_BUDGET_PER_SOURCE'), 0),
-    notifyEmail: get('NOTIFY_EMAIL') || '',
-    environment
+    notifyEmail: get('NOTIFY_EMAIL') || ''
   };
   return cached;
 }
@@ -239,9 +232,8 @@ function discoverSharedIds_(): Record<string, string> {
  * le relais.
  */
 export function configProblem(bareKey: string): string {
-  const config = getConfig();
-  const where = `${prefixedKey_(bareKey, config.environment)} is empty in this project's Script Properties`;
-  if (config.environment === 'dev') return `${where} (dev: no auto-discovery)`;
+  getConfig();
+  const where = `${bareKey} is empty in this project's Script Properties`;
   return discoveryProblem ? `${where} and auto-discovery failed: ${discoveryProblem}` : `${where} and ${SHARED_CONFIG_FILENAME} does not contain it`;
 }
 
@@ -258,49 +250,31 @@ export function invalidateConfigCache(): void {
 }
 
 /**
- * Écrit une propriété de script en respectant le préfixe d'environnement
- * courant (dev/prod), puis invalide le cache — pour qu'un écran de
+ * Écrit une propriété de script (toujours sans préfixe), puis invalide le cache — pour qu'un écran de
  * réglages (voir chaque module `ui/`) puisse modifier la config du projet
  * courant sans redéploiement. `bareKey` est l'un des `key` de `CONFIG_FIELDS`.
  */
 export function setConfigValue(bareKey: string, value: string): void {
-  if (bareKey === 'ENVIRONMENT') {
-    PropertiesService.getScriptProperties().setProperty('ENVIRONMENT', value === 'dev' ? 'dev' : 'prod');
-    invalidateConfigCache();
-    return;
-  }
-  const environment = currentEnvironment_();
-  PropertiesService.getScriptProperties().setProperty(prefixedKey_(bareKey, environment), value);
+  PropertiesService.getScriptProperties().setProperty(bareKey, value);
   invalidateConfigCache();
 }
 
 /** Comme setConfigValue, mais pour plusieurs champs en une seule écriture (setProperties) — utilisé par l'écran de réglages de chaque module (bouton "Enregistrer" unique). */
 export function setConfigValues(values: Record<string, string>): void {
-  const environment = values.ENVIRONMENT === 'dev' || values.ENVIRONMENT === 'prod'
-    ? values.ENVIRONMENT
-    : currentEnvironment_();
-  const props: Record<string, string> = {};
-  Object.keys(values).forEach(bareKey => {
-    props[bareKey === 'ENVIRONMENT' ? 'ENVIRONMENT' : prefixedKey_(bareKey, environment)] = values[bareKey];
-  });
-  PropertiesService.getScriptProperties().setProperties(props);
+  PropertiesService.getScriptProperties().setProperties(values);
   invalidateConfigCache();
 }
 
 /**
- * Valeurs actuelles de tous les `CONFIG_FIELDS`, déjà résolues avec le
- * préfixe d'environnement courant — c'est ce que lit un écran de réglages
- * pour pré-remplir son formulaire (pas besoin de connaître la logique de
- * préfixage ni les clés ScriptProperties brutes).
+ * Valeurs actuelles de tous les `CONFIG_FIELDS` (anciennes clés DEV_
+ * comprises, voir readProperty_) — c'est ce que lit un écran de réglages
+ * pour pré-remplir son formulaire.
  */
 export function getConfigValues(): Record<string, string> {
-  const environment = currentEnvironment_();
   const props = PropertiesService.getScriptProperties();
   const values: Record<string, string> = {};
   CONFIG_FIELDS.forEach(field => {
-    values[field.key] = field.key === 'ENVIRONMENT'
-      ? environment
-      : props.getProperty(prefixedKey_(field.key, environment)) || '';
+    values[field.key] = readProperty_(props, field.key) || '';
   });
   return values;
 }

@@ -323,7 +323,6 @@ export interface AppConfig {
   gemTokenBudgetPerFile: number;    // défaut 120_000 — voir §6.4
   gemTokenBudgetTotal: number;      // défaut conservateur 700_000 pour le corpus complet du scope
   gemTokenWarnRatio: number;        // défaut 0.70 — seuil d'alerte
-  environment: 'dev' | 'prod';
 }
 export function getConfig(): AppConfig;
 ```
@@ -332,7 +331,7 @@ Pour `rag`, `contentFolderId` est obligatoire dès qu'un scan ou une génératio
 
 `scanFolderIds` ne définit pas une appartenance projet : il reste, transitoirement, un périmètre global de découverte. Les **sources individuelles** et tout fichier déjà inscrit dans `DRIVE_SOURCES` sont en revanche gouvernés avant lecture (§4.3.11) ; leur affectation explicite prévaut toujours sur leur emplacement physique. L'isolation complète des racines `scanFolderIds` nécessite encore les bindings `itemType: folder` de la phase suivante.
 
-Jeu de propriétés `dev` distinct obligatoire.
+Un seul jeu de propriétés par projet (D-021) : l'isolation test/prod repose sur deux projets Apps Script distincts, sur deux comptes (D-011). Les anciennes clés `DEV_*` sont encore lues en repli.
 
 > **Vérifier où atterrissent réellement les notes de réunion.** Selon le mode de création, Google les dépose parfois à la racine du Drive. Le dossier des notes doit être un dossier **explicite** de `scanFolderIds`.
 
