@@ -303,6 +303,42 @@ jamais remplacés par cette ACL applicative.
 
 ---
 
+## D-020 — `rag` gelé, `backlog` recentré sur un classeur unique `MyAssistant_Data`
+
+**Date** : 2026-10-07 · **Statut** : actée (étape 1 : backlog) · **Réf.** : ARCHITECTURE.md §3.9
+
+**Contexte.** Gemini dans Drive (projets, sources individuelles) couvre désormais
+ce que `rag` construisait : découverte Drive/Gmail, extraction, chunks, corpus
+GEM. En parallèle, `backlog` dépendait de trois classeurs (Reference, Index,
+Backlog), d'un fichier `myassistant-config.json` et de la découverte partagée ;
+une mise à jour de cette découverte a suffi à le rendre inutilisable sans dire
+quel fichier manquait.
+
+**Décision.** Gemini lit les documents, MyAssistant tient le registre.
+- `rag` est **gelé** : code conservé, plus d'évolution, plus aucune dépendance
+  entrante obligatoire.
+- `backlog` lit et écrit tout dans **`MyAssistant_Data`** (`DATA_SPREADSHEET_ID`) :
+  PROJECTS, PEOPLE, STATUSES, LABELS, ACTIONS, DECISIONS, RAID, LINKS_BACKLOG
+  (+ LINKS hérité), ENTITY_LABELS_BACKLOG, LOGS. Ce classeur est ajouté comme
+  source du projet Gemini.
+- Les deux fonctions alimentées par les scans de `rag` (actions depuis les notes
+  de réunion, file des fils Gmail sans décision) restent actives seulement si
+  `INDEX_SPREADSHEET_ID` est renseigné ; sinon elles se taisent, sans erreur.
+
+**Migration et retour arrière.** Le bouton Installation de backlog crée Data et
+y recopie chaque onglet depuis l'ancien classeur, seulement si l'onglet cible
+est vide ; les anciens classeurs ne sont jamais modifiés. Vider
+`DATA_SPREADSHEET_ID` ramène exactement l'ancien fonctionnement. Un bouton
+« Vérifier l'installation » liste chaque onglet attendu et ses colonnes
+manquantes (`describeSheets`).
+
+**Conséquences.** Avec Data configuré, `getConfig()` ne tente plus la découverte
+partagée. Restent à faire : planner (PROJECTS et LINKS dans Data), puis retrait
+de `myassistant-config.json` et de la découverte. Supersède D-014 sur un seul
+point : DECISIONS et RAID quittent l'Index pour Data quand celui-ci est configuré.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

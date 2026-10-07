@@ -16,6 +16,7 @@
 
 import {
   getConfig,
+  pmoSpreadsheetId,
   Referentiel,
   LinkGraph,
   Relation,
@@ -91,8 +92,9 @@ export interface DecisionInput {
   labels?: string[];
 }
 
+/** Classeur des liens et labels de décisions : MyAssistant_Data, ou l'Index historique (D-020). */
 function indexId(): string {
-  return getConfig().indexSpreadsheetId;
+  return pmoSpreadsheetId();
 }
 
 /** Champs portés par la ligne elle-même — sans les labels ni les arêtes, qui coûtent une lecture chacun. */
@@ -326,6 +328,9 @@ export function unaddressedSourceIds<T extends { id: string }>(
  * moment de la lecture, sans IA ni regex et donc sans faux positif.
  */
 export function listDecisionSources(): DecisionSource[] {
+  // Les fils viennent des scans Gmail de rag (gelé, D-020) : sans Index
+  // configuré, la file est simplement vide plutôt qu'en erreur.
+  if (!getConfig().indexSpreadsheetId) return [];
   return unaddressedSourceIds(LinkGraph.list(indexId()), Referentiel.threads({ regime: 'permanent' }))
     .map(thread => ({
       id: thread.id,

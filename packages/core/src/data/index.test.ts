@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deserializeValue, serializeValue, mergePartitionRows, partitionSheetName, MODULE_WRITERS, Entity } from './index';
+import { deserializeValue, serializeValue, mergePartitionRows, partitionSheetName, MODULE_WRITERS, Entity, checkSheetHeaders } from './index';
 
 describe('serializeValue', () => {
   it('joins a stringArray with ", "', () => {
@@ -116,5 +116,20 @@ describe('mergePartitionRows', () => {
   it('keeps rows whose status is absent (legacy sheets predate the column)', () => {
     const merged = mergePartitionRows([[{ id: 'LNK-a', createdAt: '', updatedAt: '' }]]);
     expect(merged.map(r => r.id)).toEqual(['LNK-a']);
+  });
+});
+
+describe('checkSheetHeaders', () => {
+  it('reports a missing tab', () => {
+    expect(checkSheetHeaders('ACTIONS', ['id'], null)).toEqual({ sheet: 'ACTIONS', status: 'missing', missingColumns: [], rows: 0 });
+  });
+
+  it('lists expected headers absent from row 1, ignoring extra columns and spacing', () => {
+    expect(checkSheetHeaders('RAID', ['id', 'type', 'owner'], [' id ', 'extra', 'type'], 4))
+      .toEqual({ sheet: 'RAID', status: 'columns', missingColumns: ['owner'], rows: 4 });
+  });
+
+  it('is ok when every expected header is present', () => {
+    expect(checkSheetHeaders('LOGS', ['a', 'b'], ['b', 'a'], 2).status).toBe('ok');
   });
 });

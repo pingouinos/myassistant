@@ -27,8 +27,8 @@ import {
 } from './service/decisions';
 import { DecisionEntry, RaidEntry, Relation } from '@myassistant/core';
 import { syncMeetingNotesTrigger } from './sync';
-import { installBacklog, InstallResult } from './install';
-import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, DriveIndex } from '@myassistant/core';
+import { installBacklog, InstallResult, checkBacklogSetup, SetupReport } from './install';
+import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -117,11 +117,11 @@ export const api = {
     setConfigValues(values);
     return getConfigValues();
   },
-  /** Retrouve les IDs de classeurs partagés publiés par l'installation de rag (ARCHITECTURE.md §3.8) — `null` si rag n'a encore rien publié. */
-  discoverSharedConfig(): Record<string, string> | null {
-    return DriveIndex.discoverSharedConfig();
-  },
   installBacklog(): InstallResult {
     return installBacklog();
+  },
+  /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data (D-020). */
+  checkSetup(): SetupReport {
+    return checkBacklogSetup();
   }
 };

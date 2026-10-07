@@ -99,8 +99,11 @@ const REFERENCE_TABLE_CACHE_KEYS = [
   'projects', 'labels', 'software', 'people', 'statuses', 'docTypes', 'classificationRules', 'cleaningRules'
 ];
 
+/** MyAssistant_Data prime sur le référentiel historique quand il est configuré (D-020). */
 function referentielId(): string {
-  const id = getConfig().referentielSpreadsheetId;
+  const config = getConfig();
+  if (config.dataSpreadsheetId) return config.dataSpreadsheetId;
+  const id = config.referentielSpreadsheetId;
   if (!id) throw new ReferentielError(`REFERENTIEL_SPREADSHEET_ID not resolved — ${configProblem('REFERENTIEL_SPREADSHEET_ID')}.`);
   return id;
 }
@@ -110,6 +113,16 @@ function indexId(): string {
   const id = getConfig().indexSpreadsheetId;
   if (!id) throw new ReferentielError(`INDEX_SPREADSHEET_ID not resolved — ${configProblem('INDEX_SPREADSHEET_ID')}.`);
   return id;
+}
+
+/**
+ * Classeur des registres de pilotage (DECISIONS, RAID, et les partitions
+ * LINKS/ENTITY_LABELS que backlog y écrit) : MyAssistant_Data quand il est
+ * configuré (D-020), sinon l'Index historique.
+ */
+export function pmoSpreadsheetId(): string {
+  const config = getConfig();
+  return config.dataSpreadsheetId || indexId();
 }
 
 /** Exportée pour être testable directement (vitest) — reste un détail d'implémentation de readReferenceTable pour le reste du code. */
@@ -600,7 +613,7 @@ let ensuredPmoSheetsSpreadsheetId = '';
  * installations existent sur le terrain, seuls les absents sont créés.
  */
 function ensurePmoSheets_(): void {
-  const spreadsheetId = indexId();
+  const spreadsheetId = pmoSpreadsheetId();
   if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -626,11 +639,11 @@ function ensurePmoSheets_(): void {
  */
 export function decisionsRepo(): SheetRepository<DecisionEntry> {
   ensurePmoSheets_();
-  return new SheetRepository<DecisionEntry>(indexId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next('DEC'));
+  return new SheetRepository<DecisionEntry>(pmoSpreadsheetId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next('DEC'));
 }
 
 /** Même écrivain unique et mêmes lecteurs que `decisionsRepo`. */
 export function raidRepo(): SheetRepository<RaidEntry> {
   ensurePmoSheets_();
-  return new SheetRepository<RaidEntry>(indexId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next('RSK'));
+  return new SheetRepository<RaidEntry>(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next('RSK'));
 }

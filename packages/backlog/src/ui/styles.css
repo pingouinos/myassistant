@@ -507,9 +507,10 @@ tbody tr:hover {
   margin: 0 0 8px;
 }
 
-.settings-discover-row {
-  margin-bottom: 14px;
-}
+.setup-report { margin-top: 8px; font-size: 0.78rem; }
+.setup-report ul { margin: 4px 0 0; padding-left: 18px; }
+.setup-report .ok { color: #15803d; }
+.setup-report .ko { color: #b91c1c; }
 
 .form-group {
   margin-bottom: 10px;

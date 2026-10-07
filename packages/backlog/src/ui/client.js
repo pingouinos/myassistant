@@ -29,14 +29,21 @@ const STRINGS = {
     'action.updateAction': 'Mettre à jour',
     'settings.tooltip': 'Réglages',
     'settings.title': 'Réglages',
-    'settings.discover': 'Découvrir la config partagée',
-    'settings.discoverNone': 'Aucune config partagée trouvée — installe d\'abord rag depuis ses réglages.',
-    'settings.discoverApplied': 'Config partagée appliquée aux champs ci-dessous — vérifie puis enregistre.',
     'install.title': 'Installation',
-    'install.desc': 'Crée le classeur MyAssistant_Backlog s\'il n\'existe pas encore (installe rag en premier pour qu\'il soit rangé dans le bon dossier).',
-    'install.run': 'Créer mon classeur',
-    'install.done': 'Classeur créé et enregistré.',
-    'install.alreadyDone': 'Classeur déjà configuré — rien à faire.',
+    'install.desc': 'Crée le classeur unique MyAssistant_Data et y recopie tes données (référentiel, actions, décisions, RAID, liens) depuis les anciens classeurs, sans jamais les modifier. Relançable sans risque.',
+    'install.run': 'Installer / mettre à jour',
+    'install.done': 'MyAssistant_Data prêt et enregistré.',
+    'install.alreadyDone': 'MyAssistant_Data déjà configuré.',
+    'install.copied': 'Onglets recopiés : {list}.',
+    'install.nothingCopied': 'Aucun onglet à recopier.',
+    'check.run': 'Vérifier l\'installation',
+    'check.noData': 'MyAssistant_Data n\'est pas configuré : clique sur « Installer / mettre à jour ».',
+    'check.allOk': 'Tout est en place.',
+    'check.ok': '{sheet} : OK ({rows} lignes)',
+    'check.missing': '{sheet} : onglet manquant',
+    'check.columns': '{sheet} : colonnes manquantes ({list})',
+    'check.indexOn': 'Notes de réunion et fils Gmail : actifs (Index rag configuré).',
+    'check.indexOff': 'Notes de réunion et fils Gmail : désactivés (pas d\'Index rag, normal si rag est gelé).',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -165,14 +172,21 @@ const STRINGS = {
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
-    'settings.discover': 'Discover shared config',
-    'settings.discoverNone': 'No shared config found — install rag from its own settings first.',
-    'settings.discoverApplied': 'Shared config applied to the fields below — check, then save.',
     'install.title': 'Installation',
-    'install.desc': 'Creates the MyAssistant_Backlog workbook if it doesn\'t exist yet (install rag first so it lands in the right folder).',
-    'install.run': 'Create my workbook',
-    'install.done': 'Workbook created and saved.',
-    'install.alreadyDone': 'Workbook already configured — nothing to do.',
+    'install.desc': 'Creates the single MyAssistant_Data workbook and copies your data (referentiel, actions, decisions, RAID, links) from the old workbooks, never modifying them. Safe to run again.',
+    'install.run': 'Install / update',
+    'install.done': 'MyAssistant_Data ready and saved.',
+    'install.alreadyDone': 'MyAssistant_Data already configured.',
+    'install.copied': 'Tabs copied: {list}.',
+    'install.nothingCopied': 'No tab to copy.',
+    'check.run': 'Check installation',
+    'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
+    'check.allOk': 'Everything is in place.',
+    'check.ok': '{sheet}: OK ({rows} rows)',
+    'check.missing': '{sheet}: tab missing',
+    'check.columns': '{sheet}: missing columns ({list})',
+    'check.indexOn': 'Meeting notes and Gmail threads: on (rag Index configured).',
+    'check.indexOff': 'Meeting notes and Gmail threads: off (no rag Index, expected if rag is frozen).',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -784,6 +798,7 @@ function openSettingsModal() {
   var status = document.getElementById('settingsStatus');
   status.textContent = t('common.loading');
   container.innerHTML = '';
+  document.getElementById('setupReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
   google.script.run
@@ -819,10 +834,10 @@ function closeSettingsModal() {
 }
 
 /**
- * Crée MyAssistant_Backlog (une fois, jamais destructif — voir
- * packages/backlog/src/install/index.ts) et enregistre directement son ID :
- * contrairement à "Découvrir la config partagée" ci-dessous, ce geste est
- * déjà persisté côté serveur, pas besoin de cliquer "Enregistrer" après.
+ * Crée MyAssistant_Data (une fois, jamais destructif — voir
+ * packages/backlog/src/install/index.ts, DECISIONS.md D-020), y recopie les
+ * onglets des anciens classeurs, et enregistre directement son ID : pas
+ * besoin de cliquer "Enregistrer" après.
  */
 function handleInstall() {
   var status = document.getElementById('settingsStatus');
@@ -830,8 +845,11 @@ function handleInstall() {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      status.textContent = r.alreadyConfigured ? t('install.alreadyDone') : t('install.done');
+      var copied = r.copied && r.copied.length ? t('install.copied', { list: r.copied.join(', ') }) : t('install.nothingCopied');
+      // openSettingsModal() efface settingsStatus à la fin de son chargement :
+      // le compte rendu d'installation passe donc en tête du rapport de vérification.
       openSettingsModal();
+      handleCheckSetup((r.alreadyConfigured ? t('install.alreadyDone') : t('install.done')) + ' ' + copied);
     })
     .withFailureHandler(function (err) {
       status.textContent = t('common.error') + err.message;
@@ -839,34 +857,35 @@ function handleInstall() {
     .api_installBacklog();
 }
 
-/**
- * Retrouve les IDs de classeurs publiés par l'installation de rag (voir
- * DriveIndex.discoverSharedConfig, ARCHITECTURE.md §3.8) et les applique
- * aux champs du formulaire déjà ouvert — ne fait qu'y écrire les valeurs,
- * l'enregistrement reste un geste explicite (bouton "Enregistrer").
- */
-function handleDiscoverSharedConfig() {
-  var status = document.getElementById('settingsStatus');
-  status.textContent = t('common.loading');
+/** Affiche, onglet par onglet, ce qui est présent, manquant ou incomplet dans MyAssistant_Data. */
+function handleCheckSetup(prefix) {
+  var report = document.getElementById('setupReport');
+  var head = typeof prefix === 'string' && prefix ? '<div>' + escapeHtml(prefix) + '</div>' : '';
+  report.textContent = t('common.loading');
 
   google.script.run
-    .withSuccessHandler(function (shared) {
-      if (!shared) {
-        status.textContent = t('settings.discoverNone');
+    .withSuccessHandler(function (r) {
+      var index = '<div>' + escapeHtml(t(r.indexFeatures ? 'check.indexOn' : 'check.indexOff')) + '</div>';
+      if (!r.dataSpreadsheetId) {
+        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>' + index;
         return;
       }
-      var mapping = { referentielSpreadsheetId: 'REFERENTIEL_SPREADSHEET_ID', indexSpreadsheetId: 'INDEX_SPREADSHEET_ID' };
-      Object.keys(mapping).forEach(function (sharedKey) {
-        if (!shared[sharedKey]) return;
-        var input = document.querySelector('.settings-field[data-key="' + mapping[sharedKey] + '"]');
-        if (input) input.value = shared[sharedKey];
-      });
-      status.textContent = t('settings.discoverApplied');
+      var problems = r.sheets.filter(function (s) { return s.status !== 'ok'; });
+      var items = r.sheets.map(function (s) {
+        var text = s.status === 'ok'
+          ? t('check.ok', { sheet: s.sheet, rows: s.rows })
+          : s.status === 'missing'
+            ? t('check.missing', { sheet: s.sheet })
+            : t('check.columns', { sheet: s.sheet, list: s.missingColumns.join(', ') });
+        return '<li class="' + (s.status === 'ok' ? 'ok' : 'ko') + '">' + escapeHtml(text) + '</li>';
+      }).join('');
+      var summary = problems.length ? '' : '<div class="ok">' + escapeHtml(t('check.allOk')) + '</div>';
+      report.innerHTML = head + summary + '<ul>' + items + '</ul>' + index;
     })
     .withFailureHandler(function (err) {
-      status.textContent = t('common.error') + err.message;
+      report.textContent = t('common.error') + err.message;
     })
-    .api_discoverSharedConfig();
+    .api_checkSetup();
 }
 
 function handleSaveSettings() {

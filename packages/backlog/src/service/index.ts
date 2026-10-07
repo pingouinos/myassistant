@@ -6,7 +6,7 @@
  * front porté — la résolution vers `projectCode`/`statusCode` se fait ici.
  */
 
-import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation } from '@myassistant/core';
+import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation, pmoSpreadsheetId } from '@myassistant/core';
 
 export interface ActionEntity extends Entity {
   projectCode: string;
@@ -40,8 +40,10 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   status: { column: 'status', type: 'string' }
 };
 
+/** MyAssistant_Data quand il est configuré (D-020), sinon l'ancien MyAssistant_Backlog. */
 function actionsRepo(): SheetRepository<ActionEntity> {
-  return new SheetRepository<ActionEntity>(getConfig().backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next('ACT'));
+  const config = getConfig();
+  return new SheetRepository<ActionEntity>(config.dataSpreadsheetId || config.backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next('ACT'));
 }
 
 export interface ActionPayload {
@@ -163,6 +165,6 @@ export function createActionFromConnector(input: ConnectorActionInput): ActionPa
     sourceId: input.sourceId
   });
 
-  LinkGraph.link(getConfig().indexSpreadsheetId, 'backlog', entity.id, input.sourceId, input.relation, 'backlog.sync');
+  LinkGraph.link(pmoSpreadsheetId(), 'backlog', entity.id, input.sourceId, input.relation, 'backlog.sync');
   return toPayload(entity);
 }
