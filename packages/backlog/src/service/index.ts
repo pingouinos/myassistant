@@ -6,7 +6,7 @@
  * front porté — la résolution vers `projectCode`/`statusCode` se fait ici.
  */
 
-import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel, LinkGraph, Relation, pmoSpreadsheetId } from '@myassistant/core';
+import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel } from '@myassistant/core';
 
 export interface ActionEntity extends Entity {
   projectCode: string;
@@ -18,7 +18,7 @@ export interface ActionEntity extends Entity {
   frequency: string;
   type: string;
   comments: string;
-  /** MTG-xxx ou THR-xxx si créée par sync/ ; vide si saisie manuelle. Redondant avec LINKS (§4.5) mais évite un aller-retour au graphe pour un simple affichage. */
+  /** Hérité de l'ancien connecteur notes de réunion (retiré, D-022) : vide pour toute nouvelle action, conservé pour ne pas perdre l'existant. */
   sourceId: string;
 }
 
@@ -40,10 +40,9 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   status: { column: 'status', type: 'string' }
 };
 
-/** MyAssistant_Data quand il est configuré (D-020), sinon l'ancien MyAssistant_Backlog. */
+/** backlog ne lit que MyAssistant_Data (D-022). */
 export function actionsRepo(): SheetRepository<ActionEntity> {
-  const config = getConfig();
-  return new SheetRepository<ActionEntity>(config.dataSpreadsheetId || config.backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next('ACT'));
+  return new SheetRepository<ActionEntity>(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next('ACT'));
 }
 
 export interface ActionPayload {
@@ -134,44 +133,7 @@ export function updateActionStatus(id: string, newStatus: string): { id: string;
   return { id, status: newStatus };
 }
 
-/** Clé de dédoublonnage (projet, description) normalisés — partagée par le connecteur et l'import d'ancien fichier. */
+/** Clé de dédoublonnage (projet, description) normalisés — utilisée par l'import d'ancien fichier. */
 export function dedupKey(projectCode: string, description: string): string {
   return `${(projectCode || '').trim().toLowerCase()}|${(description || '').trim().toLowerCase()}`;
-}
-
-export interface ConnectorActionInput {
-  projectCode: string;
-  description: string;
-  owner: string;
-  sourceId: string;
-  relation: Relation;
-}
-
-/**
- * Point d'entrée du connecteur notes de réunion (sync/index.ts) : dédoublonnage
- * par (projectCode, description) normalisés (même logique que l'ancien
- * createActionsDeduped_ de backlog/Code.gs), puis lien vers la source dans
- * le graphe (§4.5) plutôt qu'un simple commentaire texte.
- * @return null si l'action existait déjà (doublon, ignoré).
- */
-export function createActionFromConnector(input: ConnectorActionInput): ActionPayload | null {
-  const existing = actionsRepo().findAll();
-  const key = dedupKey(input.projectCode, input.description);
-  if (existing.some(a => dedupKey(a.projectCode, a.description) === key)) return null;
-
-  const entity = actionsRepo().insert({
-    projectCode: input.projectCode,
-    description: input.description,
-    owner: input.owner || 'Unassigned',
-    dueDate: '',
-    statusCode: resolveStatusCode('Not started'),
-    priority: 'Medium',
-    frequency: '',
-    type: 'Meeting notes',
-    comments: '',
-    sourceId: input.sourceId
-  });
-
-  LinkGraph.link(pmoSpreadsheetId(), 'backlog', entity.id, input.sourceId, input.relation, 'backlog.sync');
-  return toPayload(entity);
 }

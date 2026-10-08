@@ -70,14 +70,6 @@
       </div>
 
       <div class="filter-group">
-        <label data-i18n="filter.labels"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decLabelMenu', event)">
-          <span id="decLabelBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decLabelMenu"></div>
-      </div>
-
-      <div class="filter-group">
         <label data-i18n="filter.statuses"></label>
         <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
           <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
@@ -90,7 +82,7 @@
         <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
       </div>
 
-      <button class="btn-primary" onclick="openDecisionModalForCreate('')" data-i18n="decision.new"></button>
+      <button class="btn-primary" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
     </div>
     <div class="lang-switch" id="lang-switch">
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
@@ -124,18 +116,6 @@
   </div>
 
   <div id="decisionsView" style="display: none;">
-    <!-- La file de travail : ce que TU as marqué important dans Gmail et qui
-         n'a pas encore d'arbitrage formalisé (§5.2.1). C'est le seul
-         "détecteur" du système, et il est humain. -->
-    <section class="worklist">
-      <div class="worklist-header">
-        <strong data-i18n="worklist.title"></strong>
-        <span class="badge" id="worklistCount">0</span>
-      </div>
-      <p class="settings-hint" data-i18n="worklist.hint"></p>
-      <div id="worklistItems" class="worklist-items"></div>
-    </section>
-
     <div class="table-container">
       <table>
         <thead>
@@ -144,8 +124,6 @@
             <th data-i18n="table.objet"></th>
             <th data-i18n="table.decision"></th>
             <th data-i18n="table.project"></th>
-            <th data-i18n="table.labels"></th>
-            <th data-i18n="table.evidence"></th>
             <th data-i18n="table.dateEffet"></th>
             <th data-i18n="table.status"></th>
             <th data-i18n="table.actions"></th>
@@ -260,7 +238,6 @@
     </div>
     <div id="decisionForm">
       <input type="hidden" id="editDecisionId" value="">
-      <input type="hidden" id="decisionSourceId" value="">
       <input type="hidden" id="supersedesId" value="">
 
       <div id="decisionFrozenBanner" class="frozen-banner" style="display:none;" data-i18n="decision.frozenBanner"></div>
@@ -319,19 +296,6 @@
             <option value="normal">normal</option>
           </select>
         </div>
-      </div>
-
-      <!-- Les labels ne sont pas décoratifs : sans eux la décision n'entre
-           dans aucun scope GEM et reste introuvable par la recherche, d'où
-           le refus serveur à la confirmation. -->
-      <div class="form-group">
-        <label data-i18n="form.labels"></label>
-        <div id="decisionLabelPicker" class="label-picker"></div>
-      </div>
-
-      <div class="form-group" id="decisionEvidenceGroup">
-        <label data-i18n="form.evidence"></label>
-        <div id="decisionEvidenceList" class="evidence-list"></div>
       </div>
 
       <div class="modal-footer">

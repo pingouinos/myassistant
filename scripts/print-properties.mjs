@@ -13,6 +13,7 @@
  *   "indexSpreadsheetId": "...",
  *   "ragSpreadsheetId": "...",
  *   "backlogSpreadsheetId": "...",
+ *   "dataSpreadsheetId": "...",
  *   "plannerSpreadsheetId": "...",
  *   "markdownFolderId": "...",
  *   "contentFolderId": "...",
@@ -75,11 +76,8 @@ function propertiesFor(moduleName, config) {
     };
   }
   if (moduleName === 'backlog') {
-    return {
-      ...common,
-      INDEX_SPREADSHEET_ID: config.indexSpreadsheetId,
-      BACKLOG_SPREADSHEET_ID: config.backlogSpreadsheetId
-    };
+    // Autonome (DECISIONS.md D-022) : un seul classeur, rien d'autre.
+    return { DATA_SPREADSHEET_ID: config.dataSpreadsheetId };
   }
   if (moduleName === 'planner') {
     return { ...common, PLANNER_SPREADSHEET_ID: config.plannerSpreadsheetId };

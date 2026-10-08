@@ -7,7 +7,6 @@ const buildDate = new Date().toISOString();
 
 const footerFunctions = [
   'function doGet(e) { return App.doGet(e); }',
-  'function onSyncMeetingNotes() { return App.onSyncMeetingNotes(); }',
   'function api_getActionsData() { return App.api.getActionsData(); }',
   'function api_createAction(p) { return App.api.createAction(p); }',
   'function api_updateAction(p) { return App.api.updateAction(p); }',
@@ -19,13 +18,7 @@ const footerFunctions = [
   'function api_confirmDecision(id) { return App.api.confirmDecision(id); }',
   'function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id, input); }',
   'function api_revokeDecision(id) { return App.api.revokeDecision(id); }',
-  'function api_linkDecisionEvidence(id, targetId, relation) { return App.api.linkDecisionEvidence(id, targetId, relation); }',
-  'function api_setDecisionLabels(id, codes) { return App.api.setDecisionLabels(id, codes); }',
-  'function api_getDecisionSources() { return App.api.getDecisionSources(); }',
   'function api_getDecisionRefData() { return App.api.getDecisionRefData(); }',
-  'function api_getRaidData() { return App.api.getRaidData(); }',
-  'function api_createRaid(input) { return App.api.createRaid(input); }',
-  'function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',

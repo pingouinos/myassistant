@@ -607,25 +607,24 @@ export function emailsRepo(): SheetRepository<EmailEntry> {
   return new SheetRepository<EmailEntry>(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next('MSG'));
 }
 
-let ensuredPmoSheetsSpreadsheetId = '';
+const ensuredPmoSheets = new Set<string>();
 
 /**
- * `DECISIONS` et `RAID` — provisionnés ensemble, même assurance additive
- * que `ensureChunkSheets_` : ces deux onglets arrivent après que des
- * installations existent sur le terrain, seuls les absents sont créés.
+ * `DECISIONS` ou `RAID`, chacun créé seulement quand on y accède : lire les
+ * décisions ne fait plus apparaître un onglet RAID vide dans
+ * MyAssistant_Data (D-022). Même assurance additive que
+ * `ensureChunkSheets_` : seul l'onglet absent est créé.
  */
-function ensurePmoSheets_(): void {
+function ensurePmoSheet_(sheetName: string, columns: string[]): void {
   const spreadsheetId = pmoSpreadsheetId();
-  if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+  const key = `${spreadsheetId}|${sheetName}`;
+  if (ensuredPmoSheets.has(key)) return;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
-      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [
-        [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
-        [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
-      ]);
-      ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+    if (!ensuredPmoSheets.has(key)) {
+      ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE, [[sheetName, columns]]);
+      ensuredPmoSheets.add(key);
     }
   } finally {
     lock.releaseLock();
@@ -640,12 +639,12 @@ function ensurePmoSheets_(): void {
  * chaque module à connaître un second classeur.
  */
 export function decisionsRepo(): SheetRepository<DecisionEntry> {
-  ensurePmoSheets_();
+  ensurePmoSheet_(DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA));
   return new SheetRepository<DecisionEntry>(pmoSpreadsheetId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next('DEC'));
 }
 
 /** Même écrivain unique et mêmes lecteurs que `decisionsRepo`. */
 export function raidRepo(): SheetRepository<RaidEntry> {
-  ensurePmoSheets_();
+  ensurePmoSheet_(RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA));
   return new SheetRepository<RaidEntry>(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next('RSK'));
 }
