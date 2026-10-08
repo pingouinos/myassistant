@@ -30,12 +30,10 @@ const STRINGS = {
     'settings.tooltip': 'Réglages',
     'settings.title': 'Réglages',
     'install.title': 'Installation',
-    'install.desc': 'Crée le classeur unique MyAssistant_Data et y recopie tes données (référentiel, actions, décisions, RAID, liens) depuis les anciens classeurs, sans jamais les modifier. Relançable sans risque.',
+    'install.desc': 'Crée MyAssistant_Data, le seul classeur de backlog (onglets PROJECTS, ACTIONS, DECISIONS). Relançable sans risque : seuls les onglets manquants sont ajoutés.',
     'install.run': 'Installer / mettre à jour',
     'install.done': 'MyAssistant_Data prêt et enregistré.',
     'install.alreadyDone': 'MyAssistant_Data déjà configuré.',
-    'install.copied': 'Onglets recopiés : {list}.',
-    'install.nothingCopied': 'Aucun onglet à recopier.',
     'legacy.title': 'Importer un ancien fichier d\'actions',
     'legacy.desc': 'Colle l\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status…). Les actions sont ajoutées à MyAssistant_Data ; l\'ancien fichier n\'est jamais modifié et relancer l\'import n\'ajoute que les nouvelles lignes.',
     'legacy.placeholder': 'URL ou ID du classeur',
@@ -48,8 +46,6 @@ const STRINGS = {
     'check.ok': '{sheet} : OK ({rows} lignes)',
     'check.missing': '{sheet} : onglet manquant',
     'check.columns': '{sheet} : colonnes manquantes ({list})',
-    'check.indexOn': 'Notes de réunion et fils Gmail : actifs (Index rag configuré).',
-    'check.indexOff': 'Notes de réunion et fils Gmail : désactivés (pas d\'Index rag, normal si rag est gelé).',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -111,12 +107,9 @@ const STRINGS = {
     'common.error': 'Erreur : ',
     'mode.actions': 'Actions',
     'mode.decisions': 'Décisions',
-    'filter.labels': 'Labels',
     'filter.decSearchPlaceholder': 'Objet / décision / motif...',
     'table.objet': 'Objet',
     'table.decision': 'Décision',
-    'table.labels': 'Labels',
-    'table.evidence': 'Preuves',
     'table.dateEffet': "Date d'effet",
     'decision.new': '+ Décision',
     'decision.newTitle': 'Nouvelle décision (candidate)',
@@ -125,12 +118,11 @@ const STRINGS = {
     'decision.revoke': 'Révoquer',
     'decision.supersede': 'Remplacer',
     'decision.frozenBanner': 'Décision confirmée : son contenu est figé. Pour la corriger, créez une décision qui la remplace.',
-    'decision.confirmNeedsLabel': 'Au moins un label est requis avant de confirmer.',
     'decision.confirmed': 'Décision {id} confirmée.',
     'decision.revoked': 'Décision {id} révoquée.',
     'decision.saved': 'Décision {id} enregistrée.',
     'decision.supersedePrompt': 'La nouvelle décision remplacera {id} une fois confirmée.',
-    'decision.fromSource': 'Décision créée depuis {id}',
+    'decision.replaces': 'Remplace la décision {id}.',
     'status.candidate': 'Candidate',
     'status.confirmed': 'Confirmée',
     'status.superseded': 'Remplacée',
@@ -145,8 +137,6 @@ const STRINGS = {
     'form.dateEffet': "Date d'effet",
     'form.dateRevue': 'Date de revue',
     'form.confidentiality': 'Confidentialité',
-    'form.labels': 'Labels (projet et sujet)',
-    'form.evidence': 'Preuves et liens',
     'placeholder.objet': "Ex. Format d'échange CATIA vers Capital",
     'placeholder.decision': 'Ex. Passer par STEP AP242',
     'placeholder.motif': 'Pourquoi cet arbitrage a été rendu',
@@ -154,11 +144,6 @@ const STRINGS = {
     'placeholder.projetPrincipal': 'Code projet',
     'placeholder.decideurs': 'Codes séparés par des virgules',
     'placeholder.date': 'AAAA-MM-JJ',
-    'worklist.title': 'Fils à formaliser',
-    'worklist.hint': "Fils que vous avez marqués « permanent » dans Gmail et dont aucune décision n'a encore été tirée.",
-    'worklist.empty': 'Aucun fil en attente.',
-    'worklist.promote': 'Créer une décision',
-    'toast.noEvidence': 'Aucune preuve rattachée.'
   },
   en: {
     'filter.projects': 'Projects',
@@ -179,12 +164,10 @@ const STRINGS = {
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
     'install.title': 'Installation',
-    'install.desc': 'Creates the single MyAssistant_Data workbook and copies your data (referentiel, actions, decisions, RAID, links) from the old workbooks, never modifying them. Safe to run again.',
+    'install.desc': 'Creates MyAssistant_Data, backlog\'s only workbook (tabs PROJECTS, ACTIONS, DECISIONS). Safe to run again: only missing tabs are added.',
     'install.run': 'Install / update',
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
-    'install.copied': 'Tabs copied: {list}.',
-    'install.nothingCopied': 'No tab to copy.',
     'legacy.title': 'Import an old actions file',
     'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status…). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
     'legacy.placeholder': 'Workbook URL or ID',
@@ -197,8 +180,6 @@ const STRINGS = {
     'check.ok': '{sheet}: OK ({rows} rows)',
     'check.missing': '{sheet}: tab missing',
     'check.columns': '{sheet}: missing columns ({list})',
-    'check.indexOn': 'Meeting notes and Gmail threads: on (rag Index configured).',
-    'check.indexOff': 'Meeting notes and Gmail threads: off (no rag Index, expected if rag is frozen).',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -260,12 +241,9 @@ const STRINGS = {
     'common.error': 'Error: ',
     'mode.actions': 'Actions',
     'mode.decisions': 'Decisions',
-    'filter.labels': 'Labels',
     'filter.decSearchPlaceholder': 'Subject / decision / rationale...',
     'table.objet': 'Subject',
     'table.decision': 'Decision',
-    'table.labels': 'Labels',
-    'table.evidence': 'Evidence',
     'table.dateEffet': 'Effective date',
     'decision.new': '+ Decision',
     'decision.newTitle': 'New decision (candidate)',
@@ -274,12 +252,11 @@ const STRINGS = {
     'decision.revoke': 'Revoke',
     'decision.supersede': 'Supersede',
     'decision.frozenBanner': 'Confirmed decision: its content is frozen. To correct it, create a decision that supersedes it.',
-    'decision.confirmNeedsLabel': 'At least one label is required before confirming.',
     'decision.confirmed': 'Decision {id} confirmed.',
     'decision.revoked': 'Decision {id} revoked.',
     'decision.saved': 'Decision {id} saved.',
     'decision.supersedePrompt': 'The new decision will supersede {id} once confirmed.',
-    'decision.fromSource': 'Decision created from {id}',
+    'decision.replaces': 'Supersedes decision {id}.',
     'status.candidate': 'Candidate',
     'status.confirmed': 'Confirmed',
     'status.superseded': 'Superseded',
@@ -294,8 +271,6 @@ const STRINGS = {
     'form.dateEffet': 'Effective date',
     'form.dateRevue': 'Review date',
     'form.confidentiality': 'Confidentiality',
-    'form.labels': 'Labels (project and subject)',
-    'form.evidence': 'Evidence and links',
     'placeholder.objet': 'e.g. CATIA to Capital exchange format',
     'placeholder.decision': 'e.g. Use STEP AP242',
     'placeholder.motif': 'Why this call was made',
@@ -303,11 +278,6 @@ const STRINGS = {
     'placeholder.projetPrincipal': 'Project code',
     'placeholder.decideurs': 'Comma-separated codes',
     'placeholder.date': 'YYYY-MM-DD',
-    'worklist.title': 'Threads to formalise',
-    'worklist.hint': 'Threads you flagged "permanent" in Gmail that no decision has been drawn from yet.',
-    'worklist.empty': 'Nothing pending.',
-    'worklist.promote': 'Create a decision',
-    'toast.noEvidence': 'No evidence attached.'
   }
 };
 
@@ -359,10 +329,9 @@ function setLang(lang) {
   applyTranslations();
   populateDynamicDropdowns();
   render();
-  if (rawDecisionsData.length || decisionRefData.labels.length) {
+  if (rawDecisionsData.length || decisionRefData.projects.length) {
     populateDecisionDropdowns();
     renderDecisions();
-    renderWorklist();
   }
 }
 
@@ -848,9 +817,8 @@ function closeSettingsModal() {
 
 /**
  * Crée MyAssistant_Data (une fois, jamais destructif — voir
- * packages/backlog/src/install/index.ts, DECISIONS.md D-020), y recopie les
- * onglets des anciens classeurs, et enregistre directement son ID : pas
- * besoin de cliquer "Enregistrer" après.
+ * packages/backlog/src/install/index.ts) et enregistre directement son ID :
+ * pas besoin de cliquer "Enregistrer" après.
  */
 function handleInstall() {
   var status = document.getElementById('settingsStatus');
@@ -858,11 +826,10 @@ function handleInstall() {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      var copied = r.copied && r.copied.length ? t('install.copied', { list: r.copied.join(', ') }) : t('install.nothingCopied');
       // openSettingsModal() efface settingsStatus à la fin de son chargement :
       // le compte rendu d'installation passe donc en tête du rapport de vérification.
       openSettingsModal();
-      handleCheckSetup((r.alreadyConfigured ? t('install.alreadyDone') : t('install.done')) + ' ' + copied);
+      handleCheckSetup(r.alreadyConfigured ? t('install.alreadyDone') : t('install.done'));
     })
     .withFailureHandler(function (err) {
       status.textContent = t('common.error') + err.message;
@@ -878,9 +845,8 @@ function handleCheckSetup(prefix) {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      var index = '<div>' + escapeHtml(t(r.indexFeatures ? 'check.indexOn' : 'check.indexOff')) + '</div>';
       if (!r.dataSpreadsheetId) {
-        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>' + index;
+        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>';
         return;
       }
       var problems = r.sheets.filter(function (s) { return s.status !== 'ok'; });
@@ -893,7 +859,7 @@ function handleCheckSetup(prefix) {
         return '<li class="' + (s.status === 'ok' ? 'ok' : 'ko') + '">' + escapeHtml(text) + '</li>';
       }).join('');
       var summary = problems.length ? '' : '<div class="ok">' + escapeHtml(t('check.allOk')) + '</div>';
-      report.innerHTML = head + summary + '<ul>' + items + '</ul>' + index;
+      report.innerHTML = head + summary + '<ul>' + items + '</ul>';
     })
     .withFailureHandler(function (err) {
       report.textContent = t('common.error') + err.message;
@@ -959,11 +925,9 @@ const DECISION_STATUS_LABEL_KEYS = {
 let currentMode = 'actions';
 let rawDecisionsData = [];
 let filteredDecisionsData = [];
-let decisionSources = [];
-let decisionRefData = { projects: [], labels: [] };
+let decisionRefData = { projects: [] };
 
 let selectedDecProjects = [];
-let selectedDecLabels = [];
 let selectedDecStatuses = [];
 
 function decisionStatusLabel(value) {
@@ -1000,22 +964,15 @@ function fetchDecisionsData() {
     .api_getDecisionsData();
 
   google.script.run
-    .withSuccessHandler(data => { decisionSources = data; renderWorklist(); })
-    .withFailureHandler(() => { decisionSources = []; renderWorklist(); })
-    .api_getDecisionSources();
-
-  google.script.run
     .withSuccessHandler(data => { decisionRefData = data; populateDecisionDropdowns(); })
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 }
 
 function populateDecisionDropdowns() {
-  // Les projets et labels viennent du référentiel, PAS des décisions
-  // existantes : on doit pouvoir filtrer sur un label qu'aucune décision ne
-  // porte encore (résultat vide, mais question légitime).
+  // Les projets viennent de PROJECTS, pas des décisions existantes : on
+  // doit pouvoir filtrer sur un projet qu'aucune décision ne porte encore.
   fillCheckboxMenu('decProjectMenu', decisionRefData.projects.map(p => p.code), onDecProjectChange);
-  fillCheckboxMenu('decLabelMenu', decisionRefData.labels.map(l => l.code), onDecLabelChange);
   fillCheckboxMenu('decStatusMenu', DECISION_STATUSES, onDecStatusChange, decisionStatusLabel);
 }
 
@@ -1043,13 +1000,6 @@ function onDecProjectChange() {
   applyDecisionFilters();
 }
 
-function onDecLabelChange() {
-  const boxes = document.querySelectorAll('#decLabelMenu input:checked');
-  selectedDecLabels = Array.prototype.slice.call(boxes).map(cb => cb.value);
-  updateLabel('decLabelBtnLabel', selectedDecLabels, boxes, t('filter.all'));
-  applyDecisionFilters();
-}
-
 function onDecStatusChange() {
   const boxes = document.querySelectorAll('#decStatusMenu input:checked');
   selectedDecStatuses = Array.prototype.slice.call(boxes).map(cb => cb.value);
@@ -1057,12 +1007,6 @@ function onDecStatusChange() {
   applyDecisionFilters();
 }
 
-/**
- * Miroir client de `matchesDecisionQuery` (service/decisions.ts) : les
- * labels se combinent en ET — « projet X ET sujet Y » —, pas en OU. C'est
- * ce qui rend la question « les décisions de ce projet sur ce sujet »
- * exprimable sans index.
- */
 /**
  * Miroir de `normalize()` dans service/decisions.ts. Le filtrage se faisant
  * ici et pas sur le serveur, sans cette table la recherche de l'écran serait
@@ -1086,18 +1030,14 @@ function applyDecisionFilters() {
   const search = foldAccents(document.getElementById('decFilterSearch').value);
 
   filteredDecisionsData = rawDecisionsData.filter(d => {
-    const labels = d.labels || [];
     const matchProject = selectedDecProjects.length === 0 ||
-      selectedDecProjects.indexOf(d.projetPrincipal) !== -1 ||
-      selectedDecProjects.some(code => labels.indexOf(code) !== -1);
-    const matchLabels = selectedDecLabels.length === 0 ||
-      selectedDecLabels.every(code => labels.indexOf(code) !== -1);
+      selectedDecProjects.indexOf(d.projetPrincipal) !== -1;
     const matchStatus = selectedDecStatuses.length === 0 || selectedDecStatuses.indexOf(d.statut) !== -1;
     const matchSearch = !search ||
       [d.id, d.objet, d.decision, d.motif, d.alternativesEcartees]
         .some(field => field && foldAccents(field).indexOf(search) !== -1);
 
-    return matchProject && matchLabels && matchStatus && matchSearch;
+    return matchProject && matchStatus && matchSearch;
   });
 
   renderDecisions();
@@ -1114,8 +1054,6 @@ function renderDecisions() {
       <td>${escapeHtml(d.objet)}</td>
       <td>${escapeHtml(d.decision)}</td>
       <td>${escapeHtml(d.projetPrincipal || '-')}</td>
-      <td>${(d.labels || []).map(c => `<span class="tag tag-nature">${escapeHtml(c)}</span>`).join(' ') || '-'}</td>
-      <td>${(d.evidence || []).length || '-'}</td>
       <td>${escapeHtml(d.dateEffet || '-')}</td>
       <td><span class="badge dec-${escapeHtml(d.statut)}">${escapeHtml(decisionStatusLabel(d.statut))}</span></td>
       <td><button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">🔍</button></td>
@@ -1125,34 +1063,9 @@ function renderDecisions() {
   });
 }
 
-function renderWorklist() {
-  const container = document.getElementById('worklistItems');
-  document.getElementById('worklistCount').textContent = decisionSources.length;
-  container.innerHTML = '';
-
-  if (!decisionSources.length) {
-    container.innerHTML = `<div class="worklist-empty">${escapeHtml(t('worklist.empty'))}</div>`;
-    return;
-  }
-
-  decisionSources.forEach(source => {
-    const row = document.createElement('div');
-    row.className = 'worklist-item';
-    row.innerHTML = `
-      <strong>${escapeHtml(source.id)}</strong>
-      <span class="worklist-subject">${escapeHtml(source.subject || '')}</span>
-      <span class="tag tag-freq">${escapeHtml(source.projectCode || '-')}</span>
-      <span>${escapeHtml(source.lastMessageDate || '')}</span>
-      <button class="btn-primary btn-promote">${escapeHtml(t('worklist.promote'))}</button>
-    `;
-    row.querySelector('.btn-promote').addEventListener('click', () => openDecisionModalForCreate(source.id, source));
-    container.appendChild(row);
-  });
-}
-
 // ----------------------------------------------------------------------
-// Modal décision. Les gardes serveur (immuabilité, label obligatoire à la
-// confirmation, transitions) restent la seule autorité — l'UI se contente
+// Modal décision. Les gardes serveur (immuabilité, transitions) restent
+// la seule autorité — l'UI se contente
 // de ne pas proposer ce qui sera refusé, et d'afficher le motif quand ça
 // l'est quand même.
 // ----------------------------------------------------------------------
@@ -1163,70 +1076,32 @@ const DECISION_FIELD_IDS = [
   'inputDateEffet', 'inputDateRevue', 'inputConfidentiality'
 ];
 
-function renderLabelPicker(selected) {
-  const picker = document.getElementById('decisionLabelPicker');
-  picker.innerHTML = '';
-  const chosen = selected || [];
-  decisionRefData.labels.forEach(label => {
-    const item = document.createElement('label');
-    item.innerHTML = `<input type="checkbox" value="${escapeHtml(label.code)}" ${chosen.indexOf(label.code) !== -1 ? 'checked' : ''}> ${escapeHtml(label.code)}`;
-    picker.appendChild(item);
-  });
-}
-
-function selectedDecisionLabels() {
-  return Array.prototype.slice
-    .call(document.querySelectorAll('#decisionLabelPicker input:checked'))
-    .map(cb => cb.value);
-}
-
-function renderEvidence(evidence) {
-  const list = document.getElementById('decisionEvidenceList');
-  list.innerHTML = '';
-  if (!evidence || !evidence.length) {
-    list.innerHTML = `<div class="worklist-empty">${escapeHtml(t('toast.noEvidence'))}</div>`;
-    return;
-  }
-  evidence.forEach(link => {
-    const row = document.createElement('div');
-    row.className = 'evidence-item';
-    row.innerHTML = `<span class="evidence-relation">${escapeHtml(link.relation)}</span><strong>${escapeHtml(link.id)}</strong>`;
-    list.appendChild(row);
-  });
-}
-
 function setDecisionFormReadonly(readonly) {
   DECISION_FIELD_IDS.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.disabled = readonly;
   });
-  document.querySelectorAll('#decisionLabelPicker input').forEach(cb => { cb.disabled = readonly; });
   document.getElementById('decisionFrozenBanner').style.display = readonly ? 'block' : 'none';
   document.getElementById('btnSaveDecision').style.display = readonly ? 'none' : '';
 }
 
-function openDecisionModalForCreate(sourceId, source) {
+function openDecisionModalForCreate(source) {
   document.getElementById('decisionModalTitle').textContent = t('decision.newTitle');
   document.getElementById('editDecisionId').value = '';
-  document.getElementById('decisionSourceId').value = sourceId || '';
   document.getElementById('supersedesId').value = '';
-  document.getElementById('decisionStatus').textContent = sourceId ? t('decision.fromSource', { id: sourceId }) : '';
+  document.getElementById('decisionStatus').textContent = '';
 
   DECISION_FIELD_IDS.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = id === 'inputConfidentiality' ? 'restricted' : '';
   });
 
-  // Pré-remplissage depuis le fil : le sujet du mail est un point de départ
-  // pour l'objet, jamais la décision elle-même — la reformulation est le
-  // geste qui a de la valeur, on ne peut pas la deviner.
+  // Pré-remplissage depuis la décision remplacée (handleSupersedeDecision).
   if (source) {
     document.getElementById('inputObjet').value = source.subject || '';
     document.getElementById('inputProjetPrincipal').value = source.projectCode || '';
   }
 
-  renderLabelPicker(source ? source.labels : []);
-  renderEvidence([]);
   setDecisionFormReadonly(false);
   ['btnConfirmDecision', 'btnRevokeDecision', 'btnSupersedeDecision'].forEach(id => {
     document.getElementById(id).style.display = 'none';
@@ -1240,8 +1115,7 @@ function openDecisionModalForEdit(id) {
 
   document.getElementById('decisionModalTitle').textContent = t('decision.editTitle', { id: d.id });
   document.getElementById('editDecisionId').value = d.id;
-  document.getElementById('decisionSourceId').value = '';
-  document.getElementById('decisionStatus').textContent = '';
+  document.getElementById('decisionStatus').textContent = d.supersedes ? t('decision.replaces', { id: d.supersedes }) : '';
 
   document.getElementById('inputObjet').value = d.objet || '';
   document.getElementById('inputDecision').value = d.decision || '';
@@ -1254,8 +1128,6 @@ function openDecisionModalForEdit(id) {
   document.getElementById('inputDateRevue').value = d.dateRevue || '';
   document.getElementById('inputConfidentiality').value = d.confidentiality || 'restricted';
 
-  renderLabelPicker(d.labels);
-  renderEvidence(d.evidence);
 
   const frozen = d.statut !== 'candidate';
   setDecisionFormReadonly(frozen);
@@ -1284,8 +1156,7 @@ function decisionInputFromForm() {
     dateDecision: document.getElementById('inputDateDecision').value.trim(),
     dateEffet: document.getElementById('inputDateEffet').value.trim(),
     dateRevue: document.getElementById('inputDateRevue').value.trim(),
-    confidentiality: document.getElementById('inputConfidentiality').value,
-    labels: selectedDecisionLabels()
+    confidentiality: document.getElementById('inputConfidentiality').value
   };
 }
 
@@ -1296,7 +1167,6 @@ function decisionFailure(err) {
 
 function handleDecisionSubmit() {
   const id = document.getElementById('editDecisionId').value;
-  const sourceId = document.getElementById('decisionSourceId').value;
   const input = decisionInputFromForm();
 
   if (!input.objet || !input.decision) {
@@ -1311,18 +1181,7 @@ function handleDecisionSubmit() {
     // décision orpheline, sans lien vers celle qu'elle corrige.
     const supersedes = document.getElementById('supersedesId').value;
     const runner = google.script.run
-      .withSuccessHandler(created => {
-        // Le lien de preuve est posé APRÈS la création : la décision doit
-        // exister pour être la source de l'arête.
-        if (sourceId) {
-          google.script.run
-            .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id: created.id })))
-            .withFailureHandler(decisionFailure)
-            .api_linkDecisionEvidence(created.id, sourceId, 'derived_from');
-        } else {
-          afterDecisionWrite(t('decision.saved', { id: created.id }));
-        }
-      })
+      .withSuccessHandler(created => afterDecisionWrite(t('decision.saved', { id: created.id })))
       .withFailureHandler(decisionFailure);
 
     if (supersedes) runner.api_supersedeDecision(supersedes, input);
@@ -1330,15 +1189,8 @@ function handleDecisionSubmit() {
     return;
   }
 
-  const labels = input.labels;
-  delete input.labels;
   google.script.run
-    .withSuccessHandler(() => {
-      google.script.run
-        .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id })))
-        .withFailureHandler(decisionFailure)
-        .api_setDecisionLabels(id, labels);
-    })
+    .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id })))
     .withFailureHandler(decisionFailure)
     .api_updateDecision(id, input);
 }
@@ -1346,12 +1198,6 @@ function handleDecisionSubmit() {
 function handleConfirmDecision() {
   const id = document.getElementById('editDecisionId').value;
   if (!id) return;
-  if (!selectedDecisionLabels().length) {
-    // Le serveur refuserait de toute façon (D-014) — autant le dire avant
-    // l'aller-retour, avec le motif plutôt qu'un message d'erreur brut.
-    showToast(t('decision.confirmNeedsLabel'), true);
-    return;
-  }
   document.getElementById('decisionStatus').textContent = t('common.saving');
   google.script.run
     .withSuccessHandler(() => afterDecisionWrite(t('decision.confirmed', { id })))
@@ -1381,10 +1227,9 @@ function handleSupersedeDecision() {
   if (!previous) return;
 
   closeDecisionModal();
-  openDecisionModalForCreate('', {
+  openDecisionModalForCreate({
     subject: previous.objet,
-    projectCode: previous.projetPrincipal,
-    labels: previous.labels
+    projectCode: previous.projetPrincipal
   });
   document.getElementById('inputDecision').value = previous.decision || '';
   document.getElementById('inputMotif').value = previous.motif || '';

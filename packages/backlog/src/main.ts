@@ -12,21 +12,12 @@ import {
   confirmDecision,
   supersedeDecision,
   revokeDecision,
-  linkDecisionEvidence,
-  setDecisionLabels,
-  listDecisionSources,
   listDecisionRefData,
-  DecisionSource,
-  listRaid,
-  createRaid,
-  updateRaid,
   DecisionPayload,
   DecisionInput,
-  DecisionQuery,
-  RaidInput
+  DecisionQuery
 } from './service/decisions';
-import { DecisionEntry, RaidEntry, Relation } from '@myassistant/core';
-import { syncMeetingNotesTrigger } from './sync';
+import { DecisionEntry } from '@myassistant/core';
 import { installBacklog, InstallResult, checkBacklogSetup, SetupReport } from './install';
 import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, parseDriveFileId } from '@myassistant/core';
 import { importLegacyActions, LegacyImportResult } from './service/legacy-import';
@@ -46,10 +37,6 @@ export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
-export function onSyncMeetingNotes(): void {
-  syncMeetingNotesTrigger();
-}
-
 export const api = {
   getActionsData(): ActionPayload[] {
     return listActions();
@@ -63,11 +50,11 @@ export const api = {
   updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
     return updateActionStatus(id, newStatus);
   },
-  // --- DECISIONS (§7, D-014) — backlog est le seul écrivain -----------------
+  // --- DECISIONS (§7, D-014, D-022) --------------------------------------------
   getDecisionsData(): DecisionPayload[] {
     return listDecisions();
   },
-  /** Recherche déterministe par facettes + texte, sans IA ni index (§6.5). */
+  /** Recherche déterministe par projet, statut et texte, sans IA ni index. */
   searchDecisions(query: DecisionQuery): DecisionPayload[] {
     return searchDecisions(query);
   },
@@ -86,38 +73,12 @@ export const api = {
   revokeDecision(id: string): DecisionPayload {
     return revokeDecision(id);
   },
-  linkDecisionEvidence(id: string, targetId: string, relation: Relation): DecisionPayload {
-    return linkDecisionEvidence(id, targetId, relation);
-  },
-  setDecisionLabels(id: string, labelCodes: string[]): string[] {
-    return setDecisionLabels(id, labelCodes);
-  },
-  /** File de travail : les fils promus `permanent` sans décision rattachée (§5.2.1). */
-  getDecisionSources(): DecisionSource[] {
-    return listDecisionSources();
-  },
-  getDecisionRefData(): { projects: Array<{ code: string; label: string }>; labels: Array<{ code: string; label: string }> } {
+  getDecisionRefData(): { projects: Array<{ code: string; label: string }> } {
     return listDecisionRefData();
   },
-  getRaidData(): RaidEntry[] {
-    return listRaid();
-  },
-  createRaid(input: RaidInput): RaidEntry {
-    return createRaid(input);
-  },
-  updateRaid(id: string, patch: Partial<RaidEntry>): RaidEntry {
-    return updateRaid(id, patch);
-  },
-  /**
-   * Réglages réduits à l'essentiel (D-020) : l'ID MyAssistant_Data et
-   * l'e-mail d'alerte. Les anciens IDs (référentiel, index, backlog) ne
-   * sont plus affichés mais restent en place : l'installation s'en sert
-   * comme source de recopie, et l'Index garde actives les fonctions
-   * alimentées par rag.
-   */
+  /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
   getConfigFields(): ConfigFieldDescriptor[] {
-    const visible = ['DATA_SPREADSHEET_ID', 'NOTIFY_EMAIL'];
-    return CONFIG_FIELDS.filter(f => visible.indexOf(f.key) !== -1);
+    return CONFIG_FIELDS.filter(f => f.key === 'DATA_SPREADSHEET_ID');
   },
   getConfigValues(): Record<string, string> {
     return getConfigValues();
@@ -129,7 +90,7 @@ export const api = {
   installBacklog(): InstallResult {
     return installBacklog();
   },
-  /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data (D-020). */
+  /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data. */
   checkSetup(): SetupReport {
     return checkBacklogSetup();
   },

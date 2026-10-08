@@ -356,6 +356,27 @@ premier enregistrement depuis les Réglages écrit la clé sans préfixe.
 
 ---
 
+## D-022 — backlog autonome, sans lien avec les autres modules
+
+**Date** : 2026-10-08 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §3.9 · **Remplace en partie** : D-014, D-020
+
+**Décision.** backlog ne lit plus que `MyAssistant_Data` (`DATA_SPREADSHEET_ID`, seul
+réglage) et n'a plus aucune dépendance vers rag, son Index ou planner :
+
+- le connecteur notes de réunion (`sync/`, lecture des `DOCUMENTS` de l'Index) est retiré ;
+- les décisions perdent la file des fils Gmail « permanent », les preuves pointant vers
+  les scans de rag et les labels (et donc l'obligation d'un label pour confirmer) ;
+  restent l'immuabilité après confirmation et la succession par `supersedes`, seule
+  arête encore écrite (onglet `LINKS_BACKLOG`, créé au premier remplacement) ;
+- l'API RAID, sans écran, est retirée de backlog ; l'onglet n'est plus créé ;
+- l'installation crée `PROJECTS`, `ACTIONS` et `DECISIONS`, sans recopier les anciens
+  classeurs ; les actions d'un ancien fichier passent par l'import dédié.
+
+**Pourquoi.** rag est gelé (D-020) et ces liens rendaient backlog difficile à comprendre
+et à réparer pour un gain devenu nul. Un module = un classeur = un réglage.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
