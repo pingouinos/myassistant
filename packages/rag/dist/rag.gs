@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : 7f467e2 — 2026-10-07T11:58:41.066Z
+ * Build   : d66dd58 — 2026-10-08T11:54:03.510Z
  */
-var BUILD_INFO = { sha: '7f467e2', date: '2026-10-07T11:58:41.066Z' };
+var BUILD_INFO = { sha: 'd66dd58', date: '2026-10-08T11:54:03.510Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -292,9 +292,9 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
+    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
@@ -308,7 +308,7 @@ var App = (() => {
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 0 = pas de plafond, tout est publi\xE9 int\xE9gralement. Si renseign\xE9, une source d\xE9passant ce poids n'est PAS tronqu\xE9e : elle reste list\xE9e dans l'INDEX (titre, id, lien) mais son contenu n'est pas publi\xE9, et le GEM est instruit de renvoyer \xE0 l'original. \xC0 activer seulement si \xAB Sources les plus lourdes \xBB montre que quelques sources \xE9crasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: "number", modules: ["rag"], section: "sources" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "planner"], section: "general" }
   ];
   var cached = null;
   function readProperty_(props, bareKey) {
@@ -1657,30 +1657,28 @@ var App = (() => {
   function emailsRepo() {
     return new SheetRepository(indexId(), EMAILS_SHEET_NAME, EMAILS_SCHEMA, () => Ids.next("MSG"));
   }
-  var ensuredPmoSheetsSpreadsheetId = "";
-  function ensurePmoSheets_() {
+  var ensuredPmoSheets = /* @__PURE__ */ new Set();
+  function ensurePmoSheet_(sheetName, columns) {
     const spreadsheetId = pmoSpreadsheetId();
-    if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredPmoSheets.has(key)) return;
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
-        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
-          [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
-          [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
-        ]);
-        ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+      if (!ensuredPmoSheets.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [[sheetName, columns]]);
+        ensuredPmoSheets.add(key);
       }
     } finally {
       lock.releaseLock();
     }
   }
   function decisionsRepo() {
-    ensurePmoSheets_();
+    ensurePmoSheet_(DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA));
     return new SheetRepository(pmoSpreadsheetId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
   }
   function raidRepo() {
-    ensurePmoSheets_();
+    ensurePmoSheet_(RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA));
     return new SheetRepository(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 

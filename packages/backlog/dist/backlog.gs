@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 7f467e2 — 2026-10-07T11:58:40.818Z
+ * Build   : d66dd58 — 2026-10-08T11:54:03.287Z
  */
-var BUILD_INFO = { sha: '7f467e2', date: '2026-10-07T11:58:40.818Z' };
+var BUILD_INFO = { sha: 'd66dd58', date: '2026-10-08T11:54:03.287Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -28,8 +28,7 @@ var App = (() => {
   var main_exports = {};
   __export(main_exports, {
     api: () => api,
-    doGet: () => doGet,
-    onSyncMeetingNotes: () => onSyncMeetingNotes
+    doGet: () => doGet
   });
 
   // ../core/src/errors/index.ts
@@ -46,8 +45,6 @@ var App = (() => {
   var ExtractionError = class extends AppError {
   };
   var ReferentielError = class extends AppError {
-  };
-  var DocsApiError = class extends AppError {
   };
   var ValidationError = class extends AppError {
   };
@@ -290,9 +287,9 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Classeur unique de pilotage (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens). Rempli par le bouton Installation.", descriptionEn: "Single steering workbook (referentiel, actions, decisions, RAID, links). Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
-    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag", "backlog"], section: "general" },
+    { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "BACKLOG_SPREADSHEET_ID", label: "backlog \u2014 ID du classeur propre", labelEn: "backlog \u2014 own workbook ID", description: "Classeur ACTIONS de backlog. DECISIONS et RAID ne sont pas ici : ils vivent dans le classeur Index partag\xE9, que rag et planner doivent lire (\xA77, D-014).", descriptionEn: "backlog's ACTIONS workbook. DECISIONS and RAID are not here: they live in the shared Index workbook, which rag and planner must read (\xA77, D-014).", required: false, type: "string", modules: ["backlog"], section: "general" },
     { key: "PLANNER_SPREADSHEET_ID", label: "planner \u2014 ID du classeur actif", labelEn: "planner \u2014 active workbook ID", description: "Classeur Tasks actuellement servi par ce d\xE9ploiement \u2014 modifiable aussi depuis l'\xE9cran de connexion de planner lui-m\xEAme.", descriptionEn: "Tasks workbook currently served by this deployment \u2014 also editable from planner's own connection screen.", required: false, type: "string", modules: ["planner"], section: "general" },
@@ -306,7 +303,7 @@ var App = (() => {
     { key: "MAIL_PERMANENT_LABEL", label: 'Label Gmail "permanent"', labelEn: 'Gmail "permanent" label', description: "D\xE9faut 'PLM/Permanent' \u2014 promeut un fil hors fen\xEAtre glissante.", descriptionEn: "Default 'PLM/Permanent' \u2014 promotes a thread out of the sliding window.", required: false, type: "string", modules: ["rag"], section: "emails" },
     { key: "GEM_TOKEN_BUDGET_PER_SOURCE", label: "Budget tokens par source", labelEn: "Token budget per source", description: "D\xE9faut 0 = pas de plafond, tout est publi\xE9 int\xE9gralement. Si renseign\xE9, une source d\xE9passant ce poids n'est PAS tronqu\xE9e : elle reste list\xE9e dans l'INDEX (titre, id, lien) mais son contenu n'est pas publi\xE9, et le GEM est instruit de renvoyer \xE0 l'original. \xC0 activer seulement si \xAB Sources les plus lourdes \xBB montre que quelques sources \xE9crasent le budget.", descriptionEn: "Default 0 = no cap, everything is published in full. When set, a source above this weight is NOT truncated: it stays listed in the INDEX (title, id, link) but its content is not published, and the GEM is instructed to point to the original. Enable only if 'Heaviest sources' shows a few sources crushing the budget.", required: false, type: "number", modules: ["rag"], section: "sources" },
     { key: "MAIL_LABEL_PREFIX", label: "Pr\xE9fixe des labels Gmail projet", labelEn: "Gmail project label prefix", description: "D\xE9faut 'PLM/' \u2014 voir scripts/sync-gmail-labels.mjs.", descriptionEn: "Default 'PLM/' \u2014 see scripts/sync-gmail-labels.mjs.", required: false, type: "string", modules: ["rag"], section: "emails" },
-    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "backlog", "planner"], section: "general" }
+    { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "planner"], section: "general" }
   ];
   var cached = null;
   function readProperty_(props, bareKey) {
@@ -434,17 +431,6 @@ var App = (() => {
     if (lastRow < 1 || lastCol < 1) return { sheet: sheet.getName(), headers: [], rows: [] };
     const values = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
     return { sheet: sheet.getName(), headers: values[0], rows: values.slice(1) };
-  }
-  function copySheetIfEmpty(sourceId, targetId, sheetName) {
-    const source = SpreadsheetApp.openById(sourceId).getSheetByName(sheetName);
-    if (!source || source.getLastRow() < 2) return false;
-    const target = SpreadsheetApp.openById(targetId);
-    const existing = target.getSheetByName(sheetName);
-    if (existing && existing.getLastRow() > 1) return false;
-    const copy = source.copyTo(target);
-    if (existing) target.deleteSheet(existing);
-    copy.setName(sheetName);
-    return true;
   }
   function findWorkbookInFolder_(parentFolderId, title) {
     const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
@@ -1187,7 +1173,6 @@ var App = (() => {
     if (from === "confirmed") return to === "superseded" || to === "revoked";
     return false;
   }
-  var RAID_TYPES = ["risque", "hypothese", "issue", "dependance"];
   var RAID_SHEET_NAME = "RAID";
   var RAID_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -1204,9 +1189,6 @@ var App = (() => {
     updatedAt: { column: "updatedAt", type: "date" },
     status: { column: "status", type: "string" }
   };
-  function isValidRaidType(value) {
-    return typeof value === "string" && RAID_TYPES.includes(value);
-  }
   var CLASSIFICATION_RULES_SHEET_NAME = "CLASSIFICATION_RULES";
   var CLASSIFICATION_RULES_SCHEMA = {
     id: { column: "id", type: "string" },
@@ -1572,30 +1554,28 @@ var App = (() => {
   function threadsRepo() {
     return new SheetRepository(indexId(), THREADS_SHEET_NAME, THREADS_SCHEMA, () => Ids.next("THR"));
   }
-  var ensuredPmoSheetsSpreadsheetId = "";
-  function ensurePmoSheets_() {
+  var ensuredPmoSheets = /* @__PURE__ */ new Set();
+  function ensurePmoSheet_(sheetName, columns) {
     const spreadsheetId = pmoSpreadsheetId();
-    if (ensuredPmoSheetsSpreadsheetId === spreadsheetId) return;
+    const key = `${spreadsheetId}|${sheetName}`;
+    if (ensuredPmoSheets.has(key)) return;
     const lock = LockService.getScriptLock();
     lock.waitLock(3e4);
     try {
-      if (ensuredPmoSheetsSpreadsheetId !== spreadsheetId) {
-        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [
-          [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)],
-          [RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA)]
-        ]);
-        ensuredPmoSheetsSpreadsheetId = spreadsheetId;
+      if (!ensuredPmoSheets.has(key)) {
+        ensureWorkbook(spreadsheetId, INDEX_WORKBOOK_TITLE2, [[sheetName, columns]]);
+        ensuredPmoSheets.add(key);
       }
     } finally {
       lock.releaseLock();
     }
   }
   function decisionsRepo() {
-    ensurePmoSheets_();
+    ensurePmoSheet_(DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA));
     return new SheetRepository(pmoSpreadsheetId(), DECISIONS_SHEET_NAME, DECISIONS_SCHEMA, () => Ids.next("DEC"));
   }
   function raidRepo() {
-    ensurePmoSheets_();
+    ensurePmoSheet_(RAID_SHEET_NAME, schemaColumns(RAID_SCHEMA));
     return new SheetRepository(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 
@@ -1791,8 +1771,7 @@ ${stack}`
     status: { column: "status", type: "string" }
   };
   function actionsRepo() {
-    const config = getConfig();
-    return new SheetRepository(config.dataSpreadsheetId || config.backlogSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
+    return new SheetRepository(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
   }
   function toPayload(entity) {
     const project = Referentiel.projects().find((p) => p.code === entity.projectCode);
@@ -1863,42 +1842,16 @@ ${stack}`
   function dedupKey(projectCode, description) {
     return `${(projectCode || "").trim().toLowerCase()}|${(description || "").trim().toLowerCase()}`;
   }
-  function createActionFromConnector(input) {
-    const existing = actionsRepo().findAll();
-    const key = dedupKey(input.projectCode, input.description);
-    if (existing.some((a) => dedupKey(a.projectCode, a.description) === key)) return null;
-    const entity = actionsRepo().insert({
-      projectCode: input.projectCode,
-      description: input.description,
-      owner: input.owner || "Unassigned",
-      dueDate: "",
-      statusCode: resolveStatusCode("Not started"),
-      priority: "Medium",
-      frequency: "",
-      type: "Meeting notes",
-      comments: "",
-      sourceId: input.sourceId
-    });
-    LinkGraph.link(pmoSpreadsheetId(), "backlog", entity.id, input.sourceId, input.relation, "backlog.sync");
-    return toPayload(entity);
-  }
 
   // src/service/decisions.ts
-  var PROBATIVE_RELATIONS = ["derived_from", "confirmed_by", "supports", "contradicts"];
-  function isProbativeRelation(relation) {
-    return PROBATIVE_RELATIONS.indexOf(relation) !== -1;
-  }
-  function evidenceTargetRejection(relation, targetId) {
-    if (!targetId) return "Un lien de preuve exige une cible.";
-    if (isProbativeRelation(relation) && targetId.indexOf("CHK-") === 0) {
-      return `Une relation probatoire (${relation}) ne peut pas cibler le chunk ${targetId}, dont le texte change \xE0 chaque scan : viser sa r\xE9vision fig\xE9e (CRV-) ou la source enti\xE8re.`;
-    }
-    return null;
-  }
-  function indexId2() {
+  function dataId() {
     return pmoSpreadsheetId();
   }
-  function scalarPayload(entity) {
+  function supersededIdOf(id) {
+    const edge = LinkGraph.neighbors(dataId(), id, "supersedes")[0];
+    return edge ? edge.id : "";
+  }
+  function toPayload2(entity, supersedes = "") {
     return {
       id: entity.id,
       objet: entity.objet,
@@ -1911,14 +1864,8 @@ ${stack}`
       dateRevue: entity.dateRevue,
       decideurs: entity.decideurs,
       projetPrincipal: entity.projetPrincipal,
-      confidentiality: entity.confidentiality
-    };
-  }
-  function toPayload2(entity) {
-    return {
-      ...scalarPayload(entity),
-      labels: EntityLabels.forEntity(indexId2(), entity.id).filter((row) => row.disposition !== "exclude").map((row) => row.labelCode),
-      evidence: LinkGraph.neighbors(indexId2(), entity.id)
+      confidentiality: entity.confidentiality,
+      supersedes
     };
   }
   function createDecisionCandidate(input) {
@@ -1937,7 +1884,6 @@ ${stack}`
       projetPrincipal: input.projetPrincipal || "",
       confidentiality: input.confidentiality || "restricted"
     });
-    if (input.labels && input.labels.length) setDecisionLabels(entity.id, input.labels);
     return toPayload2(entity);
   }
   function updateDecision(id, patch) {
@@ -1954,7 +1900,7 @@ ${stack}`
         `D\xE9cision ${id} : le statut ne se change pas par une \xE9dition. Utiliser confirmDecision, supersedeDecision ou revokeDecision.`
       );
     }
-    return toPayload2(decisionsRepo().update(id, patch));
+    return toPayload2(decisionsRepo().update(id, patch), supersededIdOf(id));
   }
   function confirmDecision(id) {
     const current = decisionsRepo().findById(id);
@@ -1962,24 +1908,18 @@ ${stack}`
     if (!isAllowedDecisionTransition(current.statut, "confirmed")) {
       throw new Error(`Transition interdite : ${current.statut} vers confirmed.`);
     }
-    const labels = EntityLabels.forEntity(indexId2(), id).filter((row) => row.disposition !== "exclude");
-    if (!labels.length) {
-      throw new Error(
-        `D\xE9cision ${id} : au moins un label est requis avant confirmation, sans quoi elle n'appara\xEEtrait dans aucun scope ni aucune recherche.`
-      );
-    }
     const repo = decisionsRepo();
     const confirmed = repo.update(id, { statut: "confirmed" });
-    const toSupersede = LinkGraph.neighbors(indexId2(), id, "supersedes").map(({ id: supersededId }) => repo.findById(supersededId)).filter((row) => !!row && isAllowedDecisionTransition(row.statut, "superseded")).map((row) => ({ id: row.id, statut: "superseded" }));
+    const toSupersede = LinkGraph.neighbors(dataId(), id, "supersedes").map(({ id: supersededId }) => repo.findById(supersededId)).filter((row) => !!row && isAllowedDecisionTransition(row.statut, "superseded")).map((row) => ({ id: row.id, statut: "superseded" }));
     if (toSupersede.length) repo.updateMany(toSupersede);
-    return toPayload2(confirmed);
+    return toPayload2(confirmed, supersededIdOf(id));
   }
   function supersedeDecision(supersededId, input) {
     const superseded = decisionsRepo().findById(supersededId);
     if (!superseded) throw new Error(`D\xE9cision introuvable : ${supersededId}`);
     const replacement = createDecisionCandidate(input);
-    LinkGraph.link(indexId2(), "backlog", replacement.id, supersededId, "supersedes", "backlog.decisions");
-    return { ...replacement, evidence: LinkGraph.neighbors(indexId2(), replacement.id) };
+    LinkGraph.link(dataId(), "backlog", replacement.id, supersededId, "supersedes", "backlog.decisions");
+    return { ...replacement, supersedes: supersededId };
   }
   function revokeDecision(id) {
     const current = decisionsRepo().findById(id);
@@ -1987,66 +1927,21 @@ ${stack}`
     if (!isAllowedDecisionTransition(current.statut, "revoked")) {
       throw new Error(`Transition interdite : ${current.statut} vers revoked.`);
     }
-    return toPayload2(decisionsRepo().update(id, { statut: "revoked" }));
-  }
-  function linkDecisionEvidence(id, targetId, relation) {
-    const current = decisionsRepo().findById(id);
-    if (!current) throw new Error(`D\xE9cision introuvable : ${id}`);
-    const rejection = evidenceTargetRejection(relation, targetId);
-    if (rejection) throw new Error(rejection);
-    LinkGraph.link(indexId2(), "backlog", id, targetId, relation, "backlog.decisions");
-    return toPayload2(current);
-  }
-  function setDecisionLabels(id, labelCodes) {
-    return EntityLabels.reconcile(indexId2(), "backlog", id, {
-      validated: labelCodes.map((labelCode) => ({ labelCode, origin: "manual", validatedBy: "backlog.decisions" })),
-      reconcileOrigins: ["manual"]
-    });
+    return toPayload2(decisionsRepo().update(id, { statut: "revoked" }), supersededIdOf(id));
   }
   function toPayloads(entities) {
     if (!entities.length) return [];
-    const labelsById = {};
-    EntityLabels.list(indexId2(), { entityIdPrefix: "DEC-", writers: ["backlog"] }).filter((row) => row.disposition !== "exclude").forEach((row) => {
-      if (!labelsById[row.entityId]) labelsById[row.entityId] = [];
-      labelsById[row.entityId].push(row.labelCode);
+    const supersededBy = {};
+    LinkGraph.list(dataId()).forEach((link) => {
+      if (link.relation === "supersedes") supersededBy[link.sourceId] = link.targetId;
     });
-    const evidenceById = {};
-    LinkGraph.list(indexId2()).forEach((link) => {
-      if (!evidenceById[link.sourceId]) evidenceById[link.sourceId] = [];
-      evidenceById[link.sourceId].push({ id: link.targetId, relation: link.relation });
-    });
-    return entities.map((entity) => ({
-      ...scalarPayload(entity),
-      labels: labelsById[entity.id] || [],
-      evidence: evidenceById[entity.id] || []
-    }));
+    return entities.map((entity) => toPayload2(entity, supersededBy[entity.id] || ""));
   }
   function listDecisions(filter) {
     return toPayloads(Referentiel.decisions(filter));
   }
-  function unaddressedSourceIds(links, threads) {
-    const cited = {};
-    links.forEach((link) => {
-      if (link.sourceId.indexOf("DEC-") === 0) cited[link.targetId] = true;
-    });
-    return threads.filter((thread) => !cited[thread.id]);
-  }
-  function listDecisionSources() {
-    if (!getConfig().indexSpreadsheetId) return [];
-    return unaddressedSourceIds(LinkGraph.list(indexId2()), Referentiel.threads({ regime: "permanent" })).map((thread) => ({
-      id: thread.id,
-      subject: thread.subject,
-      summary: thread.summary,
-      projectCode: thread.projectCode,
-      labels: thread.labels,
-      lastMessageDate: thread.lastMessageDate
-    }));
-  }
   function listDecisionRefData() {
-    return {
-      projects: Referentiel.projects().map((p) => ({ code: p.code, label: p.label })),
-      labels: Referentiel.labels().map((l) => ({ code: l.code, label: l.label }))
-    };
+    return { projects: Referentiel.projects().map((p) => ({ code: p.code, label: p.label })) };
   }
   var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
   var UNACCENTED = "aaaceeeeiioouuuy";
@@ -2059,15 +1954,9 @@ ${stack}`
     }
     return out;
   }
-  function matchesDecisionQuery(decision, labelCodes, query) {
+  function matchesDecisionQuery(decision, query) {
     if (query.statut && decision.statut !== query.statut) return false;
-    if (query.labelCodes && query.labelCodes.length) {
-      const carried = {};
-      labelCodes.forEach((code) => {
-        carried[code] = true;
-      });
-      if (!query.labelCodes.every((code) => carried[code])) return false;
-    }
+    if (query.projetPrincipal && decision.projetPrincipal !== query.projetPrincipal) return false;
     if (query.text && query.text.trim()) {
       const needle = normalize(query.text.trim());
       const haystack = normalize([decision.objet, decision.decision, decision.motif, decision.alternativesEcartees].join("  "));
@@ -2076,194 +1965,28 @@ ${stack}`
     return true;
   }
   function searchDecisions(query) {
-    const labelsByDecision = {};
-    EntityLabels.list(indexId2(), { entityIdPrefix: "DEC-", writers: ["backlog"] }).filter((row) => row.disposition !== "exclude").forEach((row) => {
-      if (!labelsByDecision[row.entityId]) labelsByDecision[row.entityId] = [];
-      labelsByDecision[row.entityId].push(row.labelCode);
-    });
-    return toPayloads(
-      Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, labelsByDecision[decision.id] || [], query))
-    );
-  }
-  function listRaid(filter) {
-    return Referentiel.raid(filter);
-  }
-  function createRaid(input) {
-    if (!isValidRaidType(input.type)) throw new Error(`Type RAID inconnu : ${input.type}`);
-    if (!input.libelle || !input.libelle.trim()) throw new Error("Un \xE9l\xE9ment RAID exige un libell\xE9.");
-    return raidRepo().insert({
-      type: input.type,
-      libelle: input.libelle.trim(),
-      probabilite: input.probabilite || "",
-      impact: input.impact || "",
-      mitigation: input.mitigation || "",
-      proprietaire: input.proprietaire || "",
-      statut: input.statut || "",
-      dateRevue: input.dateRevue || "",
-      confidentiality: input.confidentiality || "restricted"
-    });
-  }
-  function updateRaid(id, patch) {
-    if (!raidRepo().findById(id)) throw new Error(`\xC9l\xE9ment RAID introuvable : ${id}`);
-    return raidRepo().update(id, patch);
-  }
-
-  // src/sync/index.ts
-  function syncMeetingNotes() {
-    const result = { meetingsProcessed: 0, actionsCreated: 0, actionsSkipped: 0, fallbackCount: 0, errors: 0 };
-    if (!getConfig().indexSpreadsheetId) return result;
-    const notes = Referentiel.documents({ typeCode: "NOTE_REUNION", documentStatus: "active" });
-    notes.forEach((note) => {
-      try {
-        const items = extractChecklistItems(note.driveId);
-        result.meetingsProcessed++;
-        items.forEach((item) => {
-          var _a;
-          const created = createActionFromConnector({
-            projectCode: note.projectCode,
-            description: item.text,
-            owner: item.personEmail ? ((_a = Referentiel.personByEmail(item.personEmail)) == null ? void 0 : _a.code) || item.personEmail : "Unassigned",
-            sourceId: note.id,
-            relation: "derived_from"
-          });
-          if (created) result.actionsCreated++;
-          else result.actionsSkipped++;
-          if (!item.namedRangeId) {
-            applyNamedRangeFallback(note.driveId, item, !!created);
-            result.fallbackCount++;
-          }
-        });
-      } catch (e) {
-        result.errors++;
-        Logger_.error("backlog.sync", `Meeting note ${note.id} (${note.driveId}) failed`, e instanceof Error ? e.message : String(e));
-      }
-    });
-    return result;
-  }
-  function syncMeetingNotesTrigger() {
-    const config = getConfig();
-    Logger_.runTrigger(config.dataSpreadsheetId || config.backlogSpreadsheetId || config.referentielSpreadsheetId, "backlog.syncMeetingNotes", config.notifyEmail, () => {
-      const result = syncMeetingNotes();
-      Logger_.info(
-        "backlog.syncMeetingNotes",
-        `meetingsProcessed=${result.meetingsProcessed} actionsCreated=${result.actionsCreated} actionsSkipped=${result.actionsSkipped} fallback=${result.fallbackCount} errors=${result.errors}`
-      );
-    });
-  }
-  function extractChecklistItems(driveId) {
-    var _a;
-    let doc;
-    try {
-      doc = Docs.Documents.get(driveId);
-    } catch (e) {
-      throw new DocsApiError(`Docs API v1 get() failed for ${driveId}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    const items = [];
-    const content = ((_a = doc.body) == null ? void 0 : _a.content) || [];
-    const lists = doc.lists;
-    content.forEach((element, index) => {
-      var _a2, _b, _c, _d, _e;
-      const paragraph = element.paragraph;
-      if (!(paragraph == null ? void 0 : paragraph.bullet)) return;
-      const list = lists == null ? void 0 : lists[paragraph.bullet.listId || ""];
-      const nestingLevel = paragraph.bullet.nestingLevel || 0;
-      const glyphType = ((_c = (_b = (_a2 = list == null ? void 0 : list.listProperties) == null ? void 0 : _a2.nestingLevels) == null ? void 0 : _b[nestingLevel]) == null ? void 0 : _c.glyphType) || "";
-      if (!glyphType.includes("CHECKBOX")) return;
-      const elements = paragraph.elements || [];
-      const personElement = elements.find((e) => !!e.person);
-      const text = elements.map((e) => {
-        var _a3;
-        return ((_a3 = e.textRun) == null ? void 0 : _a3.content) || "";
-      }).join("").trim();
-      if (!text) return;
-      items.push({
-        text,
-        // Hypothèse À CONFIRMER : le chemin exact du champ email sur un élément `person` (peut nécessiter un second appel People API selon la structure réelle).
-        personEmail: ((_e = (_d = personElement == null ? void 0 : personElement.person) == null ? void 0 : _d.personProperties) == null ? void 0 : _e.email) || null,
-        namedRangeId: findExistingNamedRangeForElement(doc, index),
-        elementIndex: index
-      });
-    });
-    return items;
-  }
-  function findExistingNamedRangeForElement(doc, elementIndex) {
-    const namedRanges = doc.namedRanges || {};
-    for (const name of Object.keys(namedRanges)) {
-      if (name.startsWith("ACT-")) return name;
-    }
-    return null;
-  }
-  function applyNamedRangeFallback(driveId, item, wasCreated) {
-    Logger_.warn(
-      "backlog.sync",
-      `Named range anchoring not implemented yet for ${driveId}#${item.elementIndex} (action ${wasCreated ? "created" : "already existed"}) \u2014 see ARCHITECTURE.md \xA75.3 point 4 and the header of this file.`
-    );
+    return toPayloads(Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, query)));
   }
 
   // src/install/index.ts
   var DATA_WORKBOOK_TITLE = "MyAssistant_Data";
   var DATA_SHEETS = [
-    { name: PROJECTS_SHEET_NAME, columns: schemaColumns(PROJECTS_SCHEMA), origin: "referentiel", required: true },
-    { name: ACTIONS_SHEET_NAME, columns: schemaColumns(ACTIONS_SCHEMA), origin: "backlog", required: true },
-    { name: DECISIONS_SHEET_NAME, columns: schemaColumns(DECISIONS_SCHEMA), origin: "index", required: true },
-    { name: RAID_SHEET_NAME, columns: schemaColumns(RAID_SCHEMA), origin: "index", required: true },
-    { name: PEOPLE_SHEET_NAME, columns: schemaColumns(PEOPLE_SCHEMA), origin: "referentiel", required: false },
-    { name: STATUSES_SHEET_NAME, columns: schemaColumns(STATUSES_SCHEMA), origin: "referentiel", required: false },
-    { name: LABELS_SHEET_NAME, columns: schemaColumns(LABELS_SCHEMA), origin: "referentiel", required: false },
-    { name: linksSheetName("backlog"), columns: schemaColumns(LINKS_SCHEMA), origin: "index", required: false },
-    { name: entityLabelsSheetName("backlog"), columns: schemaColumns(ENTITY_LABELS_SCHEMA), origin: "index", required: false },
-    { name: LOG_SHEET_NAME, columns: LOG_HEADERS, origin: "none", required: false }
+    [PROJECTS_SHEET_NAME, schemaColumns(PROJECTS_SCHEMA)],
+    [ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)],
+    [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)]
   ];
-  function originId_(origin) {
-    const config = getConfig();
-    if (origin === "referentiel") return config.referentielSpreadsheetId;
-    if (origin === "index") return config.indexSpreadsheetId;
-    if (origin === "backlog") return config.backlogSpreadsheetId;
-    return "";
-  }
-  function parentFolderOf_(fileId) {
-    if (!fileId) return void 0;
-    try {
-      return DriveIndex.parentFolderId(fileId) || void 0;
-    } catch (e) {
-      return void 0;
-    }
-  }
   function installBacklog() {
     const config = getConfig();
     const alreadyConfigured = !!config.dataSpreadsheetId;
-    const dataSpreadsheetId = ensureWorkbook(
-      config.dataSpreadsheetId,
-      DATA_WORKBOOK_TITLE,
-      DATA_SHEETS.filter((sheet) => sheet.required).map((sheet) => [sheet.name, sheet.columns]),
-      alreadyConfigured ? void 0 : parentFolderOf_(config.backlogSpreadsheetId)
-    );
-    const copied = [];
-    DATA_SHEETS.forEach((sheet) => {
-      const sourceId = originId_(sheet.origin);
-      if (sourceId && sourceId !== dataSpreadsheetId && copySheetIfEmpty(sourceId, dataSpreadsheetId, sheet.name)) {
-        copied.push(sheet.name);
-      }
-    });
-    if (config.indexSpreadsheetId && copySheetIfEmpty(config.indexSpreadsheetId, dataSpreadsheetId, LEGACY_LINKS_SHEET_NAME)) {
-      copied.push(LEGACY_LINKS_SHEET_NAME);
-    }
+    const dataSpreadsheetId = ensureWorkbook(config.dataSpreadsheetId, DATA_WORKBOOK_TITLE, DATA_SHEETS);
     if (!alreadyConfigured) setConfigValue("DATA_SPREADSHEET_ID", dataSpreadsheetId);
     Referentiel.invalidateCache();
-    return { dataSpreadsheetId, alreadyConfigured, copied };
+    return { dataSpreadsheetId, alreadyConfigured };
   }
   function checkBacklogSetup() {
-    const config = getConfig();
-    const indexFeatures = !!config.indexSpreadsheetId;
-    if (!config.dataSpreadsheetId) {
-      return { dataSpreadsheetId: "", sheets: [], indexFeatures };
-    }
-    const optional = new Set(DATA_SHEETS.filter((sheet) => !sheet.required).map((sheet) => sheet.name));
-    const sheets = describeSheets(
-      config.dataSpreadsheetId,
-      DATA_SHEETS.map((sheet) => [sheet.name, sheet.columns])
-    ).filter((check) => !(check.status === "missing" && optional.has(check.sheet)));
-    return { dataSpreadsheetId: config.dataSpreadsheetId, sheets, indexFeatures };
+    const dataSpreadsheetId = getConfig().dataSpreadsheetId;
+    if (!dataSpreadsheetId) return { dataSpreadsheetId: "", sheets: [] };
+    return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS) };
   }
 
   // src/service/legacy-import.ts
@@ -2453,14 +2176,6 @@ ${stack}`
       </div>
 
       <div class="filter-group">
-        <label data-i18n="filter.labels"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decLabelMenu', event)">
-          <span id="decLabelBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decLabelMenu"></div>
-      </div>
-
-      <div class="filter-group">
         <label data-i18n="filter.statuses"></label>
         <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
           <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
@@ -2473,7 +2188,7 @@ ${stack}`
         <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
       </div>
 
-      <button class="btn-primary" onclick="openDecisionModalForCreate('')" data-i18n="decision.new"></button>
+      <button class="btn-primary" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
     </div>
     <div class="lang-switch" id="lang-switch">
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
@@ -2507,18 +2222,6 @@ ${stack}`
   </div>
 
   <div id="decisionsView" style="display: none;">
-    <!-- La file de travail : ce que TU as marqu\xE9 important dans Gmail et qui
-         n'a pas encore d'arbitrage formalis\xE9 (\xA75.2.1). C'est le seul
-         "d\xE9tecteur" du syst\xE8me, et il est humain. -->
-    <section class="worklist">
-      <div class="worklist-header">
-        <strong data-i18n="worklist.title"></strong>
-        <span class="badge" id="worklistCount">0</span>
-      </div>
-      <p class="settings-hint" data-i18n="worklist.hint"></p>
-      <div id="worklistItems" class="worklist-items"></div>
-    </section>
-
     <div class="table-container">
       <table>
         <thead>
@@ -2527,8 +2230,6 @@ ${stack}`
             <th data-i18n="table.objet"></th>
             <th data-i18n="table.decision"></th>
             <th data-i18n="table.project"></th>
-            <th data-i18n="table.labels"></th>
-            <th data-i18n="table.evidence"></th>
             <th data-i18n="table.dateEffet"></th>
             <th data-i18n="table.status"></th>
             <th data-i18n="table.actions"></th>
@@ -2643,7 +2344,6 @@ ${stack}`
     </div>
     <div id="decisionForm">
       <input type="hidden" id="editDecisionId" value="">
-      <input type="hidden" id="decisionSourceId" value="">
       <input type="hidden" id="supersedesId" value="">
 
       <div id="decisionFrozenBanner" class="frozen-banner" style="display:none;" data-i18n="decision.frozenBanner"></div>
@@ -2704,19 +2404,6 @@ ${stack}`
         </div>
       </div>
 
-      <!-- Les labels ne sont pas d\xE9coratifs : sans eux la d\xE9cision n'entre
-           dans aucun scope GEM et reste introuvable par la recherche, d'o\xF9
-           le refus serveur \xE0 la confirmation. -->
-      <div class="form-group">
-        <label data-i18n="form.labels"></label>
-        <div id="decisionLabelPicker" class="label-picker"></div>
-      </div>
-
-      <div class="form-group" id="decisionEvidenceGroup">
-        <label data-i18n="form.evidence"></label>
-        <div id="decisionEvidenceList" class="evidence-list"></div>
-      </div>
-
       <div class="modal-footer">
         <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
         <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
@@ -2765,7 +2452,7 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* File de travail : les fils promus `permanent` sans d\xE9cision formalis\xE9e. */\n.worklist { margin: 16px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }\n.worklist-header { display: flex; align-items: center; gap: 8px; }\n.worklist-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }\n.worklist-item {\n  display: flex; align-items: center; gap: 10px; padding: 8px 10px;\n  background: #fff; border: 1px solid #fef3c7; border-radius: 6px; font-size: 0.85rem;\n}\n.worklist-item .worklist-subject { flex: 1; font-weight: 500; }\n.worklist-empty { font-size: 0.85rem; color: #6b7280; font-style: italic; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.label-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.label-picker label {\n  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;\n  border: 1px solid #d1d5db; border-radius: 12px; font-size: 0.78rem; cursor: pointer;\n}\n.label-picker input { margin: 0; }\n\n.evidence-list { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }\n.evidence-item { display: flex; gap: 8px; align-items: center; }\n.evidence-relation { font-family: monospace; font-size: 0.72rem; color: #6b7280; }\n';
+  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n';
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2800,12 +2487,10 @@ const STRINGS = {
     'settings.tooltip': 'R\xE9glages',
     'settings.title': 'R\xE9glages',
     'install.title': 'Installation',
-    'install.desc': 'Cr\xE9e le classeur unique MyAssistant_Data et y recopie tes donn\xE9es (r\xE9f\xE9rentiel, actions, d\xE9cisions, RAID, liens) depuis les anciens classeurs, sans jamais les modifier. Relan\xE7able sans risque.',
+    'install.desc': 'Cr\xE9e MyAssistant_Data, le seul classeur de backlog (onglets PROJECTS, ACTIONS, DECISIONS). Relan\xE7able sans risque : seuls les onglets manquants sont ajout\xE9s.',
     'install.run': 'Installer / mettre \xE0 jour',
     'install.done': 'MyAssistant_Data pr\xEAt et enregistr\xE9.',
     'install.alreadyDone': 'MyAssistant_Data d\xE9j\xE0 configur\xE9.',
-    'install.copied': 'Onglets recopi\xE9s : {list}.',
-    'install.nothingCopied': 'Aucun onglet \xE0 recopier.',
     'legacy.title': 'Importer un ancien fichier d\\'actions',
     'legacy.desc': 'Colle l\\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status\u2026). Les actions sont ajout\xE9es \xE0 MyAssistant_Data ; l\\'ancien fichier n\\'est jamais modifi\xE9 et relancer l\\'import n\\'ajoute que les nouvelles lignes.',
     'legacy.placeholder': 'URL ou ID du classeur',
@@ -2818,8 +2503,6 @@ const STRINGS = {
     'check.ok': '{sheet} : OK ({rows} lignes)',
     'check.missing': '{sheet} : onglet manquant',
     'check.columns': '{sheet} : colonnes manquantes ({list})',
-    'check.indexOn': 'Notes de r\xE9union et fils Gmail : actifs (Index rag configur\xE9).',
-    'check.indexOff': 'Notes de r\xE9union et fils Gmail : d\xE9sactiv\xE9s (pas d\\'Index rag, normal si rag est gel\xE9).',
     'table.project': 'Projet',
     'table.description': 'Description',
     'table.owner': 'Porteur',
@@ -2881,12 +2564,9 @@ const STRINGS = {
     'common.error': 'Erreur : ',
     'mode.actions': 'Actions',
     'mode.decisions': 'D\xE9cisions',
-    'filter.labels': 'Labels',
     'filter.decSearchPlaceholder': 'Objet / d\xE9cision / motif...',
     'table.objet': 'Objet',
     'table.decision': 'D\xE9cision',
-    'table.labels': 'Labels',
-    'table.evidence': 'Preuves',
     'table.dateEffet': "Date d'effet",
     'decision.new': '+ D\xE9cision',
     'decision.newTitle': 'Nouvelle d\xE9cision (candidate)',
@@ -2895,12 +2575,11 @@ const STRINGS = {
     'decision.revoke': 'R\xE9voquer',
     'decision.supersede': 'Remplacer',
     'decision.frozenBanner': 'D\xE9cision confirm\xE9e : son contenu est fig\xE9. Pour la corriger, cr\xE9ez une d\xE9cision qui la remplace.',
-    'decision.confirmNeedsLabel': 'Au moins un label est requis avant de confirmer.',
     'decision.confirmed': 'D\xE9cision {id} confirm\xE9e.',
     'decision.revoked': 'D\xE9cision {id} r\xE9voqu\xE9e.',
     'decision.saved': 'D\xE9cision {id} enregistr\xE9e.',
     'decision.supersedePrompt': 'La nouvelle d\xE9cision remplacera {id} une fois confirm\xE9e.',
-    'decision.fromSource': 'D\xE9cision cr\xE9\xE9e depuis {id}',
+    'decision.replaces': 'Remplace la d\xE9cision {id}.',
     'status.candidate': 'Candidate',
     'status.confirmed': 'Confirm\xE9e',
     'status.superseded': 'Remplac\xE9e',
@@ -2915,8 +2594,6 @@ const STRINGS = {
     'form.dateEffet': "Date d'effet",
     'form.dateRevue': 'Date de revue',
     'form.confidentiality': 'Confidentialit\xE9',
-    'form.labels': 'Labels (projet et sujet)',
-    'form.evidence': 'Preuves et liens',
     'placeholder.objet': "Ex. Format d'\xE9change CATIA vers Capital",
     'placeholder.decision': 'Ex. Passer par STEP AP242',
     'placeholder.motif': 'Pourquoi cet arbitrage a \xE9t\xE9 rendu',
@@ -2924,11 +2601,6 @@ const STRINGS = {
     'placeholder.projetPrincipal': 'Code projet',
     'placeholder.decideurs': 'Codes s\xE9par\xE9s par des virgules',
     'placeholder.date': 'AAAA-MM-JJ',
-    'worklist.title': 'Fils \xE0 formaliser',
-    'worklist.hint': "Fils que vous avez marqu\xE9s \xAB permanent \xBB dans Gmail et dont aucune d\xE9cision n'a encore \xE9t\xE9 tir\xE9e.",
-    'worklist.empty': 'Aucun fil en attente.',
-    'worklist.promote': 'Cr\xE9er une d\xE9cision',
-    'toast.noEvidence': 'Aucune preuve rattach\xE9e.'
   },
   en: {
     'filter.projects': 'Projects',
@@ -2949,12 +2621,10 @@ const STRINGS = {
     'settings.tooltip': 'Settings',
     'settings.title': 'Settings',
     'install.title': 'Installation',
-    'install.desc': 'Creates the single MyAssistant_Data workbook and copies your data (referentiel, actions, decisions, RAID, links) from the old workbooks, never modifying them. Safe to run again.',
+    'install.desc': 'Creates MyAssistant_Data, backlog\\'s only workbook (tabs PROJECTS, ACTIONS, DECISIONS). Safe to run again: only missing tabs are added.',
     'install.run': 'Install / update',
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
-    'install.copied': 'Tabs copied: {list}.',
-    'install.nothingCopied': 'No tab to copy.',
     'legacy.title': 'Import an old actions file',
     'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status\u2026). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
     'legacy.placeholder': 'Workbook URL or ID',
@@ -2967,8 +2637,6 @@ const STRINGS = {
     'check.ok': '{sheet}: OK ({rows} rows)',
     'check.missing': '{sheet}: tab missing',
     'check.columns': '{sheet}: missing columns ({list})',
-    'check.indexOn': 'Meeting notes and Gmail threads: on (rag Index configured).',
-    'check.indexOff': 'Meeting notes and Gmail threads: off (no rag Index, expected if rag is frozen).',
     'table.project': 'Project',
     'table.description': 'Description',
     'table.owner': 'Owner',
@@ -3030,12 +2698,9 @@ const STRINGS = {
     'common.error': 'Error: ',
     'mode.actions': 'Actions',
     'mode.decisions': 'Decisions',
-    'filter.labels': 'Labels',
     'filter.decSearchPlaceholder': 'Subject / decision / rationale...',
     'table.objet': 'Subject',
     'table.decision': 'Decision',
-    'table.labels': 'Labels',
-    'table.evidence': 'Evidence',
     'table.dateEffet': 'Effective date',
     'decision.new': '+ Decision',
     'decision.newTitle': 'New decision (candidate)',
@@ -3044,12 +2709,11 @@ const STRINGS = {
     'decision.revoke': 'Revoke',
     'decision.supersede': 'Supersede',
     'decision.frozenBanner': 'Confirmed decision: its content is frozen. To correct it, create a decision that supersedes it.',
-    'decision.confirmNeedsLabel': 'At least one label is required before confirming.',
     'decision.confirmed': 'Decision {id} confirmed.',
     'decision.revoked': 'Decision {id} revoked.',
     'decision.saved': 'Decision {id} saved.',
     'decision.supersedePrompt': 'The new decision will supersede {id} once confirmed.',
-    'decision.fromSource': 'Decision created from {id}',
+    'decision.replaces': 'Supersedes decision {id}.',
     'status.candidate': 'Candidate',
     'status.confirmed': 'Confirmed',
     'status.superseded': 'Superseded',
@@ -3064,8 +2728,6 @@ const STRINGS = {
     'form.dateEffet': 'Effective date',
     'form.dateRevue': 'Review date',
     'form.confidentiality': 'Confidentiality',
-    'form.labels': 'Labels (project and subject)',
-    'form.evidence': 'Evidence and links',
     'placeholder.objet': 'e.g. CATIA to Capital exchange format',
     'placeholder.decision': 'e.g. Use STEP AP242',
     'placeholder.motif': 'Why this call was made',
@@ -3073,11 +2735,6 @@ const STRINGS = {
     'placeholder.projetPrincipal': 'Project code',
     'placeholder.decideurs': 'Comma-separated codes',
     'placeholder.date': 'YYYY-MM-DD',
-    'worklist.title': 'Threads to formalise',
-    'worklist.hint': 'Threads you flagged "permanent" in Gmail that no decision has been drawn from yet.',
-    'worklist.empty': 'Nothing pending.',
-    'worklist.promote': 'Create a decision',
-    'toast.noEvidence': 'No evidence attached.'
   }
 };
 
@@ -3129,10 +2786,9 @@ function setLang(lang) {
   applyTranslations();
   populateDynamicDropdowns();
   render();
-  if (rawDecisionsData.length || decisionRefData.labels.length) {
+  if (rawDecisionsData.length || decisionRefData.projects.length) {
     populateDecisionDropdowns();
     renderDecisions();
-    renderWorklist();
   }
 }
 
@@ -3618,9 +3274,8 @@ function closeSettingsModal() {
 
 /**
  * Cr\xE9e MyAssistant_Data (une fois, jamais destructif \u2014 voir
- * packages/backlog/src/install/index.ts, DECISIONS.md D-020), y recopie les
- * onglets des anciens classeurs, et enregistre directement son ID : pas
- * besoin de cliquer "Enregistrer" apr\xE8s.
+ * packages/backlog/src/install/index.ts) et enregistre directement son ID :
+ * pas besoin de cliquer "Enregistrer" apr\xE8s.
  */
 function handleInstall() {
   var status = document.getElementById('settingsStatus');
@@ -3628,11 +3283,10 @@ function handleInstall() {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      var copied = r.copied && r.copied.length ? t('install.copied', { list: r.copied.join(', ') }) : t('install.nothingCopied');
       // openSettingsModal() efface settingsStatus \xE0 la fin de son chargement :
       // le compte rendu d'installation passe donc en t\xEAte du rapport de v\xE9rification.
       openSettingsModal();
-      handleCheckSetup((r.alreadyConfigured ? t('install.alreadyDone') : t('install.done')) + ' ' + copied);
+      handleCheckSetup(r.alreadyConfigured ? t('install.alreadyDone') : t('install.done'));
     })
     .withFailureHandler(function (err) {
       status.textContent = t('common.error') + err.message;
@@ -3648,9 +3302,8 @@ function handleCheckSetup(prefix) {
 
   google.script.run
     .withSuccessHandler(function (r) {
-      var index = '<div>' + escapeHtml(t(r.indexFeatures ? 'check.indexOn' : 'check.indexOff')) + '</div>';
       if (!r.dataSpreadsheetId) {
-        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>' + index;
+        report.innerHTML = head + '<div class="ko">' + escapeHtml(t('check.noData')) + '</div>';
         return;
       }
       var problems = r.sheets.filter(function (s) { return s.status !== 'ok'; });
@@ -3663,7 +3316,7 @@ function handleCheckSetup(prefix) {
         return '<li class="' + (s.status === 'ok' ? 'ok' : 'ko') + '">' + escapeHtml(text) + '</li>';
       }).join('');
       var summary = problems.length ? '' : '<div class="ok">' + escapeHtml(t('check.allOk')) + '</div>';
-      report.innerHTML = head + summary + '<ul>' + items + '</ul>' + index;
+      report.innerHTML = head + summary + '<ul>' + items + '</ul>';
     })
     .withFailureHandler(function (err) {
       report.textContent = t('common.error') + err.message;
@@ -3729,11 +3382,9 @@ const DECISION_STATUS_LABEL_KEYS = {
 let currentMode = 'actions';
 let rawDecisionsData = [];
 let filteredDecisionsData = [];
-let decisionSources = [];
-let decisionRefData = { projects: [], labels: [] };
+let decisionRefData = { projects: [] };
 
 let selectedDecProjects = [];
-let selectedDecLabels = [];
 let selectedDecStatuses = [];
 
 function decisionStatusLabel(value) {
@@ -3770,22 +3421,15 @@ function fetchDecisionsData() {
     .api_getDecisionsData();
 
   google.script.run
-    .withSuccessHandler(data => { decisionSources = data; renderWorklist(); })
-    .withFailureHandler(() => { decisionSources = []; renderWorklist(); })
-    .api_getDecisionSources();
-
-  google.script.run
     .withSuccessHandler(data => { decisionRefData = data; populateDecisionDropdowns(); })
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 }
 
 function populateDecisionDropdowns() {
-  // Les projets et labels viennent du r\xE9f\xE9rentiel, PAS des d\xE9cisions
-  // existantes : on doit pouvoir filtrer sur un label qu'aucune d\xE9cision ne
-  // porte encore (r\xE9sultat vide, mais question l\xE9gitime).
+  // Les projets viennent de PROJECTS, pas des d\xE9cisions existantes : on
+  // doit pouvoir filtrer sur un projet qu'aucune d\xE9cision ne porte encore.
   fillCheckboxMenu('decProjectMenu', decisionRefData.projects.map(p => p.code), onDecProjectChange);
-  fillCheckboxMenu('decLabelMenu', decisionRefData.labels.map(l => l.code), onDecLabelChange);
   fillCheckboxMenu('decStatusMenu', DECISION_STATUSES, onDecStatusChange, decisionStatusLabel);
 }
 
@@ -3813,13 +3457,6 @@ function onDecProjectChange() {
   applyDecisionFilters();
 }
 
-function onDecLabelChange() {
-  const boxes = document.querySelectorAll('#decLabelMenu input:checked');
-  selectedDecLabels = Array.prototype.slice.call(boxes).map(cb => cb.value);
-  updateLabel('decLabelBtnLabel', selectedDecLabels, boxes, t('filter.all'));
-  applyDecisionFilters();
-}
-
 function onDecStatusChange() {
   const boxes = document.querySelectorAll('#decStatusMenu input:checked');
   selectedDecStatuses = Array.prototype.slice.call(boxes).map(cb => cb.value);
@@ -3827,12 +3464,6 @@ function onDecStatusChange() {
   applyDecisionFilters();
 }
 
-/**
- * Miroir client de \`matchesDecisionQuery\` (service/decisions.ts) : les
- * labels se combinent en ET \u2014 \xAB projet X ET sujet Y \xBB \u2014, pas en OU. C'est
- * ce qui rend la question \xAB les d\xE9cisions de ce projet sur ce sujet \xBB
- * exprimable sans index.
- */
 /**
  * Miroir de \`normalize()\` dans service/decisions.ts. Le filtrage se faisant
  * ici et pas sur le serveur, sans cette table la recherche de l'\xE9cran serait
@@ -3856,18 +3487,14 @@ function applyDecisionFilters() {
   const search = foldAccents(document.getElementById('decFilterSearch').value);
 
   filteredDecisionsData = rawDecisionsData.filter(d => {
-    const labels = d.labels || [];
     const matchProject = selectedDecProjects.length === 0 ||
-      selectedDecProjects.indexOf(d.projetPrincipal) !== -1 ||
-      selectedDecProjects.some(code => labels.indexOf(code) !== -1);
-    const matchLabels = selectedDecLabels.length === 0 ||
-      selectedDecLabels.every(code => labels.indexOf(code) !== -1);
+      selectedDecProjects.indexOf(d.projetPrincipal) !== -1;
     const matchStatus = selectedDecStatuses.length === 0 || selectedDecStatuses.indexOf(d.statut) !== -1;
     const matchSearch = !search ||
       [d.id, d.objet, d.decision, d.motif, d.alternativesEcartees]
         .some(field => field && foldAccents(field).indexOf(search) !== -1);
 
-    return matchProject && matchLabels && matchStatus && matchSearch;
+    return matchProject && matchStatus && matchSearch;
   });
 
   renderDecisions();
@@ -3884,8 +3511,6 @@ function renderDecisions() {
       <td>\${escapeHtml(d.objet)}</td>
       <td>\${escapeHtml(d.decision)}</td>
       <td>\${escapeHtml(d.projetPrincipal || '-')}</td>
-      <td>\${(d.labels || []).map(c => \`<span class="tag tag-nature">\${escapeHtml(c)}</span>\`).join(' ') || '-'}</td>
-      <td>\${(d.evidence || []).length || '-'}</td>
       <td>\${escapeHtml(d.dateEffet || '-')}</td>
       <td><span class="badge dec-\${escapeHtml(d.statut)}">\${escapeHtml(decisionStatusLabel(d.statut))}</span></td>
       <td><button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">\u{1F50D}</button></td>
@@ -3895,34 +3520,9 @@ function renderDecisions() {
   });
 }
 
-function renderWorklist() {
-  const container = document.getElementById('worklistItems');
-  document.getElementById('worklistCount').textContent = decisionSources.length;
-  container.innerHTML = '';
-
-  if (!decisionSources.length) {
-    container.innerHTML = \`<div class="worklist-empty">\${escapeHtml(t('worklist.empty'))}</div>\`;
-    return;
-  }
-
-  decisionSources.forEach(source => {
-    const row = document.createElement('div');
-    row.className = 'worklist-item';
-    row.innerHTML = \`
-      <strong>\${escapeHtml(source.id)}</strong>
-      <span class="worklist-subject">\${escapeHtml(source.subject || '')}</span>
-      <span class="tag tag-freq">\${escapeHtml(source.projectCode || '-')}</span>
-      <span>\${escapeHtml(source.lastMessageDate || '')}</span>
-      <button class="btn-primary btn-promote">\${escapeHtml(t('worklist.promote'))}</button>
-    \`;
-    row.querySelector('.btn-promote').addEventListener('click', () => openDecisionModalForCreate(source.id, source));
-    container.appendChild(row);
-  });
-}
-
 // ----------------------------------------------------------------------
-// Modal d\xE9cision. Les gardes serveur (immuabilit\xE9, label obligatoire \xE0 la
-// confirmation, transitions) restent la seule autorit\xE9 \u2014 l'UI se contente
+// Modal d\xE9cision. Les gardes serveur (immuabilit\xE9, transitions) restent
+// la seule autorit\xE9 \u2014 l'UI se contente
 // de ne pas proposer ce qui sera refus\xE9, et d'afficher le motif quand \xE7a
 // l'est quand m\xEAme.
 // ----------------------------------------------------------------------
@@ -3933,70 +3533,32 @@ const DECISION_FIELD_IDS = [
   'inputDateEffet', 'inputDateRevue', 'inputConfidentiality'
 ];
 
-function renderLabelPicker(selected) {
-  const picker = document.getElementById('decisionLabelPicker');
-  picker.innerHTML = '';
-  const chosen = selected || [];
-  decisionRefData.labels.forEach(label => {
-    const item = document.createElement('label');
-    item.innerHTML = \`<input type="checkbox" value="\${escapeHtml(label.code)}" \${chosen.indexOf(label.code) !== -1 ? 'checked' : ''}> \${escapeHtml(label.code)}\`;
-    picker.appendChild(item);
-  });
-}
-
-function selectedDecisionLabels() {
-  return Array.prototype.slice
-    .call(document.querySelectorAll('#decisionLabelPicker input:checked'))
-    .map(cb => cb.value);
-}
-
-function renderEvidence(evidence) {
-  const list = document.getElementById('decisionEvidenceList');
-  list.innerHTML = '';
-  if (!evidence || !evidence.length) {
-    list.innerHTML = \`<div class="worklist-empty">\${escapeHtml(t('toast.noEvidence'))}</div>\`;
-    return;
-  }
-  evidence.forEach(link => {
-    const row = document.createElement('div');
-    row.className = 'evidence-item';
-    row.innerHTML = \`<span class="evidence-relation">\${escapeHtml(link.relation)}</span><strong>\${escapeHtml(link.id)}</strong>\`;
-    list.appendChild(row);
-  });
-}
-
 function setDecisionFormReadonly(readonly) {
   DECISION_FIELD_IDS.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.disabled = readonly;
   });
-  document.querySelectorAll('#decisionLabelPicker input').forEach(cb => { cb.disabled = readonly; });
   document.getElementById('decisionFrozenBanner').style.display = readonly ? 'block' : 'none';
   document.getElementById('btnSaveDecision').style.display = readonly ? 'none' : '';
 }
 
-function openDecisionModalForCreate(sourceId, source) {
+function openDecisionModalForCreate(source) {
   document.getElementById('decisionModalTitle').textContent = t('decision.newTitle');
   document.getElementById('editDecisionId').value = '';
-  document.getElementById('decisionSourceId').value = sourceId || '';
   document.getElementById('supersedesId').value = '';
-  document.getElementById('decisionStatus').textContent = sourceId ? t('decision.fromSource', { id: sourceId }) : '';
+  document.getElementById('decisionStatus').textContent = '';
 
   DECISION_FIELD_IDS.forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = id === 'inputConfidentiality' ? 'restricted' : '';
   });
 
-  // Pr\xE9-remplissage depuis le fil : le sujet du mail est un point de d\xE9part
-  // pour l'objet, jamais la d\xE9cision elle-m\xEAme \u2014 la reformulation est le
-  // geste qui a de la valeur, on ne peut pas la deviner.
+  // Pr\xE9-remplissage depuis la d\xE9cision remplac\xE9e (handleSupersedeDecision).
   if (source) {
     document.getElementById('inputObjet').value = source.subject || '';
     document.getElementById('inputProjetPrincipal').value = source.projectCode || '';
   }
 
-  renderLabelPicker(source ? source.labels : []);
-  renderEvidence([]);
   setDecisionFormReadonly(false);
   ['btnConfirmDecision', 'btnRevokeDecision', 'btnSupersedeDecision'].forEach(id => {
     document.getElementById(id).style.display = 'none';
@@ -4010,8 +3572,7 @@ function openDecisionModalForEdit(id) {
 
   document.getElementById('decisionModalTitle').textContent = t('decision.editTitle', { id: d.id });
   document.getElementById('editDecisionId').value = d.id;
-  document.getElementById('decisionSourceId').value = '';
-  document.getElementById('decisionStatus').textContent = '';
+  document.getElementById('decisionStatus').textContent = d.supersedes ? t('decision.replaces', { id: d.supersedes }) : '';
 
   document.getElementById('inputObjet').value = d.objet || '';
   document.getElementById('inputDecision').value = d.decision || '';
@@ -4024,8 +3585,6 @@ function openDecisionModalForEdit(id) {
   document.getElementById('inputDateRevue').value = d.dateRevue || '';
   document.getElementById('inputConfidentiality').value = d.confidentiality || 'restricted';
 
-  renderLabelPicker(d.labels);
-  renderEvidence(d.evidence);
 
   const frozen = d.statut !== 'candidate';
   setDecisionFormReadonly(frozen);
@@ -4054,8 +3613,7 @@ function decisionInputFromForm() {
     dateDecision: document.getElementById('inputDateDecision').value.trim(),
     dateEffet: document.getElementById('inputDateEffet').value.trim(),
     dateRevue: document.getElementById('inputDateRevue').value.trim(),
-    confidentiality: document.getElementById('inputConfidentiality').value,
-    labels: selectedDecisionLabels()
+    confidentiality: document.getElementById('inputConfidentiality').value
   };
 }
 
@@ -4066,7 +3624,6 @@ function decisionFailure(err) {
 
 function handleDecisionSubmit() {
   const id = document.getElementById('editDecisionId').value;
-  const sourceId = document.getElementById('decisionSourceId').value;
   const input = decisionInputFromForm();
 
   if (!input.objet || !input.decision) {
@@ -4081,18 +3638,7 @@ function handleDecisionSubmit() {
     // d\xE9cision orpheline, sans lien vers celle qu'elle corrige.
     const supersedes = document.getElementById('supersedesId').value;
     const runner = google.script.run
-      .withSuccessHandler(created => {
-        // Le lien de preuve est pos\xE9 APR\xC8S la cr\xE9ation : la d\xE9cision doit
-        // exister pour \xEAtre la source de l'ar\xEAte.
-        if (sourceId) {
-          google.script.run
-            .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id: created.id })))
-            .withFailureHandler(decisionFailure)
-            .api_linkDecisionEvidence(created.id, sourceId, 'derived_from');
-        } else {
-          afterDecisionWrite(t('decision.saved', { id: created.id }));
-        }
-      })
+      .withSuccessHandler(created => afterDecisionWrite(t('decision.saved', { id: created.id })))
       .withFailureHandler(decisionFailure);
 
     if (supersedes) runner.api_supersedeDecision(supersedes, input);
@@ -4100,15 +3646,8 @@ function handleDecisionSubmit() {
     return;
   }
 
-  const labels = input.labels;
-  delete input.labels;
   google.script.run
-    .withSuccessHandler(() => {
-      google.script.run
-        .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id })))
-        .withFailureHandler(decisionFailure)
-        .api_setDecisionLabels(id, labels);
-    })
+    .withSuccessHandler(() => afterDecisionWrite(t('decision.saved', { id })))
     .withFailureHandler(decisionFailure)
     .api_updateDecision(id, input);
 }
@@ -4116,12 +3655,6 @@ function handleDecisionSubmit() {
 function handleConfirmDecision() {
   const id = document.getElementById('editDecisionId').value;
   if (!id) return;
-  if (!selectedDecisionLabels().length) {
-    // Le serveur refuserait de toute fa\xE7on (D-014) \u2014 autant le dire avant
-    // l'aller-retour, avec le motif plut\xF4t qu'un message d'erreur brut.
-    showToast(t('decision.confirmNeedsLabel'), true);
-    return;
-  }
   document.getElementById('decisionStatus').textContent = t('common.saving');
   google.script.run
     .withSuccessHandler(() => afterDecisionWrite(t('decision.confirmed', { id })))
@@ -4151,10 +3684,9 @@ function handleSupersedeDecision() {
   if (!previous) return;
 
   closeDecisionModal();
-  openDecisionModalForCreate('', {
+  openDecisionModalForCreate({
     subject: previous.objet,
-    projectCode: previous.projetPrincipal,
-    labels: previous.labels
+    projectCode: previous.projetPrincipal
   });
   document.getElementById('inputDecision').value = previous.decision || '';
   document.getElementById('inputMotif').value = previous.motif || '';
@@ -4176,9 +3708,6 @@ function afterDecisionWrite(message) {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
     return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Backlog").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
-  function onSyncMeetingNotes() {
-    syncMeetingNotesTrigger();
-  }
   var api = {
     getActionsData() {
       return listActions();
@@ -4192,11 +3721,11 @@ function afterDecisionWrite(message) {
     updateActionStatus(id, newStatus) {
       return updateActionStatus(id, newStatus);
     },
-    // --- DECISIONS (§7, D-014) — backlog est le seul écrivain -----------------
+    // --- DECISIONS (§7, D-014, D-022) --------------------------------------------
     getDecisionsData() {
       return listDecisions();
     },
-    /** Recherche déterministe par facettes + texte, sans IA ni index (§6.5). */
+    /** Recherche déterministe par projet, statut et texte, sans IA ni index. */
     searchDecisions(query) {
       return searchDecisions(query);
     },
@@ -4215,38 +3744,12 @@ function afterDecisionWrite(message) {
     revokeDecision(id) {
       return revokeDecision(id);
     },
-    linkDecisionEvidence(id, targetId, relation) {
-      return linkDecisionEvidence(id, targetId, relation);
-    },
-    setDecisionLabels(id, labelCodes) {
-      return setDecisionLabels(id, labelCodes);
-    },
-    /** File de travail : les fils promus `permanent` sans décision rattachée (§5.2.1). */
-    getDecisionSources() {
-      return listDecisionSources();
-    },
     getDecisionRefData() {
       return listDecisionRefData();
     },
-    getRaidData() {
-      return listRaid();
-    },
-    createRaid(input) {
-      return createRaid(input);
-    },
-    updateRaid(id, patch) {
-      return updateRaid(id, patch);
-    },
-    /**
-     * Réglages réduits à l'essentiel (D-020) : l'ID MyAssistant_Data et
-     * l'e-mail d'alerte. Les anciens IDs (référentiel, index, backlog) ne
-     * sont plus affichés mais restent en place : l'installation s'en sert
-     * comme source de recopie, et l'Index garde actives les fonctions
-     * alimentées par rag.
-     */
+    /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
     getConfigFields() {
-      const visible = ["DATA_SPREADSHEET_ID", "NOTIFY_EMAIL"];
-      return CONFIG_FIELDS.filter((f) => visible.indexOf(f.key) !== -1);
+      return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID");
     },
     getConfigValues() {
       return getConfigValues();
@@ -4258,7 +3761,7 @@ function afterDecisionWrite(message) {
     installBacklog() {
       return installBacklog();
     },
-    /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data (D-020). */
+    /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data. */
     checkSetup() {
       return checkBacklogSetup();
     },
@@ -4272,7 +3775,6 @@ function afterDecisionWrite(message) {
   return __toCommonJS(main_exports);
 })();
 function doGet(e) { return App.doGet(e); }
-function onSyncMeetingNotes() { return App.onSyncMeetingNotes(); }
 function api_getActionsData() { return App.api.getActionsData(); }
 function api_createAction(p) { return App.api.createAction(p); }
 function api_updateAction(p) { return App.api.updateAction(p); }
@@ -4284,13 +3786,7 @@ function api_updateDecision(id, patch) { return App.api.updateDecision(id, patch
 function api_confirmDecision(id) { return App.api.confirmDecision(id); }
 function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id, input); }
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
-function api_linkDecisionEvidence(id, targetId, relation) { return App.api.linkDecisionEvidence(id, targetId, relation); }
-function api_setDecisionLabels(id, codes) { return App.api.setDecisionLabels(id, codes); }
-function api_getDecisionSources() { return App.api.getDecisionSources(); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
-function api_getRaidData() { return App.api.getRaidData(); }
-function api_createRaid(input) { return App.api.createRaid(input); }
-function api_updateRaid(id, patch) { return App.api.updateRaid(id, patch); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
