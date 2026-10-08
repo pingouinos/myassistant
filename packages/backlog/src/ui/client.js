@@ -40,6 +40,13 @@ const STRINGS = {
     'legacy.run': 'Importer les actions',
     'legacy.done': '{imported} action(s) importée(s) depuis l\'onglet « {sheet} » ({skipped} déjà présente(s)).',
     'legacy.columns': 'Colonnes reconnues : {list}.',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.desc': 'Importe tes tâches Google ouvertes comme actions, puis garde leur état aligné : terminer d\'un côté termine de l\'autre. Une liste qui porte le nom d\'un projet range ses tâches dans ce projet.',
+    'gtasks.run': 'Synchroniser maintenant',
+    'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
+    'gtasks.done': '{created} tâche(s) importée(s), {closedInBacklog} action(s) terminée(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} tâche(s) terminée(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
+    'gtasks.autoOn': 'Synchro automatique activée.',
+    'gtasks.autoOff': 'Synchro automatique désactivée.',
     'check.run': 'Vérifier l\'installation',
     'check.noData': 'MyAssistant_Data n\'est pas configuré : clique sur « Installer / mettre à jour ».',
     'check.allOk': 'Tout est en place.',
@@ -174,6 +181,13 @@ const STRINGS = {
     'legacy.run': 'Import actions',
     'legacy.done': '{imported} action(s) imported from tab "{sheet}" ({skipped} already present).',
     'legacy.columns': 'Recognized columns: {list}.',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a project files its tasks under that project.',
+    'gtasks.run': 'Sync now',
+    'gtasks.auto': 'Sync automatically every 15 minutes',
+    'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
+    'gtasks.autoOn': 'Automatic sync on.',
+    'gtasks.autoOff': 'Automatic sync off.',
     'check.run': 'Check installation',
     'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
     'check.allOk': 'Everything is in place.',
@@ -781,7 +795,13 @@ function openSettingsModal() {
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
   document.getElementById('legacyReport').innerHTML = '';
+  document.getElementById('gtasksReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
+
+  google.script.run
+    .withSuccessHandler(function (enabled) { document.getElementById('gtasksAuto').checked = !!enabled; })
+    .withFailureHandler(function () {})
+    .api_getTasksAutoSync();
 
   google.script.run
     .withSuccessHandler(function (fields) {
@@ -884,6 +904,37 @@ function handleImportLegacy() {
       report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
     })
     .api_importLegacyActions(source);
+}
+
+/** Synchro Google Tasks ↔ actions (voir packages/backlog/src/gtasks/). */
+function handleSyncGoogleTasks() {
+  var report = document.getElementById('gtasksReport');
+  report.textContent = t('common.loading');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r)) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_syncGoogleTasks();
+}
+
+function handleToggleTasksAutoSync() {
+  var box = document.getElementById('gtasksAuto');
+  var report = document.getElementById('gtasksReport');
+  report.textContent = t('common.saving');
+  google.script.run
+    .withSuccessHandler(function (enabled) {
+      box.checked = !!enabled;
+      report.textContent = t(enabled ? 'gtasks.autoOn' : 'gtasks.autoOff');
+    })
+    .withFailureHandler(function (err) {
+      box.checked = !box.checked;
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_setTasksAutoSync(box.checked);
 }
 
 function handleSaveSettings() {

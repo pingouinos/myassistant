@@ -1,0 +1,142 @@
+/**
+ * Synchronisation Google Tasks ↔ ACTIONS (DECISIONS.md D-023) — la partie
+ * Apps Script : lecture des listes, application du plan calculé par
+ * `planTasksSync` (plan.ts), déclencheur automatique.
+ *
+ * Service avancé `Tasks` (API v1, déclaré dans appsscript.json). L'API ne
+ * voit que les listes de l'utilisateur qui exécute le script.
+ */
+
+import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
+import { ActionEntity, actionsRepo, matchCode, resolveStatusCode } from '../service';
+import { GoogleTaskLite, planTasksSync, gtaskSourceId, gtaskDueDate } from './plan';
+
+const TRIGGER_HANDLER = 'onSyncGoogleTasks';
+const AUTO_SYNC_MINUTES = 15;
+
+export interface TasksSyncResult {
+  lists: number;
+  created: number;
+  closedInBacklog: number;
+  reopenedInBacklog: number;
+  closedInGoogle: number;
+  reopenedInGoogle: number;
+}
+
+function readAllTasks_(): GoogleTaskLite[] {
+  const out: GoogleTaskLite[] = [];
+  let listToken: string | undefined;
+  do {
+    const lists = Tasks.Tasklists!.list({ maxResults: 100, pageToken: listToken });
+    (lists.items || []).forEach(list => {
+      let taskToken: string | undefined;
+      do {
+        const page = Tasks.Tasks!.list(list.id!, { maxResults: 100, pageToken: taskToken, showCompleted: true, showHidden: true });
+        (page.items || []).forEach(item => {
+          if (item.deleted) return;
+          out.push({
+            listId: list.id!,
+            listTitle: list.title || '',
+            id: item.id!,
+            title: item.title || '',
+            notes: item.notes || '',
+            due: item.due || '',
+            completed: item.status === 'completed',
+            updated: item.updated || ''
+          });
+        });
+        taskToken = page.nextPageToken;
+      } while (taskToken);
+    });
+    listToken = lists.nextPageToken;
+  } while (listToken);
+  return out;
+}
+
+function countLists_(tasks: GoogleTaskLite[]): number {
+  const seen: Record<string, boolean> = {};
+  tasks.forEach(t => { seen[t.listId] = true; });
+  return Object.keys(seen).length;
+}
+
+export function syncGoogleTasks(): TasksSyncResult {
+  // Lecture puis écriture dans ACTIONS : verrou obligatoire (règle d'or #6),
+  // un passage manuel et le déclencheur ne doivent jamais se chevaucher.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const tasks = readAllTasks_();
+    const repo = actionsRepo();
+    const actions = repo.findAll();
+    const doneCode = resolveStatusCode('Done').toLowerCase();
+    const isDone = (a: ActionEntity): boolean => (a.statusCode || '').toLowerCase() === doneCode;
+
+    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt })));
+
+    // Une liste nommée comme un projet (code ou libellé) range ses tâches
+    // dans ce projet ; sinon l'action reste sans projet.
+    const projects = Referentiel.projects();
+    const projectOf = (listTitle: string): string => {
+      const code = matchCode(listTitle, projects);
+      return projects.some(p => p.code === code) ? code : '';
+    };
+    const owner = Session.getEffectiveUser().getEmail();
+    const notStarted = resolveStatusCode('Not started');
+
+    const ids = Ids.nextBatch('ACT', plan.toCreate.length);
+    repo.insertManyWithId(plan.toCreate.map((task, i): Omit<ActionEntity, 'createdAt' | 'updatedAt'> => ({
+      id: ids[i],
+      projectCode: projectOf(task.listTitle),
+      description: task.title.trim(),
+      owner,
+      dueDate: gtaskDueDate(task.due),
+      statusCode: notStarted,
+      priority: 'Medium',
+      frequency: '',
+      type: 'Google Tasks',
+      comments: task.notes,
+      sourceId: gtaskSourceId(task.listId, task.id),
+      status: 'active'
+    })));
+
+    const doneStatus = resolveStatusCode('Done');
+    repo.updateMany(plan.backlogUpdates.map(u => ({ id: u.actionId, statusCode: u.done ? doneStatus : notStarted })));
+
+    plan.googleUpdates.forEach(u => {
+      // `completed: null` est nécessaire pour rouvrir : sans lui l'API garde la date de fin.
+      const patch = (u.done ? { status: 'completed' } : { status: 'needsAction', completed: null }) as GoogleAppsScript.Tasks.Schema.Task;
+      Tasks.Tasks!.patch(patch, u.listId, u.taskId);
+    });
+
+    return {
+      lists: countLists_(tasks),
+      created: plan.toCreate.length,
+      closedInBacklog: plan.backlogUpdates.filter(u => u.done).length,
+      reopenedInBacklog: plan.backlogUpdates.filter(u => !u.done).length,
+      closedInGoogle: plan.googleUpdates.filter(u => u.done).length,
+      reopenedInGoogle: plan.googleUpdates.filter(u => !u.done).length
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Point d'entrée du déclencheur : une erreur est journalisée dans LOGS et envoyée par mail à l'utilisateur. */
+export function syncGoogleTasksTrigger(): void {
+  Logger_.runTrigger(getConfig().dataSpreadsheetId, 'backlog.syncGoogleTasks', Session.getEffectiveUser().getEmail(), () => {
+    syncGoogleTasks();
+  });
+}
+
+export function isAutoSyncEnabled(): boolean {
+  return ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === TRIGGER_HANDLER);
+}
+
+/** Active ou coupe la synchro toutes les 15 minutes — idempotent, jamais deux déclencheurs. */
+export function setAutoSync(enabled: boolean): boolean {
+  ScriptApp.getProjectTriggers()
+    .filter(t => t.getHandlerFunction() === TRIGGER_HANDLER)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  if (enabled) ScriptApp.newTrigger(TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
+  return isAutoSyncEnabled();
+}

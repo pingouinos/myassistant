@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A monorepo (npm workspaces) building three **Google Apps Script** modules — `rag` (Drive/Gmail discovery, Markdown generation for a Gemini GEM), `backlog` (PMO actions + meeting-notes connector), `planner` (Gantt planning) — plus a shared `core` library, around a migration PMO use case (see `ARCHITECTURE.md` §1).
+A monorepo (npm workspaces) building three **Google Apps Script** modules — `rag` (Drive/Gmail discovery, Markdown generation for a Gemini GEM), `backlog` (PMO actions and decisions, synced with Google Tasks), `planner` (Gantt planning) — plus a shared `core` library, around a migration PMO use case (see `ARCHITECTURE.md` §1).
 
 **`ARCHITECTURE.md` is the authoritative spec.** It is a contract, not background reading: "en cas de doute, ce document prime sur l'existant." Read it before making any structural change (new entity, new cross-module call, new Apps Script file). This `CLAUDE.md` only covers the mechanics of *working* in this repo day to day; anything about *what the system should do* belongs in `ARCHITECTURE.md`, not here.
 

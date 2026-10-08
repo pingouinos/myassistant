@@ -331,6 +331,15 @@
       <button type="button" onclick="handleImportLegacy()" data-i18n="legacy.run"></button>
       <div id="legacyReport" class="setup-report"></div>
     </div>
+    <div class="settings-install-row">
+      <strong data-i18n="gtasks.title"></strong>
+      <p class="settings-hint" data-i18n="gtasks.desc"></p>
+      <button type="button" onclick="handleSyncGoogleTasks()" data-i18n="gtasks.run"></button>
+      <label style="display:block; margin-top:6px;">
+        <input type="checkbox" id="gtasksAuto" onchange="handleToggleTasksAutoSync()"> <span data-i18n="gtasks.auto"></span>
+      </label>
+      <div id="gtasksReport" class="setup-report"></div>
+    </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
       <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>
