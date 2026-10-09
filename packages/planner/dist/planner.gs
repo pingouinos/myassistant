@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : ac2c997 — 2026-10-09T11:55:35.723Z
+ * Build   : 106e342 — 2026-10-09T12:12:30.261Z
  */
-var BUILD_INFO = { sha: 'ac2c997', date: '2026-10-09T11:55:35.723Z' };
+var BUILD_INFO = { sha: '106e342', date: '2026-10-09T12:12:30.261Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2250,8 +2250,8 @@ ${stack}`
 
               <form id="tagAddForm" class="member-add-form">
                 <div class="form-field">
-                  <label for="tagName" data-i18n="tags.name">Name</label>
-                  <input type="text" id="tagName" data-i18n-placeholder="tags.namePlaceholder" placeholder="urgent" required>
+                  <label for="tagLabelInput" data-i18n="tags.name">Name</label>
+                  <input type="text" id="tagLabelInput"data-i18n-placeholder="tags.namePlaceholder" placeholder="urgent" required>
                 </div>
                 <div class="form-field member-role-field">
                   <label for="tagColor" data-i18n="tags.color">Color</label>
@@ -4736,7 +4736,9 @@ function renderTagsTable_() {
 
 function handleAddTag_(event) {
   event.preventDefault();
-  var nameInput = document.getElementById('tagName');
+  // Not id="tagName": on a <form>, a child with that id shadows form.tagName
+  // and breaks html2canvas ("tagName.indexOf is not a function") on PNG export.
+  var nameInput = document.getElementById('tagLabelInput');
   var colorInput = document.getElementById('tagColor');
   saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
     nameInput.value = '';
