@@ -548,6 +548,17 @@ tbody tr:hover {
   width: 100%;
 }
 
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+  line-height: 1.45;
+  font-family: inherit;
+}
+
+.form-group {
+  margin-bottom: 10px;
+}
+
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -347,6 +347,10 @@ window.addEventListener('DOMContentLoaded', () => {
   wireLangSwitch();
   initStatusDropdown();
   fetchServerData();
+  google.script.run
+    .withSuccessHandler(data => { decisionRefData = data; })
+    .withFailureHandler(() => {})
+    .api_getDecisionRefData();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -694,12 +698,24 @@ function handleFormSubmit() {
   }
 }
 
+// Suggestions du champ Projet : codes du référentiel PROJECTS + projets déjà
+// portés par des actions. Champ libre conservé (datalist) : un projet absent
+// de la liste reste saisissable.
+function fillProjectOptions() {
+  const codes = new Set(rawActionsData.map(a => a.project).filter(Boolean));
+  decisionRefData.projects.forEach(p => { if (p.code) codes.add(p.code); });
+  document.getElementById('projectOptions').innerHTML = [...codes].sort()
+    .map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
 
 function openModalForCreate() {
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
@@ -720,6 +736,8 @@ function openModalForEdit(id) {
   if (!action) return;
 
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';
