@@ -19,8 +19,7 @@ import {
 } from './service/decisions';
 import { DecisionEntry } from '@myassistant/core';
 import { installBacklog, InstallResult, checkBacklogSetup, SetupReport } from './install';
-import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor, parseDriveFileId } from '@myassistant/core';
-import { importLegacyActions, LegacyImportResult } from './service/legacy-import';
+import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -93,11 +92,5 @@ export const api = {
   /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data. */
   checkSetup(): SetupReport {
     return checkBacklogSetup();
-  },
-  /** Importe les actions d'un ancien classeur backlog (URL ou ID collé) dans ACTIONS — idempotent, source jamais modifiée. */
-  importLegacyActions(urlOrId: string): LegacyImportResult {
-    const id = parseDriveFileId(urlOrId);
-    if (!id) throw new Error(`Impossible de lire un ID de classeur dans « ${urlOrId} ».`);
-    return importLegacyActions(id);
   }
 };
