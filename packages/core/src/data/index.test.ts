@@ -132,4 +132,10 @@ describe('checkSheetHeaders', () => {
   it('is ok when every expected header is present', () => {
     expect(checkSheetHeaders('LOGS', ['a', 'b'], ['b', 'a'], 2).status).toBe('ok');
   });
+
+  it('accepts aliases (case-insensitive) and autoCreate columns as present', () => {
+    const expected = [{ column: 'id', autoCreate: true }, { column: 'description', aliases: ['Action'] }, { column: 'dueDate', aliases: ['Due Date'] }];
+    expect(checkSheetHeaders('ACTIONS', expected, ['action', 'Due Date']).status).toBe('ok');
+    expect(checkSheetHeaders('ACTIONS', expected, ['Due Date']).missingColumns).toEqual(['description']);
+  });
 });

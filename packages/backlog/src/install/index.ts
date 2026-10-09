@@ -12,7 +12,7 @@
  */
 
 import {
-  getConfig, setConfigValue, ensureWorkbook, describeSheets, schemaColumns, SheetCheck,
+  getConfig, setConfigValue, ensureWorkbook, describeSheets, schemaColumns, SheetCheck, ExpectedColumn,
   Referentiel, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, DECISIONS_SHEET_NAME, DECISIONS_SCHEMA
 } from '@myassistant/core';
 import { ACTIONS_SHEET_NAME, ACTIONS_SCHEMA } from '../service';
@@ -29,6 +29,13 @@ export const DATA_SHEETS: Array<[string, string[]]> = [
   [PROJECTS_SHEET_NAME, schemaColumns(PROJECTS_SCHEMA)],
   [ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)],
   [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)]
+];
+
+/** Même contrat avec alias et autoCreate : « Vérifier » accepte les en-têtes saisis à la main que SheetRepository sait lire. */
+const DATA_SHEETS_CHECK: Array<[string, ExpectedColumn[]]> = [
+  [PROJECTS_SHEET_NAME, Object.values(PROJECTS_SCHEMA)],
+  [ACTIONS_SHEET_NAME, Object.values(ACTIONS_SCHEMA)],
+  [DECISIONS_SHEET_NAME, Object.values(DECISIONS_SCHEMA)]
 ];
 
 export interface InstallResult {
@@ -56,5 +63,5 @@ export interface SetupReport {
 export function checkBacklogSetup(): SetupReport {
   const dataSpreadsheetId = getConfig().dataSpreadsheetId;
   if (!dataSpreadsheetId) return { dataSpreadsheetId: '', sheets: [] };
-  return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS) };
+  return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS_CHECK) };
 }

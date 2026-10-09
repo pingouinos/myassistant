@@ -108,16 +108,23 @@ export interface SheetCheck {
   rows: number;
 }
 
+/** Colonne attendue : un en-tête nu, ou un champ de schéma (alias et autoCreate comptent comme présents, comme dans SheetRepository). */
+export type ExpectedColumn = string | { column: string; aliases?: string[]; autoCreate?: boolean };
+
 /** Cœur pur de `describeSheets` — testable hors GAS. `actualHeaders` null = onglet absent. */
-export function checkSheetHeaders(sheet: string, expected: string[], actualHeaders: string[] | null, rows = 0): SheetCheck {
+export function checkSheetHeaders(sheet: string, expected: ExpectedColumn[], actualHeaders: string[] | null, rows = 0): SheetCheck {
   if (actualHeaders === null) return { sheet, status: 'missing', missingColumns: [], rows: 0 };
   const present = new Set(actualHeaders.map(h => String(h || '').trim()));
-  const missingColumns = expected.filter(column => !present.has(column));
+  const presentLower = new Set(Array.from(present).map(h => h.toLowerCase()));
+  const missingColumns = expected
+    .map(e => (typeof e === 'string' ? { column: e } : e) as { column: string; aliases?: string[]; autoCreate?: boolean })
+    .filter(e => !present.has(e.column) && !e.autoCreate && !(e.aliases || []).some(a => presentLower.has(a.toLowerCase())))
+    .map(e => e.column);
   return { sheet, status: missingColumns.length ? 'columns' : 'ok', missingColumns, rows };
 }
 
 /** Compare chaque onglet attendu (nom + en-têtes) au classeur réel, sans rien modifier. */
-export function describeSheets(spreadsheetId: string, sheets: Array<[string, string[]]>): SheetCheck[] {
+export function describeSheets(spreadsheetId: string, sheets: Array<[string, ExpectedColumn[]]>): SheetCheck[] {
   const ss = SpreadsheetApp.openById(spreadsheetId);
   return sheets.map(([name, expected]) => {
     const sheet = ss.getSheetByName(name);
