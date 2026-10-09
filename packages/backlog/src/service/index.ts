@@ -26,7 +26,8 @@ export const ACTIONS_SHEET_NAME = 'ACTIONS';
 export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
   id: { column: 'id', type: 'string', autoCreate: true },
-  projectCode: { column: 'projectCode', type: 'string', aliases: ['Project'] },
+  // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
+  projectCode: { column: 'projectCode', type: 'string', aliases: ['Project'], autoCreate: true },
   description: { column: 'description', type: 'string', aliases: ['Action'] },
   owner: { column: 'owner', type: 'string', aliases: ['Owner/ Involved Persons', 'Owner'] },
   dueDate: { column: 'dueDate', type: 'string', aliases: ['Due Date'] },

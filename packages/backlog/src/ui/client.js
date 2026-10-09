@@ -95,7 +95,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} créée avec succès.',
     'toast.createError': 'Erreur de création : ',
     'toast.settingsSaved': 'Réglages enregistrés.',
-    'validation.required': 'Projet, porteur et description sont obligatoires.',
+    'validation.required': 'Porteur et description sont obligatoires.',
     'common.loading': 'Chargement...',
     'common.saving': 'Enregistrement...',
     'common.error': 'Erreur : ',
@@ -223,7 +223,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} created successfully.',
     'toast.createError': 'Create error: ',
     'toast.settingsSaved': 'Settings saved.',
-    'validation.required': 'Project, owner and description are required.',
+    'validation.required': 'Owner and description are required.',
     'common.loading': 'Loading...',
     'common.saving': 'Saving...',
     'common.error': 'Error: ',
@@ -658,7 +658,7 @@ function handleFormSubmit() {
     comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.project || !formData.owner || !formData.description) {
+  if (!formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
