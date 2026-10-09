@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : f66cc04 — 2026-10-09T14:18:41.834Z
+ * Build   : e9b1c9d — 2026-10-09T15:09:35.311Z
  */
-var BUILD_INFO = { sha: 'f66cc04', date: '2026-10-09T14:18:41.834Z' };
+var BUILD_INFO = { sha: 'e9b1c9d', date: '2026-10-09T15:09:35.311Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1786,7 +1786,8 @@ ${stack}`
   var ACTIONS_SCHEMA = {
     // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
     id: { column: "id", type: "string", autoCreate: true },
-    projectCode: { column: "projectCode", type: "string", aliases: ["Project"] },
+    // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
+    projectCode: { column: "projectCode", type: "string", aliases: ["Project"], autoCreate: true },
     description: { column: "description", type: "string", aliases: ["Action"] },
     owner: { column: "owner", type: "string", aliases: ["Owner/ Involved Persons", "Owner"] },
     dueDate: { column: "dueDate", type: "string", aliases: ["Due Date"] },
@@ -2171,7 +2172,7 @@ ${stack}`
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
-          <input type="text" id="inputProject" required data-i18n-placeholder="placeholder.project">
+          <input type="text" id="inputProject"data-i18n-placeholder="placeholder.project">
         </div>
         <div class="form-group">
           <label data-i18n="form.owner"></label>
@@ -2460,7 +2461,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} cr\xE9\xE9e avec succ\xE8s.',
     'toast.createError': 'Erreur de cr\xE9ation : ',
     'toast.settingsSaved': 'R\xE9glages enregistr\xE9s.',
-    'validation.required': 'Projet, porteur et description sont obligatoires.',
+    'validation.required': 'Porteur et description sont obligatoires.',
     'common.loading': 'Chargement...',
     'common.saving': 'Enregistrement...',
     'common.error': 'Erreur : ',
@@ -2588,7 +2589,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} created successfully.',
     'toast.createError': 'Create error: ',
     'toast.settingsSaved': 'Settings saved.',
-    'validation.required': 'Project, owner and description are required.',
+    'validation.required': 'Owner and description are required.',
     'common.loading': 'Loading...',
     'common.saving': 'Saving...',
     'common.error': 'Error: ',
@@ -3023,7 +3024,7 @@ function handleFormSubmit() {
     comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.project || !formData.owner || !formData.description) {
+  if (!formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
