@@ -99,16 +99,15 @@
     <table>
       <thead>
         <tr>
-          <th>ID</th>
-          <th data-i18n="table.project"></th>
-          <th data-i18n="table.description"></th>
-          <th data-i18n="table.owner"></th>
-          <th data-i18n="table.frequency"></th>
-          <th data-i18n="table.nature"></th>
-          <th data-i18n="table.dueDate"></th>
-          <th data-i18n="table.priority"></th>
-          <th data-i18n="table.status"></th>
-          <th data-i18n="table.actions"></th>
+          <th data-sort="id" onclick="sortTable('id')">ID</th>
+          <th data-sort="project" onclick="sortTable('project')" data-i18n="table.project"></th>
+          <th data-sort="description" onclick="sortTable('description')" data-i18n="table.description"></th>
+          <th data-sort="owner" onclick="sortTable('owner')" data-i18n="table.owner"></th>
+          <th data-sort="frequency" onclick="sortTable('frequency')" data-i18n="table.frequency"></th>
+          <th data-sort="type" onclick="sortTable('type')" data-i18n="table.nature"></th>
+          <th data-sort="dueDate" onclick="sortTable('dueDate')" data-i18n="table.dueDate"></th>
+          <th data-sort="priority" onclick="sortTable('priority')" data-i18n="table.priority"></th>
+          <th data-sort="status" onclick="sortTable('status')" data-i18n="table.status"></th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
@@ -126,7 +125,6 @@
             <th data-i18n="table.project"></th>
             <th data-i18n="table.dateEffet"></th>
             <th data-i18n="table.status"></th>
-            <th data-i18n="table.actions"></th>
           </tr>
         </thead>
         <tbody id="decisionsTableBody"></tbody>
@@ -136,17 +134,17 @@
 </main>
 
 <!-- Pas de <form> (règle §4.9) : un <div>, soumission gérée par un clic sur le bouton "Enregistrer". -->
-<div class="modal-overlay" id="actionModal">
+<div class="modal-overlay drawer" id="actionModal">
   <div class="modal">
     <div class="modal-header">
       <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
-      <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <button type="button" class="btn-close" onclick="closeModal()" data-i18n-title="panel.close">&times;</button>
     </div>
-    <div id="actionForm">
+    <div id="actionForm" class="drawer-body">
       <input type="hidden" id="editActionId" value="">
 
-<details class="form-section">
-<summary data-i18n="section.main"></summary>
+<section class="form-section">
+<h4 data-i18n="section.main"></h4>
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
@@ -164,10 +162,10 @@
         <textarea id="inputDescription" rows="5" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
-</details>
+</section>
 
-<details class="form-section">
-<summary data-i18n="section.planning"></summary>
+<section class="form-section">
+<h4 data-i18n="section.planning"></h4>
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.frequency"></label>
@@ -186,43 +184,33 @@
         </div>
         <div class="form-group">
           <label data-i18n="form.priority"></label>
-          <select id="inputPriority" style="height:34px; padding:6px;">
-            <option value="High" data-i18n="priority.high">High</option>
-            <option value="Medium" selected data-i18n="priority.medium">Medium</option>
-            <option value="Low" data-i18n="priority.low">Low</option>
-          </select>
+          <!-- Options remplies par fillActionSelects() à partir des valeurs réelles du Sheet. -->
+          <select id="inputPriority"></select>
         </div>
       </div>
 
-</details>
+</section>
 
-<details class="form-section">
-<summary data-i18n="section.status"></summary>
+<section class="form-section">
+<h4 data-i18n="section.status"></h4>
       <div class="form-group">
         <label data-i18n="form.status"></label>
-        <select id="inputStatus" style="height:34px; padding:6px;">
-          <option value="Not started" data-i18n="status.notStarted">Not started</option>
-          <option value="In progress" data-i18n="status.inProgress">In progress</option>
-          <option value="Waiting" data-i18n="status.waiting">Waiting</option>
-          <option value="Blocked" data-i18n="status.blocked">Blocked</option>
-          <option value="Done" data-i18n="status.done">Done</option>
-        </select>
+        <select id="inputStatus"></select>
       </div>
 
-</details>
+</section>
 
-<details class="form-section">
-<summary data-i18n="section.notes"></summary>
+<section class="form-section">
+<h4 data-i18n="section.notes"></h4>
       <div class="form-group">
         <label data-i18n="form.notes"></label>
         <textarea id="inputComments" rows="8" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
-</details>
-
-      <div class="modal-footer">
-        <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
-        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
-      </div>
+</section>
+    </div>
+    <div class="modal-footer drawer-footer">
+      <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
     </div>
   </div>
 </div>
@@ -231,13 +219,13 @@
      consultation figée ensuite. Le formulaire passe en lecture seule dès
      que la décision est confirmée (D-014) — le serveur refuse de toute
      façon, mais griser les champs vaut mieux qu'une erreur après coup. -->
-<div class="modal-overlay" id="decisionModal">
+<div class="modal-overlay drawer" id="decisionModal">
   <div class="modal">
     <div class="modal-header">
       <h3 id="decisionModalTitle" data-i18n="decision.newTitle"></h3>
-      <button type="button" onclick="closeDecisionModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <button type="button" class="btn-close" onclick="closeDecisionModal()" data-i18n-title="panel.close">&times;</button>
     </div>
-    <div id="decisionForm">
+    <div id="decisionForm" class="drawer-body">
       <input type="hidden" id="editDecisionId" value="">
       <input type="hidden" id="supersedesId" value="">
 
@@ -299,7 +287,7 @@
         </div>
       </div>
 
-      <div class="modal-footer">
+      <div class="modal-footer drawer-footer">
         <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
         <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
         <button type="button" id="btnSupersedeDecision" onclick="handleSupersedeDecision()" data-i18n="decision.supersede" style="display:none;"></button>

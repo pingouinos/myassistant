@@ -613,3 +613,135 @@ tbody tr:hover {
   margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;
   background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;
 }
+
+/* ----------------------------------------------------------------------
+   Refonte UI : panneau latéral (drawer), Kanban dynamique, tableau triable.
+   Ces règles complètent / surchargent celles du dessus.
+   ---------------------------------------------------------------------- */
+:root {
+  --bg-primary: #f6f7fb;
+  --border-color: #e2e5ec;
+  --radius: 10px;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 6px 16px rgba(16, 24, 40, 0.10);
+}
+
+button { cursor: pointer; background: #fff; transition: background 0.15s, border-color 0.15s; }
+button:hover { background: #f3f4f8; }
+.btn-primary { background-color: var(--primary-color); }
+.btn-primary:hover { background-color: var(--primary-hover); }
+input:focus, textarea:focus, select:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Panneau latéral : remplace la popup centrée pour actions et décisions. */
+.modal-overlay.drawer {
+  align-items: stretch;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.35);
+}
+.drawer .modal {
+  max-width: 480px;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.22s ease;
+  box-shadow: -12px 0 32px rgba(15, 23, 42, 0.18);
+}
+.drawer.active .modal { transform: translateX(0); }
+.drawer .modal-header {
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+.drawer .modal-header h3 { font-size: 1rem; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
+.drawer .modal-footer, .drawer-footer {
+  margin: 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-color);
+  background: #fff;
+  position: sticky;
+  bottom: 0;
+  flex-shrink: 0;
+}
+.drawer-body .drawer-footer { margin: 16px -20px -16px; }
+.drawer #decisionStatus { padding: 8px 20px; }
+.drawer .frozen-banner { margin: 0 0 12px; }
+.btn-close { border: none; background: none; font-size: 1.4rem; line-height: 1; padding: 2px 8px; color: var(--text-muted); }
+.btn-close:hover { background: #f3f4f8; }
+
+.drawer .form-section { border: none; padding: 0; margin-bottom: 18px; }
+.drawer .form-section h4 {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.drawer .form-group select { height: 34px; background: #fff; }
+
+/* Kanban */
+.kanban-board { gap: 12px; padding-bottom: 4px; }
+.kanban-col { background: #eceef4; border-radius: var(--radius); padding: 10px; }
+.kanban-col-header { gap: 8px; justify-content: flex-start; }
+.kanban-col-title { flex: 1; }
+.kanban-col-count { background: #fff; color: var(--text-muted); font-weight: 600; box-shadow: var(--shadow-sm); }
+.kanban-col.drag-over { background: #dbe6fd; border: 2px dashed var(--primary-color); }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex-shrink: 0; }
+.status-dot.st-progress { background: #3b82f6; }
+.status-dot.st-waiting { background: #f59e0b; }
+.status-dot.st-blocked { background: #ef4444; }
+.status-dot.st-done { background: #10b981; }
+
+.card { border-radius: var(--radius); box-shadow: var(--shadow-sm); cursor: pointer; border: 1px solid var(--border-color); border-left: 4px solid #3b82f6; }
+.card:hover { box-shadow: var(--shadow-md); }
+.card[draggable="true"]:active { cursor: grabbing; }
+.card-header { padding-right: 0; }
+.card-project { font-weight: 700; color: var(--primary-color); text-transform: uppercase; font-size: 0.7rem; }
+.card-id { font-size: 0.66rem; background: #f3f4f6; padding: 1px 6px; border-radius: 4px; color: #4b5563; }
+.tag { border-radius: 999px; padding: 2px 8px; }
+.tag-prio { background: #f3f4f6; }
+.avatar-line { display: inline-flex; align-items: center; gap: 6px; }
+.avatar {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #e0e7ff; color: #3730a3;
+  font-size: 0.6rem; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.due.overdue { color: #b91c1c; font-weight: 600; }
+
+/* La bordure de priorité doit rester après `border-left` ci-dessus (même spécificité, ordre de déclaration). */
+.card.prio-Haute, .card.prio-High, .card.prio-P1 { border-left-color: #ef4444; }
+.card.prio-Moyenne, .card.prio-Medium, .card.prio-P2 { border-left-color: #f59e0b; }
+.card.prio-Basse, .card.prio-Low, .card.prio-P3 { border-left-color: #10b981; }
+
+/* Tableau */
+.table-container { border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+th { white-space: nowrap; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); z-index: 1; }
+th[data-sort] { cursor: pointer; user-select: none; }
+th[data-sort]:hover { color: var(--text-main); }
+th.sorted { color: var(--primary-color); }
+th.sorted::after { content: " " attr(data-dir); font-size: 0.6rem; }
+tbody tr { cursor: pointer; }
+td { vertical-align: middle; }
+.col-id { font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+.col-desc { max-width: 420px; }
+.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+.chip { background: #eef2ff; color: #3730a3; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+.prio-pill { border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; font-weight: 600; background: #f3f4f6; color: #374151; }
+.prio-pill-High, .prio-pill-Haute, .prio-pill-P1 { background: #fee2e2; color: #b91c1c; }
+.prio-pill-Medium, .prio-pill-Moyenne, .prio-pill-P2 { background: #fef3c7; color: #92400e; }
+.prio-pill-Low, .prio-pill-Basse, .prio-pill-P3 { background: #d1fae5; color: #047857; }
+.status-select { border-radius: 999px; padding: 3px 8px; font-size: 0.75rem; font-weight: 600; background: #f3f4f6; }
+.status-select.st-progress { background: #dbeafe; color: #1d4ed8; }
+.status-select.st-waiting { background: #fef3c7; color: #92400e; }
+.status-select.st-blocked { background: #fee2e2; color: #b91c1c; }
+.status-select.st-done { background: #d1fae5; color: #047857; }
+.table-empty { text-align: center; color: var(--text-muted); padding: 40px 0; cursor: default; }
