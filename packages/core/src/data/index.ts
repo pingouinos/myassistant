@@ -379,6 +379,44 @@ export class SheetRepository<T extends Entity> {
     return entities.filter(e => (e as Entity).status !== 'deleted');
   }
 
+  /**
+   * Attribue un id (et createdAt/updatedAt/status s'ils sont vides) aux lignes
+   * saisies à la main dans la feuille, qui comportent des données mais pas
+   * d'id — `findAll` les ignore sinon, silencieusement. Une seule écriture ;
+   * retourne le nombre de lignes complétées.
+   */
+  backfillMissingIds(): number {
+    if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return 0;
+
+    const columnCount = sheet.getLastColumn();
+    const idIndex = map['id'].index;
+    const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+    const now = new Date().toISOString();
+    let filled = 0;
+
+    values.forEach(row => {
+      const hasId = row[idIndex] !== '' && row[idIndex] !== null;
+      const hasContent = row.some(cell => String(cell ?? '').trim() !== '');
+      if (hasId || !hasContent) return;
+      const patch: Record<string, unknown> = { id: this.idGenerator!() };
+      (['createdAt', 'updatedAt'] as const).forEach(f => {
+        if (map[f] && String(row[map[f].index] ?? '') === '') patch[f] = now;
+      });
+      if (map['status'] && String(row[map['status'].index] ?? '') === '') patch['status'] = 'active';
+      Object.keys(patch).forEach(f => {
+        row[map[f].index] = serializeValue(patch[f], map[f].type);
+      });
+      filled++;
+    });
+
+    if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
+    return filled;
+  }
+
   findById(id: string): T | null {
     return this.findAll(true).find(e => e.id === id) || null;
   }

@@ -93,7 +93,10 @@ export function resolveStatusCode(rawStatus: string): string {
 }
 
 export function listActions(): ActionPayload[] {
-  return actionsRepo().findAll().map(toPayload);
+  const repo = actionsRepo();
+  // Les lignes saisies directement dans le GSheet n'ont pas d'id : sans lui elles seraient ignorées (et non modifiables).
+  repo.backfillMissingIds();
+  return repo.findAll().map(toPayload);
 }
 
 export function createAction(payload: ActionPayload): ActionPayload {
