@@ -1000,6 +1000,43 @@ classeur d'un seul projet (comme `Resources`), pas dans `core/referentiel` :
 contrairement à `LABELS`, ce n'est pas un vocabulaire partagé entre
 `rag`/`backlog`/`planner`.
 
+**Journal des mutations (`TASK_HISTORY`, micro-versions).** Onglet append-only
+du classeur `planner` (`Date`, `Author`, `Operation`, `EntityId`, `Before`,
+`After` ; créé à la première écriture). Alimenté **côté serveur uniquement**,
+par `service/tasks.ts` (`createTask`, `updateTask`, `updateTaskSchedule`,
+`deleteTask`, `addDependency`, `removeDependency`, `reorderTask`) — jamais
+depuis l'UI. Chaque mutation prend un instantané des tâches avant écriture, puis
+journalise en **un seul `setValues`**, sous le verrou déjà tenu, le delta
+(champs modifiés seulement, JSON dans `Before`/`After`) de la tâche visée
+(`Operation` = `create`/`update`/`reschedule`/`delete`/`add_dependency`/
+`remove_dependency`/`reorder`) et de chaque tâche touchée en cascade
+(`Operation` = `cascade`, `cascade_create`, `cascade_delete`). `Author` =
+`Session.getActiveUser()`. Un échec du journal est consigné (`Logger`) mais ne
+fait jamais échouer une mutation déjà écrite dans `Tasks`.
+
+*Éditions directes dans le Sheet.* Le hash de l'état courant des tâches
+(`DriveIndex.contentHash` sur une sérialisation triée par id, sans ordre de
+lignes ni `row`/`conflict`) est mémorisé en `ScriptProperties` (clé par
+classeur) à la fin de chaque mutation. À chaque lecture **fraîche** de la
+feuille (cache vide ou « Refresh »), un hash différent produit une entrée
+synthétique `direct_sheet_edit` (`Before`/`After` = les deux hashes ; pas le
+détail, seul le hash est conservé). Limites assumées : une édition directe n'est
+vue qu'à la prochaine lecture fraîche (le cache `TASKS` vit jusqu'à 6 h), et
+plusieurs éditions entre deux lectures n'en font qu'une entrée. Premier appel
+sur un classeur : amorçage du hash, aucune entrée.
+
+*Volumétrie, purge, archivage.* Estimation (non mesurée sur données réelles à
+ce jour) : ~150–300 caractères par entrée, 6 cellules ; un glissement de tâche
+qui cascade sur 20 tâches ≈ 20 entrées ≈ 5 Ko. La limite à surveiller est
+celle du classeur (10 M de cellules, partagée avec `Tasks`), soit ≈ 1,6 M
+entrées. `getHistoryStats()` (`service/history.ts`) renvoie entrées, caractères
+et cellules pour la mesure réelle. Stratégie de purge : jamais de suppression
+silencieuse ; passé un seuil (à fixer après mesure, ordre de grandeur 200 000
+entrées), un administrateur copie les lignes les plus anciennes vers un classeur
+d'archive `MyAssistant_Planner_Archive_<année>` puis les retire. Le caractère
+« append-only » est une convention de l'application (aucune API de modification) :
+l'onglet reste éditable par quiconque a accès au classeur.
+
 L'ancien onglet `Admins` reste lisible temporairement et chaque ligne y vaut
 `admin`. Son absence ou une liste vide conserve le mode ouvert historique. La
 première modification d'accès migre atomiquement le classeur vers `Users` et

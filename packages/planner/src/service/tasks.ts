@@ -22,6 +22,7 @@ import { CACHE_KEYS, cacheGet, cacheSet, cacheRemove } from './cache';
 import { formatDateForClient, formatDateForSheet, parseDependencies, joinDependencies, parseBoolean, clamp } from './utils';
 import { getTagsList, ensureTagsRegistered, TagDef } from './tags';
 import { Ids } from '@myassistant/core';
+import { snapshotTasks, diffSnapshots, appendHistory, detectDirectEdit, recordKnownHash } from './history';
 
 export interface ProjectData {
   schema: Schema;
@@ -39,6 +40,8 @@ export function getProjectData(forceRefresh: boolean): ProjectData {
   let tasks = forceRefresh ? null : cacheGet<Task[]>(CACHE_KEYS.TASKS);
   if (!tasks) {
     tasks = readAllTasksFromSheet(schema);
+    const fresh = tasks;
+    safeJournal(() => detectDirectEdit(fresh));
     cacheSet(CACHE_KEYS.TASKS, tasks);
     rebuildIdRowMap(schema);
   }
@@ -53,6 +56,8 @@ export function getCriticalPath(): CriticalPathResult {
   let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
   if (!tasks) {
     tasks = readAllTasksFromSheet(schema);
+    const fresh = tasks;
+    safeJournal(() => detectDirectEdit(fresh));
     cacheSet(CACHE_KEYS.TASKS, tasks);
     rebuildIdRowMap(schema);
   }
@@ -96,7 +101,8 @@ export function createTask(taskFormData: TaskFormData): TaskResult {
 
     const sheet = getTasksSheet();
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
+    const before = snapshotTasks(tasks);
 
     const task = normalizeIncomingTask(taskFormData) as Task;
     task.id = id;
@@ -119,6 +125,7 @@ export function createTask(taskFormData: TaskFormData): TaskResult {
       task.end = selfUpdate.end;
     }
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('create', task.id, before, tasks);
 
     return Object.assign(task, { cascaded: result.updates, conflicts: result.conflicts });
   } finally {
@@ -138,8 +145,9 @@ export function updateTask(taskFormData: TaskFormData): TaskResult {
 
     const sheet = getTasksSheet();
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
     const existing = tasks.find(t => t.id === taskFormData.id);
+    const before = snapshotTasks(tasks);
 
     const task = normalizeIncomingTask(taskFormData) as Task;
     task.id = taskFormData.id!;
@@ -179,6 +187,7 @@ export function updateTask(taskFormData: TaskFormData): TaskResult {
     const result = applyCascadeAndRollup(tasks, [task.id], newlyAddedDeps.length > 0, extraParentSeeds);
     persistScheduleUpdates(result.updates, schema, sheet);
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('update', task.id, before, tasks);
 
     return Object.assign(task, { cascaded: result.updates, conflicts: result.conflicts });
   } finally {
@@ -206,8 +215,9 @@ export function updateTaskSchedule(id: string, startISO: string, endISO: string)
     if (!schema.map.start || !schema.map.end) throw new Error('Date columns not found in the sheet.');
 
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
     const t = tasks.find(x => x.id === id);
+    const before = snapshotTasks(tasks);
     if (t && t.locked) {
       throw new Error('This task is locked: edit its dates manually via the task form instead of dragging it.');
     }
@@ -227,6 +237,7 @@ export function updateTaskSchedule(id: string, startISO: string, endISO: string)
     const result = applyCascadeAndRollup(tasks, [id], false, extraParentSeeds);
     persistScheduleUpdates(result.updates, schema, sheet);
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('reschedule', id, before, tasks);
 
     return { id, start: startISO, end: endISO, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
@@ -251,8 +262,9 @@ export function deleteTask(id: string): DeleteResult {
     const sheet = getTasksSheet();
 
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
 
+    const before = snapshotTasks(tasks);
     const deletedTask = tasks.find(t => t.id === id);
     const formerParent = deletedTask ? deletedTask.parent : '';
 
@@ -288,6 +300,7 @@ export function deleteTask(id: string): DeleteResult {
     }
 
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('delete', id, before, tasks);
     return { id, deletedIds: idsToDelete, affected: affectedIds, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
     lock.releaseLock();
@@ -312,10 +325,11 @@ export function addDependency(fromId: string, toId: string): DependencyResult {
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
 
     const target = tasks.find(t => t.id === toId);
     const source = tasks.find(t => t.id === fromId);
+    const before = snapshotTasks(tasks);
     if (!target || !source) throw new Error('Source or target task not found.');
 
     if (tasks.some(t => t.parent === toId)) {
@@ -335,6 +349,7 @@ export function addDependency(fromId: string, toId: string): DependencyResult {
     const result = applyCascadeAndRollup(tasks, [toId], true);
     persistScheduleUpdates(result.updates, schema, sheet);
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('add_dependency', toId, before, tasks);
 
     return { id: toId, dependencies: target.dependencies, cascaded: result.updates, conflicts: result.conflicts };
   } finally {
@@ -357,9 +372,10 @@ export function removeDependency(fromId: string, toId: string): RemoveDependency
     if (!schema.map.dependencies) throw new Error('No "Dependencies" column found in the sheet.');
 
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
 
     const target = tasks.find(t => t.id === toId);
+    const before = snapshotTasks(tasks);
     if (!target) throw new Error('Target task not found.');
     target.dependencies = target.dependencies.filter(d => d !== fromId);
 
@@ -369,6 +385,7 @@ export function removeDependency(fromId: string, toId: string): RemoveDependency
 
     const conflicts = computeLockConflicts(tasks);
     cacheSet(CACHE_KEYS.TASKS, tasks);
+    journalMutation('remove_dependency', toId, before, tasks);
     return { id: toId, dependencies: target.dependencies, conflicts };
   } finally {
     lock.releaseLock();
@@ -386,7 +403,7 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
     const sheet = getTasksSheet();
 
     let tasks = cacheGet<Task[]>(CACHE_KEYS.TASKS);
-    if (!tasks) tasks = readAllTasksFromSheet(schema);
+    if (!tasks) tasks = loadTasksUnderLock(schema);
 
     const dragged = tasks.find(t => t.id === draggedId);
     const target = tasks.find(t => t.id === targetId);
@@ -414,6 +431,10 @@ export function reorderTask(draggedId: string, targetId: string, insertBefore: b
     // Reconstruire le cache une seule fois après toutes les modifications
     rebuildIdRowMap(schema);
     cacheRemove(CACHE_KEYS.TASKS);
+    // Le hash ignore l'ordre des lignes (history.serializeTasks) : pas de recordKnownHash ici.
+    safeJournal(() => appendHistory([{
+      operation: 'reorder', entityId: draggedId, before: null, after: { relativeTo: targetId, insertBefore }
+    }]));
 
     return { moved: true };
   } finally {
@@ -440,6 +461,30 @@ export function effectiveParent(task: Task, tasks: Task[]): string {
   if (!task.parent || task.parent === task.id) return '';
   const parentTask = tasks.find(t => t.id === task.parent);
   return (parentTask && parentTask.start && parentTask.end) ? task.parent : '';
+}
+
+/** Lecture fraîche de la feuille par une mutation (cache vide) : détecte au passage une édition directe. */
+function loadTasksUnderLock(schema: Schema): Task[] {
+  const tasks = readAllTasksFromSheet(schema);
+  safeJournal(() => detectDirectEdit(tasks, true));
+  return tasks;
+}
+
+/** Un échec du journal ne doit jamais annuler (ni faire échouer) une mutation déjà écrite dans Tasks. */
+function safeJournal(fn: () => void): void {
+  try {
+    fn();
+  } catch (e) {
+    Logger.log(`[planner] TASK_HISTORY: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+/** Écrit en un seul lot les deltas de la mutation, puis mémorise le nouveau hash de référence. */
+function journalMutation(operation: string, primaryId: string, before: ReturnType<typeof snapshotTasks>, tasks: Task[]): void {
+  safeJournal(() => {
+    appendHistory(diffSnapshots(before, tasks, operation, primaryId));
+    recordKnownHash(tasks);
+  });
 }
 
 function persistScheduleUpdates(updates: CascadeResult['updates'], schema: Schema, sheet: GoogleAppsScript.Spreadsheet.Sheet): void {
