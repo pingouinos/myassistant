@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : f5fdb10 — 2026-10-09T13:29:17.110Z
+ * Build   : f66cc04 — 2026-10-09T14:18:41.834Z
  */
-var BUILD_INFO = { sha: 'f5fdb10', date: '2026-10-09T13:29:17.110Z' };
+var BUILD_INFO = { sha: 'f66cc04', date: '2026-10-09T14:18:41.834Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -496,17 +496,29 @@ var App = (() => {
       const lastCol = sheet.getLastColumn();
       if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
       const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim());
+      const lowerHeaders = headers.map((h) => h.toLowerCase());
+      const claimed = /* @__PURE__ */ new Set();
+      const created = [];
       const map = {};
       Object.keys(this.schema).forEach((field) => {
         const fieldSchema = this.schema[field];
-        const index = headers.indexOf(fieldSchema.column);
+        let index = headers.indexOf(fieldSchema.column);
+        if (index === -1 && fieldSchema.aliases) {
+          index = lowerHeaders.findIndex((h, i) => !claimed.has(i) && fieldSchema.aliases.some((a) => a.toLowerCase() === h));
+        }
+        if (index === -1 && fieldSchema.autoCreate) {
+          index = lastCol + created.length;
+          created.push(fieldSchema.column);
+        }
         if (index === -1) {
           throw new SchemaError(
             `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(", ")}`
           );
         }
+        claimed.add(index);
         map[field] = { column: fieldSchema.column, index, type: fieldSchema.type };
       });
+      if (created.length) sheet.getRange(1, lastCol + 1, 1, created.length).setValues([created]);
       this.columnMapCache = map;
       return map;
     }
@@ -1772,20 +1784,21 @@ ${stack}`
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
-    id: { column: "id", type: "string" },
-    projectCode: { column: "projectCode", type: "string" },
-    description: { column: "description", type: "string" },
-    owner: { column: "owner", type: "string" },
-    dueDate: { column: "dueDate", type: "string" },
-    statusCode: { column: "statusCode", type: "string" },
-    priority: { column: "priority", type: "string" },
-    frequency: { column: "frequency", type: "string" },
-    type: { column: "type", type: "string" },
-    comments: { column: "comments", type: "string" },
-    sourceId: { column: "sourceId", type: "string" },
-    createdAt: { column: "createdAt", type: "date" },
-    updatedAt: { column: "updatedAt", type: "date" },
-    status: { column: "status", type: "string" }
+    // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
+    id: { column: "id", type: "string", autoCreate: true },
+    projectCode: { column: "projectCode", type: "string", aliases: ["Project"] },
+    description: { column: "description", type: "string", aliases: ["Action"] },
+    owner: { column: "owner", type: "string", aliases: ["Owner/ Involved Persons", "Owner"] },
+    dueDate: { column: "dueDate", type: "string", aliases: ["Due Date"] },
+    statusCode: { column: "statusCode", type: "string", aliases: ["Status"] },
+    priority: { column: "priority", type: "string", aliases: ["Priority"] },
+    frequency: { column: "frequency", type: "string", aliases: ["Frequency"] },
+    type: { column: "type", type: "string", aliases: ["Action Type", "Nature"] },
+    comments: { column: "comments", type: "string", aliases: ["Notes"] },
+    sourceId: { column: "sourceId", type: "string", autoCreate: true },
+    createdAt: { column: "createdAt", type: "date", autoCreate: true },
+    updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
+    status: { column: "status", type: "string", autoCreate: true }
   };
   function actionsRepo() {
     return new SheetRepository(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
