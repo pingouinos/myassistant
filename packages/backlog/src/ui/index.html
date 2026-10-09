@@ -150,7 +150,8 @@
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
-          <input type="text" id="inputProject"data-i18n-placeholder="placeholder.project">
+          <input type="text" id="inputProject" list="projectOptions" autocomplete="off" data-i18n-placeholder="placeholder.project">
+          <datalist id="projectOptions"></datalist>
         </div>
         <div class="form-group">
           <label data-i18n="form.owner"></label>
@@ -160,7 +161,7 @@
 
       <div class="form-group">
         <label data-i18n="form.description"></label>
-        <textarea id="inputDescription" rows="3" required data-i18n-placeholder="placeholder.description"></textarea>
+        <textarea id="inputDescription" rows="5" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
 </details>
@@ -214,7 +215,7 @@
 <summary data-i18n="section.notes"></summary>
       <div class="form-group">
         <label data-i18n="form.notes"></label>
-        <textarea id="inputComments" rows="6" data-i18n-placeholder="placeholder.notes"></textarea>
+        <textarea id="inputComments" rows="8" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
 </details>
 
