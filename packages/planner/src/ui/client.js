@@ -1572,7 +1572,9 @@ function renderTagsTable_() {
 
 function handleAddTag_(event) {
   event.preventDefault();
-  var nameInput = document.getElementById('tagName');
+  // Not id="tagName": on a <form>, a child with that id shadows form.tagName
+  // and breaks html2canvas ("tagName.indexOf is not a function") on PNG export.
+  var nameInput = document.getElementById('tagLabelInput');
   var colorInput = document.getElementById('tagColor');
   saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
     nameInput.value = '';
