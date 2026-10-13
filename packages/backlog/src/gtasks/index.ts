@@ -22,6 +22,10 @@ export interface TasksSyncResult {
   reopenedInBacklog: number;
   closedInGoogle: number;
   reopenedInGoogle: number;
+  /** Actions d'un ancien ACTIONS reconnues par leur « Task ID » et liées. */
+  linked: number;
+  /** Doublons d'une synchro précédente supprimés (status `deleted`). */
+  duplicatesRemoved: number;
 }
 
 function readAllTasks_(): GoogleTaskLite[] {
@@ -74,7 +78,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const doneCode = resolveStatusCode('Done').toLowerCase();
     const isDone = (a: ActionEntity): boolean => (a.statusCode || '').toLowerCase() === doneCode;
 
-    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '' })));
+    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '', legacyTaskId: a.legacyTaskId || '' })));
 
     // Une liste nommée comme un label Gmail (D-024) range ses tâches dans ce
     // projet ; Gmail inaccessible, on compare aux projets de PROJECTS ; sinon
@@ -115,6 +119,9 @@ export function syncGoogleTasks(): TasksSyncResult {
     const patchOf = (id: string) => (patches[id] = patches[id] || { id });
     plan.backlogUpdates.forEach(u => { patchOf(u.actionId).statusCode = u.done ? doneStatus : notStarted; });
     plan.urlUpdates.forEach(u => { patchOf(u.actionId).sourceUrl = u.sourceUrl; });
+    plan.linkUpdates.forEach(u => { patchOf(u.actionId).sourceId = u.sourceId; });
+    // Suppression douce (status `deleted`) : réversible depuis la feuille.
+    plan.duplicates.forEach(id => { patchOf(id).status = 'deleted'; });
     repo.updateMany(Object.keys(patches).map(id => patches[id]));
 
     plan.googleUpdates.forEach(u => {
@@ -129,7 +136,9 @@ export function syncGoogleTasks(): TasksSyncResult {
       closedInBacklog: plan.backlogUpdates.filter(u => u.done).length,
       reopenedInBacklog: plan.backlogUpdates.filter(u => !u.done).length,
       closedInGoogle: plan.googleUpdates.filter(u => u.done).length,
-      reopenedInGoogle: plan.googleUpdates.filter(u => !u.done).length
+      reopenedInGoogle: plan.googleUpdates.filter(u => !u.done).length,
+      linked: plan.linkUpdates.length,
+      duplicatesRemoved: plan.duplicates.length
     };
   } finally {
     lock.releaseLock();

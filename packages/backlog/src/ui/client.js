@@ -41,6 +41,7 @@ const STRINGS = {
     'gtasks.run': 'Synchroniser maintenant',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} tâche(s) importée(s), {closedInBacklog} action(s) terminée(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} tâche(s) terminée(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
+    'gtasks.linked': ' {linked} action(s) reconnue(s) par leur « Task ID », {duplicatesRemoved} doublon(s) supprimé(s).',
     'gtasks.autoOn': 'Synchro automatique activée.',
     'gtasks.autoOff': 'Synchro automatique désactivée.',
     'check.run': 'Vérifier l\'installation',
@@ -181,6 +182,7 @@ const STRINGS = {
     'gtasks.run': 'Sync now',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
+    'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
     'gtasks.autoOn': 'Automatic sync on.',
     'gtasks.autoOff': 'Automatic sync off.',
     'check.run': 'Check installation',
@@ -1375,7 +1377,7 @@ function handleSyncGoogleTasks() {
   report.textContent = t('common.loading');
   google.script.run
     .withSuccessHandler(function (r) {
-      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r)) + '</div>';
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r) + (r.linked || r.duplicatesRemoved ? t('gtasks.linked', r) : '')) + '</div>';
       fetchServerData();
     })
     .withFailureHandler(function (err) {

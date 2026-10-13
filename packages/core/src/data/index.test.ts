@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deserializeValue, serializeValue, mergePartitionRows, partitionSheetName, MODULE_WRITERS, Entity, checkSheetHeaders } from './index';
+import { deserializeValue, serializeValue, mergePartitionRows, partitionSheetName, MODULE_WRITERS, Entity, checkSheetHeaders, schemaColumns } from './index';
 
 describe('serializeValue', () => {
   it('joins a stringArray with ", "', () => {
@@ -131,5 +131,11 @@ describe('checkSheetHeaders', () => {
 
   it('is ok when every expected header is present', () => {
     expect(checkSheetHeaders('LOGS', ['a', 'b'], ['b', 'a'], 2).status).toBe('ok');
+  });
+});
+
+describe('schemaColumns', () => {
+  it('leaves optional columns out of a new sheet', () => {
+    expect(schemaColumns({ id: { column: 'id' }, legacy: { column: 'Task ID', optional: true } })).toEqual(['id']);
   });
 });
