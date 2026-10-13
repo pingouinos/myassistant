@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : f4a3f66 — 2026-10-13T14:04:21.459Z
+ * Build   : 61892e5 — 2026-10-13T14:12:00.757Z
  */
-var BUILD_INFO = { sha: 'f4a3f66', date: '2026-10-13T14:04:21.459Z' };
+var BUILD_INFO = { sha: '61892e5', date: '2026-10-13T14:12:00.757Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -389,7 +389,7 @@ var App = (() => {
 
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
-    return Object.values(schema).map((f) => f.column);
+    return Object.values(schema).filter((f) => !f.optional).map((f) => f.column);
   }
   var MODULE_WRITERS = ["rag", "backlog", "planner"];
   function partitionSheetName(base, writer) {
@@ -519,6 +519,7 @@ var App = (() => {
           index = lastCol + created.length;
           created.push(fieldSchema.column);
         }
+        if (index === -1 && fieldSchema.optional) return;
         if (index === -1) {
           throw new SchemaError(
             `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(", ")}`

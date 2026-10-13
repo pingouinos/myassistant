@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : f4a3f66 — 2026-10-13T14:04:21.225Z
+ * Build   : 61892e5 — 2026-10-13T14:12:00.579Z
  */
-var BUILD_INFO = { sha: 'f4a3f66', date: '2026-10-13T14:04:21.225Z' };
+var BUILD_INFO = { sha: '61892e5', date: '2026-10-13T14:12:00.579Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -379,7 +379,7 @@ var App = (() => {
 
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
-    return Object.values(schema).map((f) => f.column);
+    return Object.values(schema).filter((f) => !f.optional).map((f) => f.column);
   }
   var MODULE_WRITERS = ["rag", "backlog", "planner"];
   function partitionSheetName(base, writer) {
@@ -511,6 +511,7 @@ var App = (() => {
           index = lastCol + created.length;
           created.push(fieldSchema.column);
         }
+        if (index === -1 && fieldSchema.optional) return;
         if (index === -1) {
           throw new SchemaError(
             `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(", ")}`
@@ -2110,6 +2111,7 @@ ${stack}`
     comments: { column: "comments", type: "string", aliases: ["Notes"] },
     sourceId: { column: "sourceId", type: "string", autoCreate: true },
     sourceUrl: { column: "sourceUrl", type: "string", autoCreate: true },
+    legacyTaskId: { column: "Task ID", type: "string", aliases: ["Task ID", "TaskID", "Google Task ID"], optional: true },
     createdAt: { column: "createdAt", type: "date", autoCreate: true },
     updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
     status: { column: "status", type: "string", autoCreate: true }
@@ -2454,15 +2456,30 @@ ${stack}`
     const time = value instanceof Date ? value.getTime() : new Date(value || 0).getTime();
     return isNaN(time) ? 0 : time;
   }
+  function legacyKey(value) {
+    const raw = String(value || "").trim();
+    return raw.split(/[:/=]/).pop() || "";
+  }
   function planTasksSync(tasks, actions) {
     const bySource = {};
+    const byLegacy = {};
     actions.forEach((action) => {
       if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
+      const key = legacyKey(action.legacyTaskId);
+      if (key && !byLegacy[key]) byLegacy[key] = action;
     });
-    const plan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] };
+    const plan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] };
     tasks.forEach((task) => {
       if (!task.title || !task.title.trim()) return;
-      const action = bySource[gtaskSourceId(task.listId, task.id)];
+      const sourceId = gtaskSourceId(task.listId, task.id);
+      const linked = bySource[sourceId];
+      const legacy = byLegacy[task.id];
+      let action = linked;
+      if (legacy && legacy !== linked) {
+        if (linked) plan.duplicates.push(linked.id);
+        plan.linkUpdates.push({ actionId: legacy.id, sourceId });
+        action = legacy;
+      }
       if (!action) {
         if (!task.completed) plan.toCreate.push(task);
         return;
@@ -2528,7 +2545,7 @@ ${stack}`
       const actions = repo.findAll();
       const doneCode = resolveStatusCode("Done").toLowerCase();
       const isDone = (a) => (a.statusCode || "").toLowerCase() === doneCode;
-      const plan = planTasksSync(tasks, actions.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "" })));
+      const plan = planTasksSync(tasks, actions.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "", legacyTaskId: a.legacyTaskId || "" })));
       const labels = readGmailLabels();
       const projects = Referentiel.projects();
       const projectOf = (listTitle) => {
@@ -2566,6 +2583,12 @@ ${stack}`
       plan.urlUpdates.forEach((u) => {
         patchOf(u.actionId).sourceUrl = u.sourceUrl;
       });
+      plan.linkUpdates.forEach((u) => {
+        patchOf(u.actionId).sourceId = u.sourceId;
+      });
+      plan.duplicates.forEach((id) => {
+        patchOf(id).status = "deleted";
+      });
       repo.updateMany(Object.keys(patches).map((id) => patches[id]));
       plan.googleUpdates.forEach((u) => {
         const patch = u.done ? { status: "completed" } : { status: "needsAction", completed: null };
@@ -2577,7 +2600,9 @@ ${stack}`
         closedInBacklog: plan.backlogUpdates.filter((u) => u.done).length,
         reopenedInBacklog: plan.backlogUpdates.filter((u) => !u.done).length,
         closedInGoogle: plan.googleUpdates.filter((u) => u.done).length,
-        reopenedInGoogle: plan.googleUpdates.filter((u) => !u.done).length
+        reopenedInGoogle: plan.googleUpdates.filter((u) => !u.done).length,
+        linked: plan.linkUpdates.length,
+        duplicatesRemoved: plan.duplicates.length
       };
     } finally {
       lock.releaseLock();
@@ -4348,6 +4373,7 @@ const STRINGS = {
     'gtasks.run': 'Synchroniser maintenant',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} t\xE2che(s) import\xE9e(s), {closedInBacklog} action(s) termin\xE9e(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} t\xE2che(s) termin\xE9e(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
+    'gtasks.linked': ' {linked} action(s) reconnue(s) par leur \xAB Task ID \xBB, {duplicatesRemoved} doublon(s) supprim\xE9(s).',
     'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
     'gtasks.autoOff': 'Synchro automatique d\xE9sactiv\xE9e.',
     'check.run': 'V\xE9rifier l\\'installation',
@@ -4488,6 +4514,7 @@ const STRINGS = {
     'gtasks.run': 'Sync now',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
+    'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
     'gtasks.autoOn': 'Automatic sync on.',
     'gtasks.autoOff': 'Automatic sync off.',
     'check.run': 'Check installation',
@@ -5682,7 +5709,7 @@ function handleSyncGoogleTasks() {
   report.textContent = t('common.loading');
   google.script.run
     .withSuccessHandler(function (r) {
-      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r)) + '</div>';
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r) + (r.linked || r.duplicatesRemoved ? t('gtasks.linked', r) : '')) + '</div>';
       fetchServerData();
     })
     .withFailureHandler(function (err) {
