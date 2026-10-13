@@ -78,7 +78,7 @@ export const api = {
   revokeDecision(id: string): DecisionPayload {
     return revokeDecision(id);
   },
-  getDecisionRefData(): { projects: Array<{ code: string; label: string }> } {
+  getDecisionRefData(): ReturnType<typeof listDecisionRefData> {
     return listDecisionRefData();
   },
   /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
