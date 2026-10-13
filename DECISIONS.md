@@ -391,6 +391,9 @@ et à réparer pour un gain devenu nul. Un module = un classeur = un réglage.
   divergence, le côté modifié le plus récemment l'emporte (`updated` de la tâche contre
   `updatedAt` de l'action) : aucun état à mémoriser entre deux passages ;
 - ne pousse jamais vers Google une action créée dans backlog.
+- garde dans `sourceUrl` le lien d'origine de la tâche, affiché 🔗 dans la web app : le
+  mail d'où elle a été créée, sinon le document ou l'espace Chat qui l'a assignée, sinon
+  la tâche elle-même. Les actions déjà liées le reçoivent au passage suivant.
 
 Déclenchement : bouton « Synchroniser maintenant » et déclencheur facultatif toutes les
 15 minutes, tous deux dans les Réglages. Ne contredit pas D-022 : Google Tasks est un

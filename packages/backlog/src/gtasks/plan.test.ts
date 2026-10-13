@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GoogleTaskLite, LinkedActionLite, gtaskDueDate, gtaskSourceId, planTasksSync } from './plan';
+import { GoogleTaskLite, LinkedActionLite, gtaskDueDate, gtaskSourceId, gtaskSourceUrl, planTasksSync } from './plan';
 
 function task(overrides: Partial<GoogleTaskLite> = {}): GoogleTaskLite {
   return {
@@ -11,12 +11,13 @@ function task(overrides: Partial<GoogleTaskLite> = {}): GoogleTaskLite {
     due: '',
     completed: false,
     updated: '2026-10-08T10:00:00.000Z',
+    sourceUrl: '',
     ...overrides
   };
 }
 
 function action(overrides: Partial<LinkedActionLite> = {}): LinkedActionLite {
-  return { id: 'ACT-000001', sourceId: gtaskSourceId('L1', 'T1'), done: false, updatedAt: '2026-10-08T09:00:00.000Z', ...overrides };
+  return { id: 'ACT-000001', sourceId: gtaskSourceId('L1', 'T1'), done: false, updatedAt: '2026-10-08T09:00:00.000Z', sourceUrl: '', ...overrides };
 }
 
 describe('planTasksSync', () => {
@@ -77,5 +78,23 @@ describe('gtaskDueDate', () => {
   it('keeps only the date the API stores', () => {
     expect(gtaskDueDate('2026-08-15T00:00:00.000Z')).toBe('2026-08-15');
     expect(gtaskDueDate('')).toBe('');
+  });
+});
+
+describe('source link', () => {
+  it('prefers the email the task was created from, then the assigning doc or space, then the task itself', () => {
+    const view = 'https://tasks.google.com/task/abc';
+    expect(gtaskSourceUrl({ links: [{ type: 'email', link: 'https://mail.google.com/mail/#all/123' }], webViewLink: view }))
+      .toBe('https://mail.google.com/mail/#all/123');
+    expect(gtaskSourceUrl({ assignmentInfo: { linkToTask: 'https://docs.google.com/document/d/x' }, webViewLink: view }))
+      .toBe('https://docs.google.com/document/d/x');
+    expect(gtaskSourceUrl({ webViewLink: view })).toBe(view);
+    expect(gtaskSourceUrl({})).toBe('');
+  });
+
+  it('fills in the link of an action that was already linked, once', () => {
+    const url = 'https://mail.google.com/mail/#all/123';
+    expect(planTasksSync([task({ sourceUrl: url })], [action()]).urlUpdates).toEqual([{ actionId: 'ACT-000001', sourceUrl: url }]);
+    expect(planTasksSync([task({ sourceUrl: url })], [action({ sourceUrl: url })]).urlUpdates).toEqual([]);
   });
 });

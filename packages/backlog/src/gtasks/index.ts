@@ -9,7 +9,7 @@
 
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
 import { ActionEntity, actionsRepo, matchCode, resolveStatusCode } from '../service';
-import { GoogleTaskLite, planTasksSync, gtaskSourceId, gtaskDueDate } from './plan';
+import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
 
 const TRIGGER_HANDLER = 'onSyncGoogleTasks';
 const AUTO_SYNC_MINUTES = 15;
@@ -42,7 +42,9 @@ function readAllTasks_(): GoogleTaskLite[] {
             notes: item.notes || '',
             due: item.due || '',
             completed: item.status === 'completed',
-            updated: item.updated || ''
+            updated: item.updated || '',
+            // `webViewLink` et `assignmentInfo` ne sont pas encore dans les types Apps Script.
+            sourceUrl: gtaskSourceUrl(item as GoogleTaskLinks)
           });
         });
         taskToken = page.nextPageToken;
@@ -71,7 +73,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const doneCode = resolveStatusCode('Done').toLowerCase();
     const isDone = (a: ActionEntity): boolean => (a.statusCode || '').toLowerCase() === doneCode;
 
-    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt })));
+    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '' })));
 
     // Une liste nommée comme un projet (code ou libellé) range ses tâches
     // dans ce projet ; sinon l'action reste sans projet.
@@ -96,11 +98,17 @@ export function syncGoogleTasks(): TasksSyncResult {
       type: 'Google Tasks',
       comments: task.notes,
       sourceId: gtaskSourceId(task.listId, task.id),
+      sourceUrl: task.sourceUrl,
       status: 'active'
     })));
 
     const doneStatus = resolveStatusCode('Done');
-    repo.updateMany(plan.backlogUpdates.map(u => ({ id: u.actionId, statusCode: u.done ? doneStatus : notStarted })));
+    // Un seul updateMany : état et lien d'origine d'une même action fusionnés.
+    const patches: Record<string, { id: string } & Partial<ActionEntity>> = {};
+    const patchOf = (id: string) => (patches[id] = patches[id] || { id });
+    plan.backlogUpdates.forEach(u => { patchOf(u.actionId).statusCode = u.done ? doneStatus : notStarted; });
+    plan.urlUpdates.forEach(u => { patchOf(u.actionId).sourceUrl = u.sourceUrl; });
+    repo.updateMany(Object.keys(patches).map(id => patches[id]));
 
     plan.googleUpdates.forEach(u => {
       // `completed: null` est nécessaire pour rouvrir : sans lui l'API garde la date de fin.

@@ -59,6 +59,8 @@ const STRINGS = {
     'modal.newActionTitle': 'Nouvelle Action PMO',
     'modal.editActionTitle': "Éditer l'action {id}",
     'form.project': 'Projet',
+    'source.open': 'Ouvrir l\'origine (mail, document ou tâche Google)',
+    'source.link': '🔗 Ouvrir l\'origine de cette tâche',
     'form.owner': 'Porteur',
     'form.description': 'Description',
     'form.frequency': 'Fréquence',
@@ -194,6 +196,8 @@ const STRINGS = {
     'modal.newActionTitle': 'New PMO Action',
     'modal.editActionTitle': 'Edit action {id}',
     'form.project': 'Project',
+    'source.open': 'Open the origin (email, document or Google task)',
+    'source.link': '🔗 Open where this task came from',
     'form.owner': 'Owner',
     'form.description': 'Description',
     'form.frequency': 'Frequency',
@@ -562,6 +566,7 @@ function renderKanban() {
         <div class="card-title">
           ${escapeHtml(action.description)}
           ${action.comments ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
+          ${sourceLink(action)}
         </div>
         <div class="card-tags">
           ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
@@ -607,6 +612,7 @@ function renderTable() {
       <td>
         ${escapeHtml(action.description)}
         ${action.comments ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.comments)}">📝</span>` : ''}
+        ${sourceLink(action)}
       </td>
       <td>${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
@@ -722,6 +728,27 @@ function fillProjectOptions() {
     .map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
 }
 
+// Traçabilité (D-023) : lien vers le mail, le document ou la tâche Google
+// d'où vient l'action. Seuls les liens http(s) sont rendus cliquables.
+function safeUrl(url) {
+  return /^https?:\/\//i.test(url || '') ? url : '';
+}
+
+function sourceLink(action) {
+  const url = safeUrl(action.sourceUrl);
+  return url
+    ? `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">🔗</a>`
+    : '';
+}
+
+function showActionSource(action) {
+  const link = document.getElementById('actionSourceLink');
+  const url = safeUrl(action && action.sourceUrl);
+  link.style.display = url ? '' : 'none';
+  link.href = url || '#';
+  link.textContent = t('source.link');
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
@@ -731,6 +758,7 @@ function openModalForCreate() {
   fillProjectOptions();
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
+  showActionSource(null);
   document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
@@ -753,6 +781,7 @@ function openModalForEdit(id) {
   fillProjectOptions();
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
+  showActionSource(action);
   document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';

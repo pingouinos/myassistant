@@ -613,3 +613,15 @@ tbody tr:hover {
   margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;
   background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;
 }
+
+.source-link {
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.source-link-row {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #2563eb;
+}
