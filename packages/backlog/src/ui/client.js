@@ -1229,11 +1229,12 @@ function safeUrl(url) {
   return /^https?:\/\//i.test(url || '') ? url : '';
 }
 
+/** Provenance de la carte (« Google Tasks »), cliquable vers l'élément d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
-  return url
-    ? `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">🔗</a>`
-    : '';
+  const label = action.source ? `🔗 ${escapeHtml(action.source)}` : '🔗';
+  if (url) return `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">${label}</a>`;
+  return action.source ? `<span class="badge-item source-link">${escapeHtml(action.source)}</span>` : '';
 }
 
 function showActionSource(action) {
