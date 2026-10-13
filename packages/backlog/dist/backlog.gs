@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 1c54786 — 2026-10-13T16:01:20.787Z
+ * Build   : 8473cc9 — 2026-10-13T16:19:29.052Z
  */
-var BUILD_INFO = { sha: '1c54786', date: '2026-10-13T16:01:20.787Z' };
+var BUILD_INFO = { sha: '8473cc9', date: '2026-10-13T16:19:29.052Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1925,6 +1925,7 @@ ${stack}`
       P3: ["low", "basse", "bas", "faible"]
     }
   };
+  var NOT_A_TYPE = ["google tasks"];
   var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   function normalizeOne(field, value) {
     const text = value.trim();
@@ -1941,7 +1942,7 @@ ${stack}`
     const seen = /* @__PURE__ */ new Set();
     return text.split(",").map((v) => normalizeOne(field, v)).filter((v) => {
       const key = v.toLowerCase();
-      if (!v || seen.has(key)) return false;
+      if (!v || seen.has(key) || NOT_A_TYPE.includes(key)) return false;
       seen.add(key);
       return true;
     }).join(", ");
@@ -2119,6 +2120,7 @@ ${stack}`
     comments: { column: "comments", type: "string", aliases: ["Notes"] },
     sourceId: { column: "sourceId", type: "string", autoCreate: true },
     sourceUrl: { column: "sourceUrl", type: "string", autoCreate: true },
+    source: { column: "source", type: "string", aliases: ["Source"], autoCreate: true },
     legacyTaskId: { column: "Task ID", type: "string", aliases: ["Task ID", "TaskID", "Google Task ID"], optional: true },
     createdAt: { column: "createdAt", type: "date", autoCreate: true },
     updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
@@ -2126,6 +2128,10 @@ ${stack}`
   };
   function actionsRepo() {
     return new SheetRepository(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
+  }
+  var GOOGLE_TASKS_SOURCE = "Google Tasks";
+  function isFromGoogleTasks(a) {
+    return (a.sourceId || "").indexOf("GTASK:") === 0 || /(^|,)\s*google tasks\s*(,|$)/i.test(a.type || "");
   }
   function ownersOf(entity) {
     const people = cleanOwners(entity.ownerPeople || []);
@@ -2150,7 +2156,8 @@ ${stack}`
       frequency: entity.frequency,
       type: entity.type,
       comments: entity.comments,
-      sourceUrl: entity.sourceUrl || ""
+      sourceUrl: entity.sourceUrl || "",
+      source: entity.source || ""
     };
   }
   function matchCode(raw, entries) {
@@ -2189,6 +2196,7 @@ ${stack}`
     const patches = {};
     const patchOf = (id) => patches[id] = patches[id] || { id };
     actions.forEach((a) => {
+      if (!a.source && isFromGoogleTasks(a)) patchOf(a.id).source = GOOGLE_TASKS_SOURCE;
       const frequency = normalizeChoice("frequency", a.frequency);
       const type = normalizeChoice("type", a.type);
       if (frequency !== (a.frequency || "")) patchOf(a.id).frequency = frequency;
@@ -2579,7 +2587,9 @@ ${stack}`
         statusCode: notStarted,
         priority: DEFAULT_PRIORITY,
         frequency: "",
-        type: "Google Tasks",
+        // Le type dit quoi faire ; la provenance est déjà portée par sourceId / sourceUrl.
+        type: "",
+        source: GOOGLE_TASKS_SOURCE,
         comments: task.notes,
         sourceId: gtaskSourceId(task.listId, task.id),
         sourceUrl: task.sourceUrl,
@@ -5611,11 +5621,12 @@ function safeUrl(url) {
   return /^https?:\\/\\//i.test(url || '') ? url : '';
 }
 
+/** Provenance de la carte (\xAB Google Tasks \xBB), cliquable vers l'\xE9l\xE9ment d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
-  return url
-    ? \`<a class="source-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">\u{1F517}</a>\`
-    : '';
+  const label = action.source ? \`\u{1F517} \${escapeHtml(action.source)}\` : '\u{1F517}';
+  if (url) return \`<a class="source-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">\${label}</a>\`;
+  return action.source ? \`<span class="badge-item source-link">\${escapeHtml(action.source)}</span>\` : '';
 }
 
 function showActionSource(action) {
