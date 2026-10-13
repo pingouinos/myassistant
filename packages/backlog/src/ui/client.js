@@ -375,6 +375,9 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
+  const cached = readCachedActions();
+  if (cached) showActions(cached);
+  else setLoading(true);
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -504,16 +507,46 @@ function updateLabel(elementId, selectedArray, checkboxes, defaultText, labelFn)
   else label.textContent = t('filter.selected', { n: selectedArray.length });
 }
 
+// Dernière liste reçue, gardée dans le navigateur : à l'ouverture, le tableau
+// s'affiche tout de suite avec elle pendant que le serveur renvoie la version à jour.
+const ACTIONS_CACHE_KEY = 'myassistant.backlog.actions.v1';
+
+function readCachedActions() {
+  try {
+    const data = JSON.parse(localStorage.getItem(ACTIONS_CACHE_KEY) || 'null');
+    return Array.isArray(data) ? data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeCachedActions(data) {
+  try { localStorage.setItem(ACTIONS_CACHE_KEY, JSON.stringify(data)); } catch (e) { /* stockage plein ou indisponible */ }
+}
+
+function setLoading(visible) {
+  document.getElementById('loadingOverlay').classList.toggle('visible', visible);
+}
+
+function showActions(data) {
+  rawActionsData = data;
+  populateDynamicDropdowns();
+  applyFilters();
+}
+
 function fetchServerData() {
   showToast(t('toast.loadingData'));
   google.script.run
     .withSuccessHandler(data => {
-      rawActionsData = data;
-      populateDynamicDropdowns();
-      applyFilters();
+      showActions(data);
+      writeCachedActions(data);
+      setLoading(false);
       showToast(t('toast.dataUpToDate'));
     })
-    .withFailureHandler(err => showToast(t('toast.loadError') + err.message, true))
+    .withFailureHandler(err => {
+      setLoading(false);
+      showToast(t('toast.loadError') + err.message, true);
+    })
     .api_getActionsData();
 }
 

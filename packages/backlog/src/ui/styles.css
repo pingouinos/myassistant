@@ -1368,3 +1368,33 @@ main { padding: 12px 12px 0; }
 .table-container { border: none; border-radius: 12px; }
 th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
 td { color: var(--trello-text); }
+
+/* Logo devant le titre, comme le planner. */
+.logo-area h1 { display: inline-flex; align-items: center; gap: 8px; }
+.logo-icon { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* Premier chargement sans liste en cache : voile et spinner sur le tableau. */
+main { position: relative; }
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 20;
+}
+.loading-overlay.visible { display: flex; }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: backlog-spin .8s linear infinite;
+}
+@keyframes backlog-spin { to { transform: rotate(360deg); } }

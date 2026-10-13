@@ -192,6 +192,7 @@ var STRINGS = {
     'gantt.colStart': 'Début',
     'gantt.colDays': 'Jours',
     'gantt.quickAddTitle': 'Ajouter une tâche/sous-tâche ici',
+    'gantt.quickDeleteTitle': 'Supprimer cette tâche (touche Suppr)',
     'gantt.today': "Aujourd'hui",
     'gantt.todayTitlePrefix': "Aujourd'hui : ",
     'gantt.weekFormat': 'Semaine #%W',
@@ -381,6 +382,7 @@ var STRINGS = {
     'gantt.colStart': 'Start',
     'gantt.colDays': 'Days',
     'gantt.quickAddTitle': 'Add a task/sub-task here',
+    'gantt.quickDeleteTitle': 'Delete this task (Delete key)',
     'gantt.today': 'Today',
     'gantt.todayTitlePrefix': 'Today: ',
     'gantt.weekFormat': 'Week #%W',
@@ -482,8 +484,11 @@ function buildGanttColumns_() {
     // donc impossible à intercepter proprement pour ouvrir notre modale à la
     // place). Le clic est câblé une fois pour toutes dans wireQuickAddButton_.
     // Masquée en mode lecture seule (voir isReadOnly_) — jamais via "Columns".
-    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
-        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
+    // La corbeille (visible au survol de la ligne) supprime sans passer par
+    // la modale d'édition, qu'on n'ouvre qu'au double-clic.
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 64, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>' +
+          '<span class="quick-delete-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickDeleteTitle')) + '">' + iconSvg_('trash2') + '</span>';
       } },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
@@ -796,6 +801,12 @@ function wireQuickAddButton_() {
   if (!timeline) return;
 
   timeline.addEventListener('click', function (e) {
+    var del = e.target.closest('.quick-delete-btn');
+    if (del) {
+      e.stopPropagation();
+      deleteTaskWithConfirm_(del.dataset.taskId);
+      return;
+    }
     var btn = e.target.closest('.quick-add-btn');
     if (!btn) return;
     e.stopPropagation();
@@ -2319,6 +2330,17 @@ function wireModalEvents_() {
  * n'est pas annulable (premier réglage obligatoire d'un projet).
  */
 function wireEscapeKey_() {
+  // Suppr / Retour arrière sur la tâche sélectionnée, hors saisie et hors modale.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    var target = e.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if (document.querySelector('.modal-overlay.open') || !document.getElementById('adminPage').hidden) return;
+    var selected = typeof gantt !== 'undefined' && gantt.getSelectedId && gantt.getSelectedId();
+    if (!selected) return;
+    e.preventDefault();
+    deleteTaskWithConfirm_(String(selected));
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (document.getElementById('modalOverlay').classList.contains('open')) {
@@ -2902,10 +2924,14 @@ function saveTaskOptimistic_(payload, isNew) {
 }
 
 function handleDeleteClick_() {
-  if (isReadOnly_) return; // garde-fou : le bouton Delete est déjà masqué en lecture seule
-  var form = document.getElementById('taskForm');
-  var id = form.dataset.taskId;
-  if (!id) return;
+  var id = document.getElementById('taskForm').dataset.taskId;
+  if (id) deleteTaskWithConfirm_(id);
+}
+
+/** Suppression depuis la modale, la corbeille de la grille ou la touche Suppr. */
+function deleteTaskWithConfirm_(id) {
+  if (isReadOnly_) return; // garde-fou : boutons masqués et touche ignorée en lecture seule
+  if (!id || !currentTasksById[id]) return;
 
   // La suppression est en cascade côté serveur (sous-tâches, récursivement
   // — voir deleteTask dans DataService.gs) : on prévient l'utilisateur et
