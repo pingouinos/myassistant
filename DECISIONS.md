@@ -377,6 +377,28 @@ et à réparer pour un gain devenu nul. Un module = un classeur = un réglage.
 
 ---
 
+## D-024 — Les projets de backlog sont les labels Gmail
+
+**Date** : 2026-10-13 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §3.9
+
+**Décision.** Le champ Projet d'une action ou d'une décision propose les labels Gmail
+créés par l'utilisateur, lus par le service avancé Gmail avec le seul scope
+`gmail.labels` (aucun mail n'est lu). L'onglet `PROJECTS` n'est plus créé à
+l'installation ; s'il existe encore, il ne sert que de repli quand l'API Gmail est
+inaccessible. Le champ reste libre : une valeur hors liste est acceptée.
+
+**Nom plutôt qu'ID.** Le projet est stocké sous le nom complet du label
+(`PLM/Migration`), pas sous son ID : `MyAssistant_Data` est relu à la main et par
+Gemini, qui ne sauraient rien faire d'un `Label_123`. Contrepartie assumée, contraire
+à la règle d'or #4 qui reste valable pour l'ingestion automatique de rag : renommer un
+label ne renomme pas le projet des actions existantes.
+
+**Pourquoi.** L'utilisateur classe déjà ses mails par label ; tenir une seconde liste
+de projets dans `PROJECTS` faisait double emploi. Ne contredit pas D-022 : Gmail est un
+service de l'utilisateur, pas un autre module de MyAssistant.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

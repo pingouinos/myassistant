@@ -64,7 +64,7 @@ const STRINGS = {
     'section.planning': 'Planning',
     'section.status': 'Statut',
     'section.notes': 'Notes',
-    'placeholder.project': 'ex: FST Transfo Step 2',
+    'placeholder.project': 'Un de tes labels Gmail, ex : PLM/Migration',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description détaillée de l'action...",
     'placeholder.frequency': 'ex: Récurrente, Hebdo, Ponctuelle',
@@ -192,7 +192,7 @@ const STRINGS = {
     'section.planning': 'Planning',
     'section.status': 'Status',
     'section.notes': 'Notes',
-    'placeholder.project': 'e.g. FST Transfo Step 2',
+    'placeholder.project': 'One of your Gmail labels, e.g. PLM/Migration',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
     'placeholder.frequency': 'e.g. Recurring, Weekly, One-off',
@@ -698,9 +698,9 @@ function handleFormSubmit() {
   }
 }
 
-// Suggestions du champ Projet : codes du référentiel PROJECTS + projets déjà
-// portés par des actions. Champ libre conservé (datalist) : un projet absent
-// de la liste reste saisissable.
+// Suggestions du champ Projet (actions et décisions) : tes labels Gmail
+// (D-024) + projets déjà portés par des actions. Champ libre conservé
+// (datalist) : un projet absent de la liste reste saisissable.
 function fillProjectOptions() {
   const codes = new Set(rawActionsData.map(a => a.project).filter(Boolean));
   decisionRefData.projects.forEach(p => { if (p.code) codes.add(p.code); });
@@ -1072,6 +1072,7 @@ function setDecisionFormReadonly(readonly) {
 }
 
 function openDecisionModalForCreate(source) {
+  fillProjectOptions();
   document.getElementById('decisionModalTitle').textContent = t('decision.newTitle');
   document.getElementById('editDecisionId').value = '';
   document.getElementById('supersedesId').value = '';
@@ -1096,6 +1097,7 @@ function openDecisionModalForCreate(source) {
 }
 
 function openDecisionModalForEdit(id) {
+  fillProjectOptions();
   const d = rawDecisionsData.find(x => x.id === id);
   if (!d) return;
 

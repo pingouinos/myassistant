@@ -23,6 +23,7 @@ import {
   isAllowedDecisionTransition,
   isValidDecisionStatus
 } from '@myassistant/core';
+import { listProjectOptions, ProjectOption } from './projects';
 
 export interface DecisionPayload {
   id: string;
@@ -187,9 +188,9 @@ export function listDecisions(filter?: DecisionFilter): DecisionPayload[] {
   return toPayloads(Referentiel.decisions(filter));
 }
 
-/** Projets proposés dans les sélecteurs de l'écran Décisions. */
-export function listDecisionRefData(): { projects: Array<{ code: string; label: string }> } {
-  return { projects: Referentiel.projects().map(p => ({ code: p.code, label: p.label })) };
+/** Projets proposés dans les sélecteurs (actions et décisions) : les labels Gmail (D-024). */
+export function listDecisionRefData(): { projects: ProjectOption[] } {
+  return { projects: listProjectOptions() };
 }
 
 export interface DecisionQuery {
