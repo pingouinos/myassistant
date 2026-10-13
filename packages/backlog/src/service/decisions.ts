@@ -23,7 +23,7 @@ import {
   isAllowedDecisionTransition,
   isValidDecisionStatus
 } from '@myassistant/core';
-import { listProjectOptions, ProjectOption, ProjectRef, planProjectRefresh, readGmailLabels } from './projects';
+import { listProjectOptions, loadGmailLabels, ProjectOption, ProjectRef, planProjectRefresh, readGmailLabels } from './projects';
 import { projectRefFor } from './index';
 
 export interface DecisionPayload {
@@ -214,8 +214,9 @@ export function listDecisions(filter?: DecisionFilter): DecisionPayload[] {
 }
 
 /** Projets proposés dans les sélecteurs (actions et décisions) : les labels Gmail (D-024). */
-export function listDecisionRefData(): { projects: ProjectOption[] } {
-  return { projects: listProjectOptions() };
+export function listDecisionRefData(): { projects: ProjectOption[]; gmailError: string } {
+  const read = loadGmailLabels();
+  return { projects: listProjectOptions(read.labels || []), gmailError: read.error };
 }
 
 export interface DecisionQuery {

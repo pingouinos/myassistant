@@ -71,11 +71,8 @@ const STRINGS = {
     'form.priority': 'Priorité',
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
-    'section.main': 'Général',
-    'section.planning': 'Planning',
-    'section.status': 'Statut',
-    'section.notes': 'Notes',
-    'project.none': '— Aucun projet —',
+    'picker.search': 'Rechercher un label Gmail…',
+    'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description détaillée de l'action...",
@@ -210,11 +207,8 @@ const STRINGS = {
     'form.priority': 'Priority',
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
-    'section.main': 'General',
-    'section.planning': 'Planning',
-    'section.status': 'Status',
-    'section.notes': 'Notes',
-    'project.none': '— No project —',
+    'picker.search': 'Search a Gmail label…',
+    'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
@@ -370,7 +364,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initStatusDropdown();
   fetchServerData();
   google.script.run
-    .withSuccessHandler(data => { decisionRefData = data; })
+    .withSuccessHandler(onLabelsLoaded)
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 
@@ -484,6 +478,15 @@ function fetchServerData() {
     .api_getActionsData();
 }
 
+/** Labels Gmail arrivés : les pastilles déjà affichées prennent leurs couleurs, un sélecteur ouvert sa liste. */
+function onLabelsLoaded(data) {
+  decisionRefData = data;
+  render();
+  Object.keys(pickers).forEach(id => {
+    if (document.getElementById(pickers[id].containerId).querySelector('.chip-list')) renderPicker(id);
+  });
+}
+
 function applyFilters() {
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
@@ -564,7 +567,7 @@ function renderKanban() {
       card.innerHTML = `
         <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">🖊️</button>
         <div class="card-header">
-          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">${escapeHtml(action.project)}</span>
+          ${action.project ? labelChip(action.project, 'chip-sm chip-project') : '<span></span>'}
           <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">${escapeHtml(action.id)}</span>
         </div>
         <div class="card-title">
@@ -613,7 +616,7 @@ function renderTable() {
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${escapeHtml(action.id)}</strong></td>
-      <td>${escapeHtml(action.project)}</td>
+      <td>${action.project ? labelChip(action.project, 'chip-sm') : ''}</td>
       <td>
         ${escapeHtml(action.description)}
         ${action.comments ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.comments)}">📝</span>` : ''}
@@ -678,7 +681,7 @@ function handleFormSubmit() {
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
-    labels: [...document.querySelectorAll('#inputLabels input:checked')].map(cb => cb.value),
+    labels: pickers.inputLabels.selected.slice(),
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
@@ -725,37 +728,110 @@ function handleFormSubmit() {
   }
 }
 
-// Champ Projet (actions et décisions) : une liste de tes labels Gmail,
-// jamais un texte libre — Gmail est maître des noms (D-024). Un projet
-// historique hors Gmail reste affiché pour qu'on puisse réenregistrer
-// l'élément sans le perdre.
-function fillProjectSelect(selectId, current) {
-  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
-  const options = [`<option value="">${escapeHtml(t('project.none'))}</option>`]
-    .concat(names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`));
-  if (current && names.indexOf(current) === -1) {
-    options.push(`<option value="${escapeHtml(current)}">${escapeHtml(t('project.outsideGmail', { name: current }))}</option>`);
+// ----------------------------------------------------------------------
+// Sélecteur de labels Gmail (D-024) : projet (un seul) et autres labels
+// (plusieurs), pour les actions comme pour les décisions. Jamais de texte
+// libre, Gmail est maître des noms ; chaque label garde sa couleur Gmail.
+// Un label historique hors Gmail reste affiché pour qu'on puisse
+// réenregistrer l'élément sans le perdre.
+// ----------------------------------------------------------------------
+const pickers = {
+  inputProject: { containerId: 'inputProjectPicker', multiple: false },
+  inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
+  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false }
+};
+
+function gmailLabelNames() {
+  return decisionRefData.projects.map(p => p.code).filter(Boolean);
+}
+
+/** Style inline d'une pastille : la couleur du label dans Gmail, sinon le gris neutre. */
+function labelChipStyle(name) {
+  const label = decisionRefData.projects.find(p => p.code === name);
+  if (!label || !label.backgroundColor) return '';
+  return `background:${label.backgroundColor};color:${label.textColor || '#000'};border-color:${label.backgroundColor};`;
+}
+
+function labelChip(name, extraClass) {
+  return `<span class="chip ${extraClass || ''}" style="${escapeHtml(labelChipStyle(name))}">${escapeHtml(name)}</span>`;
+}
+
+function setPicker(id, values) {
+  const state = pickers[id];
+  state.selected = (values || []).filter(Boolean);
+  state.query = '';
+  state.disabled = false;
+  const box = document.getElementById(state.containerId);
+  box.innerHTML = `
+    <input type="search" class="chip-search" placeholder="${escapeHtml(t('picker.search'))}" autocomplete="off">
+    <div class="chip-list"></div>`;
+  box.querySelector('.chip-search').addEventListener('input', e => {
+    state.query = e.target.value;
+    renderPicker(id);
+  });
+  box.querySelector('.chip-list').addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip || state.disabled) return;
+    togglePickerValue(id, chip.getAttribute('data-name'));
+  });
+  renderPicker(id);
+}
+
+function togglePickerValue(id, name) {
+  const state = pickers[id];
+  const i = state.selected.indexOf(name);
+  if (i !== -1) state.selected.splice(i, 1);
+  else if (state.multiple) state.selected.push(name);
+  else state.selected = [name];
+  renderPicker(id);
+}
+
+function setPickerDisabled(id, disabled) {
+  const state = pickers[id];
+  state.disabled = disabled;
+  const box = document.getElementById(state.containerId);
+  box.classList.toggle('disabled', disabled);
+  box.querySelector('.chip-search').disabled = disabled;
+}
+
+function renderPicker(id) {
+  const state = pickers[id];
+  const box = document.getElementById(state.containerId);
+  if (!state.multiple) document.getElementById(id).value = state.selected[0] || '';
+
+  const names = gmailLabelNames();
+  const outside = state.selected.filter(n => names.indexOf(n) === -1);
+  const needle = (state.query || '').trim().toLowerCase();
+  const shown = outside.concat(names).filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1);
+
+  const list = box.querySelector('.chip-list');
+  let html = shown.map(n => {
+    const selected = state.selected.indexOf(n) !== -1;
+    const isOutside = names.indexOf(n) === -1;
+    const text = isOutside ? t('project.outsideGmail', { name: n }) : n;
+    return `<button type="button" class="chip${selected ? ' selected' : ''}${isOutside ? ' outside' : ''}"
+      data-name="${escapeHtml(n)}" style="${escapeHtml(isOutside ? '' : labelChipStyle(n))}">${selected ? '✓ ' : ''}${escapeHtml(text)}</button>`;
+  }).join('');
+  if (!html) {
+    const message = decisionRefData.gmailError || (names.length ? t('picker.noMatch') : t('labels.none'));
+    html = `<span class="chip-empty${decisionRefData.gmailError ? ' error' : ''}">${escapeHtml(message)}</span>`;
+  } else if (decisionRefData.gmailError) {
+    html = `<span class="chip-empty error">${escapeHtml(decisionRefData.gmailError)}</span>` + html;
   }
-  const select = document.getElementById(selectId);
-  select.innerHTML = options.join('');
-  select.value = current || '';
+  list.innerHTML = html;
+}
+
+// Compatibilité avec les appels existants : un seul projet.
+function fillProjectSelect(id, current) {
+  setPicker(id, current ? [current] : []);
+}
+
+function fillLabelPicker(current) {
+  setPicker('inputLabels', current || []);
 }
 
 function labelTags(action) {
-  return (action.labels || []).map(l => `<span class="tag tag-label">🏷 ${escapeHtml(l)}</span>`).join('');
-}
-
-// Labels complémentaires d'une action : cases à cocher parmi tes labels
-// Gmail. Un label historique hors Gmail reste coché, signalé comme tel.
-function fillLabelPicker(current) {
-  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
-  const extra = (current || []).filter(l => names.indexOf(l) === -1);
-  const items = names.map(n => ({ value: n, text: n }))
-    .concat(extra.map(n => ({ value: n, text: t('project.outsideGmail', { name: n }) })));
-  const box = document.getElementById('inputLabels');
-  box.innerHTML = items.length
-    ? items.map(i => `<label><input type="checkbox" value="${escapeHtml(i.value)}"${(current || []).indexOf(i.value) !== -1 ? ' checked' : ''}> ${escapeHtml(i.text)}</label>`).join('')
-    : `<span class="empty">${escapeHtml(t('labels.none'))}</span>`;
+  return (action.labels || []).map(l => labelChip(l, 'chip-sm')).join('');
 }
 
 // Traçabilité (D-023) : lien vers le mail, le document ou la tâche Google
@@ -779,15 +855,9 @@ function showActionSource(action) {
   link.textContent = t('source.link');
 }
 
-function collapseActionSections() {
-  document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
-}
-
 function openModalForCreate() {
-  collapseActionSections();
   fillProjectSelect('inputProject', '');
   fillLabelPicker([]);
-  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   showActionSource(null);
   document.getElementById('inputOwner').value = '';
@@ -807,10 +877,8 @@ function openModalForEdit(id) {
   const action = rawActionsData.find(a => String(a.id) === String(id));
   if (!action) return;
 
-  collapseActionSections();
   fillProjectSelect('inputProject', action.project || '');
   fillLabelPicker(action.labels || []);
-  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   showActionSource(action);
   document.getElementById('inputOwner').value = action.owner || '';
@@ -1060,7 +1128,7 @@ function fetchDecisionsData() {
     .api_getDecisionsData();
 
   google.script.run
-    .withSuccessHandler(data => { decisionRefData = data; populateDecisionDropdowns(); })
+    .withSuccessHandler(data => { onLabelsLoaded(data); populateDecisionDropdowns(); })
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 }
@@ -1177,6 +1245,7 @@ function setDecisionFormReadonly(readonly) {
     const el = document.getElementById(id);
     if (el) el.disabled = readonly;
   });
+  setPickerDisabled('inputProjetPrincipal', readonly);
   document.getElementById('decisionFrozenBanner').style.display = readonly ? 'block' : 'none';
   document.getElementById('btnSaveDecision').style.display = readonly ? 'none' : '';
 }
