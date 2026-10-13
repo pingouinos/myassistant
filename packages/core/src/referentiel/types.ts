@@ -744,6 +744,8 @@ export interface DecisionEntry extends Entity {
   decideurs: string[];
   /** Projection d'affichage. Le filtre canonique par projet reste les labels validés — §6.5. */
   projetPrincipal: string;
+  /** backlog (D-024) : ID du label Gmail derrière `projetPrincipal`, pour suivre un renommage. */
+  projetLabelId?: string;
   confidentiality: Confidentiality;
 }
 
@@ -766,6 +768,7 @@ export const DECISIONS_SCHEMA: Schema<DecisionEntry> = {
   dateRevue: { column: 'dateRevue', type: 'string' },
   decideurs: { column: 'decideurs', type: 'stringArray' },
   projetPrincipal: { column: 'projetPrincipal', type: 'string' },
+  projetLabelId: { column: 'projetLabelId', type: 'string', autoCreate: true },
   confidentiality: { column: 'confidentiality', type: 'string' },
   createdAt: { column: 'createdAt', type: 'date' },
   updatedAt: { column: 'updatedAt', type: 'date' },

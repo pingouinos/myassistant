@@ -23,6 +23,8 @@ import {
   isAllowedDecisionTransition,
   isValidDecisionStatus
 } from '@myassistant/core';
+import { listProjectOptions, ProjectOption, ProjectRef, planProjectRefresh, readGmailLabels } from './projects';
+import { projectRefFor } from './index';
 
 export interface DecisionPayload {
   id: string;
@@ -87,6 +89,7 @@ function toPayload(entity: DecisionEntry, supersedes = ''): DecisionPayload {
 export function createDecisionCandidate(input: DecisionInput): DecisionPayload {
   if (!input.objet || !input.objet.trim()) throw new Error('Une décision exige un objet.');
   if (!input.decision || !input.decision.trim()) throw new Error('Une décision exige son énoncé.');
+  const project = projectRefFor(input.projetPrincipal || '', null);
 
   const entity = decisionsRepo().insert({
     objet: input.objet.trim(),
@@ -98,7 +101,8 @@ export function createDecisionCandidate(input: DecisionInput): DecisionPayload {
     dateEffet: input.dateEffet || '',
     dateRevue: input.dateRevue || '',
     decideurs: input.decideurs || [],
-    projetPrincipal: input.projetPrincipal || '',
+    projetPrincipal: project.name,
+    projetLabelId: project.labelId,
     confidentiality: input.confidentiality || 'restricted'
   });
 
@@ -124,7 +128,15 @@ export function updateDecision(id: string, patch: Partial<DecisionEntry>): Decis
       `Décision ${id} : le statut ne se change pas par une édition. Utiliser confirmDecision, supersedeDecision ou revokeDecision.`
     );
   }
-  return toPayload(decisionsRepo().update(id, patch), supersededIdOf(id));
+  const safePatch: Partial<DecisionEntry> = { ...patch };
+  delete safePatch.projetLabelId;
+  if (patch.projetPrincipal !== undefined) {
+    // Gmail maître (D-024) : le projet est un label existant, et son ID suit.
+    const project = projectRefFor(patch.projetPrincipal, projectRefOf(current));
+    safePatch.projetPrincipal = project.name;
+    safePatch.projetLabelId = project.labelId;
+  }
+  return toPayload(decisionsRepo().update(id, safePatch), supersededIdOf(id));
 }
 
 /** Passage à `confirmed`, le moment où le contenu se fige. */
@@ -183,13 +195,27 @@ function toPayloads(entities: DecisionEntry[]): DecisionPayload[] {
   return entities.map(entity => toPayload(entity, supersededBy[entity.id] || ''));
 }
 
+function projectRefOf(entity: DecisionEntry): ProjectRef {
+  return { name: entity.projetPrincipal, labelId: entity.projetLabelId || '' };
+}
+
+/** Gmail maître (D-024) : un label renommé dans Gmail renomme le projet des décisions, en une seule écriture. */
+function refreshDecisionProjects(): void {
+  const labels = readGmailLabels();
+  if (!labels) return;
+  const all = Referentiel.decisions();
+  const patches = planProjectRefresh(all.map(d => ({ id: d.id, ...projectRefOf(d) })), labels);
+  if (patches.length) decisionsRepo().updateMany(patches.map(p => ({ id: p.id, projetPrincipal: p.name, projetLabelId: p.labelId })));
+}
+
 export function listDecisions(filter?: DecisionFilter): DecisionPayload[] {
+  refreshDecisionProjects();
   return toPayloads(Referentiel.decisions(filter));
 }
 
-/** Projets proposés dans les sélecteurs de l'écran Décisions. */
-export function listDecisionRefData(): { projects: Array<{ code: string; label: string }> } {
-  return { projects: Referentiel.projects().map(p => ({ code: p.code, label: p.label })) };
+/** Projets proposés dans les sélecteurs (actions et décisions) : les labels Gmail (D-024). */
+export function listDecisionRefData(): { projects: ProjectOption[] } {
+  return { projects: listProjectOptions() };
 }
 
 export interface DecisionQuery {

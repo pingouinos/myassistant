@@ -1,7 +1,9 @@
 /**
  * Installation "un clic" (Réglages) pour backlog — DECISIONS.md D-020,
  * D-022 : crée `MyAssistant_Data`, le seul classeur que backlog lit, avec
- * ses trois onglets PROJECTS, ACTIONS et DECISIONS.
+ * ses deux onglets ACTIONS et DECISIONS. Les projets sont les labels Gmail
+ * (D-024) : l'onglet PROJECTS n'est plus créé, et s'il existe encore il ne
+ * sert plus que de repli quand Gmail est inaccessible.
  *
  * backlog est autonome (D-022) : rien n'est lu ni recopié depuis les
  * classeurs des autres modules, ni d'aucun autre classeur : changer de
@@ -13,7 +15,7 @@
 
 import {
   getConfig, setConfigValue, ensureWorkbook, describeSheets, schemaColumns, SheetCheck,
-  Referentiel, PROJECTS_SHEET_NAME, PROJECTS_SCHEMA, DECISIONS_SHEET_NAME, DECISIONS_SCHEMA
+  Referentiel, DECISIONS_SHEET_NAME, DECISIONS_SCHEMA
 } from '@myassistant/core';
 import { ACTIONS_SHEET_NAME, ACTIONS_SCHEMA } from '../service';
 
@@ -26,7 +28,6 @@ export const DATA_WORKBOOK_TITLE = 'MyAssistant_Data';
  * facultatif : absent, il se lit comme une table vide.
  */
 export const DATA_SHEETS: Array<[string, string[]]> = [
-  [PROJECTS_SHEET_NAME, schemaColumns(PROJECTS_SCHEMA)],
   [ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)],
   [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)]
 ];

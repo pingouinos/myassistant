@@ -9,6 +9,7 @@
 
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
 import { ActionEntity, actionsRepo, matchCode, resolveStatusCode } from '../service';
+import { readGmailLabels } from '../service/projects';
 import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
 
 const TRIGGER_HANDLER = 'onSyncGoogleTasks';
@@ -75,12 +76,18 @@ export function syncGoogleTasks(): TasksSyncResult {
 
     const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '' })));
 
-    // Une liste nommée comme un projet (code ou libellé) range ses tâches
-    // dans ce projet ; sinon l'action reste sans projet.
+    // Une liste nommée comme un label Gmail (D-024) range ses tâches dans ce
+    // projet ; Gmail inaccessible, on compare aux projets de PROJECTS ; sinon
+    // l'action reste sans projet.
+    const labels = readGmailLabels();
     const projects = Referentiel.projects();
-    const projectOf = (listTitle: string): string => {
+    const projectOf = (listTitle: string): { projectCode: string; projectLabelId: string } => {
+      if (labels) {
+        const label = labels.find(l => l.name === listTitle.trim());
+        return { projectCode: label ? label.name : '', projectLabelId: label ? label.id : '' };
+      }
       const code = matchCode(listTitle, projects);
-      return projects.some(p => p.code === code) ? code : '';
+      return { projectCode: projects.some(p => p.code === code) ? code : '', projectLabelId: '' };
     };
     const owner = Session.getEffectiveUser().getEmail();
     const notStarted = resolveStatusCode('Not started');
@@ -88,7 +95,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const ids = Ids.nextBatch('ACT', plan.toCreate.length);
     repo.insertManyWithId(plan.toCreate.map((task, i): Omit<ActionEntity, 'createdAt' | 'updatedAt'> => ({
       id: ids[i],
-      projectCode: projectOf(task.listTitle),
+      ...projectOf(task.listTitle),
       description: task.title.trim(),
       owner,
       dueDate: gtaskDueDate(task.due),

@@ -386,7 +386,7 @@ et à réparer pour un gain devenu nul. Un module = un classeur = un réglage.
 
 - importe chaque tâche **ouverte** encore inconnue comme action (une tâche déjà terminée
   n'est jamais importée) ; le lien est `sourceId = GTASK:<listId>:<taskId>` ; une liste
-  nommée comme un projet (code ou libellé) range ses tâches dans ce projet ;
+  nommée comme un label Gmail (D-024) range ses tâches dans ce projet ;
 - synchronise uniquement l'état terminé / pas terminé, dans les deux sens. En cas de
   divergence, le côté modifié le plus récemment l'emporte (`updated` de la tâche contre
   `updatedAt` de l'action) : aucun état à mémoriser entre deux passages ;
@@ -401,6 +401,39 @@ service de l'utilisateur, pas un autre module de MyAssistant.
 
 **Limite connue.** L'API ne voit que les listes de l'utilisateur qui exécute le script ;
 les tâches assignées depuis Docs ou Chat n'y figurent que si Google les range dans ces listes.
+
+---
+
+## D-024 — Les projets de backlog sont les labels Gmail
+
+**Date** : 2026-10-13 · **Statut** : actée · **Réf.** : ARCHITECTURE.md §3.9
+
+**Décision.** Le champ Projet d'une action ou d'une décision propose les labels Gmail
+créés par l'utilisateur, lus par le service avancé Gmail avec le seul scope
+`gmail.labels` (aucun mail n'est lu). L'onglet `PROJECTS` n'est plus créé à
+l'installation ; s'il existe encore, il ne sert que de repli quand l'API Gmail est
+inaccessible.
+
+**Gmail est maître.** Le champ Projet est une liste de labels, pas un texte libre :
+backlog refuse un nom qui n'est pas un label existant (on crée le label dans Gmail
+d'abord). Seule exception, une action ou décision historique dont le projet n'est pas
+un label garde sa valeur tant qu'on n'y touche pas, affichée « hors Gmail ».
+
+**Nom et ID.** Chaque ligne garde le nom complet du label (`PLM/Migration`), lisible à
+la main et par Gemini, et son ID (`projectLabelId` dans `ACTIONS`, `projetLabelId` dans
+`DECISIONS`, colonnes créées à la volée). À chaque affichage de la liste, backlog
+compare les ID aux labels Gmail : un label renommé dans Gmail renomme le projet des
+lignes qui le portent, en une seule écriture. Une ligne sans ID dont le nom est
+exactement celui d'un label (saisie dans la feuille, import) reçoit cet ID. Un label
+supprimé dans Gmail laisse les lignes telles quelles.
+
+**Autres labels.** Une action peut porter, en plus de son projet, d'autres labels Gmail
+(colonnes `labels` et `labelIds`, alignées par position), soumis aux mêmes règles :
+choisis parmi les labels existants, renommés quand Gmail les renomme.
+
+**Pourquoi.** L'utilisateur classe déjà ses mails par label ; tenir une seconde liste
+de projets dans `PROJECTS` faisait double emploi. Ne contredit pas D-022 : Gmail est un
+service de l'utilisateur, pas un autre module de MyAssistant.
 
 ---
 
