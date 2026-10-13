@@ -117,7 +117,8 @@ export function resolveStatusCode(rawStatus: string): string {
 
 /**
  * Projet saisi → { nom, ID de label }. Gmail est maître (D-024) : seul un
- * label existant est accepté. Gmail inaccessible : repli sur PROJECTS.
+ * label existant est accepté. Gmail inaccessible : la valeur est gardée telle
+ * quelle, l'écran signale déjà pourquoi la liste est vide.
  */
 export function projectRefFor(value: string, current: ProjectRef | null, labels: GmailLabel[] | null = readGmailLabels()): ProjectRef {
   if (labels) return resolveProjectRef(value, current, labels);

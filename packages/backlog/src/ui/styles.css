@@ -345,41 +345,10 @@ main {
   color: #92400e;
 }
 
-.tag-label {
-  background: #ede9fe;
-  color: #5b21b6;
-}
 
-.label-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  max-height: 140px;
-  overflow-y: auto;
-  padding: 6px 8px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-}
 
-.form-group .label-picker label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 400;
-  font-size: 0.8rem;
-  margin: 0;
-  text-transform: none;
-  color: inherit;
-}
 
-.form-group .label-picker input {
-  width: auto;
-}
 
-.label-picker .empty {
-  color: #9ca3af;
-  font-size: 0.8rem;
-}
 
 .card-meta {
   display: flex;
@@ -552,22 +521,6 @@ tbody tr:hover {
   margin-bottom: 10px;
 }
 
-.form-section {
-  border: 1px solid #e5e7eb;
-  border-radius: 6px;
-  margin-bottom: 8px;
-  padding: 0 10px;
-}
-
-.form-section > summary {
-  cursor: pointer;
-  font-weight: 600;
-  padding: 8px 0;
-}
-
-.form-section[open] > summary {
-  margin-bottom: 6px;
-}
 
 .form-group label {
   display: block;
@@ -660,4 +613,229 @@ tbody tr:hover {
   margin-bottom: 8px;
   font-size: 0.8rem;
   color: #2563eb;
+}
+
+/* ----------------------------------------------------------------------
+   Formulaires d'édition (actions, décisions) : une seule apparence pour
+   tous les champs, textes longs compris.
+   ---------------------------------------------------------------------- */
+.modal.modal-wide {
+  max-width: 760px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+  border-radius: 12px;
+}
+
+.modal-wide .modal-header {
+  padding: 18px 22px 12px;
+  margin: 0;
+  border-bottom: 1px solid #eef0f3;
+  align-items: flex-start;
+}
+
+.modal-wide .modal-header h3 {
+  font-size: 1.05rem;
+}
+
+.modal-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 2px 6px;
+}
+.modal-close:hover { color: var(--text-main); }
+
+.modal-body {
+  padding: 16px 22px;
+  overflow-y: auto;
+}
+
+.modal-wide > .modal-footer {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid #eef0f3;
+  background: #fafbfc;
+  border-radius: 0 0 12px 12px;
+}
+
+.modal-body .form-group {
+  margin-bottom: 14px;
+}
+
+.modal-body .form-group > label {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  margin-bottom: 5px;
+}
+
+.modal-body input[type="text"],
+.modal-body select,
+.modal-body textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-family: inherit;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.modal-body input[type="text"],
+.modal-body select {
+  height: 38px;
+}
+
+.modal-body textarea {
+  min-height: 0;
+  resize: vertical;
+}
+
+.modal-body input[type="text"]:focus,
+.modal-body select:focus,
+.modal-body textarea:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.modal-body input:disabled,
+.modal-body select:disabled,
+.modal-body textarea:disabled {
+  background: #f3f4f6;
+  color: var(--text-muted);
+}
+
+.form-row.form-row-3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .form-row, .form-row.form-row-3 { grid-template-columns: 1fr; }
+}
+
+.btn-secondary {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  height: 34px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.btn-secondary:hover { background: #f3f4f6; }
+
+.source-link-row {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--primary-color);
+  text-decoration: none;
+}
+.source-link-row:hover { text-decoration: underline; }
+
+/* Pastilles de labels Gmail : couleur d'origine du label quand il en a une. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-sm {
+  padding: 1px 7px;
+  font-size: 0.68rem;
+}
+
+.chip-project {
+  font-weight: 700;
+}
+
+.chip-picker {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+}
+
+.chip-picker:focus-within {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.chip-picker .chip-search {
+  width: 100%;
+  height: 32px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid #eef0f3;
+  border-radius: 0;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+
+.chip-picker .chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.chip-picker button.chip {
+  cursor: pointer;
+  opacity: 0.55;
+  height: auto;
+  transition: opacity 0.12s, transform 0.12s, box-shadow 0.12s;
+}
+
+.chip-picker button.chip:hover {
+  opacity: 0.85;
+}
+
+.chip-picker button.chip.selected {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary-color);
+  font-weight: 700;
+}
+
+.chip-picker button.chip.outside {
+  border-style: dashed;
+  background: #fff;
+}
+
+.chip-picker.disabled {
+  background: #f3f4f6;
+}
+.chip-picker.disabled button.chip { cursor: default; }
+
+.chip-empty {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.chip-empty.error {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
 }

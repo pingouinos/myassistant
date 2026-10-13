@@ -137,61 +137,45 @@
 
 <!-- Pas de <form> (règle §4.9) : un <div>, soumission gérée par un clic sur le bouton "Enregistrer". -->
 <div class="modal-overlay" id="actionModal">
-  <div class="modal">
+  <div class="modal modal-wide">
     <div class="modal-header">
-      <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
-      <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <div>
+        <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
+        <a id="actionSourceLink" class="source-link-row" target="_blank" rel="noopener" style="display:none"></a>
+      </div>
+      <button type="button" class="modal-close" onclick="closeModal()">&times;</button>
     </div>
-    <div id="actionForm">
+    <div id="actionForm" class="modal-body">
       <input type="hidden" id="editActionId" value="">
-      <a id="actionSourceLink" class="source-link-row" target="_blank" rel="noopener" style="display:none"></a>
 
-<details class="form-section">
-<summary data-i18n="section.main"></summary>
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.project"></label>
-          <select id="inputProject"></select>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.owner"></label>
-          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
-        </div>
+      <div class="form-group">
+        <label for="inputDescription" data-i18n="form.description"></label>
+        <textarea id="inputDescription" rows="3" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.project"></label>
+        <input type="hidden" id="inputProject">
+        <div id="inputProjectPicker" class="chip-picker"></div>
       </div>
 
       <div class="form-group">
         <label data-i18n="form.labels"></label>
-        <div id="inputLabels" class="label-picker"></div>
+        <div id="inputLabelsPicker" class="chip-picker"></div>
       </div>
 
-      <div class="form-group">
-        <label data-i18n="form.description"></label>
-        <textarea id="inputDescription" rows="5" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
-      </div>
-
-</details>
-
-<details class="form-section">
-<summary data-i18n="section.planning"></summary>
-      <div class="form-row">
+      <div class="form-row form-row-3">
         <div class="form-group">
-          <label data-i18n="form.frequency"></label>
-          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
+          <label for="inputOwner" data-i18n="form.owner"></label>
+          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
         </div>
         <div class="form-group">
-          <label data-i18n="form.nature"></label>
-          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.dueDate"></label>
+          <label for="inputDueDate" data-i18n="form.dueDate"></label>
           <input type="text" id="inputDueDate" data-i18n-placeholder="placeholder.dueDate">
         </div>
         <div class="form-group">
-          <label data-i18n="form.priority"></label>
-          <select id="inputPriority" style="height:34px; padding:6px;">
+          <label for="inputPriority" data-i18n="form.priority"></label>
+          <select id="inputPriority">
             <option value="High" data-i18n="priority.high">High</option>
             <option value="Medium" selected data-i18n="priority.medium">Medium</option>
             <option value="Low" data-i18n="priority.low">Low</option>
@@ -199,35 +183,35 @@
         </div>
       </div>
 
-</details>
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label for="inputStatus" data-i18n="form.status"></label>
+          <select id="inputStatus">
+            <option value="Not started" data-i18n="status.notStarted">Not started</option>
+            <option value="In progress" data-i18n="status.inProgress">In progress</option>
+            <option value="Waiting" data-i18n="status.waiting">Waiting</option>
+            <option value="Blocked" data-i18n="status.blocked">Blocked</option>
+            <option value="Done" data-i18n="status.done">Done</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inputFrequency" data-i18n="form.frequency"></label>
+          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
+        </div>
+        <div class="form-group">
+          <label for="inputType" data-i18n="form.nature"></label>
+          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
+        </div>
+      </div>
 
-<details class="form-section">
-<summary data-i18n="section.status"></summary>
       <div class="form-group">
-        <label data-i18n="form.status"></label>
-        <select id="inputStatus" style="height:34px; padding:6px;">
-          <option value="Not started" data-i18n="status.notStarted">Not started</option>
-          <option value="In progress" data-i18n="status.inProgress">In progress</option>
-          <option value="Waiting" data-i18n="status.waiting">Waiting</option>
-          <option value="Blocked" data-i18n="status.blocked">Blocked</option>
-          <option value="Done" data-i18n="status.done">Done</option>
-        </select>
+        <label for="inputComments" data-i18n="form.notes"></label>
+        <textarea id="inputComments" rows="4" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
-
-</details>
-
-<details class="form-section">
-<summary data-i18n="section.notes"></summary>
-      <div class="form-group">
-        <label data-i18n="form.notes"></label>
-        <textarea id="inputComments" rows="8" data-i18n-placeholder="placeholder.notes"></textarea>
-      </div>
-</details>
-
-      <div class="modal-footer">
-        <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
-        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
-      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal()" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
     </div>
   </div>
 </div>
@@ -237,12 +221,12 @@
      que la décision est confirmée (D-014) — le serveur refuse de toute
      façon, mais griser les champs vaut mieux qu'une erreur après coup. -->
 <div class="modal-overlay" id="decisionModal">
-  <div class="modal">
+  <div class="modal modal-wide">
     <div class="modal-header">
       <h3 id="decisionModalTitle" data-i18n="decision.newTitle"></h3>
-      <button type="button" onclick="closeDecisionModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <button type="button" class="modal-close" onclick="closeDecisionModal()">&times;</button>
     </div>
-    <div id="decisionForm">
+    <div id="decisionForm" class="modal-body">
       <input type="hidden" id="editDecisionId" value="">
       <input type="hidden" id="supersedesId" value="">
 
@@ -268,15 +252,15 @@
         <textarea id="inputAlternatives" rows="2" data-i18n-placeholder="placeholder.alternatives"></textarea>
       </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.projetPrincipal"></label>
-          <select id="inputProjetPrincipal"></select>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.decideurs"></label>
-          <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
-        </div>
+      <div class="form-group">
+        <label data-i18n="form.projetPrincipal"></label>
+        <input type="hidden" id="inputProjetPrincipal">
+        <div id="inputProjetPrincipalPicker" class="chip-picker"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="inputDecideurs" data-i18n="form.decideurs"></label>
+        <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
       </div>
 
       <div class="form-row">
@@ -297,7 +281,7 @@
         </div>
         <div class="form-group">
           <label data-i18n="form.confidentiality"></label>
-          <select id="inputConfidentiality" style="height:34px; padding:6px;">
+          <select id="inputConfidentiality">
             <option value="restricted">restricted</option>
             <option value="normal">normal</option>
           </select>
@@ -305,7 +289,7 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-secondary" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
         <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
         <button type="button" id="btnSupersedeDecision" onclick="handleSupersedeDecision()" data-i18n="decision.supersede" style="display:none;"></button>
         <button type="button" id="btnConfirmDecision" onclick="handleConfirmDecision()" data-i18n="decision.confirm" style="display:none;"></button>

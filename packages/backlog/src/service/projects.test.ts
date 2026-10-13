@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planLabelsRefresh, planProjectRefresh, resolveLabelRefs, resolveProjectRef, userLabels } from './projects';
+import { gmailErrorHint, planLabelsRefresh, planProjectRefresh, resolveLabelRefs, resolveProjectRef, userLabels } from './projects';
 
 const LABELS = [
   { id: 'Label_1', name: 'PLM/Migration' },
@@ -22,6 +22,28 @@ describe('userLabels', () => {
       { id: 'd', name: '  ', type: 'user' }
     ]).map(l => l.name);
     expect(names).toEqual(['Alpha', 'zeta']);
+  });
+});
+
+describe('userLabels colors', () => {
+  it('keeps the colors chosen in Gmail, and none for an uncolored label', () => {
+    expect(userLabels([
+      { id: 'a', name: 'Rouge', type: 'user', color: { backgroundColor: '#fb4c2f', textColor: '#ffffff' } },
+      { id: 'b', name: 'Sans', type: 'user' }
+    ])).toEqual([
+      { id: 'a', name: 'Rouge', backgroundColor: '#fb4c2f', textColor: '#ffffff' },
+      { id: 'b', name: 'Sans' }
+    ]);
+  });
+});
+
+describe('gmailErrorHint', () => {
+  it('tells to recopy the manifest when the Gmail service is not enabled', () => {
+    expect(gmailErrorHint('ReferenceError: Gmail is not defined')).toMatch(/appsscript\.json/);
+  });
+
+  it('keeps the raw message for anything unexpected', () => {
+    expect(gmailErrorHint('boom')).toContain('boom');
   });
 });
 

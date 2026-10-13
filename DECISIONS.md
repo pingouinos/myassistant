@@ -410,9 +410,11 @@ les tâches assignées depuis Docs ou Chat n'y figurent que si Google les range 
 
 **Décision.** Le champ Projet d'une action ou d'une décision propose les labels Gmail
 créés par l'utilisateur, lus par le service avancé Gmail avec le seul scope
-`gmail.labels` (aucun mail n'est lu). L'onglet `PROJECTS` n'est plus créé à
-l'installation ; s'il existe encore, il ne sert que de repli quand l'API Gmail est
-inaccessible.
+`gmail.labels` (aucun mail n'est lu), chacun avec sa couleur Gmail. L'onglet
+`PROJECTS` n'est plus créé à l'installation et n'est plus proposé : si l'API Gmail est
+inaccessible, la liste est vide et l'écran affiche la cause et quoi faire (le plus
+souvent, `appsscript.json` pas recopié), plutôt que de proposer des projets qui ne sont
+pas des labels.
 
 **Gmail est maître.** Le champ Projet est une liste de labels, pas un texte libre :
 backlog refuse un nom qui n'est pas un label existant (on crée le label dans Gmail
