@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 87b8703 — 2026-10-13T08:45:20.466Z
+ * Build   : 82a07a6 — 2026-10-13T09:05:50.817Z
  */
-var BUILD_INFO = { sha: '87b8703', date: '2026-10-13T08:45:20.466Z' };
+var BUILD_INFO = { sha: '82a07a6', date: '2026-10-13T09:05:50.817Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1788,21 +1788,48 @@ ${stack}`
     const byName = {};
     labels.forEach((l) => {
       const name = (l.name || "").trim();
-      if (l.type === "user" && name && l.id && !byName[name]) byName[name] = { id: l.id, name };
+      if (l.type !== "user" || !name || !l.id || byName[name]) return;
+      const label = { id: l.id, name };
+      if (l.color && l.color.backgroundColor) {
+        label.backgroundColor = l.color.backgroundColor;
+        label.textColor = l.color.textColor || "";
+      }
+      byName[name] = label;
     });
     return Object.keys(byName).sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" })).map((name) => byName[name]);
   }
-  function readGmailLabels() {
+  function gmailErrorHint(message) {
+    if (/Gmail is not defined|Gmail n'est pas défini/i.test(message)) {
+      return "Le service Gmail n'est pas activ\xE9 dans ce projet Apps Script : recopie appsscript.json depuis le d\xE9p\xF4t, enregistre, puis rouvre l'application et accepte l'autorisation \xAB labels Gmail \xBB.";
+    }
+    if (/permission|insufficient|scope|autoris/i.test(message)) {
+      return "L'autorisation de lire tes labels Gmail manque : recopie appsscript.json, puis rouvre l'application et accepte la nouvelle autorisation.";
+    }
+    if (/has not been used|is disabled|not enabled|admin/i.test(message)) {
+      return "L'API Gmail est d\xE9sactiv\xE9e pour ce compte ou par l'administrateur de ton domaine : " + message;
+    }
+    return "Labels Gmail illisibles : " + message;
+  }
+  function loadGmailLabels() {
     try {
-      return userLabels(Gmail.Users.Labels.list("me").labels || []);
+      return { labels: userLabels(Gmail.Users.Labels.list("me").labels || []), error: "" };
     } catch (e) {
-      Logger_.warn("backlog.projects", "Labels Gmail illisibles, repli sur PROJECTS", e instanceof Error ? e.message : String(e));
-      return null;
+      const message = e instanceof Error ? e.message : String(e);
+      Logger_.warn("backlog.projects", "Labels Gmail illisibles", message);
+      return { labels: null, error: gmailErrorHint(message) };
     }
   }
-  function listProjectOptions(labels = readGmailLabels()) {
-    if (labels) return labels.map((l) => ({ code: l.name, label: l.name, labelId: l.id }));
-    return Referentiel.projects().map((p) => ({ code: p.code, label: p.label, labelId: "" }));
+  function readGmailLabels() {
+    return loadGmailLabels().labels;
+  }
+  function listProjectOptions(labels) {
+    return labels.map((l) => ({
+      code: l.name,
+      label: l.name,
+      labelId: l.id,
+      backgroundColor: l.backgroundColor || "",
+      textColor: l.textColor || ""
+    }));
   }
   function indexLabels(labels) {
     const byId = {};
@@ -2134,7 +2161,8 @@ ${stack}`
     return toPayloads(Referentiel.decisions(filter));
   }
   function listDecisionRefData() {
-    return { projects: listProjectOptions() };
+    const read = loadGmailLabels();
+    return { projects: listProjectOptions(read.labels || []), gmailError: read.error };
   }
   var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
   var UNACCENTED = "aaaceeeeiioouuuy";
@@ -2482,61 +2510,45 @@ ${stack}`
 
 <!-- Pas de <form> (r\xE8gle \xA74.9) : un <div>, soumission g\xE9r\xE9e par un clic sur le bouton "Enregistrer". -->
 <div class="modal-overlay" id="actionModal">
-  <div class="modal">
+  <div class="modal modal-wide">
     <div class="modal-header">
-      <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
-      <button type="button" onclick="closeModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <div>
+        <h3 id="modalTitle" data-i18n="modal.newActionTitle"></h3>
+        <a id="actionSourceLink" class="source-link-row" target="_blank" rel="noopener" style="display:none"></a>
+      </div>
+      <button type="button" class="modal-close" onclick="closeModal()">&times;</button>
     </div>
-    <div id="actionForm">
+    <div id="actionForm" class="modal-body">
       <input type="hidden" id="editActionId" value="">
-      <a id="actionSourceLink" class="source-link-row" target="_blank" rel="noopener" style="display:none"></a>
 
-<details class="form-section">
-<summary data-i18n="section.main"></summary>
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.project"></label>
-          <select id="inputProject"></select>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.owner"></label>
-          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
-        </div>
+      <div class="form-group">
+        <label for="inputDescription" data-i18n="form.description"></label>
+        <textarea id="inputDescription" rows="3" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.project"></label>
+        <input type="hidden" id="inputProject">
+        <div id="inputProjectPicker" class="chip-picker"></div>
       </div>
 
       <div class="form-group">
         <label data-i18n="form.labels"></label>
-        <div id="inputLabels" class="label-picker"></div>
+        <div id="inputLabelsPicker" class="chip-picker"></div>
       </div>
 
-      <div class="form-group">
-        <label data-i18n="form.description"></label>
-        <textarea id="inputDescription" rows="5" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
-      </div>
-
-</details>
-
-<details class="form-section">
-<summary data-i18n="section.planning"></summary>
-      <div class="form-row">
+      <div class="form-row form-row-3">
         <div class="form-group">
-          <label data-i18n="form.frequency"></label>
-          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
+          <label for="inputOwner" data-i18n="form.owner"></label>
+          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
         </div>
         <div class="form-group">
-          <label data-i18n="form.nature"></label>
-          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
-        </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.dueDate"></label>
+          <label for="inputDueDate" data-i18n="form.dueDate"></label>
           <input type="text" id="inputDueDate" data-i18n-placeholder="placeholder.dueDate">
         </div>
         <div class="form-group">
-          <label data-i18n="form.priority"></label>
-          <select id="inputPriority" style="height:34px; padding:6px;">
+          <label for="inputPriority" data-i18n="form.priority"></label>
+          <select id="inputPriority">
             <option value="High" data-i18n="priority.high">High</option>
             <option value="Medium" selected data-i18n="priority.medium">Medium</option>
             <option value="Low" data-i18n="priority.low">Low</option>
@@ -2544,35 +2556,35 @@ ${stack}`
         </div>
       </div>
 
-</details>
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label for="inputStatus" data-i18n="form.status"></label>
+          <select id="inputStatus">
+            <option value="Not started" data-i18n="status.notStarted">Not started</option>
+            <option value="In progress" data-i18n="status.inProgress">In progress</option>
+            <option value="Waiting" data-i18n="status.waiting">Waiting</option>
+            <option value="Blocked" data-i18n="status.blocked">Blocked</option>
+            <option value="Done" data-i18n="status.done">Done</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="inputFrequency" data-i18n="form.frequency"></label>
+          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
+        </div>
+        <div class="form-group">
+          <label for="inputType" data-i18n="form.nature"></label>
+          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
+        </div>
+      </div>
 
-<details class="form-section">
-<summary data-i18n="section.status"></summary>
       <div class="form-group">
-        <label data-i18n="form.status"></label>
-        <select id="inputStatus" style="height:34px; padding:6px;">
-          <option value="Not started" data-i18n="status.notStarted">Not started</option>
-          <option value="In progress" data-i18n="status.inProgress">In progress</option>
-          <option value="Waiting" data-i18n="status.waiting">Waiting</option>
-          <option value="Blocked" data-i18n="status.blocked">Blocked</option>
-          <option value="Done" data-i18n="status.done">Done</option>
-        </select>
+        <label for="inputComments" data-i18n="form.notes"></label>
+        <textarea id="inputComments" rows="4" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
-
-</details>
-
-<details class="form-section">
-<summary data-i18n="section.notes"></summary>
-      <div class="form-group">
-        <label data-i18n="form.notes"></label>
-        <textarea id="inputComments" rows="8" data-i18n-placeholder="placeholder.notes"></textarea>
-      </div>
-</details>
-
-      <div class="modal-footer">
-        <button type="button" onclick="closeModal()" data-i18n="action.cancel"></button>
-        <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
-      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" onclick="closeModal()" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
     </div>
   </div>
 </div>
@@ -2582,12 +2594,12 @@ ${stack}`
      que la d\xE9cision est confirm\xE9e (D-014) \u2014 le serveur refuse de toute
      fa\xE7on, mais griser les champs vaut mieux qu'une erreur apr\xE8s coup. -->
 <div class="modal-overlay" id="decisionModal">
-  <div class="modal">
+  <div class="modal modal-wide">
     <div class="modal-header">
       <h3 id="decisionModalTitle" data-i18n="decision.newTitle"></h3>
-      <button type="button" onclick="closeDecisionModal()" style="border:none; background:none; cursor:pointer; font-size:1.2rem;">&times;</button>
+      <button type="button" class="modal-close" onclick="closeDecisionModal()">&times;</button>
     </div>
-    <div id="decisionForm">
+    <div id="decisionForm" class="modal-body">
       <input type="hidden" id="editDecisionId" value="">
       <input type="hidden" id="supersedesId" value="">
 
@@ -2613,15 +2625,15 @@ ${stack}`
         <textarea id="inputAlternatives" rows="2" data-i18n-placeholder="placeholder.alternatives"></textarea>
       </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label data-i18n="form.projetPrincipal"></label>
-          <select id="inputProjetPrincipal"></select>
-        </div>
-        <div class="form-group">
-          <label data-i18n="form.decideurs"></label>
-          <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
-        </div>
+      <div class="form-group">
+        <label data-i18n="form.projetPrincipal"></label>
+        <input type="hidden" id="inputProjetPrincipal">
+        <div id="inputProjetPrincipalPicker" class="chip-picker"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="inputDecideurs" data-i18n="form.decideurs"></label>
+        <input type="text" id="inputDecideurs" data-i18n-placeholder="placeholder.decideurs">
       </div>
 
       <div class="form-row">
@@ -2642,7 +2654,7 @@ ${stack}`
         </div>
         <div class="form-group">
           <label data-i18n="form.confidentiality"></label>
-          <select id="inputConfidentiality" style="height:34px; padding:6px;">
+          <select id="inputConfidentiality">
             <option value="restricted">restricted</option>
             <option value="normal">normal</option>
           </select>
@@ -2650,7 +2662,7 @@ ${stack}`
       </div>
 
       <div class="modal-footer">
-        <button type="button" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-secondary" onclick="closeDecisionModal()" data-i18n="action.cancel"></button>
         <button type="button" id="btnRevokeDecision" onclick="handleRevokeDecision()" data-i18n="decision.revoke" style="display:none;"></button>
         <button type="button" id="btnSupersedeDecision" onclick="handleSupersedeDecision()" data-i18n="decision.supersede" style="display:none;"></button>
         <button type="button" id="btnConfirmDecision" onclick="handleConfirmDecision()" data-i18n="decision.confirm" style="display:none;"></button>
@@ -2699,7 +2711,848 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.tag-label {\n  background: #ede9fe;\n  color: #5b21b6;\n}\n\n.label-picker {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px 12px;\n  max-height: 140px;\n  overflow-y: auto;\n  padding: 6px 8px;\n  border: 1px solid #d1d5db;\n  border-radius: 6px;\n}\n\n.form-group .label-picker label {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  font-weight: 400;\n  font-size: 0.8rem;\n  margin: 0;\n  text-transform: none;\n  color: inherit;\n}\n\n.form-group .label-picker input {\n  width: auto;\n}\n\n.label-picker .empty {\n  color: #9ca3af;\n  font-size: 0.8rem;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-group textarea {\n  resize: vertical;\n  min-height: 80px;\n  line-height: 1.45;\n  font-family: inherit;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.source-link {\n  text-decoration: none;\n  margin-left: 4px;\n}\n\n.source-link-row {\n  display: inline-block;\n  margin-bottom: 8px;\n  font-size: 0.8rem;\n  color: #2563eb;\n}\n';
+  var styles_default = `/* Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */
+:root {
+  --bg-primary: #f4f6f9;
+  --panel-bg: #ffffff;
+  --text-main: #1f2937;
+  --text-muted: #6b7280;
+  --border-color: #d1d5db;
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+}
+
+.lang-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 34px;
+}
+.lang-btn {
+  background: white;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.lang-btn.active { background: var(--primary-color); color: #fff; }
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+header {
+  background: var(--panel-bg);
+  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.logo-area h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.filters-area {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-grow: 1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+}
+
+.search-input { height: 34px; width: 150px; }
+
+/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne
+   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le
+   nombre de retours \xE0 la ligne n\xE9cessaires. */
+@media (max-width: 900px) {
+  .search-input { width: 110px; }
+}
+
+.filter-group label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+input,
+button,
+select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  font-size: 0.825rem;
+  outline: none;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--primary-color);
+}
+
+.custom-dropdown-btn {
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.825rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 130px;
+  height: 34px;
+  user-select: none;
+}
+
+.custom-dropdown-btn:hover {
+  border-color: #9ca3af;
+}
+
+.custom-dropdown-btn::after {
+  content: "\u25BC";
+  font-size: 0.6rem;
+  color: var(--text-muted);
+}
+
+.custom-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+  z-index: 999;
+  min-width: 180px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.custom-dropdown-menu.show {
+  display: block !important;
+}
+
+.dropdown-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-main);
+}
+
+.dropdown-item:hover {
+  background: #f3f4f6;
+}
+
+.dropdown-item input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: var(--primary-color);
+  width: 14px;
+  height: 14px;
+}
+
+.btn-primary {
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+  height: 34px;
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.view-toggle {
+  display: flex;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  overflow: hidden;
+  height: 34px;
+}
+
+.view-toggle button {
+  border: none;
+  border-radius: 0;
+  background: white;
+  cursor: pointer;
+  padding: 6px 12px;
+  color: var(--text-muted);
+  height: 100%;
+}
+
+.view-toggle button.active {
+  background: #e0e7ff;
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+main {
+  flex: 1;
+  padding: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 58px);
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(250px, 1fr));
+  gap: 14px;
+  height: 100%;
+  align-items: stretch;
+  overflow-x: auto;
+}
+
+.kanban-col {
+  background: #ebedf0;
+  border-radius: 8px;
+  padding: 10px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: background 0.2s;
+  overflow: hidden;
+}
+
+.kanban-col.drag-over {
+  background: #dbeafe;
+  border: 2px dashed #2563eb;
+}
+
+.kanban-col-header {
+  font-weight: 700;
+  font-size: 0.875rem;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #374151;
+  flex-shrink: 0;
+}
+
+.kanban-col-count {
+  background: #d1d5db;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+}
+
+.kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+}
+
+.card {
+  position: relative;
+  background: white;
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  cursor: move;
+  transition: transform 0.15s, box-shadow 0.15s;
+  border-left: 4px solid #3b82f6;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+}
+
+.card.dragging {
+  opacity: 0.3;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  padding-right: 20px;
+}
+
+.card-title {
+  font-weight: 500;
+  font-size: 0.85rem;
+  margin: 6px 0;
+  line-height: 1.35;
+  color: #1f2937;
+  word-break: break-word;
+}
+
+.card-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.tag {
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.tag-freq {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.tag-nature {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+
+
+
+
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  border-top: 1px solid #f3f4f6;
+  padding-top: 6px;
+  margin-top: 4px;
+}
+
+.btn-edit-card {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.4;
+  transition: opacity 0.2s;
+  padding: 2px;
+}
+
+.card:hover .btn-edit-card {
+  opacity: 1;
+}
+
+.tooltip-icon {
+  display: inline-block;
+  margin-left: 4px;
+  cursor: help;
+  font-size: 0.8rem;
+}
+
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #1f2937;
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: pre-wrap;
+  max-width: 240px;
+  width: max-content;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+  z-index: 100;
+  pointer-events: none;
+  margin-bottom: 6px;
+}
+
+.prio-Haute,
+.prio-High,
+.prio-P1 {
+  border-left-color: #ef4444;
+}
+
+.prio-Moyenne,
+.prio-Medium,
+.prio-P2 {
+  border-left-color: #f59e0b;
+}
+
+.prio-Basse,
+.prio-Low,
+.prio-P3 {
+  border-left-color: #10b981;
+}
+
+.table-container {
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  overflow: auto;
+  height: 100%;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+th {
+  background: #f9fafb;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+}
+
+tbody tr:hover {
+  background: #f9fafb;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal {
+  background: white;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 550px;
+  padding: 20px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.settings-install-row {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }
+
+.settings-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin: 0 0 8px;
+}
+
+.setup-report { margin-top: 8px; font-size: 0.78rem; }
+.setup-report ul { margin: 4px 0 0; padding-left: 18px; }
+.setup-report .ok { color: #15803d; }
+.setup-report .ko { color: #b91c1c; }
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+
+.form-group label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+  line-height: 1.45;
+  font-family: inherit;
+}
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #1f2937;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: none;
+  z-index: 2000;
+}
+
+/* ----------------------------------------------------------------------
+   D\xE9cisions (\xA77, D-014). \`display: contents\` sur les conteneurs de mode :
+   ils groupent les filtres sans s'interposer dans le flex de .filters-area,
+   qui continue donc d'aligner les .filter-group comme avant.
+   ---------------------------------------------------------------------- */
+.mode-pane { display: contents; }
+.mode-pane[style*="none"] { display: none !important; }
+
+.mode-switch { display: flex; gap: 4px; margin-right: 12px; }
+.mode-switch button {
+  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;
+  border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+}
+.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+
+/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014
+   \`superseded\` et \`revoked\` doivent se distinguer d'un coup d'oeil d'une
+   d\xE9cision en vigueur. */
+.dec-candidate { background: #eff6ff; color: #1d4ed8; }
+.dec-confirmed { background: #ecfdf5; color: #047857; }
+.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }
+.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }
+
+.frozen-banner {
+  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;
+  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;
+}
+
+.source-link {
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.source-link-row {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #2563eb;
+}
+
+/* ----------------------------------------------------------------------
+   Formulaires d'\xE9dition (actions, d\xE9cisions) : une seule apparence pour
+   tous les champs, textes longs compris.
+   ---------------------------------------------------------------------- */
+.modal.modal-wide {
+  max-width: 760px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+  border-radius: 12px;
+}
+
+.modal-wide .modal-header {
+  padding: 18px 22px 12px;
+  margin: 0;
+  border-bottom: 1px solid #eef0f3;
+  align-items: flex-start;
+}
+
+.modal-wide .modal-header h3 {
+  font-size: 1.05rem;
+}
+
+.modal-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 2px 6px;
+}
+.modal-close:hover { color: var(--text-main); }
+
+.modal-body {
+  padding: 16px 22px;
+  overflow-y: auto;
+}
+
+.modal-wide > .modal-footer {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid #eef0f3;
+  background: #fafbfc;
+  border-radius: 0 0 12px 12px;
+}
+
+.modal-body .form-group {
+  margin-bottom: 14px;
+}
+
+.modal-body .form-group > label {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  margin-bottom: 5px;
+}
+
+.modal-body input[type="text"],
+.modal-body select,
+.modal-body textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-family: inherit;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.modal-body input[type="text"],
+.modal-body select {
+  height: 38px;
+}
+
+.modal-body textarea {
+  min-height: 0;
+  resize: vertical;
+}
+
+.modal-body input[type="text"]:focus,
+.modal-body select:focus,
+.modal-body textarea:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.modal-body input:disabled,
+.modal-body select:disabled,
+.modal-body textarea:disabled {
+  background: #f3f4f6;
+  color: var(--text-muted);
+}
+
+.form-row.form-row-3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .form-row, .form-row.form-row-3 { grid-template-columns: 1fr; }
+}
+
+.btn-secondary {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  height: 34px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.btn-secondary:hover { background: #f3f4f6; }
+
+.source-link-row {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--primary-color);
+  text-decoration: none;
+}
+.source-link-row:hover { text-decoration: underline; }
+
+/* Pastilles de labels Gmail : couleur d'origine du label quand il en a une. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-sm {
+  padding: 1px 7px;
+  font-size: 0.68rem;
+}
+
+.chip-project {
+  font-weight: 700;
+}
+
+.chip-picker {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px;
+}
+
+.chip-picker:focus-within {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.chip-picker .chip-search {
+  width: 100%;
+  height: 32px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid #eef0f3;
+  border-radius: 0;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+
+.chip-picker .chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.chip-picker button.chip {
+  cursor: pointer;
+  opacity: 0.55;
+  height: auto;
+  transition: opacity 0.12s, transform 0.12s, box-shadow 0.12s;
+}
+
+.chip-picker button.chip:hover {
+  opacity: 0.85;
+}
+
+.chip-picker button.chip.selected {
+  opacity: 1;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary-color);
+  font-weight: 700;
+}
+
+.chip-picker button.chip.outside {
+  border-style: dashed;
+  background: #fff;
+}
+
+.chip-picker.disabled {
+  background: #f3f4f6;
+}
+.chip-picker.disabled button.chip { cursor: default; }
+
+.chip-empty {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.chip-empty.error {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+`;
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2775,11 +3628,8 @@ const STRINGS = {
     'form.priority': 'Priorit\xE9',
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
-    'section.main': 'G\xE9n\xE9ral',
-    'section.planning': 'Planning',
-    'section.status': 'Statut',
-    'section.notes': 'Notes',
-    'project.none': '\u2014 Aucun projet \u2014',
+    'picker.search': 'Rechercher un label Gmail\u2026',
+    'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
@@ -2914,11 +3764,8 @@ const STRINGS = {
     'form.priority': 'Priority',
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
-    'section.main': 'General',
-    'section.planning': 'Planning',
-    'section.status': 'Status',
-    'section.notes': 'Notes',
-    'project.none': '\u2014 No project \u2014',
+    'picker.search': 'Search a Gmail label\u2026',
+    'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
@@ -3074,7 +3921,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initStatusDropdown();
   fetchServerData();
   google.script.run
-    .withSuccessHandler(data => { decisionRefData = data; })
+    .withSuccessHandler(onLabelsLoaded)
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 
@@ -3188,6 +4035,15 @@ function fetchServerData() {
     .api_getActionsData();
 }
 
+/** Labels Gmail arriv\xE9s : les pastilles d\xE9j\xE0 affich\xE9es prennent leurs couleurs, un s\xE9lecteur ouvert sa liste. */
+function onLabelsLoaded(data) {
+  decisionRefData = data;
+  render();
+  Object.keys(pickers).forEach(id => {
+    if (document.getElementById(pickers[id].containerId).querySelector('.chip-list')) renderPicker(id);
+  });
+}
+
 function applyFilters() {
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
@@ -3268,7 +4124,7 @@ function renderKanban() {
       card.innerHTML = \`
         <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u{1F58A}\uFE0F</button>
         <div class="card-header">
-          <span style="font-weight: 700; color: #2563eb; text-transform: uppercase; font-size: 0.72rem;">\${escapeHtml(action.project)}</span>
+          \${action.project ? labelChip(action.project, 'chip-sm chip-project') : '<span></span>'}
           <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">\${escapeHtml(action.id)}</span>
         </div>
         <div class="card-title">
@@ -3317,7 +4173,7 @@ function renderTable() {
     const tr = document.createElement('tr');
     tr.innerHTML = \`
       <td><strong>\${escapeHtml(action.id)}</strong></td>
-      <td>\${escapeHtml(action.project)}</td>
+      <td>\${action.project ? labelChip(action.project, 'chip-sm') : ''}</td>
       <td>
         \${escapeHtml(action.description)}
         \${action.comments ? \`<span class="tooltip-icon" data-tooltip="\${escapeHtml(action.comments)}">\u{1F4DD}</span>\` : ''}
@@ -3382,7 +4238,7 @@ function handleFormSubmit() {
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
-    labels: [...document.querySelectorAll('#inputLabels input:checked')].map(cb => cb.value),
+    labels: pickers.inputLabels.selected.slice(),
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
@@ -3429,37 +4285,110 @@ function handleFormSubmit() {
   }
 }
 
-// Champ Projet (actions et d\xE9cisions) : une liste de tes labels Gmail,
-// jamais un texte libre \u2014 Gmail est ma\xEEtre des noms (D-024). Un projet
-// historique hors Gmail reste affich\xE9 pour qu'on puisse r\xE9enregistrer
-// l'\xE9l\xE9ment sans le perdre.
-function fillProjectSelect(selectId, current) {
-  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
-  const options = [\`<option value="">\${escapeHtml(t('project.none'))}</option>\`]
-    .concat(names.map(n => \`<option value="\${escapeHtml(n)}">\${escapeHtml(n)}</option>\`));
-  if (current && names.indexOf(current) === -1) {
-    options.push(\`<option value="\${escapeHtml(current)}">\${escapeHtml(t('project.outsideGmail', { name: current }))}</option>\`);
+// ----------------------------------------------------------------------
+// S\xE9lecteur de labels Gmail (D-024) : projet (un seul) et autres labels
+// (plusieurs), pour les actions comme pour les d\xE9cisions. Jamais de texte
+// libre, Gmail est ma\xEEtre des noms ; chaque label garde sa couleur Gmail.
+// Un label historique hors Gmail reste affich\xE9 pour qu'on puisse
+// r\xE9enregistrer l'\xE9l\xE9ment sans le perdre.
+// ----------------------------------------------------------------------
+const pickers = {
+  inputProject: { containerId: 'inputProjectPicker', multiple: false },
+  inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
+  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false }
+};
+
+function gmailLabelNames() {
+  return decisionRefData.projects.map(p => p.code).filter(Boolean);
+}
+
+/** Style inline d'une pastille : la couleur du label dans Gmail, sinon le gris neutre. */
+function labelChipStyle(name) {
+  const label = decisionRefData.projects.find(p => p.code === name);
+  if (!label || !label.backgroundColor) return '';
+  return \`background:\${label.backgroundColor};color:\${label.textColor || '#000'};border-color:\${label.backgroundColor};\`;
+}
+
+function labelChip(name, extraClass) {
+  return \`<span class="chip \${extraClass || ''}" style="\${escapeHtml(labelChipStyle(name))}">\${escapeHtml(name)}</span>\`;
+}
+
+function setPicker(id, values) {
+  const state = pickers[id];
+  state.selected = (values || []).filter(Boolean);
+  state.query = '';
+  state.disabled = false;
+  const box = document.getElementById(state.containerId);
+  box.innerHTML = \`
+    <input type="search" class="chip-search" placeholder="\${escapeHtml(t('picker.search'))}" autocomplete="off">
+    <div class="chip-list"></div>\`;
+  box.querySelector('.chip-search').addEventListener('input', e => {
+    state.query = e.target.value;
+    renderPicker(id);
+  });
+  box.querySelector('.chip-list').addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if (!chip || state.disabled) return;
+    togglePickerValue(id, chip.getAttribute('data-name'));
+  });
+  renderPicker(id);
+}
+
+function togglePickerValue(id, name) {
+  const state = pickers[id];
+  const i = state.selected.indexOf(name);
+  if (i !== -1) state.selected.splice(i, 1);
+  else if (state.multiple) state.selected.push(name);
+  else state.selected = [name];
+  renderPicker(id);
+}
+
+function setPickerDisabled(id, disabled) {
+  const state = pickers[id];
+  state.disabled = disabled;
+  const box = document.getElementById(state.containerId);
+  box.classList.toggle('disabled', disabled);
+  box.querySelector('.chip-search').disabled = disabled;
+}
+
+function renderPicker(id) {
+  const state = pickers[id];
+  const box = document.getElementById(state.containerId);
+  if (!state.multiple) document.getElementById(id).value = state.selected[0] || '';
+
+  const names = gmailLabelNames();
+  const outside = state.selected.filter(n => names.indexOf(n) === -1);
+  const needle = (state.query || '').trim().toLowerCase();
+  const shown = outside.concat(names).filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1);
+
+  const list = box.querySelector('.chip-list');
+  let html = shown.map(n => {
+    const selected = state.selected.indexOf(n) !== -1;
+    const isOutside = names.indexOf(n) === -1;
+    const text = isOutside ? t('project.outsideGmail', { name: n }) : n;
+    return \`<button type="button" class="chip\${selected ? ' selected' : ''}\${isOutside ? ' outside' : ''}"
+      data-name="\${escapeHtml(n)}" style="\${escapeHtml(isOutside ? '' : labelChipStyle(n))}">\${selected ? '\u2713 ' : ''}\${escapeHtml(text)}</button>\`;
+  }).join('');
+  if (!html) {
+    const message = decisionRefData.gmailError || (names.length ? t('picker.noMatch') : t('labels.none'));
+    html = \`<span class="chip-empty\${decisionRefData.gmailError ? ' error' : ''}">\${escapeHtml(message)}</span>\`;
+  } else if (decisionRefData.gmailError) {
+    html = \`<span class="chip-empty error">\${escapeHtml(decisionRefData.gmailError)}</span>\` + html;
   }
-  const select = document.getElementById(selectId);
-  select.innerHTML = options.join('');
-  select.value = current || '';
+  list.innerHTML = html;
+}
+
+// Compatibilit\xE9 avec les appels existants : un seul projet.
+function fillProjectSelect(id, current) {
+  setPicker(id, current ? [current] : []);
+}
+
+function fillLabelPicker(current) {
+  setPicker('inputLabels', current || []);
 }
 
 function labelTags(action) {
-  return (action.labels || []).map(l => \`<span class="tag tag-label">\u{1F3F7} \${escapeHtml(l)}</span>\`).join('');
-}
-
-// Labels compl\xE9mentaires d'une action : cases \xE0 cocher parmi tes labels
-// Gmail. Un label historique hors Gmail reste coch\xE9, signal\xE9 comme tel.
-function fillLabelPicker(current) {
-  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
-  const extra = (current || []).filter(l => names.indexOf(l) === -1);
-  const items = names.map(n => ({ value: n, text: n }))
-    .concat(extra.map(n => ({ value: n, text: t('project.outsideGmail', { name: n }) })));
-  const box = document.getElementById('inputLabels');
-  box.innerHTML = items.length
-    ? items.map(i => \`<label><input type="checkbox" value="\${escapeHtml(i.value)}"\${(current || []).indexOf(i.value) !== -1 ? ' checked' : ''}> \${escapeHtml(i.text)}</label>\`).join('')
-    : \`<span class="empty">\${escapeHtml(t('labels.none'))}</span>\`;
+  return (action.labels || []).map(l => labelChip(l, 'chip-sm')).join('');
 }
 
 // Tra\xE7abilit\xE9 (D-023) : lien vers le mail, le document ou la t\xE2che Google
@@ -3483,15 +4412,9 @@ function showActionSource(action) {
   link.textContent = t('source.link');
 }
 
-function collapseActionSections() {
-  document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
-}
-
 function openModalForCreate() {
-  collapseActionSections();
   fillProjectSelect('inputProject', '');
   fillLabelPicker([]);
-  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   showActionSource(null);
   document.getElementById('inputOwner').value = '';
@@ -3511,10 +4434,8 @@ function openModalForEdit(id) {
   const action = rawActionsData.find(a => String(a.id) === String(id));
   if (!action) return;
 
-  collapseActionSections();
   fillProjectSelect('inputProject', action.project || '');
   fillLabelPicker(action.labels || []);
-  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   showActionSource(action);
   document.getElementById('inputOwner').value = action.owner || '';
@@ -3764,7 +4685,7 @@ function fetchDecisionsData() {
     .api_getDecisionsData();
 
   google.script.run
-    .withSuccessHandler(data => { decisionRefData = data; populateDecisionDropdowns(); })
+    .withSuccessHandler(data => { onLabelsLoaded(data); populateDecisionDropdowns(); })
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
 }
@@ -3881,6 +4802,7 @@ function setDecisionFormReadonly(readonly) {
     const el = document.getElementById(id);
     if (el) el.disabled = readonly;
   });
+  setPickerDisabled('inputProjetPrincipal', readonly);
   document.getElementById('decisionFrozenBanner').style.display = readonly ? 'block' : 'none';
   document.getElementById('btnSaveDecision').style.display = readonly ? 'none' : '';
 }
