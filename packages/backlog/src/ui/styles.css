@@ -674,6 +674,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"],
+.modal-body input[type="date"],
 .modal-body select,
 .modal-body textarea {
   width: 100%;
@@ -690,6 +691,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"],
+.modal-body input[type="date"],
 .modal-body select {
   height: 38px;
 }
@@ -700,6 +702,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"]:focus,
+.modal-body input[type="date"]:focus,
 .modal-body select:focus,
 .modal-body textarea:focus {
   border-color: var(--primary-color);

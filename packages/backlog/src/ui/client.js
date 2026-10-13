@@ -77,7 +77,7 @@ const STRINGS = {
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description détaillée de l'action...",
-    'placeholder.dueDate': 'ex: 2026-08-15 ou 15/08/2026',
+    'picker.searchType': 'Email, Meeting… (Entrée ajoute une nouvelle valeur)',
     'placeholder.notes': 'Notes additionnelles ou détails techniques...',
     'priority.high': 'Haute',
     'priority.medium': 'Moyenne',
@@ -212,7 +212,7 @@ const STRINGS = {
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
-    'placeholder.dueDate': 'e.g. 2026-08-15',
+    'picker.searchType': 'Email, Meeting… (Enter adds a new value)',
     'placeholder.notes': 'Additional notes or technical details...',
     'priority.high': 'High',
     'priority.medium': 'Medium',
@@ -418,7 +418,7 @@ function populateDynamicDropdowns() {
 
   const typeContainer = document.getElementById('typeMenu');
   typeContainer.innerHTML = '';
-  const types = [...new Set(rawActionsData.map(a => a.type).filter(Boolean))].sort();
+  const types = typeOptions().sort((a, b) => a.localeCompare(b));
   types.forEach(n => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
@@ -496,7 +496,7 @@ function applyFilters() {
     const matchFrequency = selectedFrequencies.length === 0 ||
       (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
     const matchType = selectedTypes.length === 0 ||
-      (item.type && selectedTypes.includes(item.type.toLowerCase()));
+      splitTypes(item.type).some(v => selectedTypes.includes(v.toLowerCase()));
 
     const matchSearch = !searchFilter ||
       (item.description && item.description.toLowerCase().includes(searchFilter)) ||
@@ -576,11 +576,11 @@ function renderKanban() {
         <div class="card-tags">
           ${labelTags(action)}
           ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
-          ${action.type ? `<span class="tag tag-nature">🏷️ ${escapeHtml(action.type)}</span>` : ''}
+          ${splitTypes(action.type).map(v => `<span class="tag tag-nature">🏷️ ${escapeHtml(v)}</span>`).join('')}
         </div>
         <div class="card-meta">
           <span>👤 ${escapeHtml(action.owner)}</span>
-          <span>📅 ${action.dueDate || t('na')}</span>
+          <span>📅 ${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
         </div>
       `;
 
@@ -624,7 +624,7 @@ function renderTable() {
       <td>${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
       <td><span class="tag tag-nature">${escapeHtml(action.type || '-')}</span></td>
-      <td>${action.dueDate}</td>
+      <td>${escapeHtml(formatDueDate(action.dueDate))}</td>
       <td><span class="badge" style="background:#f3f4f6;">${escapeHtml(priorityLabel(action.priority))}</span></td>
       <td>
         <select class="status-select" style="padding:4px 8px;">
@@ -683,8 +683,8 @@ function handleFormSubmit() {
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
-    type: document.getElementById('inputType').value,
-    dueDate: document.getElementById('inputDueDate').value,
+    type: pickers.inputType.selected.join(', '),
+    dueDate: dueDateValue(),
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
     comments: document.getElementById('inputComments').value
@@ -736,6 +736,8 @@ function handleFormSubmit() {
 const pickers = {
   inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
+  // Nature : plusieurs valeurs libres (pas des labels Gmail), Entrée en crée une nouvelle.
+  inputType: { containerId: 'inputTypePicker', multiple: true, plain: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' },
   inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
 
@@ -770,7 +772,7 @@ function setPicker(id, values) {
   box.innerHTML = `
     <div class="tag-input">
       <span class="tag-selected"></span>
-      <input type="text" class="tag-typed" autocomplete="off" placeholder="${escapeHtml(t('picker.search'))}">
+      <input type="text" class="tag-typed" autocomplete="off" placeholder="${escapeHtml(pickerPlaceholder(id))}">
     </div>
     <div class="tag-suggest" role="listbox"></div>
     <div class="chip-notice"></div>`;
@@ -802,10 +804,18 @@ function setPicker(id, values) {
   renderPicker(id);
 }
 
+function pickerOptions(id) {
+  return pickers[id].options ? pickers[id].options() : gmailLabelNames();
+}
+
+function pickerPlaceholder(id) {
+  return t(pickers[id].placeholder || 'picker.search');
+}
+
 function pickerSuggestions(id) {
   const state = pickers[id];
   const needle = (state.query || '').trim().toLowerCase();
-  return gmailLabelNames()
+  return pickerOptions(id)
     .filter(n => state.selected.indexOf(n) === -1)
     .filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1)
     // Les noms qui commencent par la saisie d'abord, puis ceux qui la contiennent.
@@ -825,6 +835,7 @@ function onPickerKey(id, e) {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (state.open && suggestions[state.active]) choosePickerValue(id, suggestions[state.active]);
+    else if (state.allowNew && e.target.value.trim()) choosePickerValue(id, e.target.value.trim());
   } else if (e.key === 'Escape') {
     state.open = false;
     renderPicker(id);
@@ -836,6 +847,8 @@ function onPickerKey(id, e) {
 
 function choosePickerValue(id, name) {
   const state = pickers[id];
+  const known = pickerOptions(id).find(n => n.toLowerCase() === name.toLowerCase());
+  if (known) name = known;
   if (state.multiple) {
     if (state.selected.indexOf(name) === -1) state.selected.push(name);
   } else {
@@ -871,22 +884,22 @@ function renderPicker(id) {
   const state = pickers[id];
   const box = document.getElementById(state.containerId);
   if (!state.multiple) document.getElementById(id).value = state.selected[0] || '';
-  const names = gmailLabelNames();
+  const names = pickerOptions(id);
 
   // Pastilles choisies, dans le champ.
   box.querySelector('.tag-selected').innerHTML = state.selected.map(n => {
-    const outside = names.indexOf(n) === -1;
+    const outside = !state.plain && names.indexOf(n) === -1;
     const text = outside ? t('project.outsideGmail', { name: n }) : n;
     return `<span class="chip${outside ? ' outside' : ''}" style="${escapeHtml(outside ? '' : labelChipStyle(n))}">${escapeHtml(text)}` +
       (state.disabled ? '' : `<button type="button" class="chip-remove" data-name="${escapeHtml(n)}" aria-label="×">×</button>`) + '</span>';
   }).join('');
   const input = box.querySelector('.tag-typed');
-  input.placeholder = state.selected.length && !state.multiple ? '' : t('picker.search');
+  input.placeholder = state.selected.length && !state.multiple ? '' : pickerPlaceholder(id);
 
   // Suggestions sous le champ, seulement pendant la saisie.
   const suggest = box.querySelector('.tag-suggest');
   const suggestions = pickerSuggestions(id);
-  if (state.open && !state.disabled && names.length) {
+  if (state.open && !state.disabled && names.length && (suggestions.length || !state.allowNew)) {
     suggest.innerHTML = suggestions.length
       ? suggestions.map((n, i) => `<div class="tag-option${i === state.active ? ' active' : ''}" role="option" data-name="${escapeHtml(n)}">
           <span class="chip chip-sm" style="${escapeHtml(labelChipStyle(n))}">${escapeHtml(n)}</span></div>`).join('')
@@ -899,6 +912,7 @@ function renderPicker(id) {
 
   // Sous le champ : pourquoi la liste est vide, et de quel compte viennent les labels.
   const notice = [];
+  if (state.plain) { box.querySelector('.chip-notice').innerHTML = ''; return; }
   if (decisionRefData.gmailError) notice.push(`<div class="chip-empty error">${escapeHtml(decisionRefData.gmailError)}</div>`);
   else if (!names.length) notice.push(`<div class="chip-empty">${escapeHtml(t('labels.none'))}</div>`);
   if (state.showAccount && decisionRefData.gmailAccount) {
@@ -917,8 +931,44 @@ function renderPicker(id) {
 // le serveur y ramène les anciennes saisies) plus toute autre valeur déjà utilisée dans le Sheet.
 const CHOICE_DEFAULTS = {
   frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
-  type: ['Technical', 'Functional', 'Governance', 'Organization', 'Risk'],
+  type: ['Email', 'Meeting', 'Presentation', 'Files update'],
 };
+
+/** « Email, Meeting » → ['Email', 'Meeting']. */
+function splitTypes(value) {
+  return String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+}
+
+/** Natures proposées : la liste de base plus chaque valeur déjà utilisée (une par une, pas les combinaisons). */
+function typeOptions() {
+  const seen = new Map();
+  [...CHOICE_DEFAULTS.type, ...rawActionsData.flatMap(a => splitTypes(a.type))].forEach(v => {
+    if (!seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+  });
+  return [...seen.values()];
+}
+
+// Échéance : sélecteur de date (AAAA-MM-JJ). Une ancienne saisie illisible
+// n'y apparaît pas ; on la renvoie telle quelle si le champ n'a pas été rempli.
+function setDueDate(value) {
+  const input = document.getElementById('inputDueDate');
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(value || '');
+  input.value = iso ? value : '';
+  input.dataset.original = iso ? '' : (value || '');
+}
+
+function dueDateValue() {
+  const input = document.getElementById('inputDueDate');
+  return input.value || input.dataset.original || '';
+}
+
+/** `2026-10-27` → « 27 oct. 2026 » (ou « Oct 27, 2026 ») ; autre texte affiché tel quel. */
+function formatDueDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!m) return value || '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 function fillChoiceSelect(id, field, value) {
   const seen = new Map();
@@ -990,8 +1040,8 @@ function openModalForCreate() {
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   fillChoiceSelect('inputFrequency', 'frequency', '');
-  fillChoiceSelect('inputType', 'type', '');
-  document.getElementById('inputDueDate').value = '';
+  setPicker('inputType', []);
+  setDueDate('');
   setSelectValue('inputPriority', '', 'Medium');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
@@ -1011,8 +1061,8 @@ function openModalForEdit(id) {
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
-  fillChoiceSelect('inputType', 'type', action.type);
-  document.getElementById('inputDueDate').value = action.dueDate || '';
+  setPicker('inputType', splitTypes(action.type));
+  setDueDate(action.dueDate);
   setSelectValue('inputPriority', action.priority, 'Medium');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
