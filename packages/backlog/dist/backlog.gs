@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 62224c8 — 2026-10-13T08:39:56.376Z
+ * Build   : 87b8703 — 2026-10-13T08:45:20.466Z
  */
-var BUILD_INFO = { sha: '62224c8', date: '2026-10-13T08:39:56.376Z' };
+var BUILD_INFO = { sha: '87b8703', date: '2026-10-13T08:45:20.466Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1183,6 +1183,7 @@ var App = (() => {
     dateRevue: { column: "dateRevue", type: "string" },
     decideurs: { column: "decideurs", type: "stringArray" },
     projetPrincipal: { column: "projetPrincipal", type: "string" },
+    projetLabelId: { column: "projetLabelId", type: "string", autoCreate: true },
     confidentiality: { column: "confidentiality", type: "string" },
     createdAt: { column: "createdAt", type: "date" },
     updatedAt: { column: "updatedAt", type: "date" },
@@ -1782,6 +1783,92 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
+  // src/service/projects.ts
+  function userLabels(labels) {
+    const byName = {};
+    labels.forEach((l) => {
+      const name = (l.name || "").trim();
+      if (l.type === "user" && name && l.id && !byName[name]) byName[name] = { id: l.id, name };
+    });
+    return Object.keys(byName).sort((a, b) => a.localeCompare(b, "fr", { sensitivity: "base" })).map((name) => byName[name]);
+  }
+  function readGmailLabels() {
+    try {
+      return userLabels(Gmail.Users.Labels.list("me").labels || []);
+    } catch (e) {
+      Logger_.warn("backlog.projects", "Labels Gmail illisibles, repli sur PROJECTS", e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  }
+  function listProjectOptions(labels = readGmailLabels()) {
+    if (labels) return labels.map((l) => ({ code: l.name, label: l.name, labelId: l.id }));
+    return Referentiel.projects().map((p) => ({ code: p.code, label: p.label, labelId: "" }));
+  }
+  function indexLabels(labels) {
+    const byId = {};
+    const byName = {};
+    labels.forEach((l) => {
+      byId[l.id] = l;
+      byName[l.name] = l;
+    });
+    return { byId, byName };
+  }
+  function refreshRef(ref, index) {
+    const name = (ref.name || "").trim();
+    if (ref.labelId) {
+      const label = index.byId[ref.labelId];
+      return label && label.name !== name ? { name: label.name, labelId: label.id } : null;
+    }
+    return name && index.byName[name] ? { name, labelId: index.byName[name].id } : null;
+  }
+  function planProjectRefresh(rows, labels) {
+    const index = indexLabels(labels);
+    const patches = [];
+    rows.forEach((row) => {
+      const fresh = refreshRef(row, index);
+      if (fresh) patches.push({ id: row.id, ...fresh });
+    });
+    return patches;
+  }
+  function planLabelsRefresh(rows, labels) {
+    const index = indexLabels(labels);
+    const patches = [];
+    rows.forEach((row) => {
+      let changed = false;
+      const refs = row.names.map((name, i) => {
+        const ref = { name, labelId: row.ids[i] || "" };
+        const fresh = refreshRef(ref, index);
+        if (fresh) changed = true;
+        return fresh || ref;
+      });
+      if (changed) patches.push({ id: row.id, names: refs.map((r) => r.name), ids: refs.map((r) => r.labelId) });
+    });
+    return patches;
+  }
+  function notALabel(name) {
+    return new Error(`\xAB ${name} \xBB n'est pas un de tes labels Gmail. Choisis un label existant, ou cr\xE9e-le d'abord dans Gmail.`);
+  }
+  function resolveProjectRef(value, current, labels) {
+    const name = (value || "").trim();
+    if (!name) return { name: "", labelId: "" };
+    const label = labels.find((l) => l.name === name);
+    if (label) return { name: label.name, labelId: label.id };
+    if (current && current.name === name) return current;
+    throw notALabel(name);
+  }
+  function resolveLabelRefs(values, current, labels) {
+    const result = { names: [], ids: [] };
+    (values || []).forEach((value) => {
+      const name = (value || "").trim();
+      if (!name || result.names.indexOf(name) !== -1) return;
+      const i = current ? current.names.indexOf(name) : -1;
+      const ref = resolveProjectRef(name, i === -1 ? null : { name, labelId: current.ids[i] || "" }, labels);
+      result.names.push(ref.name);
+      result.ids.push(ref.labelId);
+    });
+    return result;
+  }
+
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
@@ -1789,6 +1876,9 @@ ${stack}`
     id: { column: "id", type: "string", autoCreate: true },
     // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
     projectCode: { column: "projectCode", type: "string", aliases: ["Project"], autoCreate: true },
+    projectLabelId: { column: "projectLabelId", type: "string", autoCreate: true },
+    labels: { column: "labels", type: "stringArray", autoCreate: true },
+    labelIds: { column: "labelIds", type: "stringArray", autoCreate: true },
     description: { column: "description", type: "string", aliases: ["Action"] },
     owner: { column: "owner", type: "string", aliases: ["Owner/ Involved Persons", "Owner"] },
     dueDate: { column: "dueDate", type: "string", aliases: ["Due Date"] },
@@ -1812,6 +1902,7 @@ ${stack}`
     return {
       id: entity.id,
       project: (project == null ? void 0 : project.label) || entity.projectCode,
+      labels: entity.labels || [],
       description: entity.description,
       owner: entity.owner,
       dueDate: entity.dueDate,
@@ -1836,14 +1927,55 @@ ${stack}`
   function resolveStatusCode(rawStatus) {
     return matchCode(rawStatus, Referentiel.statuses("action"));
   }
+  function projectRefFor(value, current, labels = readGmailLabels()) {
+    if (labels) return resolveProjectRef(value, current, labels);
+    const name = resolveProjectCode(value);
+    return { name, labelId: current && current.name === name ? current.labelId : "" };
+  }
+  function currentRef(entity) {
+    return { name: entity.projectCode, labelId: entity.projectLabelId || "" };
+  }
+  function currentLabels(entity) {
+    return { names: entity.labels || [], ids: entity.labelIds || [] };
+  }
+  function labelRefsFor(values, current, labels) {
+    if (labels) return resolveLabelRefs(values || [], current, labels);
+    const names = (values || []).map((v) => (v || "").trim()).filter(Boolean);
+    return { names, ids: names.map((n) => current && current.ids[current.names.indexOf(n)] || "") };
+  }
   function listActions() {
     const repo = actionsRepo();
     repo.backfillMissingIds();
-    return repo.findAll().map(toPayload);
+    const actions = repo.findAll();
+    const labels = readGmailLabels();
+    if (labels) {
+      const patches = {};
+      const patchOf = (id) => patches[id] = patches[id] || { id };
+      planProjectRefresh(actions.map((a) => ({ id: a.id, ...currentRef(a) })), labels).forEach((p) => {
+        Object.assign(patchOf(p.id), { projectCode: p.name, projectLabelId: p.labelId });
+      });
+      planLabelsRefresh(actions.map((a) => ({ id: a.id, ...currentLabels(a) })), labels).forEach((p) => {
+        Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
+      });
+      const list = Object.keys(patches).map((id) => patches[id]);
+      if (list.length) {
+        repo.updateMany(list);
+        actions.forEach((a) => {
+          if (patches[a.id]) Object.assign(a, patches[a.id]);
+        });
+      }
+    }
+    return actions.map(toPayload);
   }
   function createAction(payload) {
+    const labels = readGmailLabels();
+    const project = projectRefFor(payload.project, null, labels);
+    const extra = labelRefsFor(payload.labels, null, labels);
     const entity = actionsRepo().insert({
-      projectCode: resolveProjectCode(payload.project),
+      projectCode: project.name,
+      projectLabelId: project.labelId,
+      labels: extra.names,
+      labelIds: extra.ids,
       description: payload.description,
       owner: payload.owner,
       dueDate: payload.dueDate || "",
@@ -1858,8 +1990,16 @@ ${stack}`
   }
   function updateAction(payload) {
     if (!payload.id) throw new Error("Missing action id for update.");
-    const entity = actionsRepo().update(payload.id, {
-      projectCode: resolveProjectCode(payload.project),
+    const repo = actionsRepo();
+    const current = repo.findById(payload.id);
+    const labels = readGmailLabels();
+    const project = projectRefFor(payload.project, current ? currentRef(current) : null, labels);
+    const extra = payload.labels === void 0 && current ? currentLabels(current) : labelRefsFor(payload.labels, current ? currentLabels(current) : null, labels);
+    const entity = repo.update(payload.id, {
+      projectCode: project.name,
+      projectLabelId: project.labelId,
+      labels: extra.names,
+      labelIds: extra.ids,
       description: payload.description,
       owner: payload.owner,
       dueDate: payload.dueDate || "",
@@ -1904,6 +2044,7 @@ ${stack}`
   function createDecisionCandidate(input) {
     if (!input.objet || !input.objet.trim()) throw new Error("Une d\xE9cision exige un objet.");
     if (!input.decision || !input.decision.trim()) throw new Error("Une d\xE9cision exige son \xE9nonc\xE9.");
+    const project = projectRefFor(input.projetPrincipal || "", null);
     const entity = decisionsRepo().insert({
       objet: input.objet.trim(),
       decision: input.decision.trim(),
@@ -1914,7 +2055,8 @@ ${stack}`
       dateEffet: input.dateEffet || "",
       dateRevue: input.dateRevue || "",
       decideurs: input.decideurs || [],
-      projetPrincipal: input.projetPrincipal || "",
+      projetPrincipal: project.name,
+      projetLabelId: project.labelId,
       confidentiality: input.confidentiality || "restricted"
     });
     return toPayload2(entity);
@@ -1933,7 +2075,14 @@ ${stack}`
         `D\xE9cision ${id} : le statut ne se change pas par une \xE9dition. Utiliser confirmDecision, supersedeDecision ou revokeDecision.`
       );
     }
-    return toPayload2(decisionsRepo().update(id, patch), supersededIdOf(id));
+    const safePatch = { ...patch };
+    delete safePatch.projetLabelId;
+    if (patch.projetPrincipal !== void 0) {
+      const project = projectRefFor(patch.projetPrincipal, projectRefOf(current));
+      safePatch.projetPrincipal = project.name;
+      safePatch.projetLabelId = project.labelId;
+    }
+    return toPayload2(decisionsRepo().update(id, safePatch), supersededIdOf(id));
   }
   function confirmDecision(id) {
     const current = decisionsRepo().findById(id);
@@ -1970,11 +2119,22 @@ ${stack}`
     });
     return entities.map((entity) => toPayload2(entity, supersededBy[entity.id] || ""));
   }
+  function projectRefOf(entity) {
+    return { name: entity.projetPrincipal, labelId: entity.projetLabelId || "" };
+  }
+  function refreshDecisionProjects() {
+    const labels = readGmailLabels();
+    if (!labels) return;
+    const all = Referentiel.decisions();
+    const patches = planProjectRefresh(all.map((d) => ({ id: d.id, ...projectRefOf(d) })), labels);
+    if (patches.length) decisionsRepo().updateMany(patches.map((p) => ({ id: p.id, projetPrincipal: p.name, projetLabelId: p.labelId })));
+  }
   function listDecisions(filter) {
+    refreshDecisionProjects();
     return toPayloads(Referentiel.decisions(filter));
   }
   function listDecisionRefData() {
-    return { projects: Referentiel.projects().map((p) => ({ code: p.code, label: p.label })) };
+    return { projects: listProjectOptions() };
   }
   var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
   var UNACCENTED = "aaaceeeeiioouuuy";
@@ -2004,7 +2164,6 @@ ${stack}`
   // src/install/index.ts
   var DATA_WORKBOOK_TITLE = "MyAssistant_Data";
   var DATA_SHEETS = [
-    [PROJECTS_SHEET_NAME, schemaColumns(PROJECTS_SCHEMA)],
     [ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)],
     [DECISIONS_SHEET_NAME, schemaColumns(DECISIONS_SCHEMA)]
   ];
@@ -2115,17 +2274,22 @@ ${stack}`
       const doneCode = resolveStatusCode("Done").toLowerCase();
       const isDone = (a) => (a.statusCode || "").toLowerCase() === doneCode;
       const plan = planTasksSync(tasks, actions.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "" })));
+      const labels = readGmailLabels();
       const projects = Referentiel.projects();
       const projectOf = (listTitle) => {
+        if (labels) {
+          const label = labels.find((l) => l.name === listTitle.trim());
+          return { projectCode: label ? label.name : "", projectLabelId: label ? label.id : "" };
+        }
         const code = matchCode(listTitle, projects);
-        return projects.some((p) => p.code === code) ? code : "";
+        return { projectCode: projects.some((p) => p.code === code) ? code : "", projectLabelId: "" };
       };
       const owner = Session.getEffectiveUser().getEmail();
       const notStarted = resolveStatusCode("Not started");
       const ids = Ids.nextBatch("ACT", plan.toCreate.length);
       repo.insertManyWithId(plan.toCreate.map((task, i) => ({
         id: ids[i],
-        projectCode: projectOf(task.listTitle),
+        ...projectOf(task.listTitle),
         description: task.title.trim(),
         owner,
         dueDate: gtaskDueDate(task.due),
@@ -2332,13 +2496,17 @@ ${stack}`
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
-          <input type="text" id="inputProject" list="projectOptions" autocomplete="off" data-i18n-placeholder="placeholder.project">
-          <datalist id="projectOptions"></datalist>
+          <select id="inputProject"></select>
         </div>
         <div class="form-group">
           <label data-i18n="form.owner"></label>
           <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
         </div>
+      </div>
+
+      <div class="form-group">
+        <label data-i18n="form.labels"></label>
+        <div id="inputLabels" class="label-picker"></div>
       </div>
 
       <div class="form-group">
@@ -2448,7 +2616,7 @@ ${stack}`
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.projetPrincipal"></label>
-          <input type="text" id="inputProjetPrincipal" data-i18n-placeholder="placeholder.projetPrincipal">
+          <select id="inputProjetPrincipal"></select>
         </div>
         <div class="form-group">
           <label data-i18n="form.decideurs"></label>
@@ -2531,7 +2699,7 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-group textarea {\n  resize: vertical;\n  min-height: 80px;\n  line-height: 1.45;\n  font-family: inherit;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.source-link {\n  text-decoration: none;\n  margin-left: 4px;\n}\n\n.source-link-row {\n  display: inline-block;\n  margin-bottom: 8px;\n  font-size: 0.8rem;\n  color: #2563eb;\n}\n';
+  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.tag-label {\n  background: #ede9fe;\n  color: #5b21b6;\n}\n\n.label-picker {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px 12px;\n  max-height: 140px;\n  overflow-y: auto;\n  padding: 6px 8px;\n  border: 1px solid #d1d5db;\n  border-radius: 6px;\n}\n\n.form-group .label-picker label {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n  font-weight: 400;\n  font-size: 0.8rem;\n  margin: 0;\n  text-transform: none;\n  color: inherit;\n}\n\n.form-group .label-picker input {\n  width: auto;\n}\n\n.label-picker .empty {\n  color: #9ca3af;\n  font-size: 0.8rem;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-group textarea {\n  resize: vertical;\n  min-height: 80px;\n  line-height: 1.45;\n  font-family: inherit;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n\n.source-link {\n  text-decoration: none;\n  margin-left: 4px;\n}\n\n.source-link-row {\n  display: inline-block;\n  margin-bottom: 8px;\n  font-size: 0.8rem;\n  color: #2563eb;\n}\n';
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2571,7 +2739,7 @@ const STRINGS = {
     'install.done': 'MyAssistant_Data pr\xEAt et enregistr\xE9.',
     'install.alreadyDone': 'MyAssistant_Data d\xE9j\xE0 configur\xE9.',
     'gtasks.title': 'Google Tasks',
-    'gtasks.desc': 'Importe tes t\xE2ches Google ouvertes comme actions, puis garde leur \xE9tat align\xE9 : terminer d\\'un c\xF4t\xE9 termine de l\\'autre. Une liste qui porte le nom d\\'un projet range ses t\xE2ches dans ce projet.',
+    'gtasks.desc': 'Importe tes t\xE2ches Google ouvertes comme actions, puis garde leur \xE9tat align\xE9 : terminer d\\'un c\xF4t\xE9 termine de l\\'autre. Une liste qui porte le nom d\\'un label Gmail range ses t\xE2ches dans ce projet.',
     'gtasks.run': 'Synchroniser maintenant',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} t\xE2che(s) import\xE9e(s), {closedInBacklog} action(s) termin\xE9e(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} t\xE2che(s) termin\xE9e(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
@@ -2595,6 +2763,8 @@ const STRINGS = {
     'modal.newActionTitle': 'Nouvelle Action PMO',
     'modal.editActionTitle': "\xC9diter l'action {id}",
     'form.project': 'Projet',
+    'form.labels': 'Autres labels Gmail',
+    'labels.none': 'Aucun label Gmail disponible.',
     'source.open': 'Ouvrir l\\'origine (mail, document ou t\xE2che Google)',
     'source.link': '\u{1F517} Ouvrir l\\'origine de cette t\xE2che',
     'form.owner': 'Porteur',
@@ -2609,7 +2779,8 @@ const STRINGS = {
     'section.planning': 'Planning',
     'section.status': 'Statut',
     'section.notes': 'Notes',
-    'placeholder.project': 'ex: FST Transfo Step 2',
+    'project.none': '\u2014 Aucun projet \u2014',
+    'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
     'placeholder.frequency': 'ex: R\xE9currente, Hebdo, Ponctuelle',
@@ -2680,7 +2851,6 @@ const STRINGS = {
     'placeholder.decision': 'Ex. Passer par STEP AP242',
     'placeholder.motif': 'Pourquoi cet arbitrage a \xE9t\xE9 rendu',
     'placeholder.alternatives': 'Ex. IGES, export natif',
-    'placeholder.projetPrincipal': 'Code projet',
     'placeholder.decideurs': 'Codes s\xE9par\xE9s par des virgules',
     'placeholder.date': 'AAAA-MM-JJ',
   },
@@ -2708,7 +2878,7 @@ const STRINGS = {
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
     'gtasks.title': 'Google Tasks',
-    'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a project files its tasks under that project.',
+    'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a Gmail label files its tasks under that project.',
     'gtasks.run': 'Sync now',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
@@ -2732,6 +2902,8 @@ const STRINGS = {
     'modal.newActionTitle': 'New PMO Action',
     'modal.editActionTitle': 'Edit action {id}',
     'form.project': 'Project',
+    'form.labels': 'Other Gmail labels',
+    'labels.none': 'No Gmail label available.',
     'source.open': 'Open the origin (email, document or Google task)',
     'source.link': '\u{1F517} Open where this task came from',
     'form.owner': 'Owner',
@@ -2746,7 +2918,8 @@ const STRINGS = {
     'section.planning': 'Planning',
     'section.status': 'Status',
     'section.notes': 'Notes',
-    'placeholder.project': 'e.g. FST Transfo Step 2',
+    'project.none': '\u2014 No project \u2014',
+    'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
     'placeholder.frequency': 'e.g. Recurring, Weekly, One-off',
@@ -2817,7 +2990,6 @@ const STRINGS = {
     'placeholder.decision': 'e.g. Use STEP AP242',
     'placeholder.motif': 'Why this call was made',
     'placeholder.alternatives': 'e.g. IGES, native export',
-    'placeholder.projetPrincipal': 'Project code',
     'placeholder.decideurs': 'Comma-separated codes',
     'placeholder.date': 'YYYY-MM-DD',
   }
@@ -3105,6 +3277,7 @@ function renderKanban() {
           \${sourceLink(action)}
         </div>
         <div class="card-tags">
+          \${labelTags(action)}
           \${action.frequency ? \`<span class="tag tag-freq">\u{1F504} \${escapeHtml(action.frequency)}</span>\` : ''}
           \${action.type ? \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(action.type)}</span>\` : ''}
         </div>
@@ -3148,6 +3321,7 @@ function renderTable() {
       <td>
         \${escapeHtml(action.description)}
         \${action.comments ? \`<span class="tooltip-icon" data-tooltip="\${escapeHtml(action.comments)}">\u{1F4DD}</span>\` : ''}
+        \${(action.labels || []).length ? \`<div class="card-tags">\${labelTags(action)}</div>\` : ''}
         \${sourceLink(action)}
       </td>
       <td>\${escapeHtml(action.owner)}</td>
@@ -3208,6 +3382,7 @@ function handleFormSubmit() {
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
+    labels: [...document.querySelectorAll('#inputLabels input:checked')].map(cb => cb.value),
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
@@ -3254,14 +3429,37 @@ function handleFormSubmit() {
   }
 }
 
-// Suggestions du champ Projet : codes du r\xE9f\xE9rentiel PROJECTS + projets d\xE9j\xE0
-// port\xE9s par des actions. Champ libre conserv\xE9 (datalist) : un projet absent
-// de la liste reste saisissable.
-function fillProjectOptions() {
-  const codes = new Set(rawActionsData.map(a => a.project).filter(Boolean));
-  decisionRefData.projects.forEach(p => { if (p.code) codes.add(p.code); });
-  document.getElementById('projectOptions').innerHTML = [...codes].sort()
-    .map(p => \`<option value="\${escapeHtml(p)}"></option>\`).join('');
+// Champ Projet (actions et d\xE9cisions) : une liste de tes labels Gmail,
+// jamais un texte libre \u2014 Gmail est ma\xEEtre des noms (D-024). Un projet
+// historique hors Gmail reste affich\xE9 pour qu'on puisse r\xE9enregistrer
+// l'\xE9l\xE9ment sans le perdre.
+function fillProjectSelect(selectId, current) {
+  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
+  const options = [\`<option value="">\${escapeHtml(t('project.none'))}</option>\`]
+    .concat(names.map(n => \`<option value="\${escapeHtml(n)}">\${escapeHtml(n)}</option>\`));
+  if (current && names.indexOf(current) === -1) {
+    options.push(\`<option value="\${escapeHtml(current)}">\${escapeHtml(t('project.outsideGmail', { name: current }))}</option>\`);
+  }
+  const select = document.getElementById(selectId);
+  select.innerHTML = options.join('');
+  select.value = current || '';
+}
+
+function labelTags(action) {
+  return (action.labels || []).map(l => \`<span class="tag tag-label">\u{1F3F7} \${escapeHtml(l)}</span>\`).join('');
+}
+
+// Labels compl\xE9mentaires d'une action : cases \xE0 cocher parmi tes labels
+// Gmail. Un label historique hors Gmail reste coch\xE9, signal\xE9 comme tel.
+function fillLabelPicker(current) {
+  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
+  const extra = (current || []).filter(l => names.indexOf(l) === -1);
+  const items = names.map(n => ({ value: n, text: n }))
+    .concat(extra.map(n => ({ value: n, text: t('project.outsideGmail', { name: n }) })));
+  const box = document.getElementById('inputLabels');
+  box.innerHTML = items.length
+    ? items.map(i => \`<label><input type="checkbox" value="\${escapeHtml(i.value)}"\${(current || []).indexOf(i.value) !== -1 ? ' checked' : ''}> \${escapeHtml(i.text)}</label>\`).join('')
+    : \`<span class="empty">\${escapeHtml(t('labels.none'))}</span>\`;
 }
 
 // Tra\xE7abilit\xE9 (D-023) : lien vers le mail, le document ou la t\xE2che Google
@@ -3291,11 +3489,11 @@ function collapseActionSections() {
 
 function openModalForCreate() {
   collapseActionSections();
-  fillProjectOptions();
+  fillProjectSelect('inputProject', '');
+  fillLabelPicker([]);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   showActionSource(null);
-  document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   document.getElementById('inputFrequency').value = '';
@@ -3314,11 +3512,11 @@ function openModalForEdit(id) {
   if (!action) return;
 
   collapseActionSections();
-  fillProjectOptions();
+  fillProjectSelect('inputProject', action.project || '');
+  fillLabelPicker(action.labels || []);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   showActionSource(action);
-  document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   document.getElementById('inputFrequency').value = action.frequency || '';
@@ -3572,7 +3770,7 @@ function fetchDecisionsData() {
 }
 
 function populateDecisionDropdowns() {
-  // Les projets viennent de PROJECTS, pas des d\xE9cisions existantes : on
+  // Les projets viennent des labels Gmail, pas des d\xE9cisions existantes : on
   // doit pouvoir filtrer sur un projet qu'aucune d\xE9cision ne porte encore.
   fillCheckboxMenu('decProjectMenu', decisionRefData.projects.map(p => p.code), onDecProjectChange);
   fillCheckboxMenu('decStatusMenu', DECISION_STATUSES, onDecStatusChange, decisionStatusLabel);
@@ -3697,11 +3895,12 @@ function openDecisionModalForCreate(source) {
     const el = document.getElementById(id);
     if (el) el.value = id === 'inputConfidentiality' ? 'restricted' : '';
   });
+  fillProjectSelect('inputProjetPrincipal', '');
 
   // Pr\xE9-remplissage depuis la d\xE9cision remplac\xE9e (handleSupersedeDecision).
   if (source) {
     document.getElementById('inputObjet').value = source.subject || '';
-    document.getElementById('inputProjetPrincipal').value = source.projectCode || '';
+    fillProjectSelect('inputProjetPrincipal', source.projectCode || '');
   }
 
   setDecisionFormReadonly(false);
@@ -3723,7 +3922,7 @@ function openDecisionModalForEdit(id) {
   document.getElementById('inputDecision').value = d.decision || '';
   document.getElementById('inputMotif').value = d.motif || '';
   document.getElementById('inputAlternatives').value = d.alternativesEcartees || '';
-  document.getElementById('inputProjetPrincipal').value = d.projetPrincipal || '';
+  fillProjectSelect('inputProjetPrincipal', d.projetPrincipal || '');
   document.getElementById('inputDecideurs').value = (d.decideurs || []).join(', ');
   document.getElementById('inputDateDecision').value = d.dateDecision || '';
   document.getElementById('inputDateEffet').value = d.dateEffet || '';
