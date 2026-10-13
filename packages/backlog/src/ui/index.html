@@ -15,71 +15,69 @@
     </div>
 
     <div id="actionsFilters" class="mode-pane">
-    <div class="filter-group">
-      <label data-i18n="filter.projects"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('projectMenu', event)">
-        <span id="projectBtnLabel" data-i18n="filter.all"></span>
+      <div class="search-box">
+        <span class="search-icon">⌕</span>
+        <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()">
       </div>
-      <div class="custom-dropdown-menu" id="projectMenu"></div>
-    </div>
-
-    <div class="filter-group">
-      <label data-i18n="filter.statuses"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('statusMenu', event)">
-        <span id="statusBtnLabel" data-i18n="filter.all"></span>
+      <div class="filter-anchor">
+        <button type="button" class="btn-filter" onclick="toggleFilterPanel('actionsFilterPanel', event)">
+          <span class="filter-icon">☰</span><span data-i18n="filter.button"></span><span class="filter-count" id="actionsFilterCount"></span>
+        </button>
+        <div class="filter-panel" id="actionsFilterPanel">
+          <div class="filter-panel-head">
+            <span data-i18n="filter.button"></span>
+            <button type="button" class="link-btn" onclick="clearFilters('actions')" data-i18n="filter.clear"></button>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.projects"></span><span class="filter-summary" id="projectBtnLabel"></span></div>
+            <div class="filter-list" id="projectMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.statuses"></span><span class="filter-summary" id="statusBtnLabel"></span></div>
+            <div class="filter-list" id="statusMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.frequency"></span><span class="filter-summary" id="frequencyBtnLabel"></span></div>
+            <div class="filter-list" id="frequencyMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.nature"></span><span class="filter-summary" id="typeBtnLabel"></span></div>
+            <div class="filter-list" id="typeMenu"></div>
+          </div>
+        </div>
       </div>
-      <div class="custom-dropdown-menu" id="statusMenu"></div>
-    </div>
 
-    <div class="filter-group">
-      <label data-i18n="filter.frequency"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
-        <span id="frequencyBtnLabel" data-i18n="filter.allFem"></span>
+      <div class="view-toggle">
+        <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
+        <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
       </div>
-      <div class="custom-dropdown-menu" id="frequencyMenu"></div>
-    </div>
 
-    <div class="filter-group">
-      <label data-i18n="filter.nature"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('typeMenu', event)">
-        <span id="typeBtnLabel" data-i18n="filter.allFem"></span>
-      </div>
-      <div class="custom-dropdown-menu" id="typeMenu"></div>
-    </div>
-
-    <div class="filter-group">
-      <label data-i18n="filter.search"></label>
-      <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()">
-    </div>
-
-    <div class="view-toggle">
-      <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
-      <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
-    </div>
-
-    <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+      <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
     </div>
 
     <div id="decisionsFilters" class="mode-pane" style="display:none;">
-      <div class="filter-group">
-        <label data-i18n="filter.projects"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decProjectMenu', event)">
-          <span id="decProjectBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decProjectMenu"></div>
-      </div>
-
-      <div class="filter-group">
-        <label data-i18n="filter.statuses"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
-          <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decStatusMenu"></div>
-      </div>
-
-      <div class="filter-group">
-        <label data-i18n="filter.search"></label>
+      <div class="search-box">
+        <span class="search-icon">⌕</span>
         <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
+      </div>
+      <div class="filter-anchor">
+        <button type="button" class="btn-filter" onclick="toggleFilterPanel('decisionsFilterPanel', event)">
+          <span class="filter-icon">☰</span><span data-i18n="filter.button"></span><span class="filter-count" id="decisionsFilterCount"></span>
+        </button>
+        <div class="filter-panel" id="decisionsFilterPanel">
+          <div class="filter-panel-head">
+            <span data-i18n="filter.button"></span>
+            <button type="button" class="link-btn" onclick="clearFilters('decisions')" data-i18n="filter.clear"></button>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.projects"></span><span class="filter-summary" id="decProjectBtnLabel"></span></div>
+            <div class="filter-list" id="decProjectMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.statuses"></span><span class="filter-summary" id="decStatusBtnLabel"></span></div>
+            <div class="filter-list" id="decStatusMenu"></div>
+          </div>
+        </div>
       </div>
 
       <button class="btn-primary" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
@@ -88,7 +86,7 @@
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
-    <button type="button" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">⚙️</button>
+    <button type="button" class="btn-icon" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">⚙️</button>
   </div>
 </header>
 
