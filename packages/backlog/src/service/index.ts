@@ -7,13 +7,18 @@
  */
 
 import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel } from '@myassistant/core';
-import { GmailLabel, ProjectRef, planProjectRefresh, readGmailLabels, resolveProjectRef } from './projects';
+import {
+  GmailLabel, ProjectRef, LabelRefs, planProjectRefresh, planLabelsRefresh, readGmailLabels, resolveProjectRef, resolveLabelRefs
+} from './projects';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
   projectCode: string;
   /** ID du label Gmail : seul moyen de suivre un renommage fait dans Gmail. */
   projectLabelId?: string;
+  /** Labels Gmail complémentaires (noms), et leurs IDs à la même position. */
+  labels?: string[];
+  labelIds?: string[];
   description: string;
   owner: string;
   dueDate: string;
@@ -33,6 +38,8 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
   projectCode: { column: 'projectCode', type: 'string', aliases: ['Project'], autoCreate: true },
   projectLabelId: { column: 'projectLabelId', type: 'string', autoCreate: true },
+  labels: { column: 'labels', type: 'stringArray', autoCreate: true },
+  labelIds: { column: 'labelIds', type: 'stringArray', autoCreate: true },
   description: { column: 'description', type: 'string', aliases: ['Action'] },
   owner: { column: 'owner', type: 'string', aliases: ['Owner/ Involved Persons', 'Owner'] },
   dueDate: { column: 'dueDate', type: 'string', aliases: ['Due Date'] },
@@ -55,6 +62,8 @@ export function actionsRepo(): SheetRepository<ActionEntity> {
 export interface ActionPayload {
   id?: string;
   project: string;
+  /** Labels Gmail complémentaires, en plus du projet. */
+  labels?: string[];
   description: string;
   owner: string;
   dueDate: string;
@@ -71,6 +80,7 @@ function toPayload(entity: ActionEntity): ActionPayload {
   return {
     id: entity.id,
     project: project?.label || entity.projectCode,
+    labels: entity.labels || [],
     description: entity.description,
     owner: entity.owner,
     dueDate: entity.dueDate,
@@ -113,6 +123,17 @@ function currentRef(entity: ActionEntity): ProjectRef {
   return { name: entity.projectCode, labelId: entity.projectLabelId || '' };
 }
 
+function currentLabels(entity: ActionEntity): LabelRefs {
+  return { names: entity.labels || [], ids: entity.labelIds || [] };
+}
+
+/** Labels complémentaires saisis : seulement des labels Gmail ; Gmail inaccessible → gardés tels quels. */
+function labelRefsFor(values: string[] | undefined, current: LabelRefs | null, labels: GmailLabel[] | null): LabelRefs {
+  if (labels) return resolveLabelRefs(values || [], current, labels);
+  const names = (values || []).map(v => (v || '').trim()).filter(Boolean);
+  return { names, ids: names.map(n => (current && current.ids[current.names.indexOf(n)]) || '') };
+}
+
 export function listActions(): ActionPayload[] {
   const repo = actionsRepo();
   // Les lignes saisies directement dans le GSheet n'ont pas d'id : sans lui elles seraient ignorées (et non modifiables).
@@ -121,25 +142,32 @@ export function listActions(): ActionPayload[] {
   // Gmail maître : un label renommé dans Gmail renomme le projet des actions, en une seule écriture.
   const labels = readGmailLabels();
   if (labels) {
-    const patches = planProjectRefresh(actions.map(a => ({ id: a.id, ...currentRef(a) })), labels);
-    if (patches.length) {
-      repo.updateMany(patches.map(p => ({ id: p.id, projectCode: p.name, projectLabelId: p.labelId })));
-      const byId: Record<string, ProjectRef> = {};
-      patches.forEach(p => { byId[p.id] = p; });
-      actions.forEach(a => {
-        const p = byId[a.id];
-        if (p) { a.projectCode = p.name; a.projectLabelId = p.labelId; }
-      });
+    const patches: Record<string, { id: string } & Partial<ActionEntity>> = {};
+    const patchOf = (id: string) => (patches[id] = patches[id] || { id });
+    planProjectRefresh(actions.map(a => ({ id: a.id, ...currentRef(a) })), labels).forEach(p => {
+      Object.assign(patchOf(p.id), { projectCode: p.name, projectLabelId: p.labelId });
+    });
+    planLabelsRefresh(actions.map(a => ({ id: a.id, ...currentLabels(a) })), labels).forEach(p => {
+      Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
+    });
+    const list = Object.keys(patches).map(id => patches[id]);
+    if (list.length) {
+      repo.updateMany(list);
+      actions.forEach(a => { if (patches[a.id]) Object.assign(a, patches[a.id]); });
     }
   }
   return actions.map(toPayload);
 }
 
 export function createAction(payload: ActionPayload): ActionPayload {
-  const project = projectRefFor(payload.project, null);
+  const labels = readGmailLabels();
+  const project = projectRefFor(payload.project, null, labels);
+  const extra = labelRefsFor(payload.labels, null, labels);
   const entity = actionsRepo().insert({
     projectCode: project.name,
     projectLabelId: project.labelId,
+    labels: extra.names,
+    labelIds: extra.ids,
     description: payload.description,
     owner: payload.owner,
     dueDate: payload.dueDate || '',
@@ -157,10 +185,16 @@ export function updateAction(payload: ActionPayload): ActionPayload {
   if (!payload.id) throw new Error('Missing action id for update.');
   const repo = actionsRepo();
   const current = repo.findById(payload.id);
-  const project = projectRefFor(payload.project, current ? currentRef(current) : null);
+  const labels = readGmailLabels();
+  const project = projectRefFor(payload.project, current ? currentRef(current) : null, labels);
+  const extra = payload.labels === undefined && current
+    ? currentLabels(current)
+    : labelRefsFor(payload.labels, current ? currentLabels(current) : null, labels);
   const entity = repo.update(payload.id, {
     projectCode: project.name,
     projectLabelId: project.labelId,
+    labels: extra.names,
+    labelIds: extra.ids,
     description: payload.description,
     owner: payload.owner,
     dueDate: payload.dueDate || '',

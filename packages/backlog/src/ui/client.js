@@ -52,6 +52,8 @@ const STRINGS = {
     'modal.newActionTitle': 'Nouvelle Action PMO',
     'modal.editActionTitle': "Éditer l'action {id}",
     'form.project': 'Projet',
+    'form.labels': 'Autres labels Gmail',
+    'labels.none': 'Aucun label Gmail disponible.',
     'form.owner': 'Porteur',
     'form.description': 'Description',
     'form.frequency': 'Fréquence',
@@ -180,6 +182,8 @@ const STRINGS = {
     'modal.newActionTitle': 'New PMO Action',
     'modal.editActionTitle': 'Edit action {id}',
     'form.project': 'Project',
+    'form.labels': 'Other Gmail labels',
+    'labels.none': 'No Gmail label available.',
     'form.owner': 'Owner',
     'form.description': 'Description',
     'form.frequency': 'Frequency',
@@ -550,6 +554,7 @@ function renderKanban() {
           ${action.comments ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
         </div>
         <div class="card-tags">
+          ${labelTags(action)}
           ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
           ${action.type ? `<span class="tag tag-nature">🏷️ ${escapeHtml(action.type)}</span>` : ''}
         </div>
@@ -593,6 +598,7 @@ function renderTable() {
       <td>
         ${escapeHtml(action.description)}
         ${action.comments ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.comments)}">📝</span>` : ''}
+        ${(action.labels || []).length ? `<div class="card-tags">${labelTags(action)}</div>` : ''}
       </td>
       <td>${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
@@ -652,6 +658,7 @@ function handleFormSubmit() {
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
+    labels: [...document.querySelectorAll('#inputLabels input:checked')].map(cb => cb.value),
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
@@ -714,6 +721,23 @@ function fillProjectSelect(selectId, current) {
   select.value = current || '';
 }
 
+function labelTags(action) {
+  return (action.labels || []).map(l => `<span class="tag tag-label">🏷 ${escapeHtml(l)}</span>`).join('');
+}
+
+// Labels complémentaires d'une action : cases à cocher parmi tes labels
+// Gmail. Un label historique hors Gmail reste coché, signalé comme tel.
+function fillLabelPicker(current) {
+  const names = decisionRefData.projects.map(p => p.code).filter(Boolean);
+  const extra = (current || []).filter(l => names.indexOf(l) === -1);
+  const items = names.map(n => ({ value: n, text: n }))
+    .concat(extra.map(n => ({ value: n, text: t('project.outsideGmail', { name: n }) })));
+  const box = document.getElementById('inputLabels');
+  box.innerHTML = items.length
+    ? items.map(i => `<label><input type="checkbox" value="${escapeHtml(i.value)}"${(current || []).indexOf(i.value) !== -1 ? ' checked' : ''}> ${escapeHtml(i.text)}</label>`).join('')
+    : `<span class="empty">${escapeHtml(t('labels.none'))}</span>`;
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
@@ -721,6 +745,7 @@ function collapseActionSections() {
 function openModalForCreate() {
   collapseActionSections();
   fillProjectSelect('inputProject', '');
+  fillLabelPicker([]);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   document.getElementById('inputOwner').value = '';
@@ -742,6 +767,7 @@ function openModalForEdit(id) {
 
   collapseActionSections();
   fillProjectSelect('inputProject', action.project || '');
+  fillLabelPicker(action.labels || []);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   document.getElementById('inputOwner').value = action.owner || '';

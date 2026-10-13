@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planProjectRefresh, resolveProjectRef, userLabels } from './projects';
+import { planLabelsRefresh, planProjectRefresh, resolveLabelRefs, resolveProjectRef, userLabels } from './projects';
 
 const LABELS = [
   { id: 'Label_1', name: 'PLM/Migration' },
@@ -63,5 +63,30 @@ describe('resolveProjectRef', () => {
   it('keeps an unchanged historical value so an old action can still be saved', () => {
     const current = { name: 'Ancien projet', labelId: '' };
     expect(resolveProjectRef('Ancien projet', current, LABELS)).toEqual(current);
+  });
+});
+
+describe('planLabelsRefresh', () => {
+  it('follows renamed labels and learns missing ids, keeping the rest in place', () => {
+    const patches = planLabelsRefresh([
+      { id: 'ACT-1', names: ['PLM/Migr', 'Hors Gmail', 'PLM/Capital'], ids: ['Label_1', '', ''] },
+      { id: 'ACT-2', names: ['PLM/Migration'], ids: ['Label_1'] }
+    ], LABELS);
+    expect(patches).toEqual([
+      { id: 'ACT-1', names: ['PLM/Migration', 'Hors Gmail', 'PLM/Capital'], ids: ['Label_1', '', 'Label_2'] }
+    ]);
+  });
+});
+
+describe('resolveLabelRefs', () => {
+  it('records each Gmail label with its id, without duplicates or blanks', () => {
+    expect(resolveLabelRefs(['PLM/Capital', '', 'PLM/Migration', 'PLM/Capital'], null, LABELS))
+      .toEqual({ names: ['PLM/Capital', 'PLM/Migration'], ids: ['Label_2', 'Label_1'] });
+  });
+
+  it('keeps a historical label already on the action but refuses a new unknown one', () => {
+    const current = { names: ['Ancien'], ids: [''] };
+    expect(resolveLabelRefs(['Ancien'], current, LABELS)).toEqual(current);
+    expect(() => resolveLabelRefs(['Nouveau'], current, LABELS)).toThrow(/label/);
   });
 });

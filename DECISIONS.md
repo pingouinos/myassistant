@@ -400,6 +400,10 @@ lignes qui le portent, en une seule écriture. Une ligne sans ID dont le nom est
 exactement celui d'un label (saisie dans la feuille, import) reçoit cet ID. Un label
 supprimé dans Gmail laisse les lignes telles quelles.
 
+**Autres labels.** Une action peut porter, en plus de son projet, d'autres labels Gmail
+(colonnes `labels` et `labelIds`, alignées par position), soumis aux mêmes règles :
+choisis parmi les labels existants, renommés quand Gmail les renomme.
+
 **Pourquoi.** L'utilisateur classe déjà ses mails par label ; tenir une seconde liste
 de projets dans `PROJECTS` faisait double emploi. Ne contredit pas D-022 : Gmail est un
 service de l'utilisateur, pas un autre module de MyAssistant.
