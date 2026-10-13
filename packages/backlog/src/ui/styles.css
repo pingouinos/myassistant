@@ -839,3 +839,10 @@ tbody tr:hover {
   background: #fef2f2;
   color: #b91c1c;
 }
+
+.chip-account {
+  margin-top: 6px;
+  padding: 0 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}

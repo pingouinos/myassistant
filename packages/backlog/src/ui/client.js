@@ -72,6 +72,7 @@ const STRINGS = {
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
     'picker.search': 'Rechercher un label Gmail…',
+    'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
@@ -208,6 +209,7 @@ const STRINGS = {
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
     'picker.search': 'Search a Gmail label…',
+    'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
@@ -736,9 +738,9 @@ function handleFormSubmit() {
 // réenregistrer l'élément sans le perdre.
 // ----------------------------------------------------------------------
 const pickers = {
-  inputProject: { containerId: 'inputProjectPicker', multiple: false },
+  inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
-  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false }
+  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
 
 function gmailLabelNames() {
@@ -819,6 +821,42 @@ function renderPicker(id) {
     html = `<span class="chip-empty error">${escapeHtml(decisionRefData.gmailError)}</span>` + html;
   }
   list.innerHTML = html;
+
+  // Les labels lus sont ceux du compte qui exécute la web app : l'afficher
+  // évite de chercher pourquoi « ses » labels n'apparaissent pas.
+  let account = box.querySelector('.chip-account');
+  if (state.showAccount && decisionRefData.gmailAccount) {
+    if (!account) {
+      account = document.createElement('div');
+      account.className = 'chip-account';
+      box.appendChild(account);
+    }
+    account.textContent = t('picker.account', { email: decisionRefData.gmailAccount });
+  } else if (account) {
+    account.remove();
+  }
+}
+
+/**
+ * Sélectionne `value` dans un <select> fixe (priorité, statut). Une valeur
+ * importée d'un ancien fichier (« high », « Haute »...) est rapprochée sans
+ * tenir compte de la casse ; sinon elle est ajoutée telle quelle plutôt
+ * que de laisser un champ vide qui l'effacerait à l'enregistrement.
+ */
+function setSelectValue(id, value, fallback) {
+  const select = document.getElementById(id);
+  select.querySelectorAll('option.legacy').forEach(o => o.remove());
+  const wanted = String(value || '').trim();
+  if (!wanted) { select.value = fallback; return; }
+  const needle = wanted.toLowerCase();
+  const match = [...select.options].find(o => o.value.toLowerCase() === needle || o.textContent.trim().toLowerCase() === needle);
+  if (match) { select.value = match.value; return; }
+  const extra = document.createElement('option');
+  extra.className = 'legacy';
+  extra.value = wanted;
+  extra.textContent = wanted;
+  select.appendChild(extra);
+  select.value = wanted;
 }
 
 // Compatibilité avec les appels existants : un seul projet.
@@ -865,8 +903,8 @@ function openModalForCreate() {
   document.getElementById('inputFrequency').value = '';
   document.getElementById('inputType').value = '';
   document.getElementById('inputDueDate').value = '';
-  document.getElementById('inputPriority').value = 'Medium';
-  document.getElementById('inputStatus').value = 'Not started';
+  setSelectValue('inputPriority', '', 'Medium');
+  setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
@@ -886,8 +924,8 @@ function openModalForEdit(id) {
   document.getElementById('inputFrequency').value = action.frequency || '';
   document.getElementById('inputType').value = action.type || '';
   document.getElementById('inputDueDate').value = action.dueDate || '';
-  document.getElementById('inputPriority').value = action.priority || 'Medium';
-  document.getElementById('inputStatus').value = action.status || 'Not started';
+  setSelectValue('inputPriority', action.priority, 'Medium');
+  setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });

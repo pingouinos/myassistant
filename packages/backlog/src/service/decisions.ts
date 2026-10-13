@@ -214,9 +214,18 @@ export function listDecisions(filter?: DecisionFilter): DecisionPayload[] {
 }
 
 /** Projets proposés dans les sélecteurs (actions et décisions) : les labels Gmail (D-024). */
-export function listDecisionRefData(): { projects: ProjectOption[]; gmailError: string } {
+export function listDecisionRefData(): { projects: ProjectOption[]; gmailError: string; gmailAccount: string } {
   const read = loadGmailLabels();
-  return { projects: listProjectOptions(read.labels || []), gmailError: read.error };
+  return { projects: listProjectOptions(read.labels || []), gmailError: read.error, gmailAccount: gmailAccount() };
+}
+
+/** Le compte dont on lit les labels : celui qui exécute la web app (« Exécuter en tant que »), pas forcément celui qui la consulte. */
+function gmailAccount(): string {
+  try {
+    return Session.getEffectiveUser().getEmail();
+  } catch (e) {
+    return '';
+  }
 }
 
 export interface DecisionQuery {
