@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : ee4a323 — 2026-10-13T09:33:19.151Z
+ * Build   : e083065 — 2026-10-13T11:15:14.704Z
  */
-var BUILD_INFO = { sha: 'ee4a323', date: '2026-10-13T09:33:19.151Z' };
+var BUILD_INFO = { sha: 'e083065', date: '2026-10-13T11:15:14.704Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2576,11 +2576,11 @@ ${stack}`
         </div>
         <div class="form-group">
           <label for="inputFrequency" data-i18n="form.frequency"></label>
-          <input type="text" id="inputFrequency" data-i18n-placeholder="placeholder.frequency">
+          <select id="inputFrequency"></select>
         </div>
         <div class="form-group">
           <label for="inputType" data-i18n="form.nature"></label>
-          <input type="text" id="inputType" data-i18n-placeholder="placeholder.nature">
+          <select id="inputType"></select>
         </div>
       </div>
 
@@ -3488,64 +3488,100 @@ tbody tr:hover {
 }
 
 .chip-picker {
+  position: relative;
+}
+
+.chip-picker .tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 8px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   background: #fff;
-  padding: 8px;
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.chip-picker:focus-within {
+.chip-picker .tag-input:focus-within {
   border-color: var(--primary-color);
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
-.chip-picker .chip-search {
-  width: 100%;
-  height: 32px;
-  padding: 6px 10px;
+.chip-picker .tag-selected {
+  display: contents;
+}
+
+.modal-body .chip-picker input.tag-typed {
+  flex: 1;
+  min-width: 140px;
+  width: auto;
+  height: 28px;
+  padding: 0 2px;
   border: none;
-  border-bottom: 1px solid #eef0f3;
-  border-radius: 0;
-  margin-bottom: 4px;
-  font-size: 0.85rem;
   box-shadow: none;
+  background: transparent;
 }
 
-.chip-picker .chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 140px;
-  overflow-y: auto;
-  padding: 4px;
-}
-
-.chip-picker button.chip {
+.chip-picker .chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  opacity: 0.55;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 0 0 4px;
   height: auto;
-  transition: opacity 0.12s, transform 0.12s, box-shadow 0.12s;
+  opacity: 0.75;
 }
+.chip-picker .chip-remove:hover { opacity: 1; }
 
-.chip-picker button.chip:hover {
-  opacity: 0.85;
-}
-
-.chip-picker button.chip.selected {
-  opacity: 1;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--primary-color);
-  font-weight: 700;
-}
-
-.chip-picker button.chip.outside {
+.chip-picker .chip.outside {
   border-style: dashed;
   background: #fff;
 }
 
-.chip-picker.disabled {
-  background: #f3f4f6;
+.chip-picker .tag-suggest {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
-.chip-picker.disabled button.chip { cursor: default; }
+
+.chip-picker .tag-option {
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chip-picker .tag-option:hover,
+.chip-picker .tag-option.active {
+  background: #eef2ff;
+}
+
+.chip-picker .tag-empty {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.chip-picker.disabled .tag-input {
+  background: #f3f4f6;
+  cursor: default;
+}
+
+.chip-notice:empty { display: none; }
+.chip-notice { margin-top: 4px; }
 
 .chip-empty {
   font-size: 0.8rem;
@@ -3554,6 +3590,7 @@ tbody tr:hover {
 .chip-empty.error {
   display: block;
   width: 100%;
+  margin-top: 4px;
   padding: 6px 8px;
   border-radius: 6px;
   background: #fef2f2;
@@ -3642,14 +3679,12 @@ const STRINGS = {
     'form.priority': 'Priorit\xE9',
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
-    'picker.search': 'Rechercher un label Gmail\u2026',
+    'picker.search': 'Tape le nom d\\'un label Gmail\u2026',
     'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
-    'placeholder.frequency': 'ex: R\xE9currente, Hebdo, Ponctuelle',
-    'placeholder.nature': 'ex: Technique, Risque, Gouvernance',
     'placeholder.dueDate': 'ex: 2026-08-15 ou 15/08/2026',
     'placeholder.notes': 'Notes additionnelles ou d\xE9tails techniques...',
     'priority.high': 'Haute',
@@ -3779,14 +3814,12 @@ const STRINGS = {
     'form.priority': 'Priority',
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
-    'picker.search': 'Search a Gmail label\u2026',
+    'picker.search': 'Type a Gmail label name\u2026',
     'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
-    'placeholder.frequency': 'e.g. Recurring, Weekly, One-off',
-    'placeholder.nature': 'e.g. Technical, Risk, Governance',
     'placeholder.dueDate': 'e.g. 2026-08-15',
     'placeholder.notes': 'Additional notes or technical details...',
     'priority.high': 'High',
@@ -4056,7 +4089,7 @@ function onLabelsLoaded(data) {
   decisionRefData = data;
   render();
   Object.keys(pickers).forEach(id => {
-    if (document.getElementById(pickers[id].containerId).querySelector('.chip-list')) renderPicker(id);
+    if (document.getElementById(pickers[id].containerId).querySelector('.tag-input')) renderPicker(id);
   });
 }
 
@@ -4329,24 +4362,99 @@ function labelChip(name, extraClass) {
   return \`<span class="chip \${extraClass || ''}" style="\${escapeHtml(labelChipStyle(name))}">\${escapeHtml(name)}</span>\`;
 }
 
+// Champ \xE0 saisie : on tape quelques lettres, les labels correspondants
+// s'affichent dessous (fl\xE8ches + Entr\xE9e, ou clic). Les labels choisis
+// apparaissent en pastilles dans le champ, \xD7 pour les retirer.
+const PICKER_MAX_SUGGESTIONS = 12;
+
 function setPicker(id, values) {
   const state = pickers[id];
   state.selected = (values || []).filter(Boolean);
   state.query = '';
+  state.active = 0;
+  state.open = false;
   state.disabled = false;
   const box = document.getElementById(state.containerId);
   box.innerHTML = \`
-    <input type="search" class="chip-search" placeholder="\${escapeHtml(t('picker.search'))}" autocomplete="off">
-    <div class="chip-list"></div>\`;
-  box.querySelector('.chip-search').addEventListener('input', e => {
-    state.query = e.target.value;
+    <div class="tag-input">
+      <span class="tag-selected"></span>
+      <input type="text" class="tag-typed" autocomplete="off" placeholder="\${escapeHtml(t('picker.search'))}">
+    </div>
+    <div class="tag-suggest" role="listbox"></div>
+    <div class="chip-notice"></div>\`;
+  const input = box.querySelector('.tag-typed');
+  input.addEventListener('input', () => {
+    state.query = input.value;
+    state.active = 0;
+    state.open = true;
     renderPicker(id);
   });
-  box.querySelector('.chip-list').addEventListener('click', e => {
-    const chip = e.target.closest('.chip');
-    if (!chip || state.disabled) return;
-    togglePickerValue(id, chip.getAttribute('data-name'));
+  input.addEventListener('focus', () => { state.open = true; renderPicker(id); });
+  // Un clic dans la liste (mousedown) passe avant la perte de focus : on referme apr\xE8s.
+  input.addEventListener('blur', () => setTimeout(() => { state.open = false; renderPicker(id); }, 150));
+  input.addEventListener('keydown', e => onPickerKey(id, e));
+  box.querySelector('.tag-input').addEventListener('click', e => {
+    const remove = e.target.closest('.chip-remove');
+    if (remove && !state.disabled) {
+      togglePickerValue(id, remove.getAttribute('data-name'));
+      return;
+    }
+    if (!state.disabled) input.focus();
   });
+  box.querySelector('.tag-suggest').addEventListener('mousedown', e => {
+    const item = e.target.closest('.tag-option');
+    if (!item) return;
+    e.preventDefault();
+    choosePickerValue(id, item.getAttribute('data-name'));
+  });
+  renderPicker(id);
+}
+
+function pickerSuggestions(id) {
+  const state = pickers[id];
+  const needle = (state.query || '').trim().toLowerCase();
+  return gmailLabelNames()
+    .filter(n => state.selected.indexOf(n) === -1)
+    .filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1)
+    // Les noms qui commencent par la saisie d'abord, puis ceux qui la contiennent.
+    .sort((a, b) => (needle && a.toLowerCase().indexOf(needle) === 0 ? 0 : 1) - (needle && b.toLowerCase().indexOf(needle) === 0 ? 0 : 1))
+    .slice(0, PICKER_MAX_SUGGESTIONS);
+}
+
+function onPickerKey(id, e) {
+  const state = pickers[id];
+  const suggestions = pickerSuggestions(id);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!suggestions.length) return;
+    state.open = true;
+    state.active = (state.active + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+    renderPicker(id);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (state.open && suggestions[state.active]) choosePickerValue(id, suggestions[state.active]);
+  } else if (e.key === 'Escape') {
+    state.open = false;
+    renderPicker(id);
+  } else if (e.key === 'Backspace' && !e.target.value && state.selected.length) {
+    state.selected.pop();
+    renderPicker(id);
+  }
+}
+
+function choosePickerValue(id, name) {
+  const state = pickers[id];
+  if (state.multiple) {
+    if (state.selected.indexOf(name) === -1) state.selected.push(name);
+  } else {
+    state.selected = [name];
+  }
+  state.query = '';
+  state.active = 0;
+  state.open = state.multiple;
+  const input = document.getElementById(state.containerId).querySelector('.tag-typed');
+  input.value = '';
+  if (!state.multiple) input.blur();
   renderPicker(id);
 }
 
@@ -4354,8 +4462,7 @@ function togglePickerValue(id, name) {
   const state = pickers[id];
   const i = state.selected.indexOf(name);
   if (i !== -1) state.selected.splice(i, 1);
-  else if (state.multiple) state.selected.push(name);
-  else state.selected = [name];
+  else choosePickerValue(id, name);
   renderPicker(id);
 }
 
@@ -4364,48 +4471,48 @@ function setPickerDisabled(id, disabled) {
   state.disabled = disabled;
   const box = document.getElementById(state.containerId);
   box.classList.toggle('disabled', disabled);
-  box.querySelector('.chip-search').disabled = disabled;
+  box.querySelector('.tag-typed').disabled = disabled;
+  renderPicker(id);
 }
 
 function renderPicker(id) {
   const state = pickers[id];
   const box = document.getElementById(state.containerId);
   if (!state.multiple) document.getElementById(id).value = state.selected[0] || '';
-
   const names = gmailLabelNames();
-  const outside = state.selected.filter(n => names.indexOf(n) === -1);
-  const needle = (state.query || '').trim().toLowerCase();
-  const shown = outside.concat(names).filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1);
 
-  const list = box.querySelector('.chip-list');
-  let html = shown.map(n => {
-    const selected = state.selected.indexOf(n) !== -1;
-    const isOutside = names.indexOf(n) === -1;
-    const text = isOutside ? t('project.outsideGmail', { name: n }) : n;
-    return \`<button type="button" class="chip\${selected ? ' selected' : ''}\${isOutside ? ' outside' : ''}"
-      data-name="\${escapeHtml(n)}" style="\${escapeHtml(isOutside ? '' : labelChipStyle(n))}">\${selected ? '\u2713 ' : ''}\${escapeHtml(text)}</button>\`;
+  // Pastilles choisies, dans le champ.
+  box.querySelector('.tag-selected').innerHTML = state.selected.map(n => {
+    const outside = names.indexOf(n) === -1;
+    const text = outside ? t('project.outsideGmail', { name: n }) : n;
+    return \`<span class="chip\${outside ? ' outside' : ''}" style="\${escapeHtml(outside ? '' : labelChipStyle(n))}">\${escapeHtml(text)}\` +
+      (state.disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(n)}" aria-label="\xD7">\xD7</button>\`) + '</span>';
   }).join('');
-  if (!html) {
-    const message = decisionRefData.gmailError || (names.length ? t('picker.noMatch') : t('labels.none'));
-    html = \`<span class="chip-empty\${decisionRefData.gmailError ? ' error' : ''}">\${escapeHtml(message)}</span>\`;
-  } else if (decisionRefData.gmailError) {
-    html = \`<span class="chip-empty error">\${escapeHtml(decisionRefData.gmailError)}</span>\` + html;
-  }
-  list.innerHTML = html;
+  const input = box.querySelector('.tag-typed');
+  input.placeholder = state.selected.length && !state.multiple ? '' : t('picker.search');
 
-  // Les labels lus sont ceux du compte qui ex\xE9cute la web app : l'afficher
-  // \xE9vite de chercher pourquoi \xAB ses \xBB labels n'apparaissent pas.
-  let account = box.querySelector('.chip-account');
-  if (state.showAccount && decisionRefData.gmailAccount) {
-    if (!account) {
-      account = document.createElement('div');
-      account.className = 'chip-account';
-      box.appendChild(account);
-    }
-    account.textContent = t('picker.account', { email: decisionRefData.gmailAccount });
-  } else if (account) {
-    account.remove();
+  // Suggestions sous le champ, seulement pendant la saisie.
+  const suggest = box.querySelector('.tag-suggest');
+  const suggestions = pickerSuggestions(id);
+  if (state.open && !state.disabled && names.length) {
+    suggest.innerHTML = suggestions.length
+      ? suggestions.map((n, i) => \`<div class="tag-option\${i === state.active ? ' active' : ''}" role="option" data-name="\${escapeHtml(n)}">
+          <span class="chip chip-sm" style="\${escapeHtml(labelChipStyle(n))}">\${escapeHtml(n)}</span></div>\`).join('')
+      : \`<div class="tag-empty">\${escapeHtml(t('picker.noMatch'))}</div>\`;
+    suggest.style.display = 'block';
+  } else {
+    suggest.innerHTML = '';
+    suggest.style.display = 'none';
   }
+
+  // Sous le champ : pourquoi la liste est vide, et de quel compte viennent les labels.
+  const notice = [];
+  if (decisionRefData.gmailError) notice.push(\`<div class="chip-empty error">\${escapeHtml(decisionRefData.gmailError)}</div>\`);
+  else if (!names.length) notice.push(\`<div class="chip-empty">\${escapeHtml(t('labels.none'))}</div>\`);
+  if (state.showAccount && decisionRefData.gmailAccount) {
+    notice.push(\`<div class="chip-account">\${escapeHtml(t('picker.account', { email: decisionRefData.gmailAccount }))}</div>\`);
+  }
+  box.querySelector('.chip-notice').innerHTML = notice.join('');
 }
 
 /**
@@ -4414,6 +4521,26 @@ function renderPicker(id) {
  * tenir compte de la casse ; sinon elle est ajout\xE9e telle quelle plut\xF4t
  * que de laisser un champ vide qui l'effacerait \xE0 l'enregistrement.
  */
+// Fr\xE9quence/Nature sont du texte libre dans le Sheet : la liste propose des valeurs
+// courantes plus toutes celles d\xE9j\xE0 utilis\xE9es, sans doublon (casse ignor\xE9e).
+const CHOICE_DEFAULTS = {
+  frequency: ['Ponctuelle', 'Quotidienne', 'Hebdomadaire', 'Mensuelle', 'R\xE9currente'],
+  type: ['Technique', 'Fonctionnelle', 'Gouvernance', 'Organisation', 'Risque'],
+};
+
+function fillChoiceSelect(id, field, value) {
+  const seen = new Map();
+  [...CHOICE_DEFAULTS[field], ...rawActionsData.map(a => a[field])].forEach(v => {
+    const text = String(v || '').trim();
+    if (text && !seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
+  });
+  const select = document.getElementById(id);
+  select.innerHTML = '<option value="">\u2014</option>' + [...seen.values()]
+    .sort((a, b) => a.localeCompare(b, 'fr'))
+    .map(v => \`<option value="\${escapeHtml(v)}">\${escapeHtml(v)}</option>\`).join('');
+  setSelectValue(id, value, '');
+}
+
 function setSelectValue(id, value, fallback) {
   const select = document.getElementById(id);
   select.querySelectorAll('option.legacy').forEach(o => o.remove());
@@ -4471,8 +4598,8 @@ function openModalForCreate() {
   showActionSource(null);
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
-  document.getElementById('inputFrequency').value = '';
-  document.getElementById('inputType').value = '';
+  fillChoiceSelect('inputFrequency', 'frequency', '');
+  fillChoiceSelect('inputType', 'type', '');
   document.getElementById('inputDueDate').value = '';
   setSelectValue('inputPriority', '', 'Medium');
   setSelectValue('inputStatus', '', 'Not started');
@@ -4492,8 +4619,8 @@ function openModalForEdit(id) {
   showActionSource(action);
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
-  document.getElementById('inputFrequency').value = action.frequency || '';
-  document.getElementById('inputType').value = action.type || '';
+  fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
+  fillChoiceSelect('inputType', 'type', action.type);
   document.getElementById('inputDueDate').value = action.dueDate || '';
   setSelectValue('inputPriority', action.priority, 'Medium');
   setSelectValue('inputStatus', action.status, 'Not started');
