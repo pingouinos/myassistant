@@ -36,6 +36,9 @@ const SYNONYMS: Record<ChoiceField, Record<string, string[]>> = {
   }
 };
 
+// Anciennes valeurs qui désignaient une provenance, pas une action à faire : retirées de Nature.
+const NOT_A_TYPE = ['google tasks'];
+
 const fold = (value: string) => value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function normalizeOne(field: ChoiceField, value: string): string {
@@ -55,7 +58,7 @@ export function normalizeChoice(field: ChoiceField, value: string | undefined | 
   const seen = new Set<string>();
   return text.split(',').map(v => normalizeOne(field, v)).filter(v => {
     const key = v.toLowerCase();
-    if (!v || seen.has(key)) return false;
+    if (!v || seen.has(key) || NOT_A_TYPE.includes(key)) return false;
     seen.add(key);
     return true;
   }).join(', ');

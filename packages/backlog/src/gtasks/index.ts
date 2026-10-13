@@ -8,7 +8,7 @@
  */
 
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
-import { ActionEntity, actionsRepo, matchCode, resolveStatusCode } from '../service';
+import { ActionEntity, actionsRepo, matchCode, resolveStatusCode, GOOGLE_TASKS_SOURCE } from '../service';
 import { readGmailLabels } from '../service/projects';
 import { DEFAULT_PRIORITY } from '../service/choices';
 import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
@@ -110,7 +110,9 @@ export function syncGoogleTasks(): TasksSyncResult {
       statusCode: notStarted,
       priority: DEFAULT_PRIORITY,
       frequency: '',
-      type: 'Google Tasks',
+      // Le type dit quoi faire ; la provenance est déjà portée par sourceId / sourceUrl.
+      type: '',
+      source: GOOGLE_TASKS_SOURCE,
       comments: task.notes,
       sourceId: gtaskSourceId(task.listId, task.id),
       sourceUrl: task.sourceUrl,

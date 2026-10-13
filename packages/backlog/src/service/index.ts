@@ -36,6 +36,8 @@ export interface ActionEntity extends Entity {
   sourceId: string;
   /** Lien d'origine d'une action venue de Google Tasks (mail, document, tâche), pour la traçabilité (D-023). */
   sourceUrl?: string;
+  /** Provenance de l'action (« Google Tasks »), distincte du type qui dit quoi faire ; vide pour une action saisie dans le backlog. */
+  source?: string;
   /** Colonne « Task ID » d'un ancien ACTIONS tenu à la main : l'ID Google Tasks de la tâche, pour que la synchro (D-023) la reconnaisse au lieu de la recréer. */
   legacyTaskId?: string;
 }
@@ -60,6 +62,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   comments: { column: 'comments', type: 'string', aliases: ['Notes'] },
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
   sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
+  source: { column: 'source', type: 'string', aliases: ['Source'], autoCreate: true },
   legacyTaskId: { column: 'Task ID', type: 'string', aliases: ['Task ID', 'TaskID', 'Google Task ID'], optional: true },
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
   updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
@@ -88,6 +91,14 @@ export interface ActionPayload {
   comments: string;
   /** Lecture seule : lien d'origine (Google Tasks), vide sinon. */
   sourceUrl?: string;
+  /** Lecture seule : provenance (« Google Tasks »), vide pour une action saisie ici. */
+  source?: string;
+}
+
+export const GOOGLE_TASKS_SOURCE = 'Google Tasks';
+
+function isFromGoogleTasks(a: ActionEntity): boolean {
+  return (a.sourceId || '').indexOf('GTASK:') === 0 || /(^|,)\s*google tasks\s*(,|$)/i.test(a.type || '');
 }
 
 function ownersOf(entity: ActionEntity): OwnerPerson[] {
@@ -116,7 +127,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     frequency: entity.frequency,
     type: entity.type,
     comments: entity.comments,
-    sourceUrl: entity.sourceUrl || ''
+    sourceUrl: entity.sourceUrl || '',
+    source: entity.source || ''
   };
 }
 
@@ -173,6 +185,8 @@ export function listActions(): ActionPayload[] {
   const patchOf = (id: string) => (patches[id] = patches[id] || { id });
   // Fréquence/Nature en anglais, priorité en P0–P3 : les anciennes saisies (« Hebdo », « High »…) sont réécrites une fois.
   actions.forEach(a => {
+    // « Google Tasks » rangé autrefois dans Nature : la provenance passe dans `source` avant que Nature ne la retire.
+    if (!a.source && isFromGoogleTasks(a)) patchOf(a.id).source = GOOGLE_TASKS_SOURCE;
     const frequency = normalizeChoice('frequency', a.frequency);
     const type = normalizeChoice('type', a.type);
     if (frequency !== (a.frequency || '')) patchOf(a.id).frequency = frequency;
