@@ -17,7 +17,9 @@ const STRINGS = {
     'filter.frequency': 'Fréquence',
     'filter.nature': 'Nature',
     'filter.search': 'Recherche',
-    'filter.searchPlaceholder': 'Mot-clé / Porteur...',
+    'filter.button': 'Filtres',
+    'filter.clear': 'Tout effacer',
+    'filter.searchPlaceholder': 'Rechercher des cartes…',
     'filter.all': 'Tous',
     'filter.allFem': 'Toutes',
     'filter.selected': '{n} sél.',
@@ -155,7 +157,9 @@ const STRINGS = {
     'filter.frequency': 'Frequency',
     'filter.nature': 'Type',
     'filter.search': 'Search',
-    'filter.searchPlaceholder': 'Keyword / Owner...',
+    'filter.button': 'Filters',
+    'filter.clear': 'Clear all',
+    'filter.searchPlaceholder': 'Search cards…',
     'filter.all': 'All',
     'filter.allFem': 'All',
     'filter.selected': '{n} selected',
@@ -376,6 +380,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!e.target.closest('.filter-group')) {
       document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
     }
+    if (!e.target.closest('.filter-anchor')) {
+      document.querySelectorAll('.filter-panel').forEach(m => m.classList.remove('show'));
+    }
   });
 });
 
@@ -385,6 +392,29 @@ function toggleDropdown(id, event) {
   const isShow = menu.classList.contains('show');
   document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
   if (!isShow) menu.classList.add('show');
+}
+
+// Un seul bouton « Filtres » (comme Trello) : toutes les listes à cocher dans un panneau.
+function toggleFilterPanel(id, event) {
+  if (event) event.stopPropagation();
+  document.getElementById(id).classList.toggle('show');
+}
+
+function clearFilters(mode) {
+  const panel = document.getElementById(mode === 'actions' ? 'actionsFilterPanel' : 'decisionsFilterPanel');
+  panel.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { cb.checked = false; });
+  if (mode === 'actions') {
+    onProjectCheckChange(); onStatusCheckChange(); onFrequencyCheckChange(); onTypeCheckChange();
+  } else {
+    onDecProjectChange(); onDecStatusChange();
+  }
+}
+
+function setFilterCount(id, n) {
+  const badge = document.getElementById(id);
+  badge.textContent = n ? String(n) : '';
+  badge.style.display = n ? 'inline-flex' : 'none';
+  badge.closest('.btn-filter').classList.toggle('active', !!n);
 }
 
 function initStatusDropdown() {
@@ -464,7 +494,7 @@ function onTypeCheckChange() {
 
 function updateLabel(elementId, selectedArray, checkboxes, defaultText, labelFn) {
   const label = document.getElementById(elementId);
-  if (selectedArray.length === 0) label.textContent = defaultText;
+  if (selectedArray.length === 0) label.textContent = '';
   else if (selectedArray.length === 1) label.textContent = labelFn ? labelFn(checkboxes[0].value) : checkboxes[0].value;
   else label.textContent = t('filter.selected', { n: selectedArray.length });
 }
@@ -492,6 +522,7 @@ function onLabelsLoaded(data) {
 }
 
 function applyFilters() {
+  setFilterCount('actionsFilterCount', selectedProjects.length + selectedStatuses.length + selectedFrequencies.length + selectedTypes.length);
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
   filteredActionsData = rawActionsData.filter(item => {
@@ -568,25 +599,23 @@ function renderKanban() {
         card.setAttribute('data-tooltip', t('note.prefix') + action.comments);
       }
 
+      card.title = action.id;
       card.innerHTML = `
-        <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">🖊️</button>
-        <div class="card-header">
-          ${action.project ? labelChip(action.project, 'chip-sm chip-project') : '<span></span>'}
-          <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">${escapeHtml(action.id)}</span>
-        </div>
-        <div class="card-title">
-          ${escapeHtml(action.description)}
-          ${action.comments ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
-          ${sourceLink(action)}
-        </div>
-        <div class="card-tags">
-          ${labelTags(action)}
-          ${action.frequency ? `<span class="tag tag-freq">🔄 ${escapeHtml(action.frequency)}</span>` : ''}
-          ${splitTypes(action.type).map(v => `<span class="tag tag-nature">🏷️ ${escapeHtml(v)}</span>`).join('')}
-        </div>
-        <div class="card-meta">
-          <span>${ownerTags(action)}</span>
-          <span>📅 ${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
+        <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">✎</button>
+        ${(action.project || (action.labels || []).length) ? `<div class="card-labels">
+          ${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}${labelTags(action)}
+        </div>` : ''}
+        <div class="card-title">${escapeHtml(action.description)}</div>
+        <div class="card-footer">
+          <div class="card-badges">
+            ${dueBadge(action)}
+            ${priorityBadge(action)}
+            ${action.frequency ? `<span class="badge-item" title="${escapeHtml(t('form.frequency'))}">↻ ${escapeHtml(action.frequency)}</span>` : ''}
+            ${splitTypes(action.type).map(v => `<span class="badge-item" title="${escapeHtml(t('form.nature'))}">${escapeHtml(v)}</span>`).join('')}
+            ${action.comments ? `<span class="badge-item" title="${escapeHtml(t('tooltip.hasNotes'))}">≡</span>` : ''}
+            ${sourceLink(action)}
+          </div>
+          <div class="card-members">${ownerAvatars(action)}</div>
         </div>
       `;
 
@@ -1106,6 +1135,37 @@ function selectedOwners() {
   return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
 }
 
+/** Échéance façon Trello : rouge si dépassée, orange sous 2 jours, vert si terminée. */
+function dueBadge(action) {
+  if (!action.dueDate) return '';
+  const label = formatDueDate(action.dueDate);
+  let cls = '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(action.dueDate);
+  if (action.status === 'Done') cls = ' due-done';
+  else if (m) {
+    const days = (new Date(+m[1], +m[2] - 1, +m[3]) - new Date(new Date().toDateString())) / 86400000;
+    if (days < 0) cls = ' due-late';
+    else if (days <= 2) cls = ' due-soon';
+  }
+  return `<span class="badge-item due${cls}" title="${escapeHtml(t('form.dueDate'))}">◷ ${escapeHtml(label)}</span>`;
+}
+
+function priorityBadge(action) {
+  const p = String(action.priority || '').toLowerCase();
+  if (['high', 'haute', 'p1'].indexOf(p) === -1) return '';
+  return `<span class="badge-item prio-high" title="${escapeHtml(t('form.priority'))}">▲ ${escapeHtml(priorityLabel(action.priority))}</span>`;
+}
+
+/** Porteurs d'une carte : pastilles rondes à initiales (survol = nom et email). */
+function ownerAvatars(action) {
+  return actionOwners(action).map(p => `<span class="member${p.email ? '' : ' no-email'}" title="${escapeHtml(p.name + (p.email ? ' · ' + p.email : ''))}">${escapeHtml(initials(p.name))}</span>`).join('');
+}
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0] || '').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+}
+
 /** Porteurs d'une carte : chips personne (survol = email). */
 function ownerTags(action) {
   return actionOwners(action).map(p => `<span class="person-inline" title="${escapeHtml(p.email || '')}">👤 ${escapeHtml(p.name)}</span>`).join(' ');
@@ -1481,6 +1541,7 @@ function foldAccents(value) {
 }
 
 function applyDecisionFilters() {
+  setFilterCount('decisionsFilterCount', selectedDecProjects.length + selectedDecStatuses.length);
   const search = foldAccents(document.getElementById('decFilterSearch').value);
 
   filteredDecisionsData = rawDecisionsData.filter(d => {
