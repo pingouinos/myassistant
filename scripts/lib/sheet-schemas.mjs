@@ -126,7 +126,7 @@ export const SEED_SOFTWARE = [
 // pré-remplir (contrairement à SOFTWARE/planner ci-dessous).
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
 export const ACTIONS_HEADERS = [
-  'id', 'projectCode', 'projectLabelId', 'labels', 'labelIds', 'description', 'owner', 'dueDate', 'statusCode', 'priority',
+  'id', 'projectCode', 'projectLabelId', 'labels', 'labelIds', 'description', 'owner', 'ownerPeople', 'dueDate', 'statusCode', 'priority',
   'frequency', 'type', 'comments', 'sourceId', 'sourceUrl', 'createdAt', 'updatedAt', 'status'
 ];
 

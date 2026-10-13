@@ -75,7 +75,8 @@ const STRINGS = {
     'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
-    'placeholder.owner': 'Nom, ou @ pour chercher dans l\'annuaire',
+    'placeholder.owner': 'Tape un nom : recherche dans l\'annuaire',
+    'owner.noEmail': 'Saisi en texte libre, pas dans l\'annuaire',
     'owner.searching': 'Recherche dans l\'annuaire…',
     'owner.noMatch': 'Personne ne correspond.',
     'placeholder.description': "Description détaillée de l'action...",
@@ -212,7 +213,8 @@ const STRINGS = {
     'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
-    'placeholder.owner': 'Name, or @ to search the directory',
+    'placeholder.owner': 'Type a name to search the directory',
+    'owner.noEmail': 'Typed as free text, not from the directory',
     'owner.searching': 'Searching the directory…',
     'owner.noMatch': 'Nobody matches.',
     'placeholder.description': 'Detailed description of the action...',
@@ -364,7 +366,6 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
-  initOwnerSearch();
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -584,7 +585,7 @@ function renderKanban() {
           ${splitTypes(action.type).map(v => `<span class="tag tag-nature">🏷️ ${escapeHtml(v)}</span>`).join('')}
         </div>
         <div class="card-meta">
-          <span>👤 ${escapeHtml(action.owner)}</span>
+          <span>${ownerTags(action)}</span>
           <span>📅 ${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
         </div>
       `;
@@ -626,7 +627,7 @@ function renderTable() {
         ${(action.labels || []).length ? `<div class="card-tags">${labelTags(action)}</div>` : ''}
         ${sourceLink(action)}
       </td>
-      <td>${escapeHtml(action.owner)}</td>
+      <td>${ownerTags(action)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
       <td><span class="tag tag-nature">${escapeHtml(action.type || '-')}</span></td>
       <td>${escapeHtml(formatDueDate(action.dueDate))}</td>
@@ -681,12 +682,18 @@ function updateStatusOptimistic(id, newStatus) {
 
 function handleFormSubmit() {
   const editId = document.getElementById('editActionId').value;
+  // Texte tapé sans Entrée dans un champ à pastilles : on le garde quand même.
+  ['inputOwner', 'inputType'].forEach(id => {
+    const typed = document.getElementById(pickers[id].containerId).querySelector('.tag-typed');
+    if (typed && typed.value.trim()) choosePickerValue(id, typed.value);
+  });
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
     labels: pickers.inputLabels.selected.slice(),
     description: document.getElementById('inputDescription').value,
-    owner: document.getElementById('inputOwner').value,
+    owners: selectedOwners(),
+    owner: selectedOwners().map(p => p.name).join(', '),
     frequency: document.getElementById('inputFrequency').value,
     type: pickers.inputType.selected.join(', '),
     dueDate: dueDateValue(),
@@ -742,6 +749,9 @@ const pickers = {
   inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
   // Nature : plusieurs valeurs libres (pas des labels Gmail), Entrée en crée une nouvelle.
+  // Porteurs : chips « personne » ; la saisie cherche dans l'annuaire Google Workspace.
+  inputOwner: { containerId: 'inputOwnerPicker', multiple: true, plain: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
+    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
   inputType: { containerId: 'inputTypePicker', multiple: true, plain: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' },
   inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
@@ -786,6 +796,7 @@ function setPicker(id, values) {
     state.query = input.value;
     state.active = 0;
     state.open = true;
+    if (state.onQuery) state.onQuery(id);
     renderPicker(id);
   });
   input.addEventListener('focus', () => { state.open = true; renderPicker(id); });
@@ -819,6 +830,7 @@ function pickerPlaceholder(id) {
 
 function pickerSuggestions(id) {
   const state = pickers[id];
+  if (state.suggest) return state.suggest(id).filter(n => state.selected.indexOf(n) === -1).slice(0, PICKER_MAX_SUGGESTIONS);
   const needle = (state.query || '').trim().toLowerCase();
   return pickerOptions(id)
     .filter(n => state.selected.indexOf(n) === -1)
@@ -852,6 +864,8 @@ function onPickerKey(id, e) {
 
 function choosePickerValue(id, name) {
   const state = pickers[id];
+  name = String(name).replace(/^@+/, '').trim();
+  if (!name) return;
   const known = pickerOptions(id).find(n => n.toLowerCase() === name.toLowerCase());
   if (known) name = known;
   if (state.multiple) {
@@ -893,6 +907,7 @@ function renderPicker(id) {
 
   // Pastilles choisies, dans le champ.
   box.querySelector('.tag-selected').innerHTML = state.selected.map(n => {
+    if (state.chipHtml) return state.chipHtml(n, state.disabled);
     const outside = !state.plain && names.indexOf(n) === -1;
     const text = outside ? t('project.outsideGmail', { name: n }) : n;
     return `<span class="chip${outside ? ' outside' : ''}" style="${escapeHtml(outside ? '' : labelChipStyle(n))}">${escapeHtml(text)}` +
@@ -904,11 +919,12 @@ function renderPicker(id) {
   // Suggestions sous le champ, seulement pendant la saisie.
   const suggest = box.querySelector('.tag-suggest');
   const suggestions = pickerSuggestions(id);
-  if (state.open && !state.disabled && names.length && (suggestions.length || !state.allowNew)) {
-    suggest.innerHTML = suggestions.length
-      ? suggestions.map((n, i) => `<div class="tag-option${i === state.active ? ' active' : ''}" role="option" data-name="${escapeHtml(n)}">
-          <span class="chip chip-sm" style="${escapeHtml(labelChipStyle(n))}">${escapeHtml(n)}</span></div>`).join('')
-      : `<div class="tag-empty">${escapeHtml(t('picker.noMatch'))}</div>`;
+  const status = state.status ? state.status(id) : '';
+  if (state.open && !state.disabled && (status || (names.length && (suggestions.length || !state.allowNew)))) {
+    suggest.innerHTML = (suggestions.length
+      ? suggestions.map((n, i) => `<div class="tag-option${i === state.active ? ' active' : ''}" role="option" data-name="${escapeHtml(n)}">` +
+          (state.renderOption ? state.renderOption(n) : `<span class="chip chip-sm" style="${escapeHtml(labelChipStyle(n))}">${escapeHtml(n)}</span>`) + '</div>').join('')
+      : (status ? '' : `<div class="tag-empty">${escapeHtml(t('picker.noMatch'))}</div>`)) + status;
     suggest.style.display = 'block';
   } else {
     suggest.innerHTML = '';
@@ -1003,131 +1019,96 @@ function setSelectValue(id, value, fallback) {
   select.value = wanted;
 }
 
-// Owner : « @dia » cherche dans l'annuaire Google Workspace (et parmi les owners
-// déjà saisis) ; choisir une personne remplace « @dia » par son nom.
-const owner = { query: '', people: [], error: '', loading: false, active: 0, timer: null, seq: 0 };
+// Porteurs : nom affiché → email (annuaire, ou chips déjà enregistrés).
+// Un nom sans email reste un porteur en texte libre.
+const ownerEmails = new Map();
+const ownerSearch = { query: '', people: [], error: '', loading: false, timer: null, seq: 0 };
 
-function ownerMention() {
-  const input = document.getElementById('inputOwner');
-  const before = input.value.slice(0, input.selectionStart == null ? input.value.length : input.selectionStart);
-  const m = /@([^@,;]*)$/.exec(before);
-  return m ? { start: before.length - m[0].length, end: before.length, query: m[1].trim() } : null;
+function splitOwners(value) {
+  return String(value || '').split(/[,;]/).map(v => v.trim()).filter(Boolean);
 }
 
-function knownOwners(needle) {
+function actionOwners(action) {
+  const people = (action.owners && action.owners.length) ? action.owners : splitOwners(action.owner).map(name => ({ name, email: '' }));
+  people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+  return people;
+}
+
+function ownerOptions() {
   const seen = new Set();
   const names = [];
-  rawActionsData.forEach(a => String(a.owner || '').split(/[,;]/).forEach(n => {
-    const name = n.trim();
-    if (name && !seen.has(name.toLowerCase()) && name.toLowerCase().indexOf(needle) !== -1) {
-      seen.add(name.toLowerCase());
-      names.push({ name, email: '' });
-    }
+  rawActionsData.forEach(a => actionOwners(a).forEach(p => {
+    if (!seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); names.push(p.name); }
   }));
   return names;
 }
 
-function ownerSuggestions() {
-  const needle = owner.query.toLowerCase();
-  const list = owner.people.slice();
-  knownOwners(needle).forEach(p => {
-    if (!list.some(q => q.name.toLowerCase() === p.name.toLowerCase())) list.push(p);
+function ownerSuggestionNames(id) {
+  const needle = String(pickers[id].query || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!needle) return [];
+  const names = ownerSearch.people.map(p => p.name);
+  ownerOptions().forEach(n => {
+    if (n.toLowerCase().indexOf(needle) !== -1 && !names.some(m => m.toLowerCase() === n.toLowerCase())) names.push(n);
   });
-  return list.slice(0, PICKER_MAX_SUGGESTIONS);
+  return names;
 }
 
-function onOwnerInput() {
-  const mention = ownerMention();
-  clearTimeout(owner.timer);
-  if (!mention || mention.query.length < 2) { closeOwnerSuggest(); return; }
-  owner.query = mention.query;
-  owner.active = 0;
-  owner.loading = true;
-  owner.error = '';
-  renderOwnerSuggest();
-  const seq = ++owner.seq;
-  owner.timer = setTimeout(() => {
+function searchOwners(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  clearTimeout(ownerSearch.timer);
+  const seq = ++ownerSearch.seq;
+  ownerSearch.people = [];
+  ownerSearch.error = '';
+  ownerSearch.loading = query.length >= 2;
+  if (!ownerSearch.loading) return;
+  ownerSearch.timer = setTimeout(() => {
     google.script.run
       .withSuccessHandler(res => {
-        if (seq !== owner.seq) return;
-        owner.loading = false;
-        owner.people = (res && res.people) || [];
-        owner.error = (res && res.error) || '';
-        renderOwnerSuggest();
+        if (seq !== ownerSearch.seq) return;
+        ownerSearch.loading = false;
+        ownerSearch.people = (res && res.people) || [];
+        ownerSearch.error = (res && res.error) || '';
+        ownerSearch.people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+        renderPicker(id);
       })
       .withFailureHandler(err => {
-        if (seq !== owner.seq) return;
-        owner.loading = false;
-        owner.people = [];
-        owner.error = err.message;
-        renderOwnerSuggest();
+        if (seq !== ownerSearch.seq) return;
+        ownerSearch.loading = false;
+        ownerSearch.error = err.message;
+        renderPicker(id);
       })
-      .api_searchPeople(mention.query);
+      .api_searchPeople(query);
   }, 250);
 }
 
-function closeOwnerSuggest() {
-  owner.seq++;
-  owner.query = '';
-  owner.people = [];
-  owner.error = '';
-  owner.loading = false;
-  const box = document.getElementById('ownerSuggest');
-  box.innerHTML = '';
-  box.style.display = 'none';
+function ownerOptionHtml(name) {
+  const email = ownerEmails.get(name);
+  return `<span class="owner-name">${escapeHtml(name)}</span>${email ? `<span class="owner-email">${escapeHtml(email)}</span>` : ''}`;
 }
 
-function renderOwnerSuggest() {
-  const box = document.getElementById('ownerSuggest');
-  if (!owner.query) { box.style.display = 'none'; return; }
-  const list = ownerSuggestions();
-  const rows = list.map((p, i) => `<div class="tag-option${i === owner.active ? ' active' : ''}" role="option" data-index="${i}">
-      <span class="owner-name">${escapeHtml(p.name)}</span>${p.email ? `<span class="owner-email">${escapeHtml(p.email)}</span>` : ''}</div>`);
-  if (owner.loading) rows.push(`<div class="tag-empty">${escapeHtml(t('owner.searching'))}</div>`);
-  else if (owner.error) rows.push(`<div class="tag-empty error">${escapeHtml(owner.error)}</div>`);
-  else if (!list.length) rows.push(`<div class="tag-empty">${escapeHtml(t('owner.noMatch'))}</div>`);
-  box.innerHTML = rows.join('');
-  box.style.display = 'block';
+function ownerChipHtml(name, disabled) {
+  const email = ownerEmails.get(name);
+  return `<span class="chip person-chip${email ? '' : ' no-email'}" title="${escapeHtml(email || t('owner.noEmail'))}">` +
+    `<span class="person-avatar">${escapeHtml(name.charAt(0).toUpperCase())}</span>${escapeHtml(name)}` +
+    (disabled ? '' : `<button type="button" class="chip-remove" data-name="${escapeHtml(name)}" aria-label="×">×</button>`) + '</span>';
 }
 
-function chooseOwner(index) {
-  const person = ownerSuggestions()[index];
-  const mention = ownerMention();
-  if (!person || !mention) return;
-  const input = document.getElementById('inputOwner');
-  input.value = input.value.slice(0, mention.start) + person.name + input.value.slice(mention.end);
-  const caret = mention.start + person.name.length;
-  input.setSelectionRange(caret, caret);
-  closeOwnerSuggest();
+function ownerStatusHtml(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  if (query.length < 2) return '';
+  if (ownerSearch.loading) return `<div class="tag-empty">${escapeHtml(t('owner.searching'))}</div>`;
+  if (ownerSearch.error) return `<div class="tag-empty error">${escapeHtml(ownerSearch.error)}</div>`;
+  if (!ownerSuggestionNames(id).length) return `<div class="tag-empty">${escapeHtml(t('owner.noMatch'))}</div>`;
+  return '';
 }
 
-function onOwnerKey(e) {
-  if (!owner.query) return;
-  const count = ownerSuggestions().length;
-  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && count) {
-    e.preventDefault();
-    owner.active = (owner.active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
-    renderOwnerSuggest();
-  } else if (e.key === 'Enter' && count) {
-    e.preventDefault();
-    chooseOwner(owner.active);
-  } else if (e.key === 'Escape') {
-    e.stopPropagation();
-    closeOwnerSuggest();
-  }
+function selectedOwners() {
+  return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
 }
 
-function initOwnerSearch() {
-  const input = document.getElementById('inputOwner');
-  input.addEventListener('input', onOwnerInput);
-  input.addEventListener('keydown', onOwnerKey);
-  input.addEventListener('blur', () => setTimeout(closeOwnerSuggest, 150));
-  document.getElementById('ownerSuggest').addEventListener('mousedown', e => {
-    const item = e.target.closest('.tag-option');
-    if (!item) return;
-    e.preventDefault();
-    chooseOwner(Number(item.getAttribute('data-index')));
-  });
+/** Porteurs d'une carte : chips personne (survol = email). */
+function ownerTags(action) {
+  return actionOwners(action).map(p => `<span class="person-inline" title="${escapeHtml(p.email || '')}">👤 ${escapeHtml(p.name)}</span>`).join(' ');
 }
 
 // Compatibilité avec les appels existants : un seul projet.
@@ -1169,7 +1150,7 @@ function openModalForCreate() {
   fillLabelPicker([]);
   document.getElementById('editActionId').value = '';
   showActionSource(null);
-  document.getElementById('inputOwner').value = '';
+  setPicker('inputOwner', []);
   document.getElementById('inputDescription').value = '';
   fillChoiceSelect('inputFrequency', 'frequency', '');
   setPicker('inputType', []);
@@ -1190,7 +1171,7 @@ function openModalForEdit(id) {
   fillLabelPicker(action.labels || []);
   document.getElementById('editActionId').value = action.id;
   showActionSource(action);
-  document.getElementById('inputOwner').value = action.owner || '';
+  setPicker('inputOwner', actionOwners(action).map(p => p.name));
   document.getElementById('inputDescription').value = action.description || '';
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
   setPicker('inputType', splitTypes(action.type));

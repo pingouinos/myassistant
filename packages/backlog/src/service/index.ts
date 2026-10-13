@@ -12,6 +12,7 @@ import {
 } from './projects';
 import { normalizeChoice } from './choices';
 import { normalizeDueDate } from './dates';
+import { OwnerPerson, cleanOwners, ownerText, ownersFromText, planOwnerChips, readOwnerChipEmails, writeOwnerChips } from './owners';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
@@ -23,6 +24,8 @@ export interface ActionEntity extends Entity {
   labelIds?: string[];
   description: string;
   owner: string;
+  /** Porteurs exacts (nom + email annuaire) ; `owner` garde les noms en texte. */
+  ownerPeople?: OwnerPerson[];
   dueDate: string;
   statusCode: string;
   priority: string;
@@ -46,6 +49,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   labelIds: { column: 'labelIds', type: 'stringArray', autoCreate: true },
   description: { column: 'description', type: 'string', aliases: ['Action'] },
   owner: { column: 'owner', type: 'string', aliases: ['Owner/ Involved Persons', 'Owner'] },
+  ownerPeople: { column: 'ownerPeople', type: 'json', autoCreate: true },
   dueDate: { column: 'dueDate', type: 'string', aliases: ['Due Date'] },
   statusCode: { column: 'statusCode', type: 'string', aliases: ['Status'] },
   priority: { column: 'priority', type: 'string', aliases: ['Priority'] },
@@ -71,6 +75,8 @@ export interface ActionPayload {
   labels?: string[];
   description: string;
   owner: string;
+  /** Porteurs en chips (annuaire) ; absent = déduit de `owner`. */
+  owners?: OwnerPerson[];
   dueDate: string;
   status: string;
   priority: string;
@@ -81,6 +87,16 @@ export interface ActionPayload {
   sourceUrl?: string;
 }
 
+function ownersOf(entity: ActionEntity): OwnerPerson[] {
+  const people = cleanOwners(entity.ownerPeople || []);
+  return people.length ? people : ownersFromText(entity.owner);
+}
+
+/** Porteurs saisis : la liste de chips si fournie, sinon le texte (ancien client). */
+function ownersFor(payload: ActionPayload): OwnerPerson[] {
+  return payload.owners ? cleanOwners(payload.owners) : ownersFromText(payload.owner);
+}
+
 function toPayload(entity: ActionEntity): ActionPayload {
   const project = Referentiel.projects().find(p => p.code === entity.projectCode);
   const status = Referentiel.statuses('action').find(s => s.code === entity.statusCode);
@@ -89,7 +105,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     project: project?.label || entity.projectCode,
     labels: entity.labels || [],
     description: entity.description,
-    owner: entity.owner,
+    owner: ownerText(ownersOf(entity)),
+    owners: ownersOf(entity),
     dueDate: normalizeDueDate(entity.dueDate),
     status: status?.label || entity.statusCode,
     priority: entity.priority,
@@ -167,10 +184,23 @@ export function listActions(): ActionPayload[] {
       Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
     });
   }
+  // Chips porteurs : reprendre ceux posés à la main dans le Sheet.
+  const spreadsheetId = getConfig().dataSpreadsheetId;
+  const chips = readOwnerChipEmails(spreadsheetId, ACTIONS_SHEET_NAME);
+  const chipPlan = chips
+    ? planOwnerChips(actions.map(a => ({ id: a.id, people: ownersOf(a), chipEmails: chips.get(a.id) || [] })))
+    : { write: [], adopt: [] };
+  chipPlan.adopt.forEach(a => Object.assign(patchOf(a.id), { ownerPeople: a.people, owner: ownerText(a.people) }));
   const list = Object.keys(patches).map(id => patches[id]);
   if (list.length) {
     repo.updateMany(list);
     actions.forEach(a => { if (patches[a.id]) Object.assign(a, patches[a.id]); });
+  }
+  // updateMany réécrit des lignes entières (chips effacés) : on remet tous les chips ; sinon seulement ceux qui manquent.
+  if (chips) {
+    writeOwnerChips(spreadsheetId, ACTIONS_SHEET_NAME, list.length
+      ? actions.map(a => ({ id: a.id, people: ownersOf(a) }))
+      : chipPlan.write);
   }
   return actions.map(toPayload);
 }
@@ -185,7 +215,8 @@ export function createAction(payload: ActionPayload): ActionPayload {
     labels: extra.names,
     labelIds: extra.ids,
     description: payload.description,
-    owner: payload.owner,
+    owner: ownerText(ownersFor(payload)),
+    ownerPeople: ownersFor(payload),
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status || 'Not started'),
     priority: payload.priority || 'Medium',
@@ -194,6 +225,7 @@ export function createAction(payload: ActionPayload): ActionPayload {
     comments: payload.comments || '',
     sourceId: ''
   });
+  writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
   return toPayload(entity);
 }
 
@@ -212,7 +244,8 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     labels: extra.names,
     labelIds: extra.ids,
     description: payload.description,
-    owner: payload.owner,
+    owner: ownerText(ownersFor(payload)),
+    ownerPeople: ownersFor(payload),
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status),
     priority: payload.priority,
@@ -220,11 +253,14 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || ''
   });
+  writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
   return toPayload(entity);
 }
 
 export function updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
-  actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+  const entity = actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+  // L'écriture de la ligne efface les chips porteurs : on les remet.
+  writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
   return { id, status: newStatus };
 }
 
