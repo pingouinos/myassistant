@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 61892e5 — 2026-10-13T14:12:00.579Z
+ * Build   : f37efe3 — 2026-10-13T14:43:32.783Z
  */
-var BUILD_INFO = { sha: '61892e5', date: '2026-10-13T14:12:00.579Z' };
+var BUILD_INFO = { sha: 'f37efe3', date: '2026-10-13T14:43:32.783Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1900,8 +1900,10 @@ ${stack}`
   // src/service/choices.ts
   var CHOICE_VALUES = {
     frequency: ["One-off", "Daily", "Weekly", "Monthly", "Recurring"],
-    type: ["Email", "Meeting", "Presentation", "Files update"]
+    type: ["Email", "Meeting", "Presentation", "Files update"],
+    priority: ["P0", "P1", "P2", "P3"]
   };
+  var DEFAULT_PRIORITY = "P2";
   var SYNONYMS = {
     frequency: {
       "One-off": ["one off", "once", "ponctuelle", "ponctuel", "unique"],
@@ -1915,6 +1917,12 @@ ${stack}`
       Meeting: ["reunion", "point"],
       Presentation: ["pres", "slides"],
       "Files update": ["file update", "files", "mise a jour fichiers", "mise a jour des fichiers"]
+    },
+    priority: {
+      P0: ["critical", "critique", "urgent", "urgente", "bloquant", "blocker"],
+      P1: ["high", "haute", "elevee", "eleve", "important"],
+      P2: ["medium", "moyenne", "moyen", "normal", "normale"],
+      P3: ["low", "basse", "bas", "faible"]
     }
   };
   var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -2185,6 +2193,8 @@ ${stack}`
       const type = normalizeChoice("type", a.type);
       if (frequency !== (a.frequency || "")) patchOf(a.id).frequency = frequency;
       if (type !== (a.type || "")) patchOf(a.id).type = type;
+      const priority = normalizeChoice("priority", a.priority);
+      if (priority !== (a.priority || "")) patchOf(a.id).priority = priority;
     });
     const labels = readGmailLabels();
     if (labels) {
@@ -2225,7 +2235,7 @@ ${stack}`
       ownerPeople: ownersFor(payload),
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status || "Not started"),
-      priority: payload.priority || "Medium",
+      priority: normalizeChoice("priority", payload.priority) || DEFAULT_PRIORITY,
       frequency: normalizeChoice("frequency", payload.frequency),
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || "",
@@ -2251,7 +2261,7 @@ ${stack}`
       ownerPeople: ownersFor(payload),
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status),
-      priority: payload.priority,
+      priority: normalizeChoice("priority", payload.priority),
       frequency: normalizeChoice("frequency", payload.frequency),
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || ""
@@ -2566,7 +2576,7 @@ ${stack}`
         owner,
         dueDate: gtaskDueDate(task.due),
         statusCode: notStarted,
-        priority: "Medium",
+        priority: DEFAULT_PRIORITY,
         frequency: "",
         type: "Google Tasks",
         comments: task.notes,
@@ -2799,9 +2809,10 @@ ${stack}`
         <div class="form-group">
           <label for="inputPriority" data-i18n="form.priority"></label>
           <select id="inputPriority">
-            <option value="High" data-i18n="priority.high">High</option>
-            <option value="Medium" selected data-i18n="priority.medium">Medium</option>
-            <option value="Low" data-i18n="priority.low">Low</option>
+            <option value="P0">P0</option>
+            <option value="P1">P1</option>
+            <option value="P2" selected>P2</option>
+            <option value="P3">P3</option>
           </select>
         </div>
       </div>
@@ -3371,6 +3382,10 @@ main {
   z-index: 100;
   pointer-events: none;
   margin-bottom: 6px;
+}
+
+.prio-P0 {
+  border-left-color: #7f1d1d;
 }
 
 .prio-Haute,
@@ -4417,9 +4432,10 @@ const STRINGS = {
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
     'picker.searchType': 'Email, Meeting\u2026 (Entr\xE9e ajoute une nouvelle valeur)',
     'placeholder.notes': 'Notes additionnelles ou d\xE9tails techniques...',
-    'priority.high': 'Haute',
-    'priority.medium': 'Moyenne',
-    'priority.low': 'Basse',
+    'priority.p0': 'P0 \xB7 Critique',
+    'priority.p1': 'P1 \xB7 Haute',
+    'priority.p2': 'P2 \xB7 Moyenne',
+    'priority.p3': 'P3 \xB7 Basse',
     'status.notStarted': 'Non commenc\xE9',
     'status.inProgress': 'En cours',
     'status.waiting': 'En attente',
@@ -4558,9 +4574,10 @@ const STRINGS = {
     'placeholder.description': 'Detailed description of the action...',
     'picker.searchType': 'Email, Meeting\u2026 (Enter adds a new value)',
     'placeholder.notes': 'Additional notes or technical details...',
-    'priority.high': 'High',
-    'priority.medium': 'Medium',
-    'priority.low': 'Low',
+    'priority.p0': 'P0 \xB7 Critical',
+    'priority.p1': 'P1 \xB7 High',
+    'priority.p2': 'P2 \xB7 Medium',
+    'priority.p3': 'P3 \xB7 Low',
     'status.notStarted': 'Not started',
     'status.inProgress': 'In progress',
     'status.waiting': 'Waiting',
@@ -4636,9 +4653,10 @@ const STATUS_LABEL_KEYS = {
   'Done': 'status.done'
 };
 const PRIORITY_LABEL_KEYS = {
-  'High': 'priority.high',
-  'Medium': 'priority.medium',
-  'Low': 'priority.low'
+  'P0': 'priority.p0',
+  'P1': 'priority.p1',
+  'P2': 'priority.p2',
+  'P3': 'priority.p3'
 };
 
 let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
@@ -5486,8 +5504,9 @@ function dueBadge(action) {
 
 function priorityBadge(action) {
   const p = String(action.priority || '').toLowerCase();
-  if (['high', 'haute', 'p1'].indexOf(p) === -1) return '';
-  return \`<span class="badge-item prio-high" title="\${escapeHtml(t('form.priority'))}">\u25B2 \${escapeHtml(priorityLabel(action.priority))}</span>\`;
+  if (['p0', 'p1'].indexOf(p) === -1) return '';
+  // Sur la carte, le code seul (P0/P1) suffit : le libell\xE9 complet est dans l'infobulle.
+  return \`<span class="badge-item prio-high" title="\${escapeHtml(t('form.priority') + ' : ' + priorityLabel(action.priority))}">\u25B2 \${escapeHtml(action.priority)}</span>\`;
 }
 
 /** Porteurs d'une carte : pastilles rondes \xE0 initiales (survol = nom et email). */
@@ -5549,7 +5568,7 @@ function openModalForCreate() {
   fillChoiceSelect('inputFrequency', 'frequency', '');
   setPicker('inputType', []);
   setDueDate('');
-  setSelectValue('inputPriority', '', 'Medium');
+  setSelectValue('inputPriority', '', 'P2');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
@@ -5570,7 +5589,7 @@ function openModalForEdit(id) {
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
   setPicker('inputType', splitTypes(action.type));
   setDueDate(action.dueDate);
-  setSelectValue('inputPriority', action.priority, 'Medium');
+  setSelectValue('inputPriority', action.priority, 'P2');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
 
