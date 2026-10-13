@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : e083065 — 2026-10-13T11:15:14.704Z
+ * Build   : aca4660 — 2026-10-13T11:19:11.731Z
  */
-var BUILD_INFO = { sha: 'e083065', date: '2026-10-13T11:15:14.704Z' };
+var BUILD_INFO = { sha: 'aca4660', date: '2026-10-13T11:19:11.731Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1896,6 +1896,38 @@ ${stack}`
     return result;
   }
 
+  // src/service/choices.ts
+  var CHOICE_VALUES = {
+    frequency: ["One-off", "Daily", "Weekly", "Monthly", "Recurring"],
+    type: ["Technical", "Functional", "Governance", "Organization", "Risk"]
+  };
+  var SYNONYMS = {
+    frequency: {
+      "One-off": ["one off", "once", "ponctuelle", "ponctuel", "unique"],
+      Daily: ["quotidienne", "quotidien", "journaliere", "journalier"],
+      Weekly: ["hebdo", "hebdomadaire"],
+      Monthly: ["mensuelle", "mensuel"],
+      Recurring: ["recurrente", "recurrent"]
+    },
+    type: {
+      Technical: ["technique", "tech"],
+      Functional: ["fonctionnelle", "fonctionnel"],
+      Governance: ["gouvernance"],
+      Organization: ["organisation", "organisationnelle", "orga"],
+      Risk: ["risque"]
+    }
+  };
+  var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function normalizeChoice(field, value) {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    const key = fold(text);
+    for (const canonical of CHOICE_VALUES[field]) {
+      if (fold(canonical) === key || SYNONYMS[field][canonical].includes(key)) return canonical;
+    }
+    return text;
+  }
+
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
@@ -1974,23 +2006,29 @@ ${stack}`
     const repo = actionsRepo();
     repo.backfillMissingIds();
     const actions = repo.findAll();
+    const patches = {};
+    const patchOf = (id) => patches[id] = patches[id] || { id };
+    actions.forEach((a) => {
+      const frequency = normalizeChoice("frequency", a.frequency);
+      const type = normalizeChoice("type", a.type);
+      if (frequency !== (a.frequency || "")) patchOf(a.id).frequency = frequency;
+      if (type !== (a.type || "")) patchOf(a.id).type = type;
+    });
     const labels = readGmailLabels();
     if (labels) {
-      const patches = {};
-      const patchOf = (id) => patches[id] = patches[id] || { id };
       planProjectRefresh(actions.map((a) => ({ id: a.id, ...currentRef(a) })), labels).forEach((p) => {
         Object.assign(patchOf(p.id), { projectCode: p.name, projectLabelId: p.labelId });
       });
       planLabelsRefresh(actions.map((a) => ({ id: a.id, ...currentLabels(a) })), labels).forEach((p) => {
         Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
       });
-      const list = Object.keys(patches).map((id) => patches[id]);
-      if (list.length) {
-        repo.updateMany(list);
-        actions.forEach((a) => {
-          if (patches[a.id]) Object.assign(a, patches[a.id]);
-        });
-      }
+    }
+    const list = Object.keys(patches).map((id) => patches[id]);
+    if (list.length) {
+      repo.updateMany(list);
+      actions.forEach((a) => {
+        if (patches[a.id]) Object.assign(a, patches[a.id]);
+      });
     }
     return actions.map(toPayload);
   }
@@ -2008,8 +2046,8 @@ ${stack}`
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status || "Not started"),
       priority: payload.priority || "Medium",
-      frequency: payload.frequency || "",
-      type: payload.type || "",
+      frequency: normalizeChoice("frequency", payload.frequency),
+      type: normalizeChoice("type", payload.type),
       comments: payload.comments || "",
       sourceId: ""
     });
@@ -2032,8 +2070,8 @@ ${stack}`
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status),
       priority: payload.priority,
-      frequency: payload.frequency || "",
-      type: payload.type || "",
+      frequency: normalizeChoice("frequency", payload.frequency),
+      type: normalizeChoice("type", payload.type),
       comments: payload.comments || ""
     });
     return toPayload(entity);
@@ -4521,11 +4559,11 @@ function renderPicker(id) {
  * tenir compte de la casse ; sinon elle est ajout\xE9e telle quelle plut\xF4t
  * que de laisser un champ vide qui l'effacerait \xE0 l'enregistrement.
  */
-// Fr\xE9quence/Nature sont du texte libre dans le Sheet : la liste propose des valeurs
-// courantes plus toutes celles d\xE9j\xE0 utilis\xE9es, sans doublon (casse ignor\xE9e).
+// Fr\xE9quence/Nature : valeurs anglaises (m\xEAme liste que CHOICE_VALUES dans service/choices.ts,
+// le serveur y ram\xE8ne les anciennes saisies) plus toute autre valeur d\xE9j\xE0 utilis\xE9e dans le Sheet.
 const CHOICE_DEFAULTS = {
-  frequency: ['Ponctuelle', 'Quotidienne', 'Hebdomadaire', 'Mensuelle', 'R\xE9currente'],
-  type: ['Technique', 'Fonctionnelle', 'Gouvernance', 'Organisation', 'Risque'],
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
+  type: ['Technical', 'Functional', 'Governance', 'Organization', 'Risk'],
 };
 
 function fillChoiceSelect(id, field, value) {
@@ -4536,7 +4574,6 @@ function fillChoiceSelect(id, field, value) {
   });
   const select = document.getElementById(id);
   select.innerHTML = '<option value="">\u2014</option>' + [...seen.values()]
-    .sort((a, b) => a.localeCompare(b, 'fr'))
     .map(v => \`<option value="\${escapeHtml(v)}">\${escapeHtml(v)}</option>\`).join('');
   setSelectValue(id, value, '');
 }
