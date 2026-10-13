@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : f37efe3 — 2026-10-13T14:43:32.949Z
+ * Build   : 1c54786 — 2026-10-13T16:01:20.906Z
  */
-var BUILD_INFO = { sha: 'f37efe3', date: '2026-10-13T14:43:32.949Z' };
+var BUILD_INFO = { sha: '1c54786', date: '2026-10-13T16:01:20.906Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2885,6 +2885,23 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   user-select: none;
 }
 .quick-add-btn:hover { background: var(--color-primary); color: #fff; }
+.quick-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  border-radius: 50%;
+  color: var(--color-danger);
+  cursor: pointer;
+  visibility: hidden;
+  vertical-align: middle;
+}
+.quick-delete-btn .icon { width: 13px; height: 13px; }
+.gantt_row:hover .quick-delete-btn,
+.gantt_row.gantt_selected .quick-delete-btn { visibility: visible; }
+.quick-delete-btn:hover { background: #fdecec; }
 
 .modal-body {
   padding: 18px 20px;
@@ -3478,6 +3495,7 @@ var STRINGS = {
     'gantt.colStart': 'D\xE9but',
     'gantt.colDays': 'Jours',
     'gantt.quickAddTitle': 'Ajouter une t\xE2che/sous-t\xE2che ici',
+    'gantt.quickDeleteTitle': 'Supprimer cette t\xE2che (touche Suppr)',
     'gantt.today': "Aujourd'hui",
     'gantt.todayTitlePrefix': "Aujourd'hui : ",
     'gantt.weekFormat': 'Semaine #%W',
@@ -3667,6 +3685,7 @@ var STRINGS = {
     'gantt.colStart': 'Start',
     'gantt.colDays': 'Days',
     'gantt.quickAddTitle': 'Add a task/sub-task here',
+    'gantt.quickDeleteTitle': 'Delete this task (Delete key)',
     'gantt.today': 'Today',
     'gantt.todayTitlePrefix': 'Today: ',
     'gantt.weekFormat': 'Week #%W',
@@ -3768,8 +3787,11 @@ function buildGanttColumns_() {
     // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
     // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
     // Masqu\xE9e en mode lecture seule (voir isReadOnly_) \u2014 jamais via "Columns".
-    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
-        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
+    // La corbeille (visible au survol de la ligne) supprime sans passer par
+    // la modale d'\xE9dition, qu'on n'ouvre qu'au double-clic.
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 64, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>' +
+          '<span class="quick-delete-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickDeleteTitle')) + '">' + iconSvg_('trash2') + '</span>';
       } },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
@@ -4082,6 +4104,12 @@ function wireQuickAddButton_() {
   if (!timeline) return;
 
   timeline.addEventListener('click', function (e) {
+    var del = e.target.closest('.quick-delete-btn');
+    if (del) {
+      e.stopPropagation();
+      deleteTaskWithConfirm_(del.dataset.taskId);
+      return;
+    }
     var btn = e.target.closest('.quick-add-btn');
     if (!btn) return;
     e.stopPropagation();
@@ -5605,6 +5633,17 @@ function wireModalEvents_() {
  * n'est pas annulable (premier r\xE9glage obligatoire d'un projet).
  */
 function wireEscapeKey_() {
+  // Suppr / Retour arri\xE8re sur la t\xE2che s\xE9lectionn\xE9e, hors saisie et hors modale.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    var target = e.target;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    if (document.querySelector('.modal-overlay.open') || !document.getElementById('adminPage').hidden) return;
+    var selected = typeof gantt !== 'undefined' && gantt.getSelectedId && gantt.getSelectedId();
+    if (!selected) return;
+    e.preventDefault();
+    deleteTaskWithConfirm_(String(selected));
+  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (document.getElementById('modalOverlay').classList.contains('open')) {
@@ -6188,10 +6227,14 @@ function saveTaskOptimistic_(payload, isNew) {
 }
 
 function handleDeleteClick_() {
-  if (isReadOnly_) return; // garde-fou : le bouton Delete est d\xE9j\xE0 masqu\xE9 en lecture seule
-  var form = document.getElementById('taskForm');
-  var id = form.dataset.taskId;
-  if (!id) return;
+  var id = document.getElementById('taskForm').dataset.taskId;
+  if (id) deleteTaskWithConfirm_(id);
+}
+
+/** Suppression depuis la modale, la corbeille de la grille ou la touche Suppr. */
+function deleteTaskWithConfirm_(id) {
+  if (isReadOnly_) return; // garde-fou : boutons masqu\xE9s et touche ignor\xE9e en lecture seule
+  if (!id || !currentTasksById[id]) return;
 
   // La suppression est en cascade c\xF4t\xE9 serveur (sous-t\xE2ches, r\xE9cursivement
   // \u2014 voir deleteTask dans DataService.gs) : on pr\xE9vient l'utilisateur et

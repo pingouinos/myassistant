@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : f37efe3 — 2026-10-13T14:43:32.783Z
+ * Build   : 1c54786 — 2026-10-13T16:01:20.787Z
  */
-var BUILD_INFO = { sha: 'f37efe3', date: '2026-10-13T14:43:32.783Z' };
+var BUILD_INFO = { sha: '1c54786', date: '2026-10-13T16:01:20.787Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2516,7 +2516,8 @@ ${stack}`
       (lists.items || []).forEach((list) => {
         let taskToken;
         do {
-          const page = Tasks.Tasks.list(list.id, { maxResults: 100, pageToken: taskToken, showCompleted: true, showHidden: true });
+          const options = { maxResults: 100, pageToken: taskToken, showCompleted: true, showHidden: true, showAssigned: true };
+          const page = Tasks.Tasks.list(list.id, options);
           (page.items || []).forEach((item) => {
             if (item.deleted) return;
             out.push({
@@ -2638,7 +2639,7 @@ ${stack}`
 
 <header>
   <div class="logo-area">
-    <h1>MyAssistant-Backlog</h1>
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant-Backlog</span></h1>
   </div>
 
   <div class="filters-area">
@@ -2726,6 +2727,10 @@ ${stack}`
 </header>
 
 <main>
+  <div id="loadingOverlay" class="loading-overlay" role="status">
+    <div class="spinner"></div>
+    <span data-i18n="toast.loadingData"></span>
+  </div>
   <div id="kanbanView" class="kanban-board"></div>
 
   <div id="tableView" class="table-container" style="display: none;">
@@ -4342,6 +4347,36 @@ main { padding: 12px 12px 0; }
 .table-container { border: none; border-radius: 12px; }
 th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
 td { color: var(--trello-text); }
+
+/* Logo devant le titre, comme le planner. */
+.logo-area h1 { display: inline-flex; align-items: center; gap: 8px; }
+.logo-icon { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* Premier chargement sans liste en cache : voile et spinner sur le tableau. */
+main { position: relative; }
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 20;
+}
+.loading-overlay.visible { display: flex; }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: backlog-spin .8s linear infinite;
+}
+@keyframes backlog-spin { to { transform: rotate(360deg); } }
 `;
 
   // src/ui/client.js
@@ -4722,6 +4757,9 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
+  const cached = readCachedActions();
+  if (cached) showActions(cached);
+  else setLoading(true);
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -4851,16 +4889,46 @@ function updateLabel(elementId, selectedArray, checkboxes, defaultText, labelFn)
   else label.textContent = t('filter.selected', { n: selectedArray.length });
 }
 
+// Derni\xE8re liste re\xE7ue, gard\xE9e dans le navigateur : \xE0 l'ouverture, le tableau
+// s'affiche tout de suite avec elle pendant que le serveur renvoie la version \xE0 jour.
+const ACTIONS_CACHE_KEY = 'myassistant.backlog.actions.v1';
+
+function readCachedActions() {
+  try {
+    const data = JSON.parse(localStorage.getItem(ACTIONS_CACHE_KEY) || 'null');
+    return Array.isArray(data) ? data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeCachedActions(data) {
+  try { localStorage.setItem(ACTIONS_CACHE_KEY, JSON.stringify(data)); } catch (e) { /* stockage plein ou indisponible */ }
+}
+
+function setLoading(visible) {
+  document.getElementById('loadingOverlay').classList.toggle('visible', visible);
+}
+
+function showActions(data) {
+  rawActionsData = data;
+  populateDynamicDropdowns();
+  applyFilters();
+}
+
 function fetchServerData() {
   showToast(t('toast.loadingData'));
   google.script.run
     .withSuccessHandler(data => {
-      rawActionsData = data;
-      populateDynamicDropdowns();
-      applyFilters();
+      showActions(data);
+      writeCachedActions(data);
+      setLoading(false);
       showToast(t('toast.dataUpToDate'));
     })
-    .withFailureHandler(err => showToast(t('toast.loadError') + err.message, true))
+    .withFailureHandler(err => {
+      setLoading(false);
+      showToast(t('toast.loadError') + err.message, true);
+    })
     .api_getActionsData();
 }
 
