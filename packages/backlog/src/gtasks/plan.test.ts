@@ -65,12 +65,12 @@ describe('planTasksSync', () => {
 
   it('does nothing when both sides agree', () => {
     const plan = planTasksSync([task({ completed: true })], [action({ done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] });
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] });
   });
 
   it('ignores actions that are not linked to Google Tasks', () => {
     const plan = planTasksSync([], [action({ sourceId: '' , done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] });
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] });
   });
 });
 
@@ -96,5 +96,38 @@ describe('source link', () => {
     const url = 'https://mail.google.com/mail/#all/123';
     expect(planTasksSync([task({ sourceUrl: url })], [action()]).urlUpdates).toEqual([{ actionId: 'ACT-000001', sourceUrl: url }]);
     expect(planTasksSync([task({ sourceUrl: url })], [action({ sourceUrl: url })]).urlUpdates).toEqual([]);
+  });
+});
+
+describe('planTasksSync with a hand-kept "Task ID" column', () => {
+  const legacy = (overrides: Partial<LinkedActionLite> = {}) => action({ id: 'ACT-000010', sourceId: '', legacyTaskId: 'T1', ...overrides });
+
+  it('links the existing action instead of importing the task again', () => {
+    const plan = planTasksSync([task()], [legacy()]);
+    expect(plan.toCreate).toEqual([]);
+    expect(plan.linkUpdates).toEqual([{ actionId: 'ACT-000010', sourceId: gtaskSourceId('L1', 'T1') }]);
+    expect(plan.duplicates).toEqual([]);
+  });
+
+  it('removes the duplicate an earlier sync created and keeps the original action', () => {
+    const plan = planTasksSync([task()], [legacy(), action({ id: 'ACT-000099' })]);
+    expect(plan.toCreate).toEqual([]);
+    expect(plan.duplicates).toEqual(['ACT-000099']);
+    expect(plan.linkUpdates).toEqual([{ actionId: 'ACT-000010', sourceId: gtaskSourceId('L1', 'T1') }]);
+  });
+
+  it('accepts a Task ID prefixed with its list', () => {
+    expect(planTasksSync([task()], [legacy({ legacyTaskId: 'L1:T1' })]).linkUpdates).toHaveLength(1);
+  });
+
+  it('syncs the done state on the original action once linked', () => {
+    const plan = planTasksSync([task({ completed: true, updated: '2026-10-08T11:00:00.000Z' })], [legacy()]);
+    expect(plan.backlogUpdates).toEqual([{ actionId: 'ACT-000010', done: true }]);
+  });
+
+  it('changes nothing once the original action is linked', () => {
+    const plan = planTasksSync([task()], [legacy({ sourceId: gtaskSourceId('L1', 'T1') })]);
+    expect(plan.linkUpdates).toEqual([]);
+    expect(plan.duplicates).toEqual([]);
   });
 });

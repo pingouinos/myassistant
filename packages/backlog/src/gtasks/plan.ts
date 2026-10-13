@@ -14,7 +14,11 @@
  *   - traçabilité : l'action garde dans `sourceUrl` le lien d'origine de la
  *     tâche (le mail d'où elle a été créée, sinon le document ou l'espace
  *     Chat qui l'a assignée, sinon la tâche elle-même), complété au passage
- *     suivant pour les actions déjà liées.
+ *     suivant pour les actions déjà liées ;
+ *   - une action d'un ancien ACTIONS tenu à la main porte l'ID de sa tâche
+ *     dans « Task ID » (`legacyTaskId`) : elle est reconnue et liée (son
+ *     `sourceId` est posé) au lieu d'être recréée. Si une synchro antérieure
+ *     l'avait déjà dupliquée, le doublon qu'elle avait créé est supprimé.
  */
 
 export const GTASK_PREFIX = 'GTASK:';
@@ -56,6 +60,8 @@ export interface LinkedActionLite {
   /** Dernière modification côté backlog (ISO ou Date lue dans la feuille). */
   updatedAt: string | Date;
   sourceUrl: string;
+  /** « Task ID » d'un ancien ACTIONS tenu à la main, ou vide. */
+  legacyTaskId?: string;
 }
 
 export interface TasksSyncPlan {
@@ -66,6 +72,10 @@ export interface TasksSyncPlan {
   googleUpdates: Array<{ listId: string; taskId: string; done: boolean }>;
   /** Actions liées dont le lien d'origine manque ou a changé. */
   urlUpdates: Array<{ actionId: string; sourceUrl: string }>;
+  /** Actions reconnues par leur ancien « Task ID », à lier par `sourceId`. */
+  linkUpdates: Array<{ actionId: string; sourceId: string }>;
+  /** Doublons créés par une synchro qui n'avait pas reconnu l'ancien « Task ID ». */
+  duplicates: string[];
 }
 
 export function gtaskSourceId(listId: string, taskId: string): string {
@@ -82,16 +92,33 @@ function timeOf(value: string | Date): number {
   return isNaN(time) ? 0 : time;
 }
 
+/** Dernier segment d'un ancien « Task ID » (l'ID seul, ou précédé d'une liste ou d'une URL). */
+function legacyKey(value: string | undefined): string {
+  const raw = String(value || '').trim();
+  return raw.split(/[:/=]/).pop() || '';
+}
+
 export function planTasksSync(tasks: GoogleTaskLite[], actions: LinkedActionLite[]): TasksSyncPlan {
   const bySource: Record<string, LinkedActionLite> = {};
+  const byLegacy: Record<string, LinkedActionLite> = {};
   actions.forEach(action => {
     if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
+    const key = legacyKey(action.legacyTaskId);
+    if (key && !byLegacy[key]) byLegacy[key] = action;
   });
 
-  const plan: TasksSyncPlan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] };
+  const plan: TasksSyncPlan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] };
   tasks.forEach(task => {
     if (!task.title || !task.title.trim()) return;
-    const action = bySource[gtaskSourceId(task.listId, task.id)];
+    const sourceId = gtaskSourceId(task.listId, task.id);
+    const linked = bySource[sourceId];
+    const legacy = byLegacy[task.id];
+    let action = linked;
+    if (legacy && legacy !== linked) {
+      if (linked) plan.duplicates.push(linked.id);
+      plan.linkUpdates.push({ actionId: legacy.id, sourceId });
+      action = legacy;
+    }
     if (!action) {
       if (!task.completed) plan.toCreate.push(task);
       return;

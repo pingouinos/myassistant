@@ -36,6 +36,8 @@ export interface ActionEntity extends Entity {
   sourceId: string;
   /** Lien d'origine d'une action venue de Google Tasks (mail, document, tâche), pour la traçabilité (D-023). */
   sourceUrl?: string;
+  /** Colonne « Task ID » d'un ancien ACTIONS tenu à la main : l'ID Google Tasks de la tâche, pour que la synchro (D-023) la reconnaisse au lieu de la recréer. */
+  legacyTaskId?: string;
 }
 
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
@@ -58,6 +60,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   comments: { column: 'comments', type: 'string', aliases: ['Notes'] },
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
   sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
+  legacyTaskId: { column: 'Task ID', type: 'string', aliases: ['Task ID', 'TaskID', 'Google Task ID'], optional: true },
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
   updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
   status: { column: 'status', type: 'string', autoCreate: true }

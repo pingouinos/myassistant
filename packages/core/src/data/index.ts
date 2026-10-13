@@ -28,13 +28,15 @@ export interface FieldSchema {
   aliases?: string[];
   /** Si ni `column` ni un alias n'existent, ajoute `column` à droite des en-têtes au lieu de lever une SchemaError. */
   autoCreate?: boolean;
+  /** Colonne facultative : absente, le champ reste vide au lieu de lever une SchemaError, et elle n'est jamais créée (ni ici, ni à l'installation). */
+  optional?: boolean;
 }
 
 export type Schema<T> = { [K in keyof T]: FieldSchema };
 
 /** En-têtes de colonnes d'un `Schema<T>`, dans l'ordre de déclaration — pour poser une ligne 1 sans dupliquer la liste à la main (voir ensureWorkbook). */
-export function schemaColumns(schema: Record<string, { column: string }>): string[] {
-  return Object.values(schema).map(f => f.column);
+export function schemaColumns(schema: Record<string, { column: string; optional?: boolean }>): string[] {
+  return Object.values(schema).filter(f => !f.optional).map(f => f.column);
 }
 
 // ---------------------------------------------------------------------------
@@ -351,6 +353,7 @@ export class SheetRepository<T extends Entity> {
         index = lastCol + created.length;
         created.push(fieldSchema.column);
       }
+      if (index === -1 && fieldSchema.optional) return;
       if (index === -1) {
         throw new SchemaError(
           `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(', ')}`
