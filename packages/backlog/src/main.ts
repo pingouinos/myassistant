@@ -28,6 +28,7 @@ import pageHtml from './ui/index.html';
 import pageCss from './ui/styles.css';
 // @ts-ignore
 import pageJs from './ui/client.js';
+import { DirectorySearch, searchDirectory } from './service/people';
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', String(pageJs));
@@ -80,6 +81,10 @@ export const api = {
   },
   getDecisionRefData(): ReturnType<typeof listDecisionRefData> {
     return listDecisionRefData();
+  },
+  /** Champ Owner : « @dia » cherche dans l'annuaire Google Workspace. */
+  searchPeople(query: string): DirectorySearch {
+    return searchDirectory(query);
   },
   /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
   getConfigFields(): ConfigFieldDescriptor[] {

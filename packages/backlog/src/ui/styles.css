@@ -886,3 +886,30 @@ tbody tr:hover {
   font-size: 0.72rem;
   color: var(--text-muted);
 }
+
+/* Owner : suggestions de l'annuaire sous le champ (« @… »). */
+.owner-picker .tag-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.owner-picker .owner-email {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-picker .tag-empty.error {
+  color: #b91c1c;
+}
+
+.owner-picker .tag-suggest {
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 420px;
+}

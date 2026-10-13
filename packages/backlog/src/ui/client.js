@@ -75,7 +75,9 @@ const STRINGS = {
     'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
-    'placeholder.owner': 'Nom / Initiales',
+    'placeholder.owner': 'Nom, ou @ pour chercher dans l\'annuaire',
+    'owner.searching': 'Recherche dans l\'annuaire…',
+    'owner.noMatch': 'Personne ne correspond.',
     'placeholder.description': "Description détaillée de l'action...",
     'picker.searchType': 'Email, Meeting… (Entrée ajoute une nouvelle valeur)',
     'placeholder.notes': 'Notes additionnelles ou détails techniques...',
@@ -210,7 +212,9 @@ const STRINGS = {
     'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
-    'placeholder.owner': 'Name / Initials',
+    'placeholder.owner': 'Name, or @ to search the directory',
+    'owner.searching': 'Searching the directory…',
+    'owner.noMatch': 'Nobody matches.',
     'placeholder.description': 'Detailed description of the action...',
     'picker.searchType': 'Email, Meeting… (Enter adds a new value)',
     'placeholder.notes': 'Additional notes or technical details...',
@@ -360,6 +364,7 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
+  initOwnerSearch();
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -996,6 +1001,133 @@ function setSelectValue(id, value, fallback) {
   extra.textContent = wanted;
   select.appendChild(extra);
   select.value = wanted;
+}
+
+// Owner : « @dia » cherche dans l'annuaire Google Workspace (et parmi les owners
+// déjà saisis) ; choisir une personne remplace « @dia » par son nom.
+const owner = { query: '', people: [], error: '', loading: false, active: 0, timer: null, seq: 0 };
+
+function ownerMention() {
+  const input = document.getElementById('inputOwner');
+  const before = input.value.slice(0, input.selectionStart == null ? input.value.length : input.selectionStart);
+  const m = /@([^@,;]*)$/.exec(before);
+  return m ? { start: before.length - m[0].length, end: before.length, query: m[1].trim() } : null;
+}
+
+function knownOwners(needle) {
+  const seen = new Set();
+  const names = [];
+  rawActionsData.forEach(a => String(a.owner || '').split(/[,;]/).forEach(n => {
+    const name = n.trim();
+    if (name && !seen.has(name.toLowerCase()) && name.toLowerCase().indexOf(needle) !== -1) {
+      seen.add(name.toLowerCase());
+      names.push({ name, email: '' });
+    }
+  }));
+  return names;
+}
+
+function ownerSuggestions() {
+  const needle = owner.query.toLowerCase();
+  const list = owner.people.slice();
+  knownOwners(needle).forEach(p => {
+    if (!list.some(q => q.name.toLowerCase() === p.name.toLowerCase())) list.push(p);
+  });
+  return list.slice(0, PICKER_MAX_SUGGESTIONS);
+}
+
+function onOwnerInput() {
+  const mention = ownerMention();
+  clearTimeout(owner.timer);
+  if (!mention || mention.query.length < 2) { closeOwnerSuggest(); return; }
+  owner.query = mention.query;
+  owner.active = 0;
+  owner.loading = true;
+  owner.error = '';
+  renderOwnerSuggest();
+  const seq = ++owner.seq;
+  owner.timer = setTimeout(() => {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (seq !== owner.seq) return;
+        owner.loading = false;
+        owner.people = (res && res.people) || [];
+        owner.error = (res && res.error) || '';
+        renderOwnerSuggest();
+      })
+      .withFailureHandler(err => {
+        if (seq !== owner.seq) return;
+        owner.loading = false;
+        owner.people = [];
+        owner.error = err.message;
+        renderOwnerSuggest();
+      })
+      .api_searchPeople(mention.query);
+  }, 250);
+}
+
+function closeOwnerSuggest() {
+  owner.seq++;
+  owner.query = '';
+  owner.people = [];
+  owner.error = '';
+  owner.loading = false;
+  const box = document.getElementById('ownerSuggest');
+  box.innerHTML = '';
+  box.style.display = 'none';
+}
+
+function renderOwnerSuggest() {
+  const box = document.getElementById('ownerSuggest');
+  if (!owner.query) { box.style.display = 'none'; return; }
+  const list = ownerSuggestions();
+  const rows = list.map((p, i) => `<div class="tag-option${i === owner.active ? ' active' : ''}" role="option" data-index="${i}">
+      <span class="owner-name">${escapeHtml(p.name)}</span>${p.email ? `<span class="owner-email">${escapeHtml(p.email)}</span>` : ''}</div>`);
+  if (owner.loading) rows.push(`<div class="tag-empty">${escapeHtml(t('owner.searching'))}</div>`);
+  else if (owner.error) rows.push(`<div class="tag-empty error">${escapeHtml(owner.error)}</div>`);
+  else if (!list.length) rows.push(`<div class="tag-empty">${escapeHtml(t('owner.noMatch'))}</div>`);
+  box.innerHTML = rows.join('');
+  box.style.display = 'block';
+}
+
+function chooseOwner(index) {
+  const person = ownerSuggestions()[index];
+  const mention = ownerMention();
+  if (!person || !mention) return;
+  const input = document.getElementById('inputOwner');
+  input.value = input.value.slice(0, mention.start) + person.name + input.value.slice(mention.end);
+  const caret = mention.start + person.name.length;
+  input.setSelectionRange(caret, caret);
+  closeOwnerSuggest();
+}
+
+function onOwnerKey(e) {
+  if (!owner.query) return;
+  const count = ownerSuggestions().length;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && count) {
+    e.preventDefault();
+    owner.active = (owner.active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
+    renderOwnerSuggest();
+  } else if (e.key === 'Enter' && count) {
+    e.preventDefault();
+    chooseOwner(owner.active);
+  } else if (e.key === 'Escape') {
+    e.stopPropagation();
+    closeOwnerSuggest();
+  }
+}
+
+function initOwnerSearch() {
+  const input = document.getElementById('inputOwner');
+  input.addEventListener('input', onOwnerInput);
+  input.addEventListener('keydown', onOwnerKey);
+  input.addEventListener('blur', () => setTimeout(closeOwnerSuggest, 150));
+  document.getElementById('ownerSuggest').addEventListener('mousedown', e => {
+    const item = e.target.closest('.tag-option');
+    if (!item) return;
+    e.preventDefault();
+    chooseOwner(Number(item.getAttribute('data-index')));
+  });
 }
 
 // Compatibilité avec les appels existants : un seul projet.

@@ -19,6 +19,7 @@ const footerFunctions = [
   'function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id, input); }',
   'function api_revokeDecision(id) { return App.api.revokeDecision(id); }',
   'function api_getDecisionRefData() { return App.api.getDecisionRefData(); }',
+  'function api_searchPeople(q) { return App.api.searchPeople(q); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',
