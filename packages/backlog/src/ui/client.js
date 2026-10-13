@@ -913,11 +913,11 @@ function renderPicker(id) {
  * tenir compte de la casse ; sinon elle est ajoutée telle quelle plutôt
  * que de laisser un champ vide qui l'effacerait à l'enregistrement.
  */
-// Fréquence/Nature sont du texte libre dans le Sheet : la liste propose des valeurs
-// courantes plus toutes celles déjà utilisées, sans doublon (casse ignorée).
+// Fréquence/Nature : valeurs anglaises (même liste que CHOICE_VALUES dans service/choices.ts,
+// le serveur y ramène les anciennes saisies) plus toute autre valeur déjà utilisée dans le Sheet.
 const CHOICE_DEFAULTS = {
-  frequency: ['Ponctuelle', 'Quotidienne', 'Hebdomadaire', 'Mensuelle', 'Récurrente'],
-  type: ['Technique', 'Fonctionnelle', 'Gouvernance', 'Organisation', 'Risque'],
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
+  type: ['Technical', 'Functional', 'Governance', 'Organization', 'Risk'],
 };
 
 function fillChoiceSelect(id, field, value) {
@@ -928,7 +928,6 @@ function fillChoiceSelect(id, field, value) {
   });
   const select = document.getElementById(id);
   select.innerHTML = '<option value="">—</option>' + [...seen.values()]
-    .sort((a, b) => a.localeCompare(b, 'fr'))
     .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
   setSelectValue(id, value, '');
 }
