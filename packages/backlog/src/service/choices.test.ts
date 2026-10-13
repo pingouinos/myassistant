@@ -42,3 +42,10 @@ describe('normalizeChoice priority', () => {
     expect(normalizeChoice('priority', 'Critique')).toBe('P0');
   });
 });
+
+describe('normalizeChoice type without the source', () => {
+  it('drops "Google Tasks", which says where the action came from, not what to do', () => {
+    expect(normalizeChoice('type', 'Google Tasks')).toBe('');
+    expect(normalizeChoice('type', 'Email, Google Tasks')).toBe('Email');
+  });
+});

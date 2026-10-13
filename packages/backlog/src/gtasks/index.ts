@@ -110,7 +110,8 @@ export function syncGoogleTasks(): TasksSyncResult {
       statusCode: notStarted,
       priority: DEFAULT_PRIORITY,
       frequency: '',
-      type: 'Google Tasks',
+      // Le type dit quoi faire ; la provenance est déjà portée par sourceId / sourceUrl.
+      type: '',
       comments: task.notes,
       sourceId: gtaskSourceId(task.listId, task.id),
       sourceUrl: task.sourceUrl,
