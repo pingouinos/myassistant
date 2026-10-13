@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 46e1553 — 2026-10-13T11:48:40.120Z
+ * Build   : b91d0c4 — 2026-10-13T12:51:37.244Z
  */
-var BUILD_INFO = { sha: '46e1553', date: '2026-10-13T11:48:40.120Z' };
+var BUILD_INFO = { sha: 'b91d0c4', date: '2026-10-13T12:51:37.244Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1961,6 +1961,134 @@ ${stack}`
     return text;
   }
 
+  // src/service/owners.ts
+  function cleanOwners(people) {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    (people || []).forEach((p) => {
+      const name = String(p && p.name || "").trim();
+      const email = String(p && p.email || "").trim();
+      const key = (email || name).toLowerCase();
+      if (!name && !email) return;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ name: name || email, email });
+    });
+    return out;
+  }
+  function ownersFromText(text) {
+    return String(text || "").split(/[,;]/).map((v) => v.trim()).filter(Boolean).map((name) => ({ name, email: "" }));
+  }
+  function ownerText(people) {
+    return people.map((p) => p.name).join(", ");
+  }
+  function chipCell(people) {
+    if (!people.some((p) => p.email)) return null;
+    let text = "";
+    const runs = [];
+    people.forEach((p, i) => {
+      if (i) text += ", ";
+      if (p.email) {
+        runs.push({ startIndex: text.length, email: p.email });
+        text += "@";
+      } else {
+        text += p.name;
+      }
+    });
+    return { text, runs };
+  }
+  var sameEmails = (a, b) => a.length === b.length && a.every((e, i) => e.toLowerCase() === b[i].toLowerCase());
+  function planOwnerChips(rows) {
+    const plan = { write: [], adopt: [] };
+    rows.forEach((row) => {
+      const stored = row.people.filter((p) => p.email).map((p) => p.email);
+      if (row.chipEmails.length) {
+        if (sameEmails(stored, row.chipEmails)) return;
+        const people = row.chipEmails.map((email) => row.people.find((p) => p.email.toLowerCase() === email.toLowerCase()) || { name: email, email });
+        plan.adopt.push({ id: row.id, people });
+      } else if (stored.length) {
+        plan.write.push({ id: row.id, people: row.people });
+      }
+    });
+    return plan;
+  }
+  function locate(spreadsheetId, sheetName) {
+    const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+    if (!sheet || sheet.getLastRow() < 2) return null;
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map((h) => String(h).trim());
+    const idCol = headers.indexOf("id");
+    const ownerCol = headers.findIndex((h) => ["owner", "Owner/ Involved Persons", "Owner"].indexOf(h) !== -1);
+    if (idCol === -1 || ownerCol === -1) return null;
+    const ids = sheet.getRange(2, idCol + 1, sheet.getLastRow() - 1, 1).getValues();
+    const rows = /* @__PURE__ */ new Map();
+    ids.forEach((r, i) => {
+      if (r[0]) rows.set(String(r[0]), i + 2);
+    });
+    return { sheetId: sheet.getSheetId(), column: ownerCol, rows };
+  }
+  function columnLetter(index) {
+    let n = index + 1;
+    let s = "";
+    while (n > 0) {
+      const m = (n - 1) % 26;
+      s = String.fromCharCode(65 + m) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+  function writeOwnerChips(spreadsheetId, sheetName, entries) {
+    const cells = entries.map((e) => ({ id: e.id, cell: chipCell(e.people) })).filter((e) => e.cell);
+    if (!cells.length) return;
+    try {
+      const where = locate(spreadsheetId, sheetName);
+      if (!where) return;
+      const requests = cells.filter((c) => where.rows.has(c.id)).map((c) => {
+        const row = where.rows.get(c.id) - 1;
+        return {
+          updateCells: {
+            range: { sheetId: where.sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: where.column, endColumnIndex: where.column + 1 },
+            rows: [{ values: [{
+              userEnteredValue: { stringValue: c.cell.text },
+              chipRuns: c.cell.runs.map((r) => ({ startIndex: r.startIndex, chip: { personProperties: { email: r.email } } }))
+            }] }],
+            fields: "userEnteredValue,chipRuns"
+          }
+        };
+      });
+      if (requests.length) Sheets.Spreadsheets.batchUpdate({ requests }, spreadsheetId);
+    } catch (e) {
+      Logger_.warn("backlog.owners", "Chips porteurs non \xE9crits", e instanceof Error ? e.message : String(e));
+    }
+  }
+  function readOwnerChipEmails(spreadsheetId, sheetName) {
+    var _a;
+    try {
+      const where = locate(spreadsheetId, sheetName);
+      if (!where) return null;
+      const letter = columnLetter(where.column);
+      const res = Sheets.Spreadsheets.get(spreadsheetId, {
+        ranges: [`'${sheetName.replace(/'/g, "''")}'!${letter}2:${letter}`],
+        fields: "sheets.data.rowData.values.chipRuns"
+      });
+      const rowData = ((_a = (((res.sheets || [])[0] || {}).data || [])[0]) == null ? void 0 : _a.rowData) || [];
+      const byRow = /* @__PURE__ */ new Map();
+      rowData.forEach((r, i) => {
+        const value = (r.values || [])[0];
+        const emails = (value && value.chipRuns || []).map((c) => {
+          var _a2, _b;
+          return ((_b = (_a2 = c.chip) == null ? void 0 : _a2.personProperties) == null ? void 0 : _b.email) || "";
+        }).filter(Boolean);
+        if (emails.length) byRow.set(i + 2, emails);
+      });
+      const out = /* @__PURE__ */ new Map();
+      where.rows.forEach((row, id) => out.set(id, byRow.get(row) || []));
+      return out;
+    } catch (e) {
+      Logger_.warn("backlog.owners", "Chips porteurs illisibles", e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  }
+
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
@@ -1973,6 +2101,7 @@ ${stack}`
     labelIds: { column: "labelIds", type: "stringArray", autoCreate: true },
     description: { column: "description", type: "string", aliases: ["Action"] },
     owner: { column: "owner", type: "string", aliases: ["Owner/ Involved Persons", "Owner"] },
+    ownerPeople: { column: "ownerPeople", type: "json", autoCreate: true },
     dueDate: { column: "dueDate", type: "string", aliases: ["Due Date"] },
     statusCode: { column: "statusCode", type: "string", aliases: ["Status"] },
     priority: { column: "priority", type: "string", aliases: ["Priority"] },
@@ -1988,6 +2117,13 @@ ${stack}`
   function actionsRepo() {
     return new SheetRepository(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
   }
+  function ownersOf(entity) {
+    const people = cleanOwners(entity.ownerPeople || []);
+    return people.length ? people : ownersFromText(entity.owner);
+  }
+  function ownersFor(payload) {
+    return payload.owners ? cleanOwners(payload.owners) : ownersFromText(payload.owner);
+  }
   function toPayload(entity) {
     const project = Referentiel.projects().find((p) => p.code === entity.projectCode);
     const status = Referentiel.statuses("action").find((s) => s.code === entity.statusCode);
@@ -1996,7 +2132,8 @@ ${stack}`
       project: (project == null ? void 0 : project.label) || entity.projectCode,
       labels: entity.labels || [],
       description: entity.description,
-      owner: entity.owner,
+      owner: ownerText(ownersOf(entity)),
+      owners: ownersOf(entity),
       dueDate: normalizeDueDate(entity.dueDate),
       status: (status == null ? void 0 : status.label) || entity.statusCode,
       priority: entity.priority,
@@ -2056,12 +2193,19 @@ ${stack}`
         Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
       });
     }
+    const spreadsheetId = getConfig().dataSpreadsheetId;
+    const chips = readOwnerChipEmails(spreadsheetId, ACTIONS_SHEET_NAME);
+    const chipPlan = chips ? planOwnerChips(actions.map((a) => ({ id: a.id, people: ownersOf(a), chipEmails: chips.get(a.id) || [] }))) : { write: [], adopt: [] };
+    chipPlan.adopt.forEach((a) => Object.assign(patchOf(a.id), { ownerPeople: a.people, owner: ownerText(a.people) }));
     const list = Object.keys(patches).map((id) => patches[id]);
     if (list.length) {
       repo.updateMany(list);
       actions.forEach((a) => {
         if (patches[a.id]) Object.assign(a, patches[a.id]);
       });
+    }
+    if (chips) {
+      writeOwnerChips(spreadsheetId, ACTIONS_SHEET_NAME, list.length ? actions.map((a) => ({ id: a.id, people: ownersOf(a) })) : chipPlan.write);
     }
     return actions.map(toPayload);
   }
@@ -2075,7 +2219,8 @@ ${stack}`
       labels: extra.names,
       labelIds: extra.ids,
       description: payload.description,
-      owner: payload.owner,
+      owner: ownerText(ownersFor(payload)),
+      ownerPeople: ownersFor(payload),
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status || "Not started"),
       priority: payload.priority || "Medium",
@@ -2084,6 +2229,7 @@ ${stack}`
       comments: payload.comments || "",
       sourceId: ""
     });
+    writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
     return toPayload(entity);
   }
   function updateAction(payload) {
@@ -2099,7 +2245,8 @@ ${stack}`
       labels: extra.names,
       labelIds: extra.ids,
       description: payload.description,
-      owner: payload.owner,
+      owner: ownerText(ownersFor(payload)),
+      ownerPeople: ownersFor(payload),
       dueDate: payload.dueDate || "",
       statusCode: resolveStatusCode(payload.status),
       priority: payload.priority,
@@ -2107,10 +2254,12 @@ ${stack}`
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || ""
     });
+    writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
     return toPayload(entity);
   }
   function updateActionStatus(id, newStatus) {
-    actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+    const entity = actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+    writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
     return { id, status: newStatus };
   }
 
@@ -2617,11 +2766,8 @@ ${stack}`
 
       <div class="form-row form-row-3">
         <div class="form-group">
-          <label for="inputOwner" data-i18n="form.owner"></label>
-          <div class="chip-picker owner-picker">
-            <input type="text" id="inputOwner" required autocomplete="off" data-i18n-placeholder="placeholder.owner">
-            <div class="tag-suggest" id="ownerSuggest" role="listbox"></div>
-          </div>
+          <label data-i18n="form.owner"></label>
+          <div id="inputOwnerPicker" class="chip-picker owner-picker"></div>
         </div>
         <div class="form-group">
           <label for="inputDueDate" data-i18n="form.dueDate"></label>
@@ -3707,6 +3853,45 @@ tbody tr:hover {
   width: max-content;
   max-width: 420px;
 }
+
+/* Porteurs : chip \xAB personne \xBB, comme dans Google Sheets / Docs. */
+.chip.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  background: #e8f0fe;
+  border-color: #d2e3fc;
+  color: #174ea6;
+  border-radius: 999px;
+}
+
+.chip.person-chip.no-email {
+  background: #f1f3f4;
+  border-color: #e0e0e0;
+  color: var(--text-main);
+}
+
+.person-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.person-chip.no-email .person-avatar {
+  background: #9aa0a6;
+}
+
+.person-inline {
+  white-space: nowrap;
+}
 `;
 
   // src/ui/client.js
@@ -3787,7 +3972,8 @@ const STRINGS = {
     'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
-    'placeholder.owner': 'Nom, ou @ pour chercher dans l\\'annuaire',
+    'placeholder.owner': 'Tape un nom : recherche dans l\\'annuaire',
+    'owner.noEmail': 'Saisi en texte libre, pas dans l\\'annuaire',
     'owner.searching': 'Recherche dans l\\'annuaire\u2026',
     'owner.noMatch': 'Personne ne correspond.',
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
@@ -3924,7 +4110,8 @@ const STRINGS = {
     'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
-    'placeholder.owner': 'Name, or @ to search the directory',
+    'placeholder.owner': 'Type a name to search the directory',
+    'owner.noEmail': 'Typed as free text, not from the directory',
     'owner.searching': 'Searching the directory\u2026',
     'owner.noMatch': 'Nobody matches.',
     'placeholder.description': 'Detailed description of the action...',
@@ -4076,7 +4263,6 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
-  initOwnerSearch();
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -4296,7 +4482,7 @@ function renderKanban() {
           \${splitTypes(action.type).map(v => \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(v)}</span>\`).join('')}
         </div>
         <div class="card-meta">
-          <span>\u{1F464} \${escapeHtml(action.owner)}</span>
+          <span>\${ownerTags(action)}</span>
           <span>\u{1F4C5} \${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
         </div>
       \`;
@@ -4338,7 +4524,7 @@ function renderTable() {
         \${(action.labels || []).length ? \`<div class="card-tags">\${labelTags(action)}</div>\` : ''}
         \${sourceLink(action)}
       </td>
-      <td>\${escapeHtml(action.owner)}</td>
+      <td>\${ownerTags(action)}</td>
       <td><span class="tag tag-freq">\${escapeHtml(action.frequency || '-')}</span></td>
       <td><span class="tag tag-nature">\${escapeHtml(action.type || '-')}</span></td>
       <td>\${escapeHtml(formatDueDate(action.dueDate))}</td>
@@ -4393,12 +4579,18 @@ function updateStatusOptimistic(id, newStatus) {
 
 function handleFormSubmit() {
   const editId = document.getElementById('editActionId').value;
+  // Texte tap\xE9 sans Entr\xE9e dans un champ \xE0 pastilles : on le garde quand m\xEAme.
+  ['inputOwner', 'inputType'].forEach(id => {
+    const typed = document.getElementById(pickers[id].containerId).querySelector('.tag-typed');
+    if (typed && typed.value.trim()) choosePickerValue(id, typed.value);
+  });
   const formData = {
     id: editId,
     project: document.getElementById('inputProject').value,
     labels: pickers.inputLabels.selected.slice(),
     description: document.getElementById('inputDescription').value,
-    owner: document.getElementById('inputOwner').value,
+    owners: selectedOwners(),
+    owner: selectedOwners().map(p => p.name).join(', '),
     frequency: document.getElementById('inputFrequency').value,
     type: pickers.inputType.selected.join(', '),
     dueDate: dueDateValue(),
@@ -4454,6 +4646,9 @@ const pickers = {
   inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
   // Nature : plusieurs valeurs libres (pas des labels Gmail), Entr\xE9e en cr\xE9e une nouvelle.
+  // Porteurs : chips \xAB personne \xBB ; la saisie cherche dans l'annuaire Google Workspace.
+  inputOwner: { containerId: 'inputOwnerPicker', multiple: true, plain: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
+    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
   inputType: { containerId: 'inputTypePicker', multiple: true, plain: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' },
   inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
@@ -4498,6 +4693,7 @@ function setPicker(id, values) {
     state.query = input.value;
     state.active = 0;
     state.open = true;
+    if (state.onQuery) state.onQuery(id);
     renderPicker(id);
   });
   input.addEventListener('focus', () => { state.open = true; renderPicker(id); });
@@ -4531,6 +4727,7 @@ function pickerPlaceholder(id) {
 
 function pickerSuggestions(id) {
   const state = pickers[id];
+  if (state.suggest) return state.suggest(id).filter(n => state.selected.indexOf(n) === -1).slice(0, PICKER_MAX_SUGGESTIONS);
   const needle = (state.query || '').trim().toLowerCase();
   return pickerOptions(id)
     .filter(n => state.selected.indexOf(n) === -1)
@@ -4564,6 +4761,8 @@ function onPickerKey(id, e) {
 
 function choosePickerValue(id, name) {
   const state = pickers[id];
+  name = String(name).replace(/^@+/, '').trim();
+  if (!name) return;
   const known = pickerOptions(id).find(n => n.toLowerCase() === name.toLowerCase());
   if (known) name = known;
   if (state.multiple) {
@@ -4605,6 +4804,7 @@ function renderPicker(id) {
 
   // Pastilles choisies, dans le champ.
   box.querySelector('.tag-selected').innerHTML = state.selected.map(n => {
+    if (state.chipHtml) return state.chipHtml(n, state.disabled);
     const outside = !state.plain && names.indexOf(n) === -1;
     const text = outside ? t('project.outsideGmail', { name: n }) : n;
     return \`<span class="chip\${outside ? ' outside' : ''}" style="\${escapeHtml(outside ? '' : labelChipStyle(n))}">\${escapeHtml(text)}\` +
@@ -4616,11 +4816,12 @@ function renderPicker(id) {
   // Suggestions sous le champ, seulement pendant la saisie.
   const suggest = box.querySelector('.tag-suggest');
   const suggestions = pickerSuggestions(id);
-  if (state.open && !state.disabled && names.length && (suggestions.length || !state.allowNew)) {
-    suggest.innerHTML = suggestions.length
-      ? suggestions.map((n, i) => \`<div class="tag-option\${i === state.active ? ' active' : ''}" role="option" data-name="\${escapeHtml(n)}">
-          <span class="chip chip-sm" style="\${escapeHtml(labelChipStyle(n))}">\${escapeHtml(n)}</span></div>\`).join('')
-      : \`<div class="tag-empty">\${escapeHtml(t('picker.noMatch'))}</div>\`;
+  const status = state.status ? state.status(id) : '';
+  if (state.open && !state.disabled && (status || (names.length && (suggestions.length || !state.allowNew)))) {
+    suggest.innerHTML = (suggestions.length
+      ? suggestions.map((n, i) => \`<div class="tag-option\${i === state.active ? ' active' : ''}" role="option" data-name="\${escapeHtml(n)}">\` +
+          (state.renderOption ? state.renderOption(n) : \`<span class="chip chip-sm" style="\${escapeHtml(labelChipStyle(n))}">\${escapeHtml(n)}</span>\`) + '</div>').join('')
+      : (status ? '' : \`<div class="tag-empty">\${escapeHtml(t('picker.noMatch'))}</div>\`)) + status;
     suggest.style.display = 'block';
   } else {
     suggest.innerHTML = '';
@@ -4715,131 +4916,96 @@ function setSelectValue(id, value, fallback) {
   select.value = wanted;
 }
 
-// Owner : \xAB @dia \xBB cherche dans l'annuaire Google Workspace (et parmi les owners
-// d\xE9j\xE0 saisis) ; choisir une personne remplace \xAB @dia \xBB par son nom.
-const owner = { query: '', people: [], error: '', loading: false, active: 0, timer: null, seq: 0 };
+// Porteurs : nom affich\xE9 \u2192 email (annuaire, ou chips d\xE9j\xE0 enregistr\xE9s).
+// Un nom sans email reste un porteur en texte libre.
+const ownerEmails = new Map();
+const ownerSearch = { query: '', people: [], error: '', loading: false, timer: null, seq: 0 };
 
-function ownerMention() {
-  const input = document.getElementById('inputOwner');
-  const before = input.value.slice(0, input.selectionStart == null ? input.value.length : input.selectionStart);
-  const m = /@([^@,;]*)$/.exec(before);
-  return m ? { start: before.length - m[0].length, end: before.length, query: m[1].trim() } : null;
+function splitOwners(value) {
+  return String(value || '').split(/[,;]/).map(v => v.trim()).filter(Boolean);
 }
 
-function knownOwners(needle) {
+function actionOwners(action) {
+  const people = (action.owners && action.owners.length) ? action.owners : splitOwners(action.owner).map(name => ({ name, email: '' }));
+  people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+  return people;
+}
+
+function ownerOptions() {
   const seen = new Set();
   const names = [];
-  rawActionsData.forEach(a => String(a.owner || '').split(/[,;]/).forEach(n => {
-    const name = n.trim();
-    if (name && !seen.has(name.toLowerCase()) && name.toLowerCase().indexOf(needle) !== -1) {
-      seen.add(name.toLowerCase());
-      names.push({ name, email: '' });
-    }
+  rawActionsData.forEach(a => actionOwners(a).forEach(p => {
+    if (!seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); names.push(p.name); }
   }));
   return names;
 }
 
-function ownerSuggestions() {
-  const needle = owner.query.toLowerCase();
-  const list = owner.people.slice();
-  knownOwners(needle).forEach(p => {
-    if (!list.some(q => q.name.toLowerCase() === p.name.toLowerCase())) list.push(p);
+function ownerSuggestionNames(id) {
+  const needle = String(pickers[id].query || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!needle) return [];
+  const names = ownerSearch.people.map(p => p.name);
+  ownerOptions().forEach(n => {
+    if (n.toLowerCase().indexOf(needle) !== -1 && !names.some(m => m.toLowerCase() === n.toLowerCase())) names.push(n);
   });
-  return list.slice(0, PICKER_MAX_SUGGESTIONS);
+  return names;
 }
 
-function onOwnerInput() {
-  const mention = ownerMention();
-  clearTimeout(owner.timer);
-  if (!mention || mention.query.length < 2) { closeOwnerSuggest(); return; }
-  owner.query = mention.query;
-  owner.active = 0;
-  owner.loading = true;
-  owner.error = '';
-  renderOwnerSuggest();
-  const seq = ++owner.seq;
-  owner.timer = setTimeout(() => {
+function searchOwners(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  clearTimeout(ownerSearch.timer);
+  const seq = ++ownerSearch.seq;
+  ownerSearch.people = [];
+  ownerSearch.error = '';
+  ownerSearch.loading = query.length >= 2;
+  if (!ownerSearch.loading) return;
+  ownerSearch.timer = setTimeout(() => {
     google.script.run
       .withSuccessHandler(res => {
-        if (seq !== owner.seq) return;
-        owner.loading = false;
-        owner.people = (res && res.people) || [];
-        owner.error = (res && res.error) || '';
-        renderOwnerSuggest();
+        if (seq !== ownerSearch.seq) return;
+        ownerSearch.loading = false;
+        ownerSearch.people = (res && res.people) || [];
+        ownerSearch.error = (res && res.error) || '';
+        ownerSearch.people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+        renderPicker(id);
       })
       .withFailureHandler(err => {
-        if (seq !== owner.seq) return;
-        owner.loading = false;
-        owner.people = [];
-        owner.error = err.message;
-        renderOwnerSuggest();
+        if (seq !== ownerSearch.seq) return;
+        ownerSearch.loading = false;
+        ownerSearch.error = err.message;
+        renderPicker(id);
       })
-      .api_searchPeople(mention.query);
+      .api_searchPeople(query);
   }, 250);
 }
 
-function closeOwnerSuggest() {
-  owner.seq++;
-  owner.query = '';
-  owner.people = [];
-  owner.error = '';
-  owner.loading = false;
-  const box = document.getElementById('ownerSuggest');
-  box.innerHTML = '';
-  box.style.display = 'none';
+function ownerOptionHtml(name) {
+  const email = ownerEmails.get(name);
+  return \`<span class="owner-name">\${escapeHtml(name)}</span>\${email ? \`<span class="owner-email">\${escapeHtml(email)}</span>\` : ''}\`;
 }
 
-function renderOwnerSuggest() {
-  const box = document.getElementById('ownerSuggest');
-  if (!owner.query) { box.style.display = 'none'; return; }
-  const list = ownerSuggestions();
-  const rows = list.map((p, i) => \`<div class="tag-option\${i === owner.active ? ' active' : ''}" role="option" data-index="\${i}">
-      <span class="owner-name">\${escapeHtml(p.name)}</span>\${p.email ? \`<span class="owner-email">\${escapeHtml(p.email)}</span>\` : ''}</div>\`);
-  if (owner.loading) rows.push(\`<div class="tag-empty">\${escapeHtml(t('owner.searching'))}</div>\`);
-  else if (owner.error) rows.push(\`<div class="tag-empty error">\${escapeHtml(owner.error)}</div>\`);
-  else if (!list.length) rows.push(\`<div class="tag-empty">\${escapeHtml(t('owner.noMatch'))}</div>\`);
-  box.innerHTML = rows.join('');
-  box.style.display = 'block';
+function ownerChipHtml(name, disabled) {
+  const email = ownerEmails.get(name);
+  return \`<span class="chip person-chip\${email ? '' : ' no-email'}" title="\${escapeHtml(email || t('owner.noEmail'))}">\` +
+    \`<span class="person-avatar">\${escapeHtml(name.charAt(0).toUpperCase())}</span>\${escapeHtml(name)}\` +
+    (disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(name)}" aria-label="\xD7">\xD7</button>\`) + '</span>';
 }
 
-function chooseOwner(index) {
-  const person = ownerSuggestions()[index];
-  const mention = ownerMention();
-  if (!person || !mention) return;
-  const input = document.getElementById('inputOwner');
-  input.value = input.value.slice(0, mention.start) + person.name + input.value.slice(mention.end);
-  const caret = mention.start + person.name.length;
-  input.setSelectionRange(caret, caret);
-  closeOwnerSuggest();
+function ownerStatusHtml(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  if (query.length < 2) return '';
+  if (ownerSearch.loading) return \`<div class="tag-empty">\${escapeHtml(t('owner.searching'))}</div>\`;
+  if (ownerSearch.error) return \`<div class="tag-empty error">\${escapeHtml(ownerSearch.error)}</div>\`;
+  if (!ownerSuggestionNames(id).length) return \`<div class="tag-empty">\${escapeHtml(t('owner.noMatch'))}</div>\`;
+  return '';
 }
 
-function onOwnerKey(e) {
-  if (!owner.query) return;
-  const count = ownerSuggestions().length;
-  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && count) {
-    e.preventDefault();
-    owner.active = (owner.active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
-    renderOwnerSuggest();
-  } else if (e.key === 'Enter' && count) {
-    e.preventDefault();
-    chooseOwner(owner.active);
-  } else if (e.key === 'Escape') {
-    e.stopPropagation();
-    closeOwnerSuggest();
-  }
+function selectedOwners() {
+  return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
 }
 
-function initOwnerSearch() {
-  const input = document.getElementById('inputOwner');
-  input.addEventListener('input', onOwnerInput);
-  input.addEventListener('keydown', onOwnerKey);
-  input.addEventListener('blur', () => setTimeout(closeOwnerSuggest, 150));
-  document.getElementById('ownerSuggest').addEventListener('mousedown', e => {
-    const item = e.target.closest('.tag-option');
-    if (!item) return;
-    e.preventDefault();
-    chooseOwner(Number(item.getAttribute('data-index')));
-  });
+/** Porteurs d'une carte : chips personne (survol = email). */
+function ownerTags(action) {
+  return actionOwners(action).map(p => \`<span class="person-inline" title="\${escapeHtml(p.email || '')}">\u{1F464} \${escapeHtml(p.name)}</span>\`).join(' ');
 }
 
 // Compatibilit\xE9 avec les appels existants : un seul projet.
@@ -4881,7 +5047,7 @@ function openModalForCreate() {
   fillLabelPicker([]);
   document.getElementById('editActionId').value = '';
   showActionSource(null);
-  document.getElementById('inputOwner').value = '';
+  setPicker('inputOwner', []);
   document.getElementById('inputDescription').value = '';
   fillChoiceSelect('inputFrequency', 'frequency', '');
   setPicker('inputType', []);
@@ -4902,7 +5068,7 @@ function openModalForEdit(id) {
   fillLabelPicker(action.labels || []);
   document.getElementById('editActionId').value = action.id;
   showActionSource(action);
-  document.getElementById('inputOwner').value = action.owner || '';
+  setPicker('inputOwner', actionOwners(action).map(p => p.name));
   document.getElementById('inputDescription').value = action.description || '';
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
   setPicker('inputType', splitTypes(action.type));
