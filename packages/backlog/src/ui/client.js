@@ -77,8 +77,6 @@ const STRINGS = {
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
     'placeholder.description': "Description détaillée de l'action...",
-    'placeholder.frequency': 'ex: Récurrente, Hebdo, Ponctuelle',
-    'placeholder.nature': 'ex: Technique, Risque, Gouvernance',
     'placeholder.dueDate': 'ex: 2026-08-15 ou 15/08/2026',
     'placeholder.notes': 'Notes additionnelles ou détails techniques...',
     'priority.high': 'Haute',
@@ -214,8 +212,6 @@ const STRINGS = {
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
     'placeholder.description': 'Detailed description of the action...',
-    'placeholder.frequency': 'e.g. Recurring, Weekly, One-off',
-    'placeholder.nature': 'e.g. Technical, Risk, Governance',
     'placeholder.dueDate': 'e.g. 2026-08-15',
     'placeholder.notes': 'Additional notes or technical details...',
     'priority.high': 'High',
@@ -917,6 +913,26 @@ function renderPicker(id) {
  * tenir compte de la casse ; sinon elle est ajoutée telle quelle plutôt
  * que de laisser un champ vide qui l'effacerait à l'enregistrement.
  */
+// Fréquence/Nature sont du texte libre dans le Sheet : la liste propose des valeurs
+// courantes plus toutes celles déjà utilisées, sans doublon (casse ignorée).
+const CHOICE_DEFAULTS = {
+  frequency: ['Ponctuelle', 'Quotidienne', 'Hebdomadaire', 'Mensuelle', 'Récurrente'],
+  type: ['Technique', 'Fonctionnelle', 'Gouvernance', 'Organisation', 'Risque'],
+};
+
+function fillChoiceSelect(id, field, value) {
+  const seen = new Map();
+  [...CHOICE_DEFAULTS[field], ...rawActionsData.map(a => a[field])].forEach(v => {
+    const text = String(v || '').trim();
+    if (text && !seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
+  });
+  const select = document.getElementById(id);
+  select.innerHTML = '<option value="">—</option>' + [...seen.values()]
+    .sort((a, b) => a.localeCompare(b, 'fr'))
+    .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+  setSelectValue(id, value, '');
+}
+
 function setSelectValue(id, value, fallback) {
   const select = document.getElementById(id);
   select.querySelectorAll('option.legacy').forEach(o => o.remove());
@@ -974,8 +990,8 @@ function openModalForCreate() {
   showActionSource(null);
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
-  document.getElementById('inputFrequency').value = '';
-  document.getElementById('inputType').value = '';
+  fillChoiceSelect('inputFrequency', 'frequency', '');
+  fillChoiceSelect('inputType', 'type', '');
   document.getElementById('inputDueDate').value = '';
   setSelectValue('inputPriority', '', 'Medium');
   setSelectValue('inputStatus', '', 'Not started');
@@ -995,8 +1011,8 @@ function openModalForEdit(id) {
   showActionSource(action);
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
-  document.getElementById('inputFrequency').value = action.frequency || '';
-  document.getElementById('inputType').value = action.type || '';
+  fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
+  fillChoiceSelect('inputType', 'type', action.type);
   document.getElementById('inputDueDate').value = action.dueDate || '';
   setSelectValue('inputPriority', action.priority, 'Medium');
   setSelectValue('inputStatus', action.status, 'Not started');
