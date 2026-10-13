@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 4d25710 — 2026-10-13T13:22:20.385Z
+ * Build   : f4a3f66 — 2026-10-13T14:04:21.342Z
  */
-var BUILD_INFO = { sha: '4d25710', date: '2026-10-13T13:22:20.385Z' };
+var BUILD_INFO = { sha: 'f4a3f66', date: '2026-10-13T14:04:21.342Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3159,6 +3159,128 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ------------------------------------------------------------------------
+   Th\xE8me inspir\xE9 de Trello, identique \xE0 celui du backlog (m\xEAme police, m\xEAme
+   d\xE9grad\xE9, m\xEAme barre sombre translucide) pour que les deux modules forment
+   un ensemble. Bloc ajout\xE9 en dernier : il ne fait que surcharger les r\xE8gles
+   ci-dessus, le JS n'en d\xE9pend pas.
+   ------------------------------------------------------------------------ */
+:root {
+  --trello-text: #172b4d;
+  --trello-muted: #44546f;
+  --trello-blue: #0c66e4;
+  --trello-blue-dark: #0055cc;
+  --color-text: var(--trello-text);
+  --color-text-muted: var(--trello-muted);
+  --color-primary: var(--trello-blue);
+  --color-primary-dark: var(--trello-blue-dark);
+  --color-border: #dcdfe4;
+}
+
+html, body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif;
+  color: var(--trello-text);
+  background: linear-gradient(135deg, #0c66e4 0%, #5e4db2 100%);
+}
+
+/* backdrop-filter cr\xE9e un contexte d'empilement : position + z-index gardent
+   les panneaux d\xE9roulants au-dessus du Gantt. */
+.toolbar {
+  position: relative;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.32);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border-bottom: 0;
+  box-shadow: none;
+  color: #fff;
+}
+.toolbar h1 { font-size: 16px; font-weight: 700; color: #fff; }
+.toolbar-sep { background: rgba(255, 255, 255, 0.28); }
+
+/* Boutons de la barre (pas ceux des panneaux d\xE9roulants ni des modales). */
+.toolbar > .btn,
+.toolbar > .btn-cluster > .btn,
+.toolbar > .dropdown > .btn,
+.toolbar > .btn-cluster > .dropdown > .btn {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: transparent;
+  color: #fff;
+  border-radius: 4px;
+}
+.toolbar > .btn:hover,
+.toolbar > .btn-cluster > .btn:hover,
+.toolbar > .dropdown > .btn:hover,
+.toolbar > .btn-cluster > .dropdown > .btn:hover { background: rgba(255, 255, 255, 0.32); }
+.toolbar > .btn.active,
+.toolbar > .btn-cluster > .btn.active,
+.toolbar > .dropdown > .btn.active,
+.toolbar > .btn-cluster > .dropdown > .btn.active { background: #fff; color: var(--trello-blue); }
+.toolbar > .btn-primary { background: #fff; color: var(--trello-text); font-weight: 600; }
+.toolbar > .btn-primary:hover { background: #dfe1e6; }
+.toolbar .detail-level-badge { border-color: var(--trello-blue); }
+
+.search-wrap .icon { color: rgba(255, 255, 255, 0.85); }
+.toolbar .search-input {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  color: #fff;
+  transition: background .12s;
+}
+.toolbar .search-input::placeholder { color: rgba(255, 255, 255, 0.8); }
+.toolbar .search-input:focus {
+  background: #fff;
+  color: var(--trello-text);
+  outline: 2px solid #85b8ff;
+  border-color: transparent;
+}
+.search-wrap:focus-within .icon { color: var(--trello-muted); }
+
+.project-label,
+.status-pill { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.status-pill.saving { background: #fff6e0; color: #a54800; }
+.status-pill.saved { background: #dcfff1; color: #216e4e; }
+.status-pill.error { background: #ffeceb; color: #ae2e24; }
+
+.lang-switch { border-color: rgba(255, 255, 255, 0.3); }
+.lang-btn { background: rgba(255, 255, 255, 0.12); color: rgba(255, 255, 255, 0.85); }
+.lang-btn.active { background: #fff; color: var(--trello-blue); }
+
+/* Panneaux d\xE9roulants : cartes blanches comme le panneau de filtres du backlog. */
+.toolbar .dropdown-panel {
+  color: var(--trello-text);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+}
+
+/* Le Gantt dans un grand panneau blanc arrondi pos\xE9 sur le d\xE9grad\xE9, comme
+   une liste Trello. */
+main {
+  margin: 10px 12px 12px;
+  border-radius: 12px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+}
+.admin-page { border-radius: 12px; }
+
+.gantt_container,
+.gantt_grid,
+.gantt_task,
+.gantt_tooltip {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif;
+  color: var(--trello-text);
+}
+.gantt_container { border: 0; }
+.gantt_grid_scale, .gantt_task_scale { background: #f7f8f9; color: var(--trello-muted); font-weight: 600; }
+.gantt_grid_head_cell { color: var(--trello-muted); font-weight: 600; }
+.gantt_row.gantt_selected, .gantt_row.odd.gantt_selected,
+.gantt_task_row.gantt_selected { background: #e9f2ff; }
+.gantt_task_line { border-radius: 4px; }
+
+.btn-primary { background: var(--trello-blue); border-color: var(--trello-blue); }
+.btn-primary:hover { background: var(--trello-blue-dark); }
 `;
 
   // src/ui/client.js
