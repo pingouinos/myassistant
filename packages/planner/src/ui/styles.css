@@ -487,6 +487,23 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   user-select: none;
 }
 .quick-add-btn:hover { background: var(--color-primary); color: #fff; }
+.quick-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  border-radius: 50%;
+  color: var(--color-danger);
+  cursor: pointer;
+  visibility: hidden;
+  vertical-align: middle;
+}
+.quick-delete-btn .icon { width: 13px; height: 13px; }
+.gantt_row:hover .quick-delete-btn,
+.gantt_row.gantt_selected .quick-delete-btn { visibility: visible; }
+.quick-delete-btn:hover { background: #fdecec; }
 
 .modal-body {
   padding: 18px 20px;

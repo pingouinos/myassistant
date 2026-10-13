@@ -37,7 +37,10 @@ function readAllTasks_(): GoogleTaskLite[] {
     (lists.items || []).forEach(list => {
       let taskToken: string | undefined;
       do {
-        const page = Tasks.Tasks!.list(list.id!, { maxResults: 100, pageToken: taskToken, showCompleted: true, showHidden: true });
+        // showAssigned : sans lui, l'API omet les tâches assignées depuis un
+        // espace Chat ou un document (« Assigned to me »).
+        const options = { maxResults: 100, pageToken: taskToken, showCompleted: true, showHidden: true, showAssigned: true };
+        const page = Tasks.Tasks!.list(list.id!, options as typeof options & Record<string, unknown>);
         (page.items || []).forEach(item => {
           if (item.deleted) return;
           out.push({
