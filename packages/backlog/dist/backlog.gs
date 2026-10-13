@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 82a07a6 — 2026-10-13T09:05:50.817Z
+ * Build   : ee4a323 — 2026-10-13T09:33:19.151Z
  */
-var BUILD_INFO = { sha: '82a07a6', date: '2026-10-13T09:05:50.817Z' };
+var BUILD_INFO = { sha: 'ee4a323', date: '2026-10-13T09:33:19.151Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2162,7 +2162,14 @@ ${stack}`
   }
   function listDecisionRefData() {
     const read = loadGmailLabels();
-    return { projects: listProjectOptions(read.labels || []), gmailError: read.error };
+    return { projects: listProjectOptions(read.labels || []), gmailError: read.error, gmailAccount: gmailAccount() };
+  }
+  function gmailAccount() {
+    try {
+      return Session.getEffectiveUser().getEmail();
+    } catch (e) {
+      return "";
+    }
   }
   var ACCENTED = "\xE0\xE2\xE4\xE7\xE9\xE8\xEA\xEB\xEE\xEF\xF4\xF6\xF9\xFB\xFC\xFF";
   var UNACCENTED = "aaaceeeeiioouuuy";
@@ -3552,6 +3559,13 @@ tbody tr:hover {
   background: #fef2f2;
   color: #b91c1c;
 }
+
+.chip-account {
+  margin-top: 6px;
+  padding: 0 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
 `;
 
   // src/ui/client.js
@@ -3629,6 +3643,7 @@ const STRINGS = {
     'form.status': 'Statut',
     'form.notes': 'Notes / Commentaires',
     'picker.search': 'Rechercher un label Gmail\u2026',
+    'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
     'placeholder.owner': 'Nom / Initiales',
@@ -3765,6 +3780,7 @@ const STRINGS = {
     'form.status': 'Status',
     'form.notes': 'Notes / Comments',
     'picker.search': 'Search a Gmail label\u2026',
+    'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
     'placeholder.owner': 'Name / Initials',
@@ -4293,9 +4309,9 @@ function handleFormSubmit() {
 // r\xE9enregistrer l'\xE9l\xE9ment sans le perdre.
 // ----------------------------------------------------------------------
 const pickers = {
-  inputProject: { containerId: 'inputProjectPicker', multiple: false },
+  inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
-  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false }
+  inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
 
 function gmailLabelNames() {
@@ -4376,6 +4392,42 @@ function renderPicker(id) {
     html = \`<span class="chip-empty error">\${escapeHtml(decisionRefData.gmailError)}</span>\` + html;
   }
   list.innerHTML = html;
+
+  // Les labels lus sont ceux du compte qui ex\xE9cute la web app : l'afficher
+  // \xE9vite de chercher pourquoi \xAB ses \xBB labels n'apparaissent pas.
+  let account = box.querySelector('.chip-account');
+  if (state.showAccount && decisionRefData.gmailAccount) {
+    if (!account) {
+      account = document.createElement('div');
+      account.className = 'chip-account';
+      box.appendChild(account);
+    }
+    account.textContent = t('picker.account', { email: decisionRefData.gmailAccount });
+  } else if (account) {
+    account.remove();
+  }
+}
+
+/**
+ * S\xE9lectionne \`value\` dans un <select> fixe (priorit\xE9, statut). Une valeur
+ * import\xE9e d'un ancien fichier (\xAB high \xBB, \xAB Haute \xBB...) est rapproch\xE9e sans
+ * tenir compte de la casse ; sinon elle est ajout\xE9e telle quelle plut\xF4t
+ * que de laisser un champ vide qui l'effacerait \xE0 l'enregistrement.
+ */
+function setSelectValue(id, value, fallback) {
+  const select = document.getElementById(id);
+  select.querySelectorAll('option.legacy').forEach(o => o.remove());
+  const wanted = String(value || '').trim();
+  if (!wanted) { select.value = fallback; return; }
+  const needle = wanted.toLowerCase();
+  const match = [...select.options].find(o => o.value.toLowerCase() === needle || o.textContent.trim().toLowerCase() === needle);
+  if (match) { select.value = match.value; return; }
+  const extra = document.createElement('option');
+  extra.className = 'legacy';
+  extra.value = wanted;
+  extra.textContent = wanted;
+  select.appendChild(extra);
+  select.value = wanted;
 }
 
 // Compatibilit\xE9 avec les appels existants : un seul projet.
@@ -4422,8 +4474,8 @@ function openModalForCreate() {
   document.getElementById('inputFrequency').value = '';
   document.getElementById('inputType').value = '';
   document.getElementById('inputDueDate').value = '';
-  document.getElementById('inputPriority').value = 'Medium';
-  document.getElementById('inputStatus').value = 'Not started';
+  setSelectValue('inputPriority', '', 'Medium');
+  setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
@@ -4443,8 +4495,8 @@ function openModalForEdit(id) {
   document.getElementById('inputFrequency').value = action.frequency || '';
   document.getElementById('inputType').value = action.type || '';
   document.getElementById('inputDueDate').value = action.dueDate || '';
-  document.getElementById('inputPriority').value = action.priority || 'Medium';
-  document.getElementById('inputStatus').value = action.status || 'Not started';
+  setSelectValue('inputPriority', action.priority, 'Medium');
+  setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
