@@ -385,13 +385,20 @@ et à réparer pour un gain devenu nul. Un module = un classeur = un réglage.
 créés par l'utilisateur, lus par le service avancé Gmail avec le seul scope
 `gmail.labels` (aucun mail n'est lu). L'onglet `PROJECTS` n'est plus créé à
 l'installation ; s'il existe encore, il ne sert que de repli quand l'API Gmail est
-inaccessible. Le champ reste libre : une valeur hors liste est acceptée.
+inaccessible.
 
-**Nom plutôt qu'ID.** Le projet est stocké sous le nom complet du label
-(`PLM/Migration`), pas sous son ID : `MyAssistant_Data` est relu à la main et par
-Gemini, qui ne sauraient rien faire d'un `Label_123`. Contrepartie assumée, contraire
-à la règle d'or #4 qui reste valable pour l'ingestion automatique de rag : renommer un
-label ne renomme pas le projet des actions existantes.
+**Gmail est maître.** Le champ Projet est une liste de labels, pas un texte libre :
+backlog refuse un nom qui n'est pas un label existant (on crée le label dans Gmail
+d'abord). Seule exception, une action ou décision historique dont le projet n'est pas
+un label garde sa valeur tant qu'on n'y touche pas, affichée « hors Gmail ».
+
+**Nom et ID.** Chaque ligne garde le nom complet du label (`PLM/Migration`), lisible à
+la main et par Gemini, et son ID (`projectLabelId` dans `ACTIONS`, `projetLabelId` dans
+`DECISIONS`, colonnes créées à la volée). À chaque affichage de la liste, backlog
+compare les ID aux labels Gmail : un label renommé dans Gmail renomme le projet des
+lignes qui le portent, en une seule écriture. Une ligne sans ID dont le nom est
+exactement celui d'un label (saisie dans la feuille, import) reçoit cet ID. Un label
+supprimé dans Gmail laisse les lignes telles quelles.
 
 **Pourquoi.** L'utilisateur classe déjà ses mails par label ; tenir une seconde liste
 de projets dans `PROJECTS` faisait double emploi. Ne contredit pas D-022 : Gmail est un

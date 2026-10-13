@@ -96,7 +96,7 @@ export const INDEX_SHEETS_SPEC = [
     'DECISIONS',
     [
       'id', 'objet', 'decision', 'alternativesEcartees', 'motif', 'statut', 'dateDecision', 'dateEffet',
-      'dateRevue', 'decideurs', 'projetPrincipal', 'confidentiality', 'createdAt', 'updatedAt', 'status'
+      'dateRevue', 'decideurs', 'projetPrincipal', 'projetLabelId', 'confidentiality', 'createdAt', 'updatedAt', 'status'
     ]
   ],
   [
@@ -126,7 +126,7 @@ export const SEED_SOFTWARE = [
 // pré-remplir (contrairement à SOFTWARE/planner ci-dessous).
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
 export const ACTIONS_HEADERS = [
-  'id', 'projectCode', 'description', 'owner', 'dueDate', 'statusCode', 'priority',
+  'id', 'projectCode', 'projectLabelId', 'description', 'owner', 'dueDate', 'statusCode', 'priority',
   'frequency', 'type', 'comments', 'sourceId', 'createdAt', 'updatedAt', 'status'
 ];
 
