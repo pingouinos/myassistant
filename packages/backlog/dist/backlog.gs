@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : b91d0c4 — 2026-10-13T12:51:37.244Z
+ * Build   : 4d25710 — 2026-10-13T13:22:20.270Z
  */
-var BUILD_INFO = { sha: 'b91d0c4', date: '2026-10-13T12:51:37.244Z' };
+var BUILD_INFO = { sha: '4d25710', date: '2026-10-13T13:22:20.270Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2615,71 +2615,69 @@ ${stack}`
     </div>
 
     <div id="actionsFilters" class="mode-pane">
-    <div class="filter-group">
-      <label data-i18n="filter.projects"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('projectMenu', event)">
-        <span id="projectBtnLabel" data-i18n="filter.all"></span>
+      <div class="search-box">
+        <span class="search-icon">\u2315</span>
+        <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()">
       </div>
-      <div class="custom-dropdown-menu" id="projectMenu"></div>
-    </div>
-
-    <div class="filter-group">
-      <label data-i18n="filter.statuses"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('statusMenu', event)">
-        <span id="statusBtnLabel" data-i18n="filter.all"></span>
+      <div class="filter-anchor">
+        <button type="button" class="btn-filter" onclick="toggleFilterPanel('actionsFilterPanel', event)">
+          <span class="filter-icon">\u2630</span><span data-i18n="filter.button"></span><span class="filter-count" id="actionsFilterCount"></span>
+        </button>
+        <div class="filter-panel" id="actionsFilterPanel">
+          <div class="filter-panel-head">
+            <span data-i18n="filter.button"></span>
+            <button type="button" class="link-btn" onclick="clearFilters('actions')" data-i18n="filter.clear"></button>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.projects"></span><span class="filter-summary" id="projectBtnLabel"></span></div>
+            <div class="filter-list" id="projectMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.statuses"></span><span class="filter-summary" id="statusBtnLabel"></span></div>
+            <div class="filter-list" id="statusMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.frequency"></span><span class="filter-summary" id="frequencyBtnLabel"></span></div>
+            <div class="filter-list" id="frequencyMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.nature"></span><span class="filter-summary" id="typeBtnLabel"></span></div>
+            <div class="filter-list" id="typeMenu"></div>
+          </div>
+        </div>
       </div>
-      <div class="custom-dropdown-menu" id="statusMenu"></div>
-    </div>
 
-    <div class="filter-group">
-      <label data-i18n="filter.frequency"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('frequencyMenu', event)">
-        <span id="frequencyBtnLabel" data-i18n="filter.allFem"></span>
+      <div class="view-toggle">
+        <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
+        <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
       </div>
-      <div class="custom-dropdown-menu" id="frequencyMenu"></div>
-    </div>
 
-    <div class="filter-group">
-      <label data-i18n="filter.nature"></label>
-      <div class="custom-dropdown-btn" onclick="toggleDropdown('typeMenu', event)">
-        <span id="typeBtnLabel" data-i18n="filter.allFem"></span>
-      </div>
-      <div class="custom-dropdown-menu" id="typeMenu"></div>
-    </div>
-
-    <div class="filter-group">
-      <label data-i18n="filter.search"></label>
-      <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder" oninput="applyFilters()">
-    </div>
-
-    <div class="view-toggle">
-      <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
-      <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
-    </div>
-
-    <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+      <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
     </div>
 
     <div id="decisionsFilters" class="mode-pane" style="display:none;">
-      <div class="filter-group">
-        <label data-i18n="filter.projects"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decProjectMenu', event)">
-          <span id="decProjectBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decProjectMenu"></div>
-      </div>
-
-      <div class="filter-group">
-        <label data-i18n="filter.statuses"></label>
-        <div class="custom-dropdown-btn" onclick="toggleDropdown('decStatusMenu', event)">
-          <span id="decStatusBtnLabel" data-i18n="filter.all"></span>
-        </div>
-        <div class="custom-dropdown-menu" id="decStatusMenu"></div>
-      </div>
-
-      <div class="filter-group">
-        <label data-i18n="filter.search"></label>
+      <div class="search-box">
+        <span class="search-icon">\u2315</span>
         <input type="text" id="decFilterSearch" class="search-input" data-i18n-placeholder="filter.decSearchPlaceholder" oninput="applyDecisionFilters()">
+      </div>
+      <div class="filter-anchor">
+        <button type="button" class="btn-filter" onclick="toggleFilterPanel('decisionsFilterPanel', event)">
+          <span class="filter-icon">\u2630</span><span data-i18n="filter.button"></span><span class="filter-count" id="decisionsFilterCount"></span>
+        </button>
+        <div class="filter-panel" id="decisionsFilterPanel">
+          <div class="filter-panel-head">
+            <span data-i18n="filter.button"></span>
+            <button type="button" class="link-btn" onclick="clearFilters('decisions')" data-i18n="filter.clear"></button>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.projects"></span><span class="filter-summary" id="decProjectBtnLabel"></span></div>
+            <div class="filter-list" id="decProjectMenu"></div>
+          </div>
+          <div class="filter-section">
+            <div class="filter-section-title"><span data-i18n="filter.statuses"></span><span class="filter-summary" id="decStatusBtnLabel"></span></div>
+            <div class="filter-list" id="decStatusMenu"></div>
+          </div>
+        </div>
       </div>
 
       <button class="btn-primary" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
@@ -2688,7 +2686,7 @@ ${stack}`
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
-    <button type="button" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">\u2699\uFE0F</button>
+    <button type="button" class="btn-icon" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">\u2699\uFE0F</button>
   </div>
 </header>
 
@@ -3892,6 +3890,418 @@ tbody tr:hover {
 .person-inline {
   white-space: nowrap;
 }
+
+/* ===========================================================================
+   Th\xE8me \xAB Trello \xBB : fond de tableau color\xE9, en-t\xEAte translucide, colonnes
+   grises arrondies, cartes blanches plates, un seul bouton Filtres.
+   =========================================================================== */
+:root {
+  --trello-text: #172b4d;
+  --trello-subtle: #44546f;
+  --trello-list: #f1f2f4;
+  --trello-blue: #0c66e4;
+  --text-main: #172b4d;
+  --text-muted: #626f86;
+  --primary-color: #0c66e4;
+  --primary-hover: #0055cc;
+}
+
+* {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Noto Sans", "Ubuntu", "Droid Sans", "Helvetica Neue", sans-serif;
+}
+
+body {
+  background: linear-gradient(135deg, #0c66e4 0%, #5e4db2 100%);
+  color: var(--trello-text);
+  font-size: 14px;
+}
+
+header {
+  background: rgba(0, 0, 0, 0.32);
+  border-bottom: none;
+  padding: 8px 16px;
+  backdrop-filter: blur(6px);
+  /* Le flou cr\xE9e un contexte d'empilement : sans z-index, le panneau Filtres passerait sous le tableau. */
+  position: relative;
+  z-index: 50;
+}
+
+.logo-area h1 {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.filters-area {
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-pane {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+header button,
+header .view-toggle {
+  height: 32px;
+}
+
+.mode-switch button,
+.view-toggle button,
+.btn-filter,
+.btn-icon,
+.lang-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mode-switch button:hover,
+.view-toggle button:hover,
+.btn-filter:hover,
+.btn-icon:hover,
+.lang-btn:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.mode-switch button.active,
+.view-toggle button.active,
+.lang-btn.active {
+  background: #fff;
+  color: var(--trello-text);
+  font-weight: 600;
+}
+
+.view-toggle,
+.lang-switch {
+  border: none;
+  border-radius: 4px;
+  gap: 2px;
+  background: transparent;
+}
+
+.lang-switch { height: 32px; border-radius: 4px; }
+
+.view-toggle button { border-radius: 4px; }
+
+.btn-primary {
+  background: #fff;
+  color: var(--trello-text);
+  border-radius: 4px;
+  height: 32px;
+  padding: 0 12px;
+}
+
+.btn-primary:hover { background: #dcdfe4; }
+
+/* Recherche unique, toujours visible. */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 9px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.search-box .search-input {
+  height: 32px;
+  width: 220px;
+  padding-left: 28px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 14px;
+  transition: background 0.15s, width 0.15s;
+}
+
+.search-box .search-input::placeholder { color: rgba(255, 255, 255, 0.8); }
+
+.search-box .search-input:focus {
+  background: #fff;
+  color: var(--trello-text);
+  width: 280px;
+  border-color: #fff;
+}
+
+.search-box:focus-within .search-icon { color: var(--trello-subtle); }
+
+@media (max-width: 900px) {
+  .search-box .search-input, .search-box .search-input:focus { width: 150px; }
+}
+
+/* Bouton et panneau \xAB Filtres \xBB. */
+.filter-anchor { position: relative; }
+
+.btn-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 4px;
+}
+
+.btn-filter.active { background: #fff; color: var(--trello-text); }
+
+.filter-count {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--trello-blue);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.filter-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000;
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+  color: var(--trello-text);
+}
+
+.filter-panel.show { display: block; }
+
+.filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--trello-subtle);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #dcdfe4;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--trello-blue);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  height: auto;
+}
+
+.link-btn:hover { text-decoration: underline; }
+
+.filter-section { padding: 8px 0 4px; }
+
+.filter-section-title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--trello-subtle);
+  margin-bottom: 4px;
+}
+
+.filter-summary { font-weight: 400; color: var(--text-muted); }
+
+.filter-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.filter-list .dropdown-item {
+  font-size: 14px;
+  padding: 4px 6px;
+  color: var(--trello-text);
+}
+
+/* Colonnes. */
+main { padding: 12px 12px 0; }
+
+.kanban-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.kanban-col {
+  flex: 0 0 272px;
+  max-height: 100%;
+  height: auto;
+  background: var(--trello-list);
+  border-radius: 12px;
+  padding: 8px 8px 4px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+}
+
+.kanban-col.drag-over {
+  background: #e9f2ff;
+  border: none;
+  box-shadow: 0 0 0 2px var(--trello-blue);
+}
+
+.kanban-col-header {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--trello-text);
+  padding: 4px 8px 8px;
+  margin: 0;
+}
+
+.kanban-col-count {
+  background: transparent;
+  color: var(--trello-subtle);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.kanban-cards {
+  gap: 8px;
+  padding: 0 0 4px;
+}
+
+/* Cartes. */
+.card {
+  border-left: none;
+  border-radius: 8px;
+  padding: 8px 12px 6px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  transition: outline-color 0.1s;
+}
+
+.card:hover {
+  transform: none;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  outline-color: var(--trello-blue);
+}
+
+.card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding-right: 22px;
+}
+
+.card-labels .chip {
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 0 8px;
+  min-height: 16px;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  margin: 0 0 4px;
+  color: var(--trello-text);
+  padding-right: 18px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 22px;
+  font-size: 12px;
+  color: var(--trello-subtle);
+}
+
+.badge-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 18px;
+}
+
+.badge-item.due-late { background: #c9372c; color: #fff; }
+.badge-item.due-soon { background: #f5cd47; color: var(--trello-text); }
+.badge-item.due-done { background: #1f845a; color: #fff; }
+.badge-item.prio-high { color: #c9372c; font-weight: 600; }
+
+.card-badges .source-link { text-decoration: none; font-size: 12px; }
+
+.card-members {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.member {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--trello-blue);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.member.no-email { background: #8590a2; }
+
+.btn-edit-card {
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f1f2f4;
+  color: var(--trello-subtle);
+  font-size: 13px;
+  opacity: 0;
+  padding: 0;
+}
+
+.card:hover .btn-edit-card { opacity: 1; }
+.btn-edit-card:hover { background: #dcdfe4; }
+
+/* Vue tableau sur le fond color\xE9. */
+.table-container { border: none; border-radius: 12px; }
+th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
+td { color: var(--trello-text); }
 `;
 
   // src/ui/client.js
@@ -3914,7 +4324,9 @@ const STRINGS = {
     'filter.frequency': 'Fr\xE9quence',
     'filter.nature': 'Nature',
     'filter.search': 'Recherche',
-    'filter.searchPlaceholder': 'Mot-cl\xE9 / Porteur...',
+    'filter.button': 'Filtres',
+    'filter.clear': 'Tout effacer',
+    'filter.searchPlaceholder': 'Rechercher des cartes\u2026',
     'filter.all': 'Tous',
     'filter.allFem': 'Toutes',
     'filter.selected': '{n} s\xE9l.',
@@ -4052,7 +4464,9 @@ const STRINGS = {
     'filter.frequency': 'Frequency',
     'filter.nature': 'Type',
     'filter.search': 'Search',
-    'filter.searchPlaceholder': 'Keyword / Owner...',
+    'filter.button': 'Filters',
+    'filter.clear': 'Clear all',
+    'filter.searchPlaceholder': 'Search cards\u2026',
     'filter.all': 'All',
     'filter.allFem': 'All',
     'filter.selected': '{n} selected',
@@ -4273,6 +4687,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!e.target.closest('.filter-group')) {
       document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
     }
+    if (!e.target.closest('.filter-anchor')) {
+      document.querySelectorAll('.filter-panel').forEach(m => m.classList.remove('show'));
+    }
   });
 });
 
@@ -4282,6 +4699,29 @@ function toggleDropdown(id, event) {
   const isShow = menu.classList.contains('show');
   document.querySelectorAll('.custom-dropdown-menu').forEach(m => m.classList.remove('show'));
   if (!isShow) menu.classList.add('show');
+}
+
+// Un seul bouton \xAB Filtres \xBB (comme Trello) : toutes les listes \xE0 cocher dans un panneau.
+function toggleFilterPanel(id, event) {
+  if (event) event.stopPropagation();
+  document.getElementById(id).classList.toggle('show');
+}
+
+function clearFilters(mode) {
+  const panel = document.getElementById(mode === 'actions' ? 'actionsFilterPanel' : 'decisionsFilterPanel');
+  panel.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { cb.checked = false; });
+  if (mode === 'actions') {
+    onProjectCheckChange(); onStatusCheckChange(); onFrequencyCheckChange(); onTypeCheckChange();
+  } else {
+    onDecProjectChange(); onDecStatusChange();
+  }
+}
+
+function setFilterCount(id, n) {
+  const badge = document.getElementById(id);
+  badge.textContent = n ? String(n) : '';
+  badge.style.display = n ? 'inline-flex' : 'none';
+  badge.closest('.btn-filter').classList.toggle('active', !!n);
 }
 
 function initStatusDropdown() {
@@ -4361,7 +4801,7 @@ function onTypeCheckChange() {
 
 function updateLabel(elementId, selectedArray, checkboxes, defaultText, labelFn) {
   const label = document.getElementById(elementId);
-  if (selectedArray.length === 0) label.textContent = defaultText;
+  if (selectedArray.length === 0) label.textContent = '';
   else if (selectedArray.length === 1) label.textContent = labelFn ? labelFn(checkboxes[0].value) : checkboxes[0].value;
   else label.textContent = t('filter.selected', { n: selectedArray.length });
 }
@@ -4389,6 +4829,7 @@ function onLabelsLoaded(data) {
 }
 
 function applyFilters() {
+  setFilterCount('actionsFilterCount', selectedProjects.length + selectedStatuses.length + selectedFrequencies.length + selectedTypes.length);
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
   filteredActionsData = rawActionsData.filter(item => {
@@ -4465,25 +4906,23 @@ function renderKanban() {
         card.setAttribute('data-tooltip', t('note.prefix') + action.comments);
       }
 
+      card.title = action.id;
       card.innerHTML = \`
-        <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u{1F58A}\uFE0F</button>
-        <div class="card-header">
-          \${action.project ? labelChip(action.project, 'chip-sm chip-project') : '<span></span>'}
-          <span style="font-size:0.68rem; background:#f3f4f6; padding:2px 5px; border-radius:3px; color:#4b5563;">\${escapeHtml(action.id)}</span>
-        </div>
-        <div class="card-title">
-          \${escapeHtml(action.description)}
-          \${action.comments ? \`<span class="tooltip-icon" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u{1F4DD}</span>\` : ''}
-          \${sourceLink(action)}
-        </div>
-        <div class="card-tags">
-          \${labelTags(action)}
-          \${action.frequency ? \`<span class="tag tag-freq">\u{1F504} \${escapeHtml(action.frequency)}</span>\` : ''}
-          \${splitTypes(action.type).map(v => \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(v)}</span>\`).join('')}
-        </div>
-        <div class="card-meta">
-          <span>\${ownerTags(action)}</span>
-          <span>\u{1F4C5} \${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
+        <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u270E</button>
+        \${(action.project || (action.labels || []).length) ? \`<div class="card-labels">
+          \${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}\${labelTags(action)}
+        </div>\` : ''}
+        <div class="card-title">\${escapeHtml(action.description)}</div>
+        <div class="card-footer">
+          <div class="card-badges">
+            \${dueBadge(action)}
+            \${priorityBadge(action)}
+            \${action.frequency ? \`<span class="badge-item" title="\${escapeHtml(t('form.frequency'))}">\u21BB \${escapeHtml(action.frequency)}</span>\` : ''}
+            \${splitTypes(action.type).map(v => \`<span class="badge-item" title="\${escapeHtml(t('form.nature'))}">\${escapeHtml(v)}</span>\`).join('')}
+            \${action.comments ? \`<span class="badge-item" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u2261</span>\` : ''}
+            \${sourceLink(action)}
+          </div>
+          <div class="card-members">\${ownerAvatars(action)}</div>
         </div>
       \`;
 
@@ -5003,6 +5442,37 @@ function selectedOwners() {
   return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
 }
 
+/** \xC9ch\xE9ance fa\xE7on Trello : rouge si d\xE9pass\xE9e, orange sous 2 jours, vert si termin\xE9e. */
+function dueBadge(action) {
+  if (!action.dueDate) return '';
+  const label = formatDueDate(action.dueDate);
+  let cls = '';
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(action.dueDate);
+  if (action.status === 'Done') cls = ' due-done';
+  else if (m) {
+    const days = (new Date(+m[1], +m[2] - 1, +m[3]) - new Date(new Date().toDateString())) / 86400000;
+    if (days < 0) cls = ' due-late';
+    else if (days <= 2) cls = ' due-soon';
+  }
+  return \`<span class="badge-item due\${cls}" title="\${escapeHtml(t('form.dueDate'))}">\u25F7 \${escapeHtml(label)}</span>\`;
+}
+
+function priorityBadge(action) {
+  const p = String(action.priority || '').toLowerCase();
+  if (['high', 'haute', 'p1'].indexOf(p) === -1) return '';
+  return \`<span class="badge-item prio-high" title="\${escapeHtml(t('form.priority'))}">\u25B2 \${escapeHtml(priorityLabel(action.priority))}</span>\`;
+}
+
+/** Porteurs d'une carte : pastilles rondes \xE0 initiales (survol = nom et email). */
+function ownerAvatars(action) {
+  return actionOwners(action).map(p => \`<span class="member\${p.email ? '' : ' no-email'}" title="\${escapeHtml(p.name + (p.email ? ' \xB7 ' + p.email : ''))}">\${escapeHtml(initials(p.name))}</span>\`).join('');
+}
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\\s+/).filter(Boolean);
+  return ((parts[0] || '').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+}
+
 /** Porteurs d'une carte : chips personne (survol = email). */
 function ownerTags(action) {
   return actionOwners(action).map(p => \`<span class="person-inline" title="\${escapeHtml(p.email || '')}">\u{1F464} \${escapeHtml(p.name)}</span>\`).join(' ');
@@ -5378,6 +5848,7 @@ function foldAccents(value) {
 }
 
 function applyDecisionFilters() {
+  setFilterCount('decisionsFilterCount', selectedDecProjects.length + selectedDecStatuses.length);
   const search = foldAccents(document.getElementById('decFilterSearch').value);
 
   filteredDecisionsData = rawDecisionsData.filter(d => {
