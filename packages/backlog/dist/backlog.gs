@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : aca4660 — 2026-10-13T11:19:11.731Z
+ * Build   : 46e1553 — 2026-10-13T11:48:40.120Z
  */
-var BUILD_INFO = { sha: 'aca4660', date: '2026-10-13T11:19:11.731Z' };
+var BUILD_INFO = { sha: '46e1553', date: '2026-10-13T11:48:40.120Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1899,7 +1899,7 @@ ${stack}`
   // src/service/choices.ts
   var CHOICE_VALUES = {
     frequency: ["One-off", "Daily", "Weekly", "Monthly", "Recurring"],
-    type: ["Technical", "Functional", "Governance", "Organization", "Risk"]
+    type: ["Email", "Meeting", "Presentation", "Files update"]
   };
   var SYNONYMS = {
     frequency: {
@@ -1910,20 +1910,53 @@ ${stack}`
       Recurring: ["recurrente", "recurrent"]
     },
     type: {
-      Technical: ["technique", "tech"],
-      Functional: ["fonctionnelle", "fonctionnel"],
-      Governance: ["gouvernance"],
-      Organization: ["organisation", "organisationnelle", "orga"],
-      Risk: ["risque"]
+      Email: ["e-mail", "mail", "courriel"],
+      Meeting: ["reunion", "point"],
+      Presentation: ["pres", "slides"],
+      "Files update": ["file update", "files", "mise a jour fichiers", "mise a jour des fichiers"]
     }
   };
   var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  function normalizeChoice(field, value) {
-    const text = String(value || "").trim();
+  function normalizeOne(field, value) {
+    const text = value.trim();
     if (!text) return "";
     const key = fold(text);
     for (const canonical of CHOICE_VALUES[field]) {
       if (fold(canonical) === key || SYNONYMS[field][canonical].includes(key)) return canonical;
+    }
+    return text;
+  }
+  function normalizeChoice(field, value) {
+    const text = String(value || "");
+    if (field !== "type") return normalizeOne(field, text);
+    const seen = /* @__PURE__ */ new Set();
+    return text.split(",").map((v) => normalizeOne(field, v)).filter((v) => {
+      const key = v.toLowerCase();
+      if (!v || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).join(", ");
+  }
+
+  // src/service/dates.ts
+  var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  var pad = (n) => String(n).padStart(2, "0");
+  function isoDate(year, month, day) {
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return "";
+    return `${year}-${pad(month)}-${pad(day)}`;
+  }
+  function normalizeDueDate(value) {
+    const text = String(value != null ? value : "").trim();
+    if (!text) return "";
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+    if (m) return isoDate(+m[1], +m[2], +m[3]) || text;
+    m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec(text);
+    if (m) return isoDate(+m[3], +m[2], +m[1]) || text;
+    m = /^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})/.exec(text);
+    if (m) {
+      const month = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+      if (month) return isoDate(+m[3], month, +m[2]) || text;
     }
     return text;
   }
@@ -1964,7 +1997,7 @@ ${stack}`
       labels: entity.labels || [],
       description: entity.description,
       owner: entity.owner,
-      dueDate: entity.dueDate,
+      dueDate: normalizeDueDate(entity.dueDate),
       status: (status == null ? void 0 : status.label) || entity.statusCode,
       priority: entity.priority,
       frequency: entity.frequency,
@@ -2585,11 +2618,14 @@ ${stack}`
       <div class="form-row form-row-3">
         <div class="form-group">
           <label for="inputOwner" data-i18n="form.owner"></label>
-          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
+          <div class="chip-picker owner-picker">
+            <input type="text" id="inputOwner" required autocomplete="off" data-i18n-placeholder="placeholder.owner">
+            <div class="tag-suggest" id="ownerSuggest" role="listbox"></div>
+          </div>
         </div>
         <div class="form-group">
           <label for="inputDueDate" data-i18n="form.dueDate"></label>
-          <input type="text" id="inputDueDate" data-i18n-placeholder="placeholder.dueDate">
+          <input type="date" id="inputDueDate">
         </div>
         <div class="form-group">
           <label for="inputPriority" data-i18n="form.priority"></label>
@@ -2617,8 +2653,8 @@ ${stack}`
           <select id="inputFrequency"></select>
         </div>
         <div class="form-group">
-          <label for="inputType" data-i18n="form.nature"></label>
-          <select id="inputType"></select>
+          <label data-i18n="form.nature"></label>
+          <div id="inputTypePicker" class="chip-picker"></div>
         </div>
       </div>
 
@@ -3432,6 +3468,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"],
+.modal-body input[type="date"],
 .modal-body select,
 .modal-body textarea {
   width: 100%;
@@ -3448,6 +3485,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"],
+.modal-body input[type="date"],
 .modal-body select {
   height: 38px;
 }
@@ -3458,6 +3496,7 @@ tbody tr:hover {
 }
 
 .modal-body input[type="text"]:focus,
+.modal-body input[type="date"]:focus,
 .modal-body select:focus,
 .modal-body textarea:focus {
   border-color: var(--primary-color);
@@ -3641,6 +3680,33 @@ tbody tr:hover {
   font-size: 0.72rem;
   color: var(--text-muted);
 }
+
+/* Owner : suggestions de l'annuaire sous le champ (\xAB @\u2026 \xBB). */
+.owner-picker .tag-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.owner-picker .owner-email {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-picker .tag-empty.error {
+  color: #b91c1c;
+}
+
+.owner-picker .tag-suggest {
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 420px;
+}
 `;
 
   // src/ui/client.js
@@ -3721,9 +3787,11 @@ const STRINGS = {
     'picker.account': 'Labels du compte Gmail {email}',
     'picker.noMatch': 'Aucun label ne correspond.',
     'project.outsideGmail': '{name} (hors Gmail)',
-    'placeholder.owner': 'Nom / Initiales',
+    'placeholder.owner': 'Nom, ou @ pour chercher dans l\\'annuaire',
+    'owner.searching': 'Recherche dans l\\'annuaire\u2026',
+    'owner.noMatch': 'Personne ne correspond.',
     'placeholder.description': "Description d\xE9taill\xE9e de l'action...",
-    'placeholder.dueDate': 'ex: 2026-08-15 ou 15/08/2026',
+    'picker.searchType': 'Email, Meeting\u2026 (Entr\xE9e ajoute une nouvelle valeur)',
     'placeholder.notes': 'Notes additionnelles ou d\xE9tails techniques...',
     'priority.high': 'Haute',
     'priority.medium': 'Moyenne',
@@ -3856,9 +3924,11 @@ const STRINGS = {
     'picker.account': 'Labels of Gmail account {email}',
     'picker.noMatch': 'No label matches.',
     'project.outsideGmail': '{name} (not in Gmail)',
-    'placeholder.owner': 'Name / Initials',
+    'placeholder.owner': 'Name, or @ to search the directory',
+    'owner.searching': 'Searching the directory\u2026',
+    'owner.noMatch': 'Nobody matches.',
     'placeholder.description': 'Detailed description of the action...',
-    'placeholder.dueDate': 'e.g. 2026-08-15',
+    'picker.searchType': 'Email, Meeting\u2026 (Enter adds a new value)',
     'placeholder.notes': 'Additional notes or technical details...',
     'priority.high': 'High',
     'priority.medium': 'Medium',
@@ -4006,6 +4076,7 @@ window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
+  initOwnerSearch();
   fetchServerData();
   google.script.run
     .withSuccessHandler(onLabelsLoaded)
@@ -4064,7 +4135,7 @@ function populateDynamicDropdowns() {
 
   const typeContainer = document.getElementById('typeMenu');
   typeContainer.innerHTML = '';
-  const types = [...new Set(rawActionsData.map(a => a.type).filter(Boolean))].sort();
+  const types = typeOptions().sort((a, b) => a.localeCompare(b));
   types.forEach(n => {
     const item = document.createElement('label');
     item.className = 'dropdown-item';
@@ -4142,7 +4213,7 @@ function applyFilters() {
     const matchFrequency = selectedFrequencies.length === 0 ||
       (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
     const matchType = selectedTypes.length === 0 ||
-      (item.type && selectedTypes.includes(item.type.toLowerCase()));
+      splitTypes(item.type).some(v => selectedTypes.includes(v.toLowerCase()));
 
     const matchSearch = !searchFilter ||
       (item.description && item.description.toLowerCase().includes(searchFilter)) ||
@@ -4222,11 +4293,11 @@ function renderKanban() {
         <div class="card-tags">
           \${labelTags(action)}
           \${action.frequency ? \`<span class="tag tag-freq">\u{1F504} \${escapeHtml(action.frequency)}</span>\` : ''}
-          \${action.type ? \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(action.type)}</span>\` : ''}
+          \${splitTypes(action.type).map(v => \`<span class="tag tag-nature">\u{1F3F7}\uFE0F \${escapeHtml(v)}</span>\`).join('')}
         </div>
         <div class="card-meta">
           <span>\u{1F464} \${escapeHtml(action.owner)}</span>
-          <span>\u{1F4C5} \${action.dueDate || t('na')}</span>
+          <span>\u{1F4C5} \${escapeHtml(formatDueDate(action.dueDate)) || t('na')}</span>
         </div>
       \`;
 
@@ -4270,7 +4341,7 @@ function renderTable() {
       <td>\${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">\${escapeHtml(action.frequency || '-')}</span></td>
       <td><span class="tag tag-nature">\${escapeHtml(action.type || '-')}</span></td>
-      <td>\${action.dueDate}</td>
+      <td>\${escapeHtml(formatDueDate(action.dueDate))}</td>
       <td><span class="badge" style="background:#f3f4f6;">\${escapeHtml(priorityLabel(action.priority))}</span></td>
       <td>
         <select class="status-select" style="padding:4px 8px;">
@@ -4329,8 +4400,8 @@ function handleFormSubmit() {
     description: document.getElementById('inputDescription').value,
     owner: document.getElementById('inputOwner').value,
     frequency: document.getElementById('inputFrequency').value,
-    type: document.getElementById('inputType').value,
-    dueDate: document.getElementById('inputDueDate').value,
+    type: pickers.inputType.selected.join(', '),
+    dueDate: dueDateValue(),
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
     comments: document.getElementById('inputComments').value
@@ -4382,6 +4453,8 @@ function handleFormSubmit() {
 const pickers = {
   inputProject: { containerId: 'inputProjectPicker', multiple: false, showAccount: true },
   inputLabels: { containerId: 'inputLabelsPicker', multiple: true },
+  // Nature : plusieurs valeurs libres (pas des labels Gmail), Entr\xE9e en cr\xE9e une nouvelle.
+  inputType: { containerId: 'inputTypePicker', multiple: true, plain: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' },
   inputProjetPrincipal: { containerId: 'inputProjetPrincipalPicker', multiple: false, showAccount: true }
 };
 
@@ -4416,7 +4489,7 @@ function setPicker(id, values) {
   box.innerHTML = \`
     <div class="tag-input">
       <span class="tag-selected"></span>
-      <input type="text" class="tag-typed" autocomplete="off" placeholder="\${escapeHtml(t('picker.search'))}">
+      <input type="text" class="tag-typed" autocomplete="off" placeholder="\${escapeHtml(pickerPlaceholder(id))}">
     </div>
     <div class="tag-suggest" role="listbox"></div>
     <div class="chip-notice"></div>\`;
@@ -4448,10 +4521,18 @@ function setPicker(id, values) {
   renderPicker(id);
 }
 
+function pickerOptions(id) {
+  return pickers[id].options ? pickers[id].options() : gmailLabelNames();
+}
+
+function pickerPlaceholder(id) {
+  return t(pickers[id].placeholder || 'picker.search');
+}
+
 function pickerSuggestions(id) {
   const state = pickers[id];
   const needle = (state.query || '').trim().toLowerCase();
-  return gmailLabelNames()
+  return pickerOptions(id)
     .filter(n => state.selected.indexOf(n) === -1)
     .filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1)
     // Les noms qui commencent par la saisie d'abord, puis ceux qui la contiennent.
@@ -4471,6 +4552,7 @@ function onPickerKey(id, e) {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (state.open && suggestions[state.active]) choosePickerValue(id, suggestions[state.active]);
+    else if (state.allowNew && e.target.value.trim()) choosePickerValue(id, e.target.value.trim());
   } else if (e.key === 'Escape') {
     state.open = false;
     renderPicker(id);
@@ -4482,6 +4564,8 @@ function onPickerKey(id, e) {
 
 function choosePickerValue(id, name) {
   const state = pickers[id];
+  const known = pickerOptions(id).find(n => n.toLowerCase() === name.toLowerCase());
+  if (known) name = known;
   if (state.multiple) {
     if (state.selected.indexOf(name) === -1) state.selected.push(name);
   } else {
@@ -4517,22 +4601,22 @@ function renderPicker(id) {
   const state = pickers[id];
   const box = document.getElementById(state.containerId);
   if (!state.multiple) document.getElementById(id).value = state.selected[0] || '';
-  const names = gmailLabelNames();
+  const names = pickerOptions(id);
 
   // Pastilles choisies, dans le champ.
   box.querySelector('.tag-selected').innerHTML = state.selected.map(n => {
-    const outside = names.indexOf(n) === -1;
+    const outside = !state.plain && names.indexOf(n) === -1;
     const text = outside ? t('project.outsideGmail', { name: n }) : n;
     return \`<span class="chip\${outside ? ' outside' : ''}" style="\${escapeHtml(outside ? '' : labelChipStyle(n))}">\${escapeHtml(text)}\` +
       (state.disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(n)}" aria-label="\xD7">\xD7</button>\`) + '</span>';
   }).join('');
   const input = box.querySelector('.tag-typed');
-  input.placeholder = state.selected.length && !state.multiple ? '' : t('picker.search');
+  input.placeholder = state.selected.length && !state.multiple ? '' : pickerPlaceholder(id);
 
   // Suggestions sous le champ, seulement pendant la saisie.
   const suggest = box.querySelector('.tag-suggest');
   const suggestions = pickerSuggestions(id);
-  if (state.open && !state.disabled && names.length) {
+  if (state.open && !state.disabled && names.length && (suggestions.length || !state.allowNew)) {
     suggest.innerHTML = suggestions.length
       ? suggestions.map((n, i) => \`<div class="tag-option\${i === state.active ? ' active' : ''}" role="option" data-name="\${escapeHtml(n)}">
           <span class="chip chip-sm" style="\${escapeHtml(labelChipStyle(n))}">\${escapeHtml(n)}</span></div>\`).join('')
@@ -4545,6 +4629,7 @@ function renderPicker(id) {
 
   // Sous le champ : pourquoi la liste est vide, et de quel compte viennent les labels.
   const notice = [];
+  if (state.plain) { box.querySelector('.chip-notice').innerHTML = ''; return; }
   if (decisionRefData.gmailError) notice.push(\`<div class="chip-empty error">\${escapeHtml(decisionRefData.gmailError)}</div>\`);
   else if (!names.length) notice.push(\`<div class="chip-empty">\${escapeHtml(t('labels.none'))}</div>\`);
   if (state.showAccount && decisionRefData.gmailAccount) {
@@ -4563,8 +4648,44 @@ function renderPicker(id) {
 // le serveur y ram\xE8ne les anciennes saisies) plus toute autre valeur d\xE9j\xE0 utilis\xE9e dans le Sheet.
 const CHOICE_DEFAULTS = {
   frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
-  type: ['Technical', 'Functional', 'Governance', 'Organization', 'Risk'],
+  type: ['Email', 'Meeting', 'Presentation', 'Files update'],
 };
+
+/** \xAB Email, Meeting \xBB \u2192 ['Email', 'Meeting']. */
+function splitTypes(value) {
+  return String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+}
+
+/** Natures propos\xE9es : la liste de base plus chaque valeur d\xE9j\xE0 utilis\xE9e (une par une, pas les combinaisons). */
+function typeOptions() {
+  const seen = new Map();
+  [...CHOICE_DEFAULTS.type, ...rawActionsData.flatMap(a => splitTypes(a.type))].forEach(v => {
+    if (!seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+  });
+  return [...seen.values()];
+}
+
+// \xC9ch\xE9ance : s\xE9lecteur de date (AAAA-MM-JJ). Une ancienne saisie illisible
+// n'y appara\xEEt pas ; on la renvoie telle quelle si le champ n'a pas \xE9t\xE9 rempli.
+function setDueDate(value) {
+  const input = document.getElementById('inputDueDate');
+  const iso = /^\\d{4}-\\d{2}-\\d{2}$/.test(value || '');
+  input.value = iso ? value : '';
+  input.dataset.original = iso ? '' : (value || '');
+}
+
+function dueDateValue() {
+  const input = document.getElementById('inputDueDate');
+  return input.value || input.dataset.original || '';
+}
+
+/** \`2026-10-27\` \u2192 \xAB 27 oct. 2026 \xBB (ou \xAB Oct 27, 2026 \xBB) ; autre texte affich\xE9 tel quel. */
+function formatDueDate(value) {
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value || '');
+  if (!m) return value || '';
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 function fillChoiceSelect(id, field, value) {
   const seen = new Map();
@@ -4592,6 +4713,133 @@ function setSelectValue(id, value, fallback) {
   extra.textContent = wanted;
   select.appendChild(extra);
   select.value = wanted;
+}
+
+// Owner : \xAB @dia \xBB cherche dans l'annuaire Google Workspace (et parmi les owners
+// d\xE9j\xE0 saisis) ; choisir une personne remplace \xAB @dia \xBB par son nom.
+const owner = { query: '', people: [], error: '', loading: false, active: 0, timer: null, seq: 0 };
+
+function ownerMention() {
+  const input = document.getElementById('inputOwner');
+  const before = input.value.slice(0, input.selectionStart == null ? input.value.length : input.selectionStart);
+  const m = /@([^@,;]*)$/.exec(before);
+  return m ? { start: before.length - m[0].length, end: before.length, query: m[1].trim() } : null;
+}
+
+function knownOwners(needle) {
+  const seen = new Set();
+  const names = [];
+  rawActionsData.forEach(a => String(a.owner || '').split(/[,;]/).forEach(n => {
+    const name = n.trim();
+    if (name && !seen.has(name.toLowerCase()) && name.toLowerCase().indexOf(needle) !== -1) {
+      seen.add(name.toLowerCase());
+      names.push({ name, email: '' });
+    }
+  }));
+  return names;
+}
+
+function ownerSuggestions() {
+  const needle = owner.query.toLowerCase();
+  const list = owner.people.slice();
+  knownOwners(needle).forEach(p => {
+    if (!list.some(q => q.name.toLowerCase() === p.name.toLowerCase())) list.push(p);
+  });
+  return list.slice(0, PICKER_MAX_SUGGESTIONS);
+}
+
+function onOwnerInput() {
+  const mention = ownerMention();
+  clearTimeout(owner.timer);
+  if (!mention || mention.query.length < 2) { closeOwnerSuggest(); return; }
+  owner.query = mention.query;
+  owner.active = 0;
+  owner.loading = true;
+  owner.error = '';
+  renderOwnerSuggest();
+  const seq = ++owner.seq;
+  owner.timer = setTimeout(() => {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (seq !== owner.seq) return;
+        owner.loading = false;
+        owner.people = (res && res.people) || [];
+        owner.error = (res && res.error) || '';
+        renderOwnerSuggest();
+      })
+      .withFailureHandler(err => {
+        if (seq !== owner.seq) return;
+        owner.loading = false;
+        owner.people = [];
+        owner.error = err.message;
+        renderOwnerSuggest();
+      })
+      .api_searchPeople(mention.query);
+  }, 250);
+}
+
+function closeOwnerSuggest() {
+  owner.seq++;
+  owner.query = '';
+  owner.people = [];
+  owner.error = '';
+  owner.loading = false;
+  const box = document.getElementById('ownerSuggest');
+  box.innerHTML = '';
+  box.style.display = 'none';
+}
+
+function renderOwnerSuggest() {
+  const box = document.getElementById('ownerSuggest');
+  if (!owner.query) { box.style.display = 'none'; return; }
+  const list = ownerSuggestions();
+  const rows = list.map((p, i) => \`<div class="tag-option\${i === owner.active ? ' active' : ''}" role="option" data-index="\${i}">
+      <span class="owner-name">\${escapeHtml(p.name)}</span>\${p.email ? \`<span class="owner-email">\${escapeHtml(p.email)}</span>\` : ''}</div>\`);
+  if (owner.loading) rows.push(\`<div class="tag-empty">\${escapeHtml(t('owner.searching'))}</div>\`);
+  else if (owner.error) rows.push(\`<div class="tag-empty error">\${escapeHtml(owner.error)}</div>\`);
+  else if (!list.length) rows.push(\`<div class="tag-empty">\${escapeHtml(t('owner.noMatch'))}</div>\`);
+  box.innerHTML = rows.join('');
+  box.style.display = 'block';
+}
+
+function chooseOwner(index) {
+  const person = ownerSuggestions()[index];
+  const mention = ownerMention();
+  if (!person || !mention) return;
+  const input = document.getElementById('inputOwner');
+  input.value = input.value.slice(0, mention.start) + person.name + input.value.slice(mention.end);
+  const caret = mention.start + person.name.length;
+  input.setSelectionRange(caret, caret);
+  closeOwnerSuggest();
+}
+
+function onOwnerKey(e) {
+  if (!owner.query) return;
+  const count = ownerSuggestions().length;
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && count) {
+    e.preventDefault();
+    owner.active = (owner.active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count;
+    renderOwnerSuggest();
+  } else if (e.key === 'Enter' && count) {
+    e.preventDefault();
+    chooseOwner(owner.active);
+  } else if (e.key === 'Escape') {
+    e.stopPropagation();
+    closeOwnerSuggest();
+  }
+}
+
+function initOwnerSearch() {
+  const input = document.getElementById('inputOwner');
+  input.addEventListener('input', onOwnerInput);
+  input.addEventListener('keydown', onOwnerKey);
+  input.addEventListener('blur', () => setTimeout(closeOwnerSuggest, 150));
+  document.getElementById('ownerSuggest').addEventListener('mousedown', e => {
+    const item = e.target.closest('.tag-option');
+    if (!item) return;
+    e.preventDefault();
+    chooseOwner(Number(item.getAttribute('data-index')));
+  });
 }
 
 // Compatibilit\xE9 avec les appels existants : un seul projet.
@@ -4636,8 +4884,8 @@ function openModalForCreate() {
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   fillChoiceSelect('inputFrequency', 'frequency', '');
-  fillChoiceSelect('inputType', 'type', '');
-  document.getElementById('inputDueDate').value = '';
+  setPicker('inputType', []);
+  setDueDate('');
   setSelectValue('inputPriority', '', 'Medium');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
@@ -4657,8 +4905,8 @@ function openModalForEdit(id) {
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
-  fillChoiceSelect('inputType', 'type', action.type);
-  document.getElementById('inputDueDate').value = action.dueDate || '';
+  setPicker('inputType', splitTypes(action.type));
+  setDueDate(action.dueDate);
   setSelectValue('inputPriority', action.priority, 'Medium');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
@@ -5185,6 +5433,52 @@ function afterDecisionWrite(message) {
 }
 `;
 
+  // src/service/people.ts
+  var MAX_RESULTS = 10;
+  function primary(items) {
+    return (items || []).find((i) => i.metadata && i.metadata.primary) || (items || [])[0];
+  }
+  function toDirectoryPeople(raw) {
+    const seen = /* @__PURE__ */ new Set();
+    const people = [];
+    (raw || []).forEach((p) => {
+      var _a, _b;
+      const email = String(((_a = primary(p.emailAddresses)) == null ? void 0 : _a.value) || "").trim();
+      const name = String(((_b = primary(p.names)) == null ? void 0 : _b.displayName) || "").trim() || email;
+      const key = (email || name).toLowerCase();
+      if (!name || seen.has(key)) return;
+      seen.add(key);
+      people.push({ name, email });
+    });
+    return people.slice(0, MAX_RESULTS);
+  }
+  function directoryErrorHint(message) {
+    if (/permission|insufficient|scope|autoris/i.test(message)) {
+      return "L'autorisation de lire l'annuaire manque : recopie appsscript.json, puis lance une fonction depuis l'\xE9diteur pour accepter la nouvelle autorisation.";
+    }
+    if (/has not been used|is disabled|not enabled/i.test(message)) {
+      return "L'API People n'est pas activ\xE9e pour ce projet : ajoute le service People API dans l'\xE9diteur Apps Script. " + message;
+    }
+    return "Annuaire illisible : " + message;
+  }
+  function searchDirectory(query) {
+    const q = String(query || "").trim();
+    if (q.length < 2) return { people: [], error: "" };
+    try {
+      const response = People.People.searchDirectoryPeople({
+        query: q,
+        readMask: "names,emailAddresses",
+        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE", "DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT"],
+        pageSize: MAX_RESULTS
+      });
+      return { people: toDirectoryPeople(response.people), error: "" };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      Logger_.warn("backlog.people", "Annuaire illisible", message);
+      return { people: [], error: directoryErrorHint(message) };
+    }
+  }
+
   // src/main.ts
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
@@ -5232,6 +5526,10 @@ function afterDecisionWrite(message) {
     getDecisionRefData() {
       return listDecisionRefData();
     },
+    /** Champ Owner : « @dia » cherche dans l'annuaire Google Workspace. */
+    searchPeople(query) {
+      return searchDirectory(query);
+    },
     /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID");
@@ -5276,6 +5574,7 @@ function api_confirmDecision(id) { return App.api.confirmDecision(id); }
 function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id, input); }
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
+function api_searchPeople(q) { return App.api.searchPeople(q); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
