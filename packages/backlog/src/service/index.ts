@@ -10,6 +10,7 @@ import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel } from '@m
 import {
   GmailLabel, ProjectRef, LabelRefs, planProjectRefresh, planLabelsRefresh, readGmailLabels, resolveProjectRef, resolveLabelRefs
 } from './projects';
+import { normalizeChoice } from './choices';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
@@ -147,21 +148,28 @@ export function listActions(): ActionPayload[] {
   repo.backfillMissingIds();
   const actions = repo.findAll();
   // Gmail maître : un label renommé dans Gmail renomme le projet des actions, en une seule écriture.
+  const patches: Record<string, { id: string } & Partial<ActionEntity>> = {};
+  const patchOf = (id: string) => (patches[id] = patches[id] || { id });
+  // Fréquence/Nature en anglais : les anciennes saisies (« Hebdo »…) sont réécrites une fois.
+  actions.forEach(a => {
+    const frequency = normalizeChoice('frequency', a.frequency);
+    const type = normalizeChoice('type', a.type);
+    if (frequency !== (a.frequency || '')) patchOf(a.id).frequency = frequency;
+    if (type !== (a.type || '')) patchOf(a.id).type = type;
+  });
   const labels = readGmailLabels();
   if (labels) {
-    const patches: Record<string, { id: string } & Partial<ActionEntity>> = {};
-    const patchOf = (id: string) => (patches[id] = patches[id] || { id });
     planProjectRefresh(actions.map(a => ({ id: a.id, ...currentRef(a) })), labels).forEach(p => {
       Object.assign(patchOf(p.id), { projectCode: p.name, projectLabelId: p.labelId });
     });
     planLabelsRefresh(actions.map(a => ({ id: a.id, ...currentLabels(a) })), labels).forEach(p => {
       Object.assign(patchOf(p.id), { labels: p.names, labelIds: p.ids });
     });
-    const list = Object.keys(patches).map(id => patches[id]);
-    if (list.length) {
-      repo.updateMany(list);
-      actions.forEach(a => { if (patches[a.id]) Object.assign(a, patches[a.id]); });
-    }
+  }
+  const list = Object.keys(patches).map(id => patches[id]);
+  if (list.length) {
+    repo.updateMany(list);
+    actions.forEach(a => { if (patches[a.id]) Object.assign(a, patches[a.id]); });
   }
   return actions.map(toPayload);
 }
@@ -180,8 +188,8 @@ export function createAction(payload: ActionPayload): ActionPayload {
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status || 'Not started'),
     priority: payload.priority || 'Medium',
-    frequency: payload.frequency || '',
-    type: payload.type || '',
+    frequency: normalizeChoice('frequency', payload.frequency),
+    type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
     sourceId: ''
   });
@@ -207,8 +215,8 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status),
     priority: payload.priority,
-    frequency: payload.frequency || '',
-    type: payload.type || '',
+    frequency: normalizeChoice('frequency', payload.frequency),
+    type: normalizeChoice('type', payload.type),
     comments: payload.comments || ''
   });
   return toPayload(entity);
