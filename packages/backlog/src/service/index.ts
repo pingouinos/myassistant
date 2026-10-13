@@ -24,20 +24,22 @@ export interface ActionEntity extends Entity {
 
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
 export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
-  id: { column: 'id', type: 'string' },
-  projectCode: { column: 'projectCode', type: 'string' },
-  description: { column: 'description', type: 'string' },
-  owner: { column: 'owner', type: 'string' },
-  dueDate: { column: 'dueDate', type: 'string' },
-  statusCode: { column: 'statusCode', type: 'string' },
-  priority: { column: 'priority', type: 'string' },
-  frequency: { column: 'frequency', type: 'string' },
-  type: { column: 'type', type: 'string' },
-  comments: { column: 'comments', type: 'string' },
-  sourceId: { column: 'sourceId', type: 'string' },
-  createdAt: { column: 'createdAt', type: 'date' },
-  updatedAt: { column: 'updatedAt', type: 'date' },
-  status: { column: 'status', type: 'string' }
+  // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
+  id: { column: 'id', type: 'string', autoCreate: true },
+  // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
+  projectCode: { column: 'projectCode', type: 'string', aliases: ['Project'], autoCreate: true },
+  description: { column: 'description', type: 'string', aliases: ['Action'] },
+  owner: { column: 'owner', type: 'string', aliases: ['Owner/ Involved Persons', 'Owner'] },
+  dueDate: { column: 'dueDate', type: 'string', aliases: ['Due Date'] },
+  statusCode: { column: 'statusCode', type: 'string', aliases: ['Status'] },
+  priority: { column: 'priority', type: 'string', aliases: ['Priority'] },
+  frequency: { column: 'frequency', type: 'string', aliases: ['Frequency'] },
+  type: { column: 'type', type: 'string', aliases: ['Action Type', 'Nature'] },
+  comments: { column: 'comments', type: 'string', aliases: ['Notes'] },
+  sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
+  createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
+  updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
+  status: { column: 'status', type: 'string', autoCreate: true }
 };
 
 /** backlog ne lit que MyAssistant_Data (D-022). */
@@ -93,7 +95,10 @@ export function resolveStatusCode(rawStatus: string): string {
 }
 
 export function listActions(): ActionPayload[] {
-  return actionsRepo().findAll().map(toPayload);
+  const repo = actionsRepo();
+  // Les lignes saisies directement dans le GSheet n'ont pas d'id : sans lui elles seraient ignorées (et non modifiables).
+  repo.backfillMissingIds();
+  return repo.findAll().map(toPayload);
 }
 
 export function createAction(payload: ActionPayload): ActionPayload {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : d66dd58 — 2026-10-08T11:54:03.287Z
+ * Build   : c26549c — 2026-10-09T15:29:34.457Z
  */
-var BUILD_INFO = { sha: 'd66dd58', date: '2026-10-08T11:54:03.287Z' };
+var BUILD_INFO = { sha: 'c26549c', date: '2026-10-09T15:29:34.457Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -274,16 +274,6 @@ var App = (() => {
     }
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
-  function parseDriveFileId(input) {
-    const trimmed = (input || "").trim();
-    if (!trimmed) return null;
-    const patterns = [/\/d\/([-\w]{10,})/, /[?&]id=([-\w]{10,})/, /\/folders\/([-\w]{10,})/];
-    for (const pattern of patterns) {
-      const match = trimmed.match(pattern);
-      if (match) return match[1];
-    }
-    return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
-  }
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
@@ -423,15 +413,6 @@ var App = (() => {
       return checkSheetHeaders(name, expected, headers, Math.max(sheet.getLastRow() - 1, 0));
     });
   }
-  function readSheetDisplayRows(spreadsheetId, preferredSheet) {
-    const ss = SpreadsheetApp.openById(spreadsheetId);
-    const sheet = ss.getSheetByName(preferredSheet) || ss.getSheets()[0];
-    const lastRow = sheet.getLastRow();
-    const lastCol = sheet.getLastColumn();
-    if (lastRow < 1 || lastCol < 1) return { sheet: sheet.getName(), headers: [], rows: [] };
-    const values = sheet.getRange(1, 1, lastRow, lastCol).getDisplayValues();
-    return { sheet: sheet.getName(), headers: values[0], rows: values.slice(1) };
-  }
   function findWorkbookInFolder_(parentFolderId, title) {
     const matches = DriveApp.getFolderById(parentFolderId).getFilesByName(title);
     if (!matches.hasNext()) return "";
@@ -515,17 +496,29 @@ var App = (() => {
       const lastCol = sheet.getLastColumn();
       if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
       const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim());
+      const lowerHeaders = headers.map((h) => h.toLowerCase());
+      const claimed = /* @__PURE__ */ new Set();
+      const created = [];
       const map = {};
       Object.keys(this.schema).forEach((field) => {
         const fieldSchema = this.schema[field];
-        const index = headers.indexOf(fieldSchema.column);
+        let index = headers.indexOf(fieldSchema.column);
+        if (index === -1 && fieldSchema.aliases) {
+          index = lowerHeaders.findIndex((h, i) => !claimed.has(i) && fieldSchema.aliases.some((a) => a.toLowerCase() === h));
+        }
+        if (index === -1 && fieldSchema.autoCreate) {
+          index = lastCol + created.length;
+          created.push(fieldSchema.column);
+        }
         if (index === -1) {
           throw new SchemaError(
             `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(", ")}`
           );
         }
+        claimed.add(index);
         map[field] = { column: fieldSchema.column, index, type: fieldSchema.type };
       });
+      if (created.length) sheet.getRange(1, lastCol + 1, 1, created.length).setValues([created]);
       this.columnMapCache = map;
       return map;
     }
@@ -557,6 +550,42 @@ var App = (() => {
       const entities = values.filter((row) => row[idIndex] !== "" && row[idIndex] !== null).map((row) => this.rowToEntity(row, map));
       if (includeDeleted) return entities;
       return entities.filter((e) => e.status !== "deleted");
+    }
+    /**
+     * Attribue un id (et createdAt/updatedAt/status s'ils sont vides) aux lignes
+     * saisies à la main dans la feuille, qui comportent des données mais pas
+     * d'id — `findAll` les ignore sinon, silencieusement. Une seule écriture ;
+     * retourne le nombre de lignes complétées.
+     */
+    backfillMissingIds() {
+      if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const lastRow = sheet.getLastRow();
+      if (lastRow < 2) return 0;
+      const columnCount = sheet.getLastColumn();
+      const idIndex = map["id"].index;
+      const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      let filled = 0;
+      values.forEach((row) => {
+        var _a;
+        const hasId = row[idIndex] !== "" && row[idIndex] !== null;
+        const hasContent = row.some((cell) => String(cell != null ? cell : "").trim() !== "");
+        if (hasId || !hasContent) return;
+        const patch = { id: this.idGenerator() };
+        ["createdAt", "updatedAt"].forEach((f) => {
+          var _a2;
+          if (map[f] && String((_a2 = row[map[f].index]) != null ? _a2 : "") === "") patch[f] = now;
+        });
+        if (map["status"] && String((_a = row[map["status"].index]) != null ? _a : "") === "") patch["status"] = "active";
+        Object.keys(patch).forEach((f) => {
+          row[map[f].index] = serializeValue(patch[f], map[f].type);
+        });
+        filled++;
+      });
+      if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
+      return filled;
     }
     findById(id) {
       return this.findAll(true).find((e) => e.id === id) || null;
@@ -1755,20 +1784,22 @@ ${stack}`
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
-    id: { column: "id", type: "string" },
-    projectCode: { column: "projectCode", type: "string" },
-    description: { column: "description", type: "string" },
-    owner: { column: "owner", type: "string" },
-    dueDate: { column: "dueDate", type: "string" },
-    statusCode: { column: "statusCode", type: "string" },
-    priority: { column: "priority", type: "string" },
-    frequency: { column: "frequency", type: "string" },
-    type: { column: "type", type: "string" },
-    comments: { column: "comments", type: "string" },
-    sourceId: { column: "sourceId", type: "string" },
-    createdAt: { column: "createdAt", type: "date" },
-    updatedAt: { column: "updatedAt", type: "date" },
-    status: { column: "status", type: "string" }
+    // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
+    id: { column: "id", type: "string", autoCreate: true },
+    // Le lien projet est facultatif : une feuille sans colonne projet reste valide (la colonne est créée à la volée, vide).
+    projectCode: { column: "projectCode", type: "string", aliases: ["Project"], autoCreate: true },
+    description: { column: "description", type: "string", aliases: ["Action"] },
+    owner: { column: "owner", type: "string", aliases: ["Owner/ Involved Persons", "Owner"] },
+    dueDate: { column: "dueDate", type: "string", aliases: ["Due Date"] },
+    statusCode: { column: "statusCode", type: "string", aliases: ["Status"] },
+    priority: { column: "priority", type: "string", aliases: ["Priority"] },
+    frequency: { column: "frequency", type: "string", aliases: ["Frequency"] },
+    type: { column: "type", type: "string", aliases: ["Action Type", "Nature"] },
+    comments: { column: "comments", type: "string", aliases: ["Notes"] },
+    sourceId: { column: "sourceId", type: "string", autoCreate: true },
+    createdAt: { column: "createdAt", type: "date", autoCreate: true },
+    updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
+    status: { column: "status", type: "string", autoCreate: true }
   };
   function actionsRepo() {
     return new SheetRepository(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, ACTIONS_SCHEMA, () => Ids.next("ACT"));
@@ -1803,7 +1834,9 @@ ${stack}`
     return matchCode(rawStatus, Referentiel.statuses("action"));
   }
   function listActions() {
-    return actionsRepo().findAll().map(toPayload);
+    const repo = actionsRepo();
+    repo.backfillMissingIds();
+    return repo.findAll().map(toPayload);
   }
   function createAction(payload) {
     const entity = actionsRepo().insert({
@@ -1838,9 +1871,6 @@ ${stack}`
   function updateActionStatus(id, newStatus) {
     actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
     return { id, status: newStatus };
-  }
-  function dedupKey(projectCode, description) {
-    return `${(projectCode || "").trim().toLowerCase()}|${(description || "").trim().toLowerCase()}`;
   }
 
   // src/service/decisions.ts
@@ -1987,120 +2017,6 @@ ${stack}`
     const dataSpreadsheetId = getConfig().dataSpreadsheetId;
     if (!dataSpreadsheetId) return { dataSpreadsheetId: "", sheets: [] };
     return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS) };
-  }
-
-  // src/service/legacy-import.ts
-  function legacyMarker(legacyId) {
-    return `[ancien ID ${legacyId}]`;
-  }
-  function normalizeHeader(header) {
-    return String(header || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  }
-  var HEADER_ALIASES = {
-    project: ["project", "projet"],
-    tags: ["tags", "tag"],
-    legacyId: ["taskid", "id"],
-    description: ["action", "description"],
-    frequency: ["frequency", "frequence"],
-    nature: ["nature"],
-    owner: ["ownerinvolvedpersons", "owner", "porteur"],
-    status: ["status", "statut"],
-    postDate: ["postdate"],
-    dueDate: ["duedate", "echeance"],
-    priority: ["priority", "priorite"],
-    cw: ["cw"],
-    file: ["file", "fichier"],
-    actionType: ["actiontype", "type"],
-    notes: ["notes", "comments", "commentaires"]
-  };
-  function columnIndexes(headers) {
-    const normalized = headers.map(normalizeHeader);
-    const indexes = {};
-    Object.keys(HEADER_ALIASES).forEach((field) => {
-      for (const alias of HEADER_ALIASES[field]) {
-        const index = normalized.indexOf(alias);
-        if (index !== -1) {
-          indexes[field] = index;
-          break;
-        }
-      }
-    });
-    return indexes;
-  }
-  function legacyRowToAction(row, indexes) {
-    const cell = (field) => {
-      var _a;
-      return indexes[field] === void 0 ? "" : String((_a = row[indexes[field]]) != null ? _a : "").trim();
-    };
-    const description = cell("description");
-    if (!description) return null;
-    const legacyId = cell("legacyId");
-    const extras = [
-      cell("tags") && `Tags : ${cell("tags")}`,
-      cell("nature") && `Nature : ${cell("nature")}`,
-      cell("postDate") && `Cr\xE9\xE9e le : ${cell("postDate")}`,
-      cell("cw") && `CW : ${cell("cw")}`,
-      cell("file") && `Fichier : ${cell("file")}`
-    ].filter(Boolean);
-    const comments = [cell("notes"), extras.join(" \xB7 "), legacyId && legacyMarker(legacyId)].filter(Boolean).join("\n");
-    return {
-      legacyId,
-      project: cell("project"),
-      description,
-      owner: cell("owner"),
-      dueDate: cell("dueDate"),
-      status: cell("status"),
-      priority: cell("priority"),
-      frequency: cell("frequency"),
-      type: cell("actionType") || cell("nature"),
-      comments
-    };
-  }
-  function filterAlreadyImported(candidates, existing, resolveProject) {
-    const seenKeys = new Set(existing.map((a) => dedupKey(a.projectCode, a.description)));
-    return candidates.filter((candidate) => {
-      if (candidate.legacyId) {
-        const marker = legacyMarker(candidate.legacyId);
-        return !existing.some((a) => (a.comments || "").indexOf(marker) !== -1);
-      }
-      return !seenKeys.has(dedupKey(resolveProject(candidate.project), candidate.description));
-    });
-  }
-  function importLegacyActions(sourceSpreadsheetId) {
-    const { sheet, headers, rows } = readSheetDisplayRows(sourceSpreadsheetId, ACTIONS_SHEET_NAME);
-    const indexes = columnIndexes(headers);
-    if (indexes.description === void 0) {
-      throw new Error(`Aucune colonne \xAB Action \xBB ou \xAB Description \xBB trouv\xE9e dans l'onglet \xAB ${sheet} \xBB : ce n'est pas un ancien fichier d'actions.`);
-    }
-    const projects = Referentiel.projects();
-    const statuses = Referentiel.statuses("action");
-    const resolveProjectCode2 = (raw) => matchCode(raw, projects);
-    const resolveStatusCode2 = (raw) => matchCode(raw, statuses);
-    const candidates = rows.map((row) => legacyRowToAction(row, indexes)).filter((a) => a !== null);
-    const repo = actionsRepo();
-    const fresh = filterAlreadyImported(candidates, repo.findAll(true), resolveProjectCode2);
-    const ids = Ids.nextBatch("ACT", fresh.length);
-    repo.insertManyWithId(fresh.map((action, i) => ({
-      id: ids[i],
-      projectCode: resolveProjectCode2(action.project),
-      description: action.description,
-      owner: action.owner,
-      dueDate: action.dueDate,
-      statusCode: resolveStatusCode2(action.status || "Not started"),
-      priority: action.priority || "Medium",
-      frequency: action.frequency,
-      type: action.type,
-      comments: action.comments,
-      sourceId: "",
-      status: "active"
-    })));
-    return {
-      sheet,
-      read: candidates.length,
-      imported: fresh.length,
-      skipped: candidates.length - fresh.length,
-      recognizedColumns: Object.keys(indexes).map((field) => headers[indexes[field]].replace(/\s+/g, " ").trim())
-    };
   }
 
   // src/ui/index.html
@@ -2256,7 +2172,8 @@ ${stack}`
       <div class="form-row">
         <div class="form-group">
           <label data-i18n="form.project"></label>
-          <input type="text" id="inputProject" required data-i18n-placeholder="placeholder.project">
+          <input type="text" id="inputProject" list="projectOptions" autocomplete="off" data-i18n-placeholder="placeholder.project">
+          <datalist id="projectOptions"></datalist>
         </div>
         <div class="form-group">
           <label data-i18n="form.owner"></label>
@@ -2266,7 +2183,7 @@ ${stack}`
 
       <div class="form-group">
         <label data-i18n="form.description"></label>
-        <textarea id="inputDescription" rows="3" required data-i18n-placeholder="placeholder.description"></textarea>
+        <textarea id="inputDescription" rows="5" maxlength="2000" required data-i18n-placeholder="placeholder.description"></textarea>
       </div>
 
 </details>
@@ -2320,7 +2237,7 @@ ${stack}`
 <summary data-i18n="section.notes"></summary>
       <div class="form-group">
         <label data-i18n="form.notes"></label>
-        <textarea id="inputComments" rows="6" data-i18n-placeholder="placeholder.notes"></textarea>
+        <textarea id="inputComments" rows="8" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
 </details>
 
@@ -2430,13 +2347,6 @@ ${stack}`
       <button type="button" onclick="handleCheckSetup()" data-i18n="check.run"></button>
       <div id="setupReport" class="setup-report"></div>
     </div>
-    <div class="settings-install-row">
-      <strong data-i18n="legacy.title"></strong>
-      <p class="settings-hint" data-i18n="legacy.desc"></p>
-      <input type="text" id="legacySource" data-i18n-placeholder="legacy.placeholder" style="width:100%; margin-bottom:6px;">
-      <button type="button" onclick="handleImportLegacy()" data-i18n="legacy.run"></button>
-      <div id="legacyReport" class="setup-report"></div>
-    </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
       <button type="button" onclick="closeSettingsModal()" data-i18n="action.cancel"></button>
@@ -2452,7 +2362,7 @@ ${stack}`
 `;
 
   // src/ui/styles.css
-  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n';
+  var styles_default = '/* Port\xE9 depuis l\'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */\n:root {\n  --bg-primary: #f4f6f9;\n  --panel-bg: #ffffff;\n  --text-main: #1f2937;\n  --text-muted: #6b7280;\n  --border-color: #d1d5db;\n  --primary-color: #2563eb;\n  --primary-hover: #1d4ed8;\n}\n\n.lang-switch {\n  display: inline-flex;\n  flex-shrink: 0;\n  border: 1px solid var(--border-color);\n  border-radius: 999px;\n  overflow: hidden;\n  height: 34px;\n}\n.lang-btn {\n  background: white;\n  border: none;\n  color: var(--text-muted);\n  font-size: 0.7rem;\n  font-weight: 700;\n  padding: 0 10px;\n  cursor: pointer;\n}\n.lang-btn.active { background: var(--primary-color); color: #fff; }\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;\n}\n\nbody {\n  background-color: var(--bg-primary);\n  color: var(--text-main);\n  height: 100vh;\n  display: flex;\n  flex-direction: column;\n  overflow: hidden;\n}\n\nheader {\n  background: var(--panel-bg);\n  border-bottom: 1px solid #e5e7eb;\n  padding: 10px 20px;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 12px;\n  flex-wrap: wrap;\n  flex-shrink: 0;\n}\n\n.logo-area h1 {\n  font-size: 1.15rem;\n  font-weight: 700;\n  color: #111827;\n}\n\n.filters-area {\n  display: flex;\n  align-items: flex-end;\n  gap: 8px;\n  flex-grow: 1;\n  justify-content: flex-end;\n  flex-wrap: wrap;\n}\n\n.filter-group {\n  display: flex;\n  flex-direction: column;\n  gap: 3px;\n  position: relative;\n}\n\n.search-input { height: 34px; width: 150px; }\n\n/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne\n   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le\n   nombre de retours \xE0 la ligne n\xE9cessaires. */\n@media (max-width: 900px) {\n  .search-input { width: 110px; }\n}\n\n.filter-group label {\n  font-size: 0.65rem;\n  font-weight: 700;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\ninput,\nbutton,\nselect {\n  padding: 6px 10px;\n  border-radius: 6px;\n  border: 1px solid var(--border-color);\n  font-size: 0.825rem;\n  outline: none;\n}\n\ninput:focus,\ntextarea:focus {\n  border-color: var(--primary-color);\n}\n\n.custom-dropdown-btn {\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  padding: 6px 10px;\n  font-size: 0.825rem;\n  cursor: pointer;\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 6px;\n  min-width: 130px;\n  height: 34px;\n  user-select: none;\n}\n\n.custom-dropdown-btn:hover {\n  border-color: #9ca3af;\n}\n\n.custom-dropdown-btn::after {\n  content: "\u25BC";\n  font-size: 0.6rem;\n  color: var(--text-muted);\n}\n\n.custom-dropdown-menu {\n  display: none;\n  position: absolute;\n  top: 100%;\n  left: 0;\n  margin-top: 4px;\n  background: white;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);\n  z-index: 999;\n  min-width: 180px;\n  max-height: 250px;\n  overflow-y: auto;\n  padding: 6px;\n}\n\n.custom-dropdown-menu.show {\n  display: block !important;\n}\n\n.dropdown-item {\n  display: flex !important;\n  align-items: center !important;\n  gap: 8px !important;\n  padding: 5px 8px;\n  font-size: 0.8rem;\n  border-radius: 4px;\n  cursor: pointer;\n  user-select: none;\n  color: var(--text-main);\n}\n\n.dropdown-item:hover {\n  background: #f3f4f6;\n}\n\n.dropdown-item input[type="checkbox"] {\n  cursor: pointer;\n  accent-color: var(--primary-color);\n  width: 14px;\n  height: 14px;\n}\n\n.btn-primary {\n  background-color: var(--primary-color);\n  color: white;\n  border: none;\n  font-weight: 600;\n  cursor: pointer;\n  transition: background 0.2s;\n  height: 34px;\n}\n\n.btn-primary:hover {\n  background-color: var(--primary-hover);\n}\n\n.view-toggle {\n  display: flex;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n  overflow: hidden;\n  height: 34px;\n}\n\n.view-toggle button {\n  border: none;\n  border-radius: 0;\n  background: white;\n  cursor: pointer;\n  padding: 6px 12px;\n  color: var(--text-muted);\n  height: 100%;\n}\n\n.view-toggle button.active {\n  background: #e0e7ff;\n  color: var(--primary-color);\n  font-weight: 600;\n}\n\nmain {\n  flex: 1;\n  padding: 14px;\n  overflow: hidden;\n  display: flex;\n  flex-direction: column;\n  height: calc(100vh - 58px);\n}\n\n.kanban-board {\n  display: grid;\n  grid-template-columns: repeat(5, minmax(250px, 1fr));\n  gap: 14px;\n  height: 100%;\n  align-items: stretch;\n  overflow-x: auto;\n}\n\n.kanban-col {\n  background: #ebedf0;\n  border-radius: 8px;\n  padding: 10px;\n  height: 100%;\n  display: flex;\n  flex-direction: column;\n  transition: background 0.2s;\n  overflow: hidden;\n}\n\n.kanban-col.drag-over {\n  background: #dbeafe;\n  border: 2px dashed #2563eb;\n}\n\n.kanban-col-header {\n  font-weight: 700;\n  font-size: 0.875rem;\n  margin-bottom: 10px;\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  color: #374151;\n  flex-shrink: 0;\n}\n\n.kanban-col-count {\n  background: #d1d5db;\n  padding: 2px 8px;\n  border-radius: 12px;\n  font-size: 0.75rem;\n}\n\n.kanban-cards {\n  display: flex;\n  flex-direction: column;\n  gap: 10px;\n  overflow-y: auto;\n  flex: 1;\n  padding-right: 4px;\n}\n\n.card {\n  position: relative;\n  background: white;\n  border-radius: 6px;\n  padding: 10px 12px;\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);\n  cursor: move;\n  transition: transform 0.15s, box-shadow 0.15s;\n  border-left: 4px solid #3b82f6;\n  user-select: none;\n  flex-shrink: 0;\n}\n\n.card:hover {\n  transform: translateY(-2px);\n  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);\n}\n\n.card.dragging {\n  opacity: 0.3;\n}\n\n.card-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.75rem;\n  color: var(--text-muted);\n  margin-bottom: 4px;\n  padding-right: 20px;\n}\n\n.card-title {\n  font-weight: 500;\n  font-size: 0.85rem;\n  margin: 6px 0;\n  line-height: 1.35;\n  color: #1f2937;\n  word-break: break-word;\n}\n\n.card-tags {\n  display: flex;\n  gap: 4px;\n  flex-wrap: wrap;\n  margin-bottom: 6px;\n}\n\n.tag {\n  font-size: 0.68rem;\n  padding: 1px 5px;\n  border-radius: 3px;\n  background: #f3f4f6;\n  color: #4b5563;\n  font-weight: 500;\n}\n\n.tag-freq {\n  background: #e0f2fe;\n  color: #0369a1;\n}\n\n.tag-nature {\n  background: #fef3c7;\n  color: #92400e;\n}\n\n.card-meta {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  font-size: 0.72rem;\n  color: var(--text-muted);\n  border-top: 1px solid #f3f4f6;\n  padding-top: 6px;\n  margin-top: 4px;\n}\n\n.btn-edit-card {\n  position: absolute;\n  top: 8px;\n  right: 8px;\n  background: transparent;\n  border: none;\n  cursor: pointer;\n  font-size: 0.85rem;\n  opacity: 0.4;\n  transition: opacity 0.2s;\n  padding: 2px;\n}\n\n.card:hover .btn-edit-card {\n  opacity: 1;\n}\n\n.tooltip-icon {\n  display: inline-block;\n  margin-left: 4px;\n  cursor: help;\n  font-size: 0.8rem;\n}\n\n[data-tooltip] {\n  position: relative;\n}\n\n[data-tooltip]:hover::after {\n  content: attr(data-tooltip);\n  position: absolute;\n  bottom: 100%;\n  left: 50%;\n  transform: translateX(-50%);\n  background-color: #1f2937;\n  color: #ffffff;\n  padding: 6px 10px;\n  border-radius: 6px;\n  font-size: 0.75rem;\n  font-weight: 400;\n  white-space: pre-wrap;\n  max-width: 240px;\n  width: max-content;\n  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);\n  z-index: 100;\n  pointer-events: none;\n  margin-bottom: 6px;\n}\n\n.prio-Haute,\n.prio-High,\n.prio-P1 {\n  border-left-color: #ef4444;\n}\n\n.prio-Moyenne,\n.prio-Medium,\n.prio-P2 {\n  border-left-color: #f59e0b;\n}\n\n.prio-Basse,\n.prio-Low,\n.prio-P3 {\n  border-left-color: #10b981;\n}\n\n.table-container {\n  background: white;\n  border-radius: 8px;\n  border: 1px solid var(--border-color);\n  overflow: auto;\n  height: 100%;\n}\n\ntable {\n  width: 100%;\n  border-collapse: collapse;\n  text-align: left;\n  font-size: 0.85rem;\n}\n\nth,\ntd {\n  padding: 10px 14px;\n  border-bottom: 1px solid #e5e7eb;\n}\n\nth {\n  background: #f9fafb;\n  font-weight: 600;\n  position: sticky;\n  top: 0;\n}\n\ntbody tr:hover {\n  background: #f9fafb;\n}\n\n.modal-overlay {\n  position: fixed;\n  top: 0;\n  left: 0;\n  right: 0;\n  bottom: 0;\n  background: rgba(0, 0, 0, 0.5);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  z-index: 1000;\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.2s;\n}\n\n.modal-overlay.active {\n  opacity: 1;\n  pointer-events: auto;\n}\n\n.modal {\n  background: white;\n  border-radius: 8px;\n  width: 100%;\n  max-width: 550px;\n  padding: 20px;\n  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);\n}\n\n.modal-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  margin-bottom: 14px;\n}\n\n.settings-install-row {\n  margin-bottom: 14px;\n  padding: 10px 12px;\n  background: #f8fafc;\n  border: 1px solid var(--border-color);\n  border-radius: 6px;\n}\n.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }\n\n.settings-hint {\n  color: var(--text-muted);\n  font-size: 0.75rem;\n  margin: 0 0 8px;\n}\n\n.setup-report { margin-top: 8px; font-size: 0.78rem; }\n.setup-report ul { margin: 4px 0 0; padding-left: 18px; }\n.setup-report .ok { color: #15803d; }\n.setup-report .ko { color: #b91c1c; }\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-section {\n  border: 1px solid #e5e7eb;\n  border-radius: 6px;\n  margin-bottom: 8px;\n  padding: 0 10px;\n}\n\n.form-section > summary {\n  cursor: pointer;\n  font-weight: 600;\n  padding: 8px 0;\n}\n\n.form-section[open] > summary {\n  margin-bottom: 6px;\n}\n\n.form-group label {\n  display: block;\n  font-size: 0.7rem;\n  font-weight: 600;\n  margin-bottom: 3px;\n  text-transform: uppercase;\n  color: var(--text-muted);\n}\n\n.form-group input,\n.form-group select,\n.form-group textarea {\n  width: 100%;\n}\n\n.form-group textarea {\n  resize: vertical;\n  min-height: 80px;\n  line-height: 1.45;\n  font-family: inherit;\n}\n\n.form-group {\n  margin-bottom: 10px;\n}\n\n.form-row {\n  display: grid;\n  grid-template-columns: 1fr 1fr;\n  gap: 10px;\n}\n\n.modal-footer {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  margin-top: 16px;\n}\n\n#toast {\n  position: fixed;\n  bottom: 20px;\n  right: 20px;\n  background: #1f2937;\n  color: white;\n  padding: 12px 20px;\n  border-radius: 6px;\n  font-size: 0.875rem;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n  display: none;\n  z-index: 2000;\n}\n\n/* ----------------------------------------------------------------------\n   D\xE9cisions (\xA77, D-014). `display: contents` sur les conteneurs de mode :\n   ils groupent les filtres sans s\'interposer dans le flex de .filters-area,\n   qui continue donc d\'aligner les .filter-group comme avant.\n   ---------------------------------------------------------------------- */\n.mode-pane { display: contents; }\n.mode-pane[style*="none"] { display: none !important; }\n\n.mode-switch { display: flex; gap: 4px; margin-right: 12px; }\n.mode-switch button {\n  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;\n  border-radius: 6px; cursor: pointer; font-size: 0.85rem;\n}\n.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }\n\n/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014\n   `superseded` et `revoked` doivent se distinguer d\'un coup d\'oeil d\'une\n   d\xE9cision en vigueur. */\n.dec-candidate { background: #eff6ff; color: #1d4ed8; }\n.dec-confirmed { background: #ecfdf5; color: #047857; }\n.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }\n.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }\n\n.frozen-banner {\n  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;\n  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;\n}\n';
 
   // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
@@ -2491,12 +2401,6 @@ const STRINGS = {
     'install.run': 'Installer / mettre \xE0 jour',
     'install.done': 'MyAssistant_Data pr\xEAt et enregistr\xE9.',
     'install.alreadyDone': 'MyAssistant_Data d\xE9j\xE0 configur\xE9.',
-    'legacy.title': 'Importer un ancien fichier d\\'actions',
-    'legacy.desc': 'Colle l\\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status\u2026). Les actions sont ajout\xE9es \xE0 MyAssistant_Data ; l\\'ancien fichier n\\'est jamais modifi\xE9 et relancer l\\'import n\\'ajoute que les nouvelles lignes.',
-    'legacy.placeholder': 'URL ou ID du classeur',
-    'legacy.run': 'Importer les actions',
-    'legacy.done': '{imported} action(s) import\xE9e(s) depuis l\\'onglet \xAB {sheet} \xBB ({skipped} d\xE9j\xE0 pr\xE9sente(s)).',
-    'legacy.columns': 'Colonnes reconnues : {list}.',
     'check.run': 'V\xE9rifier l\\'installation',
     'check.noData': 'MyAssistant_Data n\\'est pas configur\xE9 : clique sur \xAB Installer / mettre \xE0 jour \xBB.',
     'check.allOk': 'Tout est en place.',
@@ -2558,7 +2462,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} cr\xE9\xE9e avec succ\xE8s.',
     'toast.createError': 'Erreur de cr\xE9ation : ',
     'toast.settingsSaved': 'R\xE9glages enregistr\xE9s.',
-    'validation.required': 'Projet, porteur et description sont obligatoires.',
+    'validation.required': 'Porteur et description sont obligatoires.',
     'common.loading': 'Chargement...',
     'common.saving': 'Enregistrement...',
     'common.error': 'Erreur : ',
@@ -2625,12 +2529,6 @@ const STRINGS = {
     'install.run': 'Install / update',
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
-    'legacy.title': 'Import an old actions file',
-    'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status\u2026). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
-    'legacy.placeholder': 'Workbook URL or ID',
-    'legacy.run': 'Import actions',
-    'legacy.done': '{imported} action(s) imported from tab "{sheet}" ({skipped} already present).',
-    'legacy.columns': 'Recognized columns: {list}.',
     'check.run': 'Check installation',
     'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
     'check.allOk': 'Everything is in place.',
@@ -2692,7 +2590,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} created successfully.',
     'toast.createError': 'Create error: ',
     'toast.settingsSaved': 'Settings saved.',
-    'validation.required': 'Project, owner and description are required.',
+    'validation.required': 'Owner and description are required.',
     'common.loading': 'Loading...',
     'common.saving': 'Saving...',
     'common.error': 'Error: ',
@@ -2816,6 +2714,10 @@ window.addEventListener('DOMContentLoaded', () => {
   wireLangSwitch();
   initStatusDropdown();
   fetchServerData();
+  google.script.run
+    .withSuccessHandler(data => { decisionRefData = data; })
+    .withFailureHandler(() => {})
+    .api_getDecisionRefData();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -3127,7 +3029,7 @@ function handleFormSubmit() {
     comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.project || !formData.owner || !formData.description) {
+  if (!formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
@@ -3163,12 +3065,24 @@ function handleFormSubmit() {
   }
 }
 
+// Suggestions du champ Projet : codes du r\xE9f\xE9rentiel PROJECTS + projets d\xE9j\xE0
+// port\xE9s par des actions. Champ libre conserv\xE9 (datalist) : un projet absent
+// de la liste reste saisissable.
+function fillProjectOptions() {
+  const codes = new Set(rawActionsData.map(a => a.project).filter(Boolean));
+  decisionRefData.projects.forEach(p => { if (p.code) codes.add(p.code); });
+  document.getElementById('projectOptions').innerHTML = [...codes].sort()
+    .map(p => \`<option value="\${escapeHtml(p)}"></option>\`).join('');
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
 
 function openModalForCreate() {
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
@@ -3189,6 +3103,8 @@ function openModalForEdit(id) {
   if (!action) return;
 
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';
@@ -3237,7 +3153,6 @@ function openSettingsModal() {
   status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
-  document.getElementById('legacyReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
   google.script.run
@@ -3322,25 +3237,6 @@ function handleCheckSetup(prefix) {
       report.textContent = t('common.error') + err.message;
     })
     .api_checkSetup();
-}
-
-/** Importe les actions d'un ancien classeur backlog dans MyAssistant_Data (voir service/legacy-import.ts). */
-function handleImportLegacy() {
-  var source = document.getElementById('legacySource').value.trim();
-  var report = document.getElementById('legacyReport');
-  if (!source) return;
-  report.textContent = t('common.loading');
-
-  google.script.run
-    .withSuccessHandler(function (r) {
-      report.innerHTML = '<div class="ok">' + escapeHtml(t('legacy.done', { imported: r.imported, sheet: r.sheet, skipped: r.skipped })) + '</div>' +
-        '<div>' + escapeHtml(t('legacy.columns', { list: r.recognizedColumns.join(', ') })) + '</div>';
-      fetchServerData();
-    })
-    .withFailureHandler(function (err) {
-      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
-    })
-    .api_importLegacyActions(source);
 }
 
 function handleSaveSettings() {
@@ -3764,12 +3660,6 @@ function afterDecisionWrite(message) {
     /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data. */
     checkSetup() {
       return checkBacklogSetup();
-    },
-    /** Importe les actions d'un ancien classeur backlog (URL ou ID collé) dans ACTIONS — idempotent, source jamais modifiée. */
-    importLegacyActions(urlOrId) {
-      const id = parseDriveFileId(urlOrId);
-      if (!id) throw new Error(`Impossible de lire un ID de classeur dans \xAB ${urlOrId} \xBB.`);
-      return importLegacyActions(id);
     }
   };
   return __toCommonJS(main_exports);
@@ -3792,5 +3682,4 @@ function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
 function api_installBacklog() { return App.api.installBacklog(); }
 function api_checkSetup() { return App.api.checkSetup(); }
-function api_importLegacyActions(urlOrId) { return App.api.importLegacyActions(urlOrId); }
 function version() { return BUILD_INFO; }

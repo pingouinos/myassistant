@@ -24,6 +24,10 @@ export interface FieldSchema {
   /** En-tête exact de la colonne dans la feuille. */
   column: string;
   type: FieldType;
+  /** Autres en-têtes acceptés (insensible à la casse) si `column` est absent — pour une feuille saisie à la main avec ses propres libellés. */
+  aliases?: string[];
+  /** Si ni `column` ni un alias n'existent, ajoute `column` à droite des en-têtes au lieu de lever une SchemaError. */
+  autoCreate?: boolean;
 }
 
 export type Schema<T> = { [K in keyof T]: FieldSchema };
@@ -331,17 +335,31 @@ export class SheetRepository<T extends Entity> {
     if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
     const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
 
+    const lowerHeaders = headers.map(h => h.toLowerCase());
+    const claimed = new Set<number>();
+    const created: string[] = [];
+
     const map: ColumnMap = {};
     (Object.keys(this.schema) as Array<keyof T & string>).forEach(field => {
       const fieldSchema = this.schema[field as keyof T] as FieldSchema;
-      const index = headers.indexOf(fieldSchema.column);
+      let index = headers.indexOf(fieldSchema.column);
+      if (index === -1 && fieldSchema.aliases) {
+        // Une colonne déjà revendiquée par un autre champ n'est jamais partagée (ex: « Status » ↔ statusCode, pas `status`).
+        index = lowerHeaders.findIndex((h, i) => !claimed.has(i) && fieldSchema.aliases!.some(a => a.toLowerCase() === h));
+      }
+      if (index === -1 && fieldSchema.autoCreate) {
+        index = lastCol + created.length;
+        created.push(fieldSchema.column);
+      }
       if (index === -1) {
         throw new SchemaError(
           `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(', ')}`
         );
       }
+      claimed.add(index);
       map[field] = { column: fieldSchema.column, index, type: fieldSchema.type };
     });
+    if (created.length) sheet.getRange(1, lastCol + 1, 1, created.length).setValues([created]);
     this.columnMapCache = map;
     return map;
   }
@@ -377,6 +395,44 @@ export class SheetRepository<T extends Entity> {
 
     if (includeDeleted) return entities;
     return entities.filter(e => (e as Entity).status !== 'deleted');
+  }
+
+  /**
+   * Attribue un id (et createdAt/updatedAt/status s'ils sont vides) aux lignes
+   * saisies à la main dans la feuille, qui comportent des données mais pas
+   * d'id — `findAll` les ignore sinon, silencieusement. Une seule écriture ;
+   * retourne le nombre de lignes complétées.
+   */
+  backfillMissingIds(): number {
+    if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+    const sheet = this.getSheet();
+    const map = this.getColumnMap(sheet);
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return 0;
+
+    const columnCount = sheet.getLastColumn();
+    const idIndex = map['id'].index;
+    const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+    const now = new Date().toISOString();
+    let filled = 0;
+
+    values.forEach(row => {
+      const hasId = row[idIndex] !== '' && row[idIndex] !== null;
+      const hasContent = row.some(cell => String(cell ?? '').trim() !== '');
+      if (hasId || !hasContent) return;
+      const patch: Record<string, unknown> = { id: this.idGenerator!() };
+      (['createdAt', 'updatedAt'] as const).forEach(f => {
+        if (map[f] && String(row[map[f].index] ?? '') === '') patch[f] = now;
+      });
+      if (map['status'] && String(row[map['status'].index] ?? '') === '') patch['status'] = 'active';
+      Object.keys(patch).forEach(f => {
+        row[map[f].index] = serializeValue(patch[f], map[f].type);
+      });
+      filled++;
+    });
+
+    if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
+    return filled;
   }
 
   findById(id: string): T | null {

@@ -24,7 +24,6 @@ const footerFunctions = [
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',
   'function api_installBacklog() { return App.api.installBacklog(); }',
   'function api_checkSetup() { return App.api.checkSetup(); }',
-  'function api_importLegacyActions(urlOrId) { return App.api.importLegacyActions(urlOrId); }',
   'function onSyncGoogleTasks() { return App.onSyncGoogleTasks(); }',
   'function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }',
   'function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }',

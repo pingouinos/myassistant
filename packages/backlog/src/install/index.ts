@@ -4,8 +4,8 @@
  * ses trois onglets PROJECTS, ACTIONS et DECISIONS.
  *
  * backlog est autonome (D-022) : rien n'est lu ni recopié depuis les
- * classeurs des autres modules. Les actions d'un ancien fichier backlog
- * s'importent séparément (service/legacy-import.ts).
+ * classeurs des autres modules, ni d'aucun autre classeur : changer de
+ * backlog = changer l'ID de MyAssistant_Data dans les Réglages.
  *
  * Jamais destructif : dans un classeur déjà configuré, seuls les onglets
  * manquants sont créés ; rien n'est jamais vidé.

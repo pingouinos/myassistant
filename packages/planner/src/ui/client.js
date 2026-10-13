@@ -77,6 +77,11 @@ var STRINGS = {
     'modal.detailsTitle': 'Détails de la tâche',
     'modal.newTitle': 'Nouvelle tâche',
     'modal.editTitle': 'Éditer la tâche',
+    'section.general': 'Général',
+    'section.assignment': 'Affectation',
+    'section.links': 'Liens',
+    'section.notes': 'Notes / description',
+    'section.custom': 'Champs personnalisés',
     'action.delete': 'Supprimer',
     'action.cancel': 'Annuler',
     'action.save': 'Enregistrer',
@@ -261,6 +266,11 @@ var STRINGS = {
     'modal.detailsTitle': 'Task Details',
     'modal.newTitle': 'New Task',
     'modal.editTitle': 'Edit Task',
+    'section.general': 'General',
+    'section.assignment': 'Assignment',
+    'section.links': 'Links',
+    'section.notes': 'Notes / description',
+    'section.custom': 'Custom fields',
     'action.delete': 'Delete',
     'action.cancel': 'Cancel',
     'action.save': 'Save',
@@ -1562,7 +1572,9 @@ function renderTagsTable_() {
 
 function handleAddTag_(event) {
   event.preventDefault();
-  var nameInput = document.getElementById('tagName');
+  // Not id="tagName": on a <form>, a child with that id shadows form.tagName
+  // and breaks html2canvas ("tagName.indexOf is not a function") on PNG export.
+  var nameInput = document.getElementById('tagLabelInput');
   var colorInput = document.getElementById('tagColor');
   saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
     nameInput.value = '';
@@ -2375,7 +2387,10 @@ function closeTaskModal_() {
 // en tête de fichier) — un paramètre local `t` la masquerait pour toute
 // cette fonction, qui a justement besoin d'appeler t() partout.
 function buildFormFieldsHtml_(schema, tk) {
+  // Champs regroupés en sections repliables (<details>) pour éviter de
+  // scroller dans la modale : voir section_().
   var html = '';
+  var secAssign = '', secLinks = '', secNotes = '', secCustom = '';
 
   html += field_(t('field.name'), '<input type="text" id="inputName" name="name" value="' + attr_(tk.name) + '" required>');
 
@@ -2412,13 +2427,13 @@ function buildFormFieldsHtml_(schema, tk) {
     html += field_(t('field.progress'), '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(tk.progress || 0) + '"' + lockedAttr + '>');
   }
   if (schema.map.resource) {
-    html += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
+    secAssign += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
   }
   if (schema.map.tags) {
-    html += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
+    secAssign += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
   }
   if (schema.map.color) {
-    html += field_(t('field.color'), buildColorPickerHtml_(tk.color));
+    secAssign += field_(t('field.color'), buildColorPickerHtml_(tk.color));
   }
 
   if (schema.map.dependencies) {
@@ -2438,7 +2453,7 @@ function buildFormFieldsHtml_(schema, tk) {
              escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</label>';
     }).join('');
 
-    html += field_(
+    secLinks += field_(
       t('field.dependencies'),
       '<div id="dependenciesBox" class="dep-box">' + (options || '<em>' + escapeHtml_(t('hint.noOtherTasks')) + '</em>') + '</div>' +
       (isSummary ? '<div class="field-hint">' + escapeHtml_(t('hint.summaryDependencies')) + '</div>' : '')
@@ -2455,7 +2470,7 @@ function buildFormFieldsHtml_(schema, tk) {
       return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' — ' + escapeHtml_(o.name) + '</option>';
     }).join('');
 
-    html += field_(
+    secLinks += field_(
       t('field.parentTask'),
       '<select id="inputParent">' + parentOptionsHtml + '</select>' +
       '<div class="field-hint">' + escapeHtml_(t('hint.parentTask')) + '</div>'
@@ -2471,10 +2486,24 @@ function buildFormFieldsHtml_(schema, tk) {
     var inputHtml = col.header === notesHeader
       ? '<textarea class="extra-field" data-header="' + attr_(col.header) + '" rows="4">' + escapeHtml_(val) + '</textarea>'
       : '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">';
-    html += field_(escapeHtml_(col.header), inputHtml);
+    if (col.header === notesHeader) secNotes += field_(escapeHtml_(col.header), inputHtml);
+    else secCustom += field_(escapeHtml_(col.header), inputHtml);
   });
 
-  return html;
+  // Général et Notes ouverts par défaut (nom/dates et description sont les
+  // champs les plus édités) ; le reste est replié.
+  var out = section_(t('section.general'), html, true);
+  if (secAssign) out += section_(t('section.assignment'), secAssign, false);
+  if (secLinks) out += section_(t('section.links'), secLinks, false);
+  if (secNotes) out += section_(t('section.notes'), secNotes, true);
+  if (secCustom) out += section_(t('section.custom'), secCustom, false);
+  return out;
+}
+
+/** Section repliable de la modale de tâche (accordéon natif <details>/<summary>). */
+function section_(title, bodyHtml, open) {
+  return '<details class="form-section"' + (open ? ' open' : '') + '><summary>' + escapeHtml_(title) + '</summary>' +
+         '<div class="form-section-body">' + bodyHtml + '</div></details>';
 }
 
 function field_(label, inputHtml, half) {

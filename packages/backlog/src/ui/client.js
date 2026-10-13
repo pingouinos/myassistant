@@ -34,12 +34,6 @@ const STRINGS = {
     'install.run': 'Installer / mettre à jour',
     'install.done': 'MyAssistant_Data prêt et enregistré.',
     'install.alreadyDone': 'MyAssistant_Data déjà configuré.',
-    'legacy.title': 'Importer un ancien fichier d\'actions',
-    'legacy.desc': 'Colle l\'URL de ton ancien classeur backlog (colonnes Project, Task ID, Action, Owner, Status…). Les actions sont ajoutées à MyAssistant_Data ; l\'ancien fichier n\'est jamais modifié et relancer l\'import n\'ajoute que les nouvelles lignes.',
-    'legacy.placeholder': 'URL ou ID du classeur',
-    'legacy.run': 'Importer les actions',
-    'legacy.done': '{imported} action(s) importée(s) depuis l\'onglet « {sheet} » ({skipped} déjà présente(s)).',
-    'legacy.columns': 'Colonnes reconnues : {list}.',
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Importe tes tâches Google ouvertes comme actions, puis garde leur état aligné : terminer d\'un côté termine de l\'autre. Une liste qui porte le nom d\'un projet range ses tâches dans ce projet.',
     'gtasks.run': 'Synchroniser maintenant',
@@ -108,7 +102,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} créée avec succès.',
     'toast.createError': 'Erreur de création : ',
     'toast.settingsSaved': 'Réglages enregistrés.',
-    'validation.required': 'Projet, porteur et description sont obligatoires.',
+    'validation.required': 'Porteur et description sont obligatoires.',
     'common.loading': 'Chargement...',
     'common.saving': 'Enregistrement...',
     'common.error': 'Erreur : ',
@@ -175,12 +169,6 @@ const STRINGS = {
     'install.run': 'Install / update',
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
-    'legacy.title': 'Import an old actions file',
-    'legacy.desc': 'Paste the URL of your old backlog workbook (columns Project, Task ID, Action, Owner, Status…). Actions are added to MyAssistant_Data; the old file is never modified and running the import again only adds new rows.',
-    'legacy.placeholder': 'Workbook URL or ID',
-    'legacy.run': 'Import actions',
-    'legacy.done': '{imported} action(s) imported from tab "{sheet}" ({skipped} already present).',
-    'legacy.columns': 'Recognized columns: {list}.',
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a project files its tasks under that project.',
     'gtasks.run': 'Sync now',
@@ -249,7 +237,7 @@ const STRINGS = {
     'toast.actionCreated': 'Action {id} created successfully.',
     'toast.createError': 'Create error: ',
     'toast.settingsSaved': 'Settings saved.',
-    'validation.required': 'Project, owner and description are required.',
+    'validation.required': 'Owner and description are required.',
     'common.loading': 'Loading...',
     'common.saving': 'Saving...',
     'common.error': 'Error: ',
@@ -373,6 +361,10 @@ window.addEventListener('DOMContentLoaded', () => {
   wireLangSwitch();
   initStatusDropdown();
   fetchServerData();
+  google.script.run
+    .withSuccessHandler(data => { decisionRefData = data; })
+    .withFailureHandler(() => {})
+    .api_getDecisionRefData();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -684,7 +676,7 @@ function handleFormSubmit() {
     comments: document.getElementById('inputComments').value
   };
 
-  if (!formData.project || !formData.owner || !formData.description) {
+  if (!formData.owner || !formData.description) {
     showToast(t('validation.required'), true);
     return;
   }
@@ -720,12 +712,24 @@ function handleFormSubmit() {
   }
 }
 
+// Suggestions du champ Projet : codes du référentiel PROJECTS + projets déjà
+// portés par des actions. Champ libre conservé (datalist) : un projet absent
+// de la liste reste saisissable.
+function fillProjectOptions() {
+  const codes = new Set(rawActionsData.map(a => a.project).filter(Boolean));
+  decisionRefData.projects.forEach(p => { if (p.code) codes.add(p.code); });
+  document.getElementById('projectOptions').innerHTML = [...codes].sort()
+    .map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
 
 function openModalForCreate() {
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
   document.getElementById('inputProject').value = '';
   document.getElementById('inputOwner').value = '';
@@ -746,6 +750,8 @@ function openModalForEdit(id) {
   if (!action) return;
 
   collapseActionSections();
+  fillProjectOptions();
+  document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
   document.getElementById('inputProject').value = action.project || '';
   document.getElementById('inputOwner').value = action.owner || '';
@@ -794,7 +800,6 @@ function openSettingsModal() {
   status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
-  document.getElementById('legacyReport').innerHTML = '';
   document.getElementById('gtasksReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
 
@@ -885,25 +890,6 @@ function handleCheckSetup(prefix) {
       report.textContent = t('common.error') + err.message;
     })
     .api_checkSetup();
-}
-
-/** Importe les actions d'un ancien classeur backlog dans MyAssistant_Data (voir service/legacy-import.ts). */
-function handleImportLegacy() {
-  var source = document.getElementById('legacySource').value.trim();
-  var report = document.getElementById('legacyReport');
-  if (!source) return;
-  report.textContent = t('common.loading');
-
-  google.script.run
-    .withSuccessHandler(function (r) {
-      report.innerHTML = '<div class="ok">' + escapeHtml(t('legacy.done', { imported: r.imported, sheet: r.sheet, skipped: r.skipped })) + '</div>' +
-        '<div>' + escapeHtml(t('legacy.columns', { list: r.recognizedColumns.join(', ') })) + '</div>';
-      fetchServerData();
-    })
-    .withFailureHandler(function (err) {
-      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
-    })
-    .api_importLegacyActions(source);
 }
 
 /** Synchro Google Tasks ↔ actions (voir packages/backlog/src/gtasks/). */

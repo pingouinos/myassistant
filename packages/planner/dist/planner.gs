@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : d66dd58 — 2026-10-08T11:54:03.399Z
+ * Build   : c26549c — 2026-10-09T15:29:34.543Z
  */
-var BUILD_INFO = { sha: 'd66dd58', date: '2026-10-08T11:54:03.399Z' };
+var BUILD_INFO = { sha: 'c26549c', date: '2026-10-09T15:29:34.543Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2250,8 +2250,8 @@ ${stack}`
 
               <form id="tagAddForm" class="member-add-form">
                 <div class="form-field">
-                  <label for="tagName" data-i18n="tags.name">Name</label>
-                  <input type="text" id="tagName" data-i18n-placeholder="tags.namePlaceholder" placeholder="urgent" required>
+                  <label for="tagLabelInput" data-i18n="tags.name">Name</label>
+                  <input type="text" id="tagLabelInput"data-i18n-placeholder="tags.namePlaceholder" placeholder="urgent" required>
                 </div>
                 <div class="form-field member-role-field">
                   <label for="tagColor" data-i18n="tags.color">Color</label>
@@ -2894,6 +2894,11 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   gap: 14px;
 }
 
+.form-section { border: 1px solid var(--color-border); border-radius: 8px; }
+.form-section > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 600; user-select: none; }
+.form-section[open] > summary { border-bottom: 1px solid var(--color-border); }
+.form-section-body { padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+
 .form-row { display: flex; gap: 12px; }
 .form-field { display: flex; flex-direction: column; gap: 5px; flex: 1; }
 .form-field.half { flex: 1; min-width: 0; }
@@ -3236,6 +3241,11 @@ var STRINGS = {
     'modal.detailsTitle': 'D\xE9tails de la t\xE2che',
     'modal.newTitle': 'Nouvelle t\xE2che',
     'modal.editTitle': '\xC9diter la t\xE2che',
+    'section.general': 'G\xE9n\xE9ral',
+    'section.assignment': 'Affectation',
+    'section.links': 'Liens',
+    'section.notes': 'Notes / description',
+    'section.custom': 'Champs personnalis\xE9s',
     'action.delete': 'Supprimer',
     'action.cancel': 'Annuler',
     'action.save': 'Enregistrer',
@@ -3420,6 +3430,11 @@ var STRINGS = {
     'modal.detailsTitle': 'Task Details',
     'modal.newTitle': 'New Task',
     'modal.editTitle': 'Edit Task',
+    'section.general': 'General',
+    'section.assignment': 'Assignment',
+    'section.links': 'Links',
+    'section.notes': 'Notes / description',
+    'section.custom': 'Custom fields',
     'action.delete': 'Delete',
     'action.cancel': 'Cancel',
     'action.save': 'Save',
@@ -4721,7 +4736,9 @@ function renderTagsTable_() {
 
 function handleAddTag_(event) {
   event.preventDefault();
-  var nameInput = document.getElementById('tagName');
+  // Not id="tagName": on a <form>, a child with that id shadows form.tagName
+  // and breaks html2canvas ("tagName.indexOf is not a function") on PNG export.
+  var nameInput = document.getElementById('tagLabelInput');
   var colorInput = document.getElementById('tagColor');
   saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
     nameInput.value = '';
@@ -5534,7 +5551,10 @@ function closeTaskModal_() {
 // en t\xEAte de fichier) \u2014 un param\xE8tre local \`t\` la masquerait pour toute
 // cette fonction, qui a justement besoin d'appeler t() partout.
 function buildFormFieldsHtml_(schema, tk) {
+  // Champs regroup\xE9s en sections repliables (<details>) pour \xE9viter de
+  // scroller dans la modale : voir section_().
   var html = '';
+  var secAssign = '', secLinks = '', secNotes = '', secCustom = '';
 
   html += field_(t('field.name'), '<input type="text" id="inputName" name="name" value="' + attr_(tk.name) + '" required>');
 
@@ -5571,13 +5591,13 @@ function buildFormFieldsHtml_(schema, tk) {
     html += field_(t('field.progress'), '<input type="number" id="inputProgress" name="progress" min="0" max="100" step="5" value="' + attr_(tk.progress || 0) + '"' + lockedAttr + '>');
   }
   if (schema.map.resource) {
-    html += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
+    secAssign += field_(t('field.resource'), buildResourcePickerHtml_(tk.resource));
   }
   if (schema.map.tags) {
-    html += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
+    secAssign += field_(t('field.tags'), buildTagsPickerHtml_(tk.tags));
   }
   if (schema.map.color) {
-    html += field_(t('field.color'), buildColorPickerHtml_(tk.color));
+    secAssign += field_(t('field.color'), buildColorPickerHtml_(tk.color));
   }
 
   if (schema.map.dependencies) {
@@ -5597,7 +5617,7 @@ function buildFormFieldsHtml_(schema, tk) {
              escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</label>';
     }).join('');
 
-    html += field_(
+    secLinks += field_(
       t('field.dependencies'),
       '<div id="dependenciesBox" class="dep-box">' + (options || '<em>' + escapeHtml_(t('hint.noOtherTasks')) + '</em>') + '</div>' +
       (isSummary ? '<div class="field-hint">' + escapeHtml_(t('hint.summaryDependencies')) + '</div>' : '')
@@ -5614,7 +5634,7 @@ function buildFormFieldsHtml_(schema, tk) {
       return '<option value="' + attr_(o.id) + '"' + selected + '>' + escapeHtml_(o.id) + ' \u2014 ' + escapeHtml_(o.name) + '</option>';
     }).join('');
 
-    html += field_(
+    secLinks += field_(
       t('field.parentTask'),
       '<select id="inputParent">' + parentOptionsHtml + '</select>' +
       '<div class="field-hint">' + escapeHtml_(t('hint.parentTask')) + '</div>'
@@ -5630,10 +5650,24 @@ function buildFormFieldsHtml_(schema, tk) {
     var inputHtml = col.header === notesHeader
       ? '<textarea class="extra-field" data-header="' + attr_(col.header) + '" rows="4">' + escapeHtml_(val) + '</textarea>'
       : '<input type="text" class="extra-field" data-header="' + attr_(col.header) + '" value="' + attr_(val) + '">';
-    html += field_(escapeHtml_(col.header), inputHtml);
+    if (col.header === notesHeader) secNotes += field_(escapeHtml_(col.header), inputHtml);
+    else secCustom += field_(escapeHtml_(col.header), inputHtml);
   });
 
-  return html;
+  // G\xE9n\xE9ral et Notes ouverts par d\xE9faut (nom/dates et description sont les
+  // champs les plus \xE9dit\xE9s) ; le reste est repli\xE9.
+  var out = section_(t('section.general'), html, true);
+  if (secAssign) out += section_(t('section.assignment'), secAssign, false);
+  if (secLinks) out += section_(t('section.links'), secLinks, false);
+  if (secNotes) out += section_(t('section.notes'), secNotes, true);
+  if (secCustom) out += section_(t('section.custom'), secCustom, false);
+  return out;
+}
+
+/** Section repliable de la modale de t\xE2che (accord\xE9on natif <details>/<summary>). */
+function section_(title, bodyHtml, open) {
+  return '<details class="form-section"' + (open ? ' open' : '') + '><summary>' + escapeHtml_(title) + '</summary>' +
+         '<div class="form-section-body">' + bodyHtml + '</div></details>';
 }
 
 function field_(label, inputHtml, half) {
