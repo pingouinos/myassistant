@@ -1,0 +1,179 @@
+/**
+ * Porteurs d'une action : des personnes (nom + email de l'annuaire) ou du
+ * texte libre. Dans le Sheet, une personne avec email devient un vrai chip
+ * « personne » Google Sheets (API Sheets, chipRuns) ; la colonne `owner`
+ * garde aussi les noms en texte, `ownerPeople` la liste exacte (JSON).
+ *
+ * Les écritures ligne entière de SheetRepository (setValues) effacent les
+ * chips : `syncOwnerChips` les remet à la lecture des actions, et reprend un
+ * chip ajouté à la main dans le Sheet.
+ */
+
+import { Logger_ } from '@myassistant/core';
+
+export interface OwnerPerson {
+  name: string;
+  email: string;
+}
+
+/** Nettoie la liste saisie : noms vides retirés, une personne par email (ou par nom sans email). */
+export function cleanOwners(people: OwnerPerson[] | undefined): OwnerPerson[] {
+  const seen = new Set<string>();
+  const out: OwnerPerson[] = [];
+  (people || []).forEach(p => {
+    const name = String((p && p.name) || '').trim();
+    const email = String((p && p.email) || '').trim();
+    const key = (email || name).toLowerCase();
+    if (!name && !email) return;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ name: name || email, email });
+  });
+  return out;
+}
+
+/** « Diana, Seb » → personnes sans email (ancienne saisie texte). */
+export function ownersFromText(text: string): OwnerPerson[] {
+  return String(text || '').split(/[,;]/).map(v => v.trim()).filter(Boolean).map(name => ({ name, email: '' }));
+}
+
+export function ownerText(people: OwnerPerson[]): string {
+  return people.map(p => p.name).join(', ');
+}
+
+export interface ChipCell {
+  text: string;
+  runs: { startIndex: number; email: string }[];
+}
+
+/** Contenu de cellule : « @ » à la place de chaque personne avec email, nom en clair sinon. `null` si aucun email. */
+export function chipCell(people: OwnerPerson[]): ChipCell | null {
+  if (!people.some(p => p.email)) return null;
+  let text = '';
+  const runs: ChipCell['runs'] = [];
+  people.forEach((p, i) => {
+    if (i) text += ', ';
+    if (p.email) {
+      runs.push({ startIndex: text.length, email: p.email });
+      text += '@';
+    } else {
+      text += p.name;
+    }
+  });
+  return { text, runs };
+}
+
+export interface OwnerChipRow {
+  id: string;
+  people: OwnerPerson[];
+  /** Emails des chips présents dans la cellule, dans l'ordre. */
+  chipEmails: string[];
+}
+
+export interface OwnerChipPlan {
+  /** Chips à (ré)écrire : effacés par une écriture texte. */
+  write: { id: string; people: OwnerPerson[] }[];
+  /** Chips posés à la main dans le Sheet : deviennent les porteurs de l'action. */
+  adopt: { id: string; people: OwnerPerson[] }[];
+}
+
+const sameEmails = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((e, i) => e.toLowerCase() === b[i].toLowerCase());
+
+export function planOwnerChips(rows: OwnerChipRow[]): OwnerChipPlan {
+  const plan: OwnerChipPlan = { write: [], adopt: [] };
+  rows.forEach(row => {
+    const stored = row.people.filter(p => p.email).map(p => p.email);
+    if (row.chipEmails.length) {
+      if (sameEmails(stored, row.chipEmails)) return;
+      const people = row.chipEmails.map(email =>
+        row.people.find(p => p.email.toLowerCase() === email.toLowerCase()) || { name: email, email });
+      plan.adopt.push({ id: row.id, people });
+    } else if (stored.length) {
+      plan.write.push({ id: row.id, people: row.people });
+    }
+  });
+  return plan;
+}
+
+// --- Apps Script (Sheets avancé) ---------------------------------------------
+
+interface OwnerColumn {
+  sheetId: number;
+  /** 0-based. */
+  column: number;
+  /** Ligne (1-based) de chaque id. */
+  rows: Map<string, number>;
+}
+
+function locate(spreadsheetId: string, sheetName: string): OwnerColumn | null {
+  const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => String(h).trim());
+  const idCol = headers.indexOf('id');
+  const ownerCol = headers.findIndex(h => ['owner', 'Owner/ Involved Persons', 'Owner'].indexOf(h) !== -1);
+  if (idCol === -1 || ownerCol === -1) return null;
+  const ids = sheet.getRange(2, idCol + 1, sheet.getLastRow() - 1, 1).getValues();
+  const rows = new Map<string, number>();
+  ids.forEach((r, i) => { if (r[0]) rows.set(String(r[0]), i + 2); });
+  return { sheetId: sheet.getSheetId(), column: ownerCol, rows };
+}
+
+function columnLetter(index: number): string {
+  let n = index + 1;
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+/** Écrit les chips des porteurs avec email ; une erreur (service Sheets absent…) est journalisée, pas levée. */
+export function writeOwnerChips(spreadsheetId: string, sheetName: string, entries: { id: string; people: OwnerPerson[] }[]): void {
+  const cells = entries.map(e => ({ id: e.id, cell: chipCell(e.people) })).filter(e => e.cell);
+  if (!cells.length) return;
+  try {
+    const where = locate(spreadsheetId, sheetName);
+    if (!where) return;
+    const requests = cells.filter(c => where.rows.has(c.id)).map(c => {
+      const row = where.rows.get(c.id)! - 1;
+      return {
+        updateCells: {
+          range: { sheetId: where.sheetId, startRowIndex: row, endRowIndex: row + 1, startColumnIndex: where.column, endColumnIndex: where.column + 1 },
+          rows: [{ values: [{
+            userEnteredValue: { stringValue: c.cell!.text },
+            chipRuns: c.cell!.runs.map(r => ({ startIndex: r.startIndex, chip: { personProperties: { email: r.email } } }))
+          }] }],
+          fields: 'userEnteredValue,chipRuns'
+        }
+      };
+    });
+    if (requests.length) Sheets.Spreadsheets!.batchUpdate({ requests } as GoogleAppsScript.Sheets.Schema.BatchUpdateSpreadsheetRequest, spreadsheetId);
+  } catch (e) {
+    Logger_.warn('backlog.owners', 'Chips porteurs non écrits', e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** Emails des chips « personne » de la colonne porteur, par id d'action ; `null` si illisible. */
+export function readOwnerChipEmails(spreadsheetId: string, sheetName: string): Map<string, string[]> | null {
+  try {
+    const where = locate(spreadsheetId, sheetName);
+    if (!where) return null;
+    const letter = columnLetter(where.column);
+    const res = Sheets.Spreadsheets!.get(spreadsheetId, {
+      ranges: [`'${sheetName.replace(/'/g, "''")}'!${letter}2:${letter}`],
+      fields: 'sheets.data.rowData.values.chipRuns'
+    });
+    const rowData = (((res.sheets || [])[0] || {}).data || [])[0]?.rowData || [];
+    const byRow = new Map<number, string[]>();
+    rowData.forEach((r, i) => {
+      const value = (r.values || [])[0] as { chipRuns?: { chip?: { personProperties?: { email?: string } } }[] } | undefined;
+      const emails = ((value && value.chipRuns) || []).map(c => c.chip?.personProperties?.email || '').filter(Boolean);
+      if (emails.length) byRow.set(i + 2, emails);
+    });
+    const out = new Map<string, string[]>();
+    where.rows.forEach((row, id) => out.set(id, byRow.get(row) || []));
+    return out;
+  } catch (e) {
+    Logger_.warn('backlog.owners', 'Chips porteurs illisibles', e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}

@@ -913,3 +913,42 @@ tbody tr:hover {
   width: max-content;
   max-width: 420px;
 }
+
+/* Porteurs : chip « personne », comme dans Google Sheets / Docs. */
+.chip.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  background: #e8f0fe;
+  border-color: #d2e3fc;
+  color: #174ea6;
+  border-radius: 999px;
+}
+
+.chip.person-chip.no-email {
+  background: #f1f3f4;
+  border-color: #e0e0e0;
+  color: var(--text-main);
+}
+
+.person-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.person-chip.no-email .person-avatar {
+  background: #9aa0a6;
+}
+
+.person-inline {
+  white-space: nowrap;
+}
