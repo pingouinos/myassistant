@@ -65,12 +65,12 @@ describe('planTasksSync', () => {
 
   it('does nothing when both sides agree', () => {
     const plan = planTasksSync([task({ completed: true })], [action({ done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [] });
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] });
   });
 
   it('ignores actions that are not linked to Google Tasks', () => {
     const plan = planTasksSync([], [action({ sourceId: '' , done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [] });
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [] });
   });
 });
 
