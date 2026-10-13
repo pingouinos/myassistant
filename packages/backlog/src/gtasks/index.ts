@@ -10,6 +10,7 @@
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
 import { ActionEntity, actionsRepo, matchCode, resolveStatusCode } from '../service';
 import { readGmailLabels } from '../service/projects';
+import { DEFAULT_PRIORITY } from '../service/choices';
 import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
 
 const TRIGGER_HANDLER = 'onSyncGoogleTasks';
@@ -104,7 +105,7 @@ export function syncGoogleTasks(): TasksSyncResult {
       owner,
       dueDate: gtaskDueDate(task.due),
       statusCode: notStarted,
-      priority: 'Medium',
+      priority: DEFAULT_PRIORITY,
       frequency: '',
       type: 'Google Tasks',
       comments: task.notes,

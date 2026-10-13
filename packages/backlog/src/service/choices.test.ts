@@ -25,3 +25,20 @@ describe('normalizeChoice', () => {
     expect(normalizeChoice('type', undefined)).toBe('');
   });
 });
+
+describe('normalizeChoice priority', () => {
+  it('maps High/Medium/Low and their French spellings onto P1/P2/P3', () => {
+    expect(normalizeChoice('priority', 'High')).toBe('P1');
+    expect(normalizeChoice('priority', 'Moyenne')).toBe('P2');
+    expect(normalizeChoice('priority', 'basse')).toBe('P3');
+  });
+
+  it('keeps P0–P3 as they are, whatever the case', () => {
+    expect(normalizeChoice('priority', 'p0')).toBe('P0');
+    expect(normalizeChoice('priority', 'P3')).toBe('P3');
+  });
+
+  it('maps critical/urgent onto P0', () => {
+    expect(normalizeChoice('priority', 'Critique')).toBe('P0');
+  });
+});

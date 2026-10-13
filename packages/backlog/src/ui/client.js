@@ -85,9 +85,10 @@ const STRINGS = {
     'placeholder.description': "Description détaillée de l'action...",
     'picker.searchType': 'Email, Meeting… (Entrée ajoute une nouvelle valeur)',
     'placeholder.notes': 'Notes additionnelles ou détails techniques...',
-    'priority.high': 'Haute',
-    'priority.medium': 'Moyenne',
-    'priority.low': 'Basse',
+    'priority.p0': 'P0 · Critique',
+    'priority.p1': 'P1 · Haute',
+    'priority.p2': 'P2 · Moyenne',
+    'priority.p3': 'P3 · Basse',
     'status.notStarted': 'Non commencé',
     'status.inProgress': 'En cours',
     'status.waiting': 'En attente',
@@ -226,9 +227,10 @@ const STRINGS = {
     'placeholder.description': 'Detailed description of the action...',
     'picker.searchType': 'Email, Meeting… (Enter adds a new value)',
     'placeholder.notes': 'Additional notes or technical details...',
-    'priority.high': 'High',
-    'priority.medium': 'Medium',
-    'priority.low': 'Low',
+    'priority.p0': 'P0 · Critical',
+    'priority.p1': 'P1 · High',
+    'priority.p2': 'P2 · Medium',
+    'priority.p3': 'P3 · Low',
     'status.notStarted': 'Not started',
     'status.inProgress': 'In progress',
     'status.waiting': 'Waiting',
@@ -304,9 +306,10 @@ const STATUS_LABEL_KEYS = {
   'Done': 'status.done'
 };
 const PRIORITY_LABEL_KEYS = {
-  'High': 'priority.high',
-  'Medium': 'priority.medium',
-  'Low': 'priority.low'
+  'P0': 'priority.p0',
+  'P1': 'priority.p1',
+  'P2': 'priority.p2',
+  'P3': 'priority.p3'
 };
 
 let currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
@@ -1154,8 +1157,9 @@ function dueBadge(action) {
 
 function priorityBadge(action) {
   const p = String(action.priority || '').toLowerCase();
-  if (['high', 'haute', 'p1'].indexOf(p) === -1) return '';
-  return `<span class="badge-item prio-high" title="${escapeHtml(t('form.priority'))}">▲ ${escapeHtml(priorityLabel(action.priority))}</span>`;
+  if (['p0', 'p1'].indexOf(p) === -1) return '';
+  // Sur la carte, le code seul (P0/P1) suffit : le libellé complet est dans l'infobulle.
+  return `<span class="badge-item prio-high" title="${escapeHtml(t('form.priority') + ' : ' + priorityLabel(action.priority))}">▲ ${escapeHtml(action.priority)}</span>`;
 }
 
 /** Porteurs d'une carte : pastilles rondes à initiales (survol = nom et email). */
@@ -1217,7 +1221,7 @@ function openModalForCreate() {
   fillChoiceSelect('inputFrequency', 'frequency', '');
   setPicker('inputType', []);
   setDueDate('');
-  setSelectValue('inputPriority', '', 'Medium');
+  setSelectValue('inputPriority', '', 'P2');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
@@ -1238,7 +1242,7 @@ function openModalForEdit(id) {
   fillChoiceSelect('inputFrequency', 'frequency', action.frequency);
   setPicker('inputType', splitTypes(action.type));
   setDueDate(action.dueDate);
-  setSelectValue('inputPriority', action.priority, 'Medium');
+  setSelectValue('inputPriority', action.priority, 'P2');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
 

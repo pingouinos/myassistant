@@ -410,6 +410,10 @@ main {
   margin-bottom: 6px;
 }
 
+.prio-P0 {
+  border-left-color: #7f1d1d;
+}
+
 .prio-Haute,
 .prio-High,
 .prio-P1 {

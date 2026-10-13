@@ -2,13 +2,17 @@
 // Les anciennes saisies (souvent en français : « Hebdo », « Réunion »…) sont
 // ramenées à la valeur anglaise ; une valeur inconnue est conservée telle quelle.
 // Nature accepte plusieurs valeurs, séparées par des virgules (« Email, Meeting »).
+// Priorité : échelle P0 (critique) à P3 (basse) ; High/Medium/Low sont ramenés à P1/P2/P3.
 
-export type ChoiceField = 'frequency' | 'type';
+export type ChoiceField = 'frequency' | 'type' | 'priority';
 
 export const CHOICE_VALUES: Record<ChoiceField, string[]> = {
   frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
-  type: ['Email', 'Meeting', 'Presentation', 'Files update']
+  type: ['Email', 'Meeting', 'Presentation', 'Files update'],
+  priority: ['P0', 'P1', 'P2', 'P3']
 };
+
+export const DEFAULT_PRIORITY = 'P2';
 
 const SYNONYMS: Record<ChoiceField, Record<string, string[]>> = {
   frequency: {
@@ -23,6 +27,12 @@ const SYNONYMS: Record<ChoiceField, Record<string, string[]>> = {
     Meeting: ['reunion', 'point'],
     Presentation: ['pres', 'slides'],
     'Files update': ['file update', 'files', 'mise a jour fichiers', 'mise a jour des fichiers']
+  },
+  priority: {
+    P0: ['critical', 'critique', 'urgent', 'urgente', 'bloquant', 'blocker'],
+    P1: ['high', 'haute', 'elevee', 'eleve', 'important'],
+    P2: ['medium', 'moyenne', 'moyen', 'normal', 'normale'],
+    P3: ['low', 'basse', 'bas', 'faible']
   }
 };
 

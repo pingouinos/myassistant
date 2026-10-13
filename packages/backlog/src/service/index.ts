@@ -10,7 +10,7 @@ import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel } from '@m
 import {
   GmailLabel, ProjectRef, LabelRefs, planProjectRefresh, planLabelsRefresh, readGmailLabels, resolveProjectRef, resolveLabelRefs
 } from './projects';
-import { normalizeChoice } from './choices';
+import { normalizeChoice, DEFAULT_PRIORITY } from './choices';
 import { normalizeDueDate } from './dates';
 import { OwnerPerson, cleanOwners, ownerText, ownersFromText, planOwnerChips, readOwnerChipEmails, writeOwnerChips } from './owners';
 
@@ -171,12 +171,14 @@ export function listActions(): ActionPayload[] {
   // Gmail maître : un label renommé dans Gmail renomme le projet des actions, en une seule écriture.
   const patches: Record<string, { id: string } & Partial<ActionEntity>> = {};
   const patchOf = (id: string) => (patches[id] = patches[id] || { id });
-  // Fréquence/Nature en anglais : les anciennes saisies (« Hebdo »…) sont réécrites une fois.
+  // Fréquence/Nature en anglais, priorité en P0–P3 : les anciennes saisies (« Hebdo », « High »…) sont réécrites une fois.
   actions.forEach(a => {
     const frequency = normalizeChoice('frequency', a.frequency);
     const type = normalizeChoice('type', a.type);
     if (frequency !== (a.frequency || '')) patchOf(a.id).frequency = frequency;
     if (type !== (a.type || '')) patchOf(a.id).type = type;
+    const priority = normalizeChoice('priority', a.priority);
+    if (priority !== (a.priority || '')) patchOf(a.id).priority = priority;
   });
   const labels = readGmailLabels();
   if (labels) {
@@ -222,7 +224,7 @@ export function createAction(payload: ActionPayload): ActionPayload {
     ownerPeople: ownersFor(payload),
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status || 'Not started'),
-    priority: payload.priority || 'Medium',
+    priority: normalizeChoice('priority', payload.priority) || DEFAULT_PRIORITY,
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
@@ -251,7 +253,7 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     ownerPeople: ownersFor(payload),
     dueDate: payload.dueDate || '',
     statusCode: resolveStatusCode(payload.status),
-    priority: payload.priority,
+    priority: normalizeChoice('priority', payload.priority),
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || ''
