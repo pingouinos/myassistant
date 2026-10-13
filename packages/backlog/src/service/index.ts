@@ -11,6 +11,7 @@ import {
   GmailLabel, ProjectRef, LabelRefs, planProjectRefresh, planLabelsRefresh, readGmailLabels, resolveProjectRef, resolveLabelRefs
 } from './projects';
 import { normalizeChoice } from './choices';
+import { normalizeDueDate } from './dates';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
@@ -89,7 +90,7 @@ function toPayload(entity: ActionEntity): ActionPayload {
     labels: entity.labels || [],
     description: entity.description,
     owner: entity.owner,
-    dueDate: entity.dueDate,
+    dueDate: normalizeDueDate(entity.dueDate),
     status: status?.label || entity.statusCode,
     priority: entity.priority,
     frequency: entity.frequency,

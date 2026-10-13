@@ -167,11 +167,14 @@
       <div class="form-row form-row-3">
         <div class="form-group">
           <label for="inputOwner" data-i18n="form.owner"></label>
-          <input type="text" id="inputOwner" required data-i18n-placeholder="placeholder.owner">
+          <div class="chip-picker owner-picker">
+            <input type="text" id="inputOwner" required autocomplete="off" data-i18n-placeholder="placeholder.owner">
+            <div class="tag-suggest" id="ownerSuggest" role="listbox"></div>
+          </div>
         </div>
         <div class="form-group">
           <label for="inputDueDate" data-i18n="form.dueDate"></label>
-          <input type="text" id="inputDueDate" data-i18n-placeholder="placeholder.dueDate">
+          <input type="date" id="inputDueDate">
         </div>
         <div class="form-group">
           <label for="inputPriority" data-i18n="form.priority"></label>
@@ -199,8 +202,8 @@
           <select id="inputFrequency"></select>
         </div>
         <div class="form-group">
-          <label for="inputType" data-i18n="form.nature"></label>
-          <select id="inputType"></select>
+          <label data-i18n="form.nature"></label>
+          <div id="inputTypePicker" class="chip-picker"></div>
         </div>
       </div>
 
