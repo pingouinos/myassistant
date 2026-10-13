@@ -29,6 +29,8 @@ export interface ActionEntity extends Entity {
   comments: string;
   /** Hérité de l'ancien connecteur notes de réunion (retiré, D-022) : vide pour toute nouvelle action, conservé pour ne pas perdre l'existant. */
   sourceId: string;
+  /** Lien d'origine d'une action venue de Google Tasks (mail, document, tâche), pour la traçabilité (D-023). */
+  sourceUrl?: string;
 }
 
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
@@ -49,6 +51,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   type: { column: 'type', type: 'string', aliases: ['Action Type', 'Nature'] },
   comments: { column: 'comments', type: 'string', aliases: ['Notes'] },
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
+  sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
   updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
   status: { column: 'status', type: 'string', autoCreate: true }
@@ -72,6 +75,8 @@ export interface ActionPayload {
   frequency: string;
   type: string;
   comments: string;
+  /** Lecture seule : lien d'origine (Google Tasks), vide sinon. */
+  sourceUrl?: string;
 }
 
 function toPayload(entity: ActionEntity): ActionPayload {
@@ -88,7 +93,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     priority: entity.priority,
     frequency: entity.frequency,
     type: entity.type,
-    comments: entity.comments
+    comments: entity.comments,
+    sourceUrl: entity.sourceUrl || ''
   };
 }
 

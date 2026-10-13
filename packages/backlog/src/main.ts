@@ -20,6 +20,7 @@ import {
 import { DecisionEntry } from '@myassistant/core';
 import { installBacklog, InstallResult, checkBacklogSetup, SetupReport } from './install';
 import { CONFIG_FIELDS, getConfigValues, setConfigValues, ConfigFieldDescriptor } from '@myassistant/core';
+import { syncGoogleTasks, syncGoogleTasksTrigger, isAutoSyncEnabled, setAutoSync, TasksSyncResult } from './gtasks';
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
@@ -34,6 +35,11 @@ export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
     .setTitle('MyAssistant-Backlog')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/** Déclencheur temporel de la synchro Google Tasks (installé depuis les Réglages). */
+export function onSyncGoogleTasks(): void {
+  syncGoogleTasksTrigger();
 }
 
 export const api = {
@@ -92,5 +98,15 @@ export const api = {
   /** « Vérifier l'installation » : onglets présents, manquants ou incomplets dans MyAssistant_Data. */
   checkSetup(): SetupReport {
     return checkBacklogSetup();
+  },
+  // --- Google Tasks (D-023) ----------------------------------------------------
+  syncGoogleTasks(): TasksSyncResult {
+    return syncGoogleTasks();
+  },
+  getTasksAutoSync(): boolean {
+    return isAutoSyncEnabled();
+  },
+  setTasksAutoSync(enabled: boolean): boolean {
+    return setAutoSync(enabled);
   }
 };

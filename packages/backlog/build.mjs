@@ -24,6 +24,10 @@ const footerFunctions = [
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',
   'function api_installBacklog() { return App.api.installBacklog(); }',
   'function api_checkSetup() { return App.api.checkSetup(); }',
+  'function onSyncGoogleTasks() { return App.onSyncGoogleTasks(); }',
+  'function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }',
+  'function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }',
+  'function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }',
   'function version() { return BUILD_INFO; }'
 ];
 

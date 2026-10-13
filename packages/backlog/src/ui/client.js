@@ -34,6 +34,13 @@ const STRINGS = {
     'install.run': 'Installer / mettre à jour',
     'install.done': 'MyAssistant_Data prêt et enregistré.',
     'install.alreadyDone': 'MyAssistant_Data déjà configuré.',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.desc': 'Importe tes tâches Google ouvertes comme actions, puis garde leur état aligné : terminer d\'un côté termine de l\'autre. Une liste qui porte le nom d\'un label Gmail range ses tâches dans ce projet.',
+    'gtasks.run': 'Synchroniser maintenant',
+    'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
+    'gtasks.done': '{created} tâche(s) importée(s), {closedInBacklog} action(s) terminée(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} tâche(s) terminée(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
+    'gtasks.autoOn': 'Synchro automatique activée.',
+    'gtasks.autoOff': 'Synchro automatique désactivée.',
     'check.run': 'Vérifier l\'installation',
     'check.noData': 'MyAssistant_Data n\'est pas configuré : clique sur « Installer / mettre à jour ».',
     'check.allOk': 'Tout est en place.',
@@ -54,6 +61,8 @@ const STRINGS = {
     'form.project': 'Projet',
     'form.labels': 'Autres labels Gmail',
     'labels.none': 'Aucun label Gmail disponible.',
+    'source.open': 'Ouvrir l\'origine (mail, document ou tâche Google)',
+    'source.link': '🔗 Ouvrir l\'origine de cette tâche',
     'form.owner': 'Porteur',
     'form.description': 'Description',
     'form.frequency': 'Fréquence',
@@ -164,6 +173,13 @@ const STRINGS = {
     'install.run': 'Install / update',
     'install.done': 'MyAssistant_Data ready and saved.',
     'install.alreadyDone': 'MyAssistant_Data already configured.',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a Gmail label files its tasks under that project.',
+    'gtasks.run': 'Sync now',
+    'gtasks.auto': 'Sync automatically every 15 minutes',
+    'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
+    'gtasks.autoOn': 'Automatic sync on.',
+    'gtasks.autoOff': 'Automatic sync off.',
     'check.run': 'Check installation',
     'check.noData': 'MyAssistant_Data is not configured: click "Install / update".',
     'check.allOk': 'Everything is in place.',
@@ -184,6 +200,8 @@ const STRINGS = {
     'form.project': 'Project',
     'form.labels': 'Other Gmail labels',
     'labels.none': 'No Gmail label available.',
+    'source.open': 'Open the origin (email, document or Google task)',
+    'source.link': '🔗 Open where this task came from',
     'form.owner': 'Owner',
     'form.description': 'Description',
     'form.frequency': 'Frequency',
@@ -552,6 +570,7 @@ function renderKanban() {
         <div class="card-title">
           ${escapeHtml(action.description)}
           ${action.comments ? `<span class="tooltip-icon" title="${escapeHtml(t('tooltip.hasNotes'))}">📝</span>` : ''}
+          ${sourceLink(action)}
         </div>
         <div class="card-tags">
           ${labelTags(action)}
@@ -599,6 +618,7 @@ function renderTable() {
         ${escapeHtml(action.description)}
         ${action.comments ? `<span class="tooltip-icon" data-tooltip="${escapeHtml(action.comments)}">📝</span>` : ''}
         ${(action.labels || []).length ? `<div class="card-tags">${labelTags(action)}</div>` : ''}
+        ${sourceLink(action)}
       </td>
       <td>${escapeHtml(action.owner)}</td>
       <td><span class="tag tag-freq">${escapeHtml(action.frequency || '-')}</span></td>
@@ -738,6 +758,27 @@ function fillLabelPicker(current) {
     : `<span class="empty">${escapeHtml(t('labels.none'))}</span>`;
 }
 
+// Traçabilité (D-023) : lien vers le mail, le document ou la tâche Google
+// d'où vient l'action. Seuls les liens http(s) sont rendus cliquables.
+function safeUrl(url) {
+  return /^https?:\/\//i.test(url || '') ? url : '';
+}
+
+function sourceLink(action) {
+  const url = safeUrl(action.sourceUrl);
+  return url
+    ? `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">🔗</a>`
+    : '';
+}
+
+function showActionSource(action) {
+  const link = document.getElementById('actionSourceLink');
+  const url = safeUrl(action && action.sourceUrl);
+  link.style.display = url ? '' : 'none';
+  link.href = url || '#';
+  link.textContent = t('source.link');
+}
+
 function collapseActionSections() {
   document.querySelectorAll('#actionForm details.form-section').forEach(d => { d.open = false; });
 }
@@ -748,6 +789,7 @@ function openModalForCreate() {
   fillLabelPicker([]);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = '';
+  showActionSource(null);
   document.getElementById('inputOwner').value = '';
   document.getElementById('inputDescription').value = '';
   document.getElementById('inputFrequency').value = '';
@@ -770,6 +812,7 @@ function openModalForEdit(id) {
   fillLabelPicker(action.labels || []);
   document.querySelector('#actionForm details.form-section').open = true;
   document.getElementById('editActionId').value = action.id;
+  showActionSource(action);
   document.getElementById('inputOwner').value = action.owner || '';
   document.getElementById('inputDescription').value = action.description || '';
   document.getElementById('inputFrequency').value = action.frequency || '';
@@ -816,7 +859,13 @@ function openSettingsModal() {
   status.textContent = t('common.loading');
   container.innerHTML = '';
   document.getElementById('setupReport').innerHTML = '';
+  document.getElementById('gtasksReport').innerHTML = '';
   document.getElementById('settingsModal').classList.add('active');
+
+  google.script.run
+    .withSuccessHandler(function (enabled) { document.getElementById('gtasksAuto').checked = !!enabled; })
+    .withFailureHandler(function () {})
+    .api_getTasksAutoSync();
 
   google.script.run
     .withSuccessHandler(function (fields) {
@@ -900,6 +949,37 @@ function handleCheckSetup(prefix) {
       report.textContent = t('common.error') + err.message;
     })
     .api_checkSetup();
+}
+
+/** Synchro Google Tasks ↔ actions (voir packages/backlog/src/gtasks/). */
+function handleSyncGoogleTasks() {
+  var report = document.getElementById('gtasksReport');
+  report.textContent = t('common.loading');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r)) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_syncGoogleTasks();
+}
+
+function handleToggleTasksAutoSync() {
+  var box = document.getElementById('gtasksAuto');
+  var report = document.getElementById('gtasksReport');
+  report.textContent = t('common.saving');
+  google.script.run
+    .withSuccessHandler(function (enabled) {
+      box.checked = !!enabled;
+      report.textContent = t(enabled ? 'gtasks.autoOn' : 'gtasks.autoOff');
+    })
+    .withFailureHandler(function (err) {
+      box.checked = !box.checked;
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_setTasksAutoSync(box.checked);
 }
 
 function handleSaveSettings() {
