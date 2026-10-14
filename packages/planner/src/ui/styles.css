@@ -908,3 +908,25 @@ main {
 .ta-flag.late { background: #fdecec; color: #c9372c; }
 .ta-flag.blocked { background: #fff4e5; color: #a54800; }
 .ta-flag.done { background: #e6f4ea; color: #1f845a; }
+
+/* Versions figées et dérive. */
+.drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
+.drift-bar[hidden] { display: none; }
+.drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }
+.drift-bar #driftSummary { flex: 1; }
+.drift-badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: middle; }
+.drift-badge.late { background: #fdecec; color: #c9372c; }
+.drift-badge.early { background: #e6f4ea; color: #1f845a; }
+.drift-badge.added { background: #f1f2f4; color: #626f86; }
+.baseline-bar { position: absolute; height: 5px; border-radius: 3px; background: #8590a2; opacity: 0.55; pointer-events: none; z-index: 1; }
+.freeze-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.freeze-row { display: flex; gap: 8px; }
+.freeze-row input { flex: 1; }
+.freeze-form input { padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 6px; font: inherit; }
+.versions-tree { display: flex; flex-direction: column; gap: 6px; }
+.version-node { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
+.version-node.active { border-color: #0c66e4; background: #e9f2ff; }
+.version-main { flex: 1; min-width: 0; }
+.version-name { font-weight: 600; }
+.version-meta, .version-note { font-size: 12px; color: #626f86; }
+.drift-h { font-size: 13px; margin: 12px 0 6px; }

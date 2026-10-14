@@ -471,6 +471,28 @@ dépendances contre actions de quelques jours synchronisées avec Google Tasks) 
 besoin est de voir pourquoi une tâche dérive, ce qu'un lien suffit à montrer. Assouplit
 D-022 : backlog lit un autre classeur, mais n'y écrit jamais.
 
+
+## D-027 — Versions figées du planning, en arbre, sans l'historique de Google Sheets
+
+**Date** : 2026-10-14 · **Statut** : actée (étape 1) · **Réf.** : D-026
+
+**Décision.** Figer un planning enregistre l'état de chaque tâche (nom, parent, dates,
+avancement, ressource) dans un onglet `Versions` du classeur planning, créé au premier
+figeage : une ligne par tâche et par version, avec `versionId` (`V1`, `V2`…), nom,
+`parentId`, date, auteur et note. Le `parentId` (par défaut la dernière version figée)
+forme un arbre, comme des commits. Comparer le planning courant à une version donne
+l'écart de fin par tâche (jours calendaires), la dérive de la fin du projet, les tâches
+ajoutées ou supprimées ; les actions de backlog liées en retard ou bloquées (D-026)
+expliquent ce qui glisse. Étape 2 prévue : scénarios = branches créées depuis une
+version, que l'on adopte (devient le planning courant) ou abandonne ; pas de fusion
+ligne à ligne.
+
+**Pourquoi.** L'historique de Google Sheets ne convient pas : l'API ne permet ni de
+nommer une révision ni d'en lire le contenu de façon fiable, Google regroupe les
+révisions à sa guise, et il couvre tout le classeur. La fusion façon git est écartée :
+des dates en cascade donnent des conflits pénibles pour un gain faible, on choisit un
+scénario plutôt qu'on n'en fusionne deux.
+
 ---
 
 ## Points ouverts
