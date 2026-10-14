@@ -1430,3 +1430,19 @@ main { position: relative; }
 }
 .sort-select:hover { background: rgba(255, 255, 255, 0.32); }
 .sort-select option { color: var(--trello-text); background: #fff; }
+
+/* Lecture seule (D-029) : ni création, ni réglages ; badge dans l'en-tête. */
+.readonly-badge { display: none; }
+body.readonly .readonly-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+body.readonly .edit-only,
+body.readonly .btn-settings { display: none !important; }

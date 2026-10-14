@@ -10,6 +10,10 @@
 // ----------------------------------------------------------------------
 const LANG_STORAGE_KEY = 'myassistant_lang';
 
+// Lecture seule (D-029) : rôle injecté par doGet. Le serveur refuse de toute
+// façon les modifications ; l'interface évite seulement de les proposer.
+const CAN_EDIT = !(typeof BACKLOG_ACCESS === 'object' && BACKLOG_ACCESS && BACKLOG_ACCESS.canEdit === false);
+
 const STRINGS = {
   fr: {
     'filter.projects': 'Projets',
@@ -116,6 +120,10 @@ const STRINGS = {
     'status.blocked': 'Bloqué',
     'status.done': 'Terminé',
     'tooltip.editAction': "Éditer l'action",
+    'tooltip.viewAction': "Voir l'action",
+    'modal.viewActionTitle': 'Action {id}',
+    'access.readonly': 'Lecture seule',
+    'access.readonlyTitle': 'Tu consultes ce backlog en lecture seule.',
     'action.delete': 'Supprimer',
     'confirm.deleteAction': 'Supprimer l\'action {id} « {title} » ?',
     'confirm.deleteActionGtask': '\nSa tâche Google Tasks sera supprimée aussi.',
@@ -284,6 +292,10 @@ const STRINGS = {
     'status.blocked': 'Blocked',
     'status.done': 'Done',
     'tooltip.editAction': 'Edit action',
+    'tooltip.viewAction': 'View action',
+    'modal.viewActionTitle': 'Action {id}',
+    'access.readonly': 'Read-only',
+    'access.readonlyTitle': 'You are viewing this backlog read-only.',
     'action.delete': 'Delete',
     'confirm.deleteAction': 'Delete action {id} "{title}"?',
     'confirm.deleteActionGtask': '\nIts Google Tasks task will be deleted too.',
@@ -458,6 +470,7 @@ function sortActions(list) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  if (!CAN_EDIT) document.body.classList.add('readonly');
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
@@ -769,7 +782,7 @@ function renderKanban() {
     actionsForStatus.forEach(action => {
       const card = document.createElement('div');
       card.className = `card prio-${action.priority}`;
-      card.setAttribute('draggable', 'true');
+      if (CAN_EDIT) card.setAttribute('draggable', 'true');
 
       if (action.comments && action.comments.trim() !== '') {
         card.setAttribute('data-tooltip', t('note.prefix') + action.comments);
@@ -777,7 +790,7 @@ function renderKanban() {
 
       card.title = action.id;
       card.innerHTML = `
-        <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">✎</button>
+        <button class="btn-edit-card" title="${escapeHtml(t(CAN_EDIT ? 'tooltip.editAction' : 'tooltip.viewAction'))}">${CAN_EDIT ? '✎' : '👁'}</button>
         ${(action.project || (action.labels || []).length) ? `<div class="card-labels">
           ${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}${labelTags(action)}
         </div>` : ''}
@@ -840,12 +853,12 @@ function renderTable() {
       <td>${escapeHtml(formatDueDate(action.dueDate))}</td>
       <td><span class="badge" style="background:#f3f4f6;">${escapeHtml(priorityLabel(action.priority))}</span></td>
       <td>
-        <select class="status-select" style="padding:4px 8px;">
+        <select class="status-select" style="padding:4px 8px;" ${CAN_EDIT ? '' : 'disabled'}>
           ${STATUSES.map(s => `<option value="${s}" ${s === action.status ? 'selected' : ''}>${escapeHtml(statusLabel(s))}</option>`).join('')}
         </select>
       </td>
       <td>
-        <button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">🖊️</button>
+        <button class="btn-edit-row" style="cursor:pointer; border:none; background:none;">${CAN_EDIT ? '🖊️' : '👁'}</button>
       </td>
     `;
 
@@ -869,6 +882,7 @@ function switchView(view) {
 }
 
 function updateStatusOptimistic(id, newStatus) {
+  if (!CAN_EDIT) return;
   const targetAction = rawActionsData.find(a => String(a.id) === String(id));
   if (!targetAction || targetAction.status === newStatus) return;
 
@@ -1557,10 +1571,19 @@ function openModalForEdit(id) {
   document.getElementById('inputFile').value = action.file || '';
   preparePlanningField(action.planningTaskRef || '', action.planningTask || '');
 
-  document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
+  document.getElementById('modalTitle').textContent = t(CAN_EDIT ? 'modal.editActionTitle' : 'modal.viewActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
   document.getElementById('btnDeleteAction').style.display = '';
+  if (!CAN_EDIT) setActionFormReadonly();
   document.getElementById('actionModal').classList.add('active');
+}
+
+/** Lecteur : champs grisés, ni enregistrement ni suppression. */
+function setActionFormReadonly() {
+  document.querySelectorAll('#actionForm input, #actionForm textarea, #actionForm select').forEach(el => { el.disabled = true; });
+  ['inputProject', 'inputLabels', 'inputOwner', 'inputType'].forEach(id => setPickerDisabled(id, true));
+  document.getElementById('btnSubmitForm').style.display = 'none';
+  document.getElementById('btnDeleteAction').style.display = 'none';
 }
 
 function closeModal() {
@@ -1980,10 +2003,11 @@ function openDecisionModalForEdit(id) {
 
 
   const frozen = d.statut !== 'candidate';
-  setDecisionFormReadonly(frozen);
-  document.getElementById('btnConfirmDecision').style.display = d.statut === 'candidate' ? '' : 'none';
-  document.getElementById('btnRevokeDecision').style.display = d.statut === 'candidate' || d.statut === 'confirmed' ? '' : 'none';
-  document.getElementById('btnSupersedeDecision').style.display = d.statut === 'confirmed' ? '' : 'none';
+  setDecisionFormReadonly(frozen || !CAN_EDIT);
+  document.getElementById('decisionFrozenBanner').style.display = frozen ? 'block' : 'none';
+  document.getElementById('btnConfirmDecision').style.display = CAN_EDIT && d.statut === 'candidate' ? '' : 'none';
+  document.getElementById('btnRevokeDecision').style.display = CAN_EDIT && (d.statut === 'candidate' || d.statut === 'confirmed') ? '' : 'none';
+  document.getElementById('btnSupersedeDecision').style.display = CAN_EDIT && d.statut === 'confirmed' ? '' : 'none';
 
   document.getElementById('decisionModal').classList.add('active');
 }

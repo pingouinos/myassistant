@@ -66,7 +66,7 @@
         <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
       </div>
 
-      <button class="btn-primary" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
+      <button class="btn-primary edit-only" onclick="openModalForCreate()" data-i18n="action.newAction"></button>
     </div>
 
     <div id="decisionsFilters" class="mode-pane" style="display:none;">
@@ -94,13 +94,14 @@
         </div>
       </div>
 
-      <button class="btn-primary" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
+      <button class="btn-primary edit-only" onclick="openDecisionModalForCreate()" data-i18n="decision.new"></button>
     </div>
     <div class="lang-switch" id="lang-switch">
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
-    <button type="button" class="btn-icon" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">⚙️</button>
+    <span class="readonly-badge" data-i18n="access.readonly" data-i18n-title="access.readonlyTitle"></span>
+    <button type="button" class="btn-icon btn-settings" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">⚙️</button>
   </div>
 </header>
 
@@ -368,4 +369,5 @@
 
 <div id="toast"></div>
 
+<script>var BACKLOG_ACCESS = /*__ACCESS__*/null;</script>
 <script>/*__JS__*/</script>

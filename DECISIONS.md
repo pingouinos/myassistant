@@ -493,6 +493,25 @@ révisions à sa guise, et il couvre tout le classeur. La fusion façon git est 
 des dates en cascade donnent des conflits pénibles pour un gain faible, on choisit un
 scénario plutôt qu'on n'en fusionne deux.
 
+
+---
+
+### D-029 — backlog partagé en lecture seule
+
+**Décision.** backlog reste exécuté au nom de son propriétaire (celui qui a déployé) :
+lui seul modifie, et les projets, labels Gmail et la synchro Google Tasks restent les
+siens. Le réglage « Lecteurs » (`BACKLOG_READERS`) liste les adresses autorisées à
+consulter sans modifier ; une entrée « @domaine.com » ouvre tout le domaine. Toute
+autre personne voit une page « Accès refusé ». Chaque appel serveur vérifie le rôle
+(`service/access.ts`) ; l'interface masque création, réglages, glisser-déposer et
+enregistrement, et ouvre les fiches en consultation.
+
+**Pourquoi.** Partager la consultation sans ouvrir la question de la synchro Tasks
+multi-utilisateur. L'exécution « en tant qu'utilisateur » aurait donné à chacun ses
+propres labels et ses propres Tasks, et obligé à partager le classeur en écriture.
+Rôles éditeurs (comme planner) à ajouter plus tard si besoin, sur la même base.
+Le déploiement doit être ouvert aux lecteurs (« Toute personne du domaine ») ; hors
+domaine Workspace, Apps Script ne transmet pas l'adresse du visiteur, qui est alors refusé.
 ---
 
 ## Points ouverts
