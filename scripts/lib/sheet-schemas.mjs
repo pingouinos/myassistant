@@ -162,24 +162,3 @@ export const PLANNER_SAMPLE_TASKS = [
 
 export const PLANNER_RESOURCES_HEADERS = ['Name'];
 export const PLANNER_SAMPLE_RESOURCES = [['Alice'], ['Bob'], ['Chloe'], ['David']];
-
-// Voir packages/planner/src/service/tags.ts (AUTO_COLOR_PALETTE) — même
-// palette dupliquée ici en littéral (comme PROJECT_STATUS_VALUES plus haut,
-// les scripts Node ne peuvent pas importer le TypeScript Apps Script) pour
-// que les tags de l'exemple ci-dessous gardent la même couleur qu'à leur
-// auto-enregistrement côté serveur.
-export const PLANNER_TAGS_SHEET_NAME = 'Tags';
-export const PLANNER_TAGS_HEADERS = ['Name', 'Color'];
-export const PLANNER_SAMPLE_TAGS = [
-  ['scoping', '#4f8cff'],
-  ['docs', '#f5a623'],
-  ['sign-off', '#7ed321'],
-  ['design', '#d0021b'],
-  ['architecture', '#9013fe'],
-  ['backend', '#50e3c2'],
-  ['dev', '#b8860b'],
-  ['frontend', '#ff6f91'],
-  ['qa', '#4f8cff'],
-  ['testing', '#f5a623'],
-  ['launch', '#7ed321']
-];

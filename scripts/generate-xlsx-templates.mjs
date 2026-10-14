@@ -26,9 +26,8 @@ import ExcelJS from 'exceljs';
 import {
   REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE, PROJECT_STATUS_VALUES,
   BACKLOG_TITLE, ACTIONS_SHEET_NAME, ACTIONS_HEADERS,
-  PLANNER_TITLE, PLANNER_SHEET_NAME, PLANNER_RESOURCES_SHEET_NAME, PLANNER_TAGS_SHEET_NAME,
-  PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES,
-  PLANNER_TAGS_HEADERS, PLANNER_SAMPLE_TAGS
+  PLANNER_TITLE, PLANNER_SHEET_NAME, PLANNER_RESOURCES_SHEET_NAME,
+  PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES
 } from './lib/sheet-schemas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,12 +94,6 @@ function buildPlannerWorkbook() {
   PLANNER_SAMPLE_RESOURCES.forEach(row => resourcesSheet.addRow(row));
   resourcesSheet.views = [{ state: 'frozen', ySplit: 1 }];
   resourcesSheet.getColumn(1).width = 16;
-
-  const tagsSheet = wb.addWorksheet(PLANNER_TAGS_SHEET_NAME);
-  tagsSheet.addRow(PLANNER_TAGS_HEADERS).font = { bold: true };
-  PLANNER_SAMPLE_TAGS.forEach(row => tagsSheet.addRow(row));
-  tagsSheet.views = [{ state: 'frozen', ySplit: 1 }];
-  tagsSheet.getColumn(1).width = 16;
 
   return wb;
 }

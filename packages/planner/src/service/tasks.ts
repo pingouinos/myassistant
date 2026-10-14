@@ -20,7 +20,7 @@ import { getSchema, getTasksSheet, getResourcesList, Schema } from './schema';
 import { assertCanEdit } from './config';
 import { CACHE_KEYS, cacheGet, cacheSet, cacheRemove } from './cache';
 import { formatDateForClient, formatDateForSheet, parseDependencies, joinDependencies, parseBoolean, clamp } from './utils';
-import { getTagsList, ensureTagsRegistered, TagDef } from './tags';
+import { readTags, TagDef } from './tags';
 import { Ids } from '@myassistant/core';
 
 export interface ProjectData {
@@ -28,13 +28,15 @@ export interface ProjectData {
   tasks: Task[];
   resources: string[];
   tags: TagDef[];
+  /** Labels Gmail illisibles : quoi faire (vide sinon). */
+  tagsError: string;
   generatedAt: string;
 }
 
 export function getProjectData(forceRefresh: boolean): ProjectData {
   const schema = getSchema(forceRefresh);
   const resources = getResourcesList(forceRefresh);
-  const tags = getTagsList(forceRefresh);
+  const { tags, error: tagsError } = readTags(forceRefresh);
 
   let tasks = forceRefresh ? null : cacheGet<Task[]>(CACHE_KEYS.TASKS);
   if (!tasks) {
@@ -44,7 +46,7 @@ export function getProjectData(forceRefresh: boolean): ProjectData {
   }
   computeLockConflicts(tasks); // toujours recalculé, même en cache (coût négligeable)
 
-  return { schema, tasks, resources, tags, generatedAt: new Date().toISOString() };
+  return { schema, tasks, resources, tags, tagsError, generatedAt: new Date().toISOString() };
 }
 
 /** Chemin critique du planning courant — voir scheduling/computeCriticalPath. Lit le cache déjà chargé par getProjectData, jamais la feuille elle-même. */
@@ -101,7 +103,6 @@ export function createTask(taskFormData: TaskFormData): TaskResult {
     const task = normalizeIncomingTask(taskFormData) as Task;
     task.id = id;
     if (!task.dependencies) task.dependencies = [];
-    ensureTagsRegistered(task.tags || []);
 
     const nextRow = sheet.getLastRow() + 1;
     const rowArray = taskToRowArray(task, schema);
@@ -144,7 +145,6 @@ export function updateTask(taskFormData: TaskFormData): TaskResult {
     const task = normalizeIncomingTask(taskFormData) as Task;
     task.id = taskFormData.id!;
     if (!task.dependencies) task.dependencies = existing ? existing.dependencies : [];
-    ensureTagsRegistered(task.tags || []);
     const oldParent = existing ? existing.parent : '';
 
     task.dependencies.forEach(depId => {

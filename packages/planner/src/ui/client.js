@@ -92,7 +92,6 @@ var STRINGS = {
     'admin.navLabel': "Sections d'administration",
     'admin.navProject': 'Projet',
     'admin.navUsers': 'Utilisateurs et accès',
-    'admin.navTags': 'Tags',
     'admin.navShared': 'Réglages partagés',
     'admin.openSheet': 'Ouvrir la feuille',
     'admin.projectId': 'ID du classeur',
@@ -132,16 +131,6 @@ var STRINGS = {
     'members.saved': 'Accès de {email} enregistré.',
     'members.deleted': 'Accès de {email} supprimé.',
     'members.selfRoleChanged': 'Votre profil a changé. Retour au planning.',
-    'tags.title': 'Tags',
-    'tags.desc': 'Attribuez une couleur aux tags pour les distinguer sous forme d’étiquettes dans le planning.',
-    'tags.name': 'Nom',
-    'tags.namePlaceholder': 'urgent',
-    'tags.color': 'Couleur',
-    'tags.add': 'Ajouter un tag',
-    'tags.empty': 'Aucun tag pour le moment.',
-    'tags.confirmDelete': 'Supprimer le tag « {name} » ? Il restera sur les tâches concernées, mais sans couleur.',
-    'tags.saved': 'Tag « {name} » enregistré.',
-    'tags.deleted': 'Tag « {name} » supprimé.',
     'sharedConfig.title': 'Réglages partagés',
     'sharedConfig.desc': "Propriétés de script de ce projet Apps Script (feuille référentiel, e-mail d'alerte...). Affecte ce déploiement pour tout le monde — même principe que l'écran de réglages de rag/backlog.",
     'sharedConfig.save': 'Enregistrer les réglages',
@@ -172,7 +161,7 @@ var STRINGS = {
     'field.progress': 'Avancement (%)',
     'field.resource': 'Ressource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'Nouveau tag...',
+    'field.tagsPlaceholder': 'Filtrer les labels…',
     'field.color': 'Couleur',
     'field.dependencies': 'Dépendances (tâches prédécesseurs)',
     'field.parentTask': 'Tâche parente',
@@ -183,7 +172,8 @@ var STRINGS = {
     'hint.noOtherTasks': 'Aucune autre tâche',
     'hint.summaryDependencies': "Cette tâche a des sous-tâches : son planning est dérivé d'elles, elle ne peut donc pas dépendre directement d'une autre tâche. Rattachez plutôt la dépendance à la/aux sous-tâche(s) concernée(s).",
     'hint.parentTask': "Fait de cette tâche une sous-tâche (ou laissez vide pour une tâche/phase de premier niveau) : les dates/l'avancement du parent sélectionné seront alors calculés à partir de ses enfants.",
-    'hint.tags': "Cochez un ou plusieurs tags existants dans la liste, ou tapez un nouveau nom ci-dessous pour créer un tag.",
+    'hint.tags': "Les tags sont vos labels Gmail, avec leurs couleurs. Créez ou renommez un label dans Gmail pour le retrouver ici.",
+    'tags.loadError': 'Tags (labels Gmail) illisibles : ',
     'color.custom': 'Couleur personnalisée',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Tâche',
@@ -316,7 +306,6 @@ var STRINGS = {
     'admin.navLabel': 'Administration sections',
     'admin.navProject': 'Project',
     'admin.navUsers': 'Users & access',
-    'admin.navTags': 'Tags',
     'admin.navShared': 'Shared settings',
     'admin.openSheet': 'Open sheet',
     'admin.projectId': 'Spreadsheet ID',
@@ -356,16 +345,6 @@ var STRINGS = {
     'members.saved': 'Access for {email} saved.',
     'members.deleted': 'Access for {email} removed.',
     'members.selfRoleChanged': 'Your profile changed. Returning to the planning.',
-    'tags.title': 'Tags',
-    'tags.desc': 'Give tags a color so they stand out as labels in the plan.',
-    'tags.name': 'Name',
-    'tags.namePlaceholder': 'urgent',
-    'tags.color': 'Color',
-    'tags.add': 'Add tag',
-    'tags.empty': 'No tags yet.',
-    'tags.confirmDelete': 'Delete tag "{name}"? It stays on the tasks that use it, just without a color.',
-    'tags.saved': 'Tag "{name}" saved.',
-    'tags.deleted': 'Tag "{name}" deleted.',
     'sharedConfig.title': 'Shared settings',
     'sharedConfig.desc': 'Script properties for this Apps Script project (referentiel spreadsheet, alert e-mail...). Affects this deployment for everyone — same idea as the settings screen in rag/backlog.',
     'sharedConfig.save': 'Save settings',
@@ -396,7 +375,7 @@ var STRINGS = {
     'field.progress': 'Progress (%)',
     'field.resource': 'Resource',
     'field.tags': 'Tags',
-    'field.tagsPlaceholder': 'New tag...',
+    'field.tagsPlaceholder': 'Filter labels…',
     'field.color': 'Color',
     'field.dependencies': 'Dependencies (predecessor tasks)',
     'field.parentTask': 'Parent Task',
@@ -407,7 +386,8 @@ var STRINGS = {
     'hint.noOtherTasks': 'No other tasks',
     'hint.summaryDependencies': "This task has sub-tasks: its schedule is derived from them, so it can't depend on another task directly. Link the dependency to the relevant sub-task(s) instead.",
     'hint.parentTask': "Makes this a sub-task (or leave empty for a top-level task/phase): the selected parent's dates/progress will then be computed from its children.",
-    'hint.tags': 'Check one or more existing tags in the list, or type a new name below to create a tag.',
+    'hint.tags': 'Tags are your Gmail labels, with their colors. Create or rename a label in Gmail to see it here.',
+    'tags.loadError': 'Could not read tags (Gmail labels): ',
     'color.custom': 'Custom color',
     'gantt.colId': 'ID',
     'gantt.colTask': 'Task',
@@ -617,7 +597,7 @@ var SESSION_CACHE_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes
 
 var currentSchema = null;
 var currentResourcesList = []; // liste de référence lue depuis l'onglet "Resources" (facultatif)
-var currentTagsList_ = []; // registre nom -> couleur lu depuis l'onglet "Tags" (facultatif), voir tagColor_
+var currentTagsList_ = []; // labels Gmail {name, color, textColor} (D-028), voir tagDef_
 var currentTasksById = {}; // id -> tâche (source de vérité côté client)
 var currentProjectInfo = null; // projet actif (= la Google Sheet source courante)
 
@@ -1464,9 +1444,6 @@ function wireConfigEvents_() {
   document.getElementById('memberAddForm').addEventListener('submit', handleAddMember_);
   document.getElementById('membersTableBody').addEventListener('change', handleMemberRoleChange_);
   document.getElementById('membersTableBody').addEventListener('click', handleMemberDelete_);
-  document.getElementById('tagAddForm').addEventListener('submit', handleAddTag_);
-  document.getElementById('tagsTableBody').addEventListener('change', handleTagColorChange_);
-  document.getElementById('tagsTableBody').addEventListener('click', handleTagDelete_);
   document.getElementById('btnSaveSharedConfig').addEventListener('click', handleSaveSharedConfig_);
   document.getElementById('btnDiscoverSharedConfig').addEventListener('click', handleDiscoverSharedConfig_);
 }
@@ -1480,7 +1457,6 @@ function selectAdminPanel_(name) {
     panel.classList.toggle('active', panel.dataset.adminPanelContent === name);
   });
   if (name === 'users') renderMembersSection_();
-  if (name === 'tags') renderTagsSection_();
   if (name === 'shared') renderSharedConfigSection_();
 }
 
@@ -1617,102 +1593,6 @@ function handleMemberDelete_(event) {
       statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
     })
     .deleteProjectMember(email);
-}
-
-// ----------------------------------------------------------------------
-// Panneau d'administration "Tags" — même structure que "Users" ci-dessus
-// (formulaire d'ajout + tableau), voir tagColor_/tagChipHtml_ pour le
-// rendu des étiquettes colorées côté planning.
-// ----------------------------------------------------------------------
-function renderTagsSection_() {
-  if (!currentProjectInfo || !canAdminister_) return;
-  var statusEl = document.getElementById('tagsStatus');
-  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.loading')) + '</em>';
-
-  google.script.run
-    .withSuccessHandler(function (tags) {
-      currentTagsList_ = tags || [];
-      renderTagsTable_();
-      statusEl.innerHTML = '';
-    })
-    .withFailureHandler(function (err) {
-      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
-    })
-    .getTags(false);
-}
-
-function renderTagsTable_() {
-  var body = document.getElementById('tagsTableBody');
-  var empty = document.getElementById('tagsEmpty');
-  if (!body || !empty) return;
-  body.innerHTML = currentTagsList_.map(function (tag) {
-    return '<tr>' +
-      '<td><div class="tag-name-cell">' + tagChipHtml_(tag.name) + '</div></td>' +
-      '<td><input type="color" class="tag-color-input" data-tag-name="' + attr_(tag.name) + '" value="' + attr_(tag.color || DEFAULT_TAG_COLOR_) + '" ' +
-        'aria-label="' + attr_(t('tags.color') + ' — ' + tag.name) + '"></td>' +
-      '<td class="member-actions"><button type="button" class="btn btn-danger btn-icon tag-delete" ' +
-        'data-tag-name="' + attr_(tag.name) + '" title="' + attr_(t('action.delete')) + '" aria-label="' +
-        attr_(t('action.delete') + ' ' + tag.name) + '">' + iconSvg_('trash2') + '</button></td>' +
-      '</tr>';
-  }).join('');
-  empty.hidden = currentTagsList_.length > 0;
-}
-
-function handleAddTag_(event) {
-  event.preventDefault();
-  // Not id="tagName": on a <form>, a child with that id shadows form.tagName
-  // and breaks html2canvas ("tagName.indexOf is not a function") on PNG export.
-  var nameInput = document.getElementById('tagLabelInput');
-  var colorInput = document.getElementById('tagColor');
-  saveTag_({ name: nameInput.value, color: colorInput.value }, function () {
-    nameInput.value = '';
-  });
-}
-
-function handleTagColorChange_(event) {
-  var input = event.target.closest('.tag-color-input');
-  if (!input) return;
-  saveTag_({ name: input.dataset.tagName, color: input.value });
-}
-
-function saveTag_(payload, onSuccess) {
-  var statusEl = document.getElementById('tagsStatus');
-  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
-
-  google.script.run
-    .withSuccessHandler(function (tags) {
-      currentTagsList_ = tags || [];
-      renderTagsTable_();
-      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
-        escapeHtml_(t('tags.saved', { name: payload.name })) + '</div>';
-      if (onSuccess) onSuccess();
-    })
-    .withFailureHandler(function (err) {
-      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
-      renderTagsTable_();
-    })
-    .upsertTag(payload);
-}
-
-function handleTagDelete_(event) {
-  var button = event.target.closest('.tag-delete');
-  if (!button) return;
-  var name = button.dataset.tagName;
-  if (!confirm(t('tags.confirmDelete', { name: name }))) return;
-  var statusEl = document.getElementById('tagsStatus');
-  statusEl.innerHTML = '<em>' + escapeHtml_(t('common.saving')) + '</em>';
-
-  google.script.run
-    .withSuccessHandler(function (tags) {
-      currentTagsList_ = tags || [];
-      renderTagsTable_();
-      statusEl.innerHTML = '<div class="config-success">' + iconSvg_('checkCircle') + ' ' +
-        escapeHtml_(t('tags.deleted', { name: name })) + '</div>';
-    })
-    .withFailureHandler(function (err) {
-      statusEl.innerHTML = '<div class="config-error">' + iconSvg_('alertTriangle') + ' ' + escapeHtml_(errorMessage_(err)) + '</div>';
-    })
-    .deleteTag(name);
 }
 
 /**
@@ -1919,6 +1799,7 @@ function renderProject_(data) {
   currentSchema = data.schema;
   currentResourcesList = data.resources || [];
   currentTagsList_ = data.tags || [];
+  if (data.tagsError) showToast_(t('tags.loadError') + data.tagsError, 'error');
   currentTasksById = {};
   var skippedTaskNames = [];
 
@@ -2642,13 +2523,19 @@ function buildResourcePickerHtml_(currentValue) {
 
 var DEFAULT_TAG_COLOR_ = '#eef1f5';
 
-/** Couleur enregistrée pour ce tag (onglet "Tags", voir currentTagsList_) — gris neutre si le tag n'a pas encore de couleur assignée. */
-function tagColor_(name) {
+/** Label Gmail portant ce nom (voir currentTagsList_), ou null : tag qui n'est pas (ou plus) un label. */
+function tagDef_(name) {
   var key = String(name || '').toLowerCase();
   for (var i = 0; i < currentTagsList_.length; i++) {
-    if (currentTagsList_[i].name.toLowerCase() === key) return currentTagsList_[i].color || DEFAULT_TAG_COLOR_;
+    if (currentTagsList_[i].name.toLowerCase() === key) return currentTagsList_[i];
   }
-  return DEFAULT_TAG_COLOR_;
+  return null;
+}
+
+/** Couleur du label dans Gmail — gris neutre pour un label sans couleur ou un tag inconnu. */
+function tagColor_(name) {
+  var def = tagDef_(name);
+  return (def && def.color) || DEFAULT_TAG_COLOR_;
 }
 
 /** Noir ou blanc selon la luminance perçue du fond — garde le texte de l'étiquette lisible quelle que soit la couleur choisie. */
@@ -2664,8 +2551,10 @@ function tagTextColor_(hexColor) {
 
 /** Étiquette colorée d'un tag (grille Gantt, aperçu de la modale) — voir .tag-chip dans styles.css. */
 function tagChipHtml_(name) {
+  var def = tagDef_(name);
   var color = tagColor_(name);
-  return '<span class="tag-chip" style="background:' + attr_(color) + ';color:' + attr_(tagTextColor_(color)) + ';">' +
+  var text = (def && def.color && def.textColor) || tagTextColor_(color);
+  return '<span class="tag-chip" style="background:' + attr_(color) + ';color:' + attr_(text) + ';">' +
     escapeHtml_(name) + '</span>';
 }
 
@@ -2683,13 +2572,9 @@ function computeKnownTags_() {
 }
 
 /**
- * Tags proposés en suggestion dans le champ de la modale de tâche : le
- * registre "Tags" (currentTagsList_, alimenté par l'écran d'administration
- * et par ensureTagsRegistered côté serveur) complété par computeKnownTags_
- * en garde-fou. Sans currentTagsList_, un tag créé depuis l'écran "Tags"
- * mais pas encore posé sur une tâche n'apparaissait jamais dans la liste
- * (issue #102) — seuls les tags déjà présents sur une tâche chargée
- * ressortaient de computeKnownTags_.
+ * Tags proposés dans la modale de tâche : les labels Gmail (currentTagsList_),
+ * complétés par les tags déjà posés sur une tâche (computeKnownTags_) pour
+ * qu'un ancien tag qui n'est pas un label reste visible et décochable.
  */
 function computeTagSuggestions_() {
   var seen = {};
@@ -2706,14 +2591,9 @@ function computeTagSuggestions_() {
 }
 
 /**
- * Sélecteur de tags : une case à cocher par tag existant (registre "Tags"
- * + tags déjà posés ailleurs dans le projet, voir computeTagSuggestions_),
- * à la manière de buildResourcePickerHtml_ — un vrai menu listant tous les
- * tags existants (issue #104), plutôt qu'un champ texte dont
- * l'autocomplétion <datalist> ne se déclenchait qu'après une virgule et
- * n'affichait donc jamais la liste complète. Un champ texte libre en
- * complément permet de créer un nouveau tag à la volée (issue #91), coché
- * automatiquement dans la liste une fois ajouté.
+ * Sélecteur de tags : une case à cocher par label Gmail (et par tag déjà
+ * posé ailleurs, voir computeTagSuggestions_), avec un champ de filtre
+ * au-dessus de la liste quand elle est longue.
  */
 function buildTagsPickerHtml_(currentTags) {
   var selected = currentTags || [];
@@ -2733,8 +2613,8 @@ function buildTagsPickerHtml_(currentTags) {
     return '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(tag) + '"' + checked + '> ' + tagChipHtml_(tag) + '</label>';
   }).join('');
 
-  return '<div class="dep-box" id="tagsCheckboxBox">' + options + '</div>' +
-         '<input type="text" id="inputNewTag" placeholder="' + attr_(t('field.tagsPlaceholder')) + '">' +
+  return '<input type="text" id="inputNewTag" placeholder="' + attr_(t('field.tagsPlaceholder')) + '">' +
+         '<div class="dep-box" id="tagsCheckboxBox">' + options + '</div>' +
          '<input type="hidden" id="inputTags" name="tags" value="' + attr_(selected.join(', ')) + '">' +
          '<div id="tagsChipPreview" class="tags-chip-preview">' + selected.map(tagChipHtml_).join('') + '</div>' +
          '<div class="field-hint">' + escapeHtml_(t('hint.tags')) + '</div>';
@@ -2743,15 +2623,8 @@ function buildTagsPickerHtml_(currentTags) {
 /**
  * Câble le sélecteur de tags (buildTagsPickerHtml_) : chaque case cochée/
  * décochée met à jour le champ caché #inputTags (lu par handleFormSubmit_
- * comme les autres champs) et l'aperçu #tagsChipPreview, qui garde sa
- * couleur si le tag est déjà connu (currentTagsList_), sinon la couleur
- * par défaut jusqu'à l'enregistrement (auto-assignée côté serveur, voir
- * ensureTagsRegistered).
- *
- * #inputNewTag permet de créer un tag à la volée (issue #91) : Entrée ou
- * perte de focus l'ajoute — coché — à la liste de cases existante si le
- * nom correspond déjà à un tag connu (comparaison insensible à la casse),
- * sinon une nouvelle case est ajoutée dynamiquement au #tagsCheckboxBox.
+ * comme les autres champs) et l'aperçu #tagsChipPreview. #inputNewTag ne
+ * fait que filtrer la liste : les tags sont les labels Gmail (D-028).
  */
 function wireTagsPicker_(form) {
   var input = form.querySelector('#inputTags');
@@ -2764,15 +2637,6 @@ function wireTagsPicker_(form) {
     return box ? box.querySelectorAll('.tag-checkbox') : [];
   }
 
-  function findCheckbox(name) {
-    var key = name.toLowerCase();
-    var cbs = checkboxes();
-    for (var i = 0; i < cbs.length; i++) {
-      if (cbs[i].value.toLowerCase() === key) return cbs[i];
-    }
-    return null;
-  }
-
   function commit() {
     var tags = [];
     checkboxes().forEach(function (cb) { if (cb.checked) tags.push(cb.value); });
@@ -2782,26 +2646,17 @@ function wireTagsPicker_(form) {
 
   checkboxes().forEach(function (cb) { cb.addEventListener('change', commit); });
 
-  function addNewTag() {
-    var name = newTagInput.value.trim();
-    if (!name) return;
-    newTagInput.value = '';
-    var existing = findCheckbox(name);
-    if (existing) {
-      existing.checked = true;
-    } else if (box) {
-      box.insertAdjacentHTML('beforeend', '<label class="dep-option"><input type="checkbox" class="tag-checkbox" value="' + attr_(name) + '" checked> ' + tagChipHtml_(name) + '</label>');
-      var added = findCheckbox(name);
-      if (added) added.addEventListener('change', commit);
-    }
-    commit();
-  }
-
+  // Gmail est maître (D-028) : pas de création ici, le champ filtre seulement la liste des labels.
   if (newTagInput) {
-    newTagInput.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); addNewTag(); }
+    newTagInput.addEventListener('input', function () {
+      var q = newTagInput.value.trim().toLowerCase();
+      checkboxes().forEach(function (cb) {
+        cb.closest('.dep-option').style.display = !q || cb.value.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+      });
     });
-    newTagInput.addEventListener('blur', addNewTag);
+    newTagInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') e.preventDefault();
+    });
   }
 }
 
