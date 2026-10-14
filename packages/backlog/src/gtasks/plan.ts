@@ -9,7 +9,10 @@
  *   - seul l'état « terminé / pas terminé » est synchronisé. Quand les deux
  *     côtés divergent, le plus récemment modifié l'emporte (`updated` de la
  *     tâche contre `updatedAt` de l'action) : pas d'état à mémoriser entre
- *     deux passages, et rouvrir une action rouvre bien la tâche ;
+ *     deux passages, et rouvrir une action rouvre bien la tâche
+ *     (un changement de statut fait dans le backlog est aussi envoyé tout de
+ *     suite à la tâche liée, voir `pushDoneStateToGoogle` ; la synchro rattrape
+ *     un envoi refusé) ;
  *   - une action sans lien n'est jamais poussée vers Google Tasks ;
  *   - traçabilité : l'action garde dans `sourceUrl` le lien d'origine de la
  *     tâche (le mail d'où elle a été créée, sinon le document ou l'espace

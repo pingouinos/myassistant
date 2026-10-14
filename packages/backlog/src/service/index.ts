@@ -285,6 +285,7 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     ...(payload.file === undefined ? {} : { file: payload.file.trim() })
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
+  if (current) pushDoneStateToGoogle(current, entity);
   if (current && !isDoneCode(current.statusCode) && isDoneCode(entity.statusCode)) createNextOccurrences([entity.id]);
   return toPayload(entity);
 }
@@ -295,12 +296,32 @@ export function updateActionStatus(id: string, newStatus: string): { id: string;
   const entity = repo.update(id, { statusCode: resolveStatusCode(newStatus) });
   // L'écriture de la ligne efface les chips porteurs : on les remet.
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
+  if (before) pushDoneStateToGoogle(before, entity);
   const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
   return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
 }
 
 export function isDoneCode(statusCode: string): boolean {
   return (statusCode || '').toLowerCase() === resolveStatusCode('Done').toLowerCase();
+}
+
+/**
+ * Action liée à une Google Task qui vient de passer à Done ou d'en sortir :
+ * la tâche suit tout de suite, sans attendre la synchro. Si Google refuse, la
+ * synchro suivante rattrapera l'écart (l'action, modifiée en dernier, l'emporte).
+ */
+function pushDoneStateToGoogle(before: ActionEntity, after: ActionEntity): void {
+  const done = isDoneCode(after.statusCode);
+  if (done === isDoneCode(before.statusCode)) return;
+  const m = /^GTASK:([^:]+):(.+)$/.exec(after.sourceId || '');
+  if (!m) return;
+  try {
+    // `completed: null` est nécessaire pour rouvrir : sans lui l'API garde la date de fin.
+    const patch = (done ? { status: 'completed' } : { status: 'needsAction', completed: null }) as GoogleAppsScript.Tasks.Schema.Task;
+    Tasks.Tasks!.patch(patch, m[1], m[2]);
+  } catch (e) {
+    console.warn(`Google Task non mise à jour pour ${after.id} : ${e}`);
+  }
 }
 
 /** Liste et tâche Google d'une action liée (`GTASK:<listId>:<taskId>`), ou null. */
