@@ -16,6 +16,8 @@ const STRINGS = {
     'filter.statuses': 'Statuts',
     'filter.frequency': 'Fréquence',
     'filter.nature': 'Nature',
+    'filter.labels': 'Labels',
+    'filter.priority': 'Priorité',
     'filter.search': 'Recherche',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -168,6 +170,8 @@ const STRINGS = {
     'filter.statuses': 'Statuses',
     'filter.frequency': 'Frequency',
     'filter.nature': 'Type',
+    'filter.labels': 'Labels',
+    'filter.priority': 'Priority',
     'filter.search': 'Search',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -364,6 +368,7 @@ function setLang(lang) {
   currentLang = lang;
   localStorage.setItem(LANG_STORAGE_KEY, lang);
   applyTranslations();
+  initPriorityDropdown();
   populateDynamicDropdowns();
   render();
   if (rawDecisionsData.length || decisionRefData.projects.length) {
@@ -390,11 +395,14 @@ let selectedProjects = [];
 let selectedStatuses = [];
 let selectedFrequencies = [];
 let selectedTypes = [];
+let selectedLabels = [];
+let selectedPriorities = [];
 
 window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
+  initPriorityDropdown();
   const cached = readCachedActions();
   if (cached) showActions(cached);
   else setLoading(true);
@@ -432,7 +440,7 @@ function clearFilters(mode) {
   const panel = document.getElementById(mode === 'actions' ? 'actionsFilterPanel' : 'decisionsFilterPanel');
   panel.querySelectorAll('input[type="checkbox"]:checked').forEach(cb => { cb.checked = false; });
   if (mode === 'actions') {
-    onProjectCheckChange(); onStatusCheckChange(); onFrequencyCheckChange(); onTypeCheckChange();
+    onProjectCheckChange(); onStatusCheckChange(); onLabelCheckChange(); onPriorityCheckChange(); onFrequencyCheckChange(); onTypeCheckChange();
   } else {
     onDecProjectChange(); onDecStatusChange();
   }
@@ -457,6 +465,34 @@ function initStatusDropdown() {
   });
 }
 
+function initPriorityDropdown() {
+  const container = document.getElementById('priorityMenu');
+  container.innerHTML = '';
+  Object.keys(PRIORITY_LABEL_KEYS).forEach(p => {
+    const item = document.createElement('label');
+    item.className = 'dropdown-item';
+    const checked = selectedPriorities.includes(p.toLowerCase()) ? ' checked' : '';
+    item.innerHTML = `<input type="checkbox" value="${p}"${checked}> <span>${escapeHtml(priorityLabel(p))}</span>`;
+    item.querySelector('input').addEventListener('change', onPriorityCheckChange);
+    container.appendChild(item);
+  });
+}
+
+function renderLabelMenu() {
+  // Labels : ceux portés par au moins une action, cases déjà cochées conservées.
+  const labelContainer = document.getElementById('labelMenu');
+  labelContainer.innerHTML = '';
+  const labels = [...new Set(rawActionsData.flatMap(a => a.labels || []).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  labels.forEach(l => {
+    const item = document.createElement('label');
+    item.className = 'dropdown-item';
+    const checked = selectedLabels.includes(l.toLowerCase()) ? ' checked' : '';
+    item.innerHTML = `<input type="checkbox" value="${escapeHtml(l)}"${checked}> ${labelChip(l)}`;
+    item.querySelector('input').addEventListener('change', onLabelCheckChange);
+    labelContainer.appendChild(item);
+  });
+}
+
 function populateDynamicDropdowns() {
   const projContainer = document.getElementById('projectMenu');
   projContainer.innerHTML = '';
@@ -468,6 +504,8 @@ function populateDynamicDropdowns() {
     item.querySelector('input').addEventListener('change', onProjectCheckChange);
     projContainer.appendChild(item);
   });
+
+  renderLabelMenu();
 
   const freqContainer = document.getElementById('frequencyMenu');
   freqContainer.innerHTML = '';
@@ -503,6 +541,20 @@ function onStatusCheckChange() {
   const checkboxes = document.querySelectorAll('#statusMenu input[type="checkbox"]:checked');
   selectedStatuses = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
   updateLabel('statusBtnLabel', selectedStatuses, checkboxes, t('filter.all'), statusLabel);
+  applyFilters();
+}
+
+function onLabelCheckChange() {
+  const checkboxes = document.querySelectorAll('#labelMenu input[type="checkbox"]:checked');
+  selectedLabels = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('labelBtnLabel', selectedLabels, checkboxes, t('filter.all'));
+  applyFilters();
+}
+
+function onPriorityCheckChange() {
+  const checkboxes = document.querySelectorAll('#priorityMenu input[type="checkbox"]:checked');
+  selectedPriorities = Array.from(checkboxes).map(cb => cb.value.toLowerCase());
+  updateLabel('priorityBtnLabel', selectedPriorities, checkboxes, t('filter.allFem'), priorityLabel);
   applyFilters();
 }
 
@@ -573,6 +625,7 @@ function fetchServerData() {
 /** Labels Gmail arrivés : les pastilles déjà affichées prennent leurs couleurs, un sélecteur ouvert sa liste. */
 function onLabelsLoaded(data) {
   decisionRefData = data;
+  renderLabelMenu();
   render();
   Object.keys(pickers).forEach(id => {
     if (document.getElementById(pickers[id].containerId).querySelector('.tag-input')) renderPicker(id);
@@ -580,7 +633,7 @@ function onLabelsLoaded(data) {
 }
 
 function applyFilters() {
-  setFilterCount('actionsFilterCount', selectedProjects.length + selectedStatuses.length + selectedFrequencies.length + selectedTypes.length);
+  setFilterCount('actionsFilterCount', selectedProjects.length + selectedStatuses.length + selectedLabels.length + selectedPriorities.length + selectedFrequencies.length + selectedTypes.length);
   const searchFilter = document.getElementById('filterSearch').value.toLowerCase();
 
   filteredActionsData = rawActionsData.filter(item => {
@@ -588,6 +641,10 @@ function applyFilters() {
       (item.project && selectedProjects.includes(item.project.toLowerCase()));
     const matchStatus = selectedStatuses.length === 0 ||
       (item.status && selectedStatuses.includes(item.status.toLowerCase()));
+    const matchLabel = selectedLabels.length === 0 ||
+      (item.labels || []).some(l => selectedLabels.includes(String(l).toLowerCase()));
+    const matchPriority = selectedPriorities.length === 0 ||
+      (item.priority && selectedPriorities.includes(item.priority.toLowerCase()));
     const matchFrequency = selectedFrequencies.length === 0 ||
       (item.frequency && selectedFrequencies.includes(item.frequency.toLowerCase()));
     const matchType = selectedTypes.length === 0 ||
@@ -599,7 +656,7 @@ function applyFilters() {
       (item.id && item.id.toLowerCase().includes(searchFilter)) ||
       (item.comments && item.comments.toLowerCase().includes(searchFilter));
 
-    return matchProject && matchStatus && matchFrequency && matchType && matchSearch;
+    return matchProject && matchStatus && matchLabel && matchPriority && matchFrequency && matchType && matchSearch;
   });
 
   render();
