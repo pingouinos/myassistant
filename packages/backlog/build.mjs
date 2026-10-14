@@ -20,6 +20,7 @@ const footerFunctions = [
   'function api_revokeDecision(id) { return App.api.revokeDecision(id); }',
   'function api_getDecisionRefData() { return App.api.getDecisionRefData(); }',
   'function api_searchPeople(q) { return App.api.searchPeople(q); }',
+  'function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
   'function api_getConfigValues() { return App.api.getConfigValues(); }',
   'function api_setConfigValues(values) { return App.api.setConfigValues(values); }',

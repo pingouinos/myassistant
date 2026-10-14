@@ -3,7 +3,7 @@
  * Toute fonction ici doit être répercutée dans le `footer` de build.mjs.
  */
 
-import { listActions, createAction, updateAction, updateActionStatus, ActionPayload } from './service';
+import { listActions, createAction, updateAction, updateActionStatus, ActionPayload, resolveOwnerEmails, OwnerResolutionResult } from './service';
 import {
   listDecisions,
   searchDecisions,
@@ -83,6 +83,9 @@ export const api = {
     return listDecisionRefData();
   },
   /** Champ Owner : « @dia » cherche dans l'annuaire Google Workspace. */
+  resolveOwnerEmails(): OwnerResolutionResult {
+    return resolveOwnerEmails();
+  },
   searchPeople(query: string): DirectorySearch {
     return searchDirectory(query);
   },

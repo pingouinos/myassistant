@@ -1398,3 +1398,7 @@ main { position: relative; }
   animation: backlog-spin .8s linear infinite;
 }
 @keyframes backlog-spin { to { transform: rotate(360deg); } }
+
+/* Lien fichier sur la carte : cliquable sans ouvrir la carte. */
+.file-link { color: var(--trello-blue, #0c66e4); text-decoration: none; }
+.file-link:hover { text-decoration: underline; }

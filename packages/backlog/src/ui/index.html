@@ -208,6 +208,11 @@
       </div>
 
       <div class="form-group">
+        <label for="inputFile" data-i18n="form.file"></label>
+        <input type="text" id="inputFile" data-i18n-placeholder="placeholder.file">
+      </div>
+
+      <div class="form-group">
         <label for="inputComments" data-i18n="form.notes"></label>
         <textarea id="inputComments" rows="4" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
@@ -325,6 +330,12 @@
         <input type="checkbox" id="gtasksAuto" onchange="handleToggleTasksAutoSync()"> <span data-i18n="gtasks.auto"></span>
       </label>
       <div id="gtasksReport" class="setup-report"></div>
+    </div>
+    <div class="settings-install-row">
+      <strong data-i18n="owners.title"></strong>
+      <p class="settings-hint" data-i18n="owners.desc"></p>
+      <button type="button" onclick="handleResolveOwnerEmails()" data-i18n="owners.run"></button>
+      <div id="ownersReport" class="setup-report"></div>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">

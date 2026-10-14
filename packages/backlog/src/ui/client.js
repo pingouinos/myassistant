@@ -39,6 +39,14 @@ const STRINGS = {
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Importe tes tâches Google ouvertes comme actions, puis garde leur état aligné : terminer d\'un côté termine de l\'autre. Une liste qui porte le nom d\'un label Gmail range ses tâches dans ce projet.',
     'gtasks.run': 'Synchroniser maintenant',
+    'owners.title': 'Porteurs sans email',
+    'owners.desc': 'Cherche dans l\'annuaire les porteurs saisis à la main (nom seul) et enregistre leur email quand une seule personne correspond, pour les relances et notifications. Les noms ambigus restent tels quels.',
+    'owners.run': 'Retrouver les emails',
+    'owners.done': '{found} nom(s) retrouvé(s) sur {names}, {actions} action(s) mise(s) à jour.',
+    'owners.unresolved': ' Non trouvés : {list}.',
+    'form.file': 'Fichier',
+    'placeholder.file': 'Lien du fichier (Drive, SharePoint…) ou nom',
+    'tooltip.openFile': 'Ouvrir le fichier',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} tâche(s) importée(s), {closedInBacklog} action(s) terminée(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} tâche(s) terminée(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
     'gtasks.linked': ' {linked} action(s) reconnue(s) par leur « Task ID », {duplicatesRemoved} doublon(s) supprimé(s).',
@@ -181,6 +189,14 @@ const STRINGS = {
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a Gmail label files its tasks under that project.',
     'gtasks.run': 'Sync now',
+    'owners.title': 'Owners without email',
+    'owners.desc': 'Looks up hand-typed owners (name only) in the directory and stores their email when exactly one person matches, for reminders and notifications. Ambiguous names are left as they are.',
+    'owners.run': 'Find emails',
+    'owners.done': '{found} of {names} name(s) found, {actions} action(s) updated.',
+    'owners.unresolved': ' Not found: {list}.',
+    'form.file': 'File',
+    'placeholder.file': 'File link (Drive, SharePoint…) or name',
+    'tooltip.openFile': 'Open the file',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
     'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
@@ -651,6 +667,7 @@ function renderKanban() {
             ${action.frequency ? `<span class="badge-item" title="${escapeHtml(t('form.frequency'))}">↻ ${escapeHtml(action.frequency)}</span>` : ''}
             ${splitTypes(action.type).map(v => `<span class="badge-item" title="${escapeHtml(t('form.nature'))}">${escapeHtml(v)}</span>`).join('')}
             ${action.comments ? `<span class="badge-item" title="${escapeHtml(t('tooltip.hasNotes'))}">≡</span>` : ''}
+            ${fileLink(action)}
             ${sourceLink(action)}
           </div>
           <div class="card-members">${ownerAvatars(action)}</div>
@@ -766,7 +783,8 @@ function handleFormSubmit() {
     dueDate: dueDateValue(),
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
-    comments: document.getElementById('inputComments').value
+    comments: document.getElementById('inputComments').value,
+    file: document.getElementById('inputFile').value
   };
 
   if (!formData.owner || !formData.description) {
@@ -1229,6 +1247,16 @@ function safeUrl(url) {
   return /^https?:\/\//i.test(url || '') ? url : '';
 }
 
+/** Fichier de l'action : lien cliquable si c'est une URL, sinon le nom en infobulle. */
+function fileLink(action) {
+  const file = String(action.file || '').trim();
+  if (!file) return '';
+  const url = safeUrl(file);
+  return url
+    ? `<a class="badge-item file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('tooltip.openFile'))}" onclick="event.stopPropagation()">📄 ${escapeHtml(t('form.file'))}</a>`
+    : `<span class="badge-item" title="${escapeHtml(file)}">📄 ${escapeHtml(file.length > 24 ? file.slice(0, 24) + '…' : file)}</span>`;
+}
+
 /** Provenance de la carte (« Google Tasks »), cliquable vers l'élément d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
@@ -1258,6 +1286,7 @@ function openModalForCreate() {
   setSelectValue('inputPriority', '', 'P2');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
+  document.getElementById('inputFile').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -1279,6 +1308,7 @@ function openModalForEdit(id) {
   setSelectValue('inputPriority', action.priority, 'P2');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
+  document.getElementById('inputFile').value = action.file || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
@@ -1422,6 +1452,21 @@ function handleSyncGoogleTasks() {
       report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
     })
     .api_syncGoogleTasks();
+}
+
+function handleResolveOwnerEmails() {
+  var report = document.getElementById('ownersReport');
+  report.textContent = t('common.loading');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var text = t('owners.done', r) + (r.unresolved.length ? t('owners.unresolved', { list: r.unresolved.join(', ') }) : '');
+      report.innerHTML = '<div class="ok">' + escapeHtml(text) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_resolveOwnerEmails();
 }
 
 function handleToggleTasksAutoSync() {

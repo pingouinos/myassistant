@@ -12,7 +12,11 @@ import {
 } from './projects';
 import { normalizeChoice, DEFAULT_PRIORITY } from './choices';
 import { normalizeDueDate } from './dates';
-import { OwnerPerson, cleanOwners, ownerText, ownersFromText, planOwnerChips, readOwnerChipEmails, writeOwnerChips } from './owners';
+import {
+  OwnerPerson, cleanOwners, ownerText, ownersFromText, planOwnerChips, readOwnerChipEmails, writeOwnerChips,
+  ownersWithoutEmail, pickDirectoryMatch, planOwnerResolution, ownerNameKey
+} from './owners';
+import { searchDirectory } from './people';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
@@ -32,6 +36,8 @@ export interface ActionEntity extends Entity {
   frequency: string;
   type: string;
   comments: string;
+  /** Fichier à mettre à jour ou de référence : un lien (cliquable depuis la carte) ou un nom libre. */
+  file?: string;
   /** Hérité de l'ancien connecteur notes de réunion (retiré, D-022) : vide pour toute nouvelle action, conservé pour ne pas perdre l'existant. */
   sourceId: string;
   /** Lien d'origine d'une action venue de Google Tasks (mail, document, tâche), pour la traçabilité (D-023). */
@@ -60,6 +66,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   frequency: { column: 'frequency', type: 'string', aliases: ['Frequency'] },
   type: { column: 'type', type: 'string', aliases: ['Action Type', 'Nature'] },
   comments: { column: 'comments', type: 'string', aliases: ['Notes'] },
+  file: { column: 'file', type: 'string', aliases: ['File'], autoCreate: true },
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
   sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
   source: { column: 'source', type: 'string', aliases: ['Source'], autoCreate: true },
@@ -89,6 +96,7 @@ export interface ActionPayload {
   frequency: string;
   type: string;
   comments: string;
+  file?: string;
   /** Lecture seule : lien d'origine (Google Tasks), vide sinon. */
   sourceUrl?: string;
   /** Lecture seule : provenance (« Google Tasks »), vide pour une action saisie ici. */
@@ -127,6 +135,7 @@ function toPayload(entity: ActionEntity): ActionPayload {
     frequency: entity.frequency,
     type: entity.type,
     comments: entity.comments,
+    file: entity.file || '',
     sourceUrl: entity.sourceUrl || '',
     source: entity.source || ''
   };
@@ -242,6 +251,7 @@ export function createAction(payload: ActionPayload): ActionPayload {
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
+    file: (payload.file || '').trim(),
     sourceId: ''
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
@@ -270,7 +280,8 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     priority: normalizeChoice('priority', payload.priority),
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
-    comments: payload.comments || ''
+    comments: payload.comments || '',
+    ...(payload.file === undefined ? {} : { file: payload.file.trim() })
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
   return toPayload(entity);
@@ -286,4 +297,45 @@ export function updateActionStatus(id: string, newStatus: string): { id: string;
 /** Clé de dédoublonnage (projet, description) normalisés — utilisée par l'import d'ancien fichier. */
 export function dedupKey(projectCode: string, description: string): string {
   return `${(projectCode || '').trim().toLowerCase()}|${(description || '').trim().toLowerCase()}`;
+}
+
+export interface OwnerResolutionResult {
+  /** Noms sans email examinés. */
+  names: number;
+  /** Noms retrouvés dans l'annuaire. */
+  found: number;
+  /** Actions dont au moins un porteur a reçu son email. */
+  actions: number;
+  /** Noms restés sans email (absents de l'annuaire ou ambigus). */
+  unresolved: string[];
+}
+
+/** Au-delà, un passage risquerait la limite de 6 minutes d'Apps Script : relancer traite la suite. */
+const MAX_NAMES_PER_RUN = 60;
+
+/**
+ * Porteurs saisis à la main (nom seul) : cherche chaque nom dans l'annuaire et,
+ * quand une seule personne correspond, enregistre son email et pose le chip.
+ * Les noms ambigus ou inconnus restent tels quels.
+ */
+export function resolveOwnerEmails(): OwnerResolutionResult {
+  const repo = actionsRepo();
+  const actions = repo.findAll();
+  const current = actions.map(a => ({ id: a.id, people: ownersOf(a) }));
+  const names = ownersWithoutEmail(current).slice(0, MAX_NAMES_PER_RUN);
+  const found = new Map<string, OwnerPerson>();
+  const unresolved: string[] = [];
+  names.forEach(name => {
+    const search = searchDirectory(name);
+    if (search.error) throw new Error(search.error);
+    const match = pickDirectoryMatch(name, search.people);
+    if (match) found.set(ownerNameKey(name), match);
+    else unresolved.push(name);
+  });
+  const plan = planOwnerResolution(current, found);
+  if (plan.length) {
+    repo.updateMany(plan.map(p => ({ id: p.id, ownerPeople: p.people, owner: ownerText(p.people) })));
+    writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, plan);
+  }
+  return { names: names.length, found: found.size, actions: plan.length, unresolved };
 }

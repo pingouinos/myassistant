@@ -177,3 +177,52 @@ export function readOwnerChipEmails(spreadsheetId: string, sheetName: string): M
     return null;
   }
 }
+
+const foldName = (value: string) => value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
+
+/** Clé de recherche d'un nom (casse, accents et espaces ignorés). */
+export function ownerNameKey(name: string): string {
+  return foldName(String(name || ''));
+}
+
+/**
+ * Personne de l'annuaire qui correspond sans ambiguïté à un nom saisi à la
+ * main : un seul résultat, ou un seul dont le nom affiché est le même.
+ * Sinon `null` : mieux vaut un nom sans email qu'un mauvais destinataire.
+ */
+export function pickDirectoryMatch(name: string, results: OwnerPerson[]): OwnerPerson | null {
+  const withEmail = results.filter(p => p.email);
+  if (withEmail.length === 1) return withEmail[0];
+  const key = ownerNameKey(name);
+  const same = withEmail.filter(p => ownerNameKey(p.name) === key);
+  return same.length === 1 ? same[0] : null;
+}
+
+/** Porteurs dont l'email a été retrouvé ; une action sans changement n'apparaît pas. */
+export function planOwnerResolution(
+  actions: { id: string; people: OwnerPerson[] }[],
+  found: Map<string, OwnerPerson>
+): { id: string; people: OwnerPerson[] }[] {
+  const out: { id: string; people: OwnerPerson[] }[] = [];
+  actions.forEach(a => {
+    let changed = false;
+    const people = a.people.map(p => {
+      if (p.email) return p;
+      const match = found.get(ownerNameKey(p.name));
+      if (!match) return p;
+      changed = true;
+      return { name: match.name, email: match.email };
+    });
+    if (changed) out.push({ id: a.id, people: cleanOwners(people) });
+  });
+  return out;
+}
+
+/** Noms sans email, une fois chacun (clé : `ownerNameKey`). */
+export function ownersWithoutEmail(actions: { people: OwnerPerson[] }[]): string[] {
+  const seen = new Map<string, string>();
+  actions.forEach(a => a.people.forEach(p => {
+    if (!p.email && p.name && !seen.has(ownerNameKey(p.name))) seen.set(ownerNameKey(p.name), p.name);
+  }));
+  return Array.from(seen.values());
+}

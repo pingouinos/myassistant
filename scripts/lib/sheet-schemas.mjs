@@ -127,7 +127,7 @@ export const SEED_SOFTWARE = [
 export const ACTIONS_SHEET_NAME = 'ACTIONS';
 export const ACTIONS_HEADERS = [
   'id', 'projectCode', 'projectLabelId', 'labels', 'labelIds', 'description', 'owner', 'ownerPeople', 'dueDate', 'statusCode', 'priority',
-  'frequency', 'type', 'comments', 'sourceId', 'sourceUrl', 'source', 'createdAt', 'updatedAt', 'status'
+  'frequency', 'type', 'comments', 'file', 'sourceId', 'sourceUrl', 'source', 'createdAt', 'updatedAt', 'status'
 ];
 
 // Voir packages/planner/src/service/schema.ts (SHEET_NAME/RESOURCES_SHEET_NAME)
