@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 344c035 — 2026-10-14T09:53:50.695Z
+ * Build   : 5a3fb62 — 2026-10-14T11:28:30.988Z
  */
-var BUILD_INFO = { sha: '344c035', date: '2026-10-14T09:53:50.695Z' };
+var BUILD_INFO = { sha: '5a3fb62', date: '2026-10-14T11:28:30.988Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4738,25 +4738,6 @@ main { padding: 12px 12px 0; }
 .card:hover .btn-edit-card { opacity: 1; }
 .btn-edit-card:hover { background: #dcdfe4; }
 
-/* Corbeille \xE0 gauche du crayon, visible au survol comme lui. */
-.btn-delete-card {
-  position: absolute;
-  top: 6px;
-  right: 36px;
-  width: 26px;
-  height: 26px;
-  border: none;
-  border-radius: 50%;
-  background: #f1f2f4;
-  cursor: pointer;
-  font-size: 12px;
-  opacity: 0;
-  padding: 0;
-  transition: opacity 0.2s;
-}
-.card:hover .btn-delete-card { opacity: 1; }
-.btn-delete-card:hover { background: #ffd5d2; }
-
 /* Supprimer \xE0 gauche du pied de la modale, loin d'Enregistrer. */
 .btn-danger {
   margin-right: auto;
@@ -4944,7 +4925,6 @@ const STRINGS = {
     'status.blocked': 'Bloqu\xE9',
     'status.done': 'Termin\xE9',
     'tooltip.editAction': "\xC9diter l'action",
-    'tooltip.deleteAction': "Supprimer l'action",
     'action.delete': 'Supprimer',
     'confirm.deleteAction': 'Supprimer l\\'action {id} \xAB {title} \xBB ?',
     'confirm.deleteActionGtask': '\\nSa t\xE2che Google Tasks sera supprim\xE9e aussi.',
@@ -5113,7 +5093,6 @@ const STRINGS = {
     'status.blocked': 'Blocked',
     'status.done': 'Done',
     'tooltip.editAction': 'Edit action',
-    'tooltip.deleteAction': 'Delete action',
     'action.delete': 'Delete',
     'confirm.deleteAction': 'Delete action {id} "{title}"?',
     'confirm.deleteActionGtask': '\\nIts Google Tasks task will be deleted too.',
@@ -5607,7 +5586,6 @@ function renderKanban() {
 
       card.title = action.id;
       card.innerHTML = \`
-        <button class="btn-delete-card" title="\${escapeHtml(t('tooltip.deleteAction'))}">\u{1F5D1}</button>
         <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u270E</button>
         \${(action.project || (action.labels || []).length) ? \`<div class="card-labels">
           \${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}\${labelTags(action)}
@@ -5632,10 +5610,6 @@ function renderKanban() {
       editBtn.addEventListener('click', e => {
         e.stopPropagation();
         openModalForEdit(action.id);
-      });
-      card.querySelector('.btn-delete-card').addEventListener('click', e => {
-        e.stopPropagation();
-        deleteActionConfirmed(action.id);
       });
 
       card.addEventListener('dragstart', e => {
