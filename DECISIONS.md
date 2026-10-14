@@ -454,6 +454,23 @@ d'échéance (seule la date est gardée) : la répétition ne peut pas être syn
 Une tâche répétée côté Google remonterait à chaque occurrence comme une nouvelle
 action ; la répétition doit donc n'être réglée que côté backlog.
 
+## D-026 — Une action peut être reliée à une tâche du planning
+
+**Date** : 2026-10-14 · **Statut** : actée · **Réf.** : D-022, D-020
+
+**Décision.** Actions et tâches de planning restent deux entités distinctes (pas de
+fusion façon outil unique) : une action porte au plus une tâche planning
+(`planningTaskRef` = `<ID classeur>:<ID tâche>`, et `planningTask` = son nom au moment
+du lien). Les classeurs planning restent séparés de MyAssistant_Data ; backlog les
+connaît par un réglage `PLANNING_SPREADSHEET_IDS` et les lit en lecture seule (feuille
+Tasks, en-têtes reconnus par `core/planner-workbook`). Étape suivante : planner lit
+ACTIONS pour montrer, par tâche, ses actions ouvertes, en retard ou bloquées.
+
+**Pourquoi.** Les deux n'ont pas la même maille (lots de plusieurs semaines avec
+dépendances contre actions de quelques jours synchronisées avec Google Tasks) ; le
+besoin est de voir pourquoi une tâche dérive, ce qu'un lien suffit à montrer. Assouplit
+D-022 : backlog lit un autre classeur, mais n'y écrit jamais.
+
 ---
 
 ## Points ouverts

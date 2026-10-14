@@ -51,6 +51,8 @@ export interface AppConfig {
   ragSpreadsheetId: string;
   backlogSpreadsheetId: string;
   plannerSpreadsheetId: string;
+  /** Classeurs planning (feuille Tasks) dont backlog propose les tâches à relier aux actions (D-026). */
+  planningSpreadsheetIds: string[];
   markdownFolderId: string;
   /**
    * Dossier Drive où `rag` dépose le texte extrait/nettoyé (§6.2 "contenu
@@ -140,6 +142,7 @@ export interface ConfigFieldDescriptor {
  */
 export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
   { key: 'DATA_SPREADSHEET_ID', label: 'MyAssistant_Data — ID du classeur', labelEn: 'MyAssistant_Data — Workbook ID', description: "Le seul classeur de backlog : projets, actions, décisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: 'string', modules: ['backlog'], section: 'general' },
+  { key: 'PLANNING_SPREADSHEET_IDS', label: 'Plannings — classeurs (IDs ou URLs)', labelEn: 'Plannings — workbooks (IDs or URLs)', description: "Classeurs planner dont les tâches peuvent être reliées aux actions, séparés par des virgules. Vide : pas de lien action ↔ tâche.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action ↔ task link.", required: false, type: 'stringList', modules: ['backlog'], section: 'general' },
   { key: 'REFERENTIEL_SPREADSHEET_ID', label: 'Référentiel — ID du classeur', labelEn: 'Referentiel — Workbook ID', description: 'Classeur MyAssistant_Reference partagé — config curatée à la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partagée).', descriptionEn: 'Shared MyAssistant_Reference workbook — hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).', required: false, type: 'string', modules: ['rag', 'backlog', 'planner'], section: 'general' },
   { key: 'INDEX_SPREADSHEET_ID', label: 'Index — ID du classeur', labelEn: 'Index — Workbook ID', description: 'Classeur MyAssistant_Index partagé — registres générés par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du référentiel. Laisser vide pour le retrouver automatiquement.', descriptionEn: 'Shared MyAssistant_Index workbook — scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.', required: false, type: 'string', modules: ['rag'], section: 'general' },
   { key: 'RAG_SPREADSHEET_ID', label: 'rag — ID du classeur de logs', labelEn: 'rag — logs workbook ID', description: "Classeur où rag écrit ses journaux d'exécution (feuille LOGS — un scan planifié = plusieurs lignes). Optionnel : vide, les logs sont écrits dans le référentiel à la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet — one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: 'string', modules: ['rag'], section: 'general' },
@@ -159,6 +162,14 @@ export const CONFIG_FIELDS: ConfigFieldDescriptor[] = [
 ];
 
 let cached: AppConfig | null = null;
+
+/** « url1, id2 » → IDs de classeur : une URL complète collée telle quelle est acceptée. */
+function spreadsheetIdList_(raw: string): string[] {
+  return raw.split(/[\s,;]+/).map(s => {
+    const m = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(s);
+    return m ? m[1] : s.trim();
+  }).filter(Boolean);
+}
 
 /** Clé sans préfixe d'abord, puis l'ancienne clé `DEV_*` (projets de test d'avant D-021). */
 function readProperty_(props: GoogleAppsScript.Properties.Properties, bareKey: string): string | null {
@@ -194,6 +205,7 @@ export function getConfig(forceRefresh = false): AppConfig {
     ragSpreadsheetId: get('RAG_SPREADSHEET_ID') || '',
     backlogSpreadsheetId: get('BACKLOG_SPREADSHEET_ID') || '',
     plannerSpreadsheetId: get('PLANNER_SPREADSHEET_ID') || '',
+    planningSpreadsheetIds: spreadsheetIdList_(get('PLANNING_SPREADSHEET_IDS') || ''),
     markdownFolderId: get('MARKDOWN_FOLDER_ID') || '',
     contentFolderId: get('CONTENT_FOLDER_ID') || '',
     scanFolderIds: (get('SCAN_FOLDER_IDS') || '').split(',').map(s => s.trim()).filter(Boolean),
