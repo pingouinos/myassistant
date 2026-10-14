@@ -495,6 +495,26 @@ scénario plutôt qu'on n'en fusionne deux.
 
 ---
 
+## D-028 — Les tags de planner sont les labels Gmail
+
+**Date** : 2026-10-14 · **Statut** : actée · **Réf.** : D-024
+
+**Décision.** Comme les projets de backlog (D-024), les tags des tâches de planner sont
+les labels Gmail du compte qui exécute planner (le déployeur), avec leurs couleurs
+Gmail. On ne crée plus de tag dans planner : l'onglet `Tags` et l'écran
+d'administration « Tags » disparaissent, le formulaire de tâche ne propose que les
+labels (avec un filtre). Une tâche garde le nom du label en texte ; un ancien tag qui
+n'est pas un label reste affiché en gris. La lecture des labels passe dans
+`core/gmail-labels`, partagée par backlog et planner ; planner demande le service avancé
+Gmail et le scope `gmail.labels` (aucun mail lu).
+
+**Pourquoi.** Un seul référentiel de classement pour le mail, les actions et le
+planning, et un écran d'administration de moins. Limite assumée : un label renommé
+dans Gmail n'est pas suivi sur les tâches (seul le nom est stocké, pas l'ID comme dans
+backlog).
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

@@ -16,3 +16,4 @@ export * from './drive';
 export * from './log';
 export * from './errors';
 export * from './planner-workbook';
+export * from './gmail-labels';
