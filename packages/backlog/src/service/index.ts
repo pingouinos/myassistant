@@ -111,6 +111,8 @@ export interface ActionPayload {
   sourceUrl?: string;
   /** Lecture seule : provenance (« Google Tasks »), vide pour une action saisie ici. */
   source?: string;
+  /** Lecture seule : l'action est liée à une Google Task (supprimer l'action la supprime aussi). */
+  googleTaskLinked?: boolean;
 }
 
 export const GOOGLE_TASKS_SOURCE = 'Google Tasks';
@@ -149,7 +151,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     planningTaskRef: entity.planningTaskRef || '',
     planningTask: entity.planningTask || '',
     sourceUrl: entity.sourceUrl || '',
-    source: entity.source || ''
+    source: entity.source || '',
+    googleTaskLinked: /^GTASK:/.test(entity.sourceId || '')
   };
 }
 
@@ -316,6 +319,28 @@ export function updateActionStatus(id: string, newStatus: string): { id: string;
   if (before) pushDoneStateToGoogle(before, entity);
   const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
   return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
+}
+
+/**
+ * Suppression douce (règle d'or #13) : la ligne reste dans ACTIONS avec
+ * `status = deleted`, réversible depuis la feuille. Une action liée à Google
+ * Tasks supprime aussi sa tâche ; si Google refuse, la synchro ne la réimporte
+ * pas pour autant (gtasks/plan.ts).
+ */
+export function deleteAction(id: string): { id: string; googleTask: 'deleted' | 'failed' | 'none' } {
+  const repo = actionsRepo();
+  const current = repo.findById(id);
+  if (!current) throw new Error(`Action ${id} introuvable.`);
+  repo.softDelete(id);
+  const m = /^GTASK:([^:]+):(.+)$/.exec(current.sourceId || '');
+  if (!m) return { id, googleTask: 'none' };
+  try {
+    Tasks.Tasks!.remove(m[1], m[2]);
+    return { id, googleTask: 'deleted' };
+  } catch (e) {
+    console.warn(`Google Task non supprimée pour ${id} : ${e}`);
+    return { id, googleTask: 'failed' };
+  }
 }
 
 export function isDoneCode(statusCode: string): boolean {

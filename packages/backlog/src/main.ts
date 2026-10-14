@@ -3,7 +3,7 @@
  * Toute fonction ici doit être répercutée dans le `footer` de build.mjs.
  */
 
-import { listActions, createAction, updateAction, updateActionStatus, ActionPayload, resolveOwnerEmails, OwnerResolutionResult } from './service';
+import { listActions, createAction, updateAction, updateActionStatus, deleteAction, ActionPayload, resolveOwnerEmails, OwnerResolutionResult } from './service';
 import {
   listDecisions,
   searchDecisions,
@@ -53,6 +53,9 @@ export const api = {
   },
   updateAction(payload: ActionPayload): ActionPayload {
     return updateAction(payload);
+  },
+  deleteAction(id: string): { id: string; googleTask: 'deleted' | 'failed' | 'none' } {
+    return deleteAction(id);
   },
   updateActionStatus(id: string, newStatus: string): { id: string; status: string; next?: ActionPayload } {
     return updateActionStatus(id, newStatus);

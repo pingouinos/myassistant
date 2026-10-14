@@ -80,11 +80,12 @@ export function syncGoogleTasks(): TasksSyncResult {
   try {
     const tasks = readAllTasks_();
     const repo = actionsRepo();
-    const actions = repo.findAll();
+    // Les actions supprimées restent lues : leur tâche Google ne doit pas revenir.
+    const everything = repo.findAll(true);
     const doneCode = resolveStatusCode('Done').toLowerCase();
     const isDone = (a: ActionEntity): boolean => (a.statusCode || '').toLowerCase() === doneCode;
 
-    const plan = planTasksSync(tasks, actions.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '', legacyTaskId: a.legacyTaskId || '' })));
+    const plan = planTasksSync(tasks, everything.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '', legacyTaskId: a.legacyTaskId || '', deleted: a.status === 'deleted' })));
 
     // Une liste nommée comme un label Gmail (D-024) range ses tâches dans ce
     // projet ; Gmail inaccessible, on compare aux projets de PROJECTS ; sinon

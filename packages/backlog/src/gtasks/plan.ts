@@ -65,6 +65,8 @@ export interface LinkedActionLite {
   sourceUrl: string;
   /** « Task ID » d'un ancien ACTIONS tenu à la main, ou vide. */
   legacyTaskId?: string;
+  /** Action supprimée dans le backlog : sa tâche Google n'est plus synchronisée ni réimportée. */
+  deleted?: boolean;
 }
 
 export interface TasksSyncPlan {
@@ -104,7 +106,12 @@ function legacyKey(value: string | undefined): string {
 export function planTasksSync(tasks: GoogleTaskLite[], actions: LinkedActionLite[]): TasksSyncPlan {
   const bySource: Record<string, LinkedActionLite> = {};
   const byLegacy: Record<string, LinkedActionLite> = {};
+  const removed: Record<string, boolean> = {};
   actions.forEach(action => {
+    if (action.deleted) {
+      if (action.sourceId) removed[action.sourceId] = true;
+      return;
+    }
     if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
     const key = legacyKey(action.legacyTaskId);
     if (key && !byLegacy[key]) byLegacy[key] = action;
@@ -123,7 +130,7 @@ export function planTasksSync(tasks: GoogleTaskLite[], actions: LinkedActionLite
       action = legacy;
     }
     if (!action) {
-      if (!task.completed) plan.toCreate.push(task);
+      if (!task.completed && !removed[sourceId]) plan.toCreate.push(task);
       return;
     }
     if (task.sourceUrl && task.sourceUrl !== action.sourceUrl) plan.urlUpdates.push({ actionId: action.id, sourceUrl: task.sourceUrl });

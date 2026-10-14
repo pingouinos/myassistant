@@ -11,6 +11,7 @@ const footerFunctions = [
   'function api_createAction(p) { return App.api.createAction(p); }',
   'function api_updateAction(p) { return App.api.updateAction(p); }',
   'function api_updateActionStatus(id, status) { return App.api.updateActionStatus(id, status); }',
+  'function api_deleteAction(id) { return App.api.deleteAction(id); }',
   'function api_getDecisionsData() { return App.api.getDecisionsData(); }',
   'function api_searchDecisions(q) { return App.api.searchDecisions(q); }',
   'function api_createDecisionCandidate(input) { return App.api.createDecisionCandidate(input); }',
