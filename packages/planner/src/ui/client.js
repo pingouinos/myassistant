@@ -190,6 +190,7 @@ var STRINGS = {
     'gantt.colResource': 'Ressource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'section.actions': 'Actions liées ({n})',
     'toolbar.versionsTitle': 'Versions figées du planning et dérive',
     'versions.title': 'Versions du planning',
     'versions.freezeHint': "Figer enregistre les dates et l'avancement de toutes les tâches dans l'onglet « Versions » du classeur. Comparez ensuite le planning à une version pour mesurer la dérive.",
@@ -413,6 +414,7 @@ var STRINGS = {
     'gantt.colResource': 'Resource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'section.actions': 'Linked actions ({n})',
     'toolbar.versionsTitle': 'Frozen planning versions and drift',
     'versions.title': 'Planning versions',
     'versions.freezeHint': 'Freezing saves the dates and progress of every task in the workbook\'s "Versions" tab. Then compare the planning with a version to measure drift.',
@@ -2587,6 +2589,11 @@ function buildFormFieldsHtml_(schema, tk) {
   // Général et Notes ouverts par défaut (nom/dates et description sont les
   // champs les plus édités) ; le reste est replié.
   var out = section_(t('section.general'), html, true);
+  // Actions de backlog reliées (D-026), en lecture seule : ouverte s'il y en a.
+  var linkedActions = tk.id ? (taskActions_[tk.id] || []) : [];
+  if (tk.id && hasTaskActions_()) {
+    out += section_(t('section.actions', { n: linkedActions.length }), taskActionsListHtml_(linkedActions), linkedActions.length > 0);
+  }
   if (secAssign) out += section_(t('section.assignment'), secAssign, false);
   if (secLinks) out += section_(t('section.links'), secLinks, false);
   if (secNotes) out += section_(t('section.notes'), secNotes, true);
@@ -3149,7 +3156,13 @@ function openTaskActions_(taskId) {
   var task = currentTasksById[taskId];
   var list = taskActions_[taskId] || [];
   document.getElementById('taskActionsTitle').textContent = t('actions.title', { task: task ? task.name : taskId });
-  document.getElementById('taskActionsBody').innerHTML = list.length
+  document.getElementById('taskActionsBody').innerHTML = taskActionsListHtml_(list);
+  document.getElementById('taskActionsOverlay').classList.add('open');
+}
+
+/** Liste des actions liées (modale du badge et section du formulaire de tâche). */
+function taskActionsListHtml_(list) {
+  return list.length
     ? '<ul class="task-actions-list">' + list.map(function (a) {
         var flags = [];
         if (a.late) flags.push('<span class="ta-flag late">' + escapeHtml_(t('actions.late')) + '</span>');
@@ -3161,7 +3174,6 @@ function openTaskActions_(taskId) {
           '</li>';
       }).join('') + '</ul>'
     : '<p class="field-hint">' + escapeHtml_(t('actions.none')) + '</p>';
-  document.getElementById('taskActionsOverlay').classList.add('open');
 }
 
 function closeTaskActions_() {
