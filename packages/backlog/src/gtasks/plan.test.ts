@@ -34,6 +34,18 @@ describe('planTasksSync', () => {
     expect(planTasksSync([task({ title: '  ' })], []).toCreate).toEqual([]);
   });
 
+  it('does not re-import the task of an action deleted in the backlog', () => {
+    const plan = planTasksSync([task()], [action({ deleted: true })]);
+    expect(plan.toCreate).toEqual([]);
+    expect(plan.backlogUpdates).toEqual([]);
+    expect(plan.googleUpdates).toEqual([]);
+  });
+
+  it('a deleted action does not shadow a live one linked to the same task', () => {
+    const plan = planTasksSync([task({ completed: true, updated: '2026-10-09T10:00:00.000Z' })], [action({ id: 'ACT-000009', deleted: true }), action()]);
+    expect(plan.backlogUpdates).toEqual([{ actionId: 'ACT-000001', done: true }]);
+  });
+
   it('does not import a linked task twice', () => {
     expect(planTasksSync([task()], [action()]).toCreate).toEqual([]);
   });

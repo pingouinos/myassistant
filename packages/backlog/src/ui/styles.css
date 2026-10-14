@@ -1364,6 +1364,38 @@ main { padding: 12px 12px 0; }
 .card:hover .btn-edit-card { opacity: 1; }
 .btn-edit-card:hover { background: #dcdfe4; }
 
+/* Corbeille à gauche du crayon, visible au survol comme lui. */
+.btn-delete-card {
+  position: absolute;
+  top: 6px;
+  right: 36px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #f1f2f4;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0;
+  padding: 0;
+  transition: opacity 0.2s;
+}
+.card:hover .btn-delete-card { opacity: 1; }
+.btn-delete-card:hover { background: #ffd5d2; }
+
+/* Supprimer à gauche du pied de la modale, loin d'Enregistrer. */
+.btn-danger {
+  margin-right: auto;
+  padding: 8px 14px;
+  border: 1px solid #f87168;
+  border-radius: 6px;
+  background: #fff;
+  color: #ae2e24;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-danger:hover { background: #ffeceb; }
+
 /* Vue tableau sur le fond coloré. */
 .table-container { border: none; border-radius: 12px; }
 th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }

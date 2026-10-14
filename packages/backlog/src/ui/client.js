@@ -116,6 +116,12 @@ const STRINGS = {
     'status.blocked': 'Bloqué',
     'status.done': 'Terminé',
     'tooltip.editAction': "Éditer l'action",
+    'tooltip.deleteAction': "Supprimer l'action",
+    'action.delete': 'Supprimer',
+    'confirm.deleteAction': 'Supprimer l\'action {id} « {title} » ?',
+    'confirm.deleteActionGtask': '\nSa tâche Google Tasks sera supprimée aussi.',
+    'toast.actionDeleted': 'Action {id} supprimée.',
+    'toast.gtaskNotDeleted': 'Action {id} supprimée, mais pas sa tâche Google Tasks.',
     'tooltip.hasNotes': 'Contient des notes',
     'note.prefix': '📝 Note : ',
     'na': 'N/C',
@@ -279,6 +285,12 @@ const STRINGS = {
     'status.blocked': 'Blocked',
     'status.done': 'Done',
     'tooltip.editAction': 'Edit action',
+    'tooltip.deleteAction': 'Delete action',
+    'action.delete': 'Delete',
+    'confirm.deleteAction': 'Delete action {id} "{title}"?',
+    'confirm.deleteActionGtask': '\nIts Google Tasks task will be deleted too.',
+    'toast.actionDeleted': 'Action {id} deleted.',
+    'toast.gtaskNotDeleted': 'Action {id} deleted, but not its Google Tasks task.',
     'tooltip.hasNotes': 'Has notes',
     'note.prefix': '📝 Note: ',
     'na': 'N/A',
@@ -767,6 +779,7 @@ function renderKanban() {
 
       card.title = action.id;
       card.innerHTML = `
+        <button class="btn-delete-card" title="${escapeHtml(t('tooltip.deleteAction'))}">🗑</button>
         <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">✎</button>
         ${(action.project || (action.labels || []).length) ? `<div class="card-labels">
           ${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}${labelTags(action)}
@@ -791,6 +804,10 @@ function renderKanban() {
       editBtn.addEventListener('click', e => {
         e.stopPropagation();
         openModalForEdit(action.id);
+      });
+      card.querySelector('.btn-delete-card').addEventListener('click', e => {
+        e.stopPropagation();
+        deleteActionConfirmed(action.id);
       });
 
       card.addEventListener('dragstart', e => {
@@ -883,6 +900,40 @@ function updateStatusOptimistic(id, newStatus) {
       showToast(t('toast.syncError'), true);
     })
     .api_updateActionStatus(id, newStatus);
+}
+
+/**
+ * Suppression après confirmation : la carte disparaît tout de suite, le serveur
+ * la passe en `deleted` (réversible depuis la feuille). Retourne false si annulée.
+ */
+function deleteActionConfirmed(id) {
+  const index = rawActionsData.findIndex(a => String(a.id) === String(id));
+  if (index < 0) return false;
+  const action = rawActionsData[index];
+  const linked = !!action.googleTaskLinked;
+  const message = t('confirm.deleteAction', { id, title: action.description || '' }) + (linked ? t('confirm.deleteActionGtask') : '');
+  if (!confirm(message)) return false;
+
+  rawActionsData.splice(index, 1);
+  writeCachedActions(rawActionsData);
+  applyFilters();
+  google.script.run
+    .withSuccessHandler(result => {
+      showToast(t(result && result.googleTask === 'failed' ? 'toast.gtaskNotDeleted' : 'toast.actionDeleted', { id }));
+    })
+    .withFailureHandler(() => {
+      rawActionsData.splice(index, 0, action);
+      writeCachedActions(rawActionsData);
+      applyFilters();
+      showToast(t('toast.syncError'), true);
+    })
+    .api_deleteAction(id);
+  return true;
+}
+
+function handleDeleteFromModal() {
+  const id = document.getElementById('editActionId').value;
+  if (id && deleteActionConfirmed(id)) closeModal();
 }
 
 function handleFormSubmit() {
@@ -1490,6 +1541,7 @@ function openModalForCreate() {
   preparePlanningField('', '');
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
+  document.getElementById('btnDeleteAction').style.display = 'none';
   document.getElementById('actionModal').classList.add('active');
 }
 
@@ -1514,6 +1566,7 @@ function openModalForEdit(id) {
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
+  document.getElementById('btnDeleteAction').style.display = '';
   document.getElementById('actionModal').classList.add('active');
 }
 
