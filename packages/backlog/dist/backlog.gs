@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 0282562 — 2026-10-14T08:56:25.799Z
+ * Build   : 106cc84 — 2026-10-14T09:28:18.346Z
  */
-var BUILD_INFO = { sha: '0282562', date: '2026-10-14T08:56:25.799Z' };
+var BUILD_INFO = { sha: '106cc84', date: '2026-10-14T09:28:18.346Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -279,6 +279,7 @@ var App = (() => {
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -297,6 +298,12 @@ var App = (() => {
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "planner"], section: "general" }
   ];
   var cached = null;
+  function spreadsheetIdList_(raw) {
+    return raw.split(/[\s,;]+/).map((s) => {
+      const m = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(s);
+      return m ? m[1] : s.trim();
+    }).filter(Boolean);
+  }
   function readProperty_(props, bareKey) {
     const value = props.getProperty(bareKey);
     return value !== null ? value : props.getProperty(`DEV_${bareKey}`);
@@ -320,6 +327,7 @@ var App = (() => {
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
+      planningSpreadsheetIds: spreadsheetIdList_(get("PLANNING_SPREADSHEET_IDS") || ""),
       markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
       contentFolderId: get("CONTENT_FOLDER_ID") || "",
       scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
@@ -1784,6 +1792,72 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
+  // ../core/src/planner-workbook/index.ts
+  var PLANNER_FIELD_SYNONYMS = {
+    id: ["id", "identifiant", "code"],
+    name: ["tache", "nom", "name", "task", "titre", "libelle"],
+    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
+    end: ["datefin", "fin", "enddate", "end", "dfin"],
+    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
+    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
+    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
+    color: ["couleur", "color", "couleurhex", "hexcolor"],
+    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
+    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"],
+    tags: ["tags", "tag", "etiquette", "etiquettes", "label", "labels"]
+  };
+  function plannerHeaderKey(header) {
+    return String(header || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function plannerFieldOf(header) {
+    const key = plannerHeaderKey(header);
+    for (const field in PLANNER_FIELD_SYNONYMS) {
+      if (PLANNER_FIELD_SYNONYMS[field].indexOf(key) !== -1) return field;
+    }
+    return null;
+  }
+  function planningTaskRef(workbookId, taskId) {
+    return `${workbookId}:${taskId}`;
+  }
+  function parsePlanningTasks(workbookId, values) {
+    if (!values.length) return [];
+    const col = {};
+    values[0].forEach((header, index) => {
+      const field = plannerFieldOf(header);
+      if (field && col[field] === void 0) col[field] = index;
+    });
+    if (col.id === void 0 || col.name === void 0) return [];
+    const rows = values.slice(1).map((row) => {
+      var _a, _b, _c;
+      return {
+        id: String((_a = row[col.id]) != null ? _a : "").trim(),
+        name: String((_b = row[col.name]) != null ? _b : "").trim(),
+        parent: col.parent === void 0 ? "" : String((_c = row[col.parent]) != null ? _c : "").trim()
+      };
+    }).filter((r) => r.id && r.name);
+    const byId = {};
+    rows.forEach((r) => {
+      byId[r.id] = r;
+    });
+    const pathOf = (id) => {
+      const names = [];
+      const seen = {};
+      for (let cur = id; byId[cur] && !seen[cur]; cur = byId[cur].parent) {
+        seen[cur] = true;
+        names.unshift(byId[cur].name);
+      }
+      return names.join(" \u203A ");
+    };
+    return rows.map((r) => ({ ref: planningTaskRef(workbookId, r.id), id: r.id, name: r.name, path: pathOf(r.id) }));
+  }
+  function readPlanningTasks(workbookId) {
+    const ss = SpreadsheetApp.openById(workbookId);
+    const sheet = ss.getSheetByName("Tasks");
+    if (!sheet || sheet.getLastRow() < 1) return { workbookName: ss.getName(), tasks: [] };
+    const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues();
+    return { workbookName: ss.getName(), tasks: parsePlanningTasks(workbookId, values) };
+  }
+
   // src/service/projects.ts
   function userLabels(labels) {
     const byName = {};
@@ -2257,6 +2331,8 @@ ${stack}`
     sourceId: { column: "sourceId", type: "string", autoCreate: true },
     sourceUrl: { column: "sourceUrl", type: "string", autoCreate: true },
     source: { column: "source", type: "string", aliases: ["Source"], autoCreate: true },
+    planningTaskRef: { column: "planningTaskRef", type: "string", autoCreate: true },
+    planningTask: { column: "planningTask", type: "string", autoCreate: true },
     legacyTaskId: { column: "Task ID", type: "string", aliases: ["Task ID", "TaskID", "Google Task ID"], optional: true },
     createdAt: { column: "createdAt", type: "date", autoCreate: true },
     updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
@@ -2293,6 +2369,8 @@ ${stack}`
       type: entity.type,
       comments: entity.comments,
       file: entity.file || "",
+      planningTaskRef: entity.planningTaskRef || "",
+      planningTask: entity.planningTask || "",
       sourceUrl: entity.sourceUrl || "",
       source: entity.source || ""
     };
@@ -2385,6 +2463,8 @@ ${stack}`
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || "",
       file: (payload.file || "").trim(),
+      planningTaskRef: payload.planningTaskRef || "",
+      planningTask: payload.planningTaskRef ? payload.planningTask || "" : "",
       sourceId: ""
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
@@ -2411,7 +2491,11 @@ ${stack}`
       frequency: normalizeChoice("frequency", payload.frequency),
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || "",
-      ...payload.file === void 0 ? {} : { file: payload.file.trim() }
+      ...payload.file === void 0 ? {} : { file: payload.file.trim() },
+      ...payload.planningTaskRef === void 0 ? {} : {
+        planningTaskRef: payload.planningTaskRef,
+        planningTask: payload.planningTaskRef ? payload.planningTask || "" : ""
+      }
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
     if (current) pushDoneStateToGoogle(current, entity);
@@ -2496,6 +2580,8 @@ ${stack}`
         type: from.type,
         comments: from.comments,
         file: from.file || "",
+        planningTaskRef: from.planningTaskRef || "",
+        planningTask: from.planningTask || "",
         sourceId,
         sourceUrl: from.sourceUrl || "",
         source: from.source || "",
@@ -3112,6 +3198,11 @@ ${stack}`
           <label data-i18n="form.nature"></label>
           <div id="inputTypePicker" class="chip-picker"></div>
         </div>
+      </div>
+
+      <div class="form-group" id="planningTaskGroup" style="display:none;">
+        <label for="inputPlanningTask" data-i18n="form.planningTask"></label>
+        <select id="inputPlanningTask"></select>
       </div>
 
       <div class="form-group">
@@ -4734,6 +4825,11 @@ const STRINGS = {
     'owners.done': '{found} nom(s) retrouv\xE9(s) sur {names}, {actions} action(s) mise(s) \xE0 jour.',
     'owners.unresolved': ' Non trouv\xE9s : {list}.',
     'form.file': 'Fichier',
+    'form.planningTask': 'T\xE2che planning',
+    'planning.none': '\u2014 Aucune \u2014',
+    'planning.loading': 'Chargement des plannings\u2026',
+    'planning.unreadable': '(illisible)',
+    'tooltip.planningTask': 'T\xE2che planning reli\xE9e',
     'placeholder.file': 'Lien du fichier (Drive, SharePoint\u2026) ou nom',
     'tooltip.openFile': 'Ouvrir le fichier',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
@@ -4892,6 +4988,11 @@ const STRINGS = {
     'owners.done': '{found} of {names} name(s) found, {actions} action(s) updated.',
     'owners.unresolved': ' Not found: {list}.',
     'form.file': 'File',
+    'form.planningTask': 'Planning task',
+    'planning.none': '\u2014 None \u2014',
+    'planning.loading': 'Loading plannings\u2026',
+    'planning.unreadable': '(unreadable)',
+    'tooltip.planningTask': 'Linked planning task',
     'placeholder.file': 'File link (Drive, SharePoint\u2026) or name',
     'tooltip.openFile': 'Open the file',
     'gtasks.auto': 'Sync automatically every 15 minutes',
@@ -5452,6 +5553,7 @@ function renderKanban() {
             \${action.frequency ? \`<span class="badge-item" title="\${escapeHtml(t('form.frequency'))}">\u21BB \${escapeHtml(action.frequency)}</span>\` : ''}
             \${splitTypes(action.type).map(v => \`<span class="badge-item" title="\${escapeHtml(t('form.nature'))}">\${escapeHtml(v)}</span>\`).join('')}
             \${action.comments ? \`<span class="badge-item" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u2261</span>\` : ''}
+            \${planningBadge(action)}
             \${fileLink(action)}
             \${sourceLink(action)}
           </div>
@@ -5577,7 +5679,8 @@ function handleFormSubmit() {
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
     comments: document.getElementById('inputComments').value,
-    file: document.getElementById('inputFile').value
+    file: document.getElementById('inputFile').value,
+    ...planningTaskValue()
   };
 
   if (!formData.owner || !formData.description) {
@@ -6040,6 +6143,84 @@ function safeUrl(url) {
   return /^https?:\\/\\//i.test(url || '') ? url : '';
 }
 
+// T\xE2ches planning (D-026) : charg\xE9es une fois, \xE0 la premi\xE8re ouverture du
+// formulaire ; null tant que la liste n'est pas arriv\xE9e.
+let planningWorkbooks = null;
+let planningLoading = false;
+
+function planningTaskByRef(ref) {
+  if (!ref || !planningWorkbooks) return null;
+  for (const wb of planningWorkbooks) {
+    const task = wb.tasks.find(t => t.ref === ref);
+    if (task) return task;
+  }
+  return null;
+}
+
+/** Badge de la t\xE2che planning : nom \xE0 jour si le planning est charg\xE9, sinon celui enregistr\xE9. */
+function planningBadge(action) {
+  if (!action.planningTaskRef) return '';
+  const task = planningTaskByRef(action.planningTaskRef);
+  const name = task ? task.name : (action.planningTask || action.planningTaskRef);
+  const title = t('tooltip.planningTask') + ' : ' + (task ? task.path : name);
+  return \`<span class="badge-item planning-link" title="\${escapeHtml(title)}">\u{1F4C5} \${escapeHtml(name.length > 28 ? name.slice(0, 28) + '\u2026' : name)}</span>\`;
+}
+
+/** Liste \xAB T\xE2che planning \xBB du formulaire, group\xE9e par classeur ; la t\xE2che d\xE9j\xE0 reli\xE9e reste choisie m\xEAme hors liste. */
+function fillPlanningSelect(currentRef, currentName) {
+  const group = document.getElementById('planningTaskGroup');
+  const select = document.getElementById('inputPlanningTask');
+  const hasWorkbooks = planningWorkbooks && planningWorkbooks.length;
+  group.style.display = hasWorkbooks || currentRef ? '' : 'none';
+  let html = \`<option value="">\${escapeHtml(t('planning.none'))}</option>\`;
+  let found = false;
+  (planningWorkbooks || []).forEach(wb => {
+    const label = wb.error ? wb.name + ' ' + t('planning.unreadable') : wb.name;
+    html += \`<optgroup label="\${escapeHtml(label)}">\` + wb.tasks.map(task => {
+      if (task.ref === currentRef) found = true;
+      return \`<option value="\${escapeHtml(task.ref)}">\${escapeHtml(task.path)}</option>\`;
+    }).join('') + '</optgroup>';
+  });
+  if (currentRef && !found) html += \`<option value="\${escapeHtml(currentRef)}">\${escapeHtml(currentName || currentRef)}</option>\`;
+  if (planningWorkbooks === null) html += \`<option value="" disabled>\${escapeHtml(t('planning.loading'))}</option>\`;
+  select.innerHTML = html;
+  select.value = currentRef || '';
+}
+
+function loadPlanningTasks(onLoaded) {
+  if (planningWorkbooks !== null || planningLoading) return;
+  planningLoading = true;
+  google.script.run
+    .withSuccessHandler(data => {
+      planningWorkbooks = data || [];
+      planningLoading = false;
+      onLoaded();
+      render();
+    })
+    .withFailureHandler(() => { planningWorkbooks = []; planningLoading = false; onLoaded(); })
+    .api_getPlanningTasks();
+}
+
+/** Ref et nom de la t\xE2che choisie, pour l'enregistrement. */
+function planningTaskValue() {
+  const ref = document.getElementById('inputPlanningTask').value;
+  const task = planningTaskByRef(ref);
+  const select = document.getElementById('inputPlanningTask');
+  const name = task ? task.name : (ref && select.selectedOptions[0] ? select.selectedOptions[0].textContent : '');
+  return { planningTaskRef: ref, planningTask: name };
+}
+
+/** Le formulaire s'ouvre tout de suite ; la liste des t\xE2ches s'y ajoute d\xE8s qu'elle arrive. */
+function preparePlanningField(currentRef, currentName) {
+  fillPlanningSelect(currentRef, currentName);
+  loadPlanningTasks(() => {
+    const select = document.getElementById('inputPlanningTask');
+    const editId = document.getElementById('editActionId').value;
+    const action = editId && rawActionsData.find(a => String(a.id) === String(editId));
+    fillPlanningSelect(select.value || (action ? action.planningTaskRef : '') || '', action ? action.planningTask : '');
+  });
+}
+
 /** Fichier de l'action : lien cliquable si c'est une URL, sinon le nom en infobulle. */
 function fileLink(action) {
   const file = String(action.file || '').trim();
@@ -6080,6 +6261,7 @@ function openModalForCreate() {
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('inputFile').value = '';
+  preparePlanningField('', '');
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -6102,6 +6284,7 @@ function openModalForEdit(id) {
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
   document.getElementById('inputFile').value = action.file || '';
+  preparePlanningField(action.planningTaskRef || '', action.planningTask || '');
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
@@ -6641,6 +6824,18 @@ function afterDecisionWrite(message) {
 }
 `;
 
+  // src/service/planning.ts
+  function listPlanningTasks() {
+    return getConfig().planningSpreadsheetIds.map((id) => {
+      try {
+        const { workbookName, tasks } = readPlanningTasks(id);
+        return { id, name: workbookName, tasks };
+      } catch (e) {
+        return { id, name: id, tasks: [], error: String(e.message || e) };
+      }
+    });
+  }
+
   // src/main.ts
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
@@ -6692,12 +6887,16 @@ function afterDecisionWrite(message) {
     resolveOwnerEmails() {
       return resolveOwnerEmails();
     },
+    /** Tâches des classeurs planning du réglage « Plannings », pour relier une action (D-026). */
+    getPlanningTasks() {
+      return listPlanningTasks();
+    },
     searchPeople(query) {
       return searchDirectory(query);
     },
     /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
     getConfigFields() {
-      return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID");
+      return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID" || f.key === "PLANNING_SPREADSHEET_IDS");
     },
     getConfigValues() {
       return getConfigValues();
@@ -6740,6 +6939,7 @@ function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id,
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
 function api_searchPeople(q) { return App.api.searchPeople(q); }
+function api_getPlanningTasks() { return App.api.getPlanningTasks(); }
 function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }

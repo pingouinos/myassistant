@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 0282562 — 2026-10-14T08:56:25.928Z
+ * Build   : 106cc84 — 2026-10-14T09:28:18.476Z
  */
-var BUILD_INFO = { sha: '0282562', date: '2026-10-14T08:56:25.928Z' };
+var BUILD_INFO = { sha: '106cc84', date: '2026-10-14T09:28:18.476Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -333,65 +333,6 @@ var App = (() => {
     return Math.max(min, Math.min(max, num));
   }
 
-  // src/service/utils.ts
-  var DIACRITIC_PATTERN = new RegExp("\\p{Diacritic}", "gu");
-  function normalizeKey(str) {
-    return String(str || "").normalize("NFD").replace(DIACRITIC_PATTERN, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  }
-  function formatDateForClient(cellValue) {
-    if (!cellValue) return null;
-    const tz = Session.getScriptTimeZone();
-    if (Object.prototype.toString.call(cellValue) === "[object Date]") {
-      const d = cellValue;
-      if (isNaN(d.getTime())) return null;
-      return Utilities.formatDate(d, tz, "yyyy-MM-dd");
-    }
-    const str = String(cellValue).trim();
-    if (!str) return null;
-    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
-    const eu = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(str);
-    if (eu) {
-      const day = parseInt(eu[1], 10);
-      const month = parseInt(eu[2], 10);
-      const year = parseInt(eu[3], 10);
-      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-        const euDate = new Date(year, month - 1, day);
-        if (!isNaN(euDate.getTime())) return Utilities.formatDate(euDate, tz, "yyyy-MM-dd");
-      }
-    }
-    const parsed = new Date(str);
-    if (!isNaN(parsed.getTime())) return Utilities.formatDate(parsed, tz, "yyyy-MM-dd");
-    return null;
-  }
-  function formatDateForSheet(isoDateString) {
-    if (!isoDateString) return "";
-    const parts = String(isoDateString).split("-");
-    if (parts.length !== 3) return "";
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const d = parseInt(parts[2], 10);
-    if (!y || !m || !d) return "";
-    return new Date(y, m - 1, d);
-  }
-  function parseDependencies(cellValue) {
-    const str = String(cellValue || "").trim();
-    if (!str) return [];
-    return str.split(",").map((s) => s.trim()).filter((s) => s !== "");
-  }
-  function joinDependencies(depsArray) {
-    if (!depsArray || !depsArray.length) return "";
-    return depsArray.join(",");
-  }
-  function parseBoolean(cellValue) {
-    if (typeof cellValue === "boolean") return cellValue;
-    const s = String(cellValue || "").trim().toLowerCase();
-    return s === "true" || s === "x" || s === "yes" || s === "oui" || s === "1";
-  }
-  function clamp2(num, min, max) {
-    if (isNaN(num)) return min;
-    return Math.max(min, Math.min(max, num));
-  }
-
   // ../core/src/errors/index.ts
   var AppError = class extends Error {
     constructor(message) {
@@ -635,6 +576,7 @@ var App = (() => {
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
     { key: "RAG_SPREADSHEET_ID", label: "rag \u2014 ID du classeur de logs", labelEn: "rag \u2014 logs workbook ID", description: "Classeur o\xF9 rag \xE9crit ses journaux d'ex\xE9cution (feuille LOGS \u2014 un scan planifi\xE9 = plusieurs lignes). Optionnel : vide, les logs sont \xE9crits dans le r\xE9f\xE9rentiel \xE0 la place, qu'ils finissent par encombrer.", descriptionEn: "Workbook where rag writes its execution logs (LOGS sheet \u2014 one scheduled scan = several rows). Optional: empty, logs are written to the referentiel instead, which they end up cluttering.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -653,6 +595,12 @@ var App = (() => {
     { key: "NOTIFY_EMAIL", label: "E-mail d'alerte", labelEn: "Alert email", description: "Destinataire du mail r\xE9capitulatif en cas de trigger en \xE9chec.", descriptionEn: "Recipient of the summary email when a trigger fails.", required: true, type: "email", modules: ["rag", "planner"], section: "general" }
   ];
   var cached = null;
+  function spreadsheetIdList_(raw) {
+    return raw.split(/[\s,;]+/).map((s) => {
+      const m = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(s);
+      return m ? m[1] : s.trim();
+    }).filter(Boolean);
+  }
   function readProperty_(props, bareKey) {
     const value = props.getProperty(bareKey);
     return value !== null ? value : props.getProperty(`DEV_${bareKey}`);
@@ -676,6 +624,7 @@ var App = (() => {
       ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
       backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
       plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
+      planningSpreadsheetIds: spreadsheetIdList_(get("PLANNING_SPREADSHEET_IDS") || ""),
       markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
       contentFolderId: get("CONTENT_FOLDER_ID") || "",
       scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s) => s.trim()).filter(Boolean),
@@ -917,6 +866,78 @@ ${stack}`
 
   // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
+  var PLANNER_FIELD_SYNONYMS = {
+    id: ["id", "identifiant", "code"],
+    name: ["tache", "nom", "name", "task", "titre", "libelle"],
+    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
+    end: ["datefin", "fin", "enddate", "end", "dfin"],
+    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
+    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
+    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
+    color: ["couleur", "color", "couleurhex", "hexcolor"],
+    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
+    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"],
+    tags: ["tags", "tag", "etiquette", "etiquettes", "label", "labels"]
+  };
+
+  // src/service/utils.ts
+  var DIACRITIC_PATTERN = new RegExp("\\p{Diacritic}", "gu");
+  function normalizeKey(str) {
+    return String(str || "").normalize("NFD").replace(DIACRITIC_PATTERN, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+  function formatDateForClient(cellValue) {
+    if (!cellValue) return null;
+    const tz = Session.getScriptTimeZone();
+    if (Object.prototype.toString.call(cellValue) === "[object Date]") {
+      const d = cellValue;
+      if (isNaN(d.getTime())) return null;
+      return Utilities.formatDate(d, tz, "yyyy-MM-dd");
+    }
+    const str = String(cellValue).trim();
+    if (!str) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.substring(0, 10);
+    const eu = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(str);
+    if (eu) {
+      const day = parseInt(eu[1], 10);
+      const month = parseInt(eu[2], 10);
+      const year = parseInt(eu[3], 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        const euDate = new Date(year, month - 1, day);
+        if (!isNaN(euDate.getTime())) return Utilities.formatDate(euDate, tz, "yyyy-MM-dd");
+      }
+    }
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) return Utilities.formatDate(parsed, tz, "yyyy-MM-dd");
+    return null;
+  }
+  function formatDateForSheet(isoDateString) {
+    if (!isoDateString) return "";
+    const parts = String(isoDateString).split("-");
+    if (parts.length !== 3) return "";
+    const y = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    const d = parseInt(parts[2], 10);
+    if (!y || !m || !d) return "";
+    return new Date(y, m - 1, d);
+  }
+  function parseDependencies(cellValue) {
+    const str = String(cellValue || "").trim();
+    if (!str) return [];
+    return str.split(",").map((s) => s.trim()).filter((s) => s !== "");
+  }
+  function joinDependencies(depsArray) {
+    if (!depsArray || !depsArray.length) return "";
+    return depsArray.join(",");
+  }
+  function parseBoolean(cellValue) {
+    if (typeof cellValue === "boolean") return cellValue;
+    const s = String(cellValue || "").trim().toLowerCase();
+    return s === "true" || s === "x" || s === "yes" || s === "oui" || s === "1";
+  }
+  function clamp2(num, min, max) {
+    if (isNaN(num)) return min;
+    return Math.max(min, Math.min(max, num));
+  }
 
   // src/service/cache.ts
   var CACHE_CHUNK_SIZE = 4e4;
@@ -1345,19 +1366,7 @@ ${stack}`
   var SHEET_NAME = "Tasks";
   var RESOURCES_SHEET_NAME = "Resources";
   var REQUIRED_FIELDS = ["id", "name", "start", "end"];
-  var FIELD_SYNONYMS = {
-    id: ["id", "identifiant", "code"],
-    name: ["tache", "nom", "name", "task", "titre", "libelle"],
-    start: ["datedebut", "debut", "startdate", "start", "ddebut"],
-    end: ["datefin", "fin", "enddate", "end", "dfin"],
-    progress: ["avancement", "progress", "pourcentage", "percent", "avancementpourcent"],
-    dependencies: ["dependances", "dependencies", "deps", "predecesseurs", "predecessors"],
-    resource: ["ressource", "resource", "assigne", "responsable", "owner", "assignee"],
-    color: ["couleur", "color", "couleurhex", "hexcolor"],
-    parent: ["parent", "tacheparent", "tacheparente", "parenttask", "soustachede", "phaseparente"],
-    locked: ["locked", "verrouille", "verrouillee", "verrou", "lock", "fige", "figee"],
-    tags: ["tags", "tag", "etiquette", "etiquettes", "label", "labels"]
-  };
+  var FIELD_SYNONYMS = PLANNER_FIELD_SYNONYMS;
   function getTasksSheet() {
     const id = getActiveSpreadsheetId();
     if (!id) throw new Error('No source Google Sheet configured. Use the "\u2699\uFE0F" button to select one.');
