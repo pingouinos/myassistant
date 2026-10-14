@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : e860384 — 2026-10-14T12:35:47.100Z
+ * Build   : 0f7695f — 2026-10-14T14:06:15.788Z
  */
-var BUILD_INFO = { sha: 'e860384', date: '2026-10-14T12:35:47.100Z' };
+var BUILD_INFO = { sha: '0f7695f', date: '2026-10-14T14:06:15.788Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1858,7 +1858,7 @@ ${stack}`
     return { workbookName: ss.getName(), tasks: parsePlanningTasks(workbookId, values) };
   }
 
-  // src/service/projects.ts
+  // ../core/src/gmail-labels/index.ts
   function userLabels(labels) {
     const byName = {};
     labels.forEach((l) => {
@@ -1890,13 +1890,15 @@ ${stack}`
       return { labels: userLabels(Gmail.Users.Labels.list("me").labels || []), error: "" };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      Logger_.warn("backlog.projects", "Labels Gmail illisibles", message);
+      Logger_.warn("gmail-labels", "Labels Gmail illisibles", message);
       return { labels: null, error: gmailErrorHint(message) };
     }
   }
   function readGmailLabels() {
     return loadGmailLabels().labels;
   }
+
+  // src/service/projects.ts
   function listProjectOptions(labels) {
     return labels.map((l) => ({
       code: l.name,
