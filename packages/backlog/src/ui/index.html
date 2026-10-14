@@ -55,6 +55,12 @@
         </div>
       </div>
 
+      <select id="sortSelect" class="sort-select" onchange="onSortChange()" data-i18n-title="sort.title">
+        <option value="priority" data-i18n="sort.priority"></option>
+        <option value="due" data-i18n="sort.due"></option>
+        <option value="sheet" data-i18n="sort.sheet"></option>
+      </select>
+
       <div class="view-toggle">
         <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
         <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>

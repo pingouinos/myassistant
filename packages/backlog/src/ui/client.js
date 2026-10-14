@@ -18,6 +18,10 @@ const STRINGS = {
     'filter.nature': 'Nature',
     'filter.labels': 'Labels',
     'filter.priority': 'Priorité',
+    'sort.title': 'Ordre des cartes',
+    'sort.priority': '↕ Priorité, puis échéance',
+    'sort.due': '↕ Échéance, puis priorité',
+    'sort.sheet': '↕ Ordre du Sheet',
     'filter.search': 'Recherche',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -172,6 +176,10 @@ const STRINGS = {
     'filter.nature': 'Type',
     'filter.labels': 'Labels',
     'filter.priority': 'Priority',
+    'sort.title': 'Card order',
+    'sort.priority': '↕ Priority, then due date',
+    'sort.due': '↕ Due date, then priority',
+    'sort.sheet': '↕ Sheet order',
     'filter.search': 'Search',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -398,11 +406,43 @@ let selectedTypes = [];
 let selectedLabels = [];
 let selectedPriorities = [];
 
+// Ordre des cartes (Kanban et Table), retenu dans le navigateur ; le Sheet n'est jamais réordonné.
+const SORT_STORAGE_KEY = 'myassistant.backlog.sort';
+let currentSort = 'priority';
+try { currentSort = localStorage.getItem(SORT_STORAGE_KEY) || 'priority'; } catch (e) { /* stockage indisponible */ }
+
+function onSortChange() {
+  currentSort = document.getElementById('sortSelect').value;
+  try { localStorage.setItem(SORT_STORAGE_KEY, currentSort); } catch (e) { /* stockage indisponible */ }
+  applyFilters();
+}
+
+const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2, P3: 3 };
+
+/** Rang de priorité (inconnue ou vide en dernier) et échéance AAAA-MM-JJ (vide en dernier). */
+function priorityRank(a) {
+  return a.priority in PRIORITY_RANK ? PRIORITY_RANK[a.priority] : 9;
+}
+function dueKey(a) {
+  return /^\d{4}-\d{2}-\d{2}/.test(a.dueDate || '') ? a.dueDate.slice(0, 10) : '9999-99-99';
+}
+
+function sortActions(list) {
+  if (currentSort === 'sheet') return list;
+  const byPriority = (a, b) => priorityRank(a) - priorityRank(b);
+  const byDue = (a, b) => dueKey(a).localeCompare(dueKey(b));
+  const first = currentSort === 'due' ? byDue : byPriority;
+  const second = currentSort === 'due' ? byPriority : byDue;
+  // Tri stable : à égalité, l'ordre du Sheet est conservé.
+  return list.slice().sort((a, b) => first(a, b) || second(a, b));
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
   initPriorityDropdown();
+  document.getElementById('sortSelect').value = currentSort;
   const cached = readCachedActions();
   if (cached) showActions(cached);
   else setLoading(true);
@@ -658,6 +698,7 @@ function applyFilters() {
 
     return matchProject && matchStatus && matchLabel && matchPriority && matchFrequency && matchType && matchSearch;
   });
+  filteredActionsData = sortActions(filteredActionsData);
 
   render();
 }
