@@ -48,6 +48,7 @@
   </div>
 
   <button id="btnToggleCriticalPath" class="btn btn-icon" data-i18n-title="toolbar.criticalPathTitle" data-i18n-aria="toolbar.criticalPathTitle"><span data-icon="flag"></span></button>
+  <button id="btnVersions" class="btn btn-icon" data-i18n-title="toolbar.versionsTitle" data-i18n-aria="toolbar.versionsTitle"><span data-icon="clock"></span></button>
 
   <div class="toolbar-sep"></div>
 
@@ -70,6 +71,12 @@
     <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" data-i18n-aria="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
   </div>
 </header>
+<!-- Comparaison active avec une version figée (dérive). -->
+<div id="driftBar" class="drift-bar" hidden>
+  <span id="driftSummary"></span>
+  <button id="btnDriftDetails" type="button" class="btn btn-ghost" data-i18n="drift.details">Details</button>
+  <button id="btnDriftStop" type="button" class="btn btn-ghost" data-i18n="drift.stop">Stop comparing</button>
+</div>
 
 <main>
   <div id="plannerPage" class="planner-page">
@@ -318,6 +325,38 @@
       <button id="taskActionsClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body" id="taskActionsBody"></div>
+  </div>
+</div>
+
+<!-- Versions figées du planning : figer, arbre, comparer. -->
+<div id="versionsOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <h2 data-i18n="versions.title">Planning versions</h2>
+      <button id="versionsClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body">
+      <form id="freezeForm" class="freeze-form">
+        <p class="field-hint" data-i18n="versions.freezeHint"></p>
+        <div class="freeze-row">
+          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder" placeholder="Name">
+          <button type="submit" id="btnFreeze" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="versions.freeze">Freeze</span></button>
+        </div>
+        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder" placeholder="Note">
+      </form>
+      <div id="versionsTree" class="versions-tree"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Détail de la dérive : tâches qui glissent et actions qui l'expliquent. -->
+<div id="driftOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <h2 id="driftTitle"></h2>
+      <button id="driftClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body" id="driftBody"></div>
   </div>
 </div>
 

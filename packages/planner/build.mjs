@@ -37,6 +37,9 @@ const footerFunctions = [
   'function removeDependency(fromId, toId) { return App.api.removeDependency(fromId, toId); }',
   'function reorderTask(draggedId, targetId, insertBefore) { return App.api.reorderTask(draggedId, targetId, insertBefore); }',
   'function getTaskActions() { return App.api.getTaskActions(); }',
+  'function listVersions() { return App.api.listVersions(); }',
+  'function freezeVersion(input) { return App.api.freezeVersion(input); }',
+  'function getVersionDrift(versionId) { return App.api.getVersionDrift(versionId); }',
   'function version() { return BUILD_INFO; }'
 ];
 

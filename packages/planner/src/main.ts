@@ -31,6 +31,8 @@ import clientJs from './ui/client.js';
 // @ts-ignore
 import ganttAdapterJs from './ui/gantt-adapter.js';
 import { getTaskActions } from './service/actions';
+import { listVersions, freezeVersion, getVersionDrift } from './service/versions';
+import type { FreezeInput } from './service/versions';
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   // Les deux scripts client (client.js + gantt-adapter.js, voir §4.9) sont
@@ -69,5 +71,9 @@ export const api = {
   removeDependency,
   reorderTask,
   /** Actions de backlog reliées aux tâches du planning actif (D-026), en lecture seule. */
-  getTaskActions
+  getTaskActions,
+  /** Versions figées du planning et dérive par rapport à l'une d'elles. */
+  listVersions,
+  freezeVersion: (input: FreezeInput) => freezeVersion(input),
+  getVersionDrift
 };
