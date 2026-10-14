@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : ba2291a — 2026-10-14T08:29:50.761Z
+ * Build   : 0282562 — 2026-10-14T08:56:25.799Z
  */
-var BUILD_INFO = { sha: 'ba2291a', date: '2026-10-14T08:29:50.761Z' };
+var BUILD_INFO = { sha: '0282562', date: '2026-10-14T08:56:25.799Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2948,6 +2948,12 @@ ${stack}`
         </div>
       </div>
 
+      <select id="sortSelect" class="sort-select" onchange="onSortChange()" data-i18n-title="sort.title">
+        <option value="priority" data-i18n="sort.priority"></option>
+        <option value="due" data-i18n="sort.due"></option>
+        <option value="sheet" data-i18n="sort.sheet"></option>
+      </select>
+
       <div class="view-toggle">
         <button id="btnKanbanView" class="active" onclick="switchView('kanban')">Kanban</button>
         <button id="btnTableView" onclick="switchView('table')" data-i18n="view.table"></button>
@@ -4657,6 +4663,21 @@ main { position: relative; }
 /* Lien fichier sur la carte : cliquable sans ouvrir la carte. */
 .file-link { color: var(--trello-blue, #0c66e4); text-decoration: none; }
 .file-link:hover { text-decoration: underline; }
+
+/* Tri des cartes : m\xEAme habillage que le bouton \xAB Filtres \xBB. */
+.sort-select {
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sort-select:hover { background: rgba(255, 255, 255, 0.32); }
+.sort-select option { color: var(--trello-text); background: #fff; }
 `;
 
   // src/ui/client.js
@@ -4680,6 +4701,10 @@ const STRINGS = {
     'filter.nature': 'Nature',
     'filter.labels': 'Labels',
     'filter.priority': 'Priorit\xE9',
+    'sort.title': 'Ordre des cartes',
+    'sort.priority': '\u2195 Priorit\xE9, puis \xE9ch\xE9ance',
+    'sort.due': '\u2195 \xC9ch\xE9ance, puis priorit\xE9',
+    'sort.sheet': '\u2195 Ordre du Sheet',
     'filter.search': 'Recherche',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -4834,6 +4859,10 @@ const STRINGS = {
     'filter.nature': 'Type',
     'filter.labels': 'Labels',
     'filter.priority': 'Priority',
+    'sort.title': 'Card order',
+    'sort.priority': '\u2195 Priority, then due date',
+    'sort.due': '\u2195 Due date, then priority',
+    'sort.sheet': '\u2195 Sheet order',
     'filter.search': 'Search',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -5060,11 +5089,43 @@ let selectedTypes = [];
 let selectedLabels = [];
 let selectedPriorities = [];
 
+// Ordre des cartes (Kanban et Table), retenu dans le navigateur ; le Sheet n'est jamais r\xE9ordonn\xE9.
+const SORT_STORAGE_KEY = 'myassistant.backlog.sort';
+let currentSort = 'priority';
+try { currentSort = localStorage.getItem(SORT_STORAGE_KEY) || 'priority'; } catch (e) { /* stockage indisponible */ }
+
+function onSortChange() {
+  currentSort = document.getElementById('sortSelect').value;
+  try { localStorage.setItem(SORT_STORAGE_KEY, currentSort); } catch (e) { /* stockage indisponible */ }
+  applyFilters();
+}
+
+const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2, P3: 3 };
+
+/** Rang de priorit\xE9 (inconnue ou vide en dernier) et \xE9ch\xE9ance AAAA-MM-JJ (vide en dernier). */
+function priorityRank(a) {
+  return a.priority in PRIORITY_RANK ? PRIORITY_RANK[a.priority] : 9;
+}
+function dueKey(a) {
+  return /^\\d{4}-\\d{2}-\\d{2}/.test(a.dueDate || '') ? a.dueDate.slice(0, 10) : '9999-99-99';
+}
+
+function sortActions(list) {
+  if (currentSort === 'sheet') return list;
+  const byPriority = (a, b) => priorityRank(a) - priorityRank(b);
+  const byDue = (a, b) => dueKey(a).localeCompare(dueKey(b));
+  const first = currentSort === 'due' ? byDue : byPriority;
+  const second = currentSort === 'due' ? byPriority : byDue;
+  // Tri stable : \xE0 \xE9galit\xE9, l'ordre du Sheet est conserv\xE9.
+  return list.slice().sort((a, b) => first(a, b) || second(a, b));
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   applyTranslations();
   wireLangSwitch();
   initStatusDropdown();
   initPriorityDropdown();
+  document.getElementById('sortSelect').value = currentSort;
   const cached = readCachedActions();
   if (cached) showActions(cached);
   else setLoading(true);
@@ -5320,6 +5381,7 @@ function applyFilters() {
 
     return matchProject && matchStatus && matchLabel && matchPriority && matchFrequency && matchType && matchSearch;
   });
+  filteredActionsData = sortActions(filteredActionsData);
 
   render();
 }
