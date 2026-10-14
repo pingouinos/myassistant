@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 3e77992 — 2026-10-14T11:46:53.066Z
+ * Build   : e860384 — 2026-10-14T12:35:47.222Z
  */
-var BUILD_INFO = { sha: '3e77992', date: '2026-10-14T11:46:53.066Z' };
+var BUILD_INFO = { sha: 'e860384', date: '2026-10-14T12:35:47.222Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3582,6 +3582,7 @@ var STRINGS = {
     'gantt.colResource': 'Ressource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'section.actions': 'Actions li\xE9es ({n})',
     'toolbar.versionsTitle': 'Versions fig\xE9es du planning et d\xE9rive',
     'versions.title': 'Versions du planning',
     'versions.freezeHint': "Figer enregistre les dates et l'avancement de toutes les t\xE2ches dans l'onglet \xAB Versions \xBB du classeur. Comparez ensuite le planning \xE0 une version pour mesurer la d\xE9rive.",
@@ -3805,6 +3806,7 @@ var STRINGS = {
     'gantt.colResource': 'Resource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'section.actions': 'Linked actions ({n})',
     'toolbar.versionsTitle': 'Frozen planning versions and drift',
     'versions.title': 'Planning versions',
     'versions.freezeHint': 'Freezing saves the dates and progress of every task in the workbook\\'s "Versions" tab. Then compare the planning with a version to measure drift.',
@@ -5979,6 +5981,11 @@ function buildFormFieldsHtml_(schema, tk) {
   // G\xE9n\xE9ral et Notes ouverts par d\xE9faut (nom/dates et description sont les
   // champs les plus \xE9dit\xE9s) ; le reste est repli\xE9.
   var out = section_(t('section.general'), html, true);
+  // Actions de backlog reli\xE9es (D-026), en lecture seule : ouverte s'il y en a.
+  var linkedActions = tk.id ? (taskActions_[tk.id] || []) : [];
+  if (tk.id && hasTaskActions_()) {
+    out += section_(t('section.actions', { n: linkedActions.length }), taskActionsListHtml_(linkedActions), linkedActions.length > 0);
+  }
   if (secAssign) out += section_(t('section.assignment'), secAssign, false);
   if (secLinks) out += section_(t('section.links'), secLinks, false);
   if (secNotes) out += section_(t('section.notes'), secNotes, true);
@@ -6541,7 +6548,13 @@ function openTaskActions_(taskId) {
   var task = currentTasksById[taskId];
   var list = taskActions_[taskId] || [];
   document.getElementById('taskActionsTitle').textContent = t('actions.title', { task: task ? task.name : taskId });
-  document.getElementById('taskActionsBody').innerHTML = list.length
+  document.getElementById('taskActionsBody').innerHTML = taskActionsListHtml_(list);
+  document.getElementById('taskActionsOverlay').classList.add('open');
+}
+
+/** Liste des actions li\xE9es (modale du badge et section du formulaire de t\xE2che). */
+function taskActionsListHtml_(list) {
+  return list.length
     ? '<ul class="task-actions-list">' + list.map(function (a) {
         var flags = [];
         if (a.late) flags.push('<span class="ta-flag late">' + escapeHtml_(t('actions.late')) + '</span>');
@@ -6553,7 +6566,6 @@ function openTaskActions_(taskId) {
           '</li>';
       }).join('') + '</ul>'
     : '<p class="field-hint">' + escapeHtml_(t('actions.none')) + '</p>';
-  document.getElementById('taskActionsOverlay').classList.add('open');
 }
 
 function closeTaskActions_() {
