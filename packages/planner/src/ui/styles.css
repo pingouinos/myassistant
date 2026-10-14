@@ -487,23 +487,6 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   user-select: none;
 }
 .quick-add-btn:hover { background: var(--color-primary); color: #fff; }
-.quick-delete-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  border-radius: 50%;
-  color: var(--color-danger);
-  cursor: pointer;
-  visibility: hidden;
-  vertical-align: middle;
-}
-.quick-delete-btn .icon { width: 13px; height: 13px; }
-.gantt_row:hover .quick-delete-btn,
-.gantt_row.gantt_selected .quick-delete-btn { visibility: visible; }
-.quick-delete-btn:hover { background: #fdecec; }
 
 .modal-body {
   padding: 18px 20px;
@@ -900,3 +883,28 @@ main {
 
 .btn-primary { background: var(--trello-blue); border-color: var(--trello-blue); }
 .btn-primary:hover { background: var(--trello-blue-dark); }
+
+/* Colonne « Actions » (D-026) : pastille cliquable, liste en modale. */
+.task-actions-badge {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+  background: #e9edf2;
+  color: #44546f;
+}
+.task-actions-badge.alert { background: #fdecec; color: #c9372c; }
+.task-actions-badge.done { background: #e6f4ea; color: #1f845a; }
+.task-actions-list { list-style: none; margin: 0; padding: 0; }
+.task-actions-list li { padding: 8px 0; border-bottom: 1px solid #eef0f3; }
+.task-actions-list li:last-child { border-bottom: none; }
+.task-actions-list li.is-done .ta-main { color: #8590a2; text-decoration: line-through; }
+.ta-meta { font-size: 12px; color: #626f86; margin-top: 2px; }
+.ta-flag { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 8px; }
+.ta-flag.late { background: #fdecec; color: #c9372c; }
+.ta-flag.blocked { background: #fff4e5; color: #a54800; }
+.ta-flag.done { background: #e6f4ea; color: #1f845a; }

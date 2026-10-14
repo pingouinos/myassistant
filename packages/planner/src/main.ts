@@ -30,6 +30,7 @@ import pageCss from './ui/styles.css';
 import clientJs from './ui/client.js';
 // @ts-ignore
 import ganttAdapterJs from './ui/gantt-adapter.js';
+import { getTaskActions } from './service/actions';
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   // Les deux scripts client (client.js + gantt-adapter.js, voir §4.9) sont
@@ -66,5 +67,7 @@ export const api = {
   deleteTask,
   addDependency,
   removeDependency,
-  reorderTask
+  reorderTask,
+  /** Actions de backlog reliées aux tâches du planning actif (D-026), en lecture seule. */
+  getTaskActions
 };
