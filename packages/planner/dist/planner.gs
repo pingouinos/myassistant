@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 106cc84 — 2026-10-14T09:28:18.476Z
+ * Build   : 344c035 — 2026-10-14T09:53:50.809Z
  */
-var BUILD_INFO = { sha: '106cc84', date: '2026-10-14T09:28:18.476Z' };
+var BUILD_INFO = { sha: '344c035', date: '2026-10-14T09:53:50.809Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -575,7 +575,7 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation de backlog. Dans planner : renseign\xE9, chaque t\xE2che montre les actions qui lui sont reli\xE9es.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by backlog's Install button. In planner: when set, each task shows the actions linked to it.", required: false, type: "string", modules: ["backlog", "planner"], section: "general" },
     { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -2371,6 +2371,17 @@ ${stack}`
   </div>
 </div>
 
+<!-- Actions de backlog reli\xE9es \xE0 une t\xE2che (D-026), en lecture seule. -->
+<div id="taskActionsOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-header">
+      <h2 id="taskActionsTitle"></h2>
+      <button id="taskActionsClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body" id="taskActionsBody"></div>
+  </div>
+</div>
+
 <div id="toastContainer" class="toast-container"></div>
 
 <!-- DHTMLX Gantt: purpose-built Gantt engine. -->
@@ -2894,23 +2905,6 @@ h1 .icon { width: 18px; height: 18px; vertical-align: -4px; }
   user-select: none;
 }
 .quick-add-btn:hover { background: var(--color-primary); color: #fff; }
-.quick-delete-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  margin-left: 2px;
-  border-radius: 50%;
-  color: var(--color-danger);
-  cursor: pointer;
-  visibility: hidden;
-  vertical-align: middle;
-}
-.quick-delete-btn .icon { width: 13px; height: 13px; }
-.gantt_row:hover .quick-delete-btn,
-.gantt_row.gantt_selected .quick-delete-btn { visibility: visible; }
-.quick-delete-btn:hover { background: #fdecec; }
 
 .modal-body {
   padding: 18px 20px;
@@ -3307,6 +3301,31 @@ main {
 
 .btn-primary { background: var(--trello-blue); border-color: var(--trello-blue); }
 .btn-primary:hover { background: var(--trello-blue-dark); }
+
+/* Colonne \xAB Actions \xBB (D-026) : pastille cliquable, liste en modale. */
+.task-actions-badge {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+  background: #e9edf2;
+  color: #44546f;
+}
+.task-actions-badge.alert { background: #fdecec; color: #c9372c; }
+.task-actions-badge.done { background: #e6f4ea; color: #1f845a; }
+.task-actions-list { list-style: none; margin: 0; padding: 0; }
+.task-actions-list li { padding: 8px 0; border-bottom: 1px solid #eef0f3; }
+.task-actions-list li:last-child { border-bottom: none; }
+.task-actions-list li.is-done .ta-main { color: #8590a2; text-decoration: line-through; }
+.ta-meta { font-size: 12px; color: #626f86; margin-top: 2px; }
+.ta-flag { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 8px; }
+.ta-flag.late { background: #fdecec; color: #c9372c; }
+.ta-flag.blocked { background: #fff4e5; color: #a54800; }
+.ta-flag.done { background: #e6f4ea; color: #1f845a; }
 `;
 
   // src/ui/client.js
@@ -3501,10 +3520,17 @@ var STRINGS = {
     'gantt.colTask': 'T\xE2che',
     'gantt.colResource': 'Ressource',
     'gantt.colTags': 'Tags',
+    'gantt.colActions': 'Actions',
+    'actions.badgeTitle': '{open} ouverte(s) \xB7 {late} en retard \xB7 {blocked} bloqu\xE9e(s) \xB7 {done} termin\xE9e(s)',
+    'actions.title': 'Actions li\xE9es : {task}',
+    'actions.none': 'Aucune action reli\xE9e \xE0 cette t\xE2che. Reliez-en une depuis le formulaire d\\'action de backlog (champ \xAB T\xE2che planning \xBB).',
+    'actions.late': 'En retard',
+    'actions.blocked': 'Bloqu\xE9e',
+    'actions.done': 'Termin\xE9e',
+    'actions.loadError': 'Actions de backlog illisibles : ',
     'gantt.colStart': 'D\xE9but',
     'gantt.colDays': 'Jours',
     'gantt.quickAddTitle': 'Ajouter une t\xE2che/sous-t\xE2che ici',
-    'gantt.quickDeleteTitle': 'Supprimer cette t\xE2che (touche Suppr)',
     'gantt.today': "Aujourd'hui",
     'gantt.todayTitlePrefix': "Aujourd'hui : ",
     'gantt.weekFormat': 'Semaine #%W',
@@ -3691,10 +3717,17 @@ var STRINGS = {
     'gantt.colTask': 'Task',
     'gantt.colResource': 'Resource',
     'gantt.colTags': 'Tags',
+    'gantt.colActions': 'Actions',
+    'actions.badgeTitle': '{open} open \xB7 {late} late \xB7 {blocked} blocked \xB7 {done} done',
+    'actions.title': 'Linked actions: {task}',
+    'actions.none': 'No action linked to this task. Link one from the backlog action form ("Planning task" field).',
+    'actions.late': 'Late',
+    'actions.blocked': 'Blocked',
+    'actions.done': 'Done',
+    'actions.loadError': 'Backlog actions unreadable: ',
     'gantt.colStart': 'Start',
     'gantt.colDays': 'Days',
     'gantt.quickAddTitle': 'Add a task/sub-task here',
-    'gantt.quickDeleteTitle': 'Delete this task (Delete key)',
     'gantt.today': 'Today',
     'gantt.todayTitlePrefix': 'Today: ',
     'gantt.weekFormat': 'Week #%W',
@@ -3796,12 +3829,14 @@ function buildGanttColumns_() {
     // donc impossible \xE0 intercepter proprement pour ouvrir notre modale \xE0 la
     // place). Le clic est c\xE2bl\xE9 une fois pour toutes dans wireQuickAddButton_.
     // Masqu\xE9e en mode lecture seule (voir isReadOnly_) \u2014 jamais via "Columns".
-    // La corbeille (visible au survol de la ligne) supprime sans passer par
-    // la modale d'\xE9dition, qu'on n'ouvre qu'au double-clic.
-    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 64, template: function (task) {
-        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>' +
-          '<span class="quick-delete-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickDeleteTitle')) + '">' + iconSvg_('trash2') + '</span>';
+    // Pas de suppression ici : elle ne se fait que depuis la modale d'\xE9dition.
+    isReadOnly_ ? null : { name: 'quickAdd', label: '', width: 44, template: function (task) {
+        return '<span class="quick-add-btn" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('gantt.quickAddTitle')) + '">+</span>';
       } },
+    // Actions de backlog reli\xE9es (D-026) : colonne pr\xE9sente seulement quand
+    // au moins une t\xE2che du planning en a, pour ne rien ajouter sinon.
+    hiddenColumns_.actions || !hasTaskActions_() ? null : { name: 'actions', label: t('gantt.colActions'), width: 64, align: 'center', resize: true,
+      template: taskActionsBadge_ },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     hiddenColumns_.tags ? null : { name: 'tags', label: t('gantt.colTags'), width: 130, align: 'center', resize: true,
@@ -3819,7 +3854,7 @@ function buildGanttColumns_() {
 /** R\xE9applique les libell\xE9s des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
 function applyGanttColumnLabels_() {
   if (!gantt.config || !gantt.config.columns) return;
-  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
+  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', actions: 'gantt.colActions', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
   gantt.config.columns.forEach(function (col) {
     if (labelKeys[col.name]) col.label = t(labelKeys[col.name]);
   });
@@ -4113,10 +4148,10 @@ function wireQuickAddButton_() {
   if (!timeline) return;
 
   timeline.addEventListener('click', function (e) {
-    var del = e.target.closest('.quick-delete-btn');
-    if (del) {
+    var badge = e.target.closest('.task-actions-badge');
+    if (badge) {
       e.stopPropagation();
-      deleteTaskWithConfirm_(del.dataset.taskId);
+      openTaskActions_(badge.dataset.taskId);
       return;
     }
     var btn = e.target.closest('.quick-add-btn');
@@ -4662,6 +4697,7 @@ function loadProjectData_(forceRefresh) {
   google.script.run
     .withSuccessHandler(function (data) {
       renderProject_(data);
+      loadTaskActions_();
       try {
         sessionStorage.setItem(sessionCacheKey_(), JSON.stringify({ data: data, ts: Date.now() }));
       } catch (e) { /* stockage indisponible, ignor\xE9 */ }
@@ -5484,6 +5520,7 @@ function updateDetailLevelButtonState_() {
 var TOGGLEABLE_COLUMNS_ = [
   { name: 'id', labelKey: 'gantt.colId' },
   { name: 'text', labelKey: 'gantt.colTask' },
+  { name: 'actions', labelKey: 'gantt.colActions' },
   { name: 'resource', labelKey: 'gantt.colResource' },
   { name: 'tags', labelKey: 'gantt.colTags' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
@@ -5642,23 +5679,14 @@ function wireModalEvents_() {
  * n'est pas annulable (premier r\xE9glage obligatoire d'un projet).
  */
 function wireEscapeKey_() {
-  // Suppr / Retour arri\xE8re sur la t\xE2che s\xE9lectionn\xE9e, hors saisie et hors modale.
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
-    var target = e.target;
-    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
-    if (document.querySelector('.modal-overlay.open') || !document.getElementById('adminPage').hidden) return;
-    var selected = typeof gantt !== 'undefined' && gantt.getSelectedId && gantt.getSelectedId();
-    if (!selected) return;
-    e.preventDefault();
-    deleteTaskWithConfirm_(String(selected));
-  });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (document.getElementById('modalOverlay').classList.contains('open')) {
       closeTaskModal_();
     } else if (document.getElementById('exportOverlay').classList.contains('open')) {
       closeExportModal_();
+    } else if (document.getElementById('taskActionsOverlay').classList.contains('open')) {
+      closeTaskActions_();
     } else if (!document.getElementById('adminPage').hidden &&
                document.getElementById('btnAdminBack').style.display !== 'none') {
       hideAdminPage_();
@@ -6311,6 +6339,7 @@ function wireToolbarEvents_() {
   wireDetailLevelEvents_();
   wireColumnsVisibilityEvents_();
   wireExportModalEvents_();
+  wireTaskActionsEvents_();
 }
 
 /**
@@ -6336,6 +6365,83 @@ function applyReadOnlyMode_() {
 // (DHTMLX redimensionne alors tout seul son rendu interne pour remplir ce nouvel
 // espace, via son propre ResizeObserver), on capture, puis on restaure tout.
 // ----------------------------------------------------------------------
+// ----------------------------------------------------------------------
+// Actions de backlog reli\xE9es aux t\xE2ches (D-026) : lues dans MyAssistant_Data
+// apr\xE8s le planning (jamais bloquantes), affich\xE9es en colonne \xAB Actions \xBB
+// et en liste au clic. Lecture seule : on les modifie dans backlog.
+// ----------------------------------------------------------------------
+var taskActions_ = {};
+
+function hasTaskActions_() {
+  return Object.keys(taskActions_).length > 0;
+}
+
+function loadTaskActions_() {
+  google.script.run
+    .withSuccessHandler(function (res) {
+      var had = hasTaskActions_();
+      taskActions_ = (res && res.byTask) || {};
+      if (res && res.error) showToast_(t('actions.loadError') + res.error, 'error');
+      // La colonne appara\xEEt ou dispara\xEEt : il faut reconstruire les colonnes ; sinon un rendu suffit.
+      if (had !== hasTaskActions_()) {
+        gantt.config.columns = buildGanttColumns_();
+      }
+      gantt.render();
+    })
+    .withFailureHandler(function () { /* ancien d\xE9ploiement sans getTaskActions : rien \xE0 montrer */ })
+    .getTaskActions();
+}
+
+function taskActionStats_(list) {
+  var stats = { open: 0, late: 0, blocked: 0, done: 0 };
+  list.forEach(function (a) {
+    if (a.done) stats.done++; else stats.open++;
+    if (a.late) stats.late++;
+    if (a.blocked) stats.blocked++;
+  });
+  return stats;
+}
+
+/** Pastille de la colonne \xAB Actions \xBB : nombre d'actions ouvertes, rouge si l'une est en retard ou bloqu\xE9e. */
+function taskActionsBadge_(task) {
+  var list = taskActions_[task.id];
+  if (!list || !list.length) return '';
+  var s = taskActionStats_(list);
+  var cls = s.late || s.blocked ? 'alert' : (s.open ? 'open' : 'done');
+  return '<span class="task-actions-badge ' + cls + '" data-task-id="' + attr_(task.id) + '" title="' + attr_(t('actions.badgeTitle', s)) + '">' +
+    (s.open ? s.open : '\u2713') + (s.late || s.blocked ? ' !' : '') + '</span>';
+}
+
+function openTaskActions_(taskId) {
+  var task = currentTasksById[taskId];
+  var list = taskActions_[taskId] || [];
+  document.getElementById('taskActionsTitle').textContent = t('actions.title', { task: task ? task.name : taskId });
+  document.getElementById('taskActionsBody').innerHTML = list.length
+    ? '<ul class="task-actions-list">' + list.map(function (a) {
+        var flags = [];
+        if (a.late) flags.push('<span class="ta-flag late">' + escapeHtml_(t('actions.late')) + '</span>');
+        if (a.blocked) flags.push('<span class="ta-flag blocked">' + escapeHtml_(t('actions.blocked')) + '</span>');
+        if (a.done) flags.push('<span class="ta-flag done">' + escapeHtml_(t('actions.done')) + '</span>');
+        return '<li class="' + (a.done ? 'is-done' : '') + '">' +
+          '<div class="ta-main">' + escapeHtml_(a.description) + ' ' + flags.join(' ') + '</div>' +
+          '<div class="ta-meta">' + [a.id, a.priority, a.status, a.owner, a.dueDate].filter(Boolean).map(escapeHtml_).join(' \xB7 ') + '</div>' +
+          '</li>';
+      }).join('') + '</ul>'
+    : '<p class="field-hint">' + escapeHtml_(t('actions.none')) + '</p>';
+  document.getElementById('taskActionsOverlay').classList.add('open');
+}
+
+function closeTaskActions_() {
+  document.getElementById('taskActionsOverlay').classList.remove('open');
+}
+
+function wireTaskActionsEvents_() {
+  document.getElementById('taskActionsClose').addEventListener('click', closeTaskActions_);
+  document.getElementById('taskActionsOverlay').addEventListener('click', function (e) {
+    if (e.target === this) closeTaskActions_();
+  });
+}
+
 function wireExportModalEvents_() {
   document.getElementById('exportModalClose').addEventListener('click', closeExportModal_);
   document.getElementById('exportModalCancel').addEventListener('click', closeExportModal_);
@@ -6942,6 +7048,62 @@ function colorForRootAncestor_(rootId) {
 }
 `;
 
+  // src/service/actions.ts
+  var DONE = /^(done|termin|clos|closed|fait)/i;
+  var BLOCKED = /^(blocked|bloqu)/i;
+  function groupActionsByTask(values, workbookId, today) {
+    const out = {};
+    if (!values.length || !workbookId) return out;
+    const col = {};
+    values[0].forEach((h, i) => {
+      col[String(h || "").trim()] = i;
+    });
+    if (col.planningTaskRef === void 0) return out;
+    const cell = (row, name) => {
+      var _a;
+      return col[name] === void 0 ? "" : String((_a = row[col[name]]) != null ? _a : "").trim();
+    };
+    const prefix = workbookId + ":";
+    values.slice(1).forEach((row) => {
+      const ref = cell(row, "planningTaskRef");
+      if (ref.indexOf(prefix) !== 0 || cell(row, "status") === "deleted") return;
+      const taskId = ref.slice(prefix.length);
+      const status = cell(row, "statusCode");
+      const dueDate = /^\d{4}-\d{2}-\d{2}/.test(cell(row, "dueDate")) ? cell(row, "dueDate").slice(0, 10) : "";
+      const done = DONE.test(status);
+      (out[taskId] = out[taskId] || []).push({
+        id: cell(row, "id"),
+        description: cell(row, "description"),
+        owner: cell(row, "owner"),
+        dueDate,
+        status,
+        priority: cell(row, "priority"),
+        done,
+        blocked: !done && BLOCKED.test(status),
+        late: !done && !!dueDate && dueDate < today
+      });
+    });
+    Object.keys(out).forEach((id) => {
+      out[id].sort((a, b) => Number(a.done) - Number(b.done) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999"));
+    });
+    return out;
+  }
+  function getTaskActions() {
+    const dataId = getConfig().dataSpreadsheetId;
+    const workbookId = getActiveSpreadsheetId();
+    if (!dataId || !workbookId) return { configured: false, byTask: {} };
+    try {
+      const sheet = SpreadsheetApp.openById(dataId).getSheetByName("ACTIONS");
+      if (!sheet || sheet.getLastRow() < 2) return { configured: true, byTask: {} };
+      const tz = Session.getScriptTimeZone();
+      const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues().map((row) => row.map((v) => v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd") : v));
+      const today = Utilities.formatDate(/* @__PURE__ */ new Date(), tz, "yyyy-MM-dd");
+      return { configured: true, byTask: groupActionsByTask(values, workbookId, today) };
+    } catch (e) {
+      return { configured: true, error: String(e.message || e), byTask: {} };
+    }
+  }
+
   // src/main.ts
   function doGet() {
     const combinedJs = String(client_default) + "\n" + String(gantt_adapter_default);
@@ -6971,7 +7133,9 @@ function colorForRootAncestor_(rootId) {
     deleteTask,
     addDependency,
     removeDependency,
-    reorderTask
+    reorderTask,
+    /** Actions de backlog reliées aux tâches du planning actif (D-026), en lecture seule. */
+    getTaskActions
   };
   return __toCommonJS(main_exports);
 })();
@@ -6999,4 +7163,5 @@ function deleteTask(id) { return App.api.deleteTask(id); }
 function addDependency(fromId, toId) { return App.api.addDependency(fromId, toId); }
 function removeDependency(fromId, toId) { return App.api.removeDependency(fromId, toId); }
 function reorderTask(draggedId, targetId, insertBefore) { return App.api.reorderTask(draggedId, targetId, insertBefore); }
+function getTaskActions() { return App.api.getTaskActions(); }
 function version() { return BUILD_INFO; }

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 106cc84 — 2026-10-14T09:28:18.346Z
+ * Build   : 344c035 — 2026-10-14T09:53:50.695Z
  */
-var BUILD_INFO = { sha: '106cc84', date: '2026-10-14T09:28:18.346Z' };
+var BUILD_INFO = { sha: '344c035', date: '2026-10-14T09:53:50.695Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -278,7 +278,7 @@ var App = (() => {
 
   // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
-    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by the Install button.", required: false, type: "string", modules: ["backlog"], section: "general" },
+    { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation de backlog. Dans planner : renseign\xE9, chaque t\xE2che montre les actions qui lui sont reli\xE9es.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by backlog's Install button. In planner: when set, each task shows the actions linked to it.", required: false, type: "string", modules: ["backlog", "planner"], section: "general" },
     { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
     { key: "REFERENTIEL_SPREADSHEET_ID", label: "R\xE9f\xE9rentiel \u2014 ID du classeur", labelEn: "Referentiel \u2014 Workbook ID", description: "Classeur MyAssistant_Reference partag\xE9 \u2014 config curat\xE9e \xE0 la main (voir scripts/seed-referentiel.mjs). Laisser vide pour le retrouver automatiquement (config partag\xE9e).", descriptionEn: "Shared MyAssistant_Reference workbook \u2014 hand-curated config (see scripts/seed-referentiel.mjs). Leave empty to auto-discover (shared config).", required: false, type: "string", modules: ["rag", "backlog", "planner"], section: "general" },
     { key: "INDEX_SPREADSHEET_ID", label: "Index \u2014 ID du classeur", labelEn: "Index \u2014 Workbook ID", description: "Classeur MyAssistant_Index partag\xE9 \u2014 registres g\xE9n\xE9r\xE9s par les scans (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct du r\xE9f\xE9rentiel. Laisser vide pour le retrouver automatiquement.", descriptionEn: "Shared MyAssistant_Index workbook \u2014 scan-generated registries (DOCUMENTS, MEETINGS, THREADS, EMAILS, LINKS), distinct from the referentiel. Leave empty to auto-discover.", required: false, type: "string", modules: ["rag"], section: "general" },
@@ -2372,7 +2372,8 @@ ${stack}`
       planningTaskRef: entity.planningTaskRef || "",
       planningTask: entity.planningTask || "",
       sourceUrl: entity.sourceUrl || "",
-      source: entity.source || ""
+      source: entity.source || "",
+      googleTaskLinked: /^GTASK:/.test(entity.sourceId || "")
     };
   }
   function matchCode(raw, entries) {
@@ -2510,6 +2511,21 @@ ${stack}`
     if (before) pushDoneStateToGoogle(before, entity);
     const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
     return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
+  }
+  function deleteAction(id) {
+    const repo = actionsRepo();
+    const current = repo.findById(id);
+    if (!current) throw new Error(`Action ${id} introuvable.`);
+    repo.softDelete(id);
+    const m = /^GTASK:([^:]+):(.+)$/.exec(current.sourceId || "");
+    if (!m) return { id, googleTask: "none" };
+    try {
+      Tasks.Tasks.remove(m[1], m[2]);
+      return { id, googleTask: "deleted" };
+    } catch (e) {
+      console.warn(`Google Task non supprim\xE9e pour ${id} : ${e}`);
+      return { id, googleTask: "failed" };
+    }
   }
   function isDoneCode(statusCode) {
     return (statusCode || "").toLowerCase() === resolveStatusCode("Done").toLowerCase();
@@ -2812,7 +2828,12 @@ ${stack}`
   function planTasksSync(tasks, actions) {
     const bySource = {};
     const byLegacy = {};
+    const removed = {};
     actions.forEach((action) => {
+      if (action.deleted) {
+        if (action.sourceId) removed[action.sourceId] = true;
+        return;
+      }
       if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
       const key = legacyKey(action.legacyTaskId);
       if (key && !byLegacy[key]) byLegacy[key] = action;
@@ -2830,7 +2851,7 @@ ${stack}`
         action = legacy;
       }
       if (!action) {
-        if (!task.completed) plan.toCreate.push(task);
+        if (!task.completed && !removed[sourceId]) plan.toCreate.push(task);
         return;
       }
       if (task.sourceUrl && task.sourceUrl !== action.sourceUrl) plan.urlUpdates.push({ actionId: action.id, sourceUrl: task.sourceUrl });
@@ -2892,10 +2913,10 @@ ${stack}`
     try {
       const tasks = readAllTasks_();
       const repo = actionsRepo();
-      const actions = repo.findAll();
+      const everything = repo.findAll(true);
       const doneCode = resolveStatusCode("Done").toLowerCase();
       const isDone = (a) => (a.statusCode || "").toLowerCase() === doneCode;
-      const plan = planTasksSync(tasks, actions.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "", legacyTaskId: a.legacyTaskId || "" })));
+      const plan = planTasksSync(tasks, everything.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "", legacyTaskId: a.legacyTaskId || "", deleted: a.status === "deleted" })));
       const labels = readGmailLabels();
       const projects = Referentiel.projects();
       const projectOf = (listTitle) => {
@@ -3216,6 +3237,7 @@ ${stack}`
       </div>
     </div>
     <div class="modal-footer">
+      <button type="button" class="btn-danger" id="btnDeleteAction" onclick="handleDeleteFromModal()" data-i18n="action.delete" style="display:none;"></button>
       <button type="button" class="btn-secondary" onclick="closeModal()" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSubmitForm" onclick="handleFormSubmit()" data-i18n="action.save"></button>
     </div>
@@ -4716,6 +4738,38 @@ main { padding: 12px 12px 0; }
 .card:hover .btn-edit-card { opacity: 1; }
 .btn-edit-card:hover { background: #dcdfe4; }
 
+/* Corbeille \xE0 gauche du crayon, visible au survol comme lui. */
+.btn-delete-card {
+  position: absolute;
+  top: 6px;
+  right: 36px;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #f1f2f4;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0;
+  padding: 0;
+  transition: opacity 0.2s;
+}
+.card:hover .btn-delete-card { opacity: 1; }
+.btn-delete-card:hover { background: #ffd5d2; }
+
+/* Supprimer \xE0 gauche du pied de la modale, loin d'Enregistrer. */
+.btn-danger {
+  margin-right: auto;
+  padding: 8px 14px;
+  border: 1px solid #f87168;
+  border-radius: 6px;
+  background: #fff;
+  color: #ae2e24;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-danger:hover { background: #ffeceb; }
+
 /* Vue tableau sur le fond color\xE9. */
 .table-container { border: none; border-radius: 12px; }
 th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
@@ -4890,6 +4944,12 @@ const STRINGS = {
     'status.blocked': 'Bloqu\xE9',
     'status.done': 'Termin\xE9',
     'tooltip.editAction': "\xC9diter l'action",
+    'tooltip.deleteAction': "Supprimer l'action",
+    'action.delete': 'Supprimer',
+    'confirm.deleteAction': 'Supprimer l\\'action {id} \xAB {title} \xBB ?',
+    'confirm.deleteActionGtask': '\\nSa t\xE2che Google Tasks sera supprim\xE9e aussi.',
+    'toast.actionDeleted': 'Action {id} supprim\xE9e.',
+    'toast.gtaskNotDeleted': 'Action {id} supprim\xE9e, mais pas sa t\xE2che Google Tasks.',
     'tooltip.hasNotes': 'Contient des notes',
     'note.prefix': '\u{1F4DD} Note : ',
     'na': 'N/C',
@@ -5053,6 +5113,12 @@ const STRINGS = {
     'status.blocked': 'Blocked',
     'status.done': 'Done',
     'tooltip.editAction': 'Edit action',
+    'tooltip.deleteAction': 'Delete action',
+    'action.delete': 'Delete',
+    'confirm.deleteAction': 'Delete action {id} "{title}"?',
+    'confirm.deleteActionGtask': '\\nIts Google Tasks task will be deleted too.',
+    'toast.actionDeleted': 'Action {id} deleted.',
+    'toast.gtaskNotDeleted': 'Action {id} deleted, but not its Google Tasks task.',
     'tooltip.hasNotes': 'Has notes',
     'note.prefix': '\u{1F4DD} Note: ',
     'na': 'N/A',
@@ -5541,6 +5607,7 @@ function renderKanban() {
 
       card.title = action.id;
       card.innerHTML = \`
+        <button class="btn-delete-card" title="\${escapeHtml(t('tooltip.deleteAction'))}">\u{1F5D1}</button>
         <button class="btn-edit-card" title="\${escapeHtml(t('tooltip.editAction'))}">\u270E</button>
         \${(action.project || (action.labels || []).length) ? \`<div class="card-labels">
           \${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}\${labelTags(action)}
@@ -5565,6 +5632,10 @@ function renderKanban() {
       editBtn.addEventListener('click', e => {
         e.stopPropagation();
         openModalForEdit(action.id);
+      });
+      card.querySelector('.btn-delete-card').addEventListener('click', e => {
+        e.stopPropagation();
+        deleteActionConfirmed(action.id);
       });
 
       card.addEventListener('dragstart', e => {
@@ -5657,6 +5728,40 @@ function updateStatusOptimistic(id, newStatus) {
       showToast(t('toast.syncError'), true);
     })
     .api_updateActionStatus(id, newStatus);
+}
+
+/**
+ * Suppression apr\xE8s confirmation : la carte dispara\xEEt tout de suite, le serveur
+ * la passe en \`deleted\` (r\xE9versible depuis la feuille). Retourne false si annul\xE9e.
+ */
+function deleteActionConfirmed(id) {
+  const index = rawActionsData.findIndex(a => String(a.id) === String(id));
+  if (index < 0) return false;
+  const action = rawActionsData[index];
+  const linked = !!action.googleTaskLinked;
+  const message = t('confirm.deleteAction', { id, title: action.description || '' }) + (linked ? t('confirm.deleteActionGtask') : '');
+  if (!confirm(message)) return false;
+
+  rawActionsData.splice(index, 1);
+  writeCachedActions(rawActionsData);
+  applyFilters();
+  google.script.run
+    .withSuccessHandler(result => {
+      showToast(t(result && result.googleTask === 'failed' ? 'toast.gtaskNotDeleted' : 'toast.actionDeleted', { id }));
+    })
+    .withFailureHandler(() => {
+      rawActionsData.splice(index, 0, action);
+      writeCachedActions(rawActionsData);
+      applyFilters();
+      showToast(t('toast.syncError'), true);
+    })
+    .api_deleteAction(id);
+  return true;
+}
+
+function handleDeleteFromModal() {
+  const id = document.getElementById('editActionId').value;
+  if (id && deleteActionConfirmed(id)) closeModal();
 }
 
 function handleFormSubmit() {
@@ -6264,6 +6369,7 @@ function openModalForCreate() {
   preparePlanningField('', '');
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
+  document.getElementById('btnDeleteAction').style.display = 'none';
   document.getElementById('actionModal').classList.add('active');
 }
 
@@ -6288,6 +6394,7 @@ function openModalForEdit(id) {
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
+  document.getElementById('btnDeleteAction').style.display = '';
   document.getElementById('actionModal').classList.add('active');
 }
 
@@ -6854,6 +6961,9 @@ function afterDecisionWrite(message) {
     updateAction(payload) {
       return updateAction(payload);
     },
+    deleteAction(id) {
+      return deleteAction(id);
+    },
     updateActionStatus(id, newStatus) {
       return updateActionStatus(id, newStatus);
     },
@@ -6930,6 +7040,7 @@ function api_getActionsData() { return App.api.getActionsData(); }
 function api_createAction(p) { return App.api.createAction(p); }
 function api_updateAction(p) { return App.api.updateAction(p); }
 function api_updateActionStatus(id, status) { return App.api.updateActionStatus(id, status); }
+function api_deleteAction(id) { return App.api.deleteAction(id); }
 function api_getDecisionsData() { return App.api.getDecisionsData(); }
 function api_searchDecisions(q) { return App.api.searchDecisions(q); }
 function api_createDecisionCandidate(input) { return App.api.createDecisionCandidate(input); }
