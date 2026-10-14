@@ -7,7 +7,7 @@
 export type ChoiceField = 'frequency' | 'type' | 'priority';
 
 export const CHOICE_VALUES: Record<ChoiceField, string[]> = {
-  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
   type: ['Email', 'Meeting', 'Presentation', 'Files update'],
   priority: ['P0', 'P1', 'P2', 'P3']
 };
@@ -19,8 +19,7 @@ const SYNONYMS: Record<ChoiceField, Record<string, string[]>> = {
     'One-off': ['one off', 'once', 'ponctuelle', 'ponctuel', 'unique'],
     Daily: ['quotidienne', 'quotidien', 'journaliere', 'journalier'],
     Weekly: ['hebdo', 'hebdomadaire'],
-    Monthly: ['mensuelle', 'mensuel'],
-    Recurring: ['recurrente', 'recurrent']
+    Monthly: ['mensuelle', 'mensuel']
   },
   type: {
     Email: ['e-mail', 'mail', 'courriel'],
@@ -39,6 +38,9 @@ const SYNONYMS: Record<ChoiceField, Record<string, string[]>> = {
 // Anciennes valeurs qui désignaient une provenance, pas une action à faire : retirées de Nature.
 const NOT_A_TYPE = ['google tasks'];
 
+// Ancienne fréquence « Recurring », sans rythme donc sans occurrence suivante possible : retirée (vidée).
+const DROPPED_FREQUENCIES = ['recurring', 'recurrente', 'recurrent'];
+
 const fold = (value: string) => value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function normalizeOne(field: ChoiceField, value: string): string {
@@ -54,6 +56,7 @@ function normalizeOne(field: ChoiceField, value: string): string {
 /** Fréquence : une valeur. Nature : plusieurs, sans doublon, dans l'ordre saisi. */
 export function normalizeChoice(field: ChoiceField, value: string | undefined | null): string {
   const text = String(value || '');
+  if (field === 'frequency' && DROPPED_FREQUENCIES.includes(fold(text))) return '';
   if (field !== 'type') return normalizeOne(field, text);
   const seen = new Set<string>();
   return text.split(',').map(v => normalizeOne(field, v)).filter(v => {

@@ -1048,7 +1048,7 @@ function renderPicker(id) {
 // Fréquence/Nature : valeurs anglaises (même liste que CHOICE_VALUES dans service/choices.ts,
 // le serveur y ramène les anciennes saisies) plus toute autre valeur déjà utilisée dans le Sheet.
 const CHOICE_DEFAULTS = {
-  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
   type: ['Email', 'Meeting', 'Presentation', 'Files update'],
 };
 

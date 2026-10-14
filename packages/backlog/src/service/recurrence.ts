@@ -43,7 +43,7 @@ function nextWorkingDay(d: Date): Date {
   return next;
 }
 
-/** La fréquence porte-t-elle un pas de répétition (One-off, Recurring ou vide : non) ? */
+/** La fréquence porte-t-elle un pas de répétition (One-off ou vide : non) ? */
 export function recurrenceStep(frequency: string | undefined): Step | null {
   return STEPS.find(s => s === (frequency || '').trim()) || null;
 }
