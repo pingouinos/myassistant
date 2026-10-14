@@ -53,7 +53,7 @@ export const api = {
   updateAction(payload: ActionPayload): ActionPayload {
     return updateAction(payload);
   },
-  updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
+  updateActionStatus(id: string, newStatus: string): { id: string; status: string; next?: ActionPayload } {
     return updateActionStatus(id, newStatus);
   },
   // --- DECISIONS (§7, D-014, D-022) --------------------------------------------

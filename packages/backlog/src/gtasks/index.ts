@@ -8,7 +8,7 @@
  */
 
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
-import { ActionEntity, actionsRepo, matchCode, resolveStatusCode, GOOGLE_TASKS_SOURCE } from '../service';
+import { ActionEntity, actionsRepo, matchCode, resolveStatusCode, createNextOccurrences, GOOGLE_TASKS_SOURCE } from '../service';
 import { readGmailLabels } from '../service/projects';
 import { DEFAULT_PRIORITY } from '../service/choices';
 import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
@@ -27,6 +27,8 @@ export interface TasksSyncResult {
   linked: number;
   /** Doublons d'une synchro précédente supprimés (status `deleted`). */
   duplicatesRemoved: number;
+  /** Occurrences suivantes d'actions récurrentes terminées dans Google. */
+  nextOccurrences: number;
 }
 
 function readAllTasks_(): GoogleTaskLite[] {
@@ -129,6 +131,8 @@ export function syncGoogleTasks(): TasksSyncResult {
     // Suppression douce (status `deleted`) : réversible depuis la feuille.
     plan.duplicates.forEach(id => { patchOf(id).status = 'deleted'; });
     repo.updateMany(Object.keys(patches).map(id => patches[id]));
+    // Terminée dans Google : une action récurrente reçoit sa prochaine occurrence, comme depuis le backlog.
+    const recurring = createNextOccurrences(plan.backlogUpdates.filter(u => u.done).map(u => u.actionId));
 
     plan.googleUpdates.forEach(u => {
       // `completed: null` est nécessaire pour rouvrir : sans lui l'API garde la date de fin.
@@ -144,7 +148,8 @@ export function syncGoogleTasks(): TasksSyncResult {
       closedInGoogle: plan.googleUpdates.filter(u => u.done).length,
       reopenedInGoogle: plan.googleUpdates.filter(u => !u.done).length,
       linked: plan.linkUpdates.length,
-      duplicatesRemoved: plan.duplicates.length
+      duplicatesRemoved: plan.duplicates.length,
+      nextOccurrences: recurring.length
     };
   } finally {
     lock.releaseLock();

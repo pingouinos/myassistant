@@ -437,6 +437,23 @@ choisis parmi les labels existants, renommés quand Gmail les renomme.
 de projets dans `PROJECTS` faisait double emploi. Ne contredit pas D-022 : Gmail est un
 service de l'utilisateur, pas un autre module de MyAssistant.
 
+## D-025 — Le backlog est maître de la récurrence des actions
+
+**Date** : 2026-10-14 · **Statut** : actée · **Réf.** : D-023
+
+**Décision.** Une action dont la fréquence est `Daily`, `Weekly` ou `Monthly` reçoit,
+quand elle passe à « Done » (carte, formulaire ou synchro Google Tasks), une occurrence
+suivante : mêmes champs, statut « Not started », échéance avancée d'un pas jusqu'à
+dépasser aujourd'hui (Daily saute le week-end, Monthly garde le jour d'origine). Si
+l'action était liée à une Google Task, une nouvelle tâche est créée dans la même liste
+et liée à l'occurrence. Une occurrence déjà ouverte (même projet, libellé, échéance)
+n'est pas recréée.
+
+**Pourquoi.** L'API Google Tasks n'expose ni la règle de récurrence ni l'heure
+d'échéance (seule la date est gardée) : la répétition ne peut pas être synchronisée.
+Une tâche répétée côté Google remonterait à chaque occurrence comme une nouvelle
+action ; la répétition doit donc n'être réglée que côté backlog.
+
 ---
 
 ## Points ouverts
