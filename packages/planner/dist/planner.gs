@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : 5a3fb62 — 2026-10-14T11:28:31.087Z
+ * Build   : 3e77992 — 2026-10-14T11:46:53.066Z
  */
-var BUILD_INFO = { sha: '5a3fb62', date: '2026-10-14T11:28:31.087Z' };
+var BUILD_INFO = { sha: '3e77992', date: '2026-10-14T11:46:53.066Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2109,6 +2109,7 @@ ${stack}`
   </div>
 
   <button id="btnToggleCriticalPath" class="btn btn-icon" data-i18n-title="toolbar.criticalPathTitle" data-i18n-aria="toolbar.criticalPathTitle"><span data-icon="flag"></span></button>
+  <button id="btnVersions" class="btn btn-icon" data-i18n-title="toolbar.versionsTitle" data-i18n-aria="toolbar.versionsTitle"><span data-icon="clock"></span></button>
 
   <div class="toolbar-sep"></div>
 
@@ -2131,6 +2132,12 @@ ${stack}`
     <button id="btnSwitchProject" class="btn btn-icon" data-i18n-title="toolbar.switchProjectTitle" data-i18n-aria="toolbar.switchProjectTitle" style="display:none;"><span data-icon="settings"></span></button>
   </div>
 </header>
+<!-- Comparaison active avec une version fig\xE9e (d\xE9rive). -->
+<div id="driftBar" class="drift-bar" hidden>
+  <span id="driftSummary"></span>
+  <button id="btnDriftDetails" type="button" class="btn btn-ghost" data-i18n="drift.details">Details</button>
+  <button id="btnDriftStop" type="button" class="btn btn-ghost" data-i18n="drift.stop">Stop comparing</button>
+</div>
 
 <main>
   <div id="plannerPage" class="planner-page">
@@ -2379,6 +2386,38 @@ ${stack}`
       <button id="taskActionsClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
     </div>
     <div class="modal-body" id="taskActionsBody"></div>
+  </div>
+</div>
+
+<!-- Versions fig\xE9es du planning : figer, arbre, comparer. -->
+<div id="versionsOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <h2 data-i18n="versions.title">Planning versions</h2>
+      <button id="versionsClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body">
+      <form id="freezeForm" class="freeze-form">
+        <p class="field-hint" data-i18n="versions.freezeHint"></p>
+        <div class="freeze-row">
+          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder" placeholder="Name">
+          <button type="submit" id="btnFreeze" class="btn btn-primary"><span data-icon="save"></span> <span data-i18n="versions.freeze">Freeze</span></button>
+        </div>
+        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder" placeholder="Note">
+      </form>
+      <div id="versionsTree" class="versions-tree"></div>
+    </div>
+  </div>
+</div>
+
+<!-- D\xE9tail de la d\xE9rive : t\xE2ches qui glissent et actions qui l'expliquent. -->
+<div id="driftOverlay" class="modal-overlay">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-header">
+      <h2 id="driftTitle"></h2>
+      <button id="driftClose" class="icon-btn" type="button" data-i18n-aria="modal.close" aria-label="Close"><span data-icon="x"></span></button>
+    </div>
+    <div class="modal-body" id="driftBody"></div>
   </div>
 </div>
 
@@ -3326,6 +3365,28 @@ main {
 .ta-flag.late { background: #fdecec; color: #c9372c; }
 .ta-flag.blocked { background: #fff4e5; color: #a54800; }
 .ta-flag.done { background: #e6f4ea; color: #1f845a; }
+
+/* Versions fig\xE9es et d\xE9rive. */
+.drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
+.drift-bar[hidden] { display: none; }
+.drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }
+.drift-bar #driftSummary { flex: 1; }
+.drift-badge { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: middle; }
+.drift-badge.late { background: #fdecec; color: #c9372c; }
+.drift-badge.early { background: #e6f4ea; color: #1f845a; }
+.drift-badge.added { background: #f1f2f4; color: #626f86; }
+.baseline-bar { position: absolute; height: 5px; border-radius: 3px; background: #8590a2; opacity: 0.55; pointer-events: none; z-index: 1; }
+.freeze-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.freeze-row { display: flex; gap: 8px; }
+.freeze-row input { flex: 1; }
+.freeze-form input { padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 6px; font: inherit; }
+.versions-tree { display: flex; flex-direction: column; gap: 6px; }
+.version-node { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
+.version-node.active { border-color: #0c66e4; background: #e9f2ff; }
+.version-main { flex: 1; min-width: 0; }
+.version-name { font-weight: 600; }
+.version-meta, .version-note { font-size: 12px; color: #626f86; }
+.drift-h { font-size: 13px; margin: 12px 0 6px; }
 `;
 
   // src/ui/client.js
@@ -3521,6 +3582,32 @@ var STRINGS = {
     'gantt.colResource': 'Ressource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'toolbar.versionsTitle': 'Versions fig\xE9es du planning et d\xE9rive',
+    'versions.title': 'Versions du planning',
+    'versions.freezeHint': "Figer enregistre les dates et l'avancement de toutes les t\xE2ches dans l'onglet \xAB Versions \xBB du classeur. Comparez ensuite le planning \xE0 une version pour mesurer la d\xE9rive.",
+    'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
+    'versions.notePlaceholder': 'Note (facultatif)',
+    'versions.freeze': 'Figer maintenant',
+    'versions.none': 'Aucune version fig\xE9e pour l\\'instant.',
+    'versions.compare': 'Comparer',
+    'versions.comparing': 'Compar\xE9e',
+    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} t\xE2ches',
+    'versions.frozen': 'Version {name} fig\xE9e ({count} t\xE2ches).',
+    'versions.loadError': 'Versions illisibles : ',
+    'drift.colDrift': '\xC9cart',
+    'drift.summary': 'Compar\xE9 \xE0 \xAB {name} \xBB : fin du projet {shift} ({from} \u2192 {to}) \xB7 {slipped} t\xE2che(s) en retard \xB7 {added} ajout\xE9e(s) \xB7 {removed} supprim\xE9e(s)',
+    'drift.details': 'D\xE9tails',
+    'drift.stop': 'Arr\xEAter la comparaison',
+    'drift.title': 'D\xE9rive par rapport \xE0 \xAB {name} \xBB',
+    'drift.days': '{n} j',
+    'drift.new': 'nouv.',
+    'drift.newTitle': 'T\xE2che absente de la version',
+    'drift.shiftTitle': 'Version : {start} \u2192 {end}',
+    'drift.slippedHeader': 'T\xE2ches qui finissent plus tard',
+    'drift.noSlip': 'Aucune t\xE2che ne finit plus tard que dans la version.',
+    'drift.removedHeader': 'T\xE2ches supprim\xE9es depuis la version',
+    'drift.actions': '{late} action(s) en retard, {blocked} bloqu\xE9e(s)',
+    'drift.noActions': 'aucune action li\xE9e en retard ou bloqu\xE9e',
     'actions.badgeTitle': '{open} ouverte(s) \xB7 {late} en retard \xB7 {blocked} bloqu\xE9e(s) \xB7 {done} termin\xE9e(s)',
     'actions.title': 'Actions li\xE9es : {task}',
     'actions.none': 'Aucune action reli\xE9e \xE0 cette t\xE2che. Reliez-en une depuis le formulaire d\\'action de backlog (champ \xAB T\xE2che planning \xBB).',
@@ -3718,6 +3805,32 @@ var STRINGS = {
     'gantt.colResource': 'Resource',
     'gantt.colTags': 'Tags',
     'gantt.colActions': 'Actions',
+    'toolbar.versionsTitle': 'Frozen planning versions and drift',
+    'versions.title': 'Planning versions',
+    'versions.freezeHint': 'Freezing saves the dates and progress of every task in the workbook\\'s "Versions" tab. Then compare the planning with a version to measure drift.',
+    'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
+    'versions.notePlaceholder': 'Note (optional)',
+    'versions.freeze': 'Freeze now',
+    'versions.none': 'No frozen version yet.',
+    'versions.compare': 'Compare',
+    'versions.comparing': 'Compared',
+    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} tasks',
+    'versions.frozen': 'Version {name} frozen ({count} tasks).',
+    'versions.loadError': 'Could not read versions: ',
+    'drift.colDrift': 'Drift',
+    'drift.summary': 'Compared with "{name}": project end {shift} ({from} \u2192 {to}) \xB7 {slipped} task(s) late \xB7 {added} added \xB7 {removed} removed',
+    'drift.details': 'Details',
+    'drift.stop': 'Stop comparing',
+    'drift.title': 'Drift from "{name}"',
+    'drift.days': '{n} d',
+    'drift.new': 'new',
+    'drift.newTitle': 'Task not in the version',
+    'drift.shiftTitle': 'Version: {start} \u2192 {end}',
+    'drift.slippedHeader': 'Tasks finishing later',
+    'drift.noSlip': 'No task finishes later than in the version.',
+    'drift.removedHeader': 'Tasks removed since the version',
+    'drift.actions': '{late} late action(s), {blocked} blocked',
+    'drift.noActions': 'no late or blocked linked action',
     'actions.badgeTitle': '{open} open \xB7 {late} late \xB7 {blocked} blocked \xB7 {done} done',
     'actions.title': 'Linked actions: {task}',
     'actions.none': 'No action linked to this task. Link one from the backlog action form ("Planning task" field).',
@@ -3837,6 +3950,9 @@ function buildGanttColumns_() {
     // au moins une t\xE2che du planning en a, pour ne rien ajouter sinon.
     hiddenColumns_.actions || !hasTaskActions_() ? null : { name: 'actions', label: t('gantt.colActions'), width: 64, align: 'center', resize: true,
       template: taskActionsBadge_ },
+    // \xC9cart avec la version compar\xE9e : pr\xE9sent seulement pendant une comparaison.
+    hiddenColumns_.drift || !activeDrift_ ? null : { name: 'drift', label: t('drift.colDrift'), width: 64, align: 'center', resize: true,
+      template: driftCell_ },
     hiddenColumns_.resource ? null : { name: 'resource', label: t('gantt.colResource'), tree: treeColumnName === 'resource', width: 130, align: 'center', resize: true,
       template: function (task) { return task.resource ? '@' + task.resource : ''; } },
     hiddenColumns_.tags ? null : { name: 'tags', label: t('gantt.colTags'), width: 130, align: 'center', resize: true,
@@ -3854,7 +3970,7 @@ function buildGanttColumns_() {
 /** R\xE9applique les libell\xE9s des colonnes natives DHTMLX (voir gantt.config.columns dans initGantt_). */
 function applyGanttColumnLabels_() {
   if (!gantt.config || !gantt.config.columns) return;
-  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', actions: 'gantt.colActions', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
+  var labelKeys = { id: 'gantt.colId', text: 'gantt.colTask', actions: 'gantt.colActions', drift: 'drift.colDrift', resource: 'gantt.colResource', tags: 'gantt.colTags', start_date: 'gantt.colStart', duration: 'gantt.colDays' };
   gantt.config.columns.forEach(function (col) {
     if (labelKeys[col.name]) col.label = t(labelKeys[col.name]);
   });
@@ -4127,6 +4243,8 @@ function initGantt_() {
   setupGanttEvents_();
 
   gantt.init('timeline');
+  gantt.attachEvent('onGanttRender', drawBaselines_);
+  gantt.attachEvent('onDataRender', drawBaselines_);
   gantt.attachEvent('onGanttRender', refreshTodayMarker_); // reste align\xE9 apr\xE8s un zoom/rendu
   wireGanttNavigation_();
   wireQuickAddButton_();
@@ -4698,6 +4816,7 @@ function loadProjectData_(forceRefresh) {
     .withSuccessHandler(function (data) {
       renderProject_(data);
       loadTaskActions_();
+      refreshDrift_();
       try {
         sessionStorage.setItem(sessionCacheKey_(), JSON.stringify({ data: data, ts: Date.now() }));
       } catch (e) { /* stockage indisponible, ignor\xE9 */ }
@@ -5521,6 +5640,7 @@ var TOGGLEABLE_COLUMNS_ = [
   { name: 'id', labelKey: 'gantt.colId' },
   { name: 'text', labelKey: 'gantt.colTask' },
   { name: 'actions', labelKey: 'gantt.colActions' },
+  { name: 'drift', labelKey: 'drift.colDrift' },
   { name: 'resource', labelKey: 'gantt.colResource' },
   { name: 'tags', labelKey: 'gantt.colTags' },
   { name: 'start_date', labelKey: 'gantt.colStart' },
@@ -5687,6 +5807,10 @@ function wireEscapeKey_() {
       closeExportModal_();
     } else if (document.getElementById('taskActionsOverlay').classList.contains('open')) {
       closeTaskActions_();
+    } else if (document.getElementById('driftOverlay').classList.contains('open')) {
+      document.getElementById('driftOverlay').classList.remove('open');
+    } else if (document.getElementById('versionsOverlay').classList.contains('open')) {
+      document.getElementById('versionsOverlay').classList.remove('open');
     } else if (!document.getElementById('adminPage').hidden &&
                document.getElementById('btnAdminBack').style.display !== 'none') {
       hideAdminPage_();
@@ -6340,6 +6464,7 @@ function wireToolbarEvents_() {
   wireColumnsVisibilityEvents_();
   wireExportModalEvents_();
   wireTaskActionsEvents_();
+  wireVersionsEvents_();
 }
 
 /**
@@ -6439,6 +6564,222 @@ function wireTaskActionsEvents_() {
   document.getElementById('taskActionsClose').addEventListener('click', closeTaskActions_);
   document.getElementById('taskActionsOverlay').addEventListener('click', function (e) {
     if (e.target === this) closeTaskActions_();
+  });
+}
+
+// ----------------------------------------------------------------------
+// Versions fig\xE9es (figeage) et d\xE9rive : le serveur enregistre l'\xE9tat des
+// t\xE2ches dans l'onglet \xAB Versions \xBB ; comparer \xE0 une version ajoute la
+// colonne \xAB \xC9cart \xBB, une barre grise par t\xE2che aux dates de la version et
+// un bandeau de synth\xE8se. Les actions de backlog li\xE9es en retard ou
+// bloqu\xE9es expliquent ce qui glisse.
+// ----------------------------------------------------------------------
+var versions_ = [];
+var activeDrift_ = null;
+
+function formatShortDate_(iso) {
+  var m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(iso || '');
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+}
+
+function signedDays_(n) {
+  return t('drift.days', { n: (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n) });
+}
+
+function driftCell_(task) {
+  var d = activeDrift_ && activeDrift_.byTask[task.id];
+  if (!d) return '';
+  if (d.status === 'added') return '<span class="drift-badge added" title="' + attr_(t('drift.newTitle')) + '">' + escapeHtml_(t('drift.new')) + '</span>';
+  if (!d.endShift) return '';
+  return '<span class="drift-badge ' + (d.endShift > 0 ? 'late' : 'early') + '" title="' +
+    attr_(t('drift.shiftTitle', { start: formatShortDate_(d.baseStart), end: formatShortDate_(d.baseEnd) })) + '">' + escapeHtml_(signedDays_(d.endShift)) + '</span>';
+}
+
+/**
+ * Barre grise sous chaque t\xE2che, aux dates de la version compar\xE9e. Dessin\xE9e
+ * \xE0 la main dans la zone des barres : addTaskLayer n'existe pas dans
+ * l'\xE9dition gratuite de DHTMLX. Redessin\xE9e \xE0 chaque rendu du Gantt.
+ */
+function drawBaselines_() {
+  var container = gantt.$task_bars || gantt.$task_data;
+  if (!container) return;
+  Array.prototype.slice.call(container.querySelectorAll('.baseline-bar')).forEach(function (el) { el.parentNode.removeChild(el); });
+  if (!activeDrift_) return;
+  var fragment = document.createDocumentFragment();
+  gantt.eachTask(function (task) {
+    var d = activeDrift_.byTask[task.id];
+    if (!d || !d.baseStart || !d.baseEnd || !gantt.isTaskVisible(task.id)) return;
+    var start = isoToDateObj_(d.baseStart);
+    var end = gantt.date.add(isoToDateObj_(d.baseEnd), 1, 'day');
+    var pos = gantt.getTaskPosition(task, start, end);
+    var el = document.createElement('div');
+    el.className = 'baseline-bar';
+    el.style.left = pos.left + 'px';
+    el.style.width = Math.max(pos.width, 4) + 'px';
+    el.style.top = (pos.top + (pos.rowHeight || gantt.config.row_height) - 6) + 'px';
+    fragment.appendChild(el);
+  });
+  container.appendChild(fragment);
+}
+
+function applyDrift_(drift) {
+  var had = !!activeDrift_;
+  activeDrift_ = drift;
+  if (had !== !!activeDrift_) gantt.config.columns = buildGanttColumns_();
+  renderDriftBar_();
+  gantt.render();
+}
+
+function renderDriftBar_() {
+  var bar = document.getElementById('driftBar');
+  if (!activeDrift_) { bar.hidden = true; return; }
+  var s = activeDrift_.summary;
+  document.getElementById('driftSummary').textContent = t('drift.summary', {
+    name: activeDrift_.version.name,
+    shift: signedDays_(s.endShift),
+    from: formatShortDate_(s.baselineEnd),
+    to: formatShortDate_(s.currentEnd),
+    slipped: s.slipped,
+    added: s.added,
+    removed: s.removed
+  });
+  bar.classList.toggle('late', s.endShift > 0);
+  bar.hidden = false;
+}
+
+function compareWithVersion_(versionId) {
+  google.script.run
+    .withSuccessHandler(function (drift) {
+      applyDrift_(drift);
+      renderVersionsTree_();
+    })
+    .withFailureHandler(function (err) { showToast_(t('versions.loadError') + (err && err.message || err), 'error'); })
+    .getVersionDrift(versionId);
+}
+
+/** Apr\xE8s un rechargement du planning, la comparaison en cours est recalcul\xE9e. */
+function refreshDrift_() {
+  if (activeDrift_) compareWithVersion_(activeDrift_.version.id);
+}
+
+function loadVersions_() {
+  google.script.run
+    .withSuccessHandler(function (list) {
+      versions_ = list || [];
+      renderVersionsTree_();
+    })
+    .withFailureHandler(function (err) { showToast_(t('versions.loadError') + (err && err.message || err), 'error'); })
+    .listVersions();
+}
+
+/** Versions en arbre : chaque version sous sa parente, dans l'ordre de figeage. */
+function renderVersionsTree_() {
+  var box = document.getElementById('versionsTree');
+  if (!versions_.length) {
+    box.innerHTML = '<p class="field-hint">' + escapeHtml_(t('versions.none')) + '</p>';
+    return;
+  }
+  var known = {};
+  versions_.forEach(function (v) { known[v.id] = true; });
+  var children = {};
+  versions_.forEach(function (v) {
+    var key = v.parentId && known[v.parentId] ? v.parentId : '';
+    (children[key] = children[key] || []).push(v);
+  });
+  var activeId = activeDrift_ ? activeDrift_.version.id : '';
+  function render(parentId, depth) {
+    return (children[parentId] || []).map(function (v) {
+      var active = v.id === activeId;
+      return '<div class="version-node' + (active ? ' active' : '') + '" style="margin-left:' + (depth * 22) + 'px">' +
+        '<div class="version-main">' +
+          '<div class="version-name">' + (depth ? '\u2514 ' : '') + escapeHtml_(v.name) + '</div>' +
+          '<div class="version-meta">' + escapeHtml_(t('versions.meta', { id: v.id, date: formatShortDate_(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount })) + '</div>' +
+          (v.note ? '<div class="version-note">' + escapeHtml_(v.note) + '</div>' : '') +
+        '</div>' +
+        '<button type="button" class="btn ' + (active ? 'btn-primary' : 'btn-ghost') + ' version-compare" data-version-id="' + attr_(v.id) + '">' +
+          escapeHtml_(t(active ? 'versions.comparing' : 'versions.compare')) + '</button>' +
+        '</div>' + render(v.id, depth + 1);
+    }).join('');
+  }
+  box.innerHTML = render('', 0);
+}
+
+function openVersions_() {
+  document.getElementById('freezeForm').style.display = isReadOnly_ ? 'none' : '';
+  renderVersionsTree_();
+  loadVersions_();
+  document.getElementById('versionsOverlay').classList.add('open');
+}
+
+function handleFreeze_(e) {
+  e.preventDefault();
+  var btn = document.getElementById('btnFreeze');
+  btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(function (v) {
+      btn.disabled = false;
+      document.getElementById('freezeName').value = '';
+      document.getElementById('freezeNote').value = '';
+      showToast_(t('versions.frozen', { name: v.name, count: v.taskCount }), 'success');
+      loadVersions_();
+    })
+    .withFailureHandler(function (err) {
+      btn.disabled = false;
+      showToast_(t('versions.loadError') + (err && err.message || err), 'error');
+    })
+    .freezeVersion({ name: document.getElementById('freezeName').value, note: document.getElementById('freezeNote').value });
+}
+
+/** D\xE9tail : t\xE2ches qui finissent plus tard, de la plus en retard \xE0 la moins, avec leurs actions en retard ou bloqu\xE9es. */
+function openDriftDetails_() {
+  if (!activeDrift_) return;
+  var rows = Object.keys(activeDrift_.byTask)
+    .map(function (id) { return { id: id, d: activeDrift_.byTask[id] }; })
+    .filter(function (r) { return r.d.endShift > 0; })
+    .sort(function (a, b) { return b.d.endShift - a.d.endShift; });
+  var html = '<h3 class="drift-h">' + escapeHtml_(t('drift.slippedHeader')) + '</h3>';
+  html += rows.length ? '<ul class="task-actions-list">' + rows.map(function (r) {
+    var task = currentTasksById[r.id];
+    var s = taskActionStats_(taskActions_[r.id] || []);
+    var why = s.late || s.blocked
+      ? '<a href="#" class="drift-why" data-task-id="' + attr_(r.id) + '">' + escapeHtml_(t('drift.actions', s)) + '</a>'
+      : escapeHtml_(t('drift.noActions'));
+    return '<li><div class="ta-main">' + escapeHtml_(task ? task.name : r.id) + ' <span class="drift-badge late">' + escapeHtml_(signedDays_(r.d.endShift)) + '</span></div>' +
+      '<div class="ta-meta">' + escapeHtml_(formatShortDate_(r.d.baseEnd) + ' \u2192 ' + formatShortDate_(task ? task.end : '')) + ' \xB7 ' + why + '</div></li>';
+  }).join('') + '</ul>' : '<p class="field-hint">' + escapeHtml_(t('drift.noSlip')) + '</p>';
+  if (activeDrift_.removed.length) {
+    html += '<h3 class="drift-h">' + escapeHtml_(t('drift.removedHeader')) + '</h3><ul class="task-actions-list">' +
+      activeDrift_.removed.map(function (b) { return '<li><div class="ta-main">' + escapeHtml_(b.name) + '</div><div class="ta-meta">' + escapeHtml_(formatShortDate_(b.start) + ' \u2192 ' + formatShortDate_(b.end)) + '</div></li>'; }).join('') + '</ul>';
+  }
+  document.getElementById('driftTitle').textContent = t('drift.title', { name: activeDrift_.version.name });
+  document.getElementById('driftBody').innerHTML = html;
+  document.getElementById('driftOverlay').classList.add('open');
+}
+
+function wireVersionsEvents_() {
+  var overlay = document.getElementById('versionsOverlay');
+  var driftOverlay = document.getElementById('driftOverlay');
+  document.getElementById('btnVersions').addEventListener('click', openVersions_);
+  document.getElementById('versionsClose').addEventListener('click', function () { overlay.classList.remove('open'); });
+  overlay.addEventListener('click', function (e) { if (e.target === this) overlay.classList.remove('open'); });
+  document.getElementById('freezeForm').addEventListener('submit', handleFreeze_);
+  document.getElementById('versionsTree').addEventListener('click', function (e) {
+    var btn = e.target.closest('.version-compare');
+    if (!btn) return;
+    var id = btn.getAttribute('data-version-id');
+    if (activeDrift_ && activeDrift_.version.id === id) { applyDrift_(null); renderVersionsTree_(); return; }
+    compareWithVersion_(id);
+  });
+  document.getElementById('btnDriftStop').addEventListener('click', function () { applyDrift_(null); });
+  document.getElementById('btnDriftDetails').addEventListener('click', openDriftDetails_);
+  document.getElementById('driftClose').addEventListener('click', function () { driftOverlay.classList.remove('open'); });
+  driftOverlay.addEventListener('click', function (e) { if (e.target === this) driftOverlay.classList.remove('open'); });
+  document.getElementById('driftBody').addEventListener('click', function (e) {
+    var link = e.target.closest('.drift-why');
+    if (!link) return;
+    e.preventDefault();
+    driftOverlay.classList.remove('open');
+    openTaskActions_(link.getAttribute('data-task-id'));
   });
 }
 
@@ -7104,6 +7445,201 @@ function colorForRootAncestor_(rootId) {
     }
   }
 
+  // src/service/versions.ts
+  var VERSIONS_SHEET_NAME = "Versions";
+  var VERSION_HEADERS = [
+    "versionId",
+    "versionName",
+    "parentId",
+    "frozenAt",
+    "frozenBy",
+    "note",
+    "taskId",
+    "taskName",
+    "taskParent",
+    "start",
+    "end",
+    "progress",
+    "resource"
+  ];
+  var DAY_MS = 864e5;
+  function dayNumber(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
+  }
+  function daysBetween(before, after) {
+    const a = dayNumber(before);
+    const b = dayNumber(after);
+    return a === null || b === null ? 0 : b - a;
+  }
+  function nextVersionId(existing) {
+    const max = existing.reduce((acc, id) => {
+      const m = /^V(\d+)$/.exec(id || "");
+      return m ? Math.max(acc, +m[1]) : acc;
+    }, 0);
+    return "V" + (max + 1);
+  }
+  function buildVersionRows(version, tasks) {
+    return tasks.map((t) => [
+      version.id,
+      version.name,
+      version.parentId,
+      version.frozenAt,
+      version.frozenBy,
+      version.note,
+      t.id,
+      t.name,
+      t.parent || "",
+      t.start || "",
+      t.end || "",
+      t.progress || 0,
+      t.resource || ""
+    ]);
+  }
+  function parseVersions(values) {
+    const versions = [];
+    const tasksByVersion = {};
+    if (!values.length) return { versions, tasksByVersion };
+    const col = {};
+    values[0].forEach((h, i) => {
+      col[String(h || "").trim()] = i;
+    });
+    const cell = (row, name) => {
+      var _a;
+      return col[name] === void 0 ? "" : String((_a = row[col[name]]) != null ? _a : "").trim();
+    };
+    const byId = {};
+    values.slice(1).forEach((row) => {
+      const id = cell(row, "versionId");
+      if (!id) return;
+      if (!byId[id]) {
+        byId[id] = {
+          id,
+          name: cell(row, "versionName") || id,
+          parentId: cell(row, "parentId"),
+          frozenAt: cell(row, "frozenAt"),
+          frozenBy: cell(row, "frozenBy"),
+          note: cell(row, "note"),
+          taskCount: 0
+        };
+        versions.push(byId[id]);
+        tasksByVersion[id] = [];
+      }
+      const taskId = cell(row, "taskId");
+      if (!taskId) return;
+      byId[id].taskCount++;
+      tasksByVersion[id].push({
+        id: taskId,
+        name: cell(row, "taskName"),
+        parent: cell(row, "taskParent"),
+        start: cell(row, "start").slice(0, 10),
+        end: cell(row, "end").slice(0, 10),
+        progress: Number(cell(row, "progress")) || 0,
+        resource: cell(row, "resource")
+      });
+    });
+    return { versions, tasksByVersion };
+  }
+  function latestEnd(dates) {
+    return dates.filter((d) => dayNumber(d) !== null).sort().pop() || "";
+  }
+  function computeDrift(version, current, baseline) {
+    const base = {};
+    baseline.forEach((b) => {
+      base[b.id] = b;
+    });
+    const byTask = {};
+    let slipped = 0;
+    let advanced = 0;
+    let added = 0;
+    current.forEach((t) => {
+      const b = base[t.id];
+      if (!b) {
+        added++;
+        byTask[t.id] = { baseStart: "", baseEnd: "", startShift: 0, endShift: 0, status: "added" };
+        return;
+      }
+      const startShift = daysBetween(b.start, t.start);
+      const endShift = daysBetween(b.end, t.end);
+      if (endShift > 0) slipped++;
+      if (endShift < 0) advanced++;
+      byTask[t.id] = { baseStart: b.start, baseEnd: b.end, startShift, endShift, status: startShift || endShift ? "moved" : "same" };
+    });
+    const currentIds = {};
+    current.forEach((t) => {
+      currentIds[t.id] = true;
+    });
+    const removed = baseline.filter((b) => !currentIds[b.id]);
+    const baselineEnd = latestEnd(baseline.map((b) => b.end));
+    const currentEnd = latestEnd(current.map((t) => t.end));
+    return {
+      version,
+      byTask,
+      removed,
+      summary: { baselineEnd, currentEnd, endShift: daysBetween(baselineEnd, currentEnd), slipped, advanced, added, removed: removed.length }
+    };
+  }
+  function versionsSheet(create) {
+    const id = getActiveSpreadsheetId();
+    if (!id) throw new Error("No source Google Sheet configured.");
+    const ss = SpreadsheetApp.openById(id);
+    let sheet = ss.getSheetByName(VERSIONS_SHEET_NAME);
+    if (!sheet && create) {
+      sheet = ss.insertSheet(VERSIONS_SHEET_NAME);
+      sheet.getRange(1, 1, 1, VERSION_HEADERS.length).setValues([VERSION_HEADERS]).setFontWeight("bold");
+      sheet.setFrozenRows(1);
+    }
+    return sheet;
+  }
+  function readVersions() {
+    const sheet = versionsSheet(false);
+    if (!sheet || sheet.getLastRow() < 1) return { versions: [], tasksByVersion: {} };
+    const tz = Session.getScriptTimeZone();
+    const values = sheet.getRange(1, 1, sheet.getLastRow(), sheet.getLastColumn()).getValues().map((row) => row.map((v) => v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm:ss") : v));
+    return parseVersions(values);
+  }
+  function listVersions() {
+    return readVersions().versions;
+  }
+  function freezeVersion(input) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      assertCanEdit();
+      const tasks = getProjectData(true).tasks;
+      if (!tasks.length) throw new Error("Nothing to freeze: the planning has no task.");
+      const { versions } = readVersions();
+      const id = nextVersionId(versions.map((v) => v.id));
+      const tz = Session.getScriptTimeZone();
+      const now = /* @__PURE__ */ new Date();
+      const last = versions[versions.length - 1];
+      const parentId = input && input.parentId !== void 0 ? input.parentId : last ? last.id : "";
+      const version = {
+        id,
+        name: (input && input.name || "").trim() || id + " \u2014 " + Utilities.formatDate(now, tz, "yyyy-MM-dd"),
+        parentId,
+        frozenAt: Utilities.formatDate(now, tz, "yyyy-MM-dd'T'HH:mm:ss"),
+        frozenBy: Session.getActiveUser().getEmail(),
+        note: (input && input.note || "").trim()
+      };
+      const rows = buildVersionRows(version, tasks);
+      const sheet = versionsSheet(true);
+      const start = sheet.getLastRow() + 1;
+      const range = sheet.getRange(start, 1, rows.length, VERSION_HEADERS.length);
+      range.setNumberFormat("@");
+      range.setValues(rows.map((r) => r.map((v) => String(v))));
+      return Object.assign(version, { taskCount: rows.length });
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function getVersionDrift(versionId) {
+    const { versions, tasksByVersion } = readVersions();
+    const version = versions.find((v) => v.id === versionId);
+    if (!version) throw new Error(`Version ${versionId} not found.`);
+    return computeDrift(version, getProjectData(false).tasks, tasksByVersion[versionId] || []);
+  }
+
   // src/main.ts
   function doGet() {
     const combinedJs = String(client_default) + "\n" + String(gantt_adapter_default);
@@ -7135,7 +7671,11 @@ function colorForRootAncestor_(rootId) {
     removeDependency,
     reorderTask,
     /** Actions de backlog reliées aux tâches du planning actif (D-026), en lecture seule. */
-    getTaskActions
+    getTaskActions,
+    /** Versions figées du planning et dérive par rapport à l'une d'elles. */
+    listVersions,
+    freezeVersion: (input) => freezeVersion(input),
+    getVersionDrift
   };
   return __toCommonJS(main_exports);
 })();
@@ -7164,4 +7704,7 @@ function addDependency(fromId, toId) { return App.api.addDependency(fromId, toId
 function removeDependency(fromId, toId) { return App.api.removeDependency(fromId, toId); }
 function reorderTask(draggedId, targetId, insertBefore) { return App.api.reorderTask(draggedId, targetId, insertBefore); }
 function getTaskActions() { return App.api.getTaskActions(); }
+function listVersions() { return App.api.listVersions(); }
+function freezeVersion(input) { return App.api.freezeVersion(input); }
+function getVersionDrift(versionId) { return App.api.getVersionDrift(versionId); }
 function version() { return BUILD_INFO; }
