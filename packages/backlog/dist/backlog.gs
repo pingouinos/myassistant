@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 8473cc9 — 2026-10-13T16:19:29.052Z
+ * Build   : bbce14f — 2026-10-14T07:01:14.482Z
  */
-var BUILD_INFO = { sha: '8473cc9', date: '2026-10-13T16:19:29.052Z' };
+var BUILD_INFO = { sha: 'bbce14f', date: '2026-10-14T07:01:14.482Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2098,6 +2098,85 @@ ${stack}`
       return null;
     }
   }
+  var foldName = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ");
+  function ownerNameKey(name) {
+    return foldName(String(name || ""));
+  }
+  function pickDirectoryMatch(name, results) {
+    const withEmail = results.filter((p) => p.email);
+    if (withEmail.length === 1) return withEmail[0];
+    const key = ownerNameKey(name);
+    const same = withEmail.filter((p) => ownerNameKey(p.name) === key);
+    return same.length === 1 ? same[0] : null;
+  }
+  function planOwnerResolution(actions, found) {
+    const out = [];
+    actions.forEach((a) => {
+      let changed = false;
+      const people = a.people.map((p) => {
+        if (p.email) return p;
+        const match = found.get(ownerNameKey(p.name));
+        if (!match) return p;
+        changed = true;
+        return { name: match.name, email: match.email };
+      });
+      if (changed) out.push({ id: a.id, people: cleanOwners(people) });
+    });
+    return out;
+  }
+  function ownersWithoutEmail(actions) {
+    const seen = /* @__PURE__ */ new Map();
+    actions.forEach((a) => a.people.forEach((p) => {
+      if (!p.email && p.name && !seen.has(ownerNameKey(p.name))) seen.set(ownerNameKey(p.name), p.name);
+    }));
+    return Array.from(seen.values());
+  }
+
+  // src/service/people.ts
+  var MAX_RESULTS = 10;
+  function primary(items) {
+    return (items || []).find((i) => i.metadata && i.metadata.primary) || (items || [])[0];
+  }
+  function toDirectoryPeople(raw) {
+    const seen = /* @__PURE__ */ new Set();
+    const people = [];
+    (raw || []).forEach((p) => {
+      var _a, _b;
+      const email = String(((_a = primary(p.emailAddresses)) == null ? void 0 : _a.value) || "").trim();
+      const name = String(((_b = primary(p.names)) == null ? void 0 : _b.displayName) || "").trim() || email;
+      const key = (email || name).toLowerCase();
+      if (!name || seen.has(key)) return;
+      seen.add(key);
+      people.push({ name, email });
+    });
+    return people.slice(0, MAX_RESULTS);
+  }
+  function directoryErrorHint(message) {
+    if (/permission|insufficient|scope|autoris/i.test(message)) {
+      return "L'autorisation de lire l'annuaire manque : recopie appsscript.json, puis lance une fonction depuis l'\xE9diteur pour accepter la nouvelle autorisation.";
+    }
+    if (/has not been used|is disabled|not enabled/i.test(message)) {
+      return "L'API People n'est pas activ\xE9e pour ce projet : ajoute le service People API dans l'\xE9diteur Apps Script. " + message;
+    }
+    return "Annuaire illisible : " + message;
+  }
+  function searchDirectory(query) {
+    const q = String(query || "").trim();
+    if (q.length < 2) return { people: [], error: "" };
+    try {
+      const response = People.People.searchDirectoryPeople({
+        query: q,
+        readMask: "names,emailAddresses",
+        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE", "DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT"],
+        pageSize: MAX_RESULTS
+      });
+      return { people: toDirectoryPeople(response.people), error: "" };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      Logger_.warn("backlog.people", "Annuaire illisible", message);
+      return { people: [], error: directoryErrorHint(message) };
+    }
+  }
 
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
@@ -2118,6 +2197,7 @@ ${stack}`
     frequency: { column: "frequency", type: "string", aliases: ["Frequency"] },
     type: { column: "type", type: "string", aliases: ["Action Type", "Nature"] },
     comments: { column: "comments", type: "string", aliases: ["Notes"] },
+    file: { column: "file", type: "string", aliases: ["File"], autoCreate: true },
     sourceId: { column: "sourceId", type: "string", autoCreate: true },
     sourceUrl: { column: "sourceUrl", type: "string", autoCreate: true },
     source: { column: "source", type: "string", aliases: ["Source"], autoCreate: true },
@@ -2156,6 +2236,7 @@ ${stack}`
       frequency: entity.frequency,
       type: entity.type,
       comments: entity.comments,
+      file: entity.file || "",
       sourceUrl: entity.sourceUrl || "",
       source: entity.source || ""
     };
@@ -2247,6 +2328,7 @@ ${stack}`
       frequency: normalizeChoice("frequency", payload.frequency),
       type: normalizeChoice("type", payload.type),
       comments: payload.comments || "",
+      file: (payload.file || "").trim(),
       sourceId: ""
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
@@ -2272,7 +2354,8 @@ ${stack}`
       priority: normalizeChoice("priority", payload.priority),
       frequency: normalizeChoice("frequency", payload.frequency),
       type: normalizeChoice("type", payload.type),
-      comments: payload.comments || ""
+      comments: payload.comments || "",
+      ...payload.file === void 0 ? {} : { file: payload.file.trim() }
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
     return toPayload(entity);
@@ -2281,6 +2364,28 @@ ${stack}`
     const entity = actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
     return { id, status: newStatus };
+  }
+  var MAX_NAMES_PER_RUN = 60;
+  function resolveOwnerEmails() {
+    const repo = actionsRepo();
+    const actions = repo.findAll();
+    const current = actions.map((a) => ({ id: a.id, people: ownersOf(a) }));
+    const names = ownersWithoutEmail(current).slice(0, MAX_NAMES_PER_RUN);
+    const found = /* @__PURE__ */ new Map();
+    const unresolved = [];
+    names.forEach((name) => {
+      const search = searchDirectory(name);
+      if (search.error) throw new Error(search.error);
+      const match = pickDirectoryMatch(name, search.people);
+      if (match) found.set(ownerNameKey(name), match);
+      else unresolved.push(name);
+    });
+    const plan = planOwnerResolution(current, found);
+    if (plan.length) {
+      repo.updateMany(plan.map((p) => ({ id: p.id, ownerPeople: p.people, owner: ownerText(p.people) })));
+      writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, plan);
+    }
+    return { names: names.length, found: found.size, actions: plan.length, unresolved };
   }
 
   // src/service/decisions.ts
@@ -2854,6 +2959,11 @@ ${stack}`
       </div>
 
       <div class="form-group">
+        <label for="inputFile" data-i18n="form.file"></label>
+        <input type="text" id="inputFile" data-i18n-placeholder="placeholder.file">
+      </div>
+
+      <div class="form-group">
         <label for="inputComments" data-i18n="form.notes"></label>
         <textarea id="inputComments" rows="4" data-i18n-placeholder="placeholder.notes"></textarea>
       </div>
@@ -2971,6 +3081,12 @@ ${stack}`
         <input type="checkbox" id="gtasksAuto" onchange="handleToggleTasksAutoSync()"> <span data-i18n="gtasks.auto"></span>
       </label>
       <div id="gtasksReport" class="setup-report"></div>
+    </div>
+    <div class="settings-install-row">
+      <strong data-i18n="owners.title"></strong>
+      <p class="settings-hint" data-i18n="owners.desc"></p>
+      <button type="button" onclick="handleResolveOwnerEmails()" data-i18n="owners.run"></button>
+      <div id="ownersReport" class="setup-report"></div>
     </div>
     <div id="settingsFields"></div>
     <div class="modal-footer">
@@ -4387,6 +4503,10 @@ main { position: relative; }
   animation: backlog-spin .8s linear infinite;
 }
 @keyframes backlog-spin { to { transform: rotate(360deg); } }
+
+/* Lien fichier sur la carte : cliquable sans ouvrir la carte. */
+.file-link { color: var(--trello-blue, #0c66e4); text-decoration: none; }
+.file-link:hover { text-decoration: underline; }
 `;
 
   // src/ui/client.js
@@ -4431,6 +4551,14 @@ const STRINGS = {
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Importe tes t\xE2ches Google ouvertes comme actions, puis garde leur \xE9tat align\xE9 : terminer d\\'un c\xF4t\xE9 termine de l\\'autre. Une liste qui porte le nom d\\'un label Gmail range ses t\xE2ches dans ce projet.',
     'gtasks.run': 'Synchroniser maintenant',
+    'owners.title': 'Porteurs sans email',
+    'owners.desc': 'Cherche dans l\\'annuaire les porteurs saisis \xE0 la main (nom seul) et enregistre leur email quand une seule personne correspond, pour les relances et notifications. Les noms ambigus restent tels quels.',
+    'owners.run': 'Retrouver les emails',
+    'owners.done': '{found} nom(s) retrouv\xE9(s) sur {names}, {actions} action(s) mise(s) \xE0 jour.',
+    'owners.unresolved': ' Non trouv\xE9s : {list}.',
+    'form.file': 'Fichier',
+    'placeholder.file': 'Lien du fichier (Drive, SharePoint\u2026) ou nom',
+    'tooltip.openFile': 'Ouvrir le fichier',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} t\xE2che(s) import\xE9e(s), {closedInBacklog} action(s) termin\xE9e(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} t\xE2che(s) termin\xE9e(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
     'gtasks.linked': ' {linked} action(s) reconnue(s) par leur \xAB Task ID \xBB, {duplicatesRemoved} doublon(s) supprim\xE9(s).',
@@ -4573,6 +4701,14 @@ const STRINGS = {
     'gtasks.title': 'Google Tasks',
     'gtasks.desc': 'Imports your open Google tasks as actions, then keeps their state aligned: completing on one side completes on the other. A list named after a Gmail label files its tasks under that project.',
     'gtasks.run': 'Sync now',
+    'owners.title': 'Owners without email',
+    'owners.desc': 'Looks up hand-typed owners (name only) in the directory and stores their email when exactly one person matches, for reminders and notifications. Ambiguous names are left as they are.',
+    'owners.run': 'Find emails',
+    'owners.done': '{found} of {names} name(s) found, {actions} action(s) updated.',
+    'owners.unresolved': ' Not found: {list}.',
+    'form.file': 'File',
+    'placeholder.file': 'File link (Drive, SharePoint\u2026) or name',
+    'tooltip.openFile': 'Open the file',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
     'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
@@ -5043,6 +5179,7 @@ function renderKanban() {
             \${action.frequency ? \`<span class="badge-item" title="\${escapeHtml(t('form.frequency'))}">\u21BB \${escapeHtml(action.frequency)}</span>\` : ''}
             \${splitTypes(action.type).map(v => \`<span class="badge-item" title="\${escapeHtml(t('form.nature'))}">\${escapeHtml(v)}</span>\`).join('')}
             \${action.comments ? \`<span class="badge-item" title="\${escapeHtml(t('tooltip.hasNotes'))}">\u2261</span>\` : ''}
+            \${fileLink(action)}
             \${sourceLink(action)}
           </div>
           <div class="card-members">\${ownerAvatars(action)}</div>
@@ -5158,7 +5295,8 @@ function handleFormSubmit() {
     dueDate: dueDateValue(),
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
-    comments: document.getElementById('inputComments').value
+    comments: document.getElementById('inputComments').value,
+    file: document.getElementById('inputFile').value
   };
 
   if (!formData.owner || !formData.description) {
@@ -5621,6 +5759,16 @@ function safeUrl(url) {
   return /^https?:\\/\\//i.test(url || '') ? url : '';
 }
 
+/** Fichier de l'action : lien cliquable si c'est une URL, sinon le nom en infobulle. */
+function fileLink(action) {
+  const file = String(action.file || '').trim();
+  if (!file) return '';
+  const url = safeUrl(file);
+  return url
+    ? \`<a class="badge-item file-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(t('tooltip.openFile'))}" onclick="event.stopPropagation()">\u{1F4C4} \${escapeHtml(t('form.file'))}</a>\`
+    : \`<span class="badge-item" title="\${escapeHtml(file)}">\u{1F4C4} \${escapeHtml(file.length > 24 ? file.slice(0, 24) + '\u2026' : file)}</span>\`;
+}
+
 /** Provenance de la carte (\xAB Google Tasks \xBB), cliquable vers l'\xE9l\xE9ment d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
@@ -5650,6 +5798,7 @@ function openModalForCreate() {
   setSelectValue('inputPriority', '', 'P2');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
+  document.getElementById('inputFile').value = '';
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -5671,6 +5820,7 @@ function openModalForEdit(id) {
   setSelectValue('inputPriority', action.priority, 'P2');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
+  document.getElementById('inputFile').value = action.file || '';
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');
@@ -5814,6 +5964,21 @@ function handleSyncGoogleTasks() {
       report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
     })
     .api_syncGoogleTasks();
+}
+
+function handleResolveOwnerEmails() {
+  var report = document.getElementById('ownersReport');
+  report.textContent = t('common.loading');
+  google.script.run
+    .withSuccessHandler(function (r) {
+      var text = t('owners.done', r) + (r.unresolved.length ? t('owners.unresolved', { list: r.unresolved.join(', ') }) : '');
+      report.innerHTML = '<div class="ok">' + escapeHtml(text) + '</div>';
+      fetchServerData();
+    })
+    .withFailureHandler(function (err) {
+      report.innerHTML = '<div class="ko">' + escapeHtml(t('common.error') + err.message) + '</div>';
+    })
+    .api_resolveOwnerEmails();
 }
 
 function handleToggleTasksAutoSync() {
@@ -6195,52 +6360,6 @@ function afterDecisionWrite(message) {
 }
 `;
 
-  // src/service/people.ts
-  var MAX_RESULTS = 10;
-  function primary(items) {
-    return (items || []).find((i) => i.metadata && i.metadata.primary) || (items || [])[0];
-  }
-  function toDirectoryPeople(raw) {
-    const seen = /* @__PURE__ */ new Set();
-    const people = [];
-    (raw || []).forEach((p) => {
-      var _a, _b;
-      const email = String(((_a = primary(p.emailAddresses)) == null ? void 0 : _a.value) || "").trim();
-      const name = String(((_b = primary(p.names)) == null ? void 0 : _b.displayName) || "").trim() || email;
-      const key = (email || name).toLowerCase();
-      if (!name || seen.has(key)) return;
-      seen.add(key);
-      people.push({ name, email });
-    });
-    return people.slice(0, MAX_RESULTS);
-  }
-  function directoryErrorHint(message) {
-    if (/permission|insufficient|scope|autoris/i.test(message)) {
-      return "L'autorisation de lire l'annuaire manque : recopie appsscript.json, puis lance une fonction depuis l'\xE9diteur pour accepter la nouvelle autorisation.";
-    }
-    if (/has not been used|is disabled|not enabled/i.test(message)) {
-      return "L'API People n'est pas activ\xE9e pour ce projet : ajoute le service People API dans l'\xE9diteur Apps Script. " + message;
-    }
-    return "Annuaire illisible : " + message;
-  }
-  function searchDirectory(query) {
-    const q = String(query || "").trim();
-    if (q.length < 2) return { people: [], error: "" };
-    try {
-      const response = People.People.searchDirectoryPeople({
-        query: q,
-        readMask: "names,emailAddresses",
-        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE", "DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT"],
-        pageSize: MAX_RESULTS
-      });
-      return { people: toDirectoryPeople(response.people), error: "" };
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      Logger_.warn("backlog.people", "Annuaire illisible", message);
-      return { people: [], error: directoryErrorHint(message) };
-    }
-  }
-
   // src/main.ts
   function doGet() {
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
@@ -6289,6 +6408,9 @@ function afterDecisionWrite(message) {
       return listDecisionRefData();
     },
     /** Champ Owner : « @dia » cherche dans l'annuaire Google Workspace. */
+    resolveOwnerEmails() {
+      return resolveOwnerEmails();
+    },
     searchPeople(query) {
       return searchDirectory(query);
     },
@@ -6337,6 +6459,7 @@ function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id,
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
 function api_searchPeople(q) { return App.api.searchPeople(q); }
+function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
 function api_getConfigValues() { return App.api.getConfigValues(); }
 function api_setConfigValues(values) { return App.api.setConfigValues(values); }
