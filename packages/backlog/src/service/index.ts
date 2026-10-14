@@ -45,6 +45,10 @@ export interface ActionEntity extends Entity {
   sourceUrl?: string;
   /** Provenance de l'action (« Google Tasks »), distincte du type qui dit quoi faire ; vide pour une action saisie dans le backlog. */
   source?: string;
+  /** Tâche planning reliée (`<ID classeur>:<ID tâche>`, D-026), vide sinon. */
+  planningTaskRef?: string;
+  /** Nom de cette tâche au moment du lien : la carte reste lisible sans relire le planning. */
+  planningTask?: string;
   /** Colonne « Task ID » d'un ancien ACTIONS tenu à la main : l'ID Google Tasks de la tâche, pour que la synchro (D-023) la reconnaisse au lieu de la recréer. */
   legacyTaskId?: string;
 }
@@ -71,6 +75,8 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
   sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
   source: { column: 'source', type: 'string', aliases: ['Source'], autoCreate: true },
+  planningTaskRef: { column: 'planningTaskRef', type: 'string', autoCreate: true },
+  planningTask: { column: 'planningTask', type: 'string', autoCreate: true },
   legacyTaskId: { column: 'Task ID', type: 'string', aliases: ['Task ID', 'TaskID', 'Google Task ID'], optional: true },
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
   updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
@@ -98,6 +104,9 @@ export interface ActionPayload {
   type: string;
   comments: string;
   file?: string;
+  /** Tâche planning reliée (ref et nom) ; absent = inchangé à la mise à jour. */
+  planningTaskRef?: string;
+  planningTask?: string;
   /** Lecture seule : lien d'origine (Google Tasks), vide sinon. */
   sourceUrl?: string;
   /** Lecture seule : provenance (« Google Tasks »), vide pour une action saisie ici. */
@@ -137,6 +146,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     type: entity.type,
     comments: entity.comments,
     file: entity.file || '',
+    planningTaskRef: entity.planningTaskRef || '',
+    planningTask: entity.planningTask || '',
     sourceUrl: entity.sourceUrl || '',
     source: entity.source || ''
   };
@@ -253,6 +264,8 @@ export function createAction(payload: ActionPayload): ActionPayload {
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
     file: (payload.file || '').trim(),
+    planningTaskRef: payload.planningTaskRef || '',
+    planningTask: payload.planningTaskRef ? (payload.planningTask || '') : '',
     sourceId: ''
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
@@ -282,7 +295,11 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
-    ...(payload.file === undefined ? {} : { file: payload.file.trim() })
+    ...(payload.file === undefined ? {} : { file: payload.file.trim() }),
+    ...(payload.planningTaskRef === undefined ? {} : {
+      planningTaskRef: payload.planningTaskRef,
+      planningTask: payload.planningTaskRef ? (payload.planningTask || '') : ''
+    })
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
   if (current) pushDoneStateToGoogle(current, entity);
@@ -381,6 +398,8 @@ export function createNextOccurrences(doneIds: string[]): ActionEntity[] {
       type: from.type,
       comments: from.comments,
       file: from.file || '',
+      planningTaskRef: from.planningTaskRef || '',
+      planningTask: from.planningTask || '',
       sourceId,
       sourceUrl: from.sourceUrl || '',
       source: from.source || '',

@@ -5,6 +5,7 @@
  * réordonner des colonnes sans casser l'application.
  */
 
+import { PLANNER_FIELD_SYNONYMS } from '@myassistant/core';
 import { normalizeKey } from './utils';
 import { getActiveSpreadsheetId } from './config';
 import { CACHE_KEYS, cacheGet, cacheSet, SCHEMA_CACHE_TTL_SECONDS } from './cache';
@@ -13,19 +14,8 @@ export const SHEET_NAME = 'Tasks';
 export const RESOURCES_SHEET_NAME = 'Resources';
 const REQUIRED_FIELDS = ['id', 'name', 'start', 'end'];
 
-export const FIELD_SYNONYMS: Record<string, string[]> = {
-  id: ['id', 'identifiant', 'code'],
-  name: ['tache', 'nom', 'name', 'task', 'titre', 'libelle'],
-  start: ['datedebut', 'debut', 'startdate', 'start', 'ddebut'],
-  end: ['datefin', 'fin', 'enddate', 'end', 'dfin'],
-  progress: ['avancement', 'progress', 'pourcentage', 'percent', 'avancementpourcent'],
-  dependencies: ['dependances', 'dependencies', 'deps', 'predecesseurs', 'predecessors'],
-  resource: ['ressource', 'resource', 'assigne', 'responsable', 'owner', 'assignee'],
-  color: ['couleur', 'color', 'couleurhex', 'hexcolor'],
-  parent: ['parent', 'tacheparent', 'tacheparente', 'parenttask', 'soustachede', 'phaseparente'],
-  locked: ['locked', 'verrouille', 'verrouillee', 'verrou', 'lock', 'fige', 'figee'],
-  tags: ['tags', 'tag', 'etiquette', 'etiquettes', 'label', 'labels']
-};
+// Liste partagée avec backlog (choix de la tâche planning d'une action) : voir core/planner-workbook.
+export const FIELD_SYNONYMS: Record<string, string[]> = PLANNER_FIELD_SYNONYMS;
 
 export interface ColumnInfo {
   header: string;

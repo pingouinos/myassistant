@@ -51,6 +51,11 @@ const STRINGS = {
     'owners.done': '{found} nom(s) retrouvé(s) sur {names}, {actions} action(s) mise(s) à jour.',
     'owners.unresolved': ' Non trouvés : {list}.',
     'form.file': 'Fichier',
+    'form.planningTask': 'Tâche planning',
+    'planning.none': '— Aucune —',
+    'planning.loading': 'Chargement des plannings…',
+    'planning.unreadable': '(illisible)',
+    'tooltip.planningTask': 'Tâche planning reliée',
     'placeholder.file': 'Lien du fichier (Drive, SharePoint…) ou nom',
     'tooltip.openFile': 'Ouvrir le fichier',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
@@ -209,6 +214,11 @@ const STRINGS = {
     'owners.done': '{found} of {names} name(s) found, {actions} action(s) updated.',
     'owners.unresolved': ' Not found: {list}.',
     'form.file': 'File',
+    'form.planningTask': 'Planning task',
+    'planning.none': '— None —',
+    'planning.loading': 'Loading plannings…',
+    'planning.unreadable': '(unreadable)',
+    'tooltip.planningTask': 'Linked planning task',
     'placeholder.file': 'File link (Drive, SharePoint…) or name',
     'tooltip.openFile': 'Open the file',
     'gtasks.auto': 'Sync automatically every 15 minutes',
@@ -769,6 +779,7 @@ function renderKanban() {
             ${action.frequency ? `<span class="badge-item" title="${escapeHtml(t('form.frequency'))}">↻ ${escapeHtml(action.frequency)}</span>` : ''}
             ${splitTypes(action.type).map(v => `<span class="badge-item" title="${escapeHtml(t('form.nature'))}">${escapeHtml(v)}</span>`).join('')}
             ${action.comments ? `<span class="badge-item" title="${escapeHtml(t('tooltip.hasNotes'))}">≡</span>` : ''}
+            ${planningBadge(action)}
             ${fileLink(action)}
             ${sourceLink(action)}
           </div>
@@ -894,7 +905,8 @@ function handleFormSubmit() {
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
     comments: document.getElementById('inputComments').value,
-    file: document.getElementById('inputFile').value
+    file: document.getElementById('inputFile').value,
+    ...planningTaskValue()
   };
 
   if (!formData.owner || !formData.description) {
@@ -1357,6 +1369,84 @@ function safeUrl(url) {
   return /^https?:\/\//i.test(url || '') ? url : '';
 }
 
+// Tâches planning (D-026) : chargées une fois, à la première ouverture du
+// formulaire ; null tant que la liste n'est pas arrivée.
+let planningWorkbooks = null;
+let planningLoading = false;
+
+function planningTaskByRef(ref) {
+  if (!ref || !planningWorkbooks) return null;
+  for (const wb of planningWorkbooks) {
+    const task = wb.tasks.find(t => t.ref === ref);
+    if (task) return task;
+  }
+  return null;
+}
+
+/** Badge de la tâche planning : nom à jour si le planning est chargé, sinon celui enregistré. */
+function planningBadge(action) {
+  if (!action.planningTaskRef) return '';
+  const task = planningTaskByRef(action.planningTaskRef);
+  const name = task ? task.name : (action.planningTask || action.planningTaskRef);
+  const title = t('tooltip.planningTask') + ' : ' + (task ? task.path : name);
+  return `<span class="badge-item planning-link" title="${escapeHtml(title)}">📅 ${escapeHtml(name.length > 28 ? name.slice(0, 28) + '…' : name)}</span>`;
+}
+
+/** Liste « Tâche planning » du formulaire, groupée par classeur ; la tâche déjà reliée reste choisie même hors liste. */
+function fillPlanningSelect(currentRef, currentName) {
+  const group = document.getElementById('planningTaskGroup');
+  const select = document.getElementById('inputPlanningTask');
+  const hasWorkbooks = planningWorkbooks && planningWorkbooks.length;
+  group.style.display = hasWorkbooks || currentRef ? '' : 'none';
+  let html = `<option value="">${escapeHtml(t('planning.none'))}</option>`;
+  let found = false;
+  (planningWorkbooks || []).forEach(wb => {
+    const label = wb.error ? wb.name + ' ' + t('planning.unreadable') : wb.name;
+    html += `<optgroup label="${escapeHtml(label)}">` + wb.tasks.map(task => {
+      if (task.ref === currentRef) found = true;
+      return `<option value="${escapeHtml(task.ref)}">${escapeHtml(task.path)}</option>`;
+    }).join('') + '</optgroup>';
+  });
+  if (currentRef && !found) html += `<option value="${escapeHtml(currentRef)}">${escapeHtml(currentName || currentRef)}</option>`;
+  if (planningWorkbooks === null) html += `<option value="" disabled>${escapeHtml(t('planning.loading'))}</option>`;
+  select.innerHTML = html;
+  select.value = currentRef || '';
+}
+
+function loadPlanningTasks(onLoaded) {
+  if (planningWorkbooks !== null || planningLoading) return;
+  planningLoading = true;
+  google.script.run
+    .withSuccessHandler(data => {
+      planningWorkbooks = data || [];
+      planningLoading = false;
+      onLoaded();
+      render();
+    })
+    .withFailureHandler(() => { planningWorkbooks = []; planningLoading = false; onLoaded(); })
+    .api_getPlanningTasks();
+}
+
+/** Ref et nom de la tâche choisie, pour l'enregistrement. */
+function planningTaskValue() {
+  const ref = document.getElementById('inputPlanningTask').value;
+  const task = planningTaskByRef(ref);
+  const select = document.getElementById('inputPlanningTask');
+  const name = task ? task.name : (ref && select.selectedOptions[0] ? select.selectedOptions[0].textContent : '');
+  return { planningTaskRef: ref, planningTask: name };
+}
+
+/** Le formulaire s'ouvre tout de suite ; la liste des tâches s'y ajoute dès qu'elle arrive. */
+function preparePlanningField(currentRef, currentName) {
+  fillPlanningSelect(currentRef, currentName);
+  loadPlanningTasks(() => {
+    const select = document.getElementById('inputPlanningTask');
+    const editId = document.getElementById('editActionId').value;
+    const action = editId && rawActionsData.find(a => String(a.id) === String(editId));
+    fillPlanningSelect(select.value || (action ? action.planningTaskRef : '') || '', action ? action.planningTask : '');
+  });
+}
+
 /** Fichier de l'action : lien cliquable si c'est une URL, sinon le nom en infobulle. */
 function fileLink(action) {
   const file = String(action.file || '').trim();
@@ -1397,6 +1487,7 @@ function openModalForCreate() {
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
   document.getElementById('inputFile').value = '';
+  preparePlanningField('', '');
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
   document.getElementById('actionModal').classList.add('active');
@@ -1419,6 +1510,7 @@ function openModalForEdit(id) {
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
   document.getElementById('inputFile').value = action.file || '';
+  preparePlanningField(action.planningTaskRef || '', action.planningTask || '');
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });
   document.getElementById('btnSubmitForm').textContent = t('action.updateAction');

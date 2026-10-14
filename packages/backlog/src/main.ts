@@ -29,6 +29,7 @@ import pageCss from './ui/styles.css';
 // @ts-ignore
 import pageJs from './ui/client.js';
 import { DirectorySearch, searchDirectory } from './service/people';
+import { listPlanningTasks, PlanningWorkbook } from './service/planning';
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
   const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', String(pageJs));
@@ -86,12 +87,16 @@ export const api = {
   resolveOwnerEmails(): OwnerResolutionResult {
     return resolveOwnerEmails();
   },
+  /** Tâches des classeurs planning du réglage « Plannings », pour relier une action (D-026). */
+  getPlanningTasks(): PlanningWorkbook[] {
+    return listPlanningTasks();
+  },
   searchPeople(query: string): DirectorySearch {
     return searchDirectory(query);
   },
   /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
   getConfigFields(): ConfigFieldDescriptor[] {
-    return CONFIG_FIELDS.filter(f => f.key === 'DATA_SPREADSHEET_ID');
+    return CONFIG_FIELDS.filter(f => f.key === 'DATA_SPREADSHEET_ID' || f.key === 'PLANNING_SPREADSHEET_IDS');
   },
   getConfigValues(): Record<string, string> {
     return getConfigValues();
