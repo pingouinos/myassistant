@@ -4,8 +4,12 @@ import { normalizeChoice } from './choices';
 describe('normalizeChoice', () => {
   it('turns former French entries into the English value', () => {
     expect(normalizeChoice('frequency', 'Hebdo')).toBe('Weekly');
-    expect(normalizeChoice('frequency', ' récurrente ')).toBe('Recurring');
     expect(normalizeChoice('type', 'Réunion')).toBe('Meeting');
+  });
+
+  it('drops the former Recurring frequency, which has no rhythm', () => {
+    expect(normalizeChoice('frequency', 'Recurring')).toBe('');
+    expect(normalizeChoice('frequency', ' récurrente ')).toBe('');
   });
 
   it('fixes the case of an English value', () => {

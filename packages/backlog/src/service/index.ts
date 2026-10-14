@@ -17,6 +17,7 @@ import {
   ownersWithoutEmail, pickDirectoryMatch, planOwnerResolution, ownerNameKey
 } from './owners';
 import { searchDirectory } from './people';
+import { planNextOccurrences, recurrenceStep, RecurringActionLite } from './recurrence';
 
 export interface ActionEntity extends Entity {
   /** Nom du label Gmail du projet (D-024), ou ancien code PROJECTS pour une action hors Gmail. */
@@ -284,14 +285,89 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     ...(payload.file === undefined ? {} : { file: payload.file.trim() })
   });
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
+  if (current && !isDoneCode(current.statusCode) && isDoneCode(entity.statusCode)) createNextOccurrences([entity.id]);
   return toPayload(entity);
 }
 
-export function updateActionStatus(id: string, newStatus: string): { id: string; status: string } {
-  const entity = actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+export function updateActionStatus(id: string, newStatus: string): { id: string; status: string; next?: ActionPayload } {
+  const repo = actionsRepo();
+  const before = repo.findById(id);
+  const entity = repo.update(id, { statusCode: resolveStatusCode(newStatus) });
   // L'écriture de la ligne efface les chips porteurs : on les remet.
   writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
-  return { id, status: newStatus };
+  const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
+  return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
+}
+
+export function isDoneCode(statusCode: string): boolean {
+  return (statusCode || '').toLowerCase() === resolveStatusCode('Done').toLowerCase();
+}
+
+/** Liste et tâche Google d'une action liée (`GTASK:<listId>:<taskId>`), ou null. */
+function linkedTaskList(sourceId: string): string | null {
+  const m = /^GTASK:([^:]+):/.exec(sourceId || '');
+  return m ? m[1] : null;
+}
+
+/**
+ * Actions qui viennent de passer à Done → occurrence suivante pour celles dont
+ * la fréquence se répète (service/recurrence.ts). Une action liée à Google
+ * Tasks reçoit une nouvelle tâche dans la même liste ; si Google refuse, l'action
+ * est quand même créée, sans lien. Retourne les actions créées.
+ */
+export function createNextOccurrences(doneIds: string[]): ActionEntity[] {
+  const repo = actionsRepo();
+  const all = repo.findAll();
+  const byId: Record<string, ActionEntity> = {};
+  all.forEach(a => { byId[a.id] = a; });
+  const lite = (a: ActionEntity): RecurringActionLite => ({
+    id: a.id, projectCode: a.projectCode, description: a.description, frequency: a.frequency, dueDate: a.dueDate, done: isDoneCode(a.statusCode)
+  });
+  const done = doneIds.map(id => byId[id]).filter(a => a && recurrenceStep(a.frequency));
+  if (!done.length) return [];
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const plan = planNextOccurrences(done.map(lite), all.map(lite), today);
+  if (!plan.length) return [];
+
+  const notStarted = resolveStatusCode('Not started');
+  const ids = Ids.nextBatch('ACT', plan.length);
+  const created = repo.insertManyWithId(plan.map((p, i): Omit<ActionEntity, 'createdAt' | 'updatedAt'> => {
+    const from = byId[p.fromId];
+    let sourceId = '';
+    const listId = linkedTaskList(from.sourceId);
+    if (listId) {
+      try {
+        // L'API ne garde que la date de l'échéance : l'heure est ignorée.
+        const task = Tasks.Tasks!.insert({ title: from.description, notes: from.comments || '', due: `${p.dueDate}T00:00:00.000Z` }, listId);
+        sourceId = `GTASK:${listId}:${task.id}`;
+      } catch (e) {
+        console.warn(`Google Task non créée pour l'occurrence suivante de ${from.id} : ${e}`);
+      }
+    }
+    return {
+      id: ids[i],
+      projectCode: from.projectCode,
+      projectLabelId: from.projectLabelId || '',
+      labels: from.labels || [],
+      labelIds: from.labelIds || [],
+      description: from.description,
+      owner: from.owner,
+      ownerPeople: ownersOf(from),
+      dueDate: p.dueDate,
+      statusCode: notStarted,
+      priority: from.priority,
+      frequency: from.frequency,
+      type: from.type,
+      comments: from.comments,
+      file: from.file || '',
+      sourceId,
+      sourceUrl: from.sourceUrl || '',
+      source: from.source || '',
+      status: 'active'
+    };
+  }));
+  writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, created.map(a => ({ id: a.id, people: ownersOf(a) })));
+  return created;
 }
 
 /** Clé de dédoublonnage (projet, description) normalisés — utilisée par l'import d'ancien fichier. */
