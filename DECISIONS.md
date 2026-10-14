@@ -509,9 +509,12 @@ n'est pas un label reste affiché en gris. La lecture des labels passe dans
 Gmail et le scope `gmail.labels` (aucun mail lu).
 
 **Pourquoi.** Un seul référentiel de classement pour le mail, les actions et le
-planning, et un écran d'administration de moins. Limite assumée : un label renommé
-dans Gmail n'est pas suivi sur les tâches (seul le nom est stocké, pas l'ID comme dans
-backlog).
+planning, et un écran d'administration de moins. Un label renommé dans Gmail est
+renommé sur les tâches : un onglet masqué `TagLabels` garde le dernier nom connu de
+chaque label (par ID) ; à chaque lecture de Gmail (rafraîchissement ou cache expiré,
+6 h), les noms changés sont remplacés dans la colonne Tags. Les tâches gardent le nom
+en texte, lisible dans le Sheet. Un label supprimé dans Gmail reste sur les tâches, en
+gris.
 
 ---
 
