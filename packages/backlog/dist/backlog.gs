@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 7975a94 — 2026-10-14T07:33:18.012Z
+ * Build   : 473ccde — 2026-10-14T08:10:22.827Z
  */
-var BUILD_INFO = { sha: '7975a94', date: '2026-10-14T07:33:18.012Z' };
+var BUILD_INFO = { sha: '473ccde', date: '2026-10-14T08:10:22.827Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2414,6 +2414,7 @@ ${stack}`
       ...payload.file === void 0 ? {} : { file: payload.file.trim() }
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
+    if (current) pushDoneStateToGoogle(current, entity);
     if (current && !isDoneCode(current.statusCode) && isDoneCode(entity.statusCode)) createNextOccurrences([entity.id]);
     return toPayload(entity);
   }
@@ -2422,11 +2423,24 @@ ${stack}`
     const before = repo.findById(id);
     const entity = repo.update(id, { statusCode: resolveStatusCode(newStatus) });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
+    if (before) pushDoneStateToGoogle(before, entity);
     const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
     return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
   }
   function isDoneCode(statusCode) {
     return (statusCode || "").toLowerCase() === resolveStatusCode("Done").toLowerCase();
+  }
+  function pushDoneStateToGoogle(before, after) {
+    const done = isDoneCode(after.statusCode);
+    if (done === isDoneCode(before.statusCode)) return;
+    const m = /^GTASK:([^:]+):(.+)$/.exec(after.sourceId || "");
+    if (!m) return;
+    try {
+      const patch = done ? { status: "completed" } : { status: "needsAction", completed: null };
+      Tasks.Tasks.patch(patch, m[1], m[2]);
+    } catch (e) {
+      console.warn(`Google Task non mise \xE0 jour pour ${after.id} : ${e}`);
+    }
   }
   function linkedTaskList(sourceId) {
     const m = /^GTASK:([^:]+):/.exec(sourceId || "");
