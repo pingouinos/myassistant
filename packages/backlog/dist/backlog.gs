@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : bbce14f — 2026-10-14T07:01:14.482Z
+ * Build   : 7975a94 — 2026-10-14T07:33:18.012Z
  */
-var BUILD_INFO = { sha: 'bbce14f', date: '2026-10-14T07:01:14.482Z' };
+var BUILD_INFO = { sha: '7975a94', date: '2026-10-14T07:33:18.012Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1899,7 +1899,7 @@ ${stack}`
 
   // src/service/choices.ts
   var CHOICE_VALUES = {
-    frequency: ["One-off", "Daily", "Weekly", "Monthly", "Recurring"],
+    frequency: ["One-off", "Daily", "Weekly", "Monthly"],
     type: ["Email", "Meeting", "Presentation", "Files update"],
     priority: ["P0", "P1", "P2", "P3"]
   };
@@ -1909,8 +1909,7 @@ ${stack}`
       "One-off": ["one off", "once", "ponctuelle", "ponctuel", "unique"],
       Daily: ["quotidienne", "quotidien", "journaliere", "journalier"],
       Weekly: ["hebdo", "hebdomadaire"],
-      Monthly: ["mensuelle", "mensuel"],
-      Recurring: ["recurrente", "recurrent"]
+      Monthly: ["mensuelle", "mensuel"]
     },
     type: {
       Email: ["e-mail", "mail", "courriel"],
@@ -1926,6 +1925,7 @@ ${stack}`
     }
   };
   var NOT_A_TYPE = ["google tasks"];
+  var DROPPED_FREQUENCIES = ["recurring", "recurrente", "recurrent"];
   var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   function normalizeOne(field, value) {
     const text = value.trim();
@@ -1938,6 +1938,7 @@ ${stack}`
   }
   function normalizeChoice(field, value) {
     const text = String(value || "");
+    if (field === "frequency" && DROPPED_FREQUENCIES.includes(fold(text))) return "";
     if (field !== "type") return normalizeOne(field, text);
     const seen = /* @__PURE__ */ new Set();
     return text.split(",").map((v) => normalizeOne(field, v)).filter((v) => {
@@ -2178,6 +2179,61 @@ ${stack}`
     }
   }
 
+  // src/service/recurrence.ts
+  var STEPS = ["Daily", "Weekly", "Monthly"];
+  var pad2 = (n) => String(n).padStart(2, "0");
+  function parse(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  }
+  function format(d) {
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  }
+  function addDays(d, days) {
+    return new Date(d.getTime() + days * 864e5);
+  }
+  function addMonths(base, k) {
+    const year = base.getUTCFullYear();
+    const month = base.getUTCMonth() + k;
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), last)));
+  }
+  function nextWorkingDay(d) {
+    let next = addDays(d, 1);
+    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays(next, 1);
+    return next;
+  }
+  function recurrenceStep(frequency) {
+    return STEPS.find((s) => s === (frequency || "").trim()) || null;
+  }
+  function nextDueDate(frequency, dueDate, today) {
+    const step = recurrenceStep(frequency);
+    const now = parse(today);
+    if (!step || !now) return "";
+    const base = parse(normalizeDueDate(dueDate)) || now;
+    let next = base;
+    for (let k = 1; next.getTime() <= now.getTime(); k++) {
+      if (step === "Daily") next = nextWorkingDay(next);
+      else if (step === "Weekly") next = addDays(base, 7 * k);
+      else next = addMonths(base, k);
+    }
+    return format(next);
+  }
+  function planNextOccurrences(done, all, today) {
+    const key = (a, due) => `${(a.projectCode || "").trim().toLowerCase()}|${(a.description || "").trim().toLowerCase()}|${due}`;
+    const open = new Set(all.filter((a) => !a.done).map((a) => key(a, normalizeDueDate(a.dueDate))));
+    const out = [];
+    done.forEach((a) => {
+      const dueDate = nextDueDate(a.frequency, a.dueDate, today);
+      if (!dueDate) return;
+      const k = key(a, dueDate);
+      if (open.has(k)) return;
+      open.add(k);
+      out.push({ fromId: a.id, dueDate });
+    });
+    return out;
+  }
+
   // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
@@ -2358,12 +2414,82 @@ ${stack}`
       ...payload.file === void 0 ? {} : { file: payload.file.trim() }
     });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id: entity.id, people: ownersOf(entity) }]);
+    if (current && !isDoneCode(current.statusCode) && isDoneCode(entity.statusCode)) createNextOccurrences([entity.id]);
     return toPayload(entity);
   }
   function updateActionStatus(id, newStatus) {
-    const entity = actionsRepo().update(id, { statusCode: resolveStatusCode(newStatus) });
+    const repo = actionsRepo();
+    const before = repo.findById(id);
+    const entity = repo.update(id, { statusCode: resolveStatusCode(newStatus) });
     writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, [{ id, people: ownersOf(entity) }]);
-    return { id, status: newStatus };
+    const next = before && !isDoneCode(before.statusCode) && isDoneCode(entity.statusCode) ? createNextOccurrences([id]) : [];
+    return next.length ? { id, status: newStatus, next: toPayload(next[0]) } : { id, status: newStatus };
+  }
+  function isDoneCode(statusCode) {
+    return (statusCode || "").toLowerCase() === resolveStatusCode("Done").toLowerCase();
+  }
+  function linkedTaskList(sourceId) {
+    const m = /^GTASK:([^:]+):/.exec(sourceId || "");
+    return m ? m[1] : null;
+  }
+  function createNextOccurrences(doneIds) {
+    const repo = actionsRepo();
+    const all = repo.findAll();
+    const byId = {};
+    all.forEach((a) => {
+      byId[a.id] = a;
+    });
+    const lite = (a) => ({
+      id: a.id,
+      projectCode: a.projectCode,
+      description: a.description,
+      frequency: a.frequency,
+      dueDate: a.dueDate,
+      done: isDoneCode(a.statusCode)
+    });
+    const done = doneIds.map((id) => byId[id]).filter((a) => a && recurrenceStep(a.frequency));
+    if (!done.length) return [];
+    const today = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const plan = planNextOccurrences(done.map(lite), all.map(lite), today);
+    if (!plan.length) return [];
+    const notStarted = resolveStatusCode("Not started");
+    const ids = Ids.nextBatch("ACT", plan.length);
+    const created = repo.insertManyWithId(plan.map((p, i) => {
+      const from = byId[p.fromId];
+      let sourceId = "";
+      const listId = linkedTaskList(from.sourceId);
+      if (listId) {
+        try {
+          const task = Tasks.Tasks.insert({ title: from.description, notes: from.comments || "", due: `${p.dueDate}T00:00:00.000Z` }, listId);
+          sourceId = `GTASK:${listId}:${task.id}`;
+        } catch (e) {
+          console.warn(`Google Task non cr\xE9\xE9e pour l'occurrence suivante de ${from.id} : ${e}`);
+        }
+      }
+      return {
+        id: ids[i],
+        projectCode: from.projectCode,
+        projectLabelId: from.projectLabelId || "",
+        labels: from.labels || [],
+        labelIds: from.labelIds || [],
+        description: from.description,
+        owner: from.owner,
+        ownerPeople: ownersOf(from),
+        dueDate: p.dueDate,
+        statusCode: notStarted,
+        priority: from.priority,
+        frequency: from.frequency,
+        type: from.type,
+        comments: from.comments,
+        file: from.file || "",
+        sourceId,
+        sourceUrl: from.sourceUrl || "",
+        source: from.source || "",
+        status: "active"
+      };
+    }));
+    writeOwnerChips(getConfig().dataSpreadsheetId, ACTIONS_SHEET_NAME, created.map((a) => ({ id: a.id, people: ownersOf(a) })));
+    return created;
   }
   var MAX_NAMES_PER_RUN = 60;
   function resolveOwnerEmails() {
@@ -2716,6 +2842,7 @@ ${stack}`
         patchOf(id).status = "deleted";
       });
       repo.updateMany(Object.keys(patches).map((id) => patches[id]));
+      const recurring = createNextOccurrences(plan.backlogUpdates.filter((u) => u.done).map((u) => u.actionId));
       plan.googleUpdates.forEach((u) => {
         const patch = u.done ? { status: "completed" } : { status: "needsAction", completed: null };
         Tasks.Tasks.patch(patch, u.listId, u.taskId);
@@ -2728,7 +2855,8 @@ ${stack}`
         closedInGoogle: plan.googleUpdates.filter((u) => u.done).length,
         reopenedInGoogle: plan.googleUpdates.filter((u) => !u.done).length,
         linked: plan.linkUpdates.length,
-        duplicatesRemoved: plan.duplicates.length
+        duplicatesRemoved: plan.duplicates.length,
+        nextOccurrences: recurring.length
       };
     } finally {
       lock.releaseLock();
@@ -4562,6 +4690,8 @@ const STRINGS = {
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} t\xE2che(s) import\xE9e(s), {closedInBacklog} action(s) termin\xE9e(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} t\xE2che(s) termin\xE9e(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
     'gtasks.linked': ' {linked} action(s) reconnue(s) par leur \xAB Task ID \xBB, {duplicatesRemoved} doublon(s) supprim\xE9(s).',
+    'gtasks.next': ' {nextOccurrences} occurrence(s) suivante(s) cr\xE9\xE9e(s) pour des actions r\xE9currentes.',
+    'toast.nextOccurrence': 'Prochaine occurrence cr\xE9\xE9e pour le {date}',
     'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
     'gtasks.autoOff': 'Synchro automatique d\xE9sactiv\xE9e.',
     'check.run': 'V\xE9rifier l\\'installation',
@@ -4712,6 +4842,8 @@ const STRINGS = {
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
     'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
+    'gtasks.next': ' {nextOccurrences} next occurrence(s) created for recurring actions.',
+    'toast.nextOccurrence': 'Next occurrence created for {date}',
     'gtasks.autoOn': 'Automatic sync on.',
     'gtasks.autoOff': 'Automatic sync off.',
     'check.run': 'Check installation',
@@ -5268,6 +5400,14 @@ function updateStatusOptimistic(id, newStatus) {
   showToast(t('toast.actionModified', { id, status: statusLabel(newStatus) }));
 
   google.script.run
+    .withSuccessHandler(result => {
+      // Action r\xE9currente termin\xE9e : le serveur a cr\xE9\xE9 l'occurrence suivante.
+      if (result && result.next) {
+        rawActionsData.push(result.next);
+        applyFilters();
+        showToast(t('toast.nextOccurrence', { date: result.next.dueDate }));
+      }
+    })
     .withFailureHandler(err => {
       targetAction.status = oldStatus;
       applyFilters();
@@ -5548,7 +5688,7 @@ function renderPicker(id) {
 // Fr\xE9quence/Nature : valeurs anglaises (m\xEAme liste que CHOICE_VALUES dans service/choices.ts,
 // le serveur y ram\xE8ne les anciennes saisies) plus toute autre valeur d\xE9j\xE0 utilis\xE9e dans le Sheet.
 const CHOICE_DEFAULTS = {
-  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly', 'Recurring'],
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
   type: ['Email', 'Meeting', 'Presentation', 'Files update'],
 };
 
@@ -5957,7 +6097,7 @@ function handleSyncGoogleTasks() {
   report.textContent = t('common.loading');
   google.script.run
     .withSuccessHandler(function (r) {
-      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r) + (r.linked || r.duplicatesRemoved ? t('gtasks.linked', r) : '')) + '</div>';
+      report.innerHTML = '<div class="ok">' + escapeHtml(t('gtasks.done', r) + (r.linked || r.duplicatesRemoved ? t('gtasks.linked', r) : '') + (r.nextOccurrences ? t('gtasks.next', r) : '')) + '</div>';
       fetchServerData();
     })
     .withFailureHandler(function (err) {
