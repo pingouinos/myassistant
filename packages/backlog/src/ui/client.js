@@ -116,7 +116,6 @@ const STRINGS = {
     'status.blocked': 'Bloqué',
     'status.done': 'Terminé',
     'tooltip.editAction': "Éditer l'action",
-    'tooltip.deleteAction': "Supprimer l'action",
     'action.delete': 'Supprimer',
     'confirm.deleteAction': 'Supprimer l\'action {id} « {title} » ?',
     'confirm.deleteActionGtask': '\nSa tâche Google Tasks sera supprimée aussi.',
@@ -285,7 +284,6 @@ const STRINGS = {
     'status.blocked': 'Blocked',
     'status.done': 'Done',
     'tooltip.editAction': 'Edit action',
-    'tooltip.deleteAction': 'Delete action',
     'action.delete': 'Delete',
     'confirm.deleteAction': 'Delete action {id} "{title}"?',
     'confirm.deleteActionGtask': '\nIts Google Tasks task will be deleted too.',
@@ -779,7 +777,6 @@ function renderKanban() {
 
       card.title = action.id;
       card.innerHTML = `
-        <button class="btn-delete-card" title="${escapeHtml(t('tooltip.deleteAction'))}">🗑</button>
         <button class="btn-edit-card" title="${escapeHtml(t('tooltip.editAction'))}">✎</button>
         ${(action.project || (action.labels || []).length) ? `<div class="card-labels">
           ${action.project ? labelChip(action.project, 'chip-sm chip-project') : ''}${labelTags(action)}
@@ -804,10 +801,6 @@ function renderKanban() {
       editBtn.addEventListener('click', e => {
         e.stopPropagation();
         openModalForEdit(action.id);
-      });
-      card.querySelector('.btn-delete-card').addEventListener('click', e => {
-        e.stopPropagation();
-        deleteActionConfirmed(action.id);
       });
 
       card.addEventListener('dragstart', e => {
