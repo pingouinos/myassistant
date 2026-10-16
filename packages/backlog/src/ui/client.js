@@ -95,6 +95,8 @@ const STRINGS = {
     'labels.none': 'Aucun label Gmail disponible.',
     'source.open': 'Ouvrir l\'origine (mail, document ou tâche Google)',
     'source.link': '🔗 Ouvrir l\'origine de cette tâche',
+    'source.tasksOf': 'Tasks de {name}',
+    'source.account': 'Tâche Google de {email}',
     'form.owner': 'Porteur',
     'form.description': 'Description',
     'form.frequency': 'Fréquence',
@@ -271,6 +273,8 @@ const STRINGS = {
     'labels.none': 'No Gmail label available.',
     'source.open': 'Open the origin (email, document or Google task)',
     'source.link': '🔗 Open where this task came from',
+    'source.tasksOf': '{name}\'s Tasks',
+    'source.account': 'Google task of {email}',
     'form.owner': 'Owner',
     'form.description': 'Description',
     'form.frequency': 'Frequency',
@@ -1689,9 +1693,18 @@ function onLinkAddKey(e) {
 /** Provenance de la carte (« Google Tasks »), cliquable vers l'élément d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
-  const label = action.source ? `🔗 ${escapeHtml(action.source)}` : '🔗';
-  if (url) return `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">${label}</a>`;
-  return action.source ? `<span class="badge-item source-link">${escapeHtml(action.source)}</span>` : '';
+  const text = sourceText(action);
+  const label = text ? `🔗 ${escapeHtml(text)}` : '🔗';
+  const title = [action.tasksAccount ? t('source.account', { email: action.tasksAccount }) : '', url ? t('source.open') : ''].filter(Boolean).join(' · ');
+  if (url) return `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(title)}" onclick="event.stopPropagation()">${label}</a>`;
+  return text ? `<span class="badge-item source-link" title="${escapeHtml(title)}">${escapeHtml(text)}</span>` : '';
+}
+
+/** « Tasks de Paul » quand le compte Google de la tâche liée est connu, sinon la provenance brute. */
+function sourceText(action) {
+  if (!action.tasksAccount) return action.source || '';
+  const first = String(action.tasksAccount).split('@')[0].split(/[._-]+/)[0] || action.tasksAccount;
+  return t('source.tasksOf', { name: first.charAt(0).toUpperCase() + first.slice(1) });
 }
 
 function showActionSource(action) {
@@ -1699,7 +1712,8 @@ function showActionSource(action) {
   const url = safeUrl(action && action.sourceUrl);
   link.style.display = url ? '' : 'none';
   link.href = url || '#';
-  link.textContent = t('source.link');
+  link.textContent = t('source.link') + (action && action.tasksAccount ? ' · ' + sourceText(action) : '');
+  link.title = action && action.tasksAccount ? t('source.account', { email: action.tasksAccount }) : '';
 }
 
 function openModalForCreate() {
