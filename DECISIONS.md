@@ -518,6 +518,150 @@ gris.
 
 ---
 
+## D-030 — Droits par projet : un classeur central, un classeur par projet
+
+**Date** : 2026-10-16 · **Statut** : acceptée · **Réf.** : remplace D-024 et D-028, et D-020 pour backlog ; absorbe la PR #165 (lecture seule globale, jamais fusionnée) ; ARCHITECTURE.md §3.10 ; exécution en tant qu'utilisateur choisie le 2026-10-16
+
+**Décision.** Comme dans Trello ou ClickUp, la frontière des droits est le projet.
+
+- **Classeur central** (l'actuel `MyAssistant_Data`, même réglage
+  `DATA_SPREADSHEET_ID`) : gouvernance de l'application. Onglet `Users` (adresse,
+  nom, rôle global `admin` | `member`, actif oui/non) et onglet `Projects`, le
+  registre (code, nom, couleur, statut, ID du classeur projet, lien facultatif vers
+  un label Gmail). Le registre garde aussi, en copie, qui est membre de quel projet,
+  réécrite à chaque changement de droits, pour afficher « mes projets » sans ouvrir
+  tous les classeurs.
+- **Un classeur par projet** : ses actions, ses décisions, ses tags et ses membres
+  (onglet `Users` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
+  planner applique déjà par classeur (`packages/planner/src/service/access.ts`) : il
+  passe dans `core` et sert aux deux modules.
+- **Rôles.** Admin global : tout, y compris créer un projet et gérer les
+  utilisateurs. Sur un projet : `admin` (chef de projet, gère aussi les membres),
+  `editor` (modifie), `viewer` (consulte). Un utilisateur inactif n'a plus accès à
+  rien. On ne voit que les projets dont on est membre ; rien n'est public par défaut.
+- **Contrôle côté serveur.** Chaque appel `api_*` vérifie le rôle de
+  `Session.getActiveUser()` sur le projet visé ; masquer un bouton n'est jamais une
+  autorisation. Une liste invalide échoue fermée et garde au moins un admin.
+- **URL par projet.** La même webapp avec `?projet=<code>` ouvre directement ce
+  projet, droits vérifiés comme ailleurs. Un seul déploiement.
+- **Tags maîtres dans le projet.** Chaque projet a sa liste de tags (nom, couleur
+  dans la palette Gmail). Projets et tags ne sont plus les labels Gmail. Une
+  synchronisation facultative, à sens unique (projet vers Gmail), crée ou renomme les
+  labels dans la boîte du compte qui exécute ; un renommage fait dans Gmail est ignoré.
+
+**Backlog et planning fusionnés, en arbre (choisi le 2026-10-16).** Une seule liste de
+tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles proposées :
+
+- *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur quatre niveaux au plus
+  (lot › tâche › sous-tâche › action, choisi le 2026-10-16) ; au-delà, une liste de
+  contrôle dans la tâche suffit. On change de parent depuis le formulaire
+  (« Déplacer vers… ») ou par glisser-déposer dans le Gantt.
+- *Case « Au planning ».* Cochée par défaut pour une tâche créée dans le Gantt ou qui
+  a des sous-tâches, décochée pour une action créée dans le Kanban ou importée de
+  Google Tasks. Cocher une tâche coche ses ancêtres (le Gantt a besoin de la branche
+  entière) ; décocher un parent décoche ses descendants, après confirmation.
+- *Dates et avancement.* Un parent au planning tient ses dates et son avancement de
+  ses enfants au planning seulement. Les enfants hors planning ne bougent pas la
+  barre : ils s'affichent comme compteur (« 3 actions ouvertes, 1 en retard ») et une
+  action en retard marque la barre de son lot.
+- *Dépendances et versions figées* : seulement entre tâches au planning.
+- *Kanban (à la ClickUp).* Une carte parente porte un compteur « ☐ 2/5 » ; un clic
+  déplie ses sous-tâches sous la carte (case à cocher, statut, avatar du responsable).
+  Un réglage du tableau choisit l'affichage des sous-tâches : repliées sous le parent
+  (par défaut), dépliées, ou en cartes séparées avec le chemin du parent
+  (« Lot 2 › Recette ») et un filtre par lot. Création : « + Sous-tâche » dans le
+  détail de la carte et au survol de la carte (titre puis Entrée) ; la sous-tâche
+  hérite du projet, des tags et de la case « Au planning » du parent, et démarre
+  dans la première colonne. Déplacer un parent de colonne ne déplace pas ses enfants. Le statut d'un parent n'est jamais
+  calculé : quand tous ses enfants sont terminés, l'app propose de le terminer.
+- *Historique à côté de la carte (à la ClickUp, demandé le 2026-10-16).* Le détail
+  d'une tâche a un panneau Activité. On y trouve les commentaires (texte, auteur,
+  date posée par l'app) et, intercalés, les changements faits par l'app (statut,
+  responsable, échéance, dates, parent, « Au planning »), du plus récent au plus
+  ancien. Chaque classeur projet a un onglet `Activity` (ID de tâche, date, auteur,
+  type commentaire ou changement, champ, avant, après, texte), en ajout seul ; il
+  n'est lu qu'à l'ouverture d'une carte. L'auteur peut corriger ou supprimer son
+  commentaire, pas les changements. Le champ Notes devient une Description (ce
+  qu'est la tâche) ; le suivi daté va dans l'Activité.
+- *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
+  `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
+  réutilise `core` et la page Administration du backlog. `backlog` et `planner`
+  continuent de tourner pendant la construction, puis sont retirés après migration
+  des données. Un nouveau repository a été écarté : il aurait fallu dupliquer `core`,
+  le build et la CI.
+
+**Exécution (choisie le 2026-10-16).** La webapp `projects` s'exécute en tant
+qu'utilisateur qui y accède, en accès « tous les utilisateurs du domaine ». Chaque
+appel lit et écrit avec les droits Google de la personne connectée, donc :
+
+- *Les droits réels sont les partages Drive.* `viewer` = lecteur du classeur projet,
+  `editor` et `admin` = éditeurs. L'onglet `Users` du projet décrit les rôles pour
+  l'app ; quand un admin ajoute ou retire un membre dans l'écran Administration,
+  l'app change en même temps le partage Drive du classeur, avec les droits de cet
+  admin. Ce que Google refuse, l'app le refuse aussi, sans liste à tenir à jour.
+- *Limite assumée.* Un éditeur peut ouvrir le Sheet et le modifier hors de l'app,
+  comme il le pourrait dans l'app. Il ne peut pas pour autant s'ajouter des droits :
+  changer le partage exige le droit de partager, que l'app réserve aux admins du
+  projet (voir O-9).
+- *Classeur central.* Lisible par tout le domaine, modifiable par les seuls admins
+  globaux. Il ne contient ni action ni décision, seulement les utilisateurs et le
+  registre des projets.
+- *Google Tasks et Gmail.* Chacun synchronise ses propres Google Tasks et pousse, s'il
+  le veut, les tags du projet dans ses propres labels Gmail. Une action liée à une
+  tâche garde son `tasksAccount` : seule la session de ce compte modifie la tâche.
+- *Plus de dépendance au compte du déployeur.* Le script tourne sous chaque
+  utilisateur ; les classeurs sont dans un Drive partagé et un second admin est
+  éditeur du script pour pouvoir redéployer.
+- *Consentement.* Chaque utilisateur accepte une fois l'écran de consentement
+  (Sheets, Drive, Tasks, labels Gmail, annuaire). La DSI peut bloquer ces scopes pour
+  un script interne : à vérifier avant le déploiement (O-9).
+
+**Origine des Google Tasks.** Avec plusieurs éditeurs par projet, une action liée à
+une tâche Google Tasks garde le compte dont elle vient (nouvelle colonne
+`tasksAccount`, l'adresse ; `sourceId` seul ne dit pas de quelle boîte Tasks il
+s'agit). La carte l'affiche (« Tasks de Paul »). Seule une session de ce compte peut
+modifier la tâche : quand un autre coche l'action, le backlog la marque « à
+synchroniser » et la synchro de ce compte applique l'état à son prochain passage.
+Les actions déjà liées reçoivent l'adresse du déployeur à la migration.
+
+**Écarté — exécuter en tant que déployeur.** Les droits n'auraient existé que dans
+l'app (les utilisateurs n'ayant aucun accès Drive), mais tout passait par un seul
+compte : synchro Google Tasks et labels Gmail du seul déployeur, et une app
+inutilisable si ce compte est désactivé. Proposé d'abord, écarté par l'utilisateur
+le 2026-10-16.
+
+**Écarté — un onglet de droits dans le seul `MyAssistant_Data`.** Moins de travail
+pour les mêmes droits, mais un projet ne s'archive pas, ne se transfère pas et ne
+sert pas de source Gemini isolément.
+
+**Écarté — rôles portés par les seules permissions Drive.** Drive ne distingue pas
+un admin de projet d'un éditeur et ne dit pas qui est membre sans lire les partages
+de chaque fichier : l'onglet `Users` du projet reste la liste affichée, le partage
+Drive celle que Google applique, et l'app écrit toujours les deux ensemble.
+
+**Migration.** Un script découpe `ACTIONS` et `DECISIONS` de `MyAssistant_Data` en
+un classeur par projet (un par label utilisé), crée le registre et les tags à partir
+des labels Gmail actuels (en gardant leur ID pour la synchro), et inscrit le
+déployeur admin global et admin de chaque projet.
+
+Les notes existantes sont découpées en commentaires. Chaque ligne qui commence par
+une date (« - 14/08/2026 : … », jour/mois/année) ouvre un commentaire daté de ce
+jour, et les lignes suivantes sans date s'y rattachent ; l'auteur est celui qui
+lance la migration, puisque ces notes étaient écrites par l'admin du backlog. Le texte placé avant la première date reste en
+Description. Le texte d'origine est gardé dans une colonne `legacyNotes` pour
+contrôle. Les tâches du planner deviennent des tâches au planning du même classeur
+projet, et leurs liens avec les actions (D-026) deviennent des liens parent-enfant.
+
+**Étapes (package `packages/projects`).** 1) Squelette et modèle de l'arbre. 2)
+Classeurs central et projet, rôles et partage Drive, sélecteur de projet, URL par
+projet. 3) Écran Administration (utilisateurs, projets, membres, tags), repris de
+celui du backlog. 4) Vues Kanban, Table et Gantt, détail de carte avec Activité. 5)
+Synchro Google Tasks par utilisateur, synchro facultative des tags vers Gmail. 6)
+Script de migration depuis `MyAssistant_Data` et les classeurs planner, puis
+retrait de `backlog` et `planner`.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
@@ -528,3 +672,5 @@ gris.
 | O-5 | Passer au plan B (projet Apps Script unique) ? | À rouvrir si les trois collages et le cloisonnement `ScriptProperties` créent une friction avérée. Neutraliserait D-002 et D-003. |
 | O-6 | Le GEM cible déréférence-t-il réellement une URL Drive/Gmail non attachée ? | Attacher un manifest qui ne contient qu'une URL vers une source autorisée portant un nonce unique, vérifier les permissions avec le même compte, demander précisément ce nonce au GEM et consigner prompt, pièces attachées, date, modèle et résultat. D-012 reste fail-closed tant qu'une nouvelle décision ne la remplace pas. |
 | O-7 | Qui produit et valide les `summary` et `synthese` publiés ? | Comparer saisie humaine, résumé extractif déterministe et modèle/API explicitement autorisé. Le renderer échoue si la représentation exigée par `niveauInjection` manque ; aucun titre ou extrait arbitraire n'est substitué silencieusement. |
+| O-9 | Qui peut changer le partage d'un classeur projet dans le Drive partagé, et la DSI autorise-t-elle un script interne exécuté par chaque utilisateur avec ces scopes ? | Tester sur le Workspace réel : un dossier par projet dans le Drive partagé, admins du projet « gestionnaires de contenu » de ce dossier, éditeurs « contributeurs », option « seuls les gestionnaires partagent » ; puis un compte non-admin ouvre la webapp. Bloque le déploiement, pas le code. |
+| O-8 | Le planning d'un projet vit-il dans le classeur du projet (onglets `Tasks`, `Resources`, `Versions` à côté de `ACTIONS`) ou reste-t-il un classeur séparé rattaché au projet par le registre ? | Proposé : même classeur, avec une seule liste de membres, et le lien action–tâche (D-026) devient interne au classeur. Revient sur les classeurs planning séparés de D-026 : à valider avec l'utilisateur. |
