@@ -552,9 +552,10 @@ gris.
 **Piste en réflexion : backlog et planning fusionnés, en arbre.** Une seule liste de
 tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles proposées :
 
-- *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur trois niveaux au plus
-  (lot › tâche › action) pour rester lisible ; on change de parent depuis le formulaire
-  ou par glisser-déposer dans le Gantt.
+- *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur quatre niveaux au plus
+  (lot › tâche › sous-tâche › action, choisi le 2026-10-16) ; au-delà, une liste de
+  contrôle dans la tâche suffit. On change de parent depuis le formulaire
+  (« Déplacer vers… ») ou par glisser-déposer dans le Gantt.
 - *Case « Au planning ».* Cochée par défaut pour une tâche créée dans le Gantt ou qui
   a des sous-tâches, décochée pour une action créée dans le Kanban ou importée de
   Google Tasks. Cocher une tâche coche ses ancêtres (le Gantt a besoin de la branche
@@ -564,8 +565,14 @@ tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles p
   barre : ils s'affichent comme compteur (« 3 actions ouvertes, 1 en retard ») et une
   action en retard marque la barre de son lot.
 - *Dépendances et versions figées* : seulement entre tâches au planning.
-- *Kanban.* Montre les tâches de tous niveaux, avec le chemin du parent sur la carte
-  (« Lot 2 › Recette ») et un filtre par lot. Le statut d'un parent n'est jamais
+- *Kanban (à la ClickUp).* Une carte parente porte un compteur « ☐ 2/5 » ; un clic
+  déplie ses sous-tâches sous la carte (case à cocher, statut, avatar du responsable).
+  Un réglage du tableau choisit l'affichage des sous-tâches : repliées sous le parent
+  (par défaut), dépliées, ou en cartes séparées avec le chemin du parent
+  (« Lot 2 › Recette ») et un filtre par lot. Création : « + Sous-tâche » dans le
+  détail de la carte et au survol de la carte (titre puis Entrée) ; la sous-tâche
+  hérite du projet, des tags et de la case « Au planning » du parent, et démarre
+  dans la première colonne. Déplacer un parent de colonne ne déplace pas ses enfants. Le statut d'un parent n'est jamais
   calculé : quand tous ses enfants sont terminés, l'app propose de le terminer.
 - *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
   `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
