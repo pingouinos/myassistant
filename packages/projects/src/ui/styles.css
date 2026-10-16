@@ -1515,6 +1515,12 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 .user-menu.open { display: block; }
 .user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
 .user-menu .btn-secondary { height: 32px; }
+/* Réglages de l'utilisateur : langue, synchro Google Tasks. */
+.user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 10px; }
+.user-menu .lang-switch { height: 28px; border: 1px solid #dcdfe4; border-radius: 4px; overflow: hidden; gap: 0; }
+.user-menu .lang-btn { background: #fff; color: #44546f; padding: 0 12px; }
+.user-menu .lang-btn:hover { background: #f1f2f4; }
+.user-menu .lang-btn.active { background: #0c66e4; color: #fff; }
 
 .empty-state {
   margin: 60px auto; max-width: 520px; padding: 24px; background: #fff; border-radius: 12px;
