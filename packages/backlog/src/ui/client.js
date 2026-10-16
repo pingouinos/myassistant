@@ -51,13 +51,21 @@ const STRINGS = {
     'owners.done': '{found} nom(s) retrouvé(s) sur {names}, {actions} action(s) mise(s) à jour.',
     'owners.unresolved': ' Non trouvés : {list}.',
     'form.file': 'Fichier',
+    'form.links': 'Liens',
+    'links.add': 'Ajouter un lien',
+    'links.urlPlaceholder': 'Colle une URL (Drive, Docs, SharePoint, web…)',
+    'links.titlePlaceholder': 'Titre (optionnel)',
+    'links.addButton': 'Ajouter',
+    'links.rename': 'Renommer',
+    'links.remove': 'Retirer',
+    'links.invalid': 'Colle une adresse qui commence par http:// ou https://',
+    'links.more': '{n} autre(s) lien(s)',
+    'links.noUrl': 'Nom de fichier, sans lien',
     'form.planningTask': 'Tâche planning',
     'planning.none': '— Aucune —',
     'planning.loading': 'Chargement des plannings…',
     'planning.unreadable': '(illisible)',
     'tooltip.planningTask': 'Tâche planning reliée',
-    'placeholder.file': 'Lien du fichier (Drive, SharePoint…) ou nom',
-    'tooltip.openFile': 'Ouvrir le fichier',
     'gtasks.auto': 'Synchroniser automatiquement toutes les 15 minutes',
     'gtasks.done': '{created} tâche(s) importée(s), {closedInBacklog} action(s) terminée(s) et {reopenedInBacklog} rouverte(s) ici, {closedInGoogle} tâche(s) terminée(s) et {reopenedInGoogle} rouverte(s) dans Google ({lists} liste(s) lue(s)).',
     'gtasks.linked': ' {linked} action(s) reconnue(s) par leur « Task ID », {duplicatesRemoved} doublon(s) supprimé(s).',
@@ -219,13 +227,21 @@ const STRINGS = {
     'owners.done': '{found} of {names} name(s) found, {actions} action(s) updated.',
     'owners.unresolved': ' Not found: {list}.',
     'form.file': 'File',
+    'form.links': 'Links',
+    'links.add': 'Add a link',
+    'links.urlPlaceholder': 'Paste a URL (Drive, Docs, SharePoint, web…)',
+    'links.titlePlaceholder': 'Title (optional)',
+    'links.addButton': 'Add',
+    'links.rename': 'Rename',
+    'links.remove': 'Remove',
+    'links.invalid': 'Paste an address starting with http:// or https://',
+    'links.more': '{n} more link(s)',
+    'links.noUrl': 'File name, no link',
     'form.planningTask': 'Planning task',
     'planning.none': '— None —',
     'planning.loading': 'Loading plannings…',
     'planning.unreadable': '(unreadable)',
     'tooltip.planningTask': 'Linked planning task',
-    'placeholder.file': 'File link (Drive, SharePoint…) or name',
-    'tooltip.openFile': 'Open the file',
     'gtasks.auto': 'Sync automatically every 15 minutes',
     'gtasks.done': '{created} task(s) imported, {closedInBacklog} action(s) completed and {reopenedInBacklog} reopened here, {closedInGoogle} task(s) completed and {reopenedInGoogle} reopened in Google ({lists} list(s) read).',
     'gtasks.linked': ' {linked} action(s) matched by their "Task ID", {duplicatesRemoved} duplicate(s) removed.',
@@ -790,11 +806,11 @@ function renderKanban() {
             ${splitTypes(action.type).map(v => `<span class="badge-item" title="${escapeHtml(t('form.nature'))}">${escapeHtml(v)}</span>`).join('')}
             ${action.comments ? `<span class="badge-item" title="${escapeHtml(t('tooltip.hasNotes'))}">≡</span>` : ''}
             ${planningBadge(action)}
-            ${fileLink(action)}
             ${sourceLink(action)}
           </div>
           <div class="card-members">${ownerAvatars(action)}</div>
         </div>
+        ${cardLinksHtml(action)}
       `;
 
       const editBtn = card.querySelector('.btn-edit-card');
@@ -949,7 +965,7 @@ function handleFormSubmit() {
     priority: document.getElementById('inputPriority').value,
     status: document.getElementById('inputStatus').value,
     comments: document.getElementById('inputComments').value,
-    file: document.getElementById('inputFile').value,
+    links: formLinks.map(l => ({ title: l.title, url: l.url })),
     ...planningTaskValue()
   };
 
@@ -1491,14 +1507,163 @@ function preparePlanningField(currentRef, currentName) {
   });
 }
 
-/** Fichier de l'action : lien cliquable si c'est une URL, sinon le nom en infobulle. */
-function fileLink(action) {
-  const file = String(action.file || '').trim();
-  if (!file) return '';
-  const url = safeUrl(file);
-  return url
-    ? `<a class="badge-item file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(t('tooltip.openFile'))}" onclick="event.stopPropagation()">📄 ${escapeHtml(t('form.file'))}</a>`
-    : `<span class="badge-item" title="${escapeHtml(file)}">📄 ${escapeHtml(file.length > 24 ? file.slice(0, 24) + '…' : file)}</span>`;
+// ----------------------------------------------------------------------
+// Liens de la carte (colonne `file`, un par ligne) : vignettes cliquables.
+// ----------------------------------------------------------------------
+
+/** Type d'un lien, pour son icône et sa couleur. */
+function linkKind(url) {
+  const u = String(url || '').toLowerCase();
+  if (!u) return 'text';
+  if (u.indexOf('docs.google.com/document') !== -1) return 'docs';
+  if (u.indexOf('docs.google.com/spreadsheets') !== -1) return 'sheets';
+  if (u.indexOf('docs.google.com/presentation') !== -1) return 'slides';
+  if (u.indexOf('docs.google.com/forms') !== -1) return 'forms';
+  if (/drive\.google\.com\/drive\/.*folders/.test(u)) return 'folder';
+  if (/\.pdf($|[?#])/.test(u)) return 'pdf';
+  if (u.indexOf('drive.google.com') !== -1) return 'drive';
+  if (/sharepoint\.com|onedrive|office\.com|\.(docx?|xlsx?|pptx?)($|[?#])/.test(u)) return 'office';
+  return 'web';
+}
+
+const LINK_KINDS = {
+  docs: { icon: '📄', label: 'Docs', bg: '#e8f0fe', tag: '#4285f4' },
+  sheets: { icon: '📊', label: 'Sheets', bg: '#e6f4ea', tag: '#0f9d58' },
+  slides: { icon: '📽️', label: 'Slides', bg: '#fef7e0', tag: '#e8a600' },
+  forms: { icon: '📝', label: 'Forms', bg: '#f3e8fd', tag: '#7248b9' },
+  folder: { icon: '📁', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  drive: { icon: '🗂️', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  pdf: { icon: '📕', label: 'PDF', bg: '#fce8e6', tag: '#db4437' },
+  office: { icon: '📘', label: 'Office', bg: '#e7effa', tag: '#185abd' },
+  web: { icon: '🌐', label: 'Web', bg: '#eef2ff', tag: '#6366f1' },
+  text: { icon: '📎', label: '', bg: '#f3f4f6', tag: '#6b7280' }
+};
+
+function linkHost(url) {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url || '');
+  return m ? m[1].replace(/^www\./, '') : '';
+}
+
+/** Titre affiché : celui saisi, sinon déduit de l'URL. */
+function linkLabel(link) {
+  if (link.title) return link.title;
+  const kind = linkKind(link.url);
+  if (kind !== 'web' && kind !== 'office' && kind !== 'pdf' && LINK_KINDS[kind].label) return LINK_KINDS[kind].label;
+  const path = String(link.url || '').replace(/[?#].*$/, '').split('/').filter(Boolean);
+  const last = path.length > 2 ? decodeURIComponent(path[path.length - 1]) : '';
+  return last || linkHost(link.url) || link.url;
+}
+
+function actionLinks(action) {
+  if (Array.isArray(action.links)) return action.links;
+  return String(action.file || '').split(/\r?\n/).map(v => v.trim()).filter(Boolean)
+    .map(v => (safeUrl(v) ? { title: '', url: v } : { title: v, url: '' }));
+}
+
+/** Carte : les 3 premiers liens en mini-vignettes, puis « +N ». */
+function cardLinksHtml(action) {
+  const links = actionLinks(action);
+  if (!links.length) return '';
+  const minis = links.slice(0, 3).map(l => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const tip = escapeHtml(linkLabel(l) + (l.url ? '' : ' — ' + t('links.noUrl')));
+    const url = safeUrl(l.url);
+    return url
+      ? `<a class="mini-link" style="background:${k.bg}" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${tip}" onclick="event.stopPropagation()" draggable="false">${k.icon}</a>`
+      : `<span class="mini-link" style="background:${k.bg}" title="${tip}">${k.icon}</span>`;
+  }).join('');
+  const more = links.length > 3 ? `<span class="mini-more" title="${escapeHtml(t('links.more', { n: links.length - 3 }))}">+${links.length - 3}</span>` : '';
+  return `<div class="card-links">${minis}${more}</div>`;
+}
+
+// Fiche : liste de travail, enregistrée avec le reste du formulaire.
+let formLinks = [];
+let renamingLink = -1;
+
+function setFormLinks(links) {
+  formLinks = (links || []).map(l => ({ title: l.title || '', url: l.url || '' }));
+  renamingLink = -1;
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+function renderLinkTiles() {
+  const grid = document.getElementById('linksGrid');
+  document.getElementById('linksCount').textContent = formLinks.length ? `(${formLinks.length})` : '';
+  const readonly = typeof CAN_EDIT !== 'undefined' && !CAN_EDIT;
+  grid.innerHTML = formLinks.map((l, i) => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const url = safeUrl(l.url);
+    const caption = renamingLink === i
+      ? `<input type="text" class="link-rename" id="linkRename${i}" value="${escapeHtml(l.title || linkLabel(l))}">`
+      : `<b title="${escapeHtml(linkLabel(l))}">${escapeHtml(linkLabel(l))}</b>`;
+    const tag = k.label ? `<span class="link-tag" style="background:${k.tag}">${k.label}</span>` : '';
+    const acts = readonly ? '' : `<span class="link-acts">
+        <button type="button" title="${escapeHtml(t('links.rename'))}" onclick="startRenameLink(${i}, event)">✎</button>
+        <button type="button" title="${escapeHtml(t('links.remove'))}" onclick="removeLink(${i}, event)">✕</button>
+      </span>`;
+    const thumb = `<span class="link-thumb" style="background:${k.bg}">${k.icon}${tag}</span>`;
+    const body = `${thumb}<span class="link-cap">${caption}<span>${escapeHtml(url ? linkHost(url) : t('links.noUrl'))}</span></span>`;
+    return url && renamingLink !== i
+      ? `<div class="link-tile">${acts}<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${body}</a></div>`
+      : `<div class="link-tile">${acts}${body}</div>`;
+  }).join('') + (readonly ? '' : `<button type="button" class="link-add-tile" onclick="showLinkAddForm()"><span>＋</span>${escapeHtml(t('links.add'))}</button>`);
+  if (renamingLink >= 0) {
+    const input = document.getElementById('linkRename' + renamingLink);
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); renamingLink = -1; renderLinkTiles(); }
+    });
+    input.addEventListener('blur', () => {
+      if (renamingLink < 0) return;
+      formLinks[renamingLink].title = input.value.trim();
+      renamingLink = -1;
+      renderLinkTiles();
+    });
+  }
+}
+
+function startRenameLink(i, e) {
+  e.stopPropagation();
+  renamingLink = i;
+  renderLinkTiles();
+}
+
+function removeLink(i, e) {
+  e.stopPropagation();
+  formLinks.splice(i, 1);
+  renamingLink = -1;
+  renderLinkTiles();
+}
+
+function showLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = false;
+  document.getElementById('inputLinkUrl').focus();
+}
+
+function hideLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = true;
+  document.getElementById('inputLinkUrl').value = '';
+  document.getElementById('inputLinkTitle').value = '';
+}
+
+function addLinkFromForm() {
+  const url = document.getElementById('inputLinkUrl').value.trim();
+  const title = document.getElementById('inputLinkTitle').value.trim();
+  if (!safeUrl(url)) {
+    showToast(t('links.invalid'), true);
+    return;
+  }
+  formLinks.push({ title, url });
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+function onLinkAddKey(e) {
+  if (e.key === 'Enter') { e.preventDefault(); addLinkFromForm(); }
+  if (e.key === 'Escape') { e.preventDefault(); hideLinkAddForm(); }
 }
 
 /** Provenance de la carte (« Google Tasks »), cliquable vers l'élément d'origine quand le lien est connu. */
@@ -1530,7 +1695,7 @@ function openModalForCreate() {
   setSelectValue('inputPriority', '', 'P2');
   setSelectValue('inputStatus', '', 'Not started');
   document.getElementById('inputComments').value = '';
-  document.getElementById('inputFile').value = '';
+  setFormLinks([]);
   preparePlanningField('', '');
   document.getElementById('modalTitle').textContent = t('modal.newActionTitle');
   document.getElementById('btnSubmitForm').textContent = t('action.createAction');
@@ -1554,7 +1719,7 @@ function openModalForEdit(id) {
   setSelectValue('inputPriority', action.priority, 'P2');
   setSelectValue('inputStatus', action.status, 'Not started');
   document.getElementById('inputComments').value = action.comments || '';
-  document.getElementById('inputFile').value = action.file || '';
+  setFormLinks(actionLinks(action));
   preparePlanningField(action.planningTaskRef || '', action.planningTask || '');
 
   document.getElementById('modalTitle').textContent = t('modal.editActionTitle', { id: action.id });

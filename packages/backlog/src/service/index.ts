@@ -6,6 +6,7 @@
  * front porté — la résolution vers `projectCode`/`statusCode` se fait ici.
  */
 
+import { CardLink, driveFileId, formatLinks, parseLinks } from './links';
 import { SheetRepository, Entity, Schema, getConfig, Ids, Referentiel } from '@myassistant/core';
 import {
   GmailLabel, ProjectRef, LabelRefs, planProjectRefresh, planLabelsRefresh, readGmailLabels, resolveProjectRef, resolveLabelRefs
@@ -103,7 +104,10 @@ export interface ActionPayload {
   frequency: string;
   type: string;
   comments: string;
+  /** Contenu brut de la colonne `file` (lecture) ; ignoré à l'écriture si `links` est fourni. */
   file?: string;
+  /** Liens de la carte (colonne `file`, un par ligne) ; absent = inchangé à la mise à jour. */
+  links?: CardLink[];
   /** Tâche planning reliée (ref et nom) ; absent = inchangé à la mise à jour. */
   planningTaskRef?: string;
   planningTask?: string;
@@ -131,6 +135,29 @@ function ownersFor(payload: ActionPayload): OwnerPerson[] {
   return payload.owners ? cleanOwners(payload.owners) : ownersFromText(payload.owner);
 }
 
+/** Un lien Drive sans titre prend le nom du fichier, lu une fois à l'enregistrement. */
+function withDriveTitles(links: CardLink[]): CardLink[] {
+  return links.map(l => {
+    const id = !l.title && l.url ? driveFileId(l.url) : '';
+    if (!id) return l;
+    try {
+      return { title: DriveApp.getFileById(id).getName(), url: l.url };
+    } catch (e) {
+      try {
+        return { title: DriveApp.getFolderById(id).getName(), url: l.url };
+      } catch (e2) {
+        return l;
+      }
+    }
+  });
+}
+
+/** Valeur de la colonne `file` à écrire : les liens s'ils sont fournis, sinon l'ancien champ texte ; undefined = inchangé. */
+function fileCellFor(payload: ActionPayload): string | undefined {
+  if (payload.links) return formatLinks(withDriveTitles(payload.links));
+  return payload.file === undefined ? undefined : payload.file.trim();
+}
+
 function toPayload(entity: ActionEntity): ActionPayload {
   const project = Referentiel.projects().find(p => p.code === entity.projectCode);
   const status = Referentiel.statuses('action').find(s => s.code === entity.statusCode);
@@ -148,6 +175,7 @@ function toPayload(entity: ActionEntity): ActionPayload {
     type: entity.type,
     comments: entity.comments,
     file: entity.file || '',
+    links: parseLinks(entity.file),
     planningTaskRef: entity.planningTaskRef || '',
     planningTask: entity.planningTask || '',
     sourceUrl: entity.sourceUrl || '',
@@ -266,7 +294,7 @@ export function createAction(payload: ActionPayload): ActionPayload {
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
-    file: (payload.file || '').trim(),
+    file: fileCellFor(payload) ?? '',
     planningTaskRef: payload.planningTaskRef || '',
     planningTask: payload.planningTaskRef ? (payload.planningTask || '') : '',
     sourceId: ''
@@ -284,6 +312,7 @@ export function updateAction(payload: ActionPayload): ActionPayload {
   const extra = payload.labels === undefined && current
     ? currentLabels(current)
     : labelRefsFor(payload.labels, current ? currentLabels(current) : null, labels);
+  const fileCell = fileCellFor(payload);
   const entity = repo.update(payload.id, {
     projectCode: project.name,
     projectLabelId: project.labelId,
@@ -298,7 +327,7 @@ export function updateAction(payload: ActionPayload): ActionPayload {
     frequency: normalizeChoice('frequency', payload.frequency),
     type: normalizeChoice('type', payload.type),
     comments: payload.comments || '',
-    ...(payload.file === undefined ? {} : { file: payload.file.trim() }),
+    ...(fileCell === undefined ? {} : { file: fileCell }),
     ...(payload.planningTaskRef === undefined ? {} : {
       planningTaskRef: payload.planningTaskRef,
       planningTask: payload.planningTaskRef ? (payload.planningTask || '') : ''
