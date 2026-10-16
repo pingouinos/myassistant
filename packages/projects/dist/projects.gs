@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 39a0ee9 — 2026-10-16T16:44:41.360Z
+ * Build   : c1d54f5 — 2026-10-16T16:53:11.943Z
  */
-var BUILD_INFO = { sha: '39a0ee9', date: '2026-10-16T16:44:41.360Z' };
+var BUILD_INFO = { sha: 'c1d54f5', date: '2026-10-16T16:53:11.943Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -105,16 +105,19 @@ var App = (() => {
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
-    <div class="lang-switch" id="lang-switch">
-      <button type="button" class="lang-btn" data-lang="fr">FR</button>
-      <button type="button" class="lang-btn" data-lang="en">EN</button>
-    </div>
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>\u{1F4E5} <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">\u2699</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
         <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-row">
+          <span data-i18n="menu.language"></span>
+          <div class="lang-switch" id="lang-switch">
+            <button type="button" class="lang-btn" data-lang="fr">FR</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
         <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
       </div>
     </div>
@@ -269,6 +272,27 @@ var App = (() => {
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Versions fig\xE9es du planning (D-027) : figer, puis comparer dans le Gantt. -->
+<div class="modal-overlay" id="versionsModal">
+  <div class="modal modal-versions">
+    <div class="modal-header">
+      <h2 data-i18n="versions.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseVersions">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="freezeForm" class="freeze-form">
+        <p class="hint" data-i18n="versions.freezeHint"></p>
+        <div class="freeze-row">
+          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder">
+          <button type="submit" class="btn-primary" id="btnFreeze" data-i18n="versions.freeze"></button>
+        </div>
+        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
+      </form>
+      <div id="versionsTree" class="versions-tree"></div>
     </div>
   </div>
 </div>
@@ -1806,6 +1830,12 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 .user-menu.open { display: block; }
 .user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
 .user-menu .btn-secondary { height: 32px; }
+/* R\xE9glages de l'utilisateur : langue, synchro Google Tasks. */
+.user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 10px; }
+.user-menu .lang-switch { height: 28px; border: 1px solid #dcdfe4; border-radius: 4px; overflow: hidden; gap: 0; }
+.user-menu .lang-btn { background: #fff; color: #44546f; padding: 0 12px; }
+.user-menu .lang-btn:hover { background: #f1f2f4; }
+.user-menu .lang-btn.active { background: #0c66e4; color: #fff; }
 
 .empty-state {
   margin: 60px auto; max-width: 520px; padding: 24px; background: #fff; border-radius: 12px;
@@ -1908,6 +1938,19 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-button:hover { background: #f1f2f4; }
 .inbox-count { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #0c66e4; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
 .modal-inbox { max-width: 760px; width: 100%; }
+.modal-versions { max-width: 640px; width: 100%; }
+.freeze-form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #dcdfe4; }
+.freeze-row { display: flex; gap: 8px; }
+.freeze-row input { flex: 1; }
+.freeze-form input { padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 6px; font: inherit; }
+.versions-tree { display: flex; flex-direction: column; gap: 6px; }
+.version-node { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
+.version-node.active { border-color: #0c66e4; background: #e9f2ff; }
+.version-main { flex: 1; min-width: 0; }
+.version-name { font-weight: 600; font-size: 14px; }
+.version-meta { font-size: 12px; color: #626f86; }
+.version-note { font-size: 12px; color: #44546f; margin-top: 2px; }
+.version-empty { font-size: 13px; color: #626f86; font-style: italic; }
 .inbox-list { display: flex; flex-direction: column; gap: 8px; }
 .inbox-item { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
 .inbox-title { font-weight: 600; font-size: 14px; word-break: break-word; }
@@ -1995,6 +2038,18 @@ const STRINGS = {
     'form.nature': 'Nature',
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'D\xE9but',
+    'menu.language': 'Langue',
+    'versions.title': 'Versions du planning',
+    'versions.freezeHint': "Figer enregistre les dates et l'avancement des t\xE2ches au planning dans l'onglet \xAB Versions \xBB du classeur. Compare ensuite le planning \xE0 une version pour mesurer la d\xE9rive.",
+    'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
+    'versions.notePlaceholder': 'Note (facultatif)',
+    'versions.freeze': 'Figer maintenant',
+    'versions.none': 'Aucune version fig\xE9e pour l\\'instant.',
+    'versions.loading': 'Chargement\u2026',
+    'versions.compare': 'Comparer',
+    'versions.comparing': 'Compar\xE9e',
+    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} t\xE2ches',
+    'versions.frozen': 'Version \xAB {name} \xBB fig\xE9e ({count} t\xE2ches).',
     'form.end': 'Fin (\xE9ch\xE9ance)',
     'form.duration': 'Dur\xE9e (j)',
     'form.durationTitle': 'Jours calendaires, d\xE9but et fin compris, comme la colonne \xAB Jours \xBB du Gantt. Changer la dur\xE9e recalcule la fin, et inversement.',
@@ -2152,6 +2207,18 @@ const STRINGS = {
     'form.nature': 'Type',
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
+    'menu.language': 'Language',
+    'versions.title': 'Planning versions',
+    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\\'s "Versions" tab. Then compare the planning with a version to measure drift.',
+    'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
+    'versions.notePlaceholder': 'Note (optional)',
+    'versions.freeze': 'Freeze now',
+    'versions.none': 'No frozen version yet.',
+    'versions.loading': 'Loading\u2026',
+    'versions.compare': 'Compare',
+    'versions.comparing': 'Compared',
+    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} tasks',
+    'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
     'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
@@ -2849,12 +2916,106 @@ function renderGantt() {
       onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
       onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
-      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' })
+      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
+      onVersions: openVersions,
+      onStopCompare: () => { comparedVersion = null; }
     });
     ganttMounted = true;
+    // Remont\xE9 (langue, projet\u2026) : la comparaison en cours reste affich\xE9e.
+    if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
+    else comparedVersion = null;
   }
   const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
   G.render(visible);
+}
+
+// --- Versions fig\xE9es du planning (D-027) ------------------------------------------
+
+/** Version compar\xE9e dans le Gantt : { code, detail } ; null sans comparaison. */
+let comparedVersion = null;
+let versionsList = [];
+
+function openVersions() {
+  document.getElementById('freezeForm').hidden = !canEdit();
+  document.getElementById('versionsModal').classList.add('active');
+  const box = document.getElementById('versionsTree');
+  box.innerHTML = \`<div class="version-empty">\${escapeHtml(t('versions.loading'))}</div>\`;
+  const code = currentCode;
+  run('listVersions', code).then(list => {
+    if (code !== currentCode) return;
+    versionsList = list || [];
+    renderVersions();
+  }, failure);
+}
+
+function closeVersions() {
+  document.getElementById('versionsModal').classList.remove('active');
+}
+
+function shortIsoDate(iso) {
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})/.exec(iso || '');
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+}
+
+/** Versions en arbre : chaque version sous sa parente, dans l'ordre de figeage. */
+function renderVersions() {
+  const box = document.getElementById('versionsTree');
+  if (!versionsList.length) { box.innerHTML = \`<div class="version-empty">\${escapeHtml(t('versions.none'))}</div>\`; return; }
+  const known = new Set(versionsList.map(v => v.id));
+  const children = {};
+  versionsList.forEach(v => {
+    const key = v.parentId && known.has(v.parentId) ? v.parentId : '';
+    (children[key] = children[key] || []).push(v);
+  });
+  const activeId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
+  const render = (parentId, depth) => (children[parentId] || []).map(v => {
+    const active = v.id === activeId;
+    return \`<div class="version-node\${active ? ' active' : ''}" style="margin-left:\${depth * 22}px">
+      <div class="version-main">
+        <div class="version-name">\${depth ? '\u2514 ' : ''}\${escapeHtml(v.name)}</div>
+        <div class="version-meta">\${escapeHtml(t('versions.meta', { id: v.id, date: shortIsoDate(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount }))}</div>
+        \${v.note ? \`<div class="version-note">\${escapeHtml(v.note)}</div>\` : ''}
+      </div>
+      <button type="button" class="\${active ? 'btn-primary' : 'btn-secondary'}" data-compare="\${escapeHtml(v.id)}">\${escapeHtml(t(active ? 'versions.comparing' : 'versions.compare'))}</button>
+    </div>\` + render(v.id, depth + 1);
+  }).join('');
+  box.innerHTML = render('', 0);
+}
+
+function compareWithVersion(id) {
+  const code = currentCode;
+  run('getVersion', code, id).then(detail => {
+    if (code !== currentCode) return;
+    comparedVersion = { code, detail };
+    closeVersions();
+    if (window.ProjectsGantt && ganttMounted) window.ProjectsGantt.setBaseline(detail);
+  }, failure);
+}
+
+function freezeVersion(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnFreeze');
+  btn.disabled = true;
+  const name = document.getElementById('freezeName');
+  const note = document.getElementById('freezeNote');
+  run('freezeVersion', currentCode, { name: name.value, note: note.value }).then(v => {
+    btn.disabled = false;
+    name.value = '';
+    note.value = '';
+    showToast(t('versions.frozen', { name: v.name, count: v.taskCount }));
+    versionsList.push(v);
+    renderVersions();
+  }, err => { btn.disabled = false; failure(err); });
+}
+
+function wireVersions() {
+  document.getElementById('btnCloseVersions').addEventListener('click', closeVersions);
+  document.getElementById('versionsModal').addEventListener('mousedown', e => { if (e.target.id === 'versionsModal') closeVersions(); });
+  document.getElementById('freezeForm').addEventListener('submit', freezeVersion);
+  document.getElementById('versionsTree').addEventListener('click', e => {
+    const btn = e.target.closest('[data-compare]');
+    if (btn) compareWithVersion(btn.getAttribute('data-compare'));
+  });
 }
 
 function unmountGantt() {
@@ -4038,6 +4199,7 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   wireDuration();
+  wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
@@ -4130,6 +4292,17 @@ boot();
 }
 .pg-btn:hover { background: #f1f2f4; }
 .pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
+
+/* Comparaison \xE0 une version fig\xE9e (comme planner). */
+.pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
+.pg-drift-bar[hidden] { display: none; }
+.pg-drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }
+.pg-drift-summary { flex: 1; }
+.pg-drift { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; line-height: 16px; }
+.pg-drift.late { background: #fdecec; color: #c9372c; }
+.pg-drift.early { background: #e6f4ea; color: #1f845a; }
+.pg-drift.added { background: #f1f2f4; color: #626f86; }
+.pg-baseline { position: absolute; height: 5px; border-radius: 3px; background: #8590a2; opacity: 0.55; pointer-events: none; z-index: 1; }
 
 .pg-notice {
   margin-left: auto;
@@ -4270,7 +4443,9 @@ boot();
 //     onOpen(id),                   // ouvre le d\xE9tail de la carte
 //     onCreate(parentId)            // nouvelle t\xE2che au planning sous parentId ('' = racine)
 //   });
+//     onVersions()                  // bouton \xAB Versions \xBB : figer / choisir une version \xE0 comparer
 //   window.ProjectsGantt.render(board);   // board = r\xE9sultat de api_getBoard, \xE0 chaque changement
+//   window.ProjectsGantt.setBaseline(v);  // v = api_getVersion (version + t\xE2ches fig\xE9es), null = fin de la comparaison
 //   window.ProjectsGantt.unmount();
 //
 // R\xE8gles (D-030) : seules les t\xE2ches \xAB Au planning \xBB sont montr\xE9es, en arbre.
@@ -4572,6 +4747,58 @@ boot();
     };
   }
 
+  function dayNum(iso) {
+    var t = Date.parse(String(iso || '') + 'T00:00:00Z');
+    return isNaN(t) ? null : Math.round(t / 86400000);
+  }
+
+  /** \xC9cart en jours calendaires de \`before\` \xE0 \`after\` ; 0 si l'une des dates manque. */
+  function shiftDays(before, after) {
+    var a = dayNum(before);
+    var b = dayNum(after);
+    return a === null || b === null ? 0 : b - a;
+  }
+
+  /**
+   * Lignes du Gantt (mapBoard) compar\xE9es aux t\xE2ches d'une version fig\xE9e
+   * (D-027, comme planner) : \xE9cart de d\xE9but / fin par t\xE2che (jours
+   * calendaires, positif = plus tard), t\xE2ches ajout\xE9es depuis la version,
+   * t\xE2ches de la version qui ne sont plus au planning, d\xE9rive de la fin.
+   */
+  function computeDrift(rows, baseline) {
+    var base = {};
+    (baseline || []).forEach(function (b) { base[b.id] = b; });
+    var byTask = {};
+    var slipped = 0;
+    var advanced = 0;
+    var added = 0;
+    var currentEnd = '';
+    var seen = {};
+    rows.forEach(function (r) {
+      seen[r.id] = true;
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      if (end && end > currentEnd) currentEnd = end;
+      var b = base[r.id];
+      if (!b) {
+        added++;
+        byTask[r.id] = { baseStart: '', baseEnd: '', startShift: 0, endShift: 0, status: 'added' };
+        return;
+      }
+      var startShift = r.unscheduled ? 0 : shiftDays(b.start, r.start);
+      var endShift = shiftDays(b.end, end);
+      if (endShift > 0) slipped++;
+      if (endShift < 0) advanced++;
+      byTask[r.id] = { baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift, status: startShift || endShift ? 'moved' : 'same' };
+    });
+    var removed = (baseline || []).filter(function (b) { return !seen[b.id]; });
+    var baselineEnd = (baseline || []).reduce(function (m, b) { return b.end && b.end > m ? b.end : m; }, '');
+    return {
+      byTask: byTask,
+      removed: removed,
+      summary: { baselineEnd: baselineEnd, currentEnd: currentEnd, endShift: shiftDays(baselineEnd, currentEnd), slipped: slipped, advanced: advanced, added: added, removed: removed.length }
+    };
+  }
+
   var STRINGS = {
     fr: {
       colTask: 'T\xE2che',
@@ -4597,6 +4824,16 @@ boot();
       rolledUp: 'Dates et avancement calcul\xE9s depuis les sous-t\xE2ches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
       locked: 'Verrouill\xE9e : d\xE9coche \xAB Verrouill\xE9e dans le Gantt \xBB dans la carte pour la d\xE9placer',
+      versions: 'Versions',
+      versionsTitle: 'Figer le planning, ou le comparer \xE0 une version fig\xE9e',
+      colDrift: '\xC9cart',
+      driftDays: '{n} j',
+      driftNew: 'nouv.',
+      driftNewTitle: 'T\xE2che absente de la version',
+      driftShiftTitle: 'Version : {start} \u2192 {end}',
+      driftSummary: 'Compar\xE9 \xE0 \xAB {name} \xBB : fin du projet {shift} ({from} \u2192 {to}) \xB7 {slipped} t\xE2che(s) qui finissent plus tard \xB7 {added} ajout\xE9e(s) \xB7 {removed} retir\xE9e(s)',
+      driftRemovedTitle: 'Plus au planning depuis la version : {list}',
+      driftStop: 'Arr\xEAter la comparaison',
       empty: 'Aucune t\xE2che au planning.',
       emptyHint: 'Coche \xAB Au planning \xBB sur une carte du Kanban, ou cr\xE9e une t\xE2che ici.',
       create: '+ Nouvelle t\xE2che',
@@ -4632,6 +4869,16 @@ boot();
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
       locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
+      versions: 'Versions',
+      versionsTitle: 'Freeze the planning, or compare it with a frozen version',
+      colDrift: 'Drift',
+      driftDays: '{n} d',
+      driftNew: 'new',
+      driftNewTitle: 'Task not in the version',
+      driftShiftTitle: 'Version: {start} \u2192 {end}',
+      driftSummary: 'Compared with "{name}": project end {shift} ({from} \u2192 {to}) \xB7 {slipped} task(s) finishing later \xB7 {added} added \xB7 {removed} removed',
+      driftRemovedTitle: 'No longer in the planning since the version: {list}',
+      driftStop: 'Stop comparing',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
       create: '+ New task',
@@ -4666,6 +4913,7 @@ boot();
     checkLink: checkLink,
     orderBetween: orderBetween,
     counterText: counterText,
+    computeDrift: computeDrift,
     translate: translate,
     addDaysIso: addDaysIso,
     STRINGS: STRINGS
@@ -4680,6 +4928,8 @@ boot();
 
   var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
+  var GRID_WIDTH = 610;
+  var DRIFT_WIDTH = 64;
 
   var state = null; // null tant que rien n'est mont\xE9
 
@@ -4817,6 +5067,16 @@ boot();
           return row.kind === 'milestone' ? '\u25C6' : String(row.days);
         } }
     );
+    if (state.baseline) {
+      cols.push({ name: 'pgDrift', label: t('colDrift'), width: DRIFT_WIDTH, align: 'center', template: function (task) {
+          var d = state.drift && state.drift.byTask[task.id];
+          if (!d) return '';
+          if (d.status === 'added') return '<span class="pg-drift added" title="' + esc(t('driftNewTitle')) + '">' + esc(t('driftNew')) + '</span>';
+          if (!d.endShift) return '';
+          return '<span class="pg-drift ' + (d.endShift > 0 ? 'late' : 'early') + '" title="' +
+            esc(t('driftShiftTitle', { start: shortDate(d.baseStart), end: shortDate(d.baseEnd) })) + '">' + esc(signedDays(d.endShift)) + '</span>';
+        } });
+    }
     return cols;
   }
 
@@ -4871,7 +5131,7 @@ boot();
     cfg.row_height = 32;
     cfg.bar_height = 20;
     cfg.scale_height = 50;
-    cfg.grid_width = 610;
+    cfg.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
     cfg.auto_types = false;
     cfg.show_unscheduled = true;
     cfg.show_progress = true;
@@ -5088,6 +5348,8 @@ boot();
       else if (action === 'zoom-out') changeZoom(1);
       else if (action === 'today') showToday();
       else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
+      else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
+      else if (action === 'stop-compare') setBaseline(null);
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = d\xE9filement (comme planner).
@@ -5194,6 +5456,8 @@ boot();
   function draw(board) {
     var mapped = mapBoard(board);
     state.mapped = mapped;
+    state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
+    renderDriftBar();
     state.rowsById = {};
     mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
 
@@ -5228,8 +5492,11 @@ boot();
           '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + esc(t('zoomIn')) + '" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
         '</div>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">\u{1F553} ' + esc(t('versions')) + '</button>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
+      '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
       '<div class="pg-empty" hidden>' +
         '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
@@ -5276,7 +5543,9 @@ boot();
       mapped: null,
       drawn: false,
       rebuilding: false,
-      pan: null
+      pan: null,
+      baseline: null,
+      drift: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
     state.root = container.querySelector('.pg-root');
@@ -5284,12 +5553,15 @@ boot();
     state.noticeEl = container.querySelector('.pg-notice');
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
+    state.driftBar = container.querySelector('.pg-drift-bar');
 
     configure();
     wireEvents();
     gantt.init(state.chart);
     on('onGanttRender', refreshTodayMarker);
     on('onDataRender', refreshTodayMarker);
+    on('onGanttRender', drawBaselines);
+    on('onDataRender', drawBaselines);
     wireDom();
   }
 
@@ -5300,7 +5572,69 @@ boot();
     draw(board);
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount };
+  // ----------------------------------------------------------------------
+  // Comparaison \xE0 une version fig\xE9e : colonne \xAB \xC9cart \xBB, barre grise aux
+  // dates de la version sous chaque t\xE2che, bandeau de synth\xE8se.
+  // ----------------------------------------------------------------------
+  function signedDays(n) {
+    return t('driftDays', { n: (n > 0 ? '+' : n < 0 ? '\u2212' : '') + Math.abs(n) });
+  }
+
+  function renderDriftBar() {
+    var bar = state.driftBar;
+    if (!bar) return;
+    if (!state.drift) { bar.hidden = true; return; }
+    var s = state.drift.summary;
+    var text = bar.querySelector('.pg-drift-summary');
+    text.textContent = t('driftSummary', {
+      name: state.baseline.version.name, shift: signedDays(s.endShift),
+      from: shortDate(s.baselineEnd), to: shortDate(s.currentEnd),
+      slipped: s.slipped, added: s.added, removed: s.removed
+    });
+    text.title = s.removed ? t('driftRemovedTitle', { list: state.drift.removed.map(function (b) { return b.title; }).join(', ') }) : '';
+    bar.classList.toggle('late', s.endShift > 0);
+    bar.hidden = false;
+  }
+
+  /**
+   * Barre grise sous chaque t\xE2che, aux dates de la version compar\xE9e. Dessin\xE9e
+   * \xE0 la main dans la zone des barres, comme dans planner : addTaskLayer
+   * n'existe pas dans l'\xE9dition libre de DHTMLX. Redessin\xE9e \xE0 chaque rendu.
+   */
+  function drawBaselines() {
+    if (!state) return;
+    var container = gantt.$task_bars || gantt.$task_data;
+    if (!container) return;
+    Array.prototype.slice.call(container.querySelectorAll('.pg-baseline')).forEach(function (el) { el.parentNode.removeChild(el); });
+    if (!state.drift) return;
+    var fragment = document.createDocumentFragment();
+    gantt.eachTask(function (task) {
+      var d = state.drift.byTask[task.id];
+      if (!d || !d.baseStart || !d.baseEnd || !gantt.isTaskVisible(task.id)) return;
+      var pos = gantt.getTaskPosition(task, isoToDate(d.baseStart), isoToDate(addDaysIso(d.baseEnd, 1)));
+      var el = document.createElement('div');
+      el.className = 'pg-baseline';
+      el.style.left = pos.left + 'px';
+      el.style.width = Math.max(pos.width, 4) + 'px';
+      el.style.top = (pos.top + (pos.rowHeight || gantt.config.row_height) - 6) + 'px';
+      fragment.appendChild(el);
+    });
+    container.appendChild(fragment);
+  }
+
+  function setBaseline(detail) {
+    if (!state) return;
+    var had = !!state.baseline;
+    state.baseline = detail && detail.version ? detail : null;
+    if (had !== !!state.baseline) {
+      gantt.config.columns = buildColumns();
+      gantt.config.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
+    }
+    if (state.board) draw(state.board);
+    if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
+  }
+
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
 })(typeof window !== 'undefined' ? window : globalThis);
 `;
 
@@ -6599,6 +6933,218 @@ ${stack}`
     return items.map((it, i) => ({ it, i })).sort((a, b) => a.it.at < b.it.at ? 1 : a.it.at > b.it.at ? -1 : b.i - a.i).map((x) => x.it);
   }
 
+  // src/model/tree.ts
+  var MAX_DEPTH = 4;
+  function buildTree(tasks) {
+    const byId = /* @__PURE__ */ new Map();
+    for (const t of tasks) byId.set(t.id, t);
+    const parentOf = (t) => {
+      if (!t.parentId || !byId.has(t.parentId)) return "";
+      const seen = /* @__PURE__ */ new Set([t.id]);
+      let cur = t.parentId;
+      while (cur) {
+        if (seen.has(cur)) return "";
+        seen.add(cur);
+        const p = byId.get(cur);
+        cur = p && p.parentId && byId.has(p.parentId) ? p.parentId : "";
+      }
+      return t.parentId;
+    };
+    const parent = /* @__PURE__ */ new Map();
+    const children = /* @__PURE__ */ new Map();
+    const roots = [];
+    for (const t of tasks) {
+      const p = parentOf(t);
+      parent.set(t.id, p);
+      if (!p) roots.push(t);
+      else {
+        const list = children.get(p) || [];
+        list.push(t);
+        children.set(p, list);
+      }
+    }
+    return { byId, parent, children, roots };
+  }
+  function parentIn(tree, id) {
+    const p = tree.parent.get(id);
+    return p ? tree.byId.get(p) : void 0;
+  }
+  function ancestors(tree, id) {
+    const out = [];
+    let p = parentIn(tree, id);
+    while (p) {
+      out.push(p);
+      p = parentIn(tree, p.id);
+    }
+    return out;
+  }
+  function descendants(tree, id) {
+    const out = [];
+    const walk = (pid) => {
+      for (const c of tree.children.get(pid) || []) {
+        out.push(c);
+        walk(c.id);
+      }
+    };
+    walk(id);
+    return out;
+  }
+  function depthOf(tree, id) {
+    return ancestors(tree, id).length + 1;
+  }
+  function heightOf(tree, id) {
+    const kids = tree.children.get(id) || [];
+    return 1 + kids.reduce((m, c) => Math.max(m, heightOf(tree, c.id)), 0);
+  }
+  function canMove(tree, id, newParentId) {
+    if (!tree.byId.has(id)) return { ok: false, reason: "unknown" };
+    if (!newParentId) return heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
+    if (!tree.byId.has(newParentId)) return { ok: false, reason: "unknown" };
+    if (newParentId === id) return { ok: false, reason: "self" };
+    if (descendants(tree, id).some((d) => d.id === newParentId)) return { ok: false, reason: "descendant" };
+    return depthOf(tree, newParentId) + heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
+  }
+  function defaultInPlanning(origin, parent) {
+    if (parent) return parent.inPlanning;
+    return origin === "gantt";
+  }
+  function planningChanges(tree, id, value) {
+    const t = tree.byId.get(id);
+    if (!t) return [];
+    const related = value ? ancestors(tree, id) : descendants(tree, id);
+    return [t, ...related].filter((n) => n.inPlanning !== value).map((n) => ({ id: n.id, inPlanning: value }));
+  }
+  function days(from, to) {
+    const a = Date.parse(from + "T00:00:00Z");
+    const b = Date.parse(to + "T00:00:00Z");
+    return isNaN(a) || isNaN(b) ? 0 : Math.max(1, Math.round((b - a) / 864e5) + 1);
+  }
+  function rollup(tree, id, today2) {
+    const t = tree.byId.get(id);
+    if (!t) return { start: "", end: "", progress: 0, openOutside: 0, lateOutside: 0 };
+    let openOutside = 0;
+    let lateOutside = 0;
+    for (const d of descendants(tree, id)) {
+      if (d.inPlanning || d.done) continue;
+      openOutside++;
+      if (d.end && d.end < today2) lateOutside++;
+    }
+    const planned = (tree.children.get(id) || []).filter((c) => c.inPlanning);
+    if (!planned.length) {
+      return { start: t.start, end: t.end, progress: t.done ? 100 : clamp(t.progress), openOutside, lateOutside };
+    }
+    let start = "";
+    let end = "";
+    let weight = 0;
+    let weighted = 0;
+    for (const c of planned) {
+      const r = rollup(tree, c.id, today2);
+      if (r.start && (!start || r.start < start)) start = r.start;
+      if (r.end && (!end || r.end > end)) end = r.end;
+      const w = r.start && r.end ? days(r.start, r.end) : 1;
+      weight += w;
+      weighted += w * r.progress;
+    }
+    return { start, end, progress: weight ? Math.round(weighted / weight) : 0, openOutside, lateOutside };
+  }
+  function clamp(n) {
+    return Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
+  }
+
+  // src/model/versions.ts
+  var VERSIONS_HEADERS = [
+    "versionId",
+    "versionName",
+    "parentId",
+    "frozenAt",
+    "frozenBy",
+    "note",
+    "taskId",
+    "taskTitle",
+    "taskParent",
+    "start",
+    "end",
+    "progress",
+    "milestone"
+  ];
+  function nextVersionId(existing) {
+    const max = existing.reduce((acc, id) => {
+      const m = /^V(\d+)$/.exec(id || "");
+      return m ? Math.max(acc, +m[1]) : acc;
+    }, 0);
+    return "V" + (max + 1);
+  }
+  function plannedSnapshot(tasks, tree, today2) {
+    return tasks.filter((t) => t.inPlanning).map((t) => {
+      const r = rollup(tree, t.id, today2);
+      const hasPlannedKids = (tree.children.get(t.id) || []).some((c) => c.inPlanning);
+      const milestone = !hasPlannedKids && t.milestone;
+      let start = r.start;
+      let end = r.end;
+      if (start && !end) end = start;
+      if (end && !start) start = end;
+      if (milestone && end) start = end;
+      return { id: t.id, title: t.title, parentId: t.parentId, start, end, progress: r.progress, milestone };
+    });
+  }
+  function buildVersionRows(version, tasks) {
+    return tasks.map((t) => [
+      version.id,
+      version.name,
+      version.parentId,
+      version.frozenAt,
+      version.frozenBy,
+      version.note,
+      t.id,
+      t.title,
+      t.parentId || "",
+      t.start || "",
+      t.end || "",
+      String(t.progress || 0),
+      t.milestone ? "yes" : ""
+    ]);
+  }
+  function parseVersions(rows) {
+    const versions = [];
+    const tasksByVersion = {};
+    const byId = {};
+    const col = (name) => VERSIONS_HEADERS.indexOf(name);
+    const cell = (row, name) => {
+      var _a;
+      return String((_a = row[col(name)]) != null ? _a : "").trim();
+    };
+    rows.forEach((row) => {
+      const id = cell(row, "versionId");
+      if (!id) return;
+      if (!byId[id]) {
+        byId[id] = {
+          id,
+          name: cell(row, "versionName") || id,
+          parentId: cell(row, "parentId"),
+          frozenAt: cell(row, "frozenAt"),
+          frozenBy: cell(row, "frozenBy"),
+          note: cell(row, "note"),
+          taskCount: 0
+        };
+        versions.push(byId[id]);
+        tasksByVersion[id] = [];
+      }
+      const taskId = cell(row, "taskId");
+      if (!taskId) return;
+      byId[id].taskCount++;
+      tasksByVersion[id].push({
+        id: taskId,
+        title: cell(row, "taskTitle"),
+        parentId: cell(row, "taskParent"),
+        start: cell(row, "start").slice(0, 10),
+        end: cell(row, "end").slice(0, 10),
+        progress: Number(cell(row, "progress")) || 0,
+        milestone: cell(row, "milestone") === "yes"
+      });
+    });
+    return { versions, tasksByVersion };
+  }
+
   // src/model/schema.ts
   var USERS_SHEET = "Users";
   var USERS_HEADERS = ["Email", "Name", "Role", "Active", "Updated At", "Updated By"];
@@ -6612,11 +7158,13 @@ ${stack}`
   var TAGS_HEADERS = ["ID", "Name", "Color", "Gmail Label ID"];
   var ACTIVITY_SHEET = "Activity";
   var ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
+  var VERSIONS_SHEET = "Versions";
   var PROJECT_SHEETS = [
     [TASKS_SHEET, TASKS_HEADERS],
     [MEMBERS_SHEET, MEMBERS_HEADERS],
     [TAGS_SHEET, TAGS_HEADERS],
-    [ACTIVITY_SHEET, ACTIVITY_HEADERS]
+    [ACTIVITY_SHEET, ACTIVITY_HEADERS],
+    [VERSIONS_SHEET, VERSIONS_HEADERS]
   ];
   var PROJECT_WORKBOOK_PREFIX = "MyAssistant_Project_";
 
@@ -6680,6 +7228,11 @@ ${stack}`
       version: 2,
       summary: "Tasks : colonne \xAB locked \xBB (verrou du Gantt).",
       apply: (ops) => ops.ensureColumns(TASKS_SHEET, ["locked"])
+    },
+    {
+      version: 3,
+      summary: "Onglet \xAB Versions \xBB (versions fig\xE9es du planning).",
+      apply: (ops) => ops.ensureColumns(VERSIONS_SHEET, VERSIONS_HEADERS)
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -7119,124 +7672,6 @@ ${stack}`
     }
     if (cache) cache.put(key, JSON.stringify(user), CURRENT_USER_CACHE_SECONDS);
     return user;
-  }
-
-  // src/model/tree.ts
-  var MAX_DEPTH = 4;
-  function buildTree(tasks) {
-    const byId = /* @__PURE__ */ new Map();
-    for (const t of tasks) byId.set(t.id, t);
-    const parentOf = (t) => {
-      if (!t.parentId || !byId.has(t.parentId)) return "";
-      const seen = /* @__PURE__ */ new Set([t.id]);
-      let cur = t.parentId;
-      while (cur) {
-        if (seen.has(cur)) return "";
-        seen.add(cur);
-        const p = byId.get(cur);
-        cur = p && p.parentId && byId.has(p.parentId) ? p.parentId : "";
-      }
-      return t.parentId;
-    };
-    const parent = /* @__PURE__ */ new Map();
-    const children = /* @__PURE__ */ new Map();
-    const roots = [];
-    for (const t of tasks) {
-      const p = parentOf(t);
-      parent.set(t.id, p);
-      if (!p) roots.push(t);
-      else {
-        const list = children.get(p) || [];
-        list.push(t);
-        children.set(p, list);
-      }
-    }
-    return { byId, parent, children, roots };
-  }
-  function parentIn(tree, id) {
-    const p = tree.parent.get(id);
-    return p ? tree.byId.get(p) : void 0;
-  }
-  function ancestors(tree, id) {
-    const out = [];
-    let p = parentIn(tree, id);
-    while (p) {
-      out.push(p);
-      p = parentIn(tree, p.id);
-    }
-    return out;
-  }
-  function descendants(tree, id) {
-    const out = [];
-    const walk = (pid) => {
-      for (const c of tree.children.get(pid) || []) {
-        out.push(c);
-        walk(c.id);
-      }
-    };
-    walk(id);
-    return out;
-  }
-  function depthOf(tree, id) {
-    return ancestors(tree, id).length + 1;
-  }
-  function heightOf(tree, id) {
-    const kids = tree.children.get(id) || [];
-    return 1 + kids.reduce((m, c) => Math.max(m, heightOf(tree, c.id)), 0);
-  }
-  function canMove(tree, id, newParentId) {
-    if (!tree.byId.has(id)) return { ok: false, reason: "unknown" };
-    if (!newParentId) return heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
-    if (!tree.byId.has(newParentId)) return { ok: false, reason: "unknown" };
-    if (newParentId === id) return { ok: false, reason: "self" };
-    if (descendants(tree, id).some((d) => d.id === newParentId)) return { ok: false, reason: "descendant" };
-    return depthOf(tree, newParentId) + heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
-  }
-  function defaultInPlanning(origin, parent) {
-    if (parent) return parent.inPlanning;
-    return origin === "gantt";
-  }
-  function planningChanges(tree, id, value) {
-    const t = tree.byId.get(id);
-    if (!t) return [];
-    const related = value ? ancestors(tree, id) : descendants(tree, id);
-    return [t, ...related].filter((n) => n.inPlanning !== value).map((n) => ({ id: n.id, inPlanning: value }));
-  }
-  function days(from, to) {
-    const a = Date.parse(from + "T00:00:00Z");
-    const b = Date.parse(to + "T00:00:00Z");
-    return isNaN(a) || isNaN(b) ? 0 : Math.max(1, Math.round((b - a) / 864e5) + 1);
-  }
-  function rollup(tree, id, today2) {
-    const t = tree.byId.get(id);
-    if (!t) return { start: "", end: "", progress: 0, openOutside: 0, lateOutside: 0 };
-    let openOutside = 0;
-    let lateOutside = 0;
-    for (const d of descendants(tree, id)) {
-      if (d.inPlanning || d.done) continue;
-      openOutside++;
-      if (d.end && d.end < today2) lateOutside++;
-    }
-    const planned = (tree.children.get(id) || []).filter((c) => c.inPlanning);
-    if (!planned.length) {
-      return { start: t.start, end: t.end, progress: t.done ? 100 : clamp(t.progress), openOutside, lateOutside };
-    }
-    let start = "";
-    let end = "";
-    let weight = 0;
-    let weighted = 0;
-    for (const c of planned) {
-      const r = rollup(tree, c.id, today2);
-      if (r.start && (!start || r.start < start)) start = r.start;
-      if (r.end && (!end || r.end > end)) end = r.end;
-      const w = r.start && r.end ? days(r.start, r.end) : 1;
-      weight += w;
-      weighted += w * r.progress;
-    }
-    return { start, end, progress: weight ? Math.round(weighted / weight) : 0, openOutside, lateOutside };
-  }
-  function clamp(n) {
-    return Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
   }
 
   // src/model/gtasks.ts
@@ -7840,6 +8275,61 @@ ${stack}`
     });
   }
 
+  // src/service/versions.ts
+  function readVersions(ss) {
+    const tz = Session.getScriptTimeZone();
+    const rows = readRows(ss, VERSIONS_SHEET, VERSIONS_HEADERS).map((r) => r.map((v) => v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd'T'HH:mm:ss") : v));
+    return parseVersions(rows);
+  }
+  function listVersions(code) {
+    return readVersions(openProject(code).ss).versions;
+  }
+  function getVersion(code, versionId) {
+    const { versions, tasksByVersion } = readVersions(openProject(code).ss);
+    const version = versions.find((v) => v.id === versionId);
+    if (!version) throw new Error(`Version ${versionId} introuvable.`);
+    return { version, tasks: tasksByVersion[version.id] || [] };
+  }
+  function freezeVersion(code, input) {
+    const p = openProject(code);
+    if (!canEdit(p.role)) throw new Error("Lecture seule : tu es lecteur de ce projet.");
+    return withLock(() => {
+      const tasks = tasksRepo(p.entry.workbookId).findAll().map(toPayload);
+      const day = today();
+      const snapshot = plannedSnapshot(tasks, buildTree(tasks.map(toNode)), day);
+      if (!snapshot.length) throw new Error("Rien \xE0 figer : aucune t\xE2che au planning.");
+      const { versions } = readVersions(p.ss);
+      const id = nextVersionId(versions.map((v) => v.id));
+      const last = versions[versions.length - 1];
+      const now = /* @__PURE__ */ new Date();
+      const tz = Session.getScriptTimeZone();
+      const version = {
+        id,
+        name: String(input && input.name || "").trim() || id + " \u2014 " + day,
+        parentId: input && input.parentId !== void 0 ? String(input.parentId) : last ? last.id : "",
+        frozenAt: Utilities.formatDate(now, tz, "yyyy-MM-dd'T'HH:mm:ss"),
+        frozenBy: me(),
+        note: String(input && input.note || "").trim()
+      };
+      const rows = buildVersionRows(version, snapshot);
+      const sheet = ensureSheet(p.ss, VERSIONS_SHEET, VERSIONS_HEADERS);
+      const actual = readHeaders(p.ss, VERSIONS_SHEET) || VERSIONS_HEADERS;
+      const idx = VERSIONS_HEADERS.map((h) => actual.indexOf(h));
+      const width = actual.length;
+      const aligned = rows.map((r) => {
+        const out = new Array(width).fill("");
+        idx.forEach((i, k) => {
+          if (i >= 0) out[i] = r[k];
+        });
+        return out;
+      });
+      const range = sheet.getRange(sheet.getLastRow() + 1, 1, aligned.length, width);
+      range.setNumberFormat("@");
+      range.setValues(aligned);
+      return Object.assign(version, { taskCount: rows.length });
+    });
+  }
+
   // src/service/gtasks-sync.ts
   var TASKS_TRIGGER_HANDLER = "onGoogleTasksTimer";
   var AUTO_SYNC_MINUTES = 15;
@@ -8257,6 +8747,15 @@ ${stack}`
     deleteTag(code, id) {
       return deleteTag(code, id);
     },
+    listVersions(code) {
+      return listVersions(code);
+    },
+    getVersion(code, id) {
+      return getVersion(code, id);
+    },
+    freezeVersion(code, input) {
+      return freezeVersion(code, input || {});
+    },
     syncGoogleTasks() {
       return syncGoogleTasks();
     },
@@ -8306,6 +8805,9 @@ function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }
 function api_listTags(code) { return App.api.listTags(code); }
 function api_saveTag(code, input) { return App.api.saveTag(code, input); }
 function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }
+function api_listVersions(code) { return App.api.listVersions(code); }
+function api_getVersion(code, id) { return App.api.getVersion(code, id); }
+function api_freezeVersion(code, input) { return App.api.freezeVersion(code, input); }
 function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }
 function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }
 function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }
