@@ -9,6 +9,8 @@ const STRINGS = {
     'admin.back': '← Retour aux projets',
     'admin.loading': 'Chargement…',
     'admin.projects': 'Projets',
+    'admin.app': 'Application',
+    'admin.pickSection': 'Choisis une entrée dans le menu.',
     'admin.projectsHint': 'Un projet = un classeur partagé dans Drive. Choisis-en un pour gérer ses membres et ses tags.',
     'admin.codePlaceholder': 'Code (ex. MIGR)',
     'admin.projectNamePlaceholder': 'Nom du projet',
@@ -65,6 +67,8 @@ const STRINGS = {
     'admin.back': '← Back to projects',
     'admin.loading': 'Loading…',
     'admin.projects': 'Projects',
+    'admin.app': 'Application',
+    'admin.pickSection': 'Pick an entry in the menu.',
     'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',
     'admin.codePlaceholder': 'Code (e.g. MIGR)',
     'admin.projectNamePlaceholder': 'Project name',
@@ -131,6 +135,7 @@ function applyTranslations() {
   document.documentElement.lang = currentLang;
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
 }
 
@@ -186,15 +191,15 @@ function boot() {
     if (s.setupError) { showError(s.setupError); return; }
     const managed = s.projects.filter(p => p.role === 'admin');
     if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }
-    document.getElementById('projectsPanel').hidden = false;
-    document.getElementById('newProjectForm').hidden = !isGlobalAdmin();
-    document.getElementById('usersPanel').hidden = !isGlobalAdmin();
-    document.getElementById('workbooksPanel').hidden = !isGlobalAdmin();
+    document.getElementById('adminSidebar').hidden = false;
+    document.getElementById('navNewProject').hidden = !isGlobalAdmin();
+    document.getElementById('appGroup').hidden = !isGlobalAdmin();
     renderProjectList();
     run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);
     const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
     const first = managed.find(p => p.code === wanted) || managed[0];
     if (first) openProject(first.code);
+    else showView(isGlobalAdmin() ? 'newProject' : 'empty');
   }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });
 }
 
@@ -206,21 +211,35 @@ function showError(message) {
 
 // --- Projets --------------------------------------------------------------------
 
+/** Une seule section visible à droite ; l'entrée du menu correspondante est surlignée. */
+let currentView = '';
+function showView(name) {
+  currentView = name;
+  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {
+    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;
+  });
+  document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');
+  if (name !== 'project') { selected = null; renderProjectList(); }
+}
+
 function renderProjectList() {
   const box = document.getElementById('projectList');
   const managed = sessionInfo.projects.filter(p => p.role === 'admin');
   box.innerHTML = managed.length
-    ? managed.map(p => `<button type="button" class="project-chip${selected && selected.code === p.code ? ' selected' : ''}" data-code="${escapeHtml(p.code)}"${p.color ? ` style="border-left:4px solid ${escapeHtml(p.color)}"` : ''}>${escapeHtml(p.name)} <span class="count">${escapeHtml(p.code)}</span></button>`).join('')
-    : `<span class="admin-empty">${escapeHtml(t('admin.noProjects'))}</span>`;
+    ? managed.map(p => `<button type="button" class="side-item${selected && selected.code === p.code ? ' active' : ''}" data-code="${escapeHtml(p.code)}">
+        <span class="side-dot" style="background:${escapeHtml(p.color || '#8590a2')}"></span><span class="side-label">${escapeHtml(p.name)}</span><span class="side-code">${escapeHtml(p.code)}</span>
+      </button>`).join('')
+    : `<span class="side-empty">${escapeHtml(t('admin.noProjects'))}</span>`;
   box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));
 }
 
 function openProject(code) {
   Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {
+    showView('project');
     selected = project;
     tags = list;
     renderProjectList();
-    document.getElementById('projectDetail').hidden = false;
     document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';
     const sheet = document.getElementById('projectSheetLink');
     sheet.href = project.workbookUrl || '#';
@@ -400,6 +419,8 @@ function wire() {
     if (selected) { renderMembers(); renderTags(); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
+  document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));
+  document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   document.getElementById('memberForm').addEventListener('submit', e => {
     e.preventDefault();
     const email = document.getElementById('newMemberEmail').value;

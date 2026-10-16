@@ -20,31 +20,47 @@
   </div>
 </header>
 
-<main class="admin-main">
-  <div id="adminError" class="admin-error" hidden></div>
-  <div id="adminLoading" class="admin-panel admin-empty" data-i18n="admin.loading"></div>
-
-  <!-- Projets : création (admin global), puis membres et tags du projet choisi. -->
-  <section id="projectsPanel" class="admin-panel" hidden>
-    <div class="admin-panel-head">
-      <h2 data-i18n="admin.projects"></h2>
-      <span class="admin-hint" data-i18n="admin.projectsHint"></span>
-    </div>
-    <div id="projectList" class="admin-project-list"></div>
-    <form id="newProjectForm" class="admin-form" hidden>
-      <input id="newProjectCode" type="text" required maxlength="32" data-i18n-placeholder="admin.codePlaceholder">
-      <input id="newProjectName" type="text" required data-i18n-placeholder="admin.projectNamePlaceholder">
-      <input id="newProjectColor" type="color" value="#0c66e4">
-      <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
-    </form>
-
-    <div id="projectDetail" class="admin-project-detail" hidden>
-      <div class="admin-panel-head">
-        <h3 id="projectTitle"></h3>
-        <a id="projectSheetLink" class="admin-hint" target="_blank" rel="noopener" data-i18n="admin.openSheet"></a>
-        <a id="projectOpenLink" class="admin-hint" target="_top" data-i18n="admin.openBoard"></a>
+<div class="admin-layout">
+  <!-- Menu latéral, comme ClickUp : une entrée par projet, puis les réglages de l'application. -->
+  <nav class="admin-sidebar" id="adminSidebar" hidden>
+    <div class="side-group">
+      <div class="side-title"><span data-i18n="admin.projects"></span>
+        <button type="button" class="side-add" id="navNewProject" data-i18n-title="admin.createProject" hidden>＋</button>
       </div>
+      <div id="projectList" class="side-list"></div>
+    </div>
+    <div class="side-group" id="appGroup" hidden>
+      <div class="side-title"><span data-i18n="admin.app"></span></div>
+      <button type="button" class="side-item" data-view="users"><span class="side-icon">👤</span><span data-i18n="admin.users"></span></button>
+      <button type="button" class="side-item" data-view="workbooks"><span class="side-icon">▦</span><span data-i18n="admin.workbooks"></span></button>
+    </div>
+  </nav>
 
+  <main class="admin-main">
+    <div id="adminError" class="admin-error" hidden></div>
+    <div id="adminLoading" class="admin-panel admin-empty" data-i18n="admin.loading"></div>
+
+    <!-- Nouveau projet (admin global). -->
+    <section id="viewNewProject" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 data-i18n="admin.createProject"></h2>
+        <span class="admin-hint" data-i18n="admin.projectsHint"></span>
+      </div>
+      <form id="newProjectForm" class="admin-form">
+        <input id="newProjectCode" type="text" required maxlength="32" data-i18n-placeholder="admin.codePlaceholder">
+        <input id="newProjectName" type="text" required data-i18n-placeholder="admin.projectNamePlaceholder">
+        <input id="newProjectColor" type="color" value="#0c66e4">
+        <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
+      </form>
+    </section>
+
+    <!-- Un projet : membres et tags. -->
+    <section id="viewProject" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 id="projectTitle"></h2>
+        <a id="projectSheetLink" class="admin-hint admin-link-out" target="_blank" rel="noopener" data-i18n="admin.openSheet"></a>
+        <a id="projectOpenLink" class="admin-hint admin-link-out" target="_top" data-i18n="admin.openBoard"></a>
+      </div>
       <div class="admin-columns">
         <div>
           <h4 data-i18n="admin.members"></h4>
@@ -74,44 +90,46 @@
           </form>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- Utilisateurs de l'application : admin global seulement. -->
-  <section id="usersPanel" class="admin-panel" hidden>
-    <div class="admin-panel-head">
-      <h2 data-i18n="admin.users"></h2>
-      <span class="admin-hint" data-i18n="admin.usersHint"></span>
-    </div>
-    <table class="admin-table">
-      <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th></tr></thead>
-      <tbody id="usersBody"></tbody>
-    </table>
-    <form id="userForm" class="admin-form">
-      <input id="newUserEmail" type="email" required list="directoryList" autocomplete="off" data-i18n-placeholder="admin.emailPlaceholder">
-      <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">
-      <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>
-      <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>
-    </form>
-    <datalist id="directoryList"></datalist>
-  </section>
+    <!-- Utilisateurs de l'application : admin global seulement. -->
+    <section id="viewUsers" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 data-i18n="admin.users"></h2>
+        <span class="admin-hint" data-i18n="admin.usersHint"></span>
+      </div>
+      <table class="admin-table">
+        <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+      <form id="userForm" class="admin-form">
+        <input id="newUserEmail" type="email" required list="directoryList" autocomplete="off" data-i18n-placeholder="admin.emailPlaceholder">
+        <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">
+        <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>
+        <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>
+      </form>
+      <datalist id="directoryList"></datalist>
+    </section>
 
-  <!-- Modèle des classeurs projet (évolutions, D-030). -->
-  <section id="workbooksPanel" class="admin-panel" hidden>
-    <div class="admin-panel-head">
-      <h2 data-i18n="admin.workbooks"></h2>
-      <span class="admin-hint" data-i18n="admin.workbooksHint"></span>
-    </div>
-    <div class="admin-form">
-      <button type="button" class="btn-secondary" id="btnCheckWorkbooks" data-i18n="admin.check"></button>
-      <button type="button" class="btn-primary" id="btnUpgradeWorkbooks" data-i18n="admin.upgrade" hidden></button>
-    </div>
-    <table class="admin-table" id="workbooksTable" hidden>
-      <thead><tr><th data-i18n="admin.project"></th><th data-i18n="admin.version"></th><th data-i18n="admin.state"></th></tr></thead>
-      <tbody id="workbooksBody"></tbody>
-    </table>
-  </section>
-</main>
+    <!-- Modèle des classeurs projet (évolutions, D-030). -->
+    <section id="viewWorkbooks" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 data-i18n="admin.workbooks"></h2>
+        <span class="admin-hint" data-i18n="admin.workbooksHint"></span>
+      </div>
+      <div class="admin-form">
+        <button type="button" class="btn-secondary" id="btnCheckWorkbooks" data-i18n="admin.check"></button>
+        <button type="button" class="btn-primary" id="btnUpgradeWorkbooks" data-i18n="admin.upgrade" hidden></button>
+      </div>
+      <table class="admin-table" id="workbooksTable" hidden>
+        <thead><tr><th data-i18n="admin.project"></th><th data-i18n="admin.version"></th><th data-i18n="admin.state"></th></tr></thead>
+        <tbody id="workbooksBody"></tbody>
+      </table>
+    </section>
+
+    <section id="viewEmpty" class="admin-panel admin-view admin-empty" hidden data-i18n="admin.pickSection"></section>
+  </main>
+</div>
 
 <div id="toast"></div>
 <script>/*__BOOT__*/</script>
