@@ -557,6 +557,14 @@ globaux : un chef de projet qui pourrait éditer le Sheet pourrait s'ajouter des
 droits lui-même. La synchro Google Tasks reste celle du déployeur ; elle range une
 tâche dans le projet dont le nom égale celui de sa liste.
 
+**Origine des Google Tasks.** Avec plusieurs éditeurs par projet, une action liée à
+une tâche Google Tasks garde le compte dont elle vient (nouvelle colonne
+`tasksAccount`, l'adresse ; `sourceId` seul ne dit pas de quelle boîte Tasks il
+s'agit). La carte l'affiche (« Tasks de Paul »). Seule une session de ce compte peut
+modifier la tâche : quand un autre coche l'action, le backlog la marque « à
+synchroniser » et la synchro de ce compte applique l'état à son prochain passage.
+Les actions déjà liées reçoivent l'adresse du déployeur à la migration.
+
 **Écarté — exécuter en tant qu'utilisateur.** Chaque utilisateur devrait pouvoir
 modifier le Sheet, donc lire et changer tous les projets hors de l'app ; les labels
 Gmail diffèrent d'une boîte à l'autre ; une action importée des Tasks d'un
