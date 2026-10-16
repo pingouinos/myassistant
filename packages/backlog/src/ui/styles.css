@@ -1473,3 +1473,5 @@ a.mini-link:hover { border-color: var(--primary-color); }
 }
 .user-badge[hidden] { display: none; }
 .user-badge img { width: 100%; height: 100%; object-fit: cover; }
+.admin-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.admin-link[hidden] { display: none; }

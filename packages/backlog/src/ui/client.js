@@ -36,6 +36,7 @@ const STRINGS = {
     'action.createAction': "Créer l'action",
     'action.updateAction': 'Mettre à jour',
     'settings.tooltip': 'Réglages',
+    'admin.tooltip': 'Administration : utilisateurs et membres des projets',
     'settings.title': 'Réglages',
     'install.title': 'Installation',
     'install.desc': 'Crée MyAssistant_Data, le seul classeur de backlog (onglets PROJECTS, ACTIONS, DECISIONS). Relançable sans risque : seuls les onglets manquants sont ajoutés.',
@@ -214,6 +215,7 @@ const STRINGS = {
     'action.createAction': 'Create action',
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
+    'admin.tooltip': 'Administration: users and project members',
     'settings.title': 'Settings',
     'install.title': 'Installation',
     'install.desc': 'Creates MyAssistant_Data, backlog\'s only workbook (tabs PROJECTS, ACTIONS, DECISIONS). Safe to run again: only missing tabs are added.',
@@ -495,6 +497,10 @@ window.addEventListener('DOMContentLoaded', () => {
     .withSuccessHandler(showUserBadge)
     .withFailureHandler(() => {})
     .api_getCurrentUser();
+  google.script.run
+    .withSuccessHandler(showAdminLink)
+    .withFailureHandler(() => {})
+    .api_getAdminAccess();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -1406,6 +1412,14 @@ function priorityBadge(action) {
 /** Porteurs d'une carte : pastilles rondes à initiales (survol = nom et email). */
 function ownerAvatars(action) {
   return actionOwners(action).map(p => `<span class="member${p.email ? '' : ' no-email'}" title="${escapeHtml(p.name + (p.email ? ' · ' + p.email : ''))}">${escapeHtml(initials(p.name))}</span>`).join('');
+}
+
+/** Bouton Administration : seulement pour un administrateur de l'app ou d'un projet. */
+function showAdminLink(access) {
+  const link = document.getElementById('adminLink');
+  if (!link || !access || !access.managesProjects || typeof APP_URL !== 'string' || !APP_URL) return;
+  link.href = APP_URL + (APP_URL.indexOf('?') >= 0 ? '&' : '?') + 'page=admin';
+  link.hidden = false;
 }
 
 /** Pastille de l'utilisateur connecté : photo Google, sinon initiales (survol = nom et email). */
