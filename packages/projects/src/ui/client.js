@@ -307,6 +307,7 @@ function setLang(lang) {
   writeStored(LANG_STORAGE_KEY, lang);
   applyTranslations();
   fillStateSelect();
+  if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
   if (board) { renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }
@@ -500,6 +501,7 @@ function openProject(code) {
   document.getElementById('projectSelect').value = code;
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
+  if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
   Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
   document.getElementById('filterSearch').value = '';
   openedCards.clear();
@@ -866,11 +868,12 @@ function renderGantt() {
   const box = document.getElementById('ganttView');
   if (!G) { box.textContent = t('gantt.unavailable'); return; }
   if (!ganttMounted) {
+    // Un rejet est signalé par le Gantt lui-même (il redessine depuis le dernier tableau) : pas de toast ici.
     G.mount(box, {
-      t,
+      lang: currentLang,
       canEdit: canEdit(),
-      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(res => { patchLocal(unwrapUpdate(res).task); refreshRollups(); }),
-      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(tasks => { board.tasks = tasks.filter(x => x.status !== 'deleted'); tree = buildTree(board.tasks); refreshRollups(); }),
+      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' })
     });
