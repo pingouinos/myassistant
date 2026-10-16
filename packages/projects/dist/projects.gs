@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 9b9c6eb — 2026-10-16T13:41:09.307Z
+ * Build   : 7dd9b07 — 2026-10-16T14:05:25.282Z
  */
-var BUILD_INFO = { sha: '9b9c6eb', date: '2026-10-16T13:41:09.307Z' };
+var BUILD_INFO = { sha: '7dd9b07', date: '2026-10-16T14:05:25.282Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2398,12 +2398,13 @@ function onSession(s) {
     showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
     return;
   }
-  if (s.projects.some(p => p.role === 'admin' || p.role === 'editor')) refreshInboxCount();
   const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
   const known = code => s.projects.some(p => p.code === code);
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
-  openProject(code);
+  // Le compte \xAB \xC0 trier \xBB attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
+  const editor = s.projects.some(p => p.role === 'admin' || p.role === 'editor');
+  openProject(code).then(() => { if (editor) refreshInboxCount(); });
 }
 
 function handleInstall(btn) {
@@ -2444,7 +2445,7 @@ function openProject(code) {
   Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
   document.getElementById('filterSearch').value = '';
   openedCards.clear();
-  loadBoard(true);
+  return loadBoard(true);
 }
 
 function loadBoard(showSpinner) {
@@ -7226,11 +7227,11 @@ ${stack}`
     } while (token);
     return out;
   }
-  function readListTasks(list) {
+  function readListTasks(list, openOnly = false) {
     const out = [];
     let token;
     do {
-      const options = { maxResults: 100, pageToken: token, showCompleted: true, showHidden: true, showAssigned: true };
+      const options = { maxResults: 100, pageToken: token, showCompleted: !openOnly, showHidden: !openOnly, showAssigned: true };
       const page = Tasks.Tasks.list(list.id, options);
       (page.items || []).forEach((item) => {
         if (item.deleted) return;
@@ -7589,7 +7590,7 @@ ${stack}`
     tasksAccount: t.tasksAccount || ""
   });
   var STATE_OPEN = "Not started";
-  function loadContext() {
+  function loadContext(openOnly = false) {
     const account = tasksAccount();
     const s3 = session();
     if (s3.setupError) throw new Error(s3.setupError);
@@ -7606,13 +7607,22 @@ ${stack}`
     const lists = readTaskLists();
     const matches = matchLists(lists, opened.map((p) => ({ code: p.entry.code, name: p.entry.name })));
     const rowsByCode = {};
+    const full = {};
+    Object.keys(matches.byList).forEach((id) => {
+      full[id] = true;
+    });
     opened.forEach((p) => {
-      rowsByCode[p.entry.code] = tasksRepo(p.entry.workbookId).findAll(true);
+      const rows = tasksRepo(p.entry.workbookId).findAll(true);
+      rowsByCode[p.entry.code] = rows;
+      rows.forEach((r) => {
+        const link = parseGtaskSourceId(r.sourceId);
+        if (link && r.status !== "deleted" && ownsLinkedTask(r.tasksAccount, account)) full[link.listId] = true;
+      });
     });
     const google = [];
     lists.forEach((l) => {
       try {
-        google.push(...readListTasks(l));
+        google.push(...readListTasks(l, openOnly || !full[l.id]));
       } catch (e) {
         errors.push(`Liste \xAB ${l.title} \xBB : ${e.message}`);
       }
@@ -7808,7 +7818,7 @@ ${stack}`
     };
   }
   function listInbox() {
-    const { opened, google, matches, rowsByCode, errors } = loadContext();
+    const { opened, google, matches, rowsByCode, errors } = loadContext(true);
     const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map((t) => ({
       listId: t.listId,
       id: t.id,
