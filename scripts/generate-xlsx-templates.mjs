@@ -27,7 +27,8 @@ import {
   REFERENTIEL_TITLE, REFERENTIEL_SHEETS_SPEC, INDEX_TITLE, INDEX_SHEETS_SPEC, SEED_SOFTWARE, PROJECT_STATUS_VALUES,
   BACKLOG_TITLE, ACTIONS_SHEET_NAME, ACTIONS_HEADERS,
   PLANNER_TITLE, PLANNER_SHEET_NAME, PLANNER_RESOURCES_SHEET_NAME,
-  PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES
+  PLANNER_TASKS_HEADERS, PLANNER_SAMPLE_TASKS, PLANNER_RESOURCES_HEADERS, PLANNER_SAMPLE_RESOURCES,
+  PROJECTS_CENTRAL_TITLE, PROJECT_TITLE, PROJECTS_CENTRAL_SHEETS_SPEC, PROJECT_SHEETS_SPEC
 } from './lib/sheet-schemas.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,6 +99,17 @@ function buildPlannerWorkbook() {
   return wb;
 }
 
+/** Onglets avec leur ligne d'en-têtes, en gras et figée (projects, D-030). */
+function buildSheetsWorkbook(spec) {
+  const wb = new ExcelJS.Workbook();
+  spec.forEach(([name, headers]) => {
+    const sheet = wb.addWorksheet(name);
+    sheet.addRow(headers).font = { bold: true };
+    sheet.views = [{ state: 'frozen', ySplit: 1 }];
+  });
+  return wb;
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -105,7 +117,9 @@ async function main() {
     [REFERENTIEL_TITLE, buildReferentielWorkbook],
     [INDEX_TITLE, buildIndexWorkbook],
     [BACKLOG_TITLE, buildActionsWorkbook],
-    [PLANNER_TITLE, buildPlannerWorkbook]
+    [PLANNER_TITLE, buildPlannerWorkbook],
+    [PROJECTS_CENTRAL_TITLE, () => buildSheetsWorkbook(PROJECTS_CENTRAL_SHEETS_SPEC)],
+    [PROJECT_TITLE, () => buildSheetsWorkbook(PROJECT_SHEETS_SPEC)]
   ];
 
   for (const [title, build] of targets) {
