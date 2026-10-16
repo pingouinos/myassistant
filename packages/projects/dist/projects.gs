@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : d0fe919 — 2026-10-16T16:37:36.111Z
+ * Build   : 39a0ee9 — 2026-10-16T16:44:41.360Z
  */
-var BUILD_INFO = { sha: 'd0fe919', date: '2026-10-16T16:37:36.111Z' };
+var BUILD_INFO = { sha: '39a0ee9', date: '2026-10-16T16:44:41.360Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -189,10 +189,14 @@ var App = (() => {
 
         <div class="planning-box">
           <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
-          <div class="form-row form-row-3" id="planningFields">
+          <div class="form-row form-row-4" id="planningFields">
             <div class="form-group">
               <label for="inputStart" data-i18n="form.start"></label>
               <input type="date" id="inputStart">
+            </div>
+            <div class="form-group">
+              <label for="inputDuration" data-i18n="form.duration"></label>
+              <input type="number" id="inputDuration" min="1" step="1" data-i18n-title="form.durationTitle">
             </div>
             <div class="form-group">
               <label for="inputEnd" data-i18n="form.end"></label>
@@ -1012,8 +1016,13 @@ tbody tr:hover {
   gap: 12px;
 }
 
+.form-row.form-row-4 {
+  grid-template-columns: 1.3fr 0.8fr 1.3fr 0.8fr;
+  gap: 12px;
+}
+
 @media (max-width: 640px) {
-  .form-row, .form-row.form-row-3 { grid-template-columns: 1fr; }
+  .form-row, .form-row.form-row-3, .form-row.form-row-4 { grid-template-columns: 1fr; }
 }
 
 .btn-secondary {
@@ -1986,7 +1995,9 @@ const STRINGS = {
     'form.nature': 'Nature',
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'D\xE9but',
-    'form.end': 'Fin',
+    'form.end': 'Fin (\xE9ch\xE9ance)',
+    'form.duration': 'Dur\xE9e (j)',
+    'form.durationTitle': 'Jours calendaires, d\xE9but et fin compris, comme la colonne \xAB Jours \xBB du Gantt. Changer la dur\xE9e recalcule la fin, et inversement.',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
     'form.locked': '\u{1F512} Verrouill\xE9e dans le Gantt',
@@ -2141,7 +2152,9 @@ const STRINGS = {
     'form.nature': 'Type',
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
-    'form.end': 'End',
+    'form.end': 'End (deadline)',
+    'form.duration': 'Duration (d)',
+    'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
     'form.locked': '\u{1F512} Locked in the Gantt',
@@ -2911,6 +2924,7 @@ function fillTaskForm(task) {
   document.getElementById('inputInPlanning').checked = !!task.inPlanning;
   document.getElementById('inputStart').value = task.start || '';
   document.getElementById('inputEnd').value = task.end || '';
+  syncDuration();
   document.getElementById('inputProgress').value = task.progress || 0;
   document.getElementById('inputMilestone').checked = !!task.milestone;
   document.getElementById('inputLocked').checked = !!task.locked;
@@ -2973,12 +2987,14 @@ function renderPlanningBox() {
   document.getElementById('planningFields').hidden = !on;
   document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
   document.getElementById('inputLocked').closest('.check-row').hidden = !on;
+  // Au planning, D\xE9but / Fin suffisent : la fin sert d'\xE9ch\xE9ance.
+  document.getElementById('inputDue').closest('.form-group').hidden = on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
   const r = id && board.rollups[id];
   const fromChildren = on && planned.length > 0;
-  ['inputStart', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
+  ['inputStart', 'inputDuration', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
   const lines = [];
   if (fromChildren && r) lines.push(t('planning.rollup', { start: formatDate(r.start) || '\u2026', end: formatDate(r.end) || '\u2026', progress: r.progress || 0 }));
   if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
@@ -3054,8 +3070,48 @@ function readTaskForm() {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;
     input.progress = Number(document.getElementById('inputProgress').value || 0);
+    // Au planning, la fin tient lieu d'\xE9ch\xE9ance (le champ \xC9ch\xE9ance est masqu\xE9).
+    if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
   return input;
+}
+
+// --- D\xE9but + dur\xE9e ou d\xE9but + fin : les deux restent d'accord (jours calendaires, bornes comprises) ---
+
+function isoPlusDays(iso, days) {
+  const d = new Date(iso + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return '';
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function daysBetween(start, end) {
+  const a = Date.parse(start + 'T00:00:00Z');
+  const b = Date.parse(end + 'T00:00:00Z');
+  return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
+}
+
+/** Dur\xE9e affich\xE9e d'apr\xE8s D\xE9but / Fin. */
+function syncDuration() {
+  const days = daysBetween(document.getElementById('inputStart').value, document.getElementById('inputEnd').value);
+  document.getElementById('inputDuration').value = days || '';
+}
+
+/** Fin recalcul\xE9e d'apr\xE8s D\xE9but + Dur\xE9e. */
+function syncEndFromDuration() {
+  const start = document.getElementById('inputStart').value;
+  const days = Math.round(Number(document.getElementById('inputDuration').value));
+  if (start && days >= 1) document.getElementById('inputEnd').value = isoPlusDays(start, days - 1);
+}
+
+function wireDuration() {
+  // D\xE9but chang\xE9 : la dur\xE9e saisie est gard\xE9e, la fin suit ; sans dur\xE9e, on la d\xE9duit de la fin.
+  document.getElementById('inputStart').addEventListener('change', () => {
+    if (Number(document.getElementById('inputDuration').value) >= 1) syncEndFromDuration();
+    else syncDuration();
+  });
+  document.getElementById('inputDuration').addEventListener('input', syncEndFromDuration);
+  document.getElementById('inputEnd').addEventListener('change', syncDuration);
 }
 
 /** T\xE2ches dont \xAB au planning \xBB basculera avec celle-ci (m\xEAme r\xE8gle que planningChanges c\xF4t\xE9 serveur). */
@@ -3981,11 +4037,23 @@ function wireEvents() {
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
+  wireDuration();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
-  document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  document.getElementById('inputInPlanning').addEventListener('change', e => {
+    // Mise au planning : l'\xE9ch\xE9ance devient la fin (et le d\xE9but, s'il manque).
+    const due = document.getElementById('inputDue').value;
+    const end = document.getElementById('inputEnd');
+    const start = document.getElementById('inputStart');
+    if (e.target.checked && due && !end.value && !end.disabled) {
+      end.value = due;
+      if (!start.value) start.value = due;
+      syncDuration();
+    }
+    renderPlanningBox();
+  });
   // Un jalon se verrouille par d\xE9faut ; on peut le d\xE9verrouiller ensuite.
   document.getElementById('inputMilestone').addEventListener('change', e => { if (e.target.checked) document.getElementById('inputLocked').checked = true; });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
@@ -6486,6 +6554,9 @@ ${stack}`
     if (patch.start && patch.end && patch.end < patch.start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
     return patch;
   }
+  function withPlannedDeadline(patch, planned) {
+    return planned && patch.end ? { ...patch, due: patch.end } : patch;
+  }
   var TRACKED_FIELDS = ["title", "state", "priority", "owner", "due", "start", "end", "parentId", "inPlanning", "milestone", "locked"];
   var show = (v) => v === void 0 || v === null ? "" : typeof v === "boolean" ? v ? "oui" : "non" : String(v);
   function trackedChanges(before, patch) {
@@ -7592,9 +7663,9 @@ ${stack}`
       const parent = parentId ? tree.byId.get(parentId) : void 0;
       if (parentId && !parent) throw new Error("T\xE2che parente introuvable.");
       if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plut\xF4t une liste de contr\xF4le \xE0 \xAB ${parent.title} \xBB.`);
-      const patch = inputToPatch({ state: "Not started", priority: "", ...input, title: input.title });
-      const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const inPlanning = input.inPlanning !== void 0 ? !!input.inPlanning : defaultInPlanning(input.origin || "kanban", parent);
+      const patch = withPlannedDeadline(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), inPlanning);
+      const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
       const by = me();
       const created = repo.insert({
@@ -7620,7 +7691,7 @@ ${stack}`
       const current = repo.findById(id);
       if (!current || current.status === "deleted") throw new Error("T\xE2che introuvable.");
       const { parentId: _p, inPlanning: _i, ...rest } = input;
-      const patch = inputToPatch(rest);
+      const patch = withPlannedDeadline(inputToPatch(rest), input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning);
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
