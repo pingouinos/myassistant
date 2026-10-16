@@ -4,21 +4,33 @@
  * model/gtasks.ts dans chaque projet où elle peut écrire, déclencheur
  * automatique à elle. Les appels à Google se font hors du verrou du script,
  * partagé par tous les utilisateurs ; chaque projet est écrit sous verrou.
+ * Les tâches d'autres listes attendent dans « À trier » (un seul tri, dans
+ * l'app) et celles de la personne partent dans sa liste « MyAssistant ».
  */
 
 import { canEdit } from '../model/access';
-import { DONE, TaskEntity, isDone } from '../model/task';
+import { DONE, TaskEntity, TaskPayload, isDone, ownersOf, toPayload } from '../model/task';
 import {
-  GoogleTaskLite, LinkedTaskLite, importedTask, matchLists, ownsLinkedTask, parseGtaskSourceId, planProjectSync
+  GoogleTaskLite, LinkedTaskLite, ListMatches, PushRow, gtaskDueDate, gtaskSourceId, importedTask, inboxTasks, matchLists,
+  planProjectSync, planPush
 } from '../model/gtasks';
+import { MAX_DEPTH, depthOf } from '../model/tree';
 import { OpenedProject, openProject, session } from './workspace';
 import { withLock } from './sheets';
-import { logChanges, tasksRepo, today } from './tasks';
+import { loadTree, logChanges, tasksRepo, today } from './tasks';
 import { createNextOccurrences } from './linked-tasks';
-import { readListTasks, readTaskLists, setGoogleDone, tasksAccount } from './google-tasks';
+import { createTaskList, insertGoogleTask, patchGoogleTask, readListTasks, readTaskLists, setGoogleDone, tasksAccount } from './google-tasks';
 
 export const TASKS_TRIGGER_HANDLER = 'onGoogleTasksTimer';
 const AUTO_SYNC_MINUTES = 15;
+
+/** Liste Google où l'app pousse les tâches de chacun. */
+export const OUT_LIST_TITLE = 'MyAssistant';
+const OUT_LIST_KEY = 'GTASKS_OUT_LIST';
+const DISMISSED_KEY = 'GTASKS_DISMISSED';
+const MAX_DISMISSED = 500;
+/** Au plus ce nombre de créations par passage (limite de durée d'Apps Script) ; la suite au passage suivant. */
+const MAX_PUSH_PER_RUN = 100;
 
 export interface ProjectSyncResult {
   code: string;
@@ -31,6 +43,9 @@ export interface ProjectSyncResult {
   closedInGoogle: number;
   reopenedInGoogle: number;
   nextOccurrences: number;
+  /** Tâches créées ou mises à jour dans la liste « MyAssistant ». */
+  pushed: number;
+  updatedInGoogle: number;
 }
 
 export interface TasksSyncResult {
@@ -47,6 +62,10 @@ export interface TasksSyncResult {
   closedInGoogle: number;
   reopenedInGoogle: number;
   nextOccurrences: number;
+  pushed: number;
+  updatedInGoogle: number;
+  /** Tâches Google qui attendent un projet. */
+  inbox: number;
   /** Ce qui a échoué sans arrêter la synchro (projet illisible, refus de Google). */
   errors: string[];
 }
@@ -63,7 +82,19 @@ const lite = (t: TaskEntity): LinkedTaskLite => ({
 
 const STATE_OPEN = 'Not started';
 
-export function syncGoogleTasks(): TasksSyncResult {
+interface SyncContext {
+  account: string;
+  /** Projets où la personne peut écrire. */
+  opened: OpenedProject[];
+  lists: Array<{ id: string; title: string }>;
+  matches: ListMatches;
+  /** Tâches Google ouvertes et terminées, toutes listes confondues. */
+  google: GoogleTaskLite[];
+  rowsByCode: Record<string, TaskEntity[]>;
+  errors: string[];
+}
+
+function loadContext(): SyncContext {
   const account = tasksAccount();
   const s = session();
   if (s.setupError) throw new Error(s.setupError);
@@ -82,41 +113,82 @@ export function syncGoogleTasks(): TasksSyncResult {
 
   const lists = readTaskLists();
   const matches = matchLists(lists, opened.map(p => ({ code: p.entry.code, name: p.entry.name })));
-
-  // Lecture sans verrou : quelles listes lire, quels sourceId sont déjà pris ailleurs.
   const rowsByCode: Record<string, TaskEntity[]> = {};
-  const readLists: Record<string, boolean> = {};
-  Object.keys(matches.byList).forEach(id => { readLists[id] = true; });
-  opened.forEach(p => {
-    const rows = tasksRepo(p.entry.workbookId).findAll(true);
-    rowsByCode[p.entry.code] = rows;
-    // Une tâche déjà liée garde sa synchro même si sa liste a changé de nom.
-    rows.forEach(r => {
-      const link = parseGtaskSourceId(r.sourceId);
-      if (link && r.status !== 'deleted' && ownsLinkedTask(r.tasksAccount, account)) readLists[link.listId] = true;
-    });
-  });
+  opened.forEach(p => { rowsByCode[p.entry.code] = tasksRepo(p.entry.workbookId).findAll(true); });
+
+  // Toutes les listes : celles d'un projet, celles des tâches déjà liées et celles dont les tâches attendent « À trier ».
   const google: GoogleTaskLite[] = [];
-  lists.filter(l => readLists[l.id]).forEach(l => {
+  lists.forEach(l => {
     try {
       google.push(...readListTasks(l));
     } catch (e) {
       errors.push(`Liste « ${l.title} » : ${(e as Error).message}`);
     }
   });
+  return { account, opened, lists, matches, google, rowsByCode, errors };
+}
 
-  const taken = (except: string): Set<string> => {
-    const out = new Set<string>();
-    Object.keys(rowsByCode).filter(c => c !== except).forEach(c => rowsByCode[c].forEach(r => { if (r.sourceId) out.add(r.sourceId); }));
-    return out;
-  };
+function knownSourceIds(rowsByCode: Record<string, TaskEntity[]>, except = ''): Set<string> {
+  const out = new Set<string>();
+  Object.keys(rowsByCode).filter(c => c !== except).forEach(c => rowsByCode[c].forEach(r => { if (r.sourceId) out.add(r.sourceId); }));
+  return out;
+}
+
+function userProps(): GoogleAppsScript.Properties.Properties {
+  return PropertiesService.getUserProperties();
+}
+
+function dismissedIds(): Set<string> {
+  try {
+    return new Set<string>(JSON.parse(userProps().getProperty(DISMISSED_KEY) || '[]'));
+  } catch {
+    return new Set<string>();
+  }
+}
+
+/** Liste « MyAssistant » de la personne : retrouvée par son identifiant (elle a pu être renommée), sinon par son titre, sinon créée. */
+function outList(lists: Array<{ id: string; title: string }>, create: boolean): { id: string; title: string } | null {
+  const saved = userProps().getProperty(OUT_LIST_KEY) || '';
+  let list = lists.find(l => l.id === saved) || lists.find(l => l.title.trim().toLowerCase() === OUT_LIST_TITLE.toLowerCase()) || null;
+  if (!list && create) {
+    list = createTaskList(OUT_LIST_TITLE);
+    lists.push(list);
+  }
+  if (list && list.id !== saved) userProps().setProperty(OUT_LIST_KEY, list.id);
+  return list;
+}
+
+function pushRows(rows: TaskEntity[], account: string): PushRow[] {
+  const parents = new Set<string>();
+  rows.forEach(r => { if (r.status !== 'deleted' && r.parentId) parents.add(r.parentId); });
+  return rows.map(r => ({
+    id: r.id,
+    title: r.title || '',
+    description: r.description || '',
+    due: toPayload(r).due,
+    done: isDone(r.state),
+    deleted: r.status === 'deleted',
+    sourceId: r.sourceId || '',
+    tasksAccount: r.tasksAccount || '',
+    mine: ownersOf(r).some(o => String(o.email || '').trim().toLowerCase() === account),
+    hasChildren: parents.has(r.id)
+  }));
+}
+
+export function syncGoogleTasks(): TasksSyncResult {
+  const { account, opened, lists, matches, google, rowsByCode, errors } = loadContext();
+  // La liste « MyAssistant » n'est créée que s'il y a quelque chose à y mettre.
+  let out = outList(lists, false);
+  const outListId = () => (out ? out.id : '');
+  let pushBudget = MAX_PUSH_PER_RUN;
+  const taken = (except: string): Set<string> => knownSourceIds(rowsByCode, except);
 
   const results: ProjectSyncResult[] = [];
   opened.forEach(p => {
     const code = p.entry.code;
     const result: ProjectSyncResult = {
       code, name: p.entry.name, lists: matches.matched.filter(m => m.code === code).map(m => m.listTitle),
-      created: 0, closedInApp: 0, reopenedInApp: 0, closedInGoogle: 0, reopenedInGoogle: 0, nextOccurrences: 0
+      created: 0, closedInApp: 0, reopenedInApp: 0, closedInGoogle: 0, reopenedInGoogle: 0, nextOccurrences: 0, pushed: 0, updatedInGoogle: 0
     };
     const user = p.users.find(u => u.email === account);
     const owner = { name: (user && user.name) || account, email: account };
@@ -125,7 +197,7 @@ export function syncGoogleTasks(): TasksSyncResult {
       withLock(() => {
         const repo = tasksRepo(p.entry.workbookId);
         const rows = repo.findAll(true);
-        const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code) });
+        const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code), outListId: outListId() });
         const log: Array<{ taskId: string; change: { field: string; before: string; after: string } }> = [];
 
         const roots = rows.filter(r => r.status !== 'deleted' && !r.parentId).length;
@@ -171,8 +243,61 @@ export function syncGoogleTasks(): TasksSyncResult {
         errors.push(`${p.entry.name} : tâche Google non mise à jour (${(e as Error).message})`);
       }
     });
+    pushProject(p, result);
     results.push(result);
   });
+
+  /** Vers la liste « MyAssistant » : nouvelles tâches de la personne, puis titre et échéance de celles déjà poussées. */
+  function pushProject(p: OpenedProject, result: ProjectSyncResult): void {
+    const code = p.entry.code;
+    const rows = rowsByCode[code] || [];
+    const plan = planPush({ code, account, outListId: outListId(), rows: pushRows(rows, account), tasks: google });
+    if (!plan.toInsert.length && !plan.toPatch.length) return;
+    if (!out && plan.toInsert.length) {
+      try {
+        out = outList(lists, true);
+      } catch (e) {
+        errors.push(`Liste « ${OUT_LIST_TITLE} » non créée (${(e as Error).message})`);
+        return;
+      }
+    }
+    const listId = outListId();
+    plan.toPatch.forEach(u => {
+      try {
+        patchGoogleTask(u.listId, u.taskId, u);
+        result.updatedInGoogle++;
+      } catch (e) {
+        errors.push(`${p.entry.name} : tâche Google non mise à jour (${(e as Error).message})`);
+      }
+    });
+    const linked: Array<{ id: string; sourceId: string }> = [];
+    plan.toInsert.slice(0, Math.max(pushBudget, 0)).forEach(t => {
+      try {
+        const created = insertGoogleTask(listId, t);
+        linked.push({ id: t.id, sourceId: gtaskSourceId(listId, created.id) });
+      } catch (e) {
+        errors.push(`${p.entry.name} : « ${t.title} » non envoyée dans Google Tasks (${(e as Error).message})`);
+      }
+    });
+    pushBudget -= linked.length;
+    if (!linked.length) return;
+    try {
+      withLock(() => {
+        // Relu sous verrou : une ligne liée entre-temps (par une autre synchro) garde son lien.
+        const repo = tasksRepo(p.entry.workbookId);
+        const fresh = repo.findAll(true);
+        const free = linked.filter(l => {
+          const row = fresh.find(r => r.id === l.id);
+          return row && !row.sourceId;
+        });
+        if (free.length) repo.updateMany(free.map(l => ({ id: l.id, sourceId: l.sourceId, tasksAccount: account })));
+        rowsByCode[code] = repo.findAll(true);
+      });
+      result.pushed += linked.length;
+    } catch (e) {
+      errors.push(`${p.entry.name} : ${(e as Error).message}`);
+    }
+  }
 
   const sum = (k: keyof ProjectSyncResult) => results.reduce((n, r) => n + (r[k] as number), 0);
   return {
@@ -186,8 +311,91 @@ export function syncGoogleTasks(): TasksSyncResult {
     closedInGoogle: sum('closedInGoogle'),
     reopenedInGoogle: sum('reopenedInGoogle'),
     nextOccurrences: sum('nextOccurrences'),
+    pushed: sum('pushed'),
+    updatedInGoogle: sum('updatedInGoogle'),
+    inbox: inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).length,
     errors
   };
+}
+
+// --- « À trier » ------------------------------------------------------------------
+
+export interface InboxTask {
+  listId: string;
+  id: string;
+  listTitle: string;
+  title: string;
+  notes: string;
+  /** `yyyy-MM-dd` ou vide. */
+  due: string;
+  sourceUrl: string;
+}
+
+export interface InboxProject {
+  code: string;
+  name: string;
+  color: string;
+  /** Tâches de premier niveau (lots), où ranger la tâche. */
+  lots: Array<{ id: string; title: string }>;
+}
+
+export interface Inbox {
+  tasks: InboxTask[];
+  projects: InboxProject[];
+  errors: string[];
+}
+
+/** Tâches Google de la personne qu'aucun projet ne connaît encore, et les projets où elle peut les ranger. */
+export function listInbox(): Inbox {
+  const { opened, google, matches, rowsByCode, errors } = loadContext();
+  const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map(t => ({
+    listId: t.listId, id: t.id, listTitle: t.listTitle, title: t.title, notes: t.notes, due: gtaskDueDate(t.due), sourceUrl: t.sourceUrl
+  }));
+  const projects = opened.map(p => ({
+    code: p.entry.code,
+    name: p.entry.name,
+    color: p.entry.color,
+    lots: rowsByCode[p.entry.code]
+      .filter(r => r.status !== 'deleted' && !r.parentId && !isDone(r.state))
+      .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+      .map(r => ({ id: r.id, title: r.title }))
+  }));
+  return { tasks, projects, errors };
+}
+
+/** Range une tâche Google dans un projet (sous `parentId`, ou à la racine) ; elle reste liée à sa tâche Google. */
+export function fileInboxTask(listId: string, taskId: string, code: unknown, parentId?: string): TaskPayload {
+  const account = tasksAccount();
+  const p = openProject(code);
+  if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
+  const list = readTaskLists().find(l => l.id === listId);
+  const task = list ? readListTasks(list).find(t => t.id === taskId) : undefined;
+  if (!task) throw new Error('Tâche Google introuvable : elle a peut-être été supprimée.');
+  if (task.completed) throw new Error('Cette tâche est déjà terminée dans Google Tasks.');
+  const user = p.users.find(u => u.email === account);
+  const owner = { name: (user && user.name) || account, email: account };
+  return withLock(() => {
+    const repo = tasksRepo(p.entry.workbookId);
+    const sourceId = gtaskSourceId(listId, taskId);
+    if (repo.findAll(true).some(r => r.sourceId === sourceId)) throw new Error('Cette tâche est déjà rangée dans ce projet.');
+    const { tree } = loadTree(repo);
+    const parent = String(parentId || '').trim();
+    if (parent && !tree.byId.get(parent)) throw new Error('Tâche parente introuvable.');
+    if (parent && depthOf(tree, parent) >= MAX_DEPTH) throw new Error('Quatre niveaux au plus : choisis une tâche moins profonde.');
+    const siblings = parent ? tree.children.get(parent) || [] : tree.roots;
+    const [created] = repo.insertMany([importedTask(task, owner, siblings.length, parent)]);
+    logChanges(p.entry.workbookId, [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }]);
+    return toPayload(created);
+  });
+}
+
+/** Écarte une tâche Google de « À trier » pour la personne (elle reste dans Google Tasks). */
+export function dismissInboxTask(listId: string, taskId: string): void {
+  const ids = Array.from(dismissedIds());
+  const id = gtaskSourceId(listId, taskId);
+  if (ids.indexOf(id) >= 0) return;
+  ids.push(id);
+  userProps().setProperty(DISMISSED_KEY, JSON.stringify(ids.slice(-MAX_DISMISSED)));
 }
 
 /**

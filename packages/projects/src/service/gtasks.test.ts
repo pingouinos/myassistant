@@ -3,7 +3,10 @@ import { getConfig } from '@myassistant/core';
 import { FakeGas, FakeTaskList } from './fake-gas';
 import { createProject, install, saveMember, saveUser } from './workspace';
 import { createTask, deleteTask, getBoard, listActivity, moveTask, updateTask } from './tasks';
-import { TASKS_TRIGGER_HANDLER, getTasksAutoSync, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger } from './gtasks-sync';
+import {
+  OUT_LIST_TITLE, TASKS_TRIGGER_HANDLER, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync,
+  syncGoogleTasks, syncGoogleTasksTrigger
+} from './gtasks-sync';
 
 const ANN = 'ann@corp.com'; // admin global, donc admin de tous les projets
 const PAUL = 'paul@corp.com'; // éditeur de MIGR, lecteur de DATA
@@ -231,5 +234,102 @@ describe('Google Tasks sync', () => {
     gas.addGTask(paulLists().migr, { title: 'Par le déclencheur' });
     syncGoogleTasksTrigger();
     expect(tasksOf('MIGR').map(t => t.title)).toEqual(['Par le déclencheur']);
+  });
+
+  it('lists Google tasks of other lists in « À trier », and files one under a lot', () => {
+    const { perso } = paulLists();
+    const assigned = gas.addGTask(perso, { title: 'Relire le doc', due: '2026-10-22T00:00:00.000Z', webViewLink: 'https://docs.google.com/d/1' });
+    gas.addGTask(perso, { title: 'Déjà fait', status: 'completed' });
+    gas.addGTask(perso, { title: 'Courses' });
+    gas.as(PAUL);
+    const lot = createTask('MIGR', { title: 'Lot 1' });
+    expect(syncGoogleTasks()).toMatchObject({ created: 0, inbox: 2 });
+
+    const inbox = listInbox();
+    expect(inbox.tasks.map(t => t.title)).toEqual(['Relire le doc', 'Courses']);
+    expect(inbox.tasks[0]).toMatchObject({ listTitle: 'Perso', due: '2026-10-22', sourceUrl: 'https://docs.google.com/d/1' });
+    // Seulement les projets où Paul peut écrire.
+    expect(inbox.projects).toEqual([{ code: 'MIGR', name: 'Migration', color: expect.any(String), lots: [{ id: lot.id, title: 'Lot 1' }] }]);
+
+    const filed = fileInboxTask(perso.id, assigned.id, 'MIGR', lot.id);
+    expect(filed).toMatchObject({ parentId: lot.id, title: 'Relire le doc', due: '2026-10-22', googleTaskLinked: true, tasksAccount: PAUL, owners: [{ name: 'Paul', email: PAUL }] });
+    expect(() => fileInboxTask(perso.id, assigned.id, 'MIGR', '')).toThrow(/déjà rangée/);
+    expect(listInbox().tasks.map(t => t.title)).toEqual(['Courses']);
+    // Gardée par la synchro, sans doublon : terminée dans Google → terminée dans l'app.
+    tick();
+    Object.assign(assigned, { status: 'completed', updated: new Date().toISOString() });
+    tick();
+    expect(syncGoogleTasks()).toMatchObject({ created: 0, closedInApp: 1, inbox: 1 });
+    // Le titre d'une tâche venue d'une autre liste n'est jamais touché.
+    expect(gas.gtask(PAUL, assigned.id)!.title).toBe('Relire le doc');
+  });
+
+  it('lets a user dismiss a task from « À trier », for them only', () => {
+    const perso = gas.addTaskList(PAUL, 'Perso');
+    const g = gas.addGTask(perso, { title: 'Perso seulement' });
+    gas.as(PAUL);
+    dismissInboxTask(perso.id, g.id);
+    expect(listInbox().tasks).toEqual([]);
+    expect(syncGoogleTasks().inbox).toBe(0);
+    gas.as(ANN);
+    gas.addGTask(gas.addTaskList(ANN, 'Perso'), { title: 'D\'Ann' });
+    expect(listInbox().tasks.map(t => t.title)).toEqual(['D\'Ann']);
+  });
+
+  it('refuses to file into a project where the user is only a viewer', () => {
+    const perso = gas.addTaskList(PAUL, 'Perso');
+    const g = gas.addGTask(perso, { title: 'x' });
+    gas.as(PAUL);
+    expect(() => fileInboxTask(perso.id, g.id, 'DATA', '')).toThrow(/lecteur/);
+  });
+
+  it('pushes the user\'s open leaf tasks to one « MyAssistant » list, the app keeping title and due date', () => {
+    gas.as(PAUL);
+    const paul = [{ name: 'Paul', email: PAUL }];
+    const lot = createTask('MIGR', { title: 'Lot 1', owners: paul });
+    const leaf = createTask('MIGR', { title: 'Relancer le fournisseur', parentId: lot.id, owners: paul, due: '2026-10-20', description: 'voir contrat' });
+    createTask('MIGR', { title: 'Pas à moi', owners: [{ name: 'Ann', email: ANN }] });
+    const done = createTask('MIGR', { title: 'Finie', owners: paul });
+    updateTask('MIGR', done.id, { state: 'Done' });
+    tick();
+
+    expect(syncGoogleTasks()).toMatchObject({ pushed: 1, created: 0, inbox: 0 });
+    const out = (gas.taskLists.get(PAUL) || []).find(l => l.title === OUT_LIST_TITLE)!;
+    expect(out.items).toEqual([expect.objectContaining({ title: '[MIGR] Relancer le fournisseur', notes: 'voir contrat', due: '2026-10-20T00:00:00.000Z' })]);
+    const row = tasksOf('MIGR').find(t => t.id === leaf.id)!;
+    expect(row).toMatchObject({ googleTaskLinked: true, tasksAccount: PAUL, sourceUrl: '' });
+    // Second passage : rien de neuf, et la tâche poussée n'arrive pas dans « À trier ».
+    expect(syncGoogleTasks()).toMatchObject({ pushed: 0, updatedInGoogle: 0, created: 0, inbox: 0 });
+
+    // Renommée et replanifiée dans l'app → suivie dans Google.
+    tick();
+    updateTask('MIGR', leaf.id, { title: 'Relancer le fournisseur X', due: '2026-10-25' });
+    tick();
+    expect(syncGoogleTasks()).toMatchObject({ updatedInGoogle: 1 });
+    expect(out.items[0]).toMatchObject({ title: '[MIGR] Relancer le fournisseur X', due: '2026-10-25T00:00:00.000Z' });
+
+    // Terminée sur le téléphone → terminée dans l'app, sans perdre son lien d'origine.
+    tick();
+    Object.assign(out.items[0], { status: 'completed', updated: new Date().toISOString() });
+    tick();
+    expect(syncGoogleTasks()).toMatchObject({ closedInApp: 1 });
+    expect(tasksOf('MIGR').find(t => t.id === leaf.id)).toMatchObject({ state: 'Done', sourceUrl: '' });
+
+    // Une tâche ajoutée directement dans la liste « MyAssistant » attend dans « À trier ».
+    gas.addGTask(out, { title: 'Notée sur le téléphone' });
+    expect(listInbox().tasks.map(t => t.title)).toEqual(['Notée sur le téléphone']);
+  });
+
+  it('finds the « MyAssistant » list again after it is renamed', () => {
+    gas.as(PAUL);
+    createTask('MIGR', { title: 'A', owners: [{ name: 'Paul', email: PAUL }] });
+    syncGoogleTasks();
+    const out = (gas.taskLists.get(PAUL) || []).find(l => l.title === OUT_LIST_TITLE)!;
+    out.title = 'Boulot';
+    tick();
+    createTask('MIGR', { title: 'B', owners: [{ name: 'Paul', email: PAUL }] });
+    expect(syncGoogleTasks()).toMatchObject({ pushed: 1, inbox: 0 });
+    expect(gas.taskLists.get(PAUL)!.map(l => l.title)).toEqual(['Boulot']);
+    expect(out.items.map(i => i.title)).toEqual(['[MIGR] A', '[MIGR] B']);
   });
 });

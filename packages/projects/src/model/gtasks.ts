@@ -18,7 +18,12 @@
  *     tâche Google contre `updatedAt` de la ligne) ;
  *   - une tâche supprimée dans l'app (ligne `deleted`) n'est jamais réimportée ;
  *   - `sourceUrl` garde le lien d'origine (mail, sinon document ou espace Chat
- *     qui l'a assignée, sinon la tâche elle-même), mis à jour au passage.
+ *     qui l'a assignée, sinon la tâche elle-même), mis à jour au passage ;
+ *   - un seul tri, dans l'app : une tâche Google ouverte d'une autre liste
+ *     attend dans « À trier » que la personne lui choisisse un projet ;
+ *   - en sens inverse, les tâches ouvertes de la personne (sans sous-tâche)
+ *     partent dans une seule liste Google, « MyAssistant », titre préfixé par
+ *     le code du projet ; l'app y reste maître du titre et de l'échéance.
  */
 
 import { DEFAULT_PRIORITY } from '../shared/choices';
@@ -145,6 +150,8 @@ export interface ProjectSyncInput {
   rows: LinkedTaskLite[];
   /** `sourceId` déjà liés (ou supprimés) dans un autre projet : jamais importés ici. */
   elsewhere: Set<string>;
+  /** Liste où l'app pousse les tâches : son lien vers la tâche Google ne remplace pas le lien d'origine. */
+  outListId?: string;
 }
 
 export interface ProjectSyncPlan {
@@ -187,7 +194,7 @@ export function planProjectSync(input: ProjectSyncInput): ProjectSyncPlan {
       return;
     }
     if (!String(row.tasksAccount || '').trim()) plan.accountUpdates.push(row.id);
-    if (task.sourceUrl && task.sourceUrl !== row.sourceUrl) plan.urlUpdates.push({ id: row.id, sourceUrl: task.sourceUrl });
+    if (task.listId !== input.outListId && task.sourceUrl && task.sourceUrl !== row.sourceUrl) plan.urlUpdates.push({ id: row.id, sourceUrl: task.sourceUrl });
     if (row.done === task.completed) return;
     if (timeOf(task.updated) >= timeOf(row.updatedAt)) plan.appUpdates.push({ id: row.id, done: task.completed });
     else plan.googleUpdates.push({ listId: task.listId, taskId: task.id, done: row.done });
@@ -197,11 +204,12 @@ export function planProjectSync(input: ProjectSyncInput): ProjectSyncPlan {
 
 /**
  * Tâche de projet tirée d'une tâche Google : hors planning (origine
- * `gtasks`), à la racine, portée par la personne qui synchronise.
+ * `gtasks`), à la racine ou sous la tâche choisie, portée par la personne qui
+ * synchronise.
  */
-export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: number): Omit<TaskEntity, 'id' | 'createdAt' | 'updatedAt'> {
+export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: number, parentId = ''): Omit<TaskEntity, 'id' | 'createdAt' | 'updatedAt'> {
   return {
-    parentId: '',
+    parentId,
     title: task.title.trim(),
     description: task.notes || '',
     state: 'Not started',
@@ -238,4 +246,72 @@ export function nextSourceUrl(previous: string, newTaskUrl: string): string {
   const prev = String(previous || '');
   if (prev && !/^https:\/\/tasks\.google\.com\//.test(prev)) return prev;
   return newTaskUrl || prev;
+}
+
+/**
+ * « À trier » : tâches Google ouvertes que l'app ne connaît dans aucun projet,
+ * hors des listes déjà rangées d'office dans un projet et hors de celles que
+ * la personne a écartées.
+ */
+export function inboxTasks(tasks: GoogleTaskLite[], byList: Record<string, string>, known: Set<string>, dismissed: Set<string>): GoogleTaskLite[] {
+  return tasks.filter(t => {
+    if (t.completed || !t.title || !t.title.trim() || byList[t.listId]) return false;
+    const sourceId = gtaskSourceId(t.listId, t.id);
+    return !known.has(sourceId) && !dismissed.has(sourceId);
+  });
+}
+
+/** Titre d'une tâche poussée dans la liste « MyAssistant » : `[MIGR] Relancer François`. */
+export function pushTitle(code: string, title: string): string {
+  return `[${code}] ${String(title || '').trim()}`;
+}
+
+/** Une ligne vue par la poussée vers Google. */
+export interface PushRow {
+  id: string;
+  title: string;
+  description: string;
+  due: string;
+  done: boolean;
+  deleted: boolean;
+  sourceId: string;
+  tasksAccount: string;
+  /** La personne qui synchronise fait partie des responsables. */
+  mine: boolean;
+  /** A au moins une sous-tâche non supprimée. */
+  hasChildren: boolean;
+}
+
+export interface PushPlan {
+  /** Lignes à créer dans la liste « MyAssistant ». */
+  toInsert: Array<{ id: string; title: string; notes: string; due: string }>;
+  /** Tâches de la liste « MyAssistant » dont le titre ou l'échéance doit suivre l'app. */
+  toPatch: Array<{ listId: string; taskId: string; title: string; due: string }>;
+}
+
+/**
+ * Ce que l'app pousse vers la liste « MyAssistant » de la personne : ses
+ * tâches ouvertes sans sous-tâche et pas encore liées, puis le titre et
+ * l'échéance de celles déjà poussées. Les tâches venues d'une autre liste ne
+ * sont pas touchées : celles qu'on lui a assignées ne se renomment pas.
+ */
+export function planPush(input: { code: string; account: string; outListId: string; rows: PushRow[]; tasks: GoogleTaskLite[] }): PushPlan {
+  const plan: PushPlan = { toInsert: [], toPatch: [] };
+  const google: Record<string, GoogleTaskLite> = {};
+  input.tasks.forEach(t => { google[gtaskSourceId(t.listId, t.id)] = t; });
+  input.rows.forEach(row => {
+    if (row.deleted || row.done || !row.title.trim()) return;
+    const title = pushTitle(input.code, row.title);
+    if (!row.sourceId) {
+      if (row.mine && !row.hasChildren) plan.toInsert.push({ id: row.id, title, notes: row.description || '', due: row.due || '' });
+      return;
+    }
+    const link = parseGtaskSourceId(row.sourceId);
+    if (!link || link.listId !== input.outListId || !ownsLinkedTask(row.tasksAccount, input.account)) return;
+    const task = google[row.sourceId];
+    if (task && (task.title !== title || gtaskDueDate(task.due) !== (row.due || ''))) {
+      plan.toPatch.push({ listId: link.listId, taskId: link.taskId, title, due: row.due || '' });
+    }
+  });
+  return plan;
 }

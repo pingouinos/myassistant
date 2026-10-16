@@ -77,7 +77,7 @@ export function getBoard(code: unknown): Board {
   return { project, tasks, tags: readTags(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
 }
 
-function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {
+export function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {
   const tasks = repo.findAll();
   return { tasks, tree: buildTree(tasks.map(t => toNode(toPayload(t)))) };
 }

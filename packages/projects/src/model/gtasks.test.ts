@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GoogleTaskLite, LinkedTaskLite, gtaskSourceId, gtaskSourceUrl, importedTask, matchKey, matchLists, nextSourceUrl,
-  ownsLinkedTask, parseGtaskSourceId, planProjectSync
+  GoogleTaskLite, LinkedTaskLite, PushRow, gtaskSourceId, gtaskSourceUrl, importedTask, inboxTasks, matchKey, matchLists, nextSourceUrl,
+  ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
 } from './gtasks';
 
 const ME = 'paul@corp.com';
@@ -120,5 +120,45 @@ describe('helpers', () => {
       title: 'Task 1', description: 'n', due: '2026-10-20', inPlanning: false, source: 'Google Tasks',
       sourceId: 'GTASK:L1:1', sourceUrl: 'u', tasksAccount: ME, owner: 'Paul', ownerPeople: [{ name: 'Paul', email: ME }], order: 3
     });
+  });
+});
+
+describe('inboxTasks / planPush', () => {
+  const g = (over: Partial<GoogleTaskLite>): GoogleTaskLite => ({
+    listId: 'L1', listTitle: 'Perso', id: 'g1', title: 'T', notes: '', due: '', completed: false, updated: '', sourceUrl: '', ...over
+  });
+
+  it('keeps open, unknown, not dismissed tasks of lists without a project', () => {
+    const tasks = [g({ id: 'a' }), g({ id: 'b', completed: true }), g({ id: 'c' }), g({ id: 'd' }), g({ id: 'e', listId: 'L2' }), g({ id: 'f', title: ' ' })];
+    const out = inboxTasks(tasks, { L2: 'MIGR' }, new Set([gtaskSourceId('L1', 'c')]), new Set([gtaskSourceId('L1', 'd')]));
+    expect(out.map(t => t.id)).toEqual(['a']);
+  });
+
+  const row = (over: Partial<PushRow>): PushRow => ({
+    id: 'T1', title: 'A', description: '', due: '', done: false, deleted: false, sourceId: '', tasksAccount: '', mine: true, hasChildren: false, ...over
+  });
+
+  it('inserts own open leaves only, and patches title or due of tasks it pushed', () => {
+    const plan = planPush({
+      code: 'MIGR', account: 'p@x', outListId: 'OUT',
+      rows: [
+        row({ id: 'new', due: '2026-10-20', description: 'd' }),
+        row({ id: 'parent', hasChildren: true }),
+        row({ id: 'other', mine: false }),
+        row({ id: 'done', done: true }),
+        row({ id: 'renamed', title: 'B', sourceId: gtaskSourceId('OUT', 'g1'), tasksAccount: 'p@x' }),
+        row({ id: 'same', title: 'C', sourceId: gtaskSourceId('OUT', 'g2'), tasksAccount: 'p@x' }),
+        row({ id: 'assigned', title: 'D', sourceId: gtaskSourceId('L1', 'g3'), tasksAccount: 'p@x' }),
+        row({ id: 'anns', title: 'E', sourceId: gtaskSourceId('OUT', 'g4'), tasksAccount: 'ann@x' })
+      ],
+      tasks: [
+        g({ listId: 'OUT', id: 'g1', title: '[MIGR] A' }),
+        g({ listId: 'OUT', id: 'g2', title: '[MIGR] C' }),
+        g({ listId: 'L1', id: 'g3', title: 'other' }),
+        g({ listId: 'OUT', id: 'g4', title: 'x' })
+      ]
+    });
+    expect(plan.toInsert).toEqual([{ id: 'new', title: '[MIGR] A', notes: 'd', due: '2026-10-20' }]);
+    expect(plan.toPatch).toEqual([{ listId: 'OUT', taskId: 'g1', title: '[MIGR] B', due: '' }]);
   });
 });

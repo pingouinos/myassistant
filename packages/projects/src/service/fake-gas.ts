@@ -206,7 +206,11 @@ export class FakeGas {
     const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
     g.Tasks = {
       Tasklists: {
-        list: () => ({ items: (gas.taskLists.get(gas.user) || []).map(l => ({ id: l.id, title: l.title })) })
+        list: () => ({ items: (gas.taskLists.get(gas.user) || []).map(l => ({ id: l.id, title: l.title })) }),
+        insert: (resource: { title: string }) => {
+          const l = gas.addTaskList(gas.user, resource.title);
+          return { id: l.id, title: l.title };
+        }
       },
       Tasks: {
         list: (listId: string) => ({ items: listOf(listId).items.map(copy) }),
@@ -252,7 +256,12 @@ export class FakeGas {
         return { get: (k: string) => c[k] || null, put: (k: string, v: string) => { c[k] = v; }, remove: (k: string) => { delete c[k]; } };
       }
     };
+    const userProps: Record<string, Record<string, string>> = {};
     g.PropertiesService = {
+      getUserProperties: () => {
+        const p = (userProps[gas.user] = userProps[gas.user] || {});
+        return { getProperty: (k: string) => (k in p ? p[k] : null), setProperty: (k: string, v: string) => { p[k] = v; } };
+      },
       getScriptProperties: () => ({
         getProperty: (k: string) => (k in gas.properties ? gas.properties[k] : null),
         setProperty: (k: string, v: string) => { gas.properties[k] = v; },

@@ -646,6 +646,17 @@ modifier la tâche : quand un autre coche l'action, le backlog la marque « à
 synchroniser » et la synchro de ce compte applique l'état à son prochain passage.
 Les actions déjà liées reçoivent l'adresse du déployeur à la migration.
 
+**Un seul tri, dans l'app (2026-10-16).** Ranger ses tâches dans des listes Google
+puis dans les lots de l'app faisait trier deux fois, et les tâches assignées depuis
+un document ou Chat ne se renomment pas. Google Tasks n'est donc qu'une boîte
+d'entrée et un pense-bête : une tâche Google ouverte qu'aucun projet ne connaît
+attend dans « À trier », propre à chacun, où on lui choisit un projet et un lot (ou
+on l'écarte, pour soi seul) ; elle reste liée à sa tâche Google. En sens inverse,
+les tâches ouvertes sans sous-tâche dont on est responsable partent dans une seule
+liste Google, « MyAssistant », titre préfixé par le code du projet ; l'app y reste
+maître du titre et de l'échéance. Une liste dont le titre est le nom ou le code
+d'un projet continue d'alimenter ce projet directement.
+
 **Écarté — exécuter en tant que déployeur.** Les droits n'auraient existé que dans
 l'app (les utilisateurs n'ayant aucun accès Drive), mais tout passait par un seul
 compte : synchro Google Tasks et labels Gmail du seul déployeur, et une app

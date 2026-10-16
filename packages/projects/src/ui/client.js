@@ -129,7 +129,21 @@ const STRINGS = {
     'toast.nextOccurrence': 'Prochaine occurrence créée pour le {date}.',
     'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
     'gtasks.title': 'Google Tasks',
-    'gtasks.hint': 'Une liste Google Tasks dont le titre est le nom ou le code d\'un projet alimente ce projet, dans les deux sens (terminé / rouvert).',
+    'gtasks.hint': 'Tes tâches partent dans ta liste Google « MyAssistant », préfixées par le code du projet. Les tâches de tes autres listes attendent dans « À trier » que tu leur choisisses un projet. Terminé / rouvert suit dans les deux sens.',
+    'gtasks.pushed': '{count} envoyée(s) dans Google Tasks.',
+    'gtasks.inbox': '{count} tâche(s) à trier.',
+    'inbox.title': 'À trier',
+    'inbox.tooltip': 'Tâches Google Tasks à ranger dans un projet',
+    'inbox.open': 'À trier…',
+    'inbox.hint': 'Tâches de tes listes Google Tasks qu\'aucun projet ne connaît encore. Choisis un projet (et un lot) : elles restent liées à Google Tasks.',
+    'inbox.loading': 'Lecture de tes listes Google Tasks…',
+    'inbox.empty': 'Rien à trier.',
+    'inbox.noLot': '— sans lot —',
+    'inbox.file': 'Ranger',
+    'inbox.dismiss': 'Ignorer',
+    'inbox.dismissTitle': 'Ne plus la proposer ici (elle reste dans Google Tasks)',
+    'inbox.filed': 'Rangée dans {project}.',
+    'inbox.noProject': 'Tu n\'es éditeur d\'aucun projet : rien ne peut être rangé.',
     'gtasks.syncNow': 'Synchroniser maintenant',
     'gtasks.syncing': 'Synchronisation…',
     'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
@@ -263,7 +277,21 @@ const STRINGS = {
     'toast.nextOccurrence': 'Next occurrence created for {date}.',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
     'gtasks.title': 'Google Tasks',
-    'gtasks.hint': 'A Google Tasks list whose title is a project\'s name or code feeds that project, both ways (done / reopened).',
+    'gtasks.hint': 'Your tasks go to your « MyAssistant » Google list, prefixed with the project code. Tasks from your other lists wait in « To sort » until you pick a project. Done / reopened follows both ways.',
+    'gtasks.pushed': '{count} sent to Google Tasks.',
+    'gtasks.inbox': '{count} task(s) to sort.',
+    'inbox.title': 'To sort',
+    'inbox.tooltip': 'Google Tasks to file into a project',
+    'inbox.open': 'To sort…',
+    'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. Pick a project (and a lot): they stay linked to Google Tasks.',
+    'inbox.loading': 'Reading your Google Tasks lists…',
+    'inbox.empty': 'Nothing to sort.',
+    'inbox.noLot': '— no lot —',
+    'inbox.file': 'File',
+    'inbox.dismiss': 'Ignore',
+    'inbox.dismissTitle': 'Stop offering it here (it stays in Google Tasks)',
+    'inbox.filed': 'Filed in {project}.',
+    'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
     'gtasks.syncNow': 'Sync now',
     'gtasks.syncing': 'Syncing…',
     'gtasks.auto': 'Automatic sync (every 15 min)',
@@ -460,6 +488,7 @@ function onSession(s) {
     showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
     return;
   }
+  if (s.projects.some(p => p.role === 'admin' || p.role === 'editor')) refreshInboxCount();
   const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
   const known = code => s.projects.some(p => p.code === code);
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
@@ -1601,6 +1630,13 @@ function wireUserMenu() {
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
   document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('btnOpenInbox').addEventListener('click', () => { menu.classList.remove('open'); openInbox(); });
+  document.getElementById('inboxButton').addEventListener('click', openInbox);
+  document.getElementById('btnCloseInbox').addEventListener('click', closeInbox);
+  document.getElementById('inboxModal').addEventListener('mousedown', e => { if (e.target.id === 'inboxModal') closeInbox(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('inboxModal').classList.contains('active')) closeInbox();
+  });
   document.getElementById('inputAutoSync').addEventListener('change', e => {
     const box = e.target;
     box.disabled = true;
@@ -1625,9 +1661,11 @@ function syncTasks() {
       closed: res.closedInApp + res.closedInGoogle,
       reopened: res.reopenedInApp + res.reopenedInGoogle
     })];
+    if (res.pushed) lines.push(t('gtasks.pushed', { count: res.pushed }));
+    if (res.inbox) lines.push(t('gtasks.inbox', { count: res.inbox }));
     if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
-    if (res.ignoredLists.length) lines.push(t('gtasks.ignored', { list: res.ignoredLists.join(', ') }));
     lines.push.apply(lines, res.errors);
+    setInboxCount(res.inbox);
     out.textContent = lines.join(' ');
     out.hidden = false;
     if (currentCode) loadBoard(false);
@@ -1636,6 +1674,95 @@ function syncTasks() {
     btn.textContent = t('gtasks.syncNow');
     failure(err);
   });
+}
+
+// --- « À trier » : tâches Google qu'aucun projet ne connaît encore ------------------
+
+let inbox = null;
+
+function setInboxCount(count) {
+  document.getElementById('inboxCount').textContent = count || '';
+  document.getElementById('inboxButton').hidden = !count;
+}
+
+/** Compte au chargement, en arrière-plan : la lecture de toutes les listes Google prend quelques secondes. */
+function refreshInboxCount() {
+  run('listInbox').then(res => { inbox = res; setInboxCount(res.tasks.length); }, () => undefined);
+}
+
+function openInbox() {
+  document.getElementById('inboxModal').classList.add('active');
+  const body = document.getElementById('inboxBody');
+  body.innerHTML = `<div class="inbox-empty">${escapeHtml(t('inbox.loading'))}</div>`;
+  run('listInbox').then(res => {
+    inbox = res;
+    setInboxCount(res.tasks.length);
+    renderInbox();
+    if (res.errors.length) showToast(res.errors.join(' '), true);
+  }, err => { closeInbox(); failure(err); });
+}
+
+function closeInbox() {
+  document.getElementById('inboxModal').classList.remove('active');
+}
+
+function inboxLots(code) {
+  const p = inbox && inbox.projects.find(x => x.code === code);
+  return `<option value="">${escapeHtml(t('inbox.noLot'))}</option>` +
+    (p ? p.lots.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.title)}</option>`).join('') : '');
+}
+
+function renderInbox() {
+  const body = document.getElementById('inboxBody');
+  if (!inbox.tasks.length) {
+    body.innerHTML = `<div class="inbox-empty">${escapeHtml(t('inbox.empty'))}</div>`;
+    return;
+  }
+  const projects = inbox.projects;
+  // Le projet affiché est proposé d'abord.
+  const first = projects.some(p => p.code === currentCode) ? currentCode : (projects[0] ? projects[0].code : '');
+  const options = projects.map(p => `<option value="${escapeHtml(p.code)}"${p.code === first ? ' selected' : ''}>${escapeHtml(p.name || p.code)}</option>`).join('');
+  body.innerHTML = (projects.length ? '' : `<p class="hint">${escapeHtml(t('inbox.noProject'))}</p>`) + inbox.tasks.map((task, i) => {
+    const meta = [task.listTitle, task.due ? '◷ ' + formatDate(task.due) : ''].filter(Boolean).join(' · ');
+    const link = task.sourceUrl ? `<a href="${escapeHtml(task.sourceUrl)}" target="_blank" rel="noopener">↗</a>` : '';
+    return `<div class="inbox-item" data-index="${i}">
+      <div><div class="inbox-title">${escapeHtml(task.title)}${link}</div><div class="inbox-meta">${escapeHtml(meta)}</div></div>
+      <div class="inbox-actions">
+        ${projects.length ? `<select class="inbox-project">${options}</select><select class="inbox-lot">${inboxLots(first)}</select>
+        <button type="button" class="btn-primary inbox-file">${escapeHtml(t('inbox.file'))}</button>` : ''}
+        <button type="button" class="btn-secondary inbox-dismiss" title="${escapeHtml(t('inbox.dismissTitle'))}">${escapeHtml(t('inbox.dismiss'))}</button>
+      </div>
+    </div>`;
+  }).join('');
+  body.querySelectorAll('.inbox-item').forEach(row => {
+    const task = inbox.tasks[Number(row.dataset.index)];
+    const project = row.querySelector('.inbox-project');
+    if (project) project.addEventListener('change', () => { row.querySelector('.inbox-lot').innerHTML = inboxLots(project.value); });
+    const file = row.querySelector('.inbox-file');
+    if (file) file.addEventListener('click', () => {
+      const code = project.value;
+      row.querySelectorAll('button, select').forEach(el => { el.disabled = true; });
+      run('fileInboxTask', task.listId, task.id, code, row.querySelector('.inbox-lot').value).then(() => {
+        const p = inbox.projects.find(x => x.code === code);
+        showToast(t('inbox.filed', { project: p ? p.name : code }));
+        removeInboxTask(task);
+        if (code === currentCode) loadBoard(false);
+      }, err => { row.querySelectorAll('button, select').forEach(el => { el.disabled = false; }); failure(err); });
+    });
+    row.querySelector('.inbox-dismiss').addEventListener('click', () => {
+      row.querySelectorAll('button, select').forEach(el => { el.disabled = true; });
+      run('dismissInboxTask', task.listId, task.id).then(() => removeInboxTask(task), err => {
+        row.querySelectorAll('button, select').forEach(el => { el.disabled = false; });
+        failure(err);
+      });
+    });
+  });
+}
+
+function removeInboxTask(task) {
+  inbox.tasks = inbox.tasks.filter(x => x !== task);
+  setInboxCount(inbox.tasks.length);
+  renderInbox();
 }
 
 // --- Badges ---------------------------------------------------------------------
