@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 4085ebf — 2026-10-16T15:12:29.124Z
+ * Build   : 0e06355 — 2026-10-16T15:17:52.043Z
  */
-var BUILD_INFO = { sha: '4085ebf', date: '2026-10-16T15:12:29.124Z' };
+var BUILD_INFO = { sha: '0e06355', date: '2026-10-16T15:17:52.043Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -115,14 +115,7 @@ var App = (() => {
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
         <div class="user-menu-email" id="userMenuEmail"></div>
-        <div class="user-menu-section">
-          <div class="filter-section-title" data-i18n="gtasks.title"></div>
-          <p class="hint" data-i18n="gtasks.hint"></p>
-          <button type="button" class="btn-secondary" id="btnSyncTasks" data-i18n="gtasks.syncNow"></button>
-          <button type="button" class="btn-secondary" id="btnOpenInbox" data-i18n="inbox.open"></button>
-          <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
-          <p class="hint" id="syncResult" hidden></p>
-        </div>
+        <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
       </div>
     </div>
   </div>
@@ -1802,7 +1795,6 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 }
 .user-menu.open { display: block; }
 .user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
-.user-menu-section { display: flex; flex-direction: column; gap: 8px; }
 .user-menu .btn-secondary { height: 32px; }
 
 .empty-state {
@@ -2056,13 +2048,10 @@ const STRINGS = {
     'toast.error': 'Erreur : {message}',
     'toast.nextOccurrence': 'Prochaine occurrence cr\xE9\xE9e pour le {date}.',
     'gantt.unavailable': 'Le Gantt n\\'a pas pu se charger (biblioth\xE8que bloqu\xE9e ?).',
-    'gtasks.title': 'Google Tasks',
-    'gtasks.hint': 'Tes t\xE2ches partent dans ta liste Google \xAB MyAssistant \xBB, pr\xE9fix\xE9es par le code du projet. Les t\xE2ches de tes autres listes attendent dans \xAB \xC0 trier \xBB que tu leur choisisses un projet. Termin\xE9 / rouvert suit dans les deux sens.',
     'gtasks.pushed': '{count} envoy\xE9e(s) dans Google Tasks.',
     'gtasks.inbox': '{count} t\xE2che(s) \xE0 trier.',
     'inbox.title': '\xC0 trier',
     'inbox.tooltip': 'T\xE2ches Google Tasks \xE0 ranger dans un projet',
-    'inbox.open': '\xC0 trier\u2026',
     'inbox.hint': 'T\xE2ches de tes listes Google Tasks qu\\'aucun projet ne conna\xEEt encore. Choisis un projet (et un lot) : elles restent li\xE9es \xE0 Google Tasks.',
     'inbox.loading': 'Lecture de tes listes Google Tasks\u2026',
     'inbox.empty': 'Rien \xE0 trier.',
@@ -2072,14 +2061,13 @@ const STRINGS = {
     'inbox.dismissTitle': 'Ne plus la proposer ici (elle reste dans Google Tasks)',
     'inbox.filed': 'Rang\xE9e dans {project}.',
     'inbox.noProject': 'Tu n\\'es \xE9diteur d\\'aucun projet : rien ne peut \xEAtre rang\xE9.',
-    'gtasks.syncNow': 'Synchroniser maintenant',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
     'inbox.importedTitle': 'Import\xE9es dans un projet',
     'inbox.importedHint': 'T\xE2ches de listes au nom d\\'un projet, rang\xE9es d\\'office par cette synchro. \xAB Ignorer \xBB les retire du projet sans les toucher dans Google.',
     'gtasks.syncing': 'Synchronisation\u2026',
-    'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
+    'gtasks.auto': 'Synchro Google Tasks automatique (toutes les 15 min)',
     'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
     'gtasks.autoOff': 'Synchro automatique d\xE9sactiv\xE9e.',
     'gtasks.done': '{created} import\xE9e(s), {closed} termin\xE9e(s), {reopened} rouverte(s).',
@@ -2213,13 +2201,10 @@ const STRINGS = {
     'toast.error': 'Error: {message}',
     'toast.nextOccurrence': 'Next occurrence created for {date}.',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
-    'gtasks.title': 'Google Tasks',
-    'gtasks.hint': 'Your tasks go to your \xAB MyAssistant \xBB Google list, prefixed with the project code. Tasks from your other lists wait in \xAB To sort \xBB until you pick a project. Done / reopened follows both ways.',
     'gtasks.pushed': '{count} sent to Google Tasks.',
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
     'inbox.tooltip': 'Google Tasks to file into a project',
-    'inbox.open': 'To sort\u2026',
     'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. Pick a project (and a lot): they stay linked to Google Tasks.',
     'inbox.loading': 'Reading your Google Tasks lists\u2026',
     'inbox.empty': 'Nothing to sort.',
@@ -2229,14 +2214,13 @@ const STRINGS = {
     'inbox.dismissTitle': 'Stop offering it here (it stays in Google Tasks)',
     'inbox.filed': 'Filed in {project}.',
     'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
-    'gtasks.syncNow': 'Sync now',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
     'inbox.importedTitle': 'Imported into a project',
     'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. \xAB Ignore \xBB removes them from the project without touching them in Google.',
     'gtasks.syncing': 'Syncing\u2026',
-    'gtasks.auto': 'Automatic sync (every 15 min)',
+    'gtasks.auto': 'Automatic Google Tasks sync (every 15 min)',
     'gtasks.autoOn': 'Automatic sync on.',
     'gtasks.autoOff': 'Automatic sync off.',
     'gtasks.done': '{created} imported, {closed} closed, {reopened} reopened.',
@@ -3578,7 +3562,7 @@ function showUserBadge(user) {
   badge.hidden = false;
 }
 
-// --- Menu utilisateur : synchro Google Tasks (propre \xE0 chacun) ------------------
+// --- Menu utilisateur, synchro Google Tasks (propre \xE0 chacun) ------------------
 
 function wireUserMenu() {
   const menu = document.getElementById('userMenu');
@@ -3590,9 +3574,7 @@ function wireUserMenu() {
   });
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
-  document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
   document.getElementById('btnSyncToolbar').addEventListener('click', syncTasks);
-  document.getElementById('btnOpenInbox').addEventListener('click', () => { menu.classList.remove('open'); openInbox(); });
   document.getElementById('inboxButton').addEventListener('click', openInbox);
   document.getElementById('btnCloseInbox').addEventListener('click', closeInbox);
   document.getElementById('inboxModal').addEventListener('mousedown', e => { if (e.target.id === 'inboxModal') closeInbox(); });
@@ -3612,13 +3594,10 @@ function wireUserMenu() {
 
 /** Synchronise, puis montre ce qui vient d'arriver : import\xE9es d'office (\xE0 retirer si besoin) et \xAB \xC0 trier \xBB. */
 function syncTasks() {
-  const buttons = [document.getElementById('btnSyncTasks'), document.getElementById('btnSyncToolbar')];
+  const button = document.getElementById('btnSyncToolbar');
   const label = document.getElementById('syncToolbarLabel');
-  const menuBtn = buttons[0];
-  const out = document.getElementById('syncResult');
   const busy = on => {
-    buttons.forEach(b => { b.disabled = on; });
-    menuBtn.textContent = t(on ? 'gtasks.syncing' : 'gtasks.syncNow');
+    button.disabled = on;
     label.textContent = t(on ? 'gtasks.syncing' : 'gtasks.toolbar');
   };
   busy(true);
@@ -3634,8 +3613,6 @@ function syncTasks() {
     if (res.inbox) lines.push(t('gtasks.inbox', { count: res.inbox }));
     if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
     lines.push.apply(lines, res.errors);
-    out.textContent = lines.join(' ');
-    out.hidden = false;
     inbox = res.inboxDetail;
     imported = res.imported || [];
     setInboxCount(inbox.tasks.length);
