@@ -178,6 +178,16 @@ describe('Google Tasks sync', () => {
     expect(updateTask('MIGR', sub.id, { state: 'Done' }).next).toBeUndefined();
   });
 
+  it('makes the end of a planned task its due date, not an unplanned one', () => {
+    gas.as(PAUL);
+    const planned = createTask('MIGR', { title: 'Bascule', origin: 'gantt', start: '2026-10-19', end: '2026-10-21', due: '2026-10-01' });
+    expect(planned.due).toBe('2026-10-21');
+    // Glisser dans le Gantt n'envoie que début / fin : l'échéance suit.
+    expect(updateTask('MIGR', planned.id, { start: '2026-10-26', end: '2026-10-28' }).task.due).toBe('2026-10-28');
+    const free = createTask('MIGR', { title: 'Relire', due: '2026-10-05' });
+    expect(updateTask('MIGR', free.id, { end: '2026-10-30' }).task.due).toBe('2026-10-05');
+  });
+
   it('deletes the Google tasks the user owns in a deleted branch, and reports the others', () => {
     const mine = gas.addGTask(paulLists().migr, { title: 'Mienne' });
     const anns = gas.addGTask(gas.addTaskList(ANN, 'migr'), { title: 'D\'Ann' });

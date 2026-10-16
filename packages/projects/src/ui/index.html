@@ -154,10 +154,14 @@
 
         <div class="planning-box">
           <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
-          <div class="form-row form-row-3" id="planningFields">
+          <div class="form-row form-row-4" id="planningFields">
             <div class="form-group">
               <label for="inputStart" data-i18n="form.start"></label>
               <input type="date" id="inputStart">
+            </div>
+            <div class="form-group">
+              <label for="inputDuration" data-i18n="form.duration"></label>
+              <input type="number" id="inputDuration" min="1" step="1" data-i18n-title="form.durationTitle">
             </div>
             <div class="form-group">
               <label for="inputEnd" data-i18n="form.end"></label>
