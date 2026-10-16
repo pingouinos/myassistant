@@ -1,0 +1,51 @@
+<base target="_top">
+<style>/*__CSS__*/</style>
+<style>/*__ADMIN_CSS__*/</style>
+
+<header>
+  <div class="logo-area">
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant-Backlog</span></h1>
+    <span class="admin-title" data-i18n="admin.title"></span>
+  </div>
+  <div class="filters-area">
+    <a id="backLink" class="btn-secondary admin-back" href="#" data-i18n="admin.back"></a>
+  </div>
+</header>
+
+<main class="admin-main">
+  <div id="adminError" class="admin-error" hidden></div>
+
+  <section id="usersPanel" class="admin-panel" hidden>
+    <div class="admin-panel-head">
+      <h2 data-i18n="admin.users"></h2>
+      <span class="admin-hint" data-i18n="admin.usersHint"></span>
+    </div>
+    <table class="admin-table">
+      <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th><th></th></tr></thead>
+      <tbody id="usersBody"></tbody>
+    </table>
+    <form class="admin-form" onsubmit="addUser(event)">
+      <input id="newUserEmail" type="email" required data-i18n-placeholder="admin.emailPlaceholder" list="directoryList" oninput="searchDirectory(this.value)" autocomplete="off">
+      <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">
+      <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>
+      <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>
+    </form>
+    <datalist id="directoryList"></datalist>
+  </section>
+
+  <section id="membersPanel" class="admin-panel" hidden>
+    <div class="admin-panel-head">
+      <h2 data-i18n="admin.members"></h2>
+      <span class="admin-hint" data-i18n="admin.membersHint"></span>
+    </div>
+    <div class="admin-project-pick">
+      <input id="projectFilter" type="text" data-i18n-placeholder="admin.projectFilter" oninput="renderProjects()">
+      <div id="projectList" class="admin-project-list"></div>
+    </div>
+    <div id="projectMembers" class="admin-project-members"></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>/*__ADMIN_JS__*/</script>

@@ -30,11 +30,26 @@ import pageCss from './ui/styles.css';
 import pageJs from './ui/client.js';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './service/people';
 import { listPlanningTasks, PlanningWorkbook } from './service/planning';
+import { adminAccess, getAdminData, saveUser, deleteUser, saveProjectMember, deleteProjectMember, AdminData } from './service/admin';
+import { AppUser, ProjectMember, UserInput, MemberInput } from './service/admin-model';
+// @ts-ignore
+import adminHtml from './ui/admin.html';
+// @ts-ignore
+import adminCss from './ui/admin.css';
+// @ts-ignore
+import adminJs from './ui/admin.js';
 
-export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
-  const page = String(pageHtml).replace('/*__CSS__*/', String(pageCss)).replace('/*__JS__*/', String(pageJs));
+export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
+  const appUrl = JSON.stringify(ScriptApp.getService().getUrl() || '').replace(/</g, '\\u003c');
+  // `?page=admin` : page Administration (utilisateurs, membres des projets) ; les droits sont vérifiés à chaque appel.
+  const admin = !!(e && e.parameter && e.parameter.page === 'admin');
+  // Remplacements par fonction : un `$` dans le code injecté ne doit pas être interprété.
+  const page = admin
+    ? String(adminHtml).replace('/*__CSS__*/', () => String(pageCss)).replace('/*__ADMIN_CSS__*/', () => String(adminCss))
+      .replace('/*__ADMIN_JS__*/', () => `var APP_URL = ${appUrl};\n` + String(adminJs))
+    : String(pageHtml).replace('/*__CSS__*/', () => String(pageCss)).replace('/*__JS__*/', () => `var APP_URL = ${appUrl};\n` + String(pageJs));
   return HtmlService.createHtmlOutput(page)
-    .setTitle('MyAssistant-Backlog')
+    .setTitle(admin ? 'MyAssistant-Backlog · Administration' : 'MyAssistant-Backlog')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -100,6 +115,25 @@ export const api = {
   /** Pastille de l'en-tête : nom, email et photo de l'utilisateur connecté. */
   getCurrentUser(): CurrentUser {
     return currentUser();
+  },
+  // --- Administration : utilisateurs et membres des projets ---------------------
+  getAdminAccess(): ReturnType<typeof adminAccess> {
+    return adminAccess();
+  },
+  getAdminData(): AdminData {
+    return getAdminData();
+  },
+  saveUser(input: UserInput): AppUser[] {
+    return saveUser(input);
+  },
+  deleteUser(email: string): { users: AppUser[]; members: ProjectMember[] } {
+    return deleteUser(email);
+  },
+  saveProjectMember(input: MemberInput): ProjectMember[] {
+    return saveProjectMember(input);
+  },
+  deleteProjectMember(projectLabelId: string, email: string): ProjectMember[] {
+    return deleteProjectMember(projectLabelId, email);
   },
   /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
   getConfigFields(): ConfigFieldDescriptor[] {
