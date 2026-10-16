@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 09f2142 — 2026-10-16T08:14:45.474Z
+ * Build   : b174642 — 2026-10-16T08:56:27.039Z
  */
-var BUILD_INFO = { sha: '09f2142', date: '2026-10-16T08:14:45.474Z' };
+var BUILD_INFO = { sha: 'b174642', date: '2026-10-16T08:56:27.039Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2083,6 +2083,73 @@ ${stack}`
     return text;
   }
 
+  // src/gtasks/plan.ts
+  var GTASK_PREFIX = "GTASK:";
+  function gtaskSourceUrl(task) {
+    const email = (task.links || []).find((l) => l.type === "email" && l.link);
+    if (email) return email.link;
+    const assigned = task.assignmentInfo && task.assignmentInfo.linkToTask;
+    return assigned || task.webViewLink || "";
+  }
+  function gtaskSourceId(listId, taskId) {
+    return `${GTASK_PREFIX}${listId}:${taskId}`;
+  }
+  function gtaskDueDate(due) {
+    return /^\d{4}-\d{2}-\d{2}/.test(due || "") ? due.slice(0, 10) : "";
+  }
+  function ownsLinkedTask(tasksAccount, currentAccount2) {
+    const owner = String(tasksAccount || "").trim().toLowerCase();
+    return !owner || owner === String(currentAccount2 || "").trim().toLowerCase();
+  }
+  function timeOf(value) {
+    const time = value instanceof Date ? value.getTime() : new Date(value || 0).getTime();
+    return isNaN(time) ? 0 : time;
+  }
+  function legacyKey(value) {
+    const raw = String(value || "").trim();
+    return raw.split(/[:/=]/).pop() || "";
+  }
+  function planTasksSync(tasks, actions) {
+    const bySource = {};
+    const byLegacy = {};
+    const removed = {};
+    actions.forEach((action) => {
+      if (action.deleted) {
+        if (action.sourceId) removed[action.sourceId] = true;
+        return;
+      }
+      if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
+      const key = legacyKey(action.legacyTaskId);
+      if (key && !byLegacy[key]) byLegacy[key] = action;
+    });
+    const plan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [], accountUpdates: [] };
+    tasks.forEach((task) => {
+      if (!task.title || !task.title.trim()) return;
+      const sourceId = gtaskSourceId(task.listId, task.id);
+      const linked = bySource[sourceId];
+      const legacy = byLegacy[task.id];
+      let action = linked;
+      if (legacy && legacy !== linked) {
+        if (linked) plan.duplicates.push(linked.id);
+        plan.linkUpdates.push({ actionId: legacy.id, sourceId });
+        action = legacy;
+      }
+      if (!action) {
+        if (!task.completed && !removed[sourceId]) plan.toCreate.push(task);
+        return;
+      }
+      if (!String(action.tasksAccount || "").trim()) plan.accountUpdates.push(action.id);
+      if (task.sourceUrl && task.sourceUrl !== action.sourceUrl) plan.urlUpdates.push({ actionId: action.id, sourceUrl: task.sourceUrl });
+      if (action.done === task.completed) return;
+      if (timeOf(task.updated) >= timeOf(action.updatedAt)) {
+        plan.backlogUpdates.push({ actionId: action.id, done: task.completed });
+      } else {
+        plan.googleUpdates.push({ listId: task.listId, taskId: task.id, done: action.done });
+      }
+    });
+    return plan;
+  }
+
   // src/service/owners.ts
   function cleanOwners(people) {
     const seen = /* @__PURE__ */ new Set();
@@ -2398,6 +2465,7 @@ ${stack}`
     file: { column: "file", type: "string", aliases: ["File"], autoCreate: true },
     sourceId: { column: "sourceId", type: "string", autoCreate: true },
     sourceUrl: { column: "sourceUrl", type: "string", autoCreate: true },
+    tasksAccount: { column: "tasksAccount", type: "string", autoCreate: true },
     source: { column: "source", type: "string", aliases: ["Source"], autoCreate: true },
     planningTaskRef: { column: "planningTaskRef", type: "string", autoCreate: true },
     planningTask: { column: "planningTask", type: "string", autoCreate: true },
@@ -2461,7 +2529,8 @@ ${stack}`
       planningTask: entity.planningTask || "",
       sourceUrl: entity.sourceUrl || "",
       source: entity.source || "",
-      googleTaskLinked: /^GTASK:/.test(entity.sourceId || "")
+      googleTaskLinked: /^GTASK:/.test(entity.sourceId || ""),
+      tasksAccount: /^GTASK:/.test(entity.sourceId || "") ? entity.tasksAccount || "" : ""
     };
   }
   function matchCode(raw, entries) {
@@ -2609,6 +2678,7 @@ ${stack}`
     repo.softDelete(id);
     const m = /^GTASK:([^:]+):(.+)$/.exec(current.sourceId || "");
     if (!m) return { id, googleTask: "none" };
+    if (!ownsLinkedTask(current.tasksAccount, currentAccount())) return { id, googleTask: "failed" };
     try {
       Tasks.Tasks.remove(m[1], m[2]);
       return { id, googleTask: "deleted" };
@@ -2625,12 +2695,16 @@ ${stack}`
     if (done === isDoneCode(before.statusCode)) return;
     const m = /^GTASK:([^:]+):(.+)$/.exec(after.sourceId || "");
     if (!m) return;
+    if (!ownsLinkedTask(after.tasksAccount, currentAccount())) return;
     try {
       const patch = done ? { status: "completed" } : { status: "needsAction", completed: null };
       Tasks.Tasks.patch(patch, m[1], m[2]);
     } catch (e) {
       console.warn(`Google Task non mise \xE0 jour pour ${after.id} : ${e}`);
     }
+  }
+  function currentAccount() {
+    return String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
   }
   function linkedTaskList(sourceId) {
     const m = /^GTASK:([^:]+):/.exec(sourceId || "");
@@ -2661,11 +2735,13 @@ ${stack}`
     const created = repo.insertManyWithId(plan.map((p, i) => {
       const from = byId[p.fromId];
       let sourceId = "";
-      const listId = linkedTaskList(from.sourceId);
+      let tasksAccount = "";
+      const listId = ownsLinkedTask(from.tasksAccount, currentAccount()) ? linkedTaskList(from.sourceId) : null;
       if (listId) {
         try {
           const task = Tasks.Tasks.insert({ title: from.description, notes: from.comments || "", due: `${p.dueDate}T00:00:00.000Z` }, listId);
           sourceId = `GTASK:${listId}:${task.id}`;
+          tasksAccount = currentAccount();
         } catch (e) {
           console.warn(`Google Task non cr\xE9\xE9e pour l'occurrence suivante de ${from.id} : ${e}`);
         }
@@ -2691,6 +2767,7 @@ ${stack}`
         sourceId,
         sourceUrl: from.sourceUrl || "",
         source: from.source || "",
+        tasksAccount,
         status: "active"
       };
     }));
@@ -2893,68 +2970,6 @@ ${stack}`
     return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS) };
   }
 
-  // src/gtasks/plan.ts
-  var GTASK_PREFIX = "GTASK:";
-  function gtaskSourceUrl(task) {
-    const email = (task.links || []).find((l) => l.type === "email" && l.link);
-    if (email) return email.link;
-    const assigned = task.assignmentInfo && task.assignmentInfo.linkToTask;
-    return assigned || task.webViewLink || "";
-  }
-  function gtaskSourceId(listId, taskId) {
-    return `${GTASK_PREFIX}${listId}:${taskId}`;
-  }
-  function gtaskDueDate(due) {
-    return /^\d{4}-\d{2}-\d{2}/.test(due || "") ? due.slice(0, 10) : "";
-  }
-  function timeOf(value) {
-    const time = value instanceof Date ? value.getTime() : new Date(value || 0).getTime();
-    return isNaN(time) ? 0 : time;
-  }
-  function legacyKey(value) {
-    const raw = String(value || "").trim();
-    return raw.split(/[:/=]/).pop() || "";
-  }
-  function planTasksSync(tasks, actions) {
-    const bySource = {};
-    const byLegacy = {};
-    const removed = {};
-    actions.forEach((action) => {
-      if (action.deleted) {
-        if (action.sourceId) removed[action.sourceId] = true;
-        return;
-      }
-      if (action.sourceId && action.sourceId.indexOf(GTASK_PREFIX) === 0) bySource[action.sourceId] = action;
-      const key = legacyKey(action.legacyTaskId);
-      if (key && !byLegacy[key]) byLegacy[key] = action;
-    });
-    const plan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] };
-    tasks.forEach((task) => {
-      if (!task.title || !task.title.trim()) return;
-      const sourceId = gtaskSourceId(task.listId, task.id);
-      const linked = bySource[sourceId];
-      const legacy = byLegacy[task.id];
-      let action = linked;
-      if (legacy && legacy !== linked) {
-        if (linked) plan.duplicates.push(linked.id);
-        plan.linkUpdates.push({ actionId: legacy.id, sourceId });
-        action = legacy;
-      }
-      if (!action) {
-        if (!task.completed && !removed[sourceId]) plan.toCreate.push(task);
-        return;
-      }
-      if (task.sourceUrl && task.sourceUrl !== action.sourceUrl) plan.urlUpdates.push({ actionId: action.id, sourceUrl: task.sourceUrl });
-      if (action.done === task.completed) return;
-      if (timeOf(task.updated) >= timeOf(action.updatedAt)) {
-        plan.backlogUpdates.push({ actionId: action.id, done: task.completed });
-      } else {
-        plan.googleUpdates.push({ listId: task.listId, taskId: task.id, done: action.done });
-      }
-    });
-    return plan;
-  }
-
   // src/gtasks/index.ts
   var TRIGGER_HANDLER = "onSyncGoogleTasks";
   var AUTO_SYNC_MINUTES = 15;
@@ -3006,7 +3021,7 @@ ${stack}`
       const everything = repo.findAll(true);
       const doneCode = resolveStatusCode("Done").toLowerCase();
       const isDone = (a) => (a.statusCode || "").toLowerCase() === doneCode;
-      const plan = planTasksSync(tasks, everything.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "", legacyTaskId: a.legacyTaskId || "", deleted: a.status === "deleted" })));
+      const plan = planTasksSync(tasks, everything.map((a) => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || "", legacyTaskId: a.legacyTaskId || "", deleted: a.status === "deleted", tasksAccount: a.tasksAccount || "" })));
       const labels = readGmailLabels();
       const projects = Referentiel.projects();
       const projectOf = (listTitle) => {
@@ -3018,6 +3033,7 @@ ${stack}`
         return { projectCode: projects.some((p) => p.code === code) ? code : "", projectLabelId: "" };
       };
       const owner = Session.getEffectiveUser().getEmail();
+      const account = currentAccount();
       const notStarted = resolveStatusCode("Not started");
       const ids = Ids.nextBatch("ACT", plan.toCreate.length);
       repo.insertManyWithId(plan.toCreate.map((task, i) => ({
@@ -3035,6 +3051,7 @@ ${stack}`
         comments: task.notes,
         sourceId: gtaskSourceId(task.listId, task.id),
         sourceUrl: task.sourceUrl,
+        tasksAccount: account,
         status: "active"
       })));
       const doneStatus = resolveStatusCode("Done");
@@ -3047,7 +3064,12 @@ ${stack}`
         patchOf(u.actionId).sourceUrl = u.sourceUrl;
       });
       plan.linkUpdates.forEach((u) => {
-        patchOf(u.actionId).sourceId = u.sourceId;
+        const p = patchOf(u.actionId);
+        p.sourceId = u.sourceId;
+        p.tasksAccount = account;
+      });
+      plan.accountUpdates.forEach((id) => {
+        patchOf(id).tasksAccount = account;
       });
       plan.duplicates.forEach((id) => {
         patchOf(id).status = "deleted";
@@ -5043,6 +5065,8 @@ const STRINGS = {
     'labels.none': 'Aucun label Gmail disponible.',
     'source.open': 'Ouvrir l\\'origine (mail, document ou t\xE2che Google)',
     'source.link': '\u{1F517} Ouvrir l\\'origine de cette t\xE2che',
+    'source.tasksOf': 'Tasks de {name}',
+    'source.account': 'T\xE2che Google de {email}',
     'form.owner': 'Porteur',
     'form.description': 'Description',
     'form.frequency': 'Fr\xE9quence',
@@ -5219,6 +5243,8 @@ const STRINGS = {
     'labels.none': 'No Gmail label available.',
     'source.open': 'Open the origin (email, document or Google task)',
     'source.link': '\u{1F517} Open where this task came from',
+    'source.tasksOf': '{name}\\'s Tasks',
+    'source.account': 'Google task of {email}',
     'form.owner': 'Owner',
     'form.description': 'Description',
     'form.frequency': 'Frequency',
@@ -6637,9 +6663,18 @@ function onLinkAddKey(e) {
 /** Provenance de la carte (\xAB Google Tasks \xBB), cliquable vers l'\xE9l\xE9ment d'origine quand le lien est connu. */
 function sourceLink(action) {
   const url = safeUrl(action.sourceUrl);
-  const label = action.source ? \`\u{1F517} \${escapeHtml(action.source)}\` : '\u{1F517}';
-  if (url) return \`<a class="source-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(t('source.open'))}" onclick="event.stopPropagation()">\${label}</a>\`;
-  return action.source ? \`<span class="badge-item source-link">\${escapeHtml(action.source)}</span>\` : '';
+  const text = sourceText(action);
+  const label = text ? \`\u{1F517} \${escapeHtml(text)}\` : '\u{1F517}';
+  const title = [action.tasksAccount ? t('source.account', { email: action.tasksAccount }) : '', url ? t('source.open') : ''].filter(Boolean).join(' \xB7 ');
+  if (url) return \`<a class="source-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(title)}" onclick="event.stopPropagation()">\${label}</a>\`;
+  return text ? \`<span class="badge-item source-link" title="\${escapeHtml(title)}">\${escapeHtml(text)}</span>\` : '';
+}
+
+/** \xAB Tasks de Paul \xBB quand le compte Google de la t\xE2che li\xE9e est connu, sinon la provenance brute. */
+function sourceText(action) {
+  if (!action.tasksAccount) return action.source || '';
+  const first = String(action.tasksAccount).split('@')[0].split(/[._-]+/)[0] || action.tasksAccount;
+  return t('source.tasksOf', { name: first.charAt(0).toUpperCase() + first.slice(1) });
 }
 
 function showActionSource(action) {
@@ -6647,7 +6682,8 @@ function showActionSource(action) {
   const url = safeUrl(action && action.sourceUrl);
   link.style.display = url ? '' : 'none';
   link.href = url || '#';
-  link.textContent = t('source.link');
+  link.textContent = t('source.link') + (action && action.tasksAccount ? ' \xB7 ' + sourceText(action) : '');
+  link.title = action && action.tasksAccount ? t('source.account', { email: action.tasksAccount }) : '';
 }
 
 function openModalForCreate() {
