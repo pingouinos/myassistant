@@ -62,6 +62,77 @@ const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_
 const readRegistry = (ss: Spreadsheet): RegistryEntry[] => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
 const readMembers = (ss: Spreadsheet): Member[] => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
 
+// --- Cache des lectures de gouvernance -------------------------------------------
+// Chaque appel relisait le classeur central (utilisateurs, registre) puis les
+// membres et la version du classeur projet : une dizaine d'allers-retours avant
+// le moindre travail. Ces onglets changent rarement : ils sont gardés deux
+// minutes dans le cache du script, oubliés à chaque écriture depuis l'app, et
+// relus pour de bon avant de refuser quoi que ce soit (projet inconnu, aucun
+// rôle). Le partage Drive reste vérifié à chaque appel par l'ouverture du classeur.
+
+const CACHE_SECONDS = 120;
+const centralKey = (): string => 'projects:central:v1:' + getConfig().dataSpreadsheetId;
+const workbookKey = (id: string): string => 'projects:wb:v1:' + id;
+
+function cacheGet<T>(key: string): T | null {
+  try {
+    const hit = CacheService.getScriptCache().get(key);
+    return hit ? (JSON.parse(hit) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function cachePut(key: string, value: unknown): void {
+  try {
+    CacheService.getScriptCache().put(key, JSON.stringify(value), CACHE_SECONDS);
+  } catch {
+    // Trop gros pour le cache (100 Ko) : on relira, c'est tout.
+  }
+}
+
+function cacheRemove(key: string): void {
+  try {
+    CacheService.getScriptCache().remove(key);
+  } catch {
+    // Le cache expirera de lui-même.
+  }
+}
+
+interface CentralData { users: AppUser[]; registry: RegistryEntry[] }
+
+function centralData(fresh: boolean): CentralData {
+  if (!fresh) {
+    const hit = cacheGet<CentralData>(centralKey());
+    if (hit) return hit;
+  }
+  const c = central();
+  const data = { users: readUsers(c), registry: readRegistry(c) };
+  cachePut(centralKey(), data);
+  return data;
+}
+
+function forgetCentral(): void {
+  cacheRemove(centralKey());
+}
+
+interface WorkbookData { members: Member[]; version: number }
+
+function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
+  const key = workbookKey(ss.getId());
+  if (!fresh) {
+    const hit = cacheGet<WorkbookData>(key);
+    if (hit) return hit;
+  }
+  const data = { members: readMembers(ss), version: readSchemaVersion(ss) };
+  cachePut(key, data);
+  return data;
+}
+
+function forgetWorkbook(id: string): void {
+  cacheRemove(workbookKey(id));
+}
+
 function assertGlobalAdmin(users: AppUser[]): void {
   if (globalRoleOf(me(), users) !== 'admin') throw new Error('Réservé aux administrateurs de l\'application.');
 }
@@ -80,6 +151,7 @@ export function install(): SessionInfo {
     const next = bootstrapUsers(users, me(), new Date().toISOString());
     if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
   });
+  forgetCentral();
   forgetProjects();
   return session();
 }
@@ -90,9 +162,11 @@ export function session(): SessionInfo {
   let users: AppUser[];
   let registry: RegistryEntry[];
   try {
-    const ss = central();
-    users = readUsers(ss);
-    registry = readRegistry(ss);
+    let data = centralData(false);
+    // Un compte absent du cache (ajouté il y a moins de deux minutes) est relu avant d'être refusé.
+    if (globalRoleOf(email, data.users) === 'none') data = centralData(true);
+    users = data.users;
+    registry = data.registry;
   } catch (e) {
     return { email, globalRole: 'none', setupError: (e as Error).message, projects: [] };
   }
@@ -140,11 +214,14 @@ export interface OpenedProject {
 }
 
 /** Ouvre un projet pour la personne connectée ; échoue fermé si elle n'y a aucun rôle. */
-export function openProject(codeValue: unknown): OpenedProject {
+export function openProject(codeValue: unknown, fresh = false): OpenedProject {
   const code = normalizeCode(codeValue);
-  const c = central();
-  const users = readUsers(c);
-  const entry = readRegistry(c).find(r => r.code === code);
+  let { users, registry } = centralData(fresh);
+  let entry = registry.find(r => r.code === code);
+  if (!entry && !fresh) {
+    ({ users, registry } = centralData(true));
+    entry = registry.find(r => r.code === code);
+  }
   if (!entry) throw new Error(`Projet « ${code} » inconnu.`);
   let ss: Spreadsheet;
   try {
@@ -152,12 +229,21 @@ export function openProject(codeValue: unknown): OpenedProject {
   } catch {
     throw new Error(`Tu n'as pas accès au projet « ${entry.name} ».`);
   }
-  const members = readMembers(ss);
-  const role = projectRoleOf(me(), users, members);
+  let wb = workbookData(ss, fresh);
+  let role = projectRoleOf(me(), users, wb.members);
+  if (role === 'none' && !fresh) {
+    // Relu avant de refuser : le cache peut dater d'avant l'ajout de la personne.
+    users = centralData(true).users;
+    wb = workbookData(ss, true);
+    role = projectRoleOf(me(), users, wb.members);
+  }
   if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
   // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
-  if (canEdit(role) && readSchemaVersion(ss) < SCHEMA_VERSION) withLock(() => upgradeWorkbook(ss));
-  return { entry, ss, users, members, role };
+  if (canEdit(role) && wb.version < SCHEMA_VERSION) {
+    withLock(() => upgradeWorkbook(ss));
+    forgetWorkbook(entry.workbookId);
+  }
+  return { entry, ss, users, members: wb.members, role };
 }
 
 export function info(p: OpenedProject): ProjectInfo {
@@ -208,6 +294,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
       workbookId: ss.getId(), gmailLabelId: '', createdAt: now, createdBy: by
     };
     writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
+    forgetCentral();
     // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
     const file = DriveApp.getFileById(ss.getId());
     users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
@@ -236,11 +323,12 @@ function applySharing(fileId: string, changes: SharingChange[]): void {
 
 function changeMembers(code: unknown, change: (p: OpenedProject, now: string) => Member[]): Member[] {
   return withLock(() => {
-    const p = openProject(code);
+    const p = openProject(code, true);
     if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
     const next = change(p, new Date().toISOString());
     applySharing(p.entry.workbookId, sharingChanges(p.members, next));
     writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+    forgetWorkbook(p.entry.workbookId);
     return next;
   });
 }
@@ -279,6 +367,7 @@ export function saveUser(input: UserInput): AppUser[] {
       file.addViewer(saved.email);
     }
     writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+    forgetCentral();
     const before = users.find(u => u.email === saved.email);
     const wasAdmin = !!(before && before.active && before.role === 'admin');
     const isAdmin = saved.active && saved.role === 'admin';
@@ -327,6 +416,7 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
     }
     try {
       const applied = apply ? withLock(() => upgradeWorkbook(ss)) : undefined;
+      if (apply) forgetWorkbook(entry.workbookId);
       return { ...base, error: '', ...checkWorkbook(ss), applied };
     } catch (e) {
       return { ...base, error: (e as Error).message };

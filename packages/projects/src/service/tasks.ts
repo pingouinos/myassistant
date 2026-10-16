@@ -68,8 +68,7 @@ export function getBoard(code: unknown): Board {
   const p = openProject(code);
   const project = info(p);
   const repo = tasksRepo(p.entry.workbookId);
-  repo.backfillMissingIds();
-  const tasks = repo.findAll().map(toPayload);
+  const tasks = repo.findAllBackfilled().map(toPayload);
   const tree = buildTree(tasks.map(toNode));
   const day = today();
   const rollups: Record<string, Rollup> = {};

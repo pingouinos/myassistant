@@ -252,7 +252,13 @@ export class FakeGas {
     };
     g.LockService = { getScriptLock: () => ({ waitLock: () => undefined, releaseLock: () => undefined }) };
     const caches: Record<string, Record<string, string>> = {};
+    const scriptCache: Record<string, string> = {};
     g.CacheService = {
+      getScriptCache: () => ({
+        get: (k: string) => scriptCache[k] || null,
+        put: (k: string, v: string) => { scriptCache[k] = v; },
+        remove: (k: string) => { delete scriptCache[k]; }
+      }),
       getUserCache: () => {
         const c = (caches[gas.user] = caches[gas.user] || {});
         return { get: (k: string) => c[k] || null, put: (k: string, v: string) => { c[k] = v; }, remove: (k: string) => { delete c[k]; } };
