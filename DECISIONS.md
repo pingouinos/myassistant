@@ -646,8 +646,8 @@ déployeur admin global et admin de chaque projet.
 
 Les notes existantes sont découpées en commentaires. Chaque ligne qui commence par
 une date (« - 14/08/2026 : … », jour/mois/année) ouvre un commentaire daté de ce
-jour, et les lignes suivantes sans date s'y rattachent ; l'auteur est le
-propriétaire de l'action. Le texte placé avant la première date reste en
+jour, et les lignes suivantes sans date s'y rattachent ; l'auteur est celui qui
+lance la migration, puisque ces notes étaient écrites par l'admin du backlog. Le texte placé avant la première date reste en
 Description. Le texte d'origine est gardé dans une colonne `legacyNotes` pour
 contrôle. Les tâches du planner deviennent des tâches au planning du même classeur
 projet, et leurs liens avec les actions (D-026) deviennent des liens parent-enfant.
