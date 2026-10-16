@@ -77,6 +77,23 @@ describe('workspace', () => {
     expect(() => getProject('MIGR')).toThrow(/pas accès/);
   });
 
+  it('gives global admins Drive access to every project, and takes it back', () => {
+    setUpProject();
+    const wb = () => [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+    saveUser({ email: VERA, role: 'admin' });
+    expect(wb().editors.has(VERA)).toBe(true);
+    gas.as(VERA);
+    expect(session().projects.map(p => p.role)).toEqual(['admin']);
+    createProject({ code: 'erp', name: 'ERP' });
+    const erp = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_ERP')!;
+    expect(erp.editors.has(ANN)).toBe(true);
+    gas.as(ANN);
+    saveUser({ email: VERA, role: 'member' });
+    expect(wb().editors.has(VERA)).toBe(false);
+    expect(wb().viewers.has(VERA)).toBe(true); // reste lectrice de MIGR
+    expect(erp.canRead(VERA)).toBe(true); // propriétaire du classeur qu'elle a créé
+  });
+
   it('shares the central workbook with every user', () => {
     setUpProject();
     gas.as(EVE);

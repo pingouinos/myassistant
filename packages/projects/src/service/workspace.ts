@@ -9,10 +9,10 @@
 
 import { getConfig } from '@myassistant/core';
 import {
-  AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, UserInput, MemberInput,
+  AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
   parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
   globalRoleOf, projectRoleOf, canEdit, canManage, bootstrapUsers, upsertUser, upsertMember, removeMember,
-  sharingChanges, normalizeCode, normalizeEmail
+  sharingChanges, normalizeCode, normalizeEmail, driveRoleFor
 } from '../model/access';
 import {
   USERS_SHEET, USERS_HEADERS, REGISTRY_SHEET, REGISTRY_HEADERS, MEMBERS_SHEET, MEMBERS_HEADERS,
@@ -208,6 +208,9 @@ export function createProject(input: ProjectInput): ProjectInfo {
       workbookId: ss.getId(), gmailLabelId: '', createdAt: now, createdBy: by
     };
     writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
+    // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
+    const file = DriveApp.getFileById(ss.getId());
+    users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
     return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole };
   });
   forgetProjects();
@@ -276,8 +279,29 @@ export function saveUser(input: UserInput): AppUser[] {
       file.addViewer(saved.email);
     }
     writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+    const before = users.find(u => u.email === saved.email);
+    const wasAdmin = !!(before && before.active && before.role === 'admin');
+    const isAdmin = saved.active && saved.role === 'admin';
+    if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
     return next;
   });
+}
+
+/**
+ * Un admin global voit tous les projets : il devient éditeur de chaque
+ * classeur. Celui qui ne l'est plus garde seulement l'accès que lui donne son
+ * rôle de membre. Un classeur que l'on ne peut pas partager est laissé tel quel.
+ */
+function syncAdminAccess(c: Spreadsheet, email: string, isAdmin: boolean): void {
+  for (const entry of readRegistry(c)) {
+    try {
+      const member = readMembers(SpreadsheetApp.openById(entry.workbookId)).find(m => m.email === email);
+      const to: DriveRole | null = isAdmin ? 'editor' : member ? driveRoleFor(member.role) : null;
+      applySharing(entry.workbookId, [{ email, to }]);
+    } catch (e) {
+      Logger.log(`Partage de ${entry.code} pour ${email} non modifié : ${(e as Error).message}`);
+    }
+  }
 }
 
 export interface ProjectCheck extends Partial<WorkbookCheck> {
