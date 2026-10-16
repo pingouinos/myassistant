@@ -8,7 +8,13 @@
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
 // @ts-ignore
+import pageCss from './ui/styles.css';
+// @ts-ignore
 import pageJs from './ui/client.js';
+// @ts-ignore
+import ganttCss from './ui/gantt.css';
+// @ts-ignore
+import ganttJs from './ui/gantt.js';
 import {
   ProjectInfo, ProjectInput, SessionInfo,
   createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
@@ -34,8 +40,12 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   };
   // `<` échappé : la valeur vient de l'URL et finit dans un <script>.
   const page = String(pageHtml)
-    .replace('/*__BOOT__*/', () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';')
-    .replace('/*__JS__*/', () => String(pageJs));
+    .replace('/*__CSS__*/', () => String(pageCss))
+    .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
+    .replace('/*__GANTT_JS__*/', () => String(ganttJs))
+    .replace('/*__JS__*/', () => String(pageJs))
+    // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
+    .replace('/*__BOOT__*/', () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';');
   return HtmlService.createHtmlOutput(page)
     .setTitle('MyAssistant-Projects')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
