@@ -609,7 +609,7 @@ qu'utilisateur qui y accède, en accès « tous les utilisateurs du domaine ». 
 appel lit et écrit avec les droits Google de la personne connectée, donc :
 
 - *Les droits réels sont les partages Drive.* `viewer` = lecteur du classeur projet,
-  `editor` et `admin` = éditeurs. L'onglet `Users` du projet décrit les rôles pour
+  `editor` et `admin` = éditeurs. L'onglet `Members` du projet décrit les rôles pour
   l'app ; quand un admin ajoute ou retire un membre dans l'écran Administration,
   l'app change en même temps le partage Drive du classeur, avec les droits de cet
   admin. Ce que Google refuse, l'app le refuse aussi, sans liste à tenir à jour.
@@ -650,7 +650,7 @@ sert pas de source Gemini isolément.
 
 **Écarté — rôles portés par les seules permissions Drive.** Drive ne distingue pas
 un admin de projet d'un éditeur et ne dit pas qui est membre sans lire les partages
-de chaque fichier : l'onglet `Users` du projet reste la liste affichée, le partage
+de chaque fichier : l'onglet `Members` du projet reste la liste affichée, le partage
 Drive celle que Google applique, et l'app écrit toujours les deux ensemble.
 
 **Migration.** Un script découpe `ACTIONS` et `DECISIONS` de `MyAssistant_Data` en
