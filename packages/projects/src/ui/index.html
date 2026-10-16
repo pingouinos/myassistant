@@ -73,12 +73,24 @@
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
     <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>👥</a>
-    <span id="userBadge" class="user-badge" hidden></span>
+    <div class="user-anchor">
+      <button type="button" id="userBadge" class="user-badge" hidden></button>
+      <div class="user-menu" id="userMenu">
+        <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-section">
+          <div class="filter-section-title" data-i18n="gtasks.title"></div>
+          <p class="hint" data-i18n="gtasks.hint"></p>
+          <button type="button" class="btn-secondary" id="btnSyncTasks" data-i18n="gtasks.syncNow"></button>
+          <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+          <p class="hint" id="syncResult" hidden></p>
+        </div>
+      </div>
+    </div>
   </div>
 </header>
 
 <main>
-  <div id="loadingOverlay" class="loading-overlay" role="status">
+  <div id="loadingOverlay" class="loading-overlay visible" role="status">
     <div class="spinner"></div>
     <span data-i18n="toast.loading"></span>
   </div>
@@ -98,7 +110,7 @@
       </div>
       <button type="button" class="modal-close" id="btnCloseTask">&times;</button>
     </div>
-    <div class="task-body">
+    <div class="task-body modal-body">
       <div class="task-main">
         <input type="hidden" id="editTaskId" value="">
         <div class="form-row form-row-3">

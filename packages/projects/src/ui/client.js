@@ -127,7 +127,19 @@ const STRINGS = {
     'toast.loading': 'Chargement…',
     'toast.error': 'Erreur : {message}',
     'toast.nextOccurrence': 'Prochaine occurrence créée pour le {date}.',
-    'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).'
+    'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'Une liste Google Tasks dont le titre est le nom ou le code d\'un projet alimente ce projet, dans les deux sens (terminé / rouvert).',
+    'gtasks.syncNow': 'Synchroniser maintenant',
+    'gtasks.syncing': 'Synchronisation…',
+    'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
+    'gtasks.autoOn': 'Synchro automatique activée.',
+    'gtasks.autoOff': 'Synchro automatique désactivée.',
+    'gtasks.done': '{created} importée(s), {closed} terminée(s), {reopened} rouverte(s).',
+    'gtasks.ignored': 'Listes sans projet : {list}.',
+    'gtasks.ambiguous': 'Listes qui correspondent à plusieurs projets : {list}.',
+    'task.deletedGoogle': '{n} tâche(s) Google Tasks supprimée(s) aussi.',
+    'task.leftGoogle': '{n} tâche(s) Google Tasks d\'autres comptes restent à supprimer par leur propriétaire.'
   },
   en: {
     'project.switch': 'Switch project',
@@ -249,7 +261,19 @@ const STRINGS = {
     'toast.loading': 'Loading…',
     'toast.error': 'Error: {message}',
     'toast.nextOccurrence': 'Next occurrence created for {date}.',
-    'gantt.unavailable': 'The Gantt could not load (library blocked?).'
+    'gantt.unavailable': 'The Gantt could not load (library blocked?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'A Google Tasks list whose title is a project\'s name or code feeds that project, both ways (done / reopened).',
+    'gtasks.syncNow': 'Sync now',
+    'gtasks.syncing': 'Syncing…',
+    'gtasks.auto': 'Automatic sync (every 15 min)',
+    'gtasks.autoOn': 'Automatic sync on.',
+    'gtasks.autoOff': 'Automatic sync off.',
+    'gtasks.done': '{created} imported, {closed} closed, {reopened} reopened.',
+    'gtasks.ignored': 'Lists without a project: {list}.',
+    'gtasks.ambiguous': 'Lists matching several projects: {list}.',
+    'task.deletedGoogle': '{n} Google Tasks task(s) deleted too.',
+    'task.leftGoogle': '{n} Google Tasks task(s) from other accounts are left for their owners to delete.'
   }
 };
 
@@ -416,11 +440,13 @@ function boot() {
   document.getElementById('sortSelect').value = prefs.sort;
   run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
   run('getCurrentUser').then(showUserBadge, () => undefined);
+  wireUserMenu();
 }
 
 function onSession(s) {
   sessionInfo = s;
   me = s.email;
+  if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
   if (s.setupError) {
     const installable = s.globalRole === 'none' && /pas encore installée/.test(s.setupError);
@@ -510,7 +536,7 @@ function setBoard(b) {
 }
 
 function setLoading(on) {
-  document.getElementById('loadingOverlay').hidden = !on;
+  document.getElementById('loadingOverlay').classList.toggle('visible', !!on);
 }
 
 function showEmpty(message, buttons) {
@@ -889,7 +915,6 @@ function openTaskForCreate(ctx) {
     type: '', frequency: '', links: []
   });
   document.getElementById('btnSaveTask').textContent = t('action.create');
-  document.getElementById('modalTaskOpen');
   document.getElementById('taskModal').classList.add('active');
   document.getElementById('inputTitle').focus();
 }
@@ -1127,8 +1152,11 @@ async function deleteCurrentTask() {
   tree = buildTree(board.tasks);
   render();
   try {
-    await run('deleteTask', currentCode, id);
-    showToast(t('task.deleted'));
+    const res = await run('deleteTask', currentCode, id);
+    const extra = [];
+    if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
+    if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
+    showToast([t('task.deleted')].concat(extra).join(' '));
     refreshRollups();
   } catch (err) {
     failure(err);
@@ -1148,9 +1176,10 @@ function loadActivity(taskId, quiet) {
   }, err => { list.innerHTML = `<li class="activity-empty error">${escapeHtml(err.message || String(err))}</li>`; });
 }
 
-function personName(email) {
+/** Nom affiché d'un auteur ; « Toi » pour soi, sauf pour les initiales (`real`). */
+function personName(email, real) {
   if (!email) return '?';
-  if (email === me) return currentLang === 'fr' ? 'Toi' : 'You';
+  if (email === me && !real) return currentLang === 'fr' ? 'Toi' : 'You';
   for (const [name, mail] of ownerEmails) if (mail === email) return name;
   return email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -1184,7 +1213,7 @@ function renderActivity() {
   const list = document.getElementById('activityList');
   if (!activityItems.length) { list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.empty'))}</li>`; return; }
   list.innerHTML = activityItems.map(item => {
-    const who = `<span class="activity-avatar" title="${escapeHtml(item.by)}">${escapeHtml(initials(personName(item.by)))}</span>`;
+    const who = `<span class="activity-avatar" title="${escapeHtml(item.by)}">${escapeHtml(initials(personName(item.by, true)))}</span>`;
     const head = `<span class="activity-who">${escapeHtml(personName(item.by))}</span> <span class="activity-when">${escapeHtml(formatWhen(item.at))}</span>`;
     if (item.kind === 'comment') {
       const mine = item.by === me && canEdit();
@@ -1544,6 +1573,7 @@ function showUserBadge(user) {
   if (!badge || !user || !user.email) return;
   const name = user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' ');
   badge.title = user.name && user.name !== user.email ? user.name + ' · ' + user.email : user.email;
+  document.getElementById('userMenuEmail').textContent = badge.title;
   badge.textContent = initials(name);
   if (user.photoUrl) {
     const img = document.createElement('img');
@@ -1553,6 +1583,56 @@ function showUserBadge(user) {
     img.src = user.photoUrl;
   }
   badge.hidden = false;
+}
+
+// --- Menu utilisateur : synchro Google Tasks (propre à chacun) ------------------
+
+function wireUserMenu() {
+  const menu = document.getElementById('userMenu');
+  document.getElementById('userBadge').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !menu.classList.contains('open');
+    menu.classList.toggle('open', open);
+    if (open) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
+  });
+  menu.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => menu.classList.remove('open'));
+  document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('inputAutoSync').addEventListener('change', e => {
+    const box = e.target;
+    box.disabled = true;
+    run('setTasksAutoSync', box.checked).then(on => {
+      box.disabled = false;
+      box.checked = !!on;
+      showToast(t(on ? 'gtasks.autoOn' : 'gtasks.autoOff'));
+    }, err => { box.disabled = false; box.checked = !box.checked; failure(err); });
+  });
+}
+
+function syncTasks() {
+  const btn = document.getElementById('btnSyncTasks');
+  const out = document.getElementById('syncResult');
+  btn.disabled = true;
+  btn.textContent = t('gtasks.syncing');
+  run('syncGoogleTasks').then(res => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    const lines = [t('gtasks.done', {
+      created: res.created,
+      closed: res.closedInApp + res.closedInGoogle,
+      reopened: res.reopenedInApp + res.reopenedInGoogle
+    })];
+    if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
+    if (res.ignoredLists.length) lines.push(t('gtasks.ignored', { list: res.ignoredLists.join(', ') }));
+    lines.push.apply(lines, res.errors);
+    out.textContent = lines.join(' ');
+    out.hidden = false;
+    if (currentCode) loadBoard(false);
+  }, err => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    failure(err);
+  });
 }
 
 // --- Badges ---------------------------------------------------------------------
@@ -1759,10 +1839,10 @@ function wireEvents() {
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
   document.getElementById('btnFilters').addEventListener('click', e => {
     e.stopPropagation();
-    document.getElementById('filterPanel').classList.toggle('open');
+    document.getElementById('filterPanel').classList.toggle('show');
   });
   document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('open'));
+  document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
   document.getElementById('btnClearFilters').addEventListener('click', () => {
     filters.lots = []; filters.tags = []; filters.priorities = []; filters.owners = [];
     renderFilters();
