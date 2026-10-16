@@ -30,6 +30,10 @@ const footerFunctions = [
   'function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }',
   'function api_saveTag(code, input) { return App.api.saveTag(code, input); }',
   'function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }',
+  'function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }',
+  'function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }',
+  'function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }',
+  'function onGoogleTasksTimer() { return App.onGoogleTasksTimer(); }',
   'function version() { return BUILD_INFO; }'
 ];
 

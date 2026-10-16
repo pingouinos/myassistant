@@ -86,11 +86,62 @@ export class FakeBook {
   deleteSheet(sheet: FakeSheet): void { this.assertCanWrite(); this.sheets = this.sheets.filter(s => s !== sheet); }
 }
 
+/** Une tâche du faux service avancé `Tasks`, telle que l'API la renvoie. */
+export interface FakeGTask {
+  id: string;
+  title: string;
+  notes?: string;
+  due?: string;
+  status: 'needsAction' | 'completed';
+  completed?: string | null;
+  updated: string;
+  deleted?: boolean;
+  links?: Array<{ type: string; link: string }>;
+  webViewLink?: string;
+}
+
+export interface FakeTaskList {
+  id: string;
+  title: string;
+  items: FakeGTask[];
+}
+
+export interface FakeTrigger {
+  id: string;
+  handler: string;
+  minutes: number;
+}
+
 export class FakeGas {
   user = '';
   books = new Map<string, FakeBook>();
   properties: Record<string, string> = {};
+  /** Listes Google Tasks de chaque compte : l'API ne voit que celles du compte courant. */
+  taskLists = new Map<string, FakeTaskList[]>();
+  /** Déclencheurs de chaque compte : getProjectTriggers ne voit que ceux du compte courant. */
+  triggers = new Map<string, FakeTrigger[]>();
   private seq = 0;
+
+  addTaskList(owner: string, title: string): FakeTaskList {
+    const list: FakeTaskList = { id: 'L' + ++this.seq, title, items: [] };
+    this.taskLists.set(owner, (this.taskLists.get(owner) || []).concat([list]));
+    return list;
+  }
+
+  addGTask(list: FakeTaskList, fields: Partial<FakeGTask> & { title: string }): FakeGTask {
+    const id = 'G' + ++this.seq;
+    const task: FakeGTask = { status: 'needsAction', updated: new Date().toISOString(), webViewLink: 'https://tasks.google.com/task/' + id, ...fields, id };
+    list.items.push(task);
+    return task;
+  }
+
+  gtask(owner: string, id: string): FakeGTask | undefined {
+    for (const l of this.taskLists.get(owner) || []) {
+      const t = l.items.find(x => x.id === id);
+      if (t) return t;
+    }
+    return undefined;
+  }
 
   as(email: string): this { this.user = email; return this; }
 
@@ -137,7 +188,62 @@ export class FakeGas {
         };
       }
     };
-    g.Session = { getActiveUser: () => ({ getEmail: () => gas.user }), getScriptTimeZone: () => 'Europe/Paris' };
+    g.Session = {
+      getActiveUser: () => ({ getEmail: () => gas.user }),
+      getEffectiveUser: () => ({ getEmail: () => gas.user }),
+      getScriptTimeZone: () => 'Europe/Paris'
+    };
+    const listOf = (listId: string): FakeTaskList => {
+      const list = (gas.taskLists.get(gas.user) || []).find(l => l.id === listId);
+      if (!list) throw new Error('API call to tasks.tasks failed with error: Not Found');
+      return list;
+    };
+    const taskOf = (listId: string, taskId: string): FakeGTask => {
+      const task = listOf(listId).items.find(t => t.id === taskId && !t.deleted);
+      if (!task) throw new Error('API call to tasks.tasks failed with error: Not Found');
+      return task;
+    };
+    const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+    g.Tasks = {
+      Tasklists: {
+        list: () => ({ items: (gas.taskLists.get(gas.user) || []).map(l => ({ id: l.id, title: l.title })) })
+      },
+      Tasks: {
+        list: (listId: string) => ({ items: listOf(listId).items.map(copy) }),
+        insert: (resource: Partial<FakeGTask>, listId: string) => copy(gas.addGTask(listOf(listId), { ...resource, title: resource.title || '' })),
+        patch: (resource: Partial<FakeGTask>, listId: string, taskId: string) => {
+          const task = taskOf(listId, taskId);
+          Object.assign(task, resource, { updated: new Date().toISOString() });
+          if (resource.status === 'completed' && !task.completed) task.completed = task.updated;
+          return copy(task);
+        },
+        remove: (listId: string, taskId: string) => {
+          taskOf(listId, taskId).deleted = true;
+        }
+      }
+    };
+    const own = (): FakeTrigger[] => {
+      if (!gas.triggers.has(gas.user)) gas.triggers.set(gas.user, []);
+      return gas.triggers.get(gas.user) as FakeTrigger[];
+    };
+    const view = (t: FakeTrigger) => ({ getHandlerFunction: () => t.handler, getUniqueId: () => t.id });
+    g.ScriptApp = {
+      getProjectTriggers: () => own().map(view),
+      deleteTrigger: (t: { getUniqueId: () => string }) => {
+        gas.triggers.set(gas.user, own().filter(x => x.id !== t.getUniqueId()));
+      },
+      newTrigger: (handler: string) => ({
+        timeBased: () => ({
+          everyMinutes: (minutes: number) => ({
+            create: () => {
+              const t = { id: 'trg' + ++gas.seq, handler, minutes };
+              own().push(t);
+              return view(t);
+            }
+          })
+        })
+      })
+    };
     g.LockService = { getScriptLock: () => ({ waitLock: () => undefined, releaseLock: () => undefined }) };
     const caches: Record<string, Record<string, string>> = {};
     g.CacheService = {

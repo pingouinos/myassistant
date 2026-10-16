@@ -17,6 +17,10 @@ describe('nextDueDate', () => {
   it('skips occurrences already past when done late', () => {
     expect(nextDueDate('Weekly', '2026-09-28', '2026-10-14')).toBe('2026-10-19');
   });
+  it('moves at least one step when done ahead of the due date', () => {
+    expect(nextDueDate('Weekly', '2026-10-19', '2026-10-12')).toBe('2026-10-26');
+    expect(nextDueDate('Monthly', '2026-11-30', '2026-10-12')).toBe('2026-12-30');
+  });
   it('starts from today without a due date', () => {
     expect(nextDueDate('Weekly', '', '2026-10-14')).toBe('2026-10-21');
   });

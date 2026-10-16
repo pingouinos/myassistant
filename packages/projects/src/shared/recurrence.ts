@@ -54,8 +54,9 @@ export function nextDueDate(frequency: string | undefined, dueDate: string | und
   const now = parse(today);
   if (!step || !now) return '';
   const base = parse(normalizeDueDate(dueDate)) || now;
+  // Au moins un pas : une tâche terminée en avance ne recrée pas la même échéance.
   let next = base;
-  for (let k = 1; next.getTime() <= now.getTime(); k++) {
+  for (let k = 1; k === 1 || next.getTime() <= now.getTime(); k++) {
     if (step === 'Daily') next = nextWorkingDay(next);
     else if (step === 'Weekly') next = addDays(base, 7 * k);
     else next = addMonths(base, k);
