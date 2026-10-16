@@ -22,6 +22,7 @@ import {
 import { AppUser, Member, MemberInput, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
+import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, NewTaskInput, Tag, TagInput,
   addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity,
@@ -55,6 +56,12 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
 export const api = {
   getSession(): SessionInfo {
     return session();
+  },
+  getCurrentUser(): CurrentUser {
+    return currentUser();
+  },
+  searchPeople(query: string): DirectorySearch {
+    return searchDirectory(query);
   },
   install(): SessionInfo {
     return install();

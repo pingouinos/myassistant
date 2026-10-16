@@ -8,6 +8,8 @@ const buildDate = new Date().toISOString();
 const footerFunctions = [
   'function doGet(e) { return App.doGet(e); }',
   'function api_getSession() { return App.api.getSession(); }',
+  'function api_getCurrentUser() { return App.api.getCurrentUser(); }',
+  'function api_searchPeople(q) { return App.api.searchPeople(q); }',
   'function api_install() { return App.api.install(); }',
   'function api_getProject(code) { return App.api.getProject(code); }',
   'function api_createProject(input) { return App.api.createProject(input); }',
