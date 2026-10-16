@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : c46eda7 — 2026-10-16T14:59:13.931Z
+ * Build   : 4085ebf — 2026-10-16T15:12:29.124Z
  */
-var BUILD_INFO = { sha: 'c46eda7', date: '2026-10-16T14:59:13.931Z' };
+var BUILD_INFO = { sha: '4085ebf', date: '2026-10-16T15:12:29.124Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -246,8 +246,8 @@ var App = (() => {
       </aside>
     </div>
     <div class="modal-footer">
-      <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
       <button type="button" class="btn-secondary" id="btnRemoveTask" data-i18n="action.removeFromProject" data-i18n-title="action.removeFromProjectTitle" hidden></button>
+      <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
       <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
     </div>
