@@ -130,7 +130,7 @@ export function normalizeState(value: unknown): TaskState {
   return hit || 'Not started';
 }
 
-function ownersOf(e: TaskEntity): OwnerPerson[] {
+export function ownersOf(e: TaskEntity): OwnerPerson[] {
   const people = cleanOwners(e.ownerPeople || []);
   return people.length ? people : ownersFromText(e.owner);
 }

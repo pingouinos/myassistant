@@ -34,7 +34,9 @@ import {
   addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity, listTags,
   moveTask, saveTag, setInPlanning, updateTask
 } from './service/tasks';
-import { TasksSyncResult, getTasksAutoSync, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger } from './service/gtasks-sync';
+import {
+  Inbox, TasksSyncResult, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
+} from './service/gtasks-sync';
 
 declare const BUILD_INFO: { sha: string; date: string };
 
@@ -154,6 +156,15 @@ export const api = {
   },
   setTasksAutoSync(enabled: boolean): boolean {
     return setTasksAutoSync(!!enabled);
+  },
+  listInbox(): Inbox {
+    return listInbox();
+  },
+  fileInboxTask(listId: string, taskId: string, code: string, parentId: string): TaskPayload {
+    return fileInboxTask(listId, taskId, code, parentId);
+  },
+  dismissInboxTask(listId: string, taskId: string): void {
+    dismissInboxTask(listId, taskId);
   }
 };
 

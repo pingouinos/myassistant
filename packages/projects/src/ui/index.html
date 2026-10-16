@@ -72,6 +72,7 @@
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
+    <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
     <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>👥</a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
@@ -81,6 +82,7 @@
           <div class="filter-section-title" data-i18n="gtasks.title"></div>
           <p class="hint" data-i18n="gtasks.hint"></p>
           <button type="button" class="btn-secondary" id="btnSyncTasks" data-i18n="gtasks.syncNow"></button>
+          <button type="button" class="btn-secondary" id="btnOpenInbox" data-i18n="inbox.open"></button>
           <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
           <p class="hint" id="syncResult" hidden></p>
         </div>
@@ -210,6 +212,20 @@
       <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
       <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
+    </div>
+  </div>
+</div>
+
+<!-- « À trier » : tâches Google Tasks qu'aucun projet ne connaît encore. -->
+<div class="modal-overlay" id="inboxModal">
+  <div class="modal modal-inbox">
+    <div class="modal-header">
+      <h2 data-i18n="inbox.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseInbox">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" data-i18n="inbox.hint"></p>
+      <div id="inboxBody" class="inbox-list"></div>
     </div>
   </div>
 </div>

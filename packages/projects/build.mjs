@@ -34,6 +34,9 @@ const footerFunctions = [
   'function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }',
   'function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }',
   'function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }',
+  'function api_listInbox() { return App.api.listInbox(); }',
+  'function api_fileInboxTask(listId, taskId, code, parentId) { return App.api.fileInboxTask(listId, taskId, code, parentId); }',
+  'function api_dismissInboxTask(listId, taskId) { return App.api.dismissInboxTask(listId, taskId); }',
   'function onGoogleTasksTimer() { return App.onGoogleTasksTimer(); }',
   'function version() { return BUILD_INFO; }'
 ];

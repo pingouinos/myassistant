@@ -64,3 +64,14 @@ export function insertGoogleTask(listId: string, input: { title: string; notes: 
 export function removeGoogleTask(listId: string, taskId: string): void {
   Tasks.Tasks!.remove(listId, taskId);
 }
+
+export function createTaskList(title: string): { id: string; title: string } {
+  const list = Tasks.Tasklists!.insert({ title });
+  return { id: list.id!, title: list.title || title };
+}
+
+/** Titre et échéance d'une tâche poussée par l'app (échéance vide = retirée). */
+export function patchGoogleTask(listId: string, taskId: string, input: { title: string; due: string }): void {
+  const patch = { title: input.title, due: gtaskDue(input.due) || null } as unknown as GoogleAppsScript.Tasks.Schema.Task;
+  Tasks.Tasks!.patch(patch, listId, taskId);
+}
