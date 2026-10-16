@@ -1509,7 +1509,6 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 }
 .user-menu.open { display: block; }
 .user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
-.user-menu-section { display: flex; flex-direction: column; gap: 8px; }
 .user-menu .btn-secondary { height: 32px; }
 
 .empty-state {
