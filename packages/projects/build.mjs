@@ -7,6 +7,14 @@ const buildDate = new Date().toISOString();
 
 const footerFunctions = [
   'function doGet(e) { return App.doGet(e); }',
+  'function api_getSession() { return App.api.getSession(); }',
+  'function api_install() { return App.api.install(); }',
+  'function api_getProject(code) { return App.api.getProject(code); }',
+  'function api_createProject(input) { return App.api.createProject(input); }',
+  'function api_saveMember(code, input) { return App.api.saveMember(code, input); }',
+  'function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }',
+  'function api_listUsers() { return App.api.listUsers(); }',
+  'function api_saveUser(input) { return App.api.saveUser(input); }',
   'function version() { return BUILD_INFO; }'
 ];
 
