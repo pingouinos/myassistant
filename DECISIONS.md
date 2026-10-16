@@ -528,11 +528,12 @@ gris.
   `DATA_SPREADSHEET_ID`) : gouvernance de l'application. Onglet `Users` (adresse,
   nom, rôle global `admin` | `member`, actif oui/non) et onglet `Projects`, le
   registre (code, nom, couleur, statut, ID du classeur projet, lien facultatif vers
-  un label Gmail). Le registre garde aussi, en copie, qui est membre de quel projet,
-  réécrite à chaque changement de droits, pour afficher « mes projets » sans ouvrir
-  tous les classeurs.
-- **Un classeur par projet** : ses actions, ses décisions, ses tags et ses membres
-  (onglet `Users` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
+  un label Gmail ; onglet `ProjectRegistry`). « Mes projets » s'obtient en ouvrant
+  chaque classeur du registre avec les droits de l'utilisateur (résultat gardé
+  quelques minutes en cache) : une copie des membres dans le classeur central ne
+  pourrait pas être tenue à jour par un admin de projet, qui n'y écrit pas.
+- **Un classeur par projet** : ses tâches, ses tags, son activité et ses membres
+  (onglet `Members` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
   planner applique déjà par classeur (`packages/planner/src/service/access.ts`) : il
   passe dans `core` et sert aux deux modules.
 - **Rôles.** Admin global : tout, y compris créer un projet et gérer les
@@ -583,6 +584,27 @@ tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles p
   n'est lu qu'à l'ouverture d'une carte. L'auteur peut corriger ou supprimer son
   commentaire, pas les changements. Le champ Notes devient une Description (ce
   qu'est la tâche) ; le suivi daté va dans l'Activité.
+- *Plusieurs projets dans une vue, dépendances entre projets (demandé le 2026-10-16,
+  après le reste).* Une vue Portefeuille montre le Kanban ou le Gantt de plusieurs
+  projets choisis, avec le projet sur chaque carte. L'app ouvre chaque classeur avec
+  les droits de la personne connectée, donc chacun ne voit que les projets qu'il peut
+  lire. Ceux qui suivent un déploiement deviennent `viewer` des projets concernés. Une
+  dépendance vers un autre projet est une référence `<code projet>:<ID tâche>` dans la
+  tâche qui attend. Elle ne vise qu'un jalon ou une tâche au planning de l'autre
+  projet, jamais une action : à la maille action, les liens entre projets ne se
+  maintiennent pas. Le Gantt dessine la tâche visée en barre fantôme avec ses dates
+  lues à l'ouverture, et signale le retard quand elle finit après le début de la
+  tâche qui attend. Sans droit de lecture sur l'autre projet, la dépendance s'affiche
+  « projet non accessible », sans dates. Le sens inverse (« qui dépend de moi ») n'est
+  calculé que dans le Portefeuille, sur les projets ouverts.
+- *Évolutions du modèle (demandé le 2026-10-16, dans la V1).* Avec un classeur par
+  projet, un changement de colonnes doit atteindre tous les classeurs. Chacun porte
+  la version de son modèle (onglet caché `_Meta`). Quand un éditeur ou un admin ouvre
+  le projet, l'app applique dans l'ordre les étapes en retard
+  (`packages/projects/src/model/upgrades.ts`). L'Administration liste la version et
+  les colonnes manquantes de chaque classeur et peut tous les mettre à jour. Ajouter
+  un champ crée la colonne ; renommer passe par une étape écrite une fois, l'ancien
+  nom restant lu entre-temps ; aucune colonne n'est supprimée.
 - *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
   `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
   réutilise `core` et la page Administration du backlog. `backlog` et `planner`
@@ -595,7 +617,7 @@ qu'utilisateur qui y accède, en accès « tous les utilisateurs du domaine ». 
 appel lit et écrit avec les droits Google de la personne connectée, donc :
 
 - *Les droits réels sont les partages Drive.* `viewer` = lecteur du classeur projet,
-  `editor` et `admin` = éditeurs. L'onglet `Users` du projet décrit les rôles pour
+  `editor` et `admin` = éditeurs. L'onglet `Members` du projet décrit les rôles pour
   l'app ; quand un admin ajoute ou retire un membre dans l'écran Administration,
   l'app change en même temps le partage Drive du classeur, avec les droits de cet
   admin. Ce que Google refuse, l'app le refuse aussi, sans liste à tenir à jour.
@@ -636,29 +658,33 @@ sert pas de source Gemini isolément.
 
 **Écarté — rôles portés par les seules permissions Drive.** Drive ne distingue pas
 un admin de projet d'un éditeur et ne dit pas qui est membre sans lire les partages
-de chaque fichier : l'onglet `Users` du projet reste la liste affichée, le partage
+de chaque fichier : l'onglet `Members` du projet reste la liste affichée, le partage
 Drive celle que Google applique, et l'app écrit toujours les deux ensemble.
 
-**Migration.** Un script découpe `ACTIONS` et `DECISIONS` de `MyAssistant_Data` en
-un classeur par projet (un par label utilisé), crée le registre et les tags à partir
-des labels Gmail actuels (en gardant leur ID pour la synchro), et inscrit le
-déployeur admin global et admin de chaque projet.
+**Migration (revue le 2026-10-16).** Pas de code de migration dans le dépôt : Sébastien
+reprend lui-même ses actions et ses tâches planner dans les classeurs projet, en
+s'appuyant sur les en-têtes des modèles `.xlsx`. L'app n'a ni colonne ni écran
+propres à cette reprise.
 
-Les notes existantes sont découpées en commentaires. Chaque ligne qui commence par
-une date (« - 14/08/2026 : … », jour/mois/année) ouvre un commentaire daté de ce
-jour, et les lignes suivantes sans date s'y rattachent ; l'auteur est celui qui
-lance la migration, puisque ces notes étaient écrites par l'admin du backlog. Le texte placé avant la première date reste en
-Description. Le texte d'origine est gardé dans une colonne `legacyNotes` pour
-contrôle. Les tâches du planner deviennent des tâches au planning du même classeur
-projet, et leurs liens avec les actions (D-026) deviennent des liens parent-enfant.
+**Étapes (package `packages/projects`).** V1, figée le 2026-10-16 : 1) squelette
+et modèle de l'arbre ; 2) classeurs central et projet, rôles et partage Drive,
+sélecteur de projet, URL par projet ; 3) écran Administration (utilisateurs, projets,
+membres, tags), repris de celui du backlog ; 4) vues Kanban et Gantt, détail de carte
+avec Activité ; 5) synchro Google Tasks par utilisateur, sans laquelle le backlog ne
+peut pas être retiré ; 6) reprise des données par Sébastien (sans code dédié),
+puis retrait de `backlog` et `planner`.
 
-**Étapes (package `packages/projects`).** 1) Squelette et modèle de l'arbre. 2)
-Classeurs central et projet, rôles et partage Drive, sélecteur de projet, URL par
-projet. 3) Écran Administration (utilisateurs, projets, membres, tags), repris de
-celui du backlog. 4) Vues Kanban, Table et Gantt, détail de carte avec Activité. 5)
-Synchro Google Tasks par utilisateur, synchro facultative des tags vers Gmail. 6)
-Script de migration depuis `MyAssistant_Data` et les classeurs planner, puis
-retrait de `backlog` et `planner`.
+Les décisions restent dans le backlog, qui ne sert plus qu'à elles après la
+migration des actions (choisi le 2026-10-16).
+
+Après V1, dans l'ordre où ils sont arrivés, sans engagement : vue Portefeuille et
+dépendances entre projets ; vue Table ; synchro facultative des tags vers Gmail ;
+registre des décisions par projet ; types de tâches par projet (champs propres à
+chaque type). Pour ces types, un onglet `TaskTypes` dans le classeur projet (type,
+champ, libellé, nature, valeurs) est proposé plutôt que des fichiers JSON dans un
+sous-dossier Drive : il voyage et se partage avec le classeur, se modifie sans
+éditeur JSON, et suit les mêmes versions de modèle. Toute
+nouvelle idée s'ajoute à cette liste plutôt qu'au chantier en cours.
 
 ---
 

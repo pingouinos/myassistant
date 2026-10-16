@@ -1,0 +1,211 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { FakeGas } from './fake-gas';
+import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session } from './workspace';
+import {
+  addComment, createTask, deleteComment, deleteTask, editComment, getBoard, listActivity, moveTask, saveTag, setInPlanning, updateTask
+} from './tasks';
+import { getConfig } from '@myassistant/core';
+
+const ANN = 'ann@corp.com'; // admin global
+const PAUL = 'paul@corp.com'; // éditeur du projet
+const VERA = 'vera@corp.com'; // lectrice du projet
+const EVE = 'eve@corp.com'; // utilisatrice sans projet
+
+let gas: FakeGas;
+
+beforeEach(() => {
+  gas = new FakeGas();
+  gas.install();
+  gas.as(ANN);
+  const central = gas.createBook('MyAssistant_Data', ANN);
+  central.parent = 'shared-drive-folder';
+  gas.properties.DATA_SPREADSHEET_ID = central.id;
+  getConfig(true);
+});
+
+function setUpProject(): string {
+  gas.as(ANN);
+  install();
+  [PAUL, VERA, EVE].forEach(email => saveUser({ email, role: 'member' }));
+  createProject({ code: 'migr', name: 'Migration' });
+  saveMember('MIGR', { email: PAUL, role: 'editor' });
+  saveMember('MIGR', { email: VERA, role: 'viewer' });
+  return 'MIGR';
+}
+
+describe('workspace', () => {
+  it('makes the first installer the global admin, then refuses others', () => {
+    expect(session().setupError).toMatch(/pas encore installée/);
+    expect(install().globalRole).toBe('admin');
+    saveUser({ email: PAUL, role: 'member' });
+    gas.as(PAUL);
+    expect(() => install()).toThrow(/administrateurs de l'application/);
+  });
+
+  it('creates a project workbook next to the central one, shared through Drive', () => {
+    setUpProject();
+    const reg = gas.book(gas.properties.DATA_SPREADSHEET_ID).getSheetByName('ProjectRegistry');
+    expect(reg && reg.getLastRow()).toBe(2);
+    const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+    expect(wb.parent).toBe('shared-drive-folder');
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', '_Meta']);
+    expect([...wb.editors]).toEqual([PAUL]);
+    expect([...wb.viewers]).toEqual([VERA]);
+  });
+
+  it('shows each user only the projects they belong to', () => {
+    setUpProject();
+    gas.as(PAUL);
+    expect(session().projects).toEqual([{ code: 'MIGR', name: 'Migration', color: '', role: 'editor' }]);
+    gas.as(EVE);
+    expect(session().projects).toEqual([]);
+    expect(() => getProject('MIGR')).toThrow(/pas accès/);
+    gas.as('stranger@corp.com');
+    expect(session().setupError).toMatch(/pas accès au classeur central/);
+  });
+
+  it('lets only a project admin manage members, and keeps Drive in step', () => {
+    setUpProject();
+    gas.as(PAUL);
+    expect(() => saveMember('MIGR', { email: EVE, role: 'viewer' })).toThrow(/administrateurs de ce projet/);
+    expect(getProject('MIGR').members).toEqual([]);
+    gas.as(ANN);
+    deleteMember('MIGR', VERA);
+    const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+    expect(wb.viewers.has(VERA)).toBe(false);
+    gas.as(VERA);
+    expect(() => getProject('MIGR')).toThrow(/pas accès/);
+  });
+
+  it('gives global admins Drive access to every project, and takes it back', () => {
+    setUpProject();
+    const wb = () => [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+    saveUser({ email: VERA, role: 'admin' });
+    expect(wb().editors.has(VERA)).toBe(true);
+    gas.as(VERA);
+    expect(session().projects.map(p => p.role)).toEqual(['admin']);
+    createProject({ code: 'erp', name: 'ERP' });
+    const erp = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_ERP')!;
+    expect(erp.editors.has(ANN)).toBe(true);
+    gas.as(ANN);
+    saveUser({ email: VERA, role: 'member' });
+    expect(wb().editors.has(VERA)).toBe(false);
+    expect(wb().viewers.has(VERA)).toBe(true); // reste lectrice de MIGR
+    expect(erp.canRead(VERA)).toBe(true); // propriétaire du classeur qu'elle a créé
+  });
+
+  it('shares the central workbook with every user', () => {
+    setUpProject();
+    gas.as(EVE);
+    expect(listUsers().map(u => u.email)).toEqual([ANN, PAUL, VERA, EVE]);
+  });
+});
+
+describe('tasks', () => {
+  it('builds the tree with the planning rules', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot 1', origin: 'gantt', start: '2026-10-01', end: '2026-10-31' });
+    expect(lot.inPlanning).toBe(true);
+    const action = createTask(code, { title: 'Relancer François', origin: 'kanban' });
+    expect(action.inPlanning).toBe(false);
+    const sub = createTask(code, { title: 'Recette', parentId: lot.id, start: '2026-10-05', end: '2026-10-10', progress: 50 });
+    expect(sub.inPlanning).toBe(true); // hérite du parent
+    moveTask(code, action.id, sub.id);
+
+    const board = getBoard(code);
+    expect(board.tasks).toHaveLength(3);
+    expect(board.rollups[lot.id]).toMatchObject({ start: '2026-10-05', end: '2026-10-10', progress: 50, openOutside: 1 });
+  });
+
+  it('cascades the planning flag and refuses a fifth level', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'kanban' });
+    const b = createTask(code, { title: 'B', parentId: a.id });
+    const c = createTask(code, { title: 'C', parentId: b.id });
+    const d = createTask(code, { title: 'D', parentId: c.id });
+    expect(() => createTask(code, { title: 'E', parentId: d.id })).toThrow(/Quatre niveaux/);
+    expect(setInPlanning(code, d.id, true).map(t => t.id).sort()).toEqual([a.id, b.id, c.id, d.id].sort());
+    expect(setInPlanning(code, b.id, false).map(t => t.id).sort()).toEqual([b.id, c.id, d.id].sort());
+    expect(deleteTask(code, b.id).ids.sort()).toEqual([b.id, c.id, d.id].sort());
+    expect(getBoard(code).tasks.map(t => t.id)).toEqual([a.id]);
+  });
+
+  it('logs changes and comments in the activity, newest first', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const t = createTask(code, { title: 'Budget voyage' });
+    updateTask(code, t.id, { state: 'In progress', description: 'pas tracé' });
+    const comment = addComment(code, t.id, 'Demander à François');
+    const items = listActivity(code, t.id);
+    expect(items.map(i => i.kind + ':' + (i.field || i.text))).toEqual(['comment:Demander à François', 'change:state', 'change:created']);
+    expect(items[0].by).toBe(PAUL);
+
+    gas.as(ANN);
+    expect(() => editComment(code, comment.id, 'x')).toThrow(/Seul l'auteur/);
+    gas.as(PAUL);
+    expect(editComment(code, comment.id, 'Demander à François (budget)').text).toMatch(/budget/);
+    deleteComment(code, comment.id);
+    expect(listActivity(code, t.id).some(i => i.kind === 'comment')).toBe(false);
+  });
+
+  it('keeps viewers read-only, in the app and in Drive', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    createTask(code, { title: 'x' });
+    gas.as(VERA);
+    expect(getBoard(code).tasks).toHaveLength(1);
+    expect(() => createTask(code, { title: 'y' })).toThrow(/Lecture seule/);
+    expect(() => saveTag(code, { name: 'Infra' })).toThrow(/Lecture seule/);
+  });
+
+  it('manages the project tags', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const tags = saveTag(code, { name: 'Infra', color: '#16a765' });
+    expect(tags).toMatchObject([{ name: 'Infra', color: '#16a765' }]);
+    expect(() => saveTag(code, { name: 'infra' })).toThrow(/existe déjà/);
+    expect(getBoard(code).tags).toHaveLength(1);
+  });
+});
+
+describe('model upgrades', () => {
+  const projectBook = () => [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+
+  it('stamps new workbooks with the current version', () => {
+    setUpProject();
+    expect(checkWorkbooks(false).projects).toMatchObject([{ code: 'MIGR', version: 1, upToDate: true, error: '' }]);
+  });
+
+  it('brings an old workbook up to date when an editor opens it, not a viewer', () => {
+    const code = setUpProject();
+    const wb = projectBook();
+    // Classeur « ancien » : sans version, et sans la colonne milestone.
+    wb.sheets = wb.sheets.filter(s => s.getName() !== '_Meta');
+    const tasks = wb.getSheetByName('Tasks')!;
+    const i = (tasks.data[0] as string[]).indexOf('milestone');
+    tasks.data[0].splice(i, 1);
+    gas.as(VERA);
+    getProject(code);
+    expect(wb.getSheetByName('_Meta')).toBeNull();
+    gas.as(ANN);
+    const before = checkWorkbooks(false).projects[0];
+    expect(before).toMatchObject({ version: 0, upToDate: false, missing: { Tasks: ['milestone'] } });
+    gas.as(PAUL);
+    getProject(code);
+    expect((tasks.data[0] as string[]).indexOf('milestone')).toBeGreaterThan(-1);
+    gas.as(ANN);
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 1, upToDate: true });
+  });
+
+  it('lets a global admin update every workbook at once', () => {
+    setUpProject();
+    projectBook().sheets = projectBook().sheets.filter(s => s.getName() !== '_Meta');
+    const out = checkWorkbooks(true).projects[0];
+    expect(out.applied).toEqual(['v1 : Modèle initial : Tasks, Members, Tags, Activity.']);
+    expect(out.upToDate).toBe(true);
+    gas.as(PAUL);
+    expect(() => checkWorkbooks(false)).toThrow(/administrateurs de l'application/);
+  });
+});

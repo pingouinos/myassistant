@@ -1,19 +1,163 @@
 /**
  * Point d'entrée du module `projects` : backlog et planning fusionnés en une
- * seule liste de tâches par projet (DECISIONS.md D-030). Squelette pour
- * l'instant ; il remplacera `backlog` et `planner` une fois les données migrées.
+ * seule liste de tâches par projet (DECISIONS.md D-030). Il remplacera
+ * `backlog` et `planner` une fois les données migrées.
  * Toute fonction exportée ici doit être répercutée dans le `footer` de build.mjs.
  */
 
 // @ts-ignore -- loader "text" (esbuild), voir build.mjs
 import pageHtml from './ui/index.html';
+// @ts-ignore
+import pageCss from './ui/styles.css';
+// @ts-ignore
+import pageJs from './ui/client.js';
+// @ts-ignore
+import ganttCss from './ui/gantt.css';
+// @ts-ignore
+import ganttJs from './ui/gantt.js';
+// @ts-ignore
+import adminHtml from './ui/admin.html';
+// @ts-ignore
+import adminCss from './ui/admin.css';
+// @ts-ignore
+import adminJs from './ui/admin.js';
+import {
+  ProjectCheck, ProjectInfo, ProjectInput, SessionInfo,
+  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
+} from './service/workspace';
+import { AppUser, Member, MemberInput, UserInput } from './model/access';
+import { TaskInput, TaskPayload } from './model/task';
+import { ActivityItem } from './model/activity';
+import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
+import {
+  Board, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate,
+  addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity, listTags,
+  moveTask, saveTag, setInPlanning, updateTask
+} from './service/tasks';
+import { TasksSyncResult, getTasksAutoSync, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger } from './service/gtasks-sync';
 
 declare const BUILD_INFO: { sha: string; date: string };
 
-export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
-  const page = String(pageHtml).replace('__BUILD__', BUILD_INFO.sha);
+/** `?projet=<code>` ouvre directement ce projet ; les droits sont vérifiés au premier appel. */
+export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
+  const params = (e && e.parameter) || {};
+  const boot = {
+    build: BUILD_INFO.sha,
+    appUrl: ScriptApp.getService().getUrl(),
+    project: String(params.projet || params.project || '')
+  };
+  const bootJs = () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
+  // `?page=admin` : administration (projets, membres, tags, utilisateurs) ; chaque appel revérifie les droits.
+  if (params.page === 'admin') {
+    const admin = String(adminHtml)
+      .replace('/*__CSS__*/', () => String(pageCss))
+      .replace('/*__ADMIN_CSS__*/', () => String(adminCss))
+      .replace('/*__ADMIN_JS__*/', () => String(adminJs))
+      .replace('/*__BOOT__*/', bootJs);
+    return HtmlService.createHtmlOutput(admin)
+      .setTitle('MyAssistant-Projects · Administration')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  // `<` échappé : la valeur vient de l'URL et finit dans un <script>.
+  const page = String(pageHtml)
+    .replace('/*__CSS__*/', () => String(pageCss))
+    .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
+    .replace('/*__GANTT_JS__*/', () => String(ganttJs))
+    .replace('/*__JS__*/', () => String(pageJs))
+    // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
+    .replace('/*__BOOT__*/', bootJs);
   return HtmlService.createHtmlOutput(page)
     .setTitle('MyAssistant-Projects')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+export const api = {
+  getSession(): SessionInfo {
+    return session();
+  },
+  getCurrentUser(): CurrentUser {
+    return currentUser();
+  },
+  searchPeople(query: string): DirectorySearch {
+    return searchDirectory(query);
+  },
+  install(): SessionInfo {
+    return install();
+  },
+  getProject(code: string): ProjectInfo {
+    return getProject(code);
+  },
+  createProject(input: ProjectInput): ProjectInfo {
+    return createProject(input);
+  },
+  saveMember(code: string, input: MemberInput): Member[] {
+    return saveMember(code, input);
+  },
+  deleteMember(code: string, email: string): Member[] {
+    return deleteMember(code, email);
+  },
+  listUsers(): AppUser[] {
+    return listUsers();
+  },
+  saveUser(input: UserInput): AppUser[] {
+    return saveUser(input);
+  },
+  checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
+    return checkWorkbooks(!!apply);
+  },
+  getBoard(code: string): Board {
+    return getBoard(code);
+  },
+  createTask(code: string, input: NewTaskInput): TaskPayload {
+    return createTask(code, input);
+  },
+  updateTask(code: string, id: string, input: TaskInput): TaskUpdate {
+    return updateTask(code, id, input);
+  },
+  moveTask(code: string, id: string, parentId: string, order?: number): TaskPayload[] {
+    return moveTask(code, id, parentId, order);
+  },
+  setInPlanning(code: string, id: string, value: boolean): TaskPayload[] {
+    return setInPlanning(code, id, value);
+  },
+  deleteTask(code: string, id: string): TaskDeletion {
+    return deleteTask(code, id);
+  },
+  listActivity(code: string, taskId: string): ActivityItem[] {
+    return listActivity(code, taskId);
+  },
+  addComment(code: string, taskId: string, text: string): ActivityItem {
+    return addComment(code, taskId, text);
+  },
+  editComment(code: string, id: string, text: string): ActivityItem {
+    return editComment(code, id, text);
+  },
+  deleteComment(code: string, id: string): string {
+    return deleteComment(code, id);
+  },
+  listTags(code: string): Tag[] {
+    return listTags(code);
+  },
+  saveTag(code: string, input: TagInput): Tag[] {
+    return saveTag(code, input);
+  },
+  deleteTag(code: string, id: string): Tag[] {
+    return deleteTag(code, id);
+  },
+  syncGoogleTasks(): TasksSyncResult {
+    return syncGoogleTasks();
+  },
+  getTasksAutoSync(): boolean {
+    return getTasksAutoSync();
+  },
+  setTasksAutoSync(enabled: boolean): boolean {
+    return setTasksAutoSync(!!enabled);
+  }
+};
+
+/** Déclencheur horaire de la synchro Google Tasks (nom fixé par TASKS_TRIGGER_HANDLER). */
+export function onGoogleTasksTimer(): void {
+  syncGoogleTasksTrigger();
 }

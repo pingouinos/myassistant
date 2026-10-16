@@ -1,0 +1,71 @@
+/**
+ * Activité d'une carte (DECISIONS.md D-030) : commentaires et changements,
+ * dans l'onglet `Activity` du classeur projet, en ajout seul. Cœur pur.
+ */
+
+import { Entity, Schema } from '@myassistant/core';
+
+export type ActivityKind = 'comment' | 'change';
+
+export interface ActivityEntity extends Entity {
+  taskId: string;
+  /** Date de l'évènement (ISO) ; pour une note migrée, le jour qu'elle portait. */
+  at: string;
+  by: string;
+  kind: string;
+  field: string;
+  before: string;
+  after: string;
+  text: string;
+}
+
+const s = (column: string) => ({ column, type: 'string' as const, autoCreate: true });
+
+export const ACTIVITY_SCHEMA: Schema<ActivityEntity> = {
+  id: s('id'),
+  taskId: s('taskId'),
+  at: s('at'),
+  by: s('by'),
+  kind: s('kind'),
+  field: s('field'),
+  before: s('before'),
+  after: s('after'),
+  text: s('text'),
+  createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
+  updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
+  status: s('status')
+};
+
+export interface ActivityItem {
+  id: string;
+  taskId: string;
+  at: string;
+  by: string;
+  kind: ActivityKind;
+  field: string;
+  before: string;
+  after: string;
+  text: string;
+  /** Modifié après coup (commentaire corrigé). */
+  edited: boolean;
+}
+
+export function toItem(e: ActivityEntity): ActivityItem {
+  return {
+    id: e.id,
+    taskId: e.taskId,
+    at: String(e.at || e.createdAt || ''),
+    by: String(e.by || ''),
+    kind: e.kind === 'change' ? 'change' : 'comment',
+    field: e.field || '',
+    before: e.before || '',
+    after: e.after || '',
+    text: e.text || '',
+    edited: !!e.updatedAt && !!e.createdAt && String(e.updatedAt) !== String(e.createdAt)
+  };
+}
+
+/** Plus récent d'abord ; à égalité, l'ordre d'écriture inverse. */
+export function sortActivity(items: ActivityItem[]): ActivityItem[] {
+  return items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.at < b.it.at ? 1 : a.it.at > b.it.at ? -1 : b.i - a.i)).map(x => x.it);
+}

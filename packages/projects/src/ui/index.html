@@ -1,18 +1,229 @@
 <!DOCTYPE html>
 <html>
-  <head>
-    <base target="_top">
-    <style>
-      body { font-family: system-ui, sans-serif; margin: 0; padding: 32px 16px; background: #f4f5f7; color: #172b4d; }
-      main { max-width: 560px; margin: 0 auto; }
-      small { color: #6b778c; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>MyAssistant Projects</h1>
-      <p>Backlog et planning réunis par projet. En construction.</p>
-      <small>Build __BUILD__</small>
-    </main>
-  </body>
+<head>
+<base target="_top">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
+      onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
+<style>/*__CSS__*/</style>
+<style>/*__GANTT_CSS__*/</style>
+</head>
+<body>
+<header>
+  <div class="logo-area">
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
+    <select id="projectSelect" class="project-select" data-i18n-title="project.switch"></select>
+    <span id="roleBadge" class="role-badge" hidden></span>
+  </div>
+
+  <div class="filters-area" id="boardTools" hidden>
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder">
+    </div>
+    <div class="filter-anchor">
+      <button type="button" class="btn-filter" id="btnFilters">
+        <span class="filter-icon">☰</span><span data-i18n="filter.button"></span><span class="filter-count" id="filterCount"></span>
+      </button>
+      <div class="filter-panel" id="filterPanel">
+        <div class="filter-panel-head">
+          <span data-i18n="filter.button"></span>
+          <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.lot"></span></div>
+          <div class="filter-list" id="lotMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.tags"></span></div>
+          <div class="filter-list" id="tagMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.priority"></span></div>
+          <div class="filter-list" id="priorityMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.owner"></span></div>
+          <div class="filter-list" id="ownerMenu"></div>
+        </div>
+      </div>
+    </div>
+
+    <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
+      <option value="collapsed" data-i18n="subtasks.collapsed"></option>
+      <option value="expanded" data-i18n="subtasks.expanded"></option>
+      <option value="separate" data-i18n="subtasks.separate"></option>
+    </select>
+
+    <select id="sortSelect" class="sort-select" data-i18n-title="sort.title">
+      <option value="priority" data-i18n="sort.priority"></option>
+      <option value="due" data-i18n="sort.due"></option>
+      <option value="order" data-i18n="sort.order"></option>
+    </select>
+
+    <div class="view-toggle">
+      <button id="btnKanbanView" class="active" data-view="kanban">Kanban</button>
+      <button id="btnGanttView" data-view="gantt">Gantt</button>
+    </div>
+
+    <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
+  </div>
+  <div class="header-end">
+    <div class="lang-switch" id="lang-switch">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>👥</a>
+    <div class="user-anchor">
+      <button type="button" id="userBadge" class="user-badge" hidden></button>
+      <div class="user-menu" id="userMenu">
+        <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-section">
+          <div class="filter-section-title" data-i18n="gtasks.title"></div>
+          <p class="hint" data-i18n="gtasks.hint"></p>
+          <button type="button" class="btn-secondary" id="btnSyncTasks" data-i18n="gtasks.syncNow"></button>
+          <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+          <p class="hint" id="syncResult" hidden></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="loadingOverlay" class="loading-overlay visible" role="status">
+    <div class="spinner"></div>
+    <span data-i18n="toast.loading"></span>
+  </div>
+  <div id="emptyState" class="empty-state" hidden></div>
+  <div id="kanbanView" class="kanban-board"></div>
+  <div id="ganttView" class="gantt-view" hidden></div>
+</main>
+
+<!-- Détail d'une carte, à la ClickUp : champs à gauche, Activité à droite. -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal modal-task">
+    <div class="modal-header">
+      <div class="task-head">
+        <div class="breadcrumb" id="taskBreadcrumb"></div>
+        <input type="text" id="inputTitle" class="title-input" maxlength="300" data-i18n-placeholder="placeholder.title">
+        <a id="taskSourceLink" class="source-link-row" target="_blank" rel="noopener" hidden></a>
+      </div>
+      <button type="button" class="modal-close" id="btnCloseTask">&times;</button>
+    </div>
+    <div class="task-body modal-body">
+      <div class="task-main">
+        <input type="hidden" id="editTaskId" value="">
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label for="inputState" data-i18n="form.state"></label>
+            <select id="inputState"></select>
+          </div>
+          <div class="form-group">
+            <label for="inputPriority" data-i18n="form.priority"></label>
+            <select id="inputPriority">
+              <option value="P0">P0</option><option value="P1">P1</option><option value="P2" selected>P2</option><option value="P3">P3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inputDue" data-i18n="form.due"></label>
+            <input type="date" id="inputDue">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="form.owner"></label>
+          <div id="inputOwnerPicker" class="chip-picker owner-picker"></div>
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="form.tags"></label>
+          <div id="inputTagsPicker" class="chip-picker"></div>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label for="inputParent" data-i18n="form.parent"></label>
+            <select id="inputParent"></select>
+          </div>
+          <div class="form-group">
+            <label for="inputFrequency" data-i18n="form.frequency"></label>
+            <select id="inputFrequency"></select>
+          </div>
+          <div class="form-group">
+            <label data-i18n="form.nature"></label>
+            <div id="inputTypePicker" class="chip-picker"></div>
+          </div>
+        </div>
+
+        <div class="planning-box">
+          <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
+          <div class="form-row form-row-3" id="planningFields">
+            <div class="form-group">
+              <label for="inputStart" data-i18n="form.start"></label>
+              <input type="date" id="inputStart">
+            </div>
+            <div class="form-group">
+              <label for="inputEnd" data-i18n="form.end"></label>
+              <input type="date" id="inputEnd">
+            </div>
+            <div class="form-group">
+              <label for="inputProgress" data-i18n="form.progress"></label>
+              <input type="number" id="inputProgress" min="0" max="100" step="5">
+            </div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="inputMilestone"> <span data-i18n="form.milestone"></span></label>
+          <p class="hint" id="rollupHint" hidden></p>
+        </div>
+
+        <div class="form-group">
+          <label for="inputDescription" data-i18n="form.description"></label>
+          <textarea id="inputDescription" rows="4" data-i18n-placeholder="placeholder.description"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label><span data-i18n="form.links"></span> <span id="linksCount"></span></label>
+          <div id="linksGrid" class="links-grid"></div>
+          <div id="linkAddForm" class="link-add-form" hidden>
+            <input type="url" id="inputLinkUrl" data-i18n-placeholder="links.urlPlaceholder">
+            <input type="text" id="inputLinkTitle" data-i18n-placeholder="links.titlePlaceholder">
+            <button type="button" class="btn-primary" id="btnAddLink" data-i18n="links.addButton"></button>
+          </div>
+        </div>
+
+        <div class="form-group" id="subtasksBox">
+          <label><span data-i18n="form.subtasks"></span> <span id="subtasksCount"></span></label>
+          <ul id="subtasksList" class="subtask-list"></ul>
+          <input type="text" id="inputNewSubtask" class="subtask-add" data-i18n-placeholder="subtasks.addPlaceholder">
+        </div>
+      </div>
+
+      <aside class="task-activity">
+        <h4 data-i18n="activity.title"></h4>
+        <div class="comment-box">
+          <textarea id="inputComment" rows="2" data-i18n-placeholder="activity.placeholder"></textarea>
+          <button type="button" class="btn-primary" id="btnAddComment" data-i18n="activity.send"></button>
+        </div>
+        <ul id="activityList" class="activity-list"></ul>
+      </aside>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
+      <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>
+<script>
+  if (typeof window.gantt === 'undefined') {
+    document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
+  }
+</script>
+<script>/*__BOOT__*/</script>
+<script>/*__GANTT_JS__*/</script>
+<script>/*__JS__*/</script>
+</body>
 </html>

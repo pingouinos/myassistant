@@ -1,0 +1,336 @@
+/**
+ * Classeur central et classeurs projet (DECISIONS.md D-030).
+ *
+ * Tout s'exécute avec les droits Google de la personne connectée : un
+ * classeur qu'elle ne peut pas ouvrir n'existe pas pour elle. Les règles
+ * que Drive ne porte pas (admin de projet, utilisateur inactif) sont dans
+ * model/access.ts et vérifiées ici, côté serveur, à chaque appel.
+ */
+
+import { getConfig } from '@myassistant/core';
+import {
+  AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
+  parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
+  globalRoleOf, projectRoleOf, canEdit, canManage, bootstrapUsers, upsertUser, upsertMember, removeMember,
+  sharingChanges, normalizeCode, normalizeEmail, driveRoleFor
+} from '../model/access';
+import {
+  USERS_SHEET, USERS_HEADERS, REGISTRY_SHEET, REGISTRY_HEADERS, MEMBERS_SHEET, MEMBERS_HEADERS,
+  PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX
+} from '../model/schema';
+import { ensureSheet, readRows, withLock, writeRows } from './sheets';
+import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
+
+type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
+
+export interface ProjectSummary {
+  code: string;
+  name: string;
+  color: string;
+  role: ProjectRole;
+}
+
+export interface SessionInfo {
+  email: string;
+  globalRole: GlobalRole | 'none';
+  /** Vide si l'app est prête ; sinon, ce qu'il manque. */
+  setupError: string;
+  projects: ProjectSummary[];
+}
+
+export interface ProjectInfo extends ProjectSummary {
+  workbookUrl: string;
+  /** Liste des membres, seulement pour un admin du projet. */
+  members: Member[];
+}
+
+export function me(): string {
+  return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
+}
+
+function central(): Spreadsheet {
+  const id = getConfig().dataSpreadsheetId;
+  if (!id) throw new Error('Le classeur central n\'est pas configuré : renseigne DATA_SPREADSHEET_ID dans les propriétés du script.');
+  try {
+    return SpreadsheetApp.openById(id);
+  } catch {
+    throw new Error('Tu n\'as pas accès au classeur central : demande à un administrateur de t\'ajouter comme utilisateur.');
+  }
+}
+
+const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
+const readRegistry = (ss: Spreadsheet): RegistryEntry[] => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
+const readMembers = (ss: Spreadsheet): Member[] => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
+
+function assertGlobalAdmin(users: AppUser[]): void {
+  if (globalRoleOf(me(), users) !== 'admin') throw new Error('Réservé aux administrateurs de l\'application.');
+}
+
+/**
+ * Prépare le classeur central. La première personne qui l'installe devient
+ * administrateur global ; ensuite, seul un administrateur global peut relancer.
+ */
+export function install(): SessionInfo {
+  withLock(() => {
+    const ss = central();
+    const users = readUsers(ss);
+    if (users.length) assertGlobalAdmin(users);
+    ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
+    ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
+    const next = bootstrapUsers(users, me(), new Date().toISOString());
+    if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+  });
+  forgetProjects();
+  return session();
+}
+
+/** Qui est connecté et quels projets il peut ouvrir (mis en cache quelques minutes par utilisateur). */
+export function session(): SessionInfo {
+  const email = me();
+  let users: AppUser[];
+  let registry: RegistryEntry[];
+  try {
+    const ss = central();
+    users = readUsers(ss);
+    registry = readRegistry(ss);
+  } catch (e) {
+    return { email, globalRole: 'none', setupError: (e as Error).message, projects: [] };
+  }
+  if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', projects: [] };
+  const globalRole = globalRoleOf(email, users);
+  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', projects: [] };
+  return { email, globalRole, setupError: '', projects: myProjects(users, registry) };
+}
+
+const CACHE_KEY = 'projects:mine:v1';
+
+function forgetProjects(): void {
+  CacheService.getUserCache().remove(CACHE_KEY);
+}
+
+/** Ouvre chaque classeur du registre : ceux que Drive refuse, ou où l'on n'a aucun rôle, sont ignorés. */
+function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary[] {
+  const cache = CacheService.getUserCache();
+  const hit = cache.get(CACHE_KEY);
+  if (hit) return JSON.parse(hit) as ProjectSummary[];
+  const email = me();
+  const out: ProjectSummary[] = [];
+  for (const entry of registry) {
+    if (entry.status !== 'active') continue;
+    let members: Member[];
+    try {
+      members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+    } catch {
+      continue;
+    }
+    const role = projectRoleOf(email, users, members);
+    if (role !== 'none') out.push({ code: entry.code, name: entry.name, color: entry.color, role });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  cache.put(CACHE_KEY, JSON.stringify(out), 300);
+  return out;
+}
+
+export interface OpenedProject {
+  entry: RegistryEntry;
+  ss: Spreadsheet;
+  users: AppUser[];
+  members: Member[];
+  role: ProjectRole;
+}
+
+/** Ouvre un projet pour la personne connectée ; échoue fermé si elle n'y a aucun rôle. */
+export function openProject(codeValue: unknown): OpenedProject {
+  const code = normalizeCode(codeValue);
+  const c = central();
+  const users = readUsers(c);
+  const entry = readRegistry(c).find(r => r.code === code);
+  if (!entry) throw new Error(`Projet « ${code} » inconnu.`);
+  let ss: Spreadsheet;
+  try {
+    ss = SpreadsheetApp.openById(entry.workbookId);
+  } catch {
+    throw new Error(`Tu n'as pas accès au projet « ${entry.name} ».`);
+  }
+  const members = readMembers(ss);
+  const role = projectRoleOf(me(), users, members);
+  if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
+  // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
+  if (canEdit(role) && readSchemaVersion(ss) < SCHEMA_VERSION) withLock(() => upgradeWorkbook(ss));
+  return { entry, ss, users, members, role };
+}
+
+export function info(p: OpenedProject): ProjectInfo {
+  return {
+    code: p.entry.code,
+    name: p.entry.name,
+    color: p.entry.color,
+    role: p.role,
+    workbookUrl: p.ss.getUrl(),
+    members: canManage(p.role) ? p.members : []
+  };
+}
+
+export function getProject(code: unknown): ProjectInfo {
+  return info(openProject(code));
+}
+
+export interface ProjectInput { code: unknown; name: unknown; color?: unknown }
+
+/**
+ * Crée le classeur d'un projet à côté du classeur central (même dossier,
+ * donc même Drive partagé), l'inscrit au registre, et fait de son créateur
+ * le premier admin du projet. Réservé aux administrateurs globaux.
+ */
+export function createProject(input: ProjectInput): ProjectInfo {
+  const code = normalizeCode(input.code);
+  const name = String(input.name || '').trim();
+  if (!name) throw new Error('Donne un nom au projet.');
+  const result = withLock(() => {
+    const c = central();
+    const users = readUsers(c);
+    assertGlobalAdmin(users);
+    const registry = readRegistry(c);
+    if (registry.some(r => r.code === code)) throw new Error(`Le code « ${code} » est déjà pris.`);
+
+    const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
+    const parents = DriveApp.getFileById(c.getId()).getParents();
+    if (parents.hasNext()) DriveApp.getFileById(ss.getId()).moveTo(parents.next());
+    upgradeWorkbook(ss);
+    const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && PROJECT_SHEETS.every(([n]) => n !== s.getName()));
+    if (blankFirst) ss.deleteSheet(blankFirst);
+
+    const now = new Date().toISOString();
+    const by = me();
+    writeRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS, [memberRow({ email: by, role: 'admin', updatedAt: now, updatedBy: by })]);
+    const entry: RegistryEntry = {
+      code, name, color: String(input.color || '').trim(), status: 'active',
+      workbookId: ss.getId(), gmailLabelId: '', createdAt: now, createdBy: by
+    };
+    writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
+    // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
+    const file = DriveApp.getFileById(ss.getId());
+    users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
+    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole };
+  });
+  forgetProjects();
+  return info(result);
+}
+
+/** Pose ou retire les partages Drive ; en cas de refus de Google, rien n'est écrit dans `Members`. */
+function applySharing(fileId: string, changes: SharingChange[]): void {
+  if (!changes.length) return;
+  const file = DriveApp.getFileById(fileId);
+  for (const ch of changes) {
+    if (ch.to === 'editor') {
+      file.addEditor(ch.email);
+    } else {
+      try { file.removeEditor(ch.email); } catch { /* n'était pas éditeur */ }
+      if (ch.to === 'viewer') file.addViewer(ch.email);
+      else {
+        try { file.removeViewer(ch.email); } catch { /* n'était pas lecteur */ }
+      }
+    }
+  }
+}
+
+function changeMembers(code: unknown, change: (p: OpenedProject, now: string) => Member[]): Member[] {
+  return withLock(() => {
+    const p = openProject(code);
+    if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
+    const next = change(p, new Date().toISOString());
+    applySharing(p.entry.workbookId, sharingChanges(p.members, next));
+    writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+    return next;
+  });
+}
+
+export function saveMember(code: unknown, input: MemberInput): Member[] {
+  return changeMembers(code, (p, now) => upsertMember(p.members, p.users, input, now, me()));
+}
+
+export function deleteMember(code: unknown, email: unknown): Member[] {
+  return changeMembers(code, p => removeMember(p.members, email));
+}
+
+/** Utilisateurs de l'application : pour un admin global, ou un admin de projet qui choisit des membres. */
+export function listUsers(): AppUser[] {
+  const users = readUsers(central());
+  if (globalRoleOf(me(), users) === 'none') throw new Error('Réservé aux utilisateurs de l\'application.');
+  return users;
+}
+
+/**
+ * Ajoute ou modifie un utilisateur. Le classeur central lui est partagé en
+ * lecture (en écriture pour un admin global) : il doit pouvoir lire la liste
+ * des utilisateurs et le registre des projets.
+ */
+export function saveUser(input: UserInput): AppUser[] {
+  return withLock(() => {
+    const c = central();
+    const users = readUsers(c);
+    assertGlobalAdmin(users);
+    const next = upsertUser(users, input, new Date().toISOString(), me());
+    const saved = next.find(u => u.email === normalizeEmail(input.email)) as AppUser;
+    const file = DriveApp.getFileById(c.getId());
+    if (saved.role === 'admin') file.addEditor(saved.email);
+    else {
+      try { file.removeEditor(saved.email); } catch { /* n'était pas éditeur */ }
+      file.addViewer(saved.email);
+    }
+    writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+    const before = users.find(u => u.email === saved.email);
+    const wasAdmin = !!(before && before.active && before.role === 'admin');
+    const isAdmin = saved.active && saved.role === 'admin';
+    if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
+    return next;
+  });
+}
+
+/**
+ * Un admin global voit tous les projets : il devient éditeur de chaque
+ * classeur. Celui qui ne l'est plus garde seulement l'accès que lui donne son
+ * rôle de membre. Un classeur que l'on ne peut pas partager est laissé tel quel.
+ */
+function syncAdminAccess(c: Spreadsheet, email: string, isAdmin: boolean): void {
+  for (const entry of readRegistry(c)) {
+    try {
+      const member = readMembers(SpreadsheetApp.openById(entry.workbookId)).find(m => m.email === email);
+      const to: DriveRole | null = isAdmin ? 'editor' : member ? driveRoleFor(member.role) : null;
+      applySharing(entry.workbookId, [{ email, to }]);
+    } catch (e) {
+      Logger.log(`Partage de ${entry.code} pour ${email} non modifié : ${(e as Error).message}`);
+    }
+  }
+}
+
+export interface ProjectCheck extends Partial<WorkbookCheck> {
+  code: string;
+  name: string;
+  /** Vide si le classeur a pu être ouvert. */
+  error: string;
+  /** Étapes appliquées (mise à jour seulement). */
+  applied?: string[];
+}
+
+/** État du modèle de chaque classeur projet ; avec `apply`, met à jour ceux qui sont en retard. Réservé aux admins globaux. */
+export function checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
+  const c = central();
+  assertGlobalAdmin(readUsers(c));
+  const projects = readRegistry(c).map(entry => {
+    const base = { code: entry.code, name: entry.name };
+    let ss: Spreadsheet;
+    try {
+      ss = SpreadsheetApp.openById(entry.workbookId);
+    } catch {
+      return { ...base, error: 'Classeur inaccessible avec ton compte.' };
+    }
+    try {
+      const applied = apply ? withLock(() => upgradeWorkbook(ss)) : undefined;
+      return { ...base, error: '', ...checkWorkbook(ss), applied };
+    } catch (e) {
+      return { ...base, error: (e as Error).message };
+    }
+  });
+  return { schemaVersion: SCHEMA_VERSION, projects };
+}

@@ -1,0 +1,1038 @@
+// Vue Gantt de projects (DECISIONS.md D-030), portée du Gantt de planner
+// (packages/planner/src/ui : client.js, gantt-adapter.js) sur DHTMLX Gantt v10
+// (édition libre, `window.gantt`, chargée par index.html). Contrat avec client.js :
+//
+//   window.ProjectsGantt.mount(container, {
+//     lang,                         // 'fr' | 'en'
+//     canEdit,                      // false pour un lecteur : ni glisser, ni lien, ni « + »
+//     onUpdate(id, patch),          // sous-ensemble de { start, end, progress, dependencies }
+//                                   //   (dates 'YYYY-MM-DD') -> Promise ; rejet = on annule
+//     onMove(id, parentId, order),  // rattachement dans la grille -> Promise
+//     onOpen(id),                   // ouvre le détail de la carte
+//     onCreate(parentId)            // nouvelle tâche au planning sous parentId ('' = racine)
+//   });
+//   window.ProjectsGantt.render(board);   // board = résultat de api_getBoard, à chaque changement
+//   window.ProjectsGantt.unmount();
+//
+// Règles (D-030) : seules les tâches « Au planning » sont montrées, en arbre.
+// Un parent (une tâche qui a des enfants au planning) est une ligne « project »
+// en lecture seule : dates et avancement viennent de board.rollups, calculés
+// sur ses enfants au planning. Ses enfants hors planning n'apparaissent que
+// comme compteur (« 3 ouvertes · 1 en retard »), et un retard marque la barre.
+//
+// Dates : `end` est INCLUSIVE côté données (une tâche du 3 au 3 dure un jour,
+// comme rollup() dans model/tree.ts) ; DHTMLX attend une fin exclusive, d'où
+// le +1 jour à l'aller et le -1 jour au retour. Une tâche sans dates reste
+// dans la grille, sans barre (« unscheduled » de DHTMLX) : on la date depuis
+// sa carte.
+//
+// La première partie (ProjectsGanttMap) est pure — ni DOM ni DHTMLX — pour
+// être testée hors navigateur (gantt-map.test.ts). Ce fichier est inséré tel
+// quel dans la page (loader "text" d'esbuild), il n'est pas un module.
+(function (root) {
+  'use strict';
+
+  // ======================================================================
+  // Partie pure : board -> lignes et liens du Gantt, contrôles de l'arbre.
+  // ======================================================================
+
+  // Même palette que planner (gantt-adapter.js), une couleur par lot racine.
+  var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
+  var DEFAULT_MAX_DEPTH = 4;
+  var RANGE_PADDING_DAYS = 30;
+
+  function isIsoDate(s) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T00:00:00Z'));
+  }
+
+  function addDaysIso(iso, n) {
+    var t = Date.parse(iso + 'T00:00:00Z');
+    if (isNaN(t)) return '';
+    return new Date(t + n * 86400000).toISOString().slice(0, 10);
+  }
+
+  /** Durée inclusive en jours (3 → 3 = 1 jour). */
+  function daysInclusive(start, end) {
+    var a = Date.parse(start + 'T00:00:00Z');
+    var b = Date.parse(end + 'T00:00:00Z');
+    if (isNaN(a) || isNaN(b)) return 0;
+    return Math.max(1, Math.round((b - a) / 86400000) + 1);
+  }
+
+  function clampProgress(n) {
+    n = Math.round(Number(n) || 0);
+    return Math.min(100, Math.max(0, n));
+  }
+
+  function isDoneState(state) {
+    return String(state || '').trim().toLowerCase() === 'done';
+  }
+
+  /**
+   * Arbre complet (toutes les tâches, au planning ou non), avec la même
+   * correction que buildTree (model/tree.ts) : un parent absent ou une boucle
+   * renvoie la tâche à la racine.
+   */
+  function fullTree(tasks) {
+    var byId = {};
+    (tasks || []).forEach(function (t) { if (t && t.id) byId[t.id] = t; });
+    var parent = {};
+    Object.keys(byId).forEach(function (id) {
+      var t = byId[id];
+      var p = t.parentId;
+      if (!p || !byId[p]) { parent[id] = ''; return; }
+      var seen = {};
+      seen[id] = true;
+      var cur = p;
+      var loop = false;
+      while (cur) {
+        if (seen[cur]) { loop = true; break; }
+        seen[cur] = true;
+        var c = byId[cur];
+        cur = c && c.parentId && byId[c.parentId] ? c.parentId : '';
+      }
+      parent[id] = loop ? '' : p;
+    });
+    var children = {};
+    Object.keys(parent).forEach(function (id) {
+      var p = parent[id];
+      if (!p) return;
+      (children[p] = children[p] || []).push(id);
+    });
+    return { byId: byId, parent: parent, children: children };
+  }
+
+  function depthIn(tree, id) {
+    var d = 1;
+    var p = tree.parent[id];
+    while (p) { d++; p = tree.parent[p]; }
+    return d;
+  }
+
+  function heightIn(tree, id) {
+    var kids = tree.children[id] || [];
+    var h = 0;
+    kids.forEach(function (k) { h = Math.max(h, heightIn(tree, k)); });
+    return 1 + h;
+  }
+
+  function isDescendant(tree, candidate, ancestor) {
+    var p = tree.parent[candidate];
+    while (p) {
+      if (p === ancestor) return true;
+      p = tree.parent[p];
+    }
+    return false;
+  }
+
+  /**
+   * Peut-on rattacher `id` (et sa branche) sous `newParentId` ('' = racine) ?
+   * Même règle que canMove (model/tree.ts), que le serveur applique aussi.
+   * Renvoie { ok: true } ou { ok: false, reason: 'self'|'descendant'|'depth'|'unknown' }.
+   */
+  function checkMove(board, id, newParentId) {
+    var tree = fullTree(board && board.tasks);
+    var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var target = newParentId ? String(newParentId) : '';
+    if (!tree.byId[id]) return { ok: false, reason: 'unknown' };
+    if (!target) return heightIn(tree, id) <= max ? { ok: true } : { ok: false, reason: 'depth' };
+    if (!tree.byId[target]) return { ok: false, reason: 'unknown' };
+    if (target === id) return { ok: false, reason: 'self' };
+    if (isDescendant(tree, target, id)) return { ok: false, reason: 'descendant' };
+    return depthIn(tree, target) + heightIn(tree, id) <= max ? { ok: true } : { ok: false, reason: 'depth' };
+  }
+
+  /**
+   * Rang à envoyer à onMove pour une tâche posée entre deux frères (leurs
+   * `order`, null s'il n'y en a pas de ce côté).
+   */
+  function orderBetween(prev, next) {
+    var hasPrev = prev !== null && prev !== undefined && !isNaN(Number(prev));
+    var hasNext = next !== null && next !== undefined && !isNaN(Number(next));
+    if (!hasPrev && !hasNext) return 0;
+    if (!hasPrev) return Number(next) - 1;
+    if (!hasNext) return Number(prev) + 1;
+    prev = Number(prev);
+    next = Number(next);
+    return next > prev ? (prev + next) / 2 : prev + 1;
+  }
+
+  /** Vrai si `from` dépend déjà, directement ou non, de `to` (le lien to → from ferait une boucle). */
+  function dependsOn(byId, from, to) {
+    var seen = {};
+    var stack = [from];
+    while (stack.length) {
+      var cur = stack.pop();
+      if (cur === to) return true;
+      if (seen[cur]) continue;
+      seen[cur] = true;
+      var t = byId[cur];
+      (t && t.dependencies || []).forEach(function (d) { stack.push(d); });
+    }
+    return false;
+  }
+
+  /**
+   * Un lien source → target (fin → début) dessiné dans le Gantt est-il
+   * acceptable ? Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
+   */
+  function checkLink(board, source, target, type) {
+    if (String(type) !== '0') return 'type';
+    if (source === target) return 'self';
+    var byId = {};
+    (board && board.tasks || []).forEach(function (t) { byId[t.id] = t; });
+    var s = byId[source];
+    var t = byId[target];
+    if (!s || !t || !s.inPlanning || !t.inPlanning) return 'hidden';
+    if ((t.dependencies || []).indexOf(source) >= 0) return 'duplicate';
+    if (dependsOn(byId, source, target)) return 'cycle';
+    return '';
+  }
+
+  /**
+   * Board -> { rows, links, range }. Chaque ligne :
+   *   id, text, parent ('' = racine), kind ('parent'|'milestone'|'task'),
+   *   start, endExclusive (ISO, vides si non planifiée), unscheduled, days,
+   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, owners.
+   * Les lignes sont dans l'ordre d'affichage (parcours en profondeur, frères triés par `order`).
+   */
+  function mapBoard(board) {
+    var tasks = (board && board.tasks) || [];
+    var rollups = (board && board.rollups) || {};
+    var today = (board && isIsoDate(board.today)) ? board.today : new Date().toISOString().slice(0, 10);
+    var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var tree = fullTree(tasks);
+    var index = {};
+    tasks.forEach(function (t, i) { index[t.id] = i; });
+
+    var shown = {};
+    tasks.forEach(function (t) { if (t && t.id && t.inPlanning === true) shown[t.id] = true; });
+
+    // Parent dans le Gantt : l'ancêtre au planning le plus proche (normalement
+    // le parent direct, puisque cocher une tâche coche ses ancêtres).
+    var gParent = {};
+    Object.keys(shown).forEach(function (id) {
+      var p = tree.parent[id];
+      while (p && !shown[p]) p = tree.parent[p];
+      gParent[id] = p || '';
+    });
+    var gChildren = {};
+    var gRoots = [];
+    Object.keys(shown).forEach(function (id) {
+      var p = gParent[id];
+      if (p) (gChildren[p] = gChildren[p] || []).push(id);
+      else gRoots.push(id);
+    });
+    var bySiblingOrder = function (a, b) {
+      var oa = Number(tree.byId[a].order) || 0;
+      var ob = Number(tree.byId[b].order) || 0;
+      return oa !== ob ? oa - ob : index[a] - index[b];
+    };
+
+    var rows = [];
+    var colorOfRoot = {};
+    var nextColor = 0;
+    var minDate = today;
+    var maxDate = today;
+
+    var visit = function (id, rootId) {
+      var t = tree.byId[id];
+      var kids = (gChildren[id] || []).slice().sort(bySiblingOrder);
+      var isParent = kids.length > 0;
+      var r = rollups[id] || null;
+      var start = '';
+      var end = '';
+      var progress = 0;
+      var done = isDoneState(t.state);
+      if (isParent && r) {
+        start = r.start || '';
+        end = r.end || '';
+        progress = clampProgress(r.progress);
+      } else {
+        start = t.start || '';
+        end = t.end || '';
+        progress = done ? 100 : clampProgress(t.progress);
+      }
+      if (!isIsoDate(start)) start = '';
+      if (!isIsoDate(end)) end = '';
+      if (start && !end) end = start;
+      if (end && !start) start = end;
+      if (start && end < start) end = start;
+
+      var milestone = !isParent && t.milestone === true;
+      if (milestone && start) start = end; // un jalon tombe sur son échéance
+      var kind = isParent ? 'parent' : (milestone ? 'milestone' : 'task');
+      var unscheduled = !start;
+
+      if (!colorOfRoot[rootId]) {
+        colorOfRoot[rootId] = COLOR_PRESETS[nextColor % COLOR_PRESETS.length];
+        nextColor++;
+      }
+      if (start && start < minDate) minDate = start;
+      if (end && end > maxDate) maxDate = end;
+
+      var depth = depthIn(tree, id);
+      rows.push({
+        id: id,
+        text: String(t.title || ''),
+        parent: gParent[id],
+        kind: kind,
+        start: start,
+        endExclusive: unscheduled ? '' : (milestone ? start : addDaysIso(end, 1)),
+        unscheduled: unscheduled,
+        days: unscheduled || milestone ? 0 : daysInclusive(start, end),
+        progress: progress,
+        color: colorOfRoot[rootId],
+        depth: depth,
+        canAddChild: depth < max,
+        openOutside: r ? Number(r.openOutside) || 0 : 0,
+        lateOutside: r ? Number(r.lateOutside) || 0 : 0,
+        done: done,
+        owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
+      });
+      kids.forEach(function (k) { visit(k, rootId); });
+    };
+    gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
+
+    var links = [];
+    rows.forEach(function (row) {
+      var seen = {};
+      (tree.byId[row.id].dependencies || []).forEach(function (dep) {
+        if (!shown[dep] || dep === row.id || seen[dep]) return; // dépendance vers une tâche non montrée : ignorée
+        seen[dep] = true;
+        links.push({ id: dep + '__' + row.id, source: dep, target: row.id, type: '0' });
+      });
+    });
+
+    return {
+      rows: rows,
+      links: links,
+      range: { start: addDaysIso(minDate, -RANGE_PADDING_DAYS), end: addDaysIso(maxDate, RANGE_PADDING_DAYS) },
+      today: today
+    };
+  }
+
+  var STRINGS = {
+    fr: {
+      colTask: 'Tâche',
+      colOwner: 'Responsable',
+      colStart: 'Début',
+      colDays: 'Jours',
+      addChild: 'Ajouter une sous-tâche au planning',
+      addRoot: 'Nouvelle tâche au planning',
+      maxDepth: 'Quatre niveaux au plus',
+      today: "Aujourd'hui",
+      todayTitle: "Aller à aujourd'hui",
+      todayPrefix: "Aujourd'hui : ",
+      zoomIn: 'Zoom avant',
+      zoomOut: 'Zoom arrière',
+      zoom_day: 'Jour', zoom_week: 'Semaine', zoom_month: 'Mois', zoom_quarter: 'Trimestre', zoom_year: 'Année',
+      weekFormat: 'Sem. %W',
+      quarterFormat: 'T{q} {yyyy}',
+      openOne: '{n} ouverte',
+      openMany: '{n} ouvertes',
+      late: '{n} en retard',
+      counterTitle: 'Sous-tâches hors planning, non terminées',
+      lateTitle: 'Une sous-tâche hors planning est en retard',
+      rolledUp: 'Dates et avancement calculés depuis les sous-tâches au planning',
+      unscheduled: 'Sans dates : ouvre la carte pour la planifier',
+      empty: 'Aucune tâche au planning.',
+      emptyHint: 'Coche « Au planning » sur une carte du Kanban, ou crée une tâche ici.',
+      create: '+ Nouvelle tâche',
+      saveFailed: "Modification non enregistrée, l'affichage est revenu en arrière.",
+      moveSelf: 'Une tâche ne peut pas être son propre parent.',
+      moveDescendant: "Impossible de déplacer une tâche sous l'une de ses sous-tâches.",
+      moveDepth: 'Quatre niveaux au plus : ce déplacement en ferait un de trop.',
+      linkType: 'Seules les dépendances « fin → début » sont gérées : tire le lien depuis la fin de la tâche.',
+      linkCycle: 'Ce lien créerait une boucle de dépendances.',
+      noLibrary: "La bibliothèque Gantt n'a pas pu être chargée (réseau ou bloqueur ?)."
+    },
+    en: {
+      colTask: 'Task',
+      colOwner: 'Owner',
+      colStart: 'Start',
+      colDays: 'Days',
+      addChild: 'Add a planned sub-task',
+      addRoot: 'New planned task',
+      maxDepth: 'Four levels at most',
+      today: 'Today',
+      todayTitle: 'Jump to today',
+      todayPrefix: 'Today: ',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      zoom_day: 'Day', zoom_week: 'Week', zoom_month: 'Month', zoom_quarter: 'Quarter', zoom_year: 'Year',
+      weekFormat: 'Week #%W',
+      quarterFormat: 'Q{q} {yyyy}',
+      openOne: '{n} open',
+      openMany: '{n} open',
+      late: '{n} late',
+      counterTitle: 'Sub-tasks outside the planning, not done',
+      lateTitle: 'A sub-task outside the planning is late',
+      rolledUp: 'Dates and progress computed from the planned sub-tasks',
+      unscheduled: 'No dates yet: open the card to schedule it',
+      empty: 'No task in the planning.',
+      emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
+      create: '+ New task',
+      saveFailed: 'Change not saved, the chart was reverted.',
+      moveSelf: 'A task cannot be its own parent.',
+      moveDescendant: 'Cannot move a task under one of its own sub-tasks.',
+      moveDepth: 'Four levels at most: this move would add one too many.',
+      linkType: 'Only finish-to-start dependencies are supported: drag the link from the end of the task.',
+      linkCycle: 'This link would create a dependency loop.',
+      noLibrary: 'The Gantt library failed to load (network issue or blocker?).'
+    }
+  };
+
+  function translate(lang, key, vars) {
+    var dict = STRINGS[lang] || STRINGS.fr;
+    var s = dict[key] !== undefined ? dict[key] : (STRINGS.fr[key] !== undefined ? STRINGS.fr[key] : key);
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); });
+    return s;
+  }
+
+  /** « 3 ouvertes · 1 en retard » ; '' quand rien n'est ouvert hors planning. */
+  function counterText(lang, openOutside, lateOutside) {
+    if (!openOutside) return '';
+    var s = translate(lang, openOutside === 1 ? 'openOne' : 'openMany', { n: openOutside });
+    if (lateOutside > 0) s += ' · ' + translate(lang, 'late', { n: lateOutside });
+    return s;
+  }
+
+  var Map_ = {
+    mapBoard: mapBoard,
+    checkMove: checkMove,
+    checkLink: checkLink,
+    orderBetween: orderBetween,
+    counterText: counterText,
+    translate: translate,
+    addDaysIso: addDaysIso,
+    STRINGS: STRINGS
+  };
+  root.ProjectsGanttMap = Map_;
+
+  if (typeof document === 'undefined') return; // hors navigateur (tests) : la partie pure suffit
+
+  // ======================================================================
+  // Partie navigateur : DHTMLX.
+  // ======================================================================
+
+  var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+  var ZOOM_KEY = 'projects.gantt.zoom';
+
+  var state = null; // null tant que rien n'est monté
+
+  function storedZoom() {
+    try {
+      var v = window.localStorage.getItem(ZOOM_KEY);
+      var i = ZOOM_LEVELS.indexOf(v);
+      if (i >= 0) return i;
+    } catch (e) { /* stockage indisponible : zoom par défaut */ }
+    return ZOOM_LEVELS.indexOf('month');
+  }
+
+  function rememberZoom(i) {
+    try { window.localStorage.setItem(ZOOM_KEY, ZOOM_LEVELS[i]); } catch (e) { /* sans importance */ }
+  }
+
+  function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function isoToDate(iso) {
+    var p = String(iso).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  function dateToIso(d) {
+    var dt = d instanceof Date ? d : new Date(d);
+    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '';
+    var p = iso.split('-');
+    if (state && state.lang === 'en') {
+      return p[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(p[1]) - 1] + ' ' + p[0].slice(2);
+    }
+    return p[2] + '/' + p[1] + '/' + p[0].slice(2);
+  }
+
+  /** Ouvre la carte ; un double clic sur le nom ne l'ouvre qu'une fois. */
+  function openCard(id) {
+    var now = Date.now();
+    if (state.lastOpen && state.lastOpen.id === id && now - state.lastOpen.at < 600) return;
+    state.lastOpen = { id: id, at: now };
+    if (state.opts.onOpen) state.opts.onOpen(id);
+  }
+
+  function rowOf(id) { return state && state.rowsById[id]; }
+
+  function taskOf(id) {
+    if (!state || !state.board) return null;
+    var list = state.board.tasks || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function notify(message) {
+    if (!state) return;
+    var el = state.noticeEl;
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(state.noticeTimer);
+    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, 4000);
+  }
+
+  /** Appelle un callback du client ; un rejet (ou une exception) remet l'affichage du dernier board. */
+  function call(fn, args) {
+    var revert = function () {
+      notify(t('saveFailed'));
+      if (state && state.board) draw(state.board);
+    };
+    var res;
+    try {
+      res = typeof fn === 'function' ? fn.apply(null, args) : undefined;
+    } catch (e) {
+      revert();
+      return;
+    }
+    if (res && typeof res.then === 'function') res.then(null, revert);
+  }
+
+  function on(name, fn) { state.events.push(gantt.attachEvent(name, fn)); }
+
+  function listen(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    state.listeners.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+
+  // ----------------------------------------------------------------------
+  // Configuration (réappliquée à chaque mount : `gantt` est un singleton).
+  // ----------------------------------------------------------------------
+  function buildColumns() {
+    var cols = [
+      { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return esc(task.text);
+          var html = '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
+          var count = counterText(state.lang, row.openOutside, row.lateOutside);
+          if (count) {
+            html += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '" title="' +
+              esc(row.lateOutside > 0 ? t('lateTitle') : t('counterTitle')) + '">' + esc(count) + '</span>';
+          }
+          return html;
+        } }
+    ];
+    if (state.canEdit) {
+      cols.push({ name: 'pgAdd', width: 36, align: 'center',
+        label: '<span class="pg-add" data-pg-add="" title="' + esc(t('addRoot')) + '">+</span>',
+        template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return '';
+          if (!row.canAddChild) return '<span class="pg-add pg-add-off" title="' + esc(t('maxDepth')) + '">+</span>';
+          return '<span class="pg-add" data-pg-add="' + esc(row.id) + '" title="' + esc(t('addChild')) + '">+</span>';
+        } });
+    }
+    cols.push(
+      { name: 'pgOwner', label: t('colOwner'), width: 100, align: 'center', resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          return row && row.owners.length ? '<span title="' + esc(row.owners.join(', ')) + '">' + esc(row.owners.join(', ')) + '</span>' : '';
+        } },
+      { name: 'pgStart', label: t('colStart'), width: 84, align: 'center', resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return '';
+          if (row.unscheduled) return '<span class="pg-nodate" title="' + esc(t('unscheduled')) + '">—</span>';
+          return esc(shortDate(row.start));
+        } },
+      { name: 'pgDays', label: t('colDays'), width: 46, align: 'center', template: function (task) {
+          var row = rowOf(task.id);
+          if (!row || row.unscheduled) return '';
+          return row.kind === 'milestone' ? '◆' : String(row.days);
+        } }
+    );
+    return cols;
+  }
+
+  function applyZoom() {
+    var unit = ZOOM_LEVELS[state.zoom];
+    if (unit === 'day') {
+      gantt.config.scales = [{ unit: 'month', step: 1, format: '%F %Y' }, { unit: 'day', step: 1, format: '%d' }];
+    } else if (unit === 'week') {
+      gantt.config.scales = [{ unit: 'month', step: 1, format: '%F %Y' }, { unit: 'week', step: 1, format: t('weekFormat') }];
+    } else if (unit === 'month') {
+      gantt.config.scales = [{ unit: 'year', step: 1, format: '%Y' }, { unit: 'month', step: 1, format: '%M' }];
+    } else if (unit === 'quarter') {
+      gantt.config.scales = [
+        { unit: 'year', step: 1, format: '%Y' },
+        { unit: 'quarter', step: 1, template: function (date) {
+            return t('quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
+          } }
+      ];
+    } else {
+      gantt.config.scales = [{ unit: 'year', step: 1, format: '%Y' }];
+    }
+    state.zoomLabel.textContent = t('zoom_' + unit);
+  }
+
+  function changeZoom(delta) {
+    var next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, state.zoom + delta));
+    if (next === state.zoom) return;
+    state.zoom = next;
+    rememberZoom(next);
+    applyZoom();
+    gantt.render();
+  }
+
+  var measureCtx = null;
+  function labelFits(start, end, label) {
+    if (!label) return true;
+    if (!measureCtx) {
+      measureCtx = document.createElement('canvas').getContext('2d');
+      measureCtx.font = '600 13px Arial, sans-serif';
+    }
+    return measureCtx.measureText(label).width + 12 <= gantt.posFromDate(end) - gantt.posFromDate(start);
+  }
+
+  function configure() {
+    var cfg = gantt.config;
+    if (gantt.i18n && gantt.i18n.setLocale) gantt.i18n.setLocale(state.lang === 'en' ? 'en' : 'fr');
+    cfg.date_format = '%Y-%m-%d';
+    cfg.duration_unit = 'day';
+    // Glisser au jour près, quel que soit le zoom (sinon DHTMLX cale sur l'unité de l'échelle : le mois).
+    cfg.round_dnd_dates = false;
+    cfg.time_step = 24 * 60;
+    cfg.row_height = 32;
+    cfg.bar_height = 20;
+    cfg.scale_height = 50;
+    cfg.grid_width = 610;
+    cfg.auto_types = false;
+    cfg.show_unscheduled = true;
+    cfg.show_progress = true;
+    cfg.show_errors = false;
+    cfg.drag_project = false;
+    cfg.details_on_dblclick = false;
+    cfg.details_on_create = false;
+    cfg.readonly = !state.canEdit;
+    cfg.drag_move = state.canEdit;
+    cfg.drag_resize = state.canEdit;
+    cfg.drag_progress = state.canEdit;
+    cfg.drag_links = state.canEdit;
+    // Glisser une ligne de la grille : réordonner ET changer de parent ; le
+    // mode « marker » ne touche aux données qu'au lâcher.
+    cfg.order_branch = state.canEdit ? 'marker' : false;
+    cfg.order_branch_free = true;
+    cfg.columns = buildColumns();
+    if (!state.lightboxPatched) {
+      // Toujours notre propre détail de carte, jamais la lightbox native (comme planner).
+      state.savedShowLightbox = gantt.showLightbox;
+      gantt.showLightbox = function () {};
+      state.lightboxPatched = true;
+    }
+
+    // Trimestre calendaire, absent de DHTMLX (voir planner, initGantt_).
+    gantt.date.quarter_start = function (date) {
+      return new Date(date.getFullYear(), date.getMonth() - (date.getMonth() % 3), 1);
+    };
+    gantt.date.add_quarter = function (date, inc) { return gantt.date.add(date, inc * 3, 'month'); };
+
+    gantt.templates.task_text = function (start, end, task) {
+      if (task.type === gantt.config.types.milestone) return '';
+      return labelFits(start, end, task.text) ? esc(task.text) : '';
+    };
+    gantt.templates.rightside_text = function (start, end, task) {
+      var row = rowOf(task.id);
+      var label = task.type === gantt.config.types.milestone || !labelFits(start, end, task.text) ? esc(task.text) : '';
+      var count = row ? counterText(state.lang, row.openOutside, row.lateOutside) : '';
+      if (count) label += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '">' + esc(count) + '</span>';
+      return label;
+    };
+    gantt.templates.task_class = function (start, end, task) {
+      var row = rowOf(task.id);
+      if (!row) return '';
+      var c = [];
+      if (row.kind === 'parent') c.push('pg-parent');
+      if (row.lateOutside > 0) c.push('pg-late');
+      if (row.done) c.push('pg-done');
+      return c.join(' ');
+    };
+    gantt.templates.grid_row_class = function (start, end, task) {
+      var row = rowOf(task.id);
+      if (!row) return '';
+      var c = [];
+      if (row.kind === 'parent') c.push('pg-row-parent');
+      if (row.lateOutside > 0) c.push('pg-row-late');
+      if (row.unscheduled) c.push('pg-row-nodate');
+      return c.join(' ');
+    };
+    gantt.templates.tooltip_text = function () { return ''; };
+    applyZoom();
+  }
+
+  function wireEvents() {
+    on('onBeforeTaskDrag', function (id) {
+      var row = rowOf(id);
+      return !!(state.canEdit && row && row.kind !== 'parent');
+    });
+
+    on('onAfterTaskDrag', function (id, mode) {
+      if (state.rebuilding) return;
+      var row = rowOf(id);
+      if (!row || row.kind === 'parent') return;
+      var gt = gantt.getTask(id);
+      if (mode === gantt.config.drag_mode.progress) {
+        var p = clampProgress((gt.progress || 0) * 100);
+        if (p !== row.progress) call(state.opts.onUpdate, [id, { progress: p }]);
+        return;
+      }
+      var start = dateToIso(gt.start_date);
+      var end;
+      if (row.kind === 'milestone') end = start;
+      else {
+        var last = new Date(gt.end_date.getTime());
+        last.setDate(last.getDate() - 1); // fin exclusive DHTMLX -> fin inclusive
+        end = dateToIso(last);
+        if (end < start) end = start;
+      }
+      var task = taskOf(id) || {};
+      if (start === task.start && end === task.end) return;
+      call(state.opts.onUpdate, [id, { start: start, end: end }]);
+    });
+
+    on('onTaskDblClick', function (id, e) {
+      // Double clic sur une flèche : DHTMLX propose de supprimer la dépendance.
+      if (e && e.target && e.target.closest && e.target.closest('.gantt_task_link')) return true;
+      if (id && rowOf(id)) openCard(String(id));
+      return false;
+    });
+    on('onBeforeTaskAdd', function () { return state.rebuilding; });
+    on('onBeforeTaskDelete', function () { return state.rebuilding; });
+    on('onTaskOpened', function (id) { if (!state.rebuilding) delete state.collapsed[id]; });
+    on('onTaskClosed', function (id) { if (!state.rebuilding) state.collapsed[id] = true; });
+
+    // --- Dépendances (fin → début) ---
+    on('onBeforeLinkAdd', function (id, link) {
+      if (state.rebuilding) return true;
+      if (!state.canEdit) return false;
+      var reason = checkLink(withPendingDeps(state.board), String(link.source), String(link.target), link.type);
+      if (reason === 'type') notify(t('linkType'));
+      if (reason === 'cycle') notify(t('linkCycle'));
+      return !reason;
+    });
+    on('onAfterLinkAdd', function (id, link) {
+      if (state.rebuilding) return;
+      var target = String(link.target);
+      var deps = depsOf(target).concat([String(link.source)]);
+      state.pendingDeps[target] = deps;
+      call(state.opts.onUpdate, [target, { dependencies: deps }]);
+    });
+    on('onBeforeLinkDelete', function () { return state.rebuilding || state.canEdit; });
+    on('onAfterLinkDelete', function (id, link) {
+      if (state.rebuilding) return;
+      var target = String(link.target);
+      var source = String(link.source);
+      var deps = depsOf(target).filter(function (d) { return d !== source; });
+      state.pendingDeps[target] = deps;
+      call(state.opts.onUpdate, [target, { dependencies: deps }]);
+    });
+
+    // --- Rattachement par glisser-déposer dans la grille ---
+    // DHTMLX passe le parent et le rang VISÉS ; la ligne n'a pas encore bougé.
+    on('onBeforeRowDragMove', function (id, parent) {
+      return checkMove(state.board, String(id), parentKey(parent)).ok;
+    });
+    on('onRowDragStart', function (id) {
+      var tid = String(id);
+      state.rowDrag = { id: tid, parent: parentKey(gantt.getParent(tid)), index: gantt.getTaskIndex(tid) };
+      return true;
+    });
+    on('onBeforeRowDragEnd', function (id, parent) {
+      if (state.rebuilding) return true;
+      var check = checkMove(state.board, String(id), parentKey(parent));
+      if (!check.ok) {
+        state.rowDrag = null;
+        notify(t(check.reason === 'self' ? 'moveSelf' : check.reason === 'descendant' ? 'moveDescendant' : 'moveDepth'));
+        return false;
+      }
+      return true;
+    });
+    // La ligne est à sa nouvelle place : on en déduit le rang entre ses voisines.
+    on('onAfterTaskMove', function (id) {
+      var drag = state.rowDrag;
+      var tid = String(id);
+      if (state.rebuilding || !drag || drag.id !== tid) return;
+      state.rowDrag = null;
+      var parentId = parentKey(gantt.getParent(tid));
+      var siblings = gantt.getChildren(parentId || gantt.config.root_id).map(String);
+      var idx = siblings.indexOf(tid);
+      if (parentId === drag.parent && idx === drag.index) return; // reposée à sa place
+      var orderOf = function (sid) { var tk = taskOf(sid); return tk ? Number(tk.order) || 0 : null; };
+      var order = orderBetween(idx > 0 ? orderOf(siblings[idx - 1]) : null,
+        idx >= 0 && idx < siblings.length - 1 ? orderOf(siblings[idx + 1]) : null);
+      call(state.opts.onMove, [tid, parentId, order]);
+    });
+    on('onRowDragEnd', function () { state.rowDrag = null; });
+  }
+
+  function parentKey(p) {
+    return p === undefined || p === null || p === 0 || p === '0' || p === gantt.config.root_id ? '' : String(p);
+  }
+
+  function depsOf(id) {
+    if (state.pendingDeps[id]) return state.pendingDeps[id].slice();
+    var task = taskOf(id);
+    return task && task.dependencies ? task.dependencies.slice() : [];
+  }
+
+  /** Le board, avec les dépendances envoyées mais pas encore revenues du serveur. */
+  function withPendingDeps(board) {
+    var keys = Object.keys(state.pendingDeps);
+    if (!keys.length) return board;
+    return Object.assign({}, board, {
+      tasks: (board.tasks || []).map(function (tk) {
+        return state.pendingDeps[tk.id] ? Object.assign({}, tk, { dependencies: state.pendingDeps[tk.id] }) : tk;
+      })
+    });
+  }
+
+  // ----------------------------------------------------------------------
+  // Interactions DOM (clic sur le nom, « + », navigation façon carte).
+  // ----------------------------------------------------------------------
+  function wireDom() {
+    listen(state.root, 'click', function (e) {
+      var add = e.target.closest('[data-pg-add]');
+      if (add && state.canEdit) {
+        e.stopPropagation();
+        if (state.opts.onCreate) state.opts.onCreate(add.getAttribute('data-pg-add') || '');
+        return;
+      }
+      var name = e.target.closest('[data-pg-open]');
+      if (name) {
+        e.stopPropagation();
+        openCard(name.getAttribute('data-pg-open'));
+        return;
+      }
+      var btn = e.target.closest('[data-pg-action]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-pg-action');
+      if (action === 'zoom-in') changeZoom(-1);
+      else if (action === 'zoom-out') changeZoom(1);
+      else if (action === 'today') showToday();
+      else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
+    }, true);
+
+    // Ctrl/Cmd + molette = zoom, glisser le fond = défilement (comme planner).
+    var lastWheel = 0;
+    listen(state.chart, 'wheel', function (e) {
+      if (!e.target.closest('.gantt_task')) return;
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      var now = Date.now();
+      if (now - lastWheel < 220) return;
+      lastWheel = now;
+      changeZoom(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+
+    listen(state.chart, 'mousedown', function (e) {
+      if (e.button !== 0 || !e.target.closest('.gantt_task')) return;
+      if (e.target.closest('.gantt_task_line, .gantt_link_control, .gantt_task_link, .gantt_hor_scroll, .gantt_ver_scroll, .gantt_task_scale')) return;
+      var s = gantt.getScrollState();
+      state.pan = { x: e.clientX, y: e.clientY, sx: s.x, sy: s.y };
+      state.chart.classList.add('pg-panning');
+      e.preventDefault();
+    });
+    listen(document, 'mousemove', function (e) {
+      if (!state.pan) return;
+      gantt.scrollTo(state.pan.sx + (state.pan.x - e.clientX), state.pan.sy + (state.pan.y - e.clientY));
+    });
+    listen(document, 'mouseup', function () {
+      if (!state.pan) return;
+      state.pan = null;
+      state.chart.classList.remove('pg-panning');
+    });
+
+    // Le conteneur passe de caché à visible (bascule Kanban/Gantt) ou change de taille.
+    if (typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(function () {
+        if (state && state.chart.offsetWidth) gantt.setSizes();
+      });
+      ro.observe(state.chart);
+      state.listeners.push(function () { ro.disconnect(); });
+    } else {
+      listen(window, 'resize', function () { gantt.setSizes(); });
+    }
+  }
+
+  /**
+   * Trait du jour, recréé à la main comme dans planner : la v10 libre de
+   * DHTMLX n'a plus le JS du plugin « marker », mais garde son CSS.
+   */
+  function refreshTodayMarker() {
+    if (!state || !gantt.$task_data) return;
+    var area = gantt.$task_data.querySelector('.gantt_marker_area');
+    if (!area) {
+      area = document.createElement('div');
+      area.className = 'gantt_marker_area';
+      gantt.$task_data.appendChild(area);
+    }
+    var marker = area.querySelector('.pg-today');
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.className = 'gantt_marker pg-today';
+      area.appendChild(marker);
+    }
+    var today = state.mapped ? state.mapped.today : dateToIso(new Date());
+    marker.innerHTML = '<div class="gantt_marker_content">' + esc(t('today')) + '</div>';
+    marker.title = t('todayPrefix') + shortDate(today);
+    marker.style.left = gantt.posFromDate(isoToDate(today)) + 'px';
+    marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
+  }
+
+  function showToday() {
+    var today = state.mapped ? state.mapped.today : dateToIso(new Date());
+    gantt.showDate(isoToDate(today));
+  }
+
+  // ----------------------------------------------------------------------
+  // Rendu
+  // ----------------------------------------------------------------------
+  function toGanttTask(row) {
+    var types = gantt.config.types;
+    var task = {
+      id: row.id,
+      text: row.text,
+      parent: row.parent || gantt.config.root_id,
+      type: row.kind === 'parent' ? types.project : row.kind === 'milestone' ? types.milestone : types.task,
+      progress: row.progress / 100,
+      color: row.color,
+      open: !state.collapsed[row.id]
+    };
+    if (row.unscheduled) {
+      task.unscheduled = true;
+      // DHTMLX veut des dates même pour une tâche non planifiée : elles ne sont pas dessinées.
+      task.start_date = state.mapped.today;
+      task.end_date = addDaysIso(state.mapped.today, 1);
+    } else if (row.kind === 'milestone') {
+      task.start_date = row.start;
+      task.duration = 0;
+    } else {
+      task.start_date = row.start;
+      task.end_date = row.endExclusive;
+    }
+    return task;
+  }
+
+  function draw(board) {
+    var mapped = mapBoard(board);
+    state.mapped = mapped;
+    state.rowsById = {};
+    mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
+
+    var first = !state.drawn;
+    var scroll = first ? null : gantt.getScrollState();
+    gantt.config.start_date = isoToDate(mapped.range.start);
+    gantt.config.end_date = isoToDate(mapped.range.end);
+
+    state.rebuilding = true;
+    try {
+      gantt.clearAll();
+      gantt.parse({ data: mapped.rows.map(toGanttTask), links: mapped.links });
+    } finally {
+      state.rebuilding = false;
+    }
+    state.drawn = true;
+
+    state.emptyEl.hidden = mapped.rows.length > 0;
+    state.emptyEl.querySelector('.pg-empty-create').hidden = !state.canEdit;
+
+    refreshTodayMarker();
+    if (first) showToday();
+    else if (scroll) gantt.scrollTo(scroll.x, scroll.y);
+  }
+
+  function shellHtml() {
+    return '' +
+      '<div class="pg-toolbar">' +
+        '<div class="pg-zoom">' +
+          '<button type="button" class="pg-btn" data-pg-action="zoom-out" title="' + esc(t('zoomOut')) + '" aria-label="' + esc(t('zoomOut')) + '">−</button>' +
+          '<span class="pg-zoom-label"></span>' +
+          '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + esc(t('zoomIn')) + '" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
+        '</div>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
+        '<div class="pg-notice" role="status" hidden></div>' +
+      '</div>' +
+      '<div class="pg-chart"></div>' +
+      '<div class="pg-empty" hidden>' +
+        '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
+        '<p class="pg-empty-hint">' + esc(t('emptyHint')) + '</p>' +
+        '<button type="button" class="pg-btn pg-btn-text pg-empty-create" data-pg-action="create">' + esc(t('create')) + '</button>' +
+      '</div>';
+  }
+
+  function unmount() {
+    if (!state) return;
+    var s = state;
+    s.events.forEach(function (id) { gantt.detachEvent(id); });
+    s.listeners.forEach(function (off) { off(); });
+    clearTimeout(s.noticeTimer);
+    if (s.lightboxPatched && s.savedShowLightbox) gantt.showLightbox = s.savedShowLightbox;
+    s.rebuilding = true;
+    try { gantt.clearAll(); } catch (e) { /* déjà vidé */ }
+    s.container.classList.remove('pg-host');
+    s.container.innerHTML = '';
+    state = null;
+  }
+
+  function mount(container, opts) {
+    if (state) unmount();
+    opts = opts || {};
+    var lang = opts.lang === 'en' ? 'en' : 'fr';
+    if (typeof window.gantt === 'undefined' || !window.gantt) {
+      container.textContent = translate(lang, 'noLibrary');
+      return;
+    }
+    container.classList.add('pg-host');
+    state = {
+      container: container,
+      opts: opts,
+      lang: lang,
+      canEdit: !!opts.canEdit,
+      zoom: storedZoom(),
+      events: [],
+      listeners: [],
+      collapsed: {},
+      pendingDeps: {},
+      rowsById: {},
+      board: null,
+      mapped: null,
+      drawn: false,
+      rebuilding: false,
+      pan: null
+    };
+    container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
+    state.root = container.querySelector('.pg-root');
+    state.chart = container.querySelector('.pg-chart');
+    state.noticeEl = container.querySelector('.pg-notice');
+    state.emptyEl = container.querySelector('.pg-empty');
+    state.zoomLabel = container.querySelector('.pg-zoom-label');
+
+    configure();
+    wireEvents();
+    gantt.init(state.chart);
+    on('onGanttRender', refreshTodayMarker);
+    on('onDataRender', refreshTodayMarker);
+    wireDom();
+  }
+
+  function render(board) {
+    if (!state || !board) return;
+    state.board = board;
+    state.pendingDeps = {};
+    draw(board);
+  }
+
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount };
+})(typeof window !== 'undefined' ? window : globalThis);

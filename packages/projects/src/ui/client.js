@@ -1,0 +1,1880 @@
+// Interface de `projects` (DECISIONS.md D-030) : un projet à la fois, ses
+// tâches en Kanban (sous-tâches à la ClickUp) ou en Gantt, et le détail d'une
+// carte avec son Activité. Les droits réels sont portés par Drive : l'interface
+// ne fait que masquer ce qu'un lecteur ne peut pas faire.
+
+const LANG_STORAGE_KEY = 'myassistant_lang';
+const PREFS_KEY = 'myassistant.projects.prefs.v1';
+
+const STRINGS = {
+  fr: {
+    'project.switch': 'Changer de projet',
+    'project.none': 'Tu n\'as encore accès à aucun projet. Demande à un administrateur de t\'ajouter comme membre.',
+    'project.noneAdmin': 'Aucun projet pour l\'instant : crée le premier depuis l\'administration.',
+    'project.openAdmin': 'Ouvrir l\'administration',
+    'project.unknown': 'Le projet « {code} » n\'existe pas ou tu n\'y as pas accès.',
+    'project.openSheet': 'Ouvrir le classeur du projet',
+    'role.admin': 'Admin', 'role.editor': 'Éditeur', 'role.viewer': 'Lecteur',
+    'setup.install': 'Installer l\'application',
+    'setup.installing': 'Installation…',
+    'setup.done': 'Application installée : tu en es l\'administrateur.',
+    'filter.searchPlaceholder': 'Rechercher une carte…',
+    'filter.button': 'Filtres',
+    'filter.clear': 'Tout effacer',
+    'filter.lot': 'Lot',
+    'filter.tags': 'Tags',
+    'filter.priority': 'Priorité',
+    'filter.owner': 'Porteur',
+    'filter.empty': 'Aucun',
+    'filter.noOwner': 'Sans porteur',
+    'subtasks.title': 'Affichage des sous-tâches',
+    'subtasks.collapsed': 'Sous-tâches repliées',
+    'subtasks.expanded': 'Sous-tâches dépliées',
+    'subtasks.separate': 'Sous-tâches en cartes',
+    'subtasks.addPlaceholder': '+ Ajouter une sous-tâche (Entrée)',
+    'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
+    'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
+    'sort.title': 'Tri des cartes',
+    'sort.priority': 'Tri : priorité',
+    'sort.due': 'Tri : échéance',
+    'sort.order': 'Tri : ordre manuel',
+    'task.new': '+ Nouvelle carte',
+    'task.newTitle': 'Nouvelle carte',
+    'task.created': 'Carte créée.',
+    'task.saved': 'Carte enregistrée.',
+    'task.deleted': 'Carte supprimée.',
+    'task.deleteConfirm': 'Supprimer « {title} » ?',
+    'task.deleteConfirmBranch': 'Supprimer « {title} » et ses {n} sous-tâches ?',
+    'task.moved': '« {title} » → {state}',
+    'task.root': '— Aucune (niveau 1) —',
+    'task.empty': 'Aucune carte',
+    'task.drillHint': 'Lot « {title} » : ses sous-tâches en cartes.',
+    'task.subtaskCount': '{done}/{total} sous-tâches terminées',
+    'task.lateOutside': '{n} sous-tâche(s) hors planning en retard',
+    'task.inPlanning': 'Au planning',
+    'task.milestone': 'Jalon',
+    'task.hasDescription': 'A une description',
+    'task.closeParent': 'Toutes les sous-tâches de « {title} » sont terminées. La terminer aussi ?',
+    'planning.cascadeOn': 'Mettre au planning fera aussi entrer : {list}. Continuer ?',
+    'planning.cascadeOff': 'Retirer du planning retirera aussi : {list}. Continuer ?',
+    'planning.rollup': 'Calculé depuis les sous-tâches au planning : {start} → {end}, {progress} %.',
+    'planning.rollupOutside': '{n} sous-tâche(s) hors planning non terminée(s).',
+    'form.state': 'Statut',
+    'form.priority': 'Priorité',
+    'form.due': 'Échéance',
+    'form.owner': 'Porteurs',
+    'form.tags': 'Tags',
+    'form.parent': 'Carte parente',
+    'form.frequency': 'Fréquence',
+    'form.nature': 'Nature',
+    'form.inPlanning': 'Au planning (visible dans le Gantt)',
+    'form.start': 'Début',
+    'form.end': 'Fin',
+    'form.progress': 'Avancement %',
+    'form.milestone': 'Jalon',
+    'form.description': 'Description',
+    'form.links': 'Liens',
+    'form.subtasks': 'Sous-tâches',
+    'placeholder.title': 'Titre de la carte',
+    'placeholder.description': 'Contexte, objectif, critères de fin…',
+    'placeholder.owner': 'Nom ou email…',
+    'picker.search': 'Rechercher…',
+    'picker.searchTag': 'Tag existant ou nouveau…',
+    'picker.searchType': 'Nature…',
+    'picker.noMatch': 'Aucune correspondance',
+    'owner.searching': 'Recherche dans l\'annuaire…',
+    'owner.noMatch': 'Personne trouvée : Entrée pour l\'ajouter en texte libre.',
+    'owner.noEmail': 'Sans email : pas une personne de l\'annuaire',
+    'links.add': 'Ajouter un lien',
+    'links.addButton': 'Ajouter',
+    'links.urlPlaceholder': 'https://…',
+    'links.titlePlaceholder': 'Titre (facultatif)',
+    'links.rename': 'Renommer',
+    'links.remove': 'Retirer',
+    'links.invalid': 'Le lien doit commencer par http:// ou https://.',
+    'links.noUrl': 'sans lien',
+    'links.more': '{n} lien(s) de plus',
+    'source.open': 'Ouvrir l\'élément d\'origine',
+    'source.link': 'Origine',
+    'source.account': 'Compte Google : {email}',
+    'source.tasksOf': 'Tasks de {name}',
+    'activity.title': 'Activité',
+    'activity.placeholder': 'Écrire un commentaire…',
+    'activity.send': 'Commenter',
+    'activity.empty': 'Rien pour l\'instant.',
+    'activity.loading': 'Chargement…',
+    'activity.edit': 'Modifier',
+    'activity.delete': 'Supprimer',
+    'activity.deleteConfirm': 'Supprimer ce commentaire ?',
+    'activity.edited': '(modifié)',
+    'activity.created': 'a créé la carte',
+    'activity.deleted': 'a supprimé la carte',
+    'activity.changed': 'a changé {field} : {before} → {after}',
+    'activity.set': 'a mis {field} à {after}',
+    'activity.cleared': 'a vidé {field}',
+    'activity.saveFirst': 'L\'activité apparaît une fois la carte créée.',
+    'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorité', 'field.owner': 'les porteurs',
+    'field.due': 'l\'échéance', 'field.start': 'le début', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
+    'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »',
+    'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé',
+    'priority.P0': 'P0 · critique', 'priority.P1': 'P1 · haute', 'priority.P2': 'P2 · normale', 'priority.P3': 'P3 · basse',
+    'action.delete': 'Supprimer',
+    'action.cancel': 'Annuler',
+    'action.save': 'Enregistrer',
+    'action.create': 'Créer',
+    'admin.tooltip': 'Administration',
+    'readonly.banner': 'Lecture seule : tu es lecteur de ce projet.',
+    'toast.loading': 'Chargement…',
+    'toast.error': 'Erreur : {message}',
+    'toast.nextOccurrence': 'Prochaine occurrence créée pour le {date}.',
+    'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'Une liste Google Tasks dont le titre est le nom ou le code d\'un projet alimente ce projet, dans les deux sens (terminé / rouvert).',
+    'gtasks.syncNow': 'Synchroniser maintenant',
+    'gtasks.syncing': 'Synchronisation…',
+    'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
+    'gtasks.autoOn': 'Synchro automatique activée.',
+    'gtasks.autoOff': 'Synchro automatique désactivée.',
+    'gtasks.done': '{created} importée(s), {closed} terminée(s), {reopened} rouverte(s).',
+    'gtasks.ignored': 'Listes sans projet : {list}.',
+    'gtasks.ambiguous': 'Listes qui correspondent à plusieurs projets : {list}.',
+    'task.deletedGoogle': '{n} tâche(s) Google Tasks supprimée(s) aussi.',
+    'task.leftGoogle': '{n} tâche(s) Google Tasks d\'autres comptes restent à supprimer par leur propriétaire.'
+  },
+  en: {
+    'project.switch': 'Switch project',
+    'project.none': 'You don\'t have access to any project yet. Ask an administrator to add you as a member.',
+    'project.noneAdmin': 'No project yet: create the first one from the admin page.',
+    'project.openAdmin': 'Open admin',
+    'project.unknown': 'Project "{code}" doesn\'t exist or you don\'t have access to it.',
+    'project.openSheet': 'Open the project workbook',
+    'role.admin': 'Admin', 'role.editor': 'Editor', 'role.viewer': 'Viewer',
+    'setup.install': 'Install the app',
+    'setup.installing': 'Installing…',
+    'setup.done': 'App installed: you are its administrator.',
+    'filter.searchPlaceholder': 'Search cards…',
+    'filter.button': 'Filters',
+    'filter.clear': 'Clear all',
+    'filter.lot': 'Lot',
+    'filter.tags': 'Tags',
+    'filter.priority': 'Priority',
+    'filter.owner': 'Owner',
+    'filter.empty': 'None',
+    'filter.noOwner': 'No owner',
+    'subtasks.title': 'Subtask display',
+    'subtasks.collapsed': 'Subtasks collapsed',
+    'subtasks.expanded': 'Subtasks expanded',
+    'subtasks.separate': 'Subtasks as cards',
+    'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
+    'subtasks.saveFirst': 'Save the card before adding subtasks.',
+    'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
+    'sort.title': 'Card order',
+    'sort.priority': 'Sort: priority',
+    'sort.due': 'Sort: due date',
+    'sort.order': 'Sort: manual order',
+    'task.new': '+ New card',
+    'task.newTitle': 'New card',
+    'task.created': 'Card created.',
+    'task.saved': 'Card saved.',
+    'task.deleted': 'Card deleted.',
+    'task.deleteConfirm': 'Delete "{title}"?',
+    'task.deleteConfirmBranch': 'Delete "{title}" and its {n} subtasks?',
+    'task.moved': '"{title}" → {state}',
+    'task.root': '— None (level 1) —',
+    'task.empty': 'No cards',
+    'task.drillHint': 'Lot "{title}": its subtasks as cards.',
+    'task.subtaskCount': '{done}/{total} subtasks done',
+    'task.lateOutside': '{n} late subtask(s) outside the plan',
+    'task.inPlanning': 'In the plan',
+    'task.milestone': 'Milestone',
+    'task.hasDescription': 'Has a description',
+    'task.closeParent': 'All subtasks of "{title}" are done. Mark it done too?',
+    'planning.cascadeOn': 'Adding to the plan also adds: {list}. Continue?',
+    'planning.cascadeOff': 'Removing from the plan also removes: {list}. Continue?',
+    'planning.rollup': 'Computed from subtasks in the plan: {start} → {end}, {progress}%.',
+    'planning.rollupOutside': '{n} open subtask(s) outside the plan.',
+    'form.state': 'Status',
+    'form.priority': 'Priority',
+    'form.due': 'Due date',
+    'form.owner': 'Owners',
+    'form.tags': 'Tags',
+    'form.parent': 'Parent card',
+    'form.frequency': 'Frequency',
+    'form.nature': 'Type',
+    'form.inPlanning': 'In the plan (shown in the Gantt)',
+    'form.start': 'Start',
+    'form.end': 'End',
+    'form.progress': 'Progress %',
+    'form.milestone': 'Milestone',
+    'form.description': 'Description',
+    'form.links': 'Links',
+    'form.subtasks': 'Subtasks',
+    'placeholder.title': 'Card title',
+    'placeholder.description': 'Context, goal, definition of done…',
+    'placeholder.owner': 'Name or email…',
+    'picker.search': 'Search…',
+    'picker.searchTag': 'Existing or new tag…',
+    'picker.searchType': 'Type…',
+    'picker.noMatch': 'No match',
+    'owner.searching': 'Searching the directory…',
+    'owner.noMatch': 'Nobody found: press Enter to add as free text.',
+    'owner.noEmail': 'No email: not a directory person',
+    'links.add': 'Add a link',
+    'links.addButton': 'Add',
+    'links.urlPlaceholder': 'https://…',
+    'links.titlePlaceholder': 'Title (optional)',
+    'links.rename': 'Rename',
+    'links.remove': 'Remove',
+    'links.invalid': 'The link must start with http:// or https://.',
+    'links.noUrl': 'no link',
+    'links.more': '{n} more link(s)',
+    'source.open': 'Open the original item',
+    'source.link': 'Origin',
+    'source.account': 'Google account: {email}',
+    'source.tasksOf': '{name}\'s Tasks',
+    'activity.title': 'Activity',
+    'activity.placeholder': 'Write a comment…',
+    'activity.send': 'Comment',
+    'activity.empty': 'Nothing yet.',
+    'activity.loading': 'Loading…',
+    'activity.edit': 'Edit',
+    'activity.delete': 'Delete',
+    'activity.deleteConfirm': 'Delete this comment?',
+    'activity.edited': '(edited)',
+    'activity.created': 'created the card',
+    'activity.deleted': 'deleted the card',
+    'activity.changed': 'changed {field}: {before} → {after}',
+    'activity.set': 'set {field} to {after}',
+    'activity.cleared': 'cleared {field}',
+    'activity.saveFirst': 'Activity shows up once the card is created.',
+    'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
+    'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
+    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"',
+    'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
+    'priority.P0': 'P0 · critical', 'priority.P1': 'P1 · high', 'priority.P2': 'P2 · normal', 'priority.P3': 'P3 · low',
+    'action.delete': 'Delete',
+    'action.cancel': 'Cancel',
+    'action.save': 'Save',
+    'action.create': 'Create',
+    'admin.tooltip': 'Administration',
+    'readonly.banner': 'Read-only: you are a viewer of this project.',
+    'toast.loading': 'Loading…',
+    'toast.error': 'Error: {message}',
+    'toast.nextOccurrence': 'Next occurrence created for {date}.',
+    'gantt.unavailable': 'The Gantt could not load (library blocked?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'A Google Tasks list whose title is a project\'s name or code feeds that project, both ways (done / reopened).',
+    'gtasks.syncNow': 'Sync now',
+    'gtasks.syncing': 'Syncing…',
+    'gtasks.auto': 'Automatic sync (every 15 min)',
+    'gtasks.autoOn': 'Automatic sync on.',
+    'gtasks.autoOff': 'Automatic sync off.',
+    'gtasks.done': '{created} imported, {closed} closed, {reopened} reopened.',
+    'gtasks.ignored': 'Lists without a project: {list}.',
+    'gtasks.ambiguous': 'Lists matching several projects: {list}.',
+    'task.deletedGoogle': '{n} Google Tasks task(s) deleted too.',
+    'task.leftGoogle': '{n} Google Tasks task(s) from other accounts are left for their owners to delete.'
+  }
+};
+
+let currentLang = readStored(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
+
+function readStored(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+function writeStored(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) { /* stockage indisponible : sans effet */ }
+}
+
+function t(key, vars) {
+  const table = STRINGS[currentLang] || STRINGS.fr;
+  let s = table[key] !== undefined ? table[key] : (STRINGS.fr[key] !== undefined ? STRINGS.fr[key] : key);
+  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });
+  return s;
+}
+
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  writeStored(LANG_STORAGE_KEY, lang);
+  applyTranslations();
+  fillStateSelect();
+  if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
+  if (board) { renderFilters(); render(); }
+  if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
+}
+
+// --- Appels serveur -------------------------------------------------------------
+
+/** google.script.run en promesse : run('getBoard', code) appelle api_getBoard(code). */
+function run(name) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return new Promise((resolve, reject) => {
+    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    runner['api_' + name].apply(runner, args);
+  });
+}
+
+function failure(err) {
+  showToast(t('toast.error', { message: (err && err.message) || String(err) }), true);
+}
+
+// --- État -----------------------------------------------------------------------
+
+const STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'];
+const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
+const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2, P3: 3 };
+const CHOICE_DEFAULTS = {
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
+  type: ['Email', 'Meeting', 'Presentation', 'Files update']
+};
+
+let sessionInfo = null;
+let me = '';
+let currentCode = '';
+let board = null;
+let tree = { byId: new Map(), children: new Map(), roots: [] };
+let currentView = 'kanban';
+let ganttMounted = false;
+let draggedId = null;
+/** Cartes dépliées une à une en mode replié (clic sur le compteur). */
+const openedCards = new Set();
+
+const prefs = loadPrefs();
+const filters = { search: '', lots: [], tags: [], priorities: [], owners: [] };
+
+function loadPrefs() {
+  try {
+    const p = JSON.parse(readStored(PREFS_KEY) || '{}');
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '' };
+  } catch (e) {
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '' };
+  }
+}
+
+function savePrefs() {
+  writeStored(PREFS_KEY, JSON.stringify(prefs));
+}
+
+function canEdit() {
+  return !!(board && board.project && board.project.role !== 'viewer');
+}
+
+// --- Arbre (mêmes règles que model/tree.ts) -------------------------------------
+
+function buildTree(tasks) {
+  const byId = new Map();
+  tasks.forEach(task => byId.set(task.id, task));
+  const children = new Map();
+  const roots = [];
+  tasks.forEach(task => {
+    let parent = task.parentId && byId.get(task.parentId);
+    // Boucle ou parent supprimé : la tâche remonte à la racine.
+    for (let p = parent, guard = 0; p && guard < 10; p = byId.get(p.parentId), guard++) {
+      if (p.id === task.id) { parent = null; break; }
+    }
+    if (parent) {
+      if (!children.has(parent.id)) children.set(parent.id, []);
+      children.get(parent.id).push(task);
+    } else {
+      roots.push(task);
+    }
+  });
+  return { byId, children, roots };
+}
+
+function kids(id) {
+  return tree.children.get(id) || [];
+}
+
+function parentOf(task) {
+  const p = task && task.parentId ? tree.byId.get(task.parentId) : null;
+  return p && kids(p.id).indexOf(task) >= 0 ? p : null;
+}
+
+function ancestorsOf(task) {
+  const out = [];
+  for (let p = parentOf(task); p && out.length < 10; p = parentOf(p)) out.unshift(p);
+  return out;
+}
+
+function descendantsOf(id) {
+  const out = [];
+  const walk = x => kids(x).forEach(c => { out.push(c); walk(c.id); });
+  walk(id);
+  return out;
+}
+
+function depthOf(task) {
+  return ancestorsOf(task).length + 1;
+}
+
+function heightOf(id) {
+  const k = kids(id);
+  return k.length ? 1 + Math.max.apply(null, k.map(c => heightOf(c.id))) : 1;
+}
+
+function rootOf(task) {
+  const a = ancestorsOf(task);
+  return a.length ? a[0] : task;
+}
+
+function isDone(task) {
+  return task.state === 'Done';
+}
+
+// --- Démarrage ------------------------------------------------------------------
+
+function boot() {
+  applyTranslations();
+  fillStateSelect();
+  wireEvents();
+  document.getElementById('subtaskMode').value = prefs.subtaskMode;
+  document.getElementById('sortSelect').value = prefs.sort;
+  run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
+  run('getCurrentUser').then(showUserBadge, () => undefined);
+  wireUserMenu();
+}
+
+function onSession(s) {
+  sessionInfo = s;
+  me = s.email;
+  if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
+  showAdminLink();
+  if (s.setupError) {
+    const installable = s.globalRole === 'none' && /pas encore installée/.test(s.setupError);
+    showEmpty(s.setupError, installable ? [{ label: t('setup.install'), onClick: handleInstall }] : []);
+    return;
+  }
+  fillProjectSelect();
+  if (!s.projects.length) {
+    const admin = s.globalRole === 'admin';
+    showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
+    return;
+  }
+  const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
+  const known = code => s.projects.some(p => p.code === code);
+  if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
+  const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
+  openProject(code);
+}
+
+function handleInstall(btn) {
+  btn.disabled = true;
+  btn.textContent = t('setup.installing');
+  run('install').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = t('setup.install'); failure(err); });
+}
+
+function adminUrl() {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'page=admin' : '';
+}
+
+/** L'administration sert à un admin de l'app ou d'au moins un projet. */
+function showAdminLink() {
+  const link = document.getElementById('adminLink');
+  const url = adminUrl();
+  const manages = sessionInfo && (sessionInfo.globalRole === 'admin' || sessionInfo.projects.some(p => p.role === 'admin'));
+  link.hidden = !(url && manages);
+  if (url) link.href = url;
+}
+
+function fillProjectSelect() {
+  const select = document.getElementById('projectSelect');
+  select.innerHTML = sessionInfo.projects.map(p => `<option value="${escapeHtml(p.code)}">${escapeHtml(p.name || p.code)} (${escapeHtml(p.code)})</option>`).join('');
+  select.hidden = !sessionInfo.projects.length;
+  if (currentCode) select.value = currentCode;
+}
+
+function openProject(code) {
+  currentCode = code;
+  prefs.project = code;
+  savePrefs();
+  document.getElementById('projectSelect').value = code;
+  // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
+  try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
+  if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
+  Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
+  document.getElementById('filterSearch').value = '';
+  openedCards.clear();
+  loadBoard(true);
+}
+
+function loadBoard(showSpinner) {
+  if (showSpinner) setLoading(true);
+  const code = currentCode;
+  return run('getBoard', code).then(b => {
+    if (code !== currentCode) return;
+    setBoard(b);
+    setLoading(false);
+  }, err => {
+    setLoading(false);
+    showEmpty(err.message || String(err));
+  });
+}
+
+function setBoard(b) {
+  board = b;
+  tree = buildTree(board.tasks);
+  board.tasks.forEach(task => (task.owners || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
+  document.getElementById('emptyState').hidden = true;
+  document.getElementById('boardTools').hidden = false;
+  document.getElementById('btnNewTask').hidden = !canEdit();
+  const badge = document.getElementById('roleBadge');
+  badge.textContent = t('role.' + board.project.role);
+  badge.className = 'role-badge role-' + board.project.role;
+  badge.title = board.project.role === 'viewer' ? t('readonly.banner') : '';
+  badge.hidden = false;
+  renderFilters();
+  switchView(prefs.view, true);
+}
+
+function setLoading(on) {
+  document.getElementById('loadingOverlay').classList.toggle('visible', !!on);
+}
+
+function showEmpty(message, buttons) {
+  setLoading(false);
+  document.getElementById('boardTools').hidden = true;
+  document.getElementById('kanbanView').hidden = true;
+  document.getElementById('ganttView').hidden = true;
+  const box = document.getElementById('emptyState');
+  box.innerHTML = `<p>${escapeHtml(message)}</p>`;
+  (buttons || []).forEach(b => {
+    const el = document.createElement(b.href ? 'a' : 'button');
+    el.className = 'btn-primary';
+    el.textContent = b.label;
+    if (b.href) { el.href = b.href; el.target = '_top'; } else { el.type = 'button'; el.addEventListener('click', () => b.onClick(el)); }
+    box.appendChild(el);
+  });
+  box.hidden = false;
+}
+
+// --- Filtres et tri -------------------------------------------------------------
+
+function tagByName(name) {
+  return board ? board.tags.find(x => x.name.toLowerCase() === String(name).toLowerCase()) : null;
+}
+
+function renderFilters() {
+  const lots = tree.roots.slice().sort(byOrder);
+  const owners = new Map();
+  board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
+  const tagNames = new Map();
+  board.tags.forEach(x => tagNames.set(x.name.toLowerCase(), x.name));
+  board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!tagNames.has(n.toLowerCase())) tagNames.set(n.toLowerCase(), n); }));
+
+  renderFilterList('lotMenu', 'lots', lots.map(l => ({ value: l.id, html: escapeHtml(l.title) })));
+  renderFilterList('tagMenu', 'tags', [...tagNames.values()].sort().map(n => ({ value: n, html: tagChip(n, 'chip-sm') })));
+  renderFilterList('priorityMenu', 'priorities', PRIORITIES.map(p => ({ value: p, html: escapeHtml(t('priority.' + p)) })));
+  renderFilterList('ownerMenu', 'owners', [{ value: '', html: `<em>${escapeHtml(t('filter.noOwner'))}</em>` }]
+    .concat([...owners.values()].sort().map(n => ({ value: n, html: escapeHtml(n) }))));
+  updateFilterCount();
+}
+
+function renderFilterList(id, key, items) {
+  const box = document.getElementById(id);
+  // Un filtre sur une valeur disparue (lot supprimé) est oublié.
+  filters[key] = filters[key].filter(v => items.some(i => i.value === v));
+  box.innerHTML = items.length
+    ? items.map(i => `<label class="filter-item"><input type="checkbox" value="${escapeHtml(i.value)}"${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> ${i.html}</label>`).join('')
+    : `<div class="filter-empty">${escapeHtml(t('filter.empty'))}</div>`;
+  box.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
+    filters[key] = [...box.querySelectorAll('input:checked')].map(c => c.value);
+    updateFilterCount();
+    render();
+  }));
+}
+
+function updateFilterCount() {
+  const n = filters.lots.length + filters.tags.length + filters.priorities.length + filters.owners.length;
+  document.getElementById('filterCount').textContent = n ? String(n) : '';
+  document.getElementById('btnFilters').classList.toggle('has-filters', n > 0);
+}
+
+/** La tâche elle-même correspond aux filtres (sans regarder ses sous-tâches). */
+function matchesSelf(task) {
+  const q = filters.search.trim().toLowerCase();
+  if (q && (task.title + ' ' + (task.description || '')).toLowerCase().indexOf(q) < 0) return false;
+  if (filters.tags.length && !(task.tags || []).some(n => filters.tags.some(f => f.toLowerCase() === n.toLowerCase()))) return false;
+  if (filters.priorities.length && filters.priorities.indexOf(task.priority) < 0) return false;
+  if (filters.owners.length) {
+    const names = (task.owners || []).map(p => p.name);
+    const ok = filters.owners.some(f => (f === '' ? !names.length : names.indexOf(f) >= 0));
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function inLots(task) {
+  return !filters.lots.length || filters.lots.indexOf(rootOf(task).id) >= 0;
+}
+
+/** Une carte reste visible si elle ou l'une de ses sous-tâches correspond. */
+function matchesBranch(task) {
+  return matchesSelf(task) || descendantsOf(task.id).some(matchesSelf);
+}
+
+function hasActiveFilters() {
+  return !!(filters.search.trim() || filters.tags.length || filters.priorities.length || filters.owners.length);
+}
+
+function byOrder(a, b) {
+  return (a.order || 0) - (b.order || 0) || String(a.title).localeCompare(String(b.title));
+}
+
+function compareCards(a, b) {
+  const prio = (PRIORITY_RANK[a.priority] !== undefined ? PRIORITY_RANK[a.priority] : 2) - (PRIORITY_RANK[b.priority] !== undefined ? PRIORITY_RANK[b.priority] : 2);
+  const due = (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0;
+  if (prefs.sort === 'order') return byOrder(a, b);
+  if (prefs.sort === 'due') return due || prio || byOrder(a, b);
+  return prio || due || byOrder(a, b);
+}
+
+/**
+ * Cartes du tableau selon l'affichage des sous-tâches :
+ * - replié/déplié : les tâches de premier niveau, ou les enfants directs du lot
+ *   quand un seul lot est filtré (on « entre » dans le lot, comme une liste ClickUp) ;
+ * - en cartes : chaque tâche, avec son fil d'Ariane.
+ */
+function boardCards() {
+  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inLots(x) && matchesSelf(x));
+  const top = drillLot() ? kids(drillLot().id) : tree.roots.filter(inLots);
+  return top.filter(matchesBranch);
+}
+
+function drillLot() {
+  return prefs.subtaskMode !== 'separate' && filters.lots.length === 1 ? tree.byId.get(filters.lots[0]) : null;
+}
+
+// --- Rendu ----------------------------------------------------------------------
+
+function render() {
+  if (!board) return;
+  if (currentView === 'gantt') renderGantt();
+  else renderKanban();
+}
+
+function switchView(view, force) {
+  if (view !== 'gantt') view = 'kanban';
+  if (view === currentView && !force) return;
+  currentView = view;
+  prefs.view = view;
+  savePrefs();
+  document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
+  document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
+  document.getElementById('kanbanView').hidden = view !== 'kanban';
+  document.getElementById('ganttView').hidden = view !== 'gantt';
+  // Les réglages propres au Kanban n'ont pas de sens dans le Gantt.
+  document.getElementById('subtaskMode').hidden = view !== 'kanban';
+  document.getElementById('sortSelect').hidden = view !== 'kanban';
+  if (view !== 'gantt' && ganttMounted) unmountGantt();
+  render();
+}
+
+function renderKanban() {
+  const view = document.getElementById('kanbanView');
+  const cards = boardCards();
+  const lot = drillLot();
+  view.innerHTML = '';
+  view.classList.toggle('readonly', !canEdit());
+  if (lot) {
+    const hint = document.createElement('div');
+    hint.className = 'drill-hint';
+    hint.textContent = t('task.drillHint', { title: lot.title });
+    view.appendChild(hint);
+  }
+  const columns = document.createElement('div');
+  columns.className = 'kanban-columns';
+  STATES.forEach(state => {
+    const list = cards.filter(c => (c.state || 'Not started') === state).sort(compareCards);
+    const col = document.createElement('div');
+    col.className = 'kanban-col';
+    col.dataset.state = state;
+    col.innerHTML = `
+      <div class="kanban-col-header">
+        <span>${escapeHtml(t('state.' + state))}</span>
+        <span class="kanban-col-count">${list.length}</span>
+      </div>
+      <div class="kanban-cards">${list.length ? '' : `<div class="col-empty">${escapeHtml(t('task.empty'))}</div>`}</div>`;
+    const holder = col.querySelector('.kanban-cards');
+    list.forEach(task => holder.appendChild(cardElement(task)));
+    if (canEdit()) wireDrop(col, state);
+    columns.appendChild(col);
+  });
+  view.appendChild(columns);
+}
+
+function wireDrop(col, state) {
+  col.addEventListener('dragover', e => {
+    if (!draggedId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    col.classList.add('drag-over');
+  });
+  col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+  col.addEventListener('drop', e => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    const id = draggedId;
+    draggedId = null;
+    if (id) changeState(id, state);
+  });
+}
+
+function cardElement(task) {
+  const card = document.createElement('div');
+  const subs = kids(task.id);
+  const done = subs.filter(isDone).length;
+  const rollup = board.rollups[task.id];
+  const showSubs = subs.length && prefs.subtaskMode !== 'separate' && (prefs.subtaskMode === 'expanded' || openedCards.has(task.id));
+  card.className = `card prio-${task.priority}${isDone(task) ? ' card-done' : ''}`;
+  card.dataset.id = task.id;
+  card.setAttribute('draggable', canEdit() ? 'true' : 'false');
+  const crumbs = prefs.subtaskMode === 'separate' || drillLot() ? ancestorsOf(task).filter(a => a !== drillLot()) : [];
+  card.innerHTML = `
+    ${crumbs.length ? `<div class="card-crumbs">${crumbs.map(a => escapeHtml(a.title)).join(' › ')}</div>` : ''}
+    ${(task.tags || []).length ? `<div class="card-labels">${task.tags.map(n => tagChip(n, 'chip-sm')).join('')}</div>` : ''}
+    <div class="card-title">${escapeHtml(task.title)}</div>
+    <div class="card-footer">
+      <div class="card-badges">
+        ${dueBadge(task)}
+        ${priorityBadge(task)}
+        ${subs.length ? `<button type="button" class="badge-item subtask-count${done === subs.length ? ' all-done' : ''}" data-act="toggle" title="${escapeHtml(t('task.subtaskCount', { done, total: subs.length }))}">☐ ${done}/${subs.length}</button>` : ''}
+        ${task.inPlanning ? `<span class="badge-item planning" title="${escapeHtml(t('task.inPlanning'))}">▤${task.milestone ? ' ◆' : ''}</span>` : ''}
+        ${rollup && rollup.lateOutside ? `<span class="badge-item due-late" title="${escapeHtml(t('task.lateOutside', { n: rollup.lateOutside }))}">⚠ ${rollup.lateOutside}</span>` : ''}
+        ${task.frequency && task.frequency !== 'One-off' ? `<span class="badge-item" title="${escapeHtml(t('form.frequency'))}">↻ ${escapeHtml(task.frequency)}</span>` : ''}
+        ${task.description ? `<span class="badge-item" title="${escapeHtml(t('task.hasDescription'))}">≡</span>` : ''}
+        ${sourceLink(task)}
+      </div>
+      <div class="card-members">${ownerAvatars(task)}</div>
+    </div>
+    ${cardLinksHtml(task)}
+    ${showSubs ? subtaskListHtml(task) : ''}`;
+
+  card.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'toggle') {
+      e.stopPropagation();
+      if (prefs.subtaskMode === 'collapsed') {
+        if (openedCards.has(task.id)) openedCards.delete(task.id); else openedCards.add(task.id);
+        renderKanban();
+      }
+      return;
+    }
+    if (act && act.dataset.act === 'check') {
+      e.stopPropagation();
+      if (canEdit()) changeState(act.dataset.id, act.checked ? 'Done' : 'Not started');
+      else act.checked = !act.checked;
+      return;
+    }
+    if (act && act.dataset.act === 'open') {
+      e.stopPropagation();
+      openTask(act.dataset.id);
+      return;
+    }
+    if (e.target.closest('a')) return;
+    openTask(task.id);
+  });
+  if (canEdit()) {
+    card.addEventListener('dragstart', e => {
+      draggedId = task.id;
+      e.dataTransfer.setData('text/plain', task.id);
+      e.dataTransfer.effectAllowed = 'move';
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', () => { card.classList.remove('dragging'); draggedId = null; });
+  }
+  return card;
+}
+
+/** Sous-tâches directes dans la carte : case à cocher (terminée) et titre cliquable. */
+function subtaskListHtml(task) {
+  return '<ul class="card-subtasks">' + kids(task.id).slice().sort(byOrder).map(s => {
+    const n = kids(s.id).length;
+    return `<li class="${isDone(s) ? 'done' : ''}">
+      <input type="checkbox" data-act="check" data-id="${escapeHtml(s.id)}"${isDone(s) ? ' checked' : ''}${canEdit() ? '' : ' disabled'}>
+      <span class="sub-title" data-act="open" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title)}</span>
+      ${n ? `<span class="sub-count">☐ ${kids(s.id).filter(isDone).length}/${n}</span>` : ''}
+      ${s.owners && s.owners.length ? `<span class="card-members">${ownerAvatars(s)}</span>` : ''}
+    </li>`;
+  }).join('') + '</ul>';
+}
+
+// --- Écritures rapides (statut) -------------------------------------------------
+
+function patchLocal(task) {
+  const i = board.tasks.findIndex(x => x.id === task.id);
+  if (i >= 0) board.tasks[i] = task; else board.tasks.push(task);
+  tree = buildTree(board.tasks);
+}
+
+/** La réponse de updateTask est la tâche, ou { task, next } pour une récurrence terminée. */
+function unwrapUpdate(res) {
+  return res && res.task ? res : { task: res, next: null };
+}
+
+function changeState(id, state) {
+  const task = tree.byId.get(id);
+  if (!task || task.state === state) return;
+  const before = task.state;
+  task.state = state;
+  render();
+  showToast(t('task.moved', { title: task.title, state: t('state.' + state) }));
+  run('updateTask', currentCode, id, { state }).then(res => {
+    const out = unwrapUpdate(res);
+    patchLocal(out.task);
+    if (out.next) {
+      patchLocal(out.next);
+      showToast(t('toast.nextOccurrence', { date: out.next.due || '' }));
+    }
+    refreshRollups();
+    render();
+    if (state === 'Done') offerCloseParent(out.task);
+  }, err => {
+    task.state = before;
+    render();
+    failure(err);
+  });
+}
+
+/** Comme ClickUp : la dernière sous-tâche terminée propose de terminer le parent. */
+function offerCloseParent(task) {
+  const parent = parentOf(task);
+  if (!parent || isDone(parent)) return;
+  if (!kids(parent.id).every(isDone)) return;
+  if (confirm(t('task.closeParent', { title: parent.title }))) changeState(parent.id, 'Done');
+}
+
+/** Les cumuls viennent du serveur ; après une écriture, on recharge en arrière-plan. */
+let rollupTimer = null;
+function refreshRollups() {
+  clearTimeout(rollupTimer);
+  rollupTimer = setTimeout(() => loadBoard(false), 1500);
+}
+
+// --- Gantt ----------------------------------------------------------------------
+
+function renderGantt() {
+  const G = window.ProjectsGantt;
+  const box = document.getElementById('ganttView');
+  if (!G) { box.textContent = t('gantt.unavailable'); return; }
+  if (!ganttMounted) {
+    // Un rejet est signalé par le Gantt lui-même (il redessine depuis le dernier tableau) : pas de toast ici.
+    G.mount(box, {
+      lang: currentLang,
+      canEdit: canEdit(),
+      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
+      onOpen: id => openTask(id),
+      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' })
+    });
+    ganttMounted = true;
+  }
+  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
+  G.render(visible);
+}
+
+function unmountGantt() {
+  if (window.ProjectsGantt) window.ProjectsGantt.unmount();
+  ganttMounted = false;
+}
+
+// --- Fiche d'une carte ----------------------------------------------------------
+
+/** Carte ouverte ; `null` pour une création. */
+let currentTask = null;
+let createContext = { parentId: '', origin: 'kanban' };
+let activityItems = [];
+
+function fillStateSelect() {
+  const select = document.getElementById('inputState');
+  const value = select.value;
+  select.innerHTML = STATES.map(s => `<option value="${s}">${escapeHtml(t('state.' + s))}</option>`).join('');
+  if (value) select.value = value;
+  const prio = document.getElementById('inputPriority');
+  const pv = prio.value || 'P2';
+  prio.innerHTML = PRIORITIES.map(p => `<option value="${p}">${escapeHtml(t('priority.' + p))}</option>`).join('');
+  prio.value = pv;
+}
+
+function openTaskForCreate(ctx) {
+  if (!canEdit()) return;
+  currentTask = null;
+  createContext = Object.assign({ parentId: '', origin: currentView === 'gantt' ? 'gantt' : 'kanban' }, ctx || {});
+  const parent = createContext.parentId ? tree.byId.get(createContext.parentId) : null;
+  const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
+  fillTaskForm({
+    id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
+    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false,
+    type: '', frequency: '', links: []
+  });
+  document.getElementById('btnSaveTask').textContent = t('action.create');
+  document.getElementById('taskModal').classList.add('active');
+  document.getElementById('inputTitle').focus();
+}
+
+function openTask(id) {
+  const task = tree.byId.get(id);
+  if (!task) return;
+  currentTask = task;
+  fillTaskForm(task);
+  document.getElementById('btnSaveTask').textContent = t('action.save');
+  document.getElementById('taskModal').classList.add('active');
+  loadActivity(task.id);
+}
+
+function fillTaskForm(task) {
+  const editing = !!task.id;
+  const ro = !canEdit();
+  document.getElementById('editTaskId').value = task.id;
+  document.getElementById('inputTitle').value = task.title;
+  renderBreadcrumb(task);
+  showSource(editing ? task : null);
+  document.getElementById('inputState').value = task.state || 'Not started';
+  setSelectValue('inputPriority', task.priority, 'P2');
+  document.getElementById('inputDue').value = task.due || '';
+  setPicker('inputOwner', (task.owners || []).map(p => p.name));
+  setPicker('inputTags', task.tags || []);
+  setPicker('inputType', splitTypes(task.type));
+  fillParentSelect(task);
+  fillChoiceSelect('inputFrequency', 'frequency', task.frequency);
+  document.getElementById('inputInPlanning').checked = !!task.inPlanning;
+  document.getElementById('inputStart').value = task.start || '';
+  document.getElementById('inputEnd').value = task.end || '';
+  document.getElementById('inputProgress').value = task.progress || 0;
+  document.getElementById('inputMilestone').checked = !!task.milestone;
+  document.getElementById('inputDescription').value = task.description || '';
+  setFormLinks(task.links || []);
+  renderPlanningBox();
+  renderSubtasks();
+  document.getElementById('btnDeleteTask').hidden = !editing || ro;
+  document.getElementById('btnSaveTask').hidden = ro;
+  document.getElementById('inputComment').value = '';
+  document.querySelector('.comment-box').hidden = !editing || ro;
+  if (!editing) {
+    activityItems = [];
+    document.getElementById('activityList').innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.saveFirst'))}</li>`;
+  }
+  // Lecteur : tout est grisé, rien n'est envoyé.
+  document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
+    .forEach(el => { el.disabled = ro; });
+  ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+}
+
+function renderBreadcrumb(task) {
+  const box = document.getElementById('taskBreadcrumb');
+  const chain = task.id ? ancestorsOf(task) : (task.parentId && tree.byId.get(task.parentId) ? ancestorsOf(tree.byId.get(task.parentId)).concat([tree.byId.get(task.parentId)]) : []);
+  box.innerHTML = [`<span>${escapeHtml(board.project.name || board.project.code)}</span>`]
+    .concat(chain.map(a => `<a href="#" data-id="${escapeHtml(a.id)}">${escapeHtml(a.title)}</a>`)).join(' › ');
+  box.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+}
+
+function showSource(task) {
+  const link = document.getElementById('taskSourceLink');
+  const url = safeUrl(task && task.sourceUrl);
+  link.hidden = !(task && (url || task.source));
+  if (link.hidden) return;
+  link.href = url || '#';
+  link.textContent = '🔗 ' + t('source.link') + ' · ' + sourceText(task);
+  link.title = task.tasksAccount ? t('source.account', { email: task.tasksAccount }) : '';
+}
+
+/** Parents possibles : pas soi-même ni sa branche, et la branche déplacée tient dans 4 niveaux. */
+function fillParentSelect(task) {
+  const select = document.getElementById('inputParent');
+  const branch = task.id ? heightOf(task.id) : 1;
+  const excluded = new Set(task.id ? [task.id].concat(descendantsOf(task.id).map(d => d.id)) : []);
+  const options = [];
+  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
+    if (excluded.has(x.id)) return;
+    if (depth + branch <= board.maxDepth) options.push(`<option value="${escapeHtml(x.id)}">${'  '.repeat(depth - 1).replace(/ /g, ' ')}${depth > 1 ? '└ ' : ''}${escapeHtml(x.title)}</option>`);
+    walk(kids(x.id), depth + 1);
+  });
+  walk(tree.roots, 1);
+  select.innerHTML = `<option value="">${escapeHtml(t('task.root'))}</option>` + options.join('');
+  select.value = task.parentId && tree.byId.has(task.parentId) ? task.parentId : '';
+}
+
+function renderPlanningBox() {
+  const on = document.getElementById('inputInPlanning').checked;
+  document.getElementById('planningFields').hidden = !on;
+  document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
+  const hint = document.getElementById('rollupHint');
+  const id = document.getElementById('editTaskId').value;
+  const planned = id ? kids(id).filter(k => k.inPlanning) : [];
+  const r = id && board.rollups[id];
+  const fromChildren = on && planned.length > 0;
+  ['inputStart', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
+  const lines = [];
+  if (fromChildren && r) lines.push(t('planning.rollup', { start: formatDate(r.start) || '…', end: formatDate(r.end) || '…', progress: r.progress || 0 }));
+  if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
+  hint.textContent = lines.join(' ');
+  hint.hidden = !lines.length;
+}
+
+function renderSubtasks() {
+  const id = document.getElementById('editTaskId').value;
+  const list = document.getElementById('subtasksList');
+  const input = document.getElementById('inputNewSubtask');
+  const subs = id ? kids(id).slice().sort(byOrder) : [];
+  const task = id ? tree.byId.get(id) : null;
+  const full = task && depthOf(task) >= board.maxDepth;
+  document.getElementById('subtasksCount').textContent = subs.length ? `(${subs.filter(isDone).length}/${subs.length})` : '';
+  list.innerHTML = subs.map(s => `<li class="${isDone(s) ? 'done' : ''}">
+      <input type="checkbox" data-id="${escapeHtml(s.id)}"${isDone(s) ? ' checked' : ''}${canEdit() ? '' : ' disabled'}>
+      <a href="#" data-id="${escapeHtml(s.id)}">${escapeHtml(s.title)}</a>
+      ${kids(s.id).length ? `<span class="sub-count">☐ ${kids(s.id).filter(isDone).length}/${kids(s.id).length}</span>` : ''}
+      ${s.inPlanning ? `<span class="sub-count" title="${escapeHtml(t('task.inPlanning'))}">▤</span>` : ''}
+      <span class="card-members">${ownerAvatars(s)}</span>
+    </li>`).join('');
+  list.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+    changeState(cb.dataset.id, cb.checked ? 'Done' : 'Not started');
+    setTimeout(renderSubtasks, 0);
+  }));
+  list.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+  input.hidden = !canEdit();
+  input.disabled = !id || full;
+  input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth') : t('subtasks.addPlaceholder');
+}
+
+function addSubtask() {
+  const input = document.getElementById('inputNewSubtask');
+  const parentId = document.getElementById('editTaskId').value;
+  const title = input.value.trim();
+  if (!title || !parentId) return;
+  input.value = '';
+  input.disabled = true;
+  run('createTask', currentCode, { title, parentId, origin: 'kanban' }).then(task => {
+    patchLocal(task);
+    input.disabled = false;
+    input.focus();
+    renderSubtasks();
+    render();
+    refreshRollups();
+    loadActivity(parentId, true);
+  }, err => { input.disabled = false; input.value = title; failure(err); });
+}
+
+function closeTask() {
+  document.getElementById('taskModal').classList.remove('active');
+  currentTask = null;
+}
+
+/** Ce que le formulaire envoie (hors parent et « au planning », traités à part). */
+function readTaskForm() {
+  const input = {
+    title: document.getElementById('inputTitle').value.trim(),
+    state: document.getElementById('inputState').value,
+    priority: document.getElementById('inputPriority').value,
+    due: document.getElementById('inputDue').value,
+    owners: selectedOwners(),
+    tags: pickers.inputTags.selected.slice(),
+    type: pickers.inputType.selected.join(', '),
+    frequency: document.getElementById('inputFrequency').value,
+    description: document.getElementById('inputDescription').value,
+    links: formLinks.slice(),
+    milestone: document.getElementById('inputMilestone').checked
+  };
+  if (!document.getElementById('inputStart').disabled) {
+    input.start = document.getElementById('inputStart').value;
+    input.end = document.getElementById('inputEnd').value;
+    input.progress = Number(document.getElementById('inputProgress').value || 0);
+  }
+  return input;
+}
+
+/** Tâches dont « au planning » basculera avec celle-ci (même règle que planningChanges côté serveur). */
+function planningCascade(task, value) {
+  const others = value ? ancestorsOf(task).filter(a => !a.inPlanning) : descendantsOf(task.id).filter(d => d.inPlanning);
+  return others;
+}
+
+async function saveTask() {
+  if (!canEdit()) return;
+  const input = readTaskForm();
+  if (!input.title) { showToast(t('placeholder.title'), true); document.getElementById('inputTitle').focus(); return; }
+  const parentId = document.getElementById('inputParent').value;
+  const inPlanning = document.getElementById('inputInPlanning').checked;
+  const btn = document.getElementById('btnSaveTask');
+  btn.disabled = true;
+  try {
+    await createMissingTags(input.tags);
+    if (!currentTask) {
+      const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
+      patchLocal(created);
+      showToast(t('task.created'));
+    } else {
+      const id = currentTask.id;
+      if (inPlanning !== !!currentTask.inPlanning) {
+        const others = planningCascade(currentTask, inPlanning);
+        if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '« ' + o.title + ' »').join(', ') }))) {
+          btn.disabled = false;
+          return;
+        }
+      }
+      const res = unwrapUpdate(await run('updateTask', currentCode, id, input));
+      if (res.next) showToast(t('toast.nextOccurrence', { date: res.next.due || '' }));
+      if (parentId !== (parentOf(currentTask) ? currentTask.parentId : '')) await run('moveTask', currentCode, id, parentId);
+      if (inPlanning !== !!currentTask.inPlanning) await run('setInPlanning', currentCode, id, inPlanning);
+      if (!res.next) showToast(t('task.saved'));
+    }
+    closeTask();
+    await loadBoard(false);
+  } catch (err) {
+    failure(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/** Un tag saisi qui n'existe pas encore est ajouté aux tags du projet. */
+async function createMissingTags(names) {
+  for (const name of names) {
+    if (!tagByName(name)) board.tags = await run('saveTag', currentCode, { name });
+  }
+}
+
+async function deleteCurrentTask() {
+  if (!currentTask || !canEdit()) return;
+  const n = descendantsOf(currentTask.id).length;
+  const msg = n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
+  if (!confirm(msg)) return;
+  const id = currentTask.id;
+  closeTask();
+  const removed = new Set([id].concat(descendantsOf(id).map(d => d.id)));
+  board.tasks = board.tasks.filter(x => !removed.has(x.id));
+  tree = buildTree(board.tasks);
+  render();
+  try {
+    const res = await run('deleteTask', currentCode, id);
+    const extra = [];
+    if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
+    if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
+    showToast([t('task.deleted')].concat(extra).join(' '));
+    refreshRollups();
+  } catch (err) {
+    failure(err);
+    loadBoard(false);
+  }
+}
+
+// --- Activité -------------------------------------------------------------------
+
+function loadActivity(taskId, quiet) {
+  const list = document.getElementById('activityList');
+  if (!quiet) list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.loading'))}</li>`;
+  run('listActivity', currentCode, taskId).then(items => {
+    if (!currentTask || currentTask.id !== taskId) return;
+    activityItems = items;
+    renderActivity();
+  }, err => { list.innerHTML = `<li class="activity-empty error">${escapeHtml(err.message || String(err))}</li>`; });
+}
+
+/** Nom affiché d'un auteur ; « Toi » pour soi, sauf pour les initiales (`real`). */
+function personName(email, real) {
+  if (!email) return '?';
+  if (email === me && !real) return currentLang === 'fr' ? 'Toi' : 'You';
+  for (const [name, mail] of ownerEmails) if (mail === email) return name;
+  return email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function formatWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso || '';
+  return d.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function changeValue(field, value) {
+  if (value === '' || value === undefined || value === null) return '∅';
+  if (field === 'state') return t('state.' + value);
+  if (field === 'oui' || value === 'oui') return currentLang === 'fr' ? 'oui' : 'yes';
+  if (value === 'non') return currentLang === 'fr' ? 'non' : 'no';
+  if (field === 'parentId') { const p = tree.byId.get(value); return p ? p.title : value; }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
+  return value;
+}
+
+function changeText(item) {
+  if (item.field === 'created') return t('activity.created');
+  if (item.field === 'deleted') return t('activity.deleted');
+  const field = t('field.' + item.field);
+  if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
+  if (!item.after) return t('activity.cleared', { field });
+  return t('activity.changed', { field, before: changeValue(item.field, item.before), after: changeValue(item.field, item.after) });
+}
+
+function renderActivity() {
+  const list = document.getElementById('activityList');
+  if (!activityItems.length) { list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.empty'))}</li>`; return; }
+  list.innerHTML = activityItems.map(item => {
+    const who = `<span class="activity-avatar" title="${escapeHtml(item.by)}">${escapeHtml(initials(personName(item.by, true)))}</span>`;
+    const head = `<span class="activity-who">${escapeHtml(personName(item.by))}</span> <span class="activity-when">${escapeHtml(formatWhen(item.at))}</span>`;
+    if (item.kind === 'comment') {
+      const mine = item.by === me && canEdit();
+      return `<li class="activity-comment" data-id="${escapeHtml(item.id)}">${who}<div class="activity-body">
+        <div class="activity-head">${head}${item.edited ? ` <span class="activity-when">${escapeHtml(t('activity.edited'))}</span>` : ''}</div>
+        <div class="comment-text">${linkify(item.text)}</div>
+        ${mine ? `<div class="comment-acts"><button type="button" class="link-btn" data-act="edit">${escapeHtml(t('activity.edit'))}</button> · <button type="button" class="link-btn" data-act="delete">${escapeHtml(t('activity.delete'))}</button></div>` : ''}
+      </div></li>`;
+    }
+    return `<li class="activity-change">${who}<div class="activity-body"><span class="activity-who">${escapeHtml(personName(item.by))}</span> ${escapeHtml(changeText(item))} <span class="activity-when">${escapeHtml(formatWhen(item.at))}</span></div></li>`;
+  }).join('');
+  list.querySelectorAll('.activity-comment [data-act]').forEach(btn => btn.addEventListener('click', () => {
+    const li = btn.closest('li');
+    if (btn.dataset.act === 'delete') deleteComment(li.dataset.id);
+    else startEditComment(li);
+  }));
+}
+
+/** Texte d'un commentaire : échappé, liens http(s) cliquables, retours à la ligne gardés. */
+function linkify(text) {
+  return escapeHtml(text).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>');
+}
+
+function addComment() {
+  const box = document.getElementById('inputComment');
+  const text = box.value.trim();
+  if (!text || !currentTask) return;
+  const btn = document.getElementById('btnAddComment');
+  btn.disabled = true;
+  run('addComment', currentCode, currentTask.id, text).then(item => {
+    box.value = '';
+    btn.disabled = false;
+    activityItems.unshift(item);
+    renderActivity();
+  }, err => { btn.disabled = false; failure(err); });
+}
+
+function startEditComment(li) {
+  const item = activityItems.find(i => i.id === li.dataset.id);
+  if (!item) return;
+  const body = li.querySelector('.comment-text');
+  body.innerHTML = `<textarea rows="3" class="comment-edit">${escapeHtml(item.text)}</textarea>
+    <div class="comment-acts"><button type="button" class="btn-primary btn-sm" data-act="save">${escapeHtml(t('action.save'))}</button>
+    <button type="button" class="btn-secondary btn-sm" data-act="cancel">${escapeHtml(t('action.cancel'))}</button></div>`;
+  li.querySelector('.activity-body > .comment-acts') && (li.querySelector('.activity-body > .comment-acts').hidden = true);
+  const area = body.querySelector('textarea');
+  area.focus();
+  body.querySelector('[data-act=cancel]').addEventListener('click', renderActivity);
+  body.querySelector('[data-act=save]').addEventListener('click', () => {
+    const text = area.value.trim();
+    if (!text) return;
+    run('editComment', currentCode, item.id, text).then(updated => {
+      Object.assign(item, updated);
+      renderActivity();
+    }, failure);
+  });
+}
+
+function deleteComment(id) {
+  if (!confirm(t('activity.deleteConfirm'))) return;
+  run('deleteComment', currentCode, id).then(() => {
+    activityItems = activityItems.filter(i => i.id !== id);
+    renderActivity();
+  }, failure);
+}
+
+// --- Pickers (repris du backlog) ------------------------------------------------
+
+const pickers = {
+  inputOwner: { containerId: 'inputOwnerPicker', multiple: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
+    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
+  inputTags: { containerId: 'inputTagsPicker', multiple: true, allowNew: true, options: tagOptions, placeholder: 'picker.searchTag',
+    renderOption: n => tagChip(n, 'chip-sm'), chipHtml: tagPickerChip },
+  inputType: { containerId: 'inputTypePicker', multiple: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' }
+};
+
+const PICKER_MAX_SUGGESTIONS = 12;
+
+function setPicker(id, values) {
+  const state = pickers[id];
+  state.selected = (values || []).filter(Boolean);
+  state.query = '';
+  state.active = 0;
+  state.open = false;
+  state.disabled = false;
+  const box = document.getElementById(state.containerId);
+  box.innerHTML = `
+    <div class="tag-input">
+      <span class="tag-selected"></span>
+      <input type="text" class="tag-typed" autocomplete="off" placeholder="${escapeHtml(t(state.placeholder || 'picker.search'))}">
+    </div>
+    <div class="tag-suggest" role="listbox"></div>`;
+  const input = box.querySelector('.tag-typed');
+  input.addEventListener('input', () => {
+    state.query = input.value;
+    state.active = 0;
+    state.open = true;
+    if (state.onQuery) state.onQuery(id);
+    renderPicker(id);
+  });
+  input.addEventListener('focus', () => { state.open = true; renderPicker(id); });
+  // Un clic dans la liste (mousedown) passe avant la perte de focus : on referme après.
+  input.addEventListener('blur', () => setTimeout(() => { state.open = false; renderPicker(id); }, 150));
+  input.addEventListener('keydown', e => onPickerKey(id, e));
+  box.querySelector('.tag-input').addEventListener('click', e => {
+    const remove = e.target.closest('.chip-remove');
+    if (remove && !state.disabled) { togglePickerValue(id, remove.getAttribute('data-name')); return; }
+    if (!state.disabled) input.focus();
+  });
+  box.querySelector('.tag-suggest').addEventListener('mousedown', e => {
+    const item = e.target.closest('.tag-option');
+    if (!item) return;
+    e.preventDefault();
+    choosePickerValue(id, item.getAttribute('data-name'));
+  });
+  renderPicker(id);
+}
+
+function pickerSuggestions(id) {
+  const state = pickers[id];
+  if (state.suggest) return state.suggest(id).filter(n => state.selected.indexOf(n) === -1).slice(0, PICKER_MAX_SUGGESTIONS);
+  const needle = (state.query || '').trim().toLowerCase();
+  return state.options()
+    .filter(n => state.selected.indexOf(n) === -1)
+    .filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1)
+    .sort((a, b) => (needle && a.toLowerCase().indexOf(needle) === 0 ? 0 : 1) - (needle && b.toLowerCase().indexOf(needle) === 0 ? 0 : 1))
+    .slice(0, PICKER_MAX_SUGGESTIONS);
+}
+
+function onPickerKey(id, e) {
+  const state = pickers[id];
+  const suggestions = pickerSuggestions(id);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!suggestions.length) return;
+    state.open = true;
+    state.active = (state.active + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+    renderPicker(id);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (state.open && suggestions[state.active]) choosePickerValue(id, suggestions[state.active]);
+    else if (state.allowNew && e.target.value.trim()) choosePickerValue(id, e.target.value.trim());
+  } else if (e.key === 'Escape') {
+    e.stopPropagation();
+    state.open = false;
+    renderPicker(id);
+  } else if (e.key === 'Backspace' && !e.target.value && state.selected.length) {
+    state.selected.pop();
+    renderPicker(id);
+  }
+}
+
+function choosePickerValue(id, name) {
+  const state = pickers[id];
+  name = String(name).replace(/^@+/, '').trim();
+  if (!name) return;
+  const known = state.options().find(n => n.toLowerCase() === name.toLowerCase());
+  if (known) name = known;
+  if (state.selected.indexOf(name) === -1) state.selected.push(name);
+  state.query = '';
+  state.active = 0;
+  state.open = true;
+  document.getElementById(state.containerId).querySelector('.tag-typed').value = '';
+  renderPicker(id);
+}
+
+function togglePickerValue(id, name) {
+  const state = pickers[id];
+  const i = state.selected.indexOf(name);
+  if (i !== -1) state.selected.splice(i, 1);
+  else choosePickerValue(id, name);
+  renderPicker(id);
+}
+
+function setPickerDisabled(id, disabled) {
+  const state = pickers[id];
+  state.disabled = disabled;
+  const box = document.getElementById(state.containerId);
+  box.classList.toggle('disabled', disabled);
+  box.querySelector('.tag-typed').disabled = disabled;
+  renderPicker(id);
+}
+
+function renderPicker(id) {
+  const state = pickers[id];
+  const box = document.getElementById(state.containerId);
+  box.querySelector('.tag-selected').innerHTML = state.selected.map(n => state.chipHtml
+    ? state.chipHtml(n, state.disabled)
+    : `<span class="chip">${escapeHtml(n)}${state.disabled ? '' : `<button type="button" class="chip-remove" data-name="${escapeHtml(n)}" aria-label="×">×</button>`}</span>`).join('');
+  const suggest = box.querySelector('.tag-suggest');
+  const suggestions = pickerSuggestions(id);
+  const status = state.status ? state.status(id) : '';
+  if (state.open && !state.disabled && (suggestions.length || status)) {
+    suggest.innerHTML = suggestions.map((n, i) => `<div class="tag-option${i === state.active ? ' active' : ''}" role="option" data-name="${escapeHtml(n)}">` +
+      (state.renderOption ? state.renderOption(n) : escapeHtml(n)) + '</div>').join('') + status;
+    suggest.style.display = 'block';
+  } else {
+    suggest.innerHTML = '';
+    suggest.style.display = 'none';
+  }
+}
+
+function setSelectValue(id, value, fallback) {
+  const select = document.getElementById(id);
+  select.querySelectorAll('option.legacy').forEach(o => o.remove());
+  const wanted = String(value || '').trim();
+  if (!wanted) { select.value = fallback; return; }
+  const needle = wanted.toLowerCase();
+  const match = [...select.options].find(o => o.value.toLowerCase() === needle || o.textContent.trim().toLowerCase() === needle);
+  if (match) { select.value = match.value; return; }
+  const extra = document.createElement('option');
+  extra.className = 'legacy';
+  extra.value = wanted;
+  extra.textContent = wanted;
+  select.appendChild(extra);
+  select.value = wanted;
+}
+
+function fillChoiceSelect(id, field, value) {
+  const seen = new Map();
+  CHOICE_DEFAULTS[field].concat(board.tasks.map(x => x[field])).forEach(v => {
+    const text = String(v || '').trim();
+    if (text && !seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
+  });
+  document.getElementById(id).innerHTML = '<option value="">—</option>' + [...seen.values()]
+    .map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+  setSelectValue(id, value, '');
+}
+
+function splitTypes(value) {
+  return String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+}
+
+function typeOptions() {
+  const seen = new Map();
+  CHOICE_DEFAULTS.type.concat(board ? board.tasks.flatMap(x => splitTypes(x.type)) : []).forEach(v => {
+    if (!seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+  });
+  return [...seen.values()];
+}
+
+// --- Tags -----------------------------------------------------------------------
+
+function tagOptions() {
+  return board ? board.tags.map(x => x.name) : [];
+}
+
+/** Texte noir ou blanc selon la couleur de fond. */
+function contrastText(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#1f2937';
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#1f2937' : '#ffffff';
+}
+
+function tagStyle(name) {
+  const tag = tagByName(name);
+  return tag && tag.color ? `background:${tag.color};color:${contrastText(tag.color)};border-color:${tag.color};` : '';
+}
+
+function tagChip(name, extraClass) {
+  return `<span class="chip ${extraClass || ''}" style="${escapeHtml(tagStyle(name))}">${escapeHtml(name)}</span>`;
+}
+
+function tagPickerChip(name, disabled) {
+  return `<span class="chip" style="${escapeHtml(tagStyle(name))}">${escapeHtml(name)}` +
+    (disabled ? '' : `<button type="button" class="chip-remove" data-name="${escapeHtml(name)}" aria-label="×">×</button>`) + '</span>';
+}
+
+// --- Porteurs (annuaire Google Workspace) ---------------------------------------
+
+const ownerEmails = new Map();
+const ownerSearch = { query: '', people: [], error: '', loading: false, timer: null, seq: 0 };
+
+function ownerOptions() {
+  const seen = new Set();
+  const names = [];
+  (board ? board.tasks : []).forEach(x => (x.owners || []).forEach(p => {
+    if (!seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); names.push(p.name); }
+  }));
+  return names;
+}
+
+function ownerSuggestionNames(id) {
+  const needle = String(pickers[id].query || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!needle) return [];
+  const names = ownerSearch.people.map(p => p.name);
+  ownerOptions().forEach(n => {
+    if (n.toLowerCase().indexOf(needle) !== -1 && !names.some(m => m.toLowerCase() === n.toLowerCase())) names.push(n);
+  });
+  return names;
+}
+
+function searchOwners(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  clearTimeout(ownerSearch.timer);
+  const seq = ++ownerSearch.seq;
+  ownerSearch.people = [];
+  ownerSearch.error = '';
+  ownerSearch.loading = query.length >= 2;
+  if (!ownerSearch.loading) return;
+  ownerSearch.timer = setTimeout(() => {
+    run('searchPeople', query).then(res => {
+      if (seq !== ownerSearch.seq) return;
+      ownerSearch.loading = false;
+      ownerSearch.people = (res && res.people) || [];
+      ownerSearch.error = (res && res.error) || '';
+      ownerSearch.people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+      renderPicker(id);
+    }, err => {
+      if (seq !== ownerSearch.seq) return;
+      ownerSearch.loading = false;
+      ownerSearch.error = err.message;
+      renderPicker(id);
+    });
+  }, 250);
+}
+
+function ownerOptionHtml(name) {
+  const email = ownerEmails.get(name);
+  return `<span class="owner-name">${escapeHtml(name)}</span>${email ? `<span class="owner-email">${escapeHtml(email)}</span>` : ''}`;
+}
+
+function ownerChipHtml(name, disabled) {
+  const email = ownerEmails.get(name);
+  return `<span class="chip person-chip${email ? '' : ' no-email'}" title="${escapeHtml(email || t('owner.noEmail'))}">` +
+    `<span class="person-avatar">${escapeHtml(name.charAt(0).toUpperCase())}</span>${escapeHtml(name)}` +
+    (disabled ? '' : `<button type="button" class="chip-remove" data-name="${escapeHtml(name)}" aria-label="×">×</button>`) + '</span>';
+}
+
+function ownerStatusHtml(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  if (query.length < 2) return '';
+  if (ownerSearch.loading) return `<div class="tag-empty">${escapeHtml(t('owner.searching'))}</div>`;
+  if (ownerSearch.error) return `<div class="tag-empty error">${escapeHtml(ownerSearch.error)}</div>`;
+  if (!ownerSuggestionNames(id).length) return `<div class="tag-empty">${escapeHtml(t('owner.noMatch'))}</div>`;
+  return '';
+}
+
+function selectedOwners() {
+  return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
+}
+
+function ownerAvatars(task) {
+  return (task.owners || []).map(p => `<span class="member${p.email ? '' : ' no-email'}" title="${escapeHtml(p.name + (p.email ? ' · ' + p.email : ''))}">${escapeHtml(initials(p.name))}</span>`).join('');
+}
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0] || '').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+}
+
+/** Pastille de l'utilisateur connecté : photo Google, sinon initiales. */
+function showUserBadge(user) {
+  const badge = document.getElementById('userBadge');
+  if (!badge || !user || !user.email) return;
+  const name = user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' ');
+  badge.title = user.name && user.name !== user.email ? user.name + ' · ' + user.email : user.email;
+  document.getElementById('userMenuEmail').textContent = badge.title;
+  badge.textContent = initials(name);
+  if (user.photoUrl) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { badge.textContent = ''; badge.appendChild(img); };
+    img.src = user.photoUrl;
+  }
+  badge.hidden = false;
+}
+
+// --- Menu utilisateur : synchro Google Tasks (propre à chacun) ------------------
+
+function wireUserMenu() {
+  const menu = document.getElementById('userMenu');
+  document.getElementById('userBadge').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !menu.classList.contains('open');
+    menu.classList.toggle('open', open);
+    if (open) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
+  });
+  menu.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => menu.classList.remove('open'));
+  document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('inputAutoSync').addEventListener('change', e => {
+    const box = e.target;
+    box.disabled = true;
+    run('setTasksAutoSync', box.checked).then(on => {
+      box.disabled = false;
+      box.checked = !!on;
+      showToast(t(on ? 'gtasks.autoOn' : 'gtasks.autoOff'));
+    }, err => { box.disabled = false; box.checked = !box.checked; failure(err); });
+  });
+}
+
+function syncTasks() {
+  const btn = document.getElementById('btnSyncTasks');
+  const out = document.getElementById('syncResult');
+  btn.disabled = true;
+  btn.textContent = t('gtasks.syncing');
+  run('syncGoogleTasks').then(res => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    const lines = [t('gtasks.done', {
+      created: res.created,
+      closed: res.closedInApp + res.closedInGoogle,
+      reopened: res.reopenedInApp + res.reopenedInGoogle
+    })];
+    if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
+    if (res.ignoredLists.length) lines.push(t('gtasks.ignored', { list: res.ignoredLists.join(', ') }));
+    lines.push.apply(lines, res.errors);
+    out.textContent = lines.join(' ');
+    out.hidden = false;
+    if (currentCode) loadBoard(false);
+  }, err => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    failure(err);
+  });
+}
+
+// --- Badges ---------------------------------------------------------------------
+
+function formatDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!m) return value || '';
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Échéance façon Trello : rouge si dépassée, orange sous 2 jours, vert si terminée. */
+function dueBadge(task) {
+  if (!task.due) return '';
+  let cls = '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(task.due);
+  if (isDone(task)) cls = ' due-done';
+  else if (m) {
+    const days = (new Date(+m[1], +m[2] - 1, +m[3]) - new Date(new Date().toDateString())) / 86400000;
+    if (days < 0) cls = ' due-late';
+    else if (days <= 2) cls = ' due-soon';
+  }
+  return `<span class="badge-item due${cls}" title="${escapeHtml(t('form.due'))}">◷ ${escapeHtml(formatDate(task.due))}</span>`;
+}
+
+function priorityBadge(task) {
+  if (task.priority !== 'P0' && task.priority !== 'P1') return '';
+  return `<span class="badge-item prio-high" title="${escapeHtml(t('priority.' + task.priority))}">▲ ${escapeHtml(task.priority)}</span>`;
+}
+
+// --- Liens (repris du backlog) --------------------------------------------------
+
+function safeUrl(url) {
+  return /^https?:\/\//i.test(url || '') ? url : '';
+}
+
+function linkKind(url) {
+  const u = String(url || '').toLowerCase();
+  if (!u) return 'text';
+  if (u.indexOf('docs.google.com/document') !== -1) return 'docs';
+  if (u.indexOf('docs.google.com/spreadsheets') !== -1) return 'sheets';
+  if (u.indexOf('docs.google.com/presentation') !== -1) return 'slides';
+  if (u.indexOf('docs.google.com/forms') !== -1) return 'forms';
+  if (/drive\.google\.com\/drive\/.*folders/.test(u)) return 'folder';
+  if (/\.pdf($|[?#])/.test(u)) return 'pdf';
+  if (u.indexOf('drive.google.com') !== -1) return 'drive';
+  if (/sharepoint\.com|onedrive|office\.com|\.(docx?|xlsx?|pptx?)($|[?#])/.test(u)) return 'office';
+  return 'web';
+}
+
+const LINK_KINDS = {
+  docs: { icon: '📄', label: 'Docs', bg: '#e8f0fe', tag: '#4285f4' },
+  sheets: { icon: '📊', label: 'Sheets', bg: '#e6f4ea', tag: '#0f9d58' },
+  slides: { icon: '📽️', label: 'Slides', bg: '#fef7e0', tag: '#e8a600' },
+  forms: { icon: '📝', label: 'Forms', bg: '#f3e8fd', tag: '#7248b9' },
+  folder: { icon: '📁', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  drive: { icon: '🗂️', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  pdf: { icon: '📕', label: 'PDF', bg: '#fce8e6', tag: '#db4437' },
+  office: { icon: '📘', label: 'Office', bg: '#e7effa', tag: '#185abd' },
+  web: { icon: '🌐', label: 'Web', bg: '#eef2ff', tag: '#6366f1' },
+  text: { icon: '📎', label: '', bg: '#f3f4f6', tag: '#6b7280' }
+};
+
+function linkHost(url) {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url || '');
+  return m ? m[1].replace(/^www\./, '') : '';
+}
+
+function linkLabel(link) {
+  if (link.title) return link.title;
+  const kind = linkKind(link.url);
+  if (kind !== 'web' && kind !== 'office' && kind !== 'pdf' && LINK_KINDS[kind].label) return LINK_KINDS[kind].label;
+  const path = String(link.url || '').replace(/[?#].*$/, '').split('/').filter(Boolean);
+  const last = path.length > 2 ? decodeURIComponent(path[path.length - 1]) : '';
+  return last || linkHost(link.url) || link.url;
+}
+
+function cardLinksHtml(task) {
+  const links = task.links || [];
+  if (!links.length) return '';
+  const minis = links.slice(0, 3).map(l => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const tip = escapeHtml(linkLabel(l) + (l.url ? '' : ' — ' + t('links.noUrl')));
+    const url = safeUrl(l.url);
+    return url
+      ? `<a class="mini-link" style="background:${k.bg}" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${tip}" draggable="false">${k.icon}</a>`
+      : `<span class="mini-link" style="background:${k.bg}" title="${tip}">${k.icon}</span>`;
+  }).join('');
+  const more = links.length > 3 ? `<span class="mini-more" title="${escapeHtml(t('links.more', { n: links.length - 3 }))}">+${links.length - 3}</span>` : '';
+  return `<div class="card-links">${minis}${more}</div>`;
+}
+
+let formLinks = [];
+let renamingLink = -1;
+
+function setFormLinks(links) {
+  formLinks = (links || []).map(l => ({ title: l.title || '', url: l.url || '' }));
+  renamingLink = -1;
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+function renderLinkTiles() {
+  const grid = document.getElementById('linksGrid');
+  document.getElementById('linksCount').textContent = formLinks.length ? `(${formLinks.length})` : '';
+  const readonly = !canEdit();
+  grid.innerHTML = formLinks.map((l, i) => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const url = safeUrl(l.url);
+    const caption = renamingLink === i
+      ? `<input type="text" class="link-rename" id="linkRename${i}" value="${escapeHtml(l.title || linkLabel(l))}">`
+      : `<b title="${escapeHtml(linkLabel(l))}">${escapeHtml(linkLabel(l))}</b>`;
+    const tag = k.label ? `<span class="link-tag" style="background:${k.tag}">${k.label}</span>` : '';
+    const acts = readonly ? '' : `<span class="link-acts">
+        <button type="button" title="${escapeHtml(t('links.rename'))}" data-act="rename" data-i="${i}">✎</button>
+        <button type="button" title="${escapeHtml(t('links.remove'))}" data-act="remove" data-i="${i}">✕</button>
+      </span>`;
+    const thumb = `<span class="link-thumb" style="background:${k.bg}">${k.icon}${tag}</span>`;
+    const body = `${thumb}<span class="link-cap">${caption}<span>${escapeHtml(url ? linkHost(url) : t('links.noUrl'))}</span></span>`;
+    return url && renamingLink !== i
+      ? `<div class="link-tile">${acts}<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${body}</a></div>`
+      : `<div class="link-tile">${acts}${body}</div>`;
+  }).join('') + (readonly ? '' : `<button type="button" class="link-add-tile" data-act="add"><span>＋</span>${escapeHtml(t('links.add'))}</button>`);
+  grid.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const i = Number(b.dataset.i);
+    if (b.dataset.act === 'add') showLinkAddForm();
+    else if (b.dataset.act === 'remove') { formLinks.splice(i, 1); renamingLink = -1; renderLinkTiles(); }
+    else { renamingLink = i; renderLinkTiles(); }
+  }));
+  if (renamingLink >= 0) {
+    const input = document.getElementById('linkRename' + renamingLink);
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renamingLink = -1; renderLinkTiles(); }
+    });
+    input.addEventListener('blur', () => {
+      if (renamingLink < 0) return;
+      formLinks[renamingLink].title = input.value.trim();
+      renamingLink = -1;
+      renderLinkTiles();
+    });
+  }
+}
+
+function showLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = false;
+  document.getElementById('inputLinkUrl').focus();
+}
+
+function hideLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = true;
+  document.getElementById('inputLinkUrl').value = '';
+  document.getElementById('inputLinkTitle').value = '';
+}
+
+function addLinkFromForm() {
+  const url = document.getElementById('inputLinkUrl').value.trim();
+  const title = document.getElementById('inputLinkTitle').value.trim();
+  if (!safeUrl(url)) { showToast(t('links.invalid'), true); return; }
+  formLinks.push({ title, url });
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+/** Provenance (« Tasks de Paul »), cliquable vers l'élément d'origine quand le lien est connu. */
+function sourceLink(task) {
+  const url = safeUrl(task.sourceUrl);
+  const text = sourceText(task);
+  if (!url && !text) return '';
+  const title = [task.tasksAccount ? t('source.account', { email: task.tasksAccount }) : '', url ? t('source.open') : ''].filter(Boolean).join(' · ');
+  if (url) return `<a class="source-link" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="${escapeHtml(title)}">🔗 ${escapeHtml(text)}</a>`;
+  return `<span class="badge-item source-link" title="${escapeHtml(title)}">${escapeHtml(text)}</span>`;
+}
+
+function sourceText(task) {
+  if (!task.tasksAccount) return task.source || '';
+  const first = String(task.tasksAccount).split('@')[0].split(/[._-]+/)[0] || task.tasksAccount;
+  return t('source.tasksOf', { name: first.charAt(0).toUpperCase() + first.slice(1) });
+}
+
+// --- Divers ---------------------------------------------------------------------
+
+let toastTimer = null;
+function showToast(message, isError) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.style.background = isError ? '#dc2626' : '#1f2937';
+  toast.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+}
+
+function escapeHtml(str) {
+  if (str === undefined || str === null || str === '') return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function wireEvents() {
+  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
+  document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
+  document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
+  document.getElementById('btnFilters').addEventListener('click', e => {
+    e.stopPropagation();
+    document.getElementById('filterPanel').classList.toggle('show');
+  });
+  document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
+  document.getElementById('btnClearFilters').addEventListener('click', () => {
+    filters.lots = []; filters.tags = []; filters.priorities = []; filters.owners = [];
+    renderFilters();
+    render();
+  });
+  document.getElementById('subtaskMode').addEventListener('change', e => { prefs.subtaskMode = e.target.value; savePrefs(); render(); });
+  document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
+  document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
+  document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
+  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillLot() ? drillLot().id : '' }));
+
+  document.getElementById('btnCloseTask').addEventListener('click', closeTask);
+  document.getElementById('btnCancelTask').addEventListener('click', closeTask);
+  document.getElementById('btnSaveTask').addEventListener('click', saveTask);
+  document.getElementById('btnDeleteTask').addEventListener('click', deleteCurrentTask);
+  document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
+  document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
+  document.getElementById('btnAddComment').addEventListener('click', addComment);
+  document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
+  document.getElementById('btnAddLink').addEventListener('click', addLinkFromForm);
+  ['inputLinkUrl', 'inputLinkTitle'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addLinkFromForm(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideLinkAddForm(); }
+  }));
+  document.getElementById('inputTitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveTask(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('taskModal').classList.contains('active')) closeTask();
+  });
+}
+
+boot();
