@@ -8,7 +8,7 @@ import { SheetRepository } from '@myassistant/core';
 import { canEdit } from '../model/access';
 import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
-  inputToPatch, isDone, toNode, toPayload, trackedChanges
+  inputToPatch, isDone, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
 import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
 import {
@@ -116,9 +116,9 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     if (parentId && !parent) throw new Error('Tâche parente introuvable.');
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
 
-    const patch = inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title });
-    const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
+    const patch = withPlannedDeadline(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), inPlanning);
+    const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
     const by = me();
     const created = repo.insert({
@@ -157,7 +157,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
     const { parentId: _p, inPlanning: _i, ...rest } = input;
-    const patch = inputToPatch(rest);
+    const patch = withPlannedDeadline(inputToPatch(rest), input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning);
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');

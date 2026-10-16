@@ -234,6 +234,14 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   return patch;
 }
 
+/**
+ * Une tâche au planning n'a qu'une date butoir : sa fin. L'échéance (`due`),
+ * que lisent le Kanban, les retards, la récurrence et Google Tasks, la suit.
+ */
+export function withPlannedDeadline(patch: Partial<TaskEntity>, planned: boolean): Partial<TaskEntity> {
+  return planned && patch.end ? { ...patch, due: patch.end } : patch;
+}
+
 /** Champs dont un changement s'inscrit dans l'Activité de la carte. */
 export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked'];
 

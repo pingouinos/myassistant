@@ -69,7 +69,9 @@ const STRINGS = {
     'form.nature': 'Nature',
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'Début',
-    'form.end': 'Fin',
+    'form.end': 'Fin (échéance)',
+    'form.duration': 'Durée (j)',
+    'form.durationTitle': 'Jours calendaires, début et fin compris, comme la colonne « Jours » du Gantt. Changer la durée recalcule la fin, et inversement.',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
     'form.locked': '🔒 Verrouillée dans le Gantt',
@@ -224,7 +226,9 @@ const STRINGS = {
     'form.nature': 'Type',
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
-    'form.end': 'End',
+    'form.end': 'End (deadline)',
+    'form.duration': 'Duration (d)',
+    'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
     'form.locked': '🔒 Locked in the Gantt',
@@ -994,6 +998,7 @@ function fillTaskForm(task) {
   document.getElementById('inputInPlanning').checked = !!task.inPlanning;
   document.getElementById('inputStart').value = task.start || '';
   document.getElementById('inputEnd').value = task.end || '';
+  syncDuration();
   document.getElementById('inputProgress').value = task.progress || 0;
   document.getElementById('inputMilestone').checked = !!task.milestone;
   document.getElementById('inputLocked').checked = !!task.locked;
@@ -1056,12 +1061,14 @@ function renderPlanningBox() {
   document.getElementById('planningFields').hidden = !on;
   document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
   document.getElementById('inputLocked').closest('.check-row').hidden = !on;
+  // Au planning, Début / Fin suffisent : la fin sert d'échéance.
+  document.getElementById('inputDue').closest('.form-group').hidden = on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
   const r = id && board.rollups[id];
   const fromChildren = on && planned.length > 0;
-  ['inputStart', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
+  ['inputStart', 'inputDuration', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
   const lines = [];
   if (fromChildren && r) lines.push(t('planning.rollup', { start: formatDate(r.start) || '…', end: formatDate(r.end) || '…', progress: r.progress || 0 }));
   if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
@@ -1137,8 +1144,48 @@ function readTaskForm() {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;
     input.progress = Number(document.getElementById('inputProgress').value || 0);
+    // Au planning, la fin tient lieu d'échéance (le champ Échéance est masqué).
+    if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
   return input;
+}
+
+// --- Début + durée ou début + fin : les deux restent d'accord (jours calendaires, bornes comprises) ---
+
+function isoPlusDays(iso, days) {
+  const d = new Date(iso + 'T00:00:00Z');
+  if (isNaN(d.getTime())) return '';
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function daysBetween(start, end) {
+  const a = Date.parse(start + 'T00:00:00Z');
+  const b = Date.parse(end + 'T00:00:00Z');
+  return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
+}
+
+/** Durée affichée d'après Début / Fin. */
+function syncDuration() {
+  const days = daysBetween(document.getElementById('inputStart').value, document.getElementById('inputEnd').value);
+  document.getElementById('inputDuration').value = days || '';
+}
+
+/** Fin recalculée d'après Début + Durée. */
+function syncEndFromDuration() {
+  const start = document.getElementById('inputStart').value;
+  const days = Math.round(Number(document.getElementById('inputDuration').value));
+  if (start && days >= 1) document.getElementById('inputEnd').value = isoPlusDays(start, days - 1);
+}
+
+function wireDuration() {
+  // Début changé : la durée saisie est gardée, la fin suit ; sans durée, on la déduit de la fin.
+  document.getElementById('inputStart').addEventListener('change', () => {
+    if (Number(document.getElementById('inputDuration').value) >= 1) syncEndFromDuration();
+    else syncDuration();
+  });
+  document.getElementById('inputDuration').addEventListener('input', syncEndFromDuration);
+  document.getElementById('inputEnd').addEventListener('change', syncDuration);
 }
 
 /** Tâches dont « au planning » basculera avec celle-ci (même règle que planningChanges côté serveur). */
@@ -2064,11 +2111,23 @@ function wireEvents() {
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
+  wireDuration();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
-  document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  document.getElementById('inputInPlanning').addEventListener('change', e => {
+    // Mise au planning : l'échéance devient la fin (et le début, s'il manque).
+    const due = document.getElementById('inputDue').value;
+    const end = document.getElementById('inputEnd');
+    const start = document.getElementById('inputStart');
+    if (e.target.checked && due && !end.value && !end.disabled) {
+      end.value = due;
+      if (!start.value) start.value = due;
+      syncDuration();
+    }
+    renderPlanningBox();
+  });
   // Un jalon se verrouille par défaut ; on peut le déverrouiller ensuite.
   document.getElementById('inputMilestone').addEventListener('change', e => { if (e.target.checked) document.getElementById('inputLocked').checked = true; });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
