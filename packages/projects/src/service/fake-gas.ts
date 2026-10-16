@@ -54,6 +54,8 @@ class FakeSheet {
   getLastColumn(): number { return this.data.reduce((m, r) => Math.max(m, r.length), 0); }
   getRange(row: number, col: number, rows = 1, cols = 1): FakeRange { return new FakeRange(this, row, col, rows, cols); }
   setFrozenRows(): void { /* sans effet */ }
+  hidden = false;
+  hideSheet(): void { this.hidden = true; }
 }
 
 export class FakeBook {

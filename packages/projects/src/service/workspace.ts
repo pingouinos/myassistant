@@ -11,7 +11,7 @@ import { getConfig } from '@myassistant/core';
 import {
   AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, UserInput, MemberInput,
   parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
-  globalRoleOf, projectRoleOf, canManage, bootstrapUsers, upsertUser, upsertMember, removeMember,
+  globalRoleOf, projectRoleOf, canEdit, canManage, bootstrapUsers, upsertUser, upsertMember, removeMember,
   sharingChanges, normalizeCode, normalizeEmail
 } from '../model/access';
 import {
@@ -19,6 +19,7 @@ import {
   PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX
 } from '../model/schema';
 import { ensureSheet, readRows, withLock, writeRows } from './sheets';
+import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -57,9 +58,9 @@ function central(): Spreadsheet {
   }
 }
 
-const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS.length));
-const readRegistry = (ss: Spreadsheet): RegistryEntry[] => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS.length));
-const readMembers = (ss: Spreadsheet): Member[] => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS.length));
+const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
+const readRegistry = (ss: Spreadsheet): RegistryEntry[] => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
+const readMembers = (ss: Spreadsheet): Member[] => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
 
 function assertGlobalAdmin(users: AppUser[]): void {
   if (globalRoleOf(me(), users) !== 'admin') throw new Error('Réservé aux administrateurs de l\'application.');
@@ -154,6 +155,8 @@ export function openProject(codeValue: unknown): OpenedProject {
   const members = readMembers(ss);
   const role = projectRoleOf(me(), users, members);
   if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
+  // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
+  if (canEdit(role) && readSchemaVersion(ss) < SCHEMA_VERSION) withLock(() => upgradeWorkbook(ss));
   return { entry, ss, users, members, role };
 }
 
@@ -193,8 +196,8 @@ export function createProject(input: ProjectInput): ProjectInfo {
     const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
     const parents = DriveApp.getFileById(c.getId()).getParents();
     if (parents.hasNext()) DriveApp.getFileById(ss.getId()).moveTo(parents.next());
-    PROJECT_SHEETS.forEach(([sheet, headers]) => ensureSheet(ss, sheet, headers));
-    const blankFirst = ss.getSheets().find(s => PROJECT_SHEETS.every(([n]) => n !== s.getName()));
+    upgradeWorkbook(ss);
+    const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && PROJECT_SHEETS.every(([n]) => n !== s.getName()));
     if (blankFirst) ss.deleteSheet(blankFirst);
 
     const now = new Date().toISOString();
@@ -275,4 +278,35 @@ export function saveUser(input: UserInput): AppUser[] {
     writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
     return next;
   });
+}
+
+export interface ProjectCheck extends Partial<WorkbookCheck> {
+  code: string;
+  name: string;
+  /** Vide si le classeur a pu être ouvert. */
+  error: string;
+  /** Étapes appliquées (mise à jour seulement). */
+  applied?: string[];
+}
+
+/** État du modèle de chaque classeur projet ; avec `apply`, met à jour ceux qui sont en retard. Réservé aux admins globaux. */
+export function checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
+  const c = central();
+  assertGlobalAdmin(readUsers(c));
+  const projects = readRegistry(c).map(entry => {
+    const base = { code: entry.code, name: entry.name };
+    let ss: Spreadsheet;
+    try {
+      ss = SpreadsheetApp.openById(entry.workbookId);
+    } catch {
+      return { ...base, error: 'Classeur inaccessible avec ton compte.' };
+    }
+    try {
+      const applied = apply ? withLock(() => upgradeWorkbook(ss)) : undefined;
+      return { ...base, error: '', ...checkWorkbook(ss), applied };
+    } catch (e) {
+      return { ...base, error: (e as Error).message };
+    }
+  });
+  return { schemaVersion: SCHEMA_VERSION, projects };
 }

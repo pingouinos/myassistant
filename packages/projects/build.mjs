@@ -15,6 +15,7 @@ const footerFunctions = [
   'function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }',
   'function api_listUsers() { return App.api.listUsers(); }',
   'function api_saveUser(input) { return App.api.saveUser(input); }',
+  'function api_checkWorkbooks(apply) { return App.api.checkWorkbooks(apply); }',
   'function api_getBoard(code) { return App.api.getBoard(code); }',
   'function api_createTask(code, input) { return App.api.createTask(code, input); }',
   'function api_updateTask(code, id, input) { return App.api.updateTask(code, id, input); }',

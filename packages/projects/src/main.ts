@@ -16,8 +16,8 @@ import ganttCss from './ui/gantt.css';
 // @ts-ignore
 import ganttJs from './ui/gantt.js';
 import {
-  ProjectInfo, ProjectInput, SessionInfo,
-  createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
+  ProjectCheck, ProjectInfo, ProjectInput, SessionInfo,
+  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
 } from './service/workspace';
 import { AppUser, Member, MemberInput, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
@@ -76,6 +76,9 @@ export const api = {
   },
   saveUser(input: UserInput): AppUser[] {
     return saveUser(input);
+  },
+  checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
+    return checkWorkbooks(!!apply);
   },
   getBoard(code: string): Board {
     return getBoard(code);

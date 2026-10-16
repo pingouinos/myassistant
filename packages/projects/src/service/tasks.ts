@@ -44,7 +44,7 @@ export interface Tag {
 }
 
 function readTags(ss: GoogleAppsScript.Spreadsheet.Spreadsheet): Tag[] {
-  return readRows(ss, TAGS_SHEET, TAGS_HEADERS.length)
+  return readRows(ss, TAGS_SHEET, TAGS_HEADERS)
     .filter(r => String(r[0] || '').trim())
     .map(r => ({ id: String(r[0]).trim(), name: String(r[1] || '').trim(), color: String(r[2] || '').trim(), gmailLabelId: String(r[3] || '').trim() }));
 }

@@ -1,0 +1,62 @@
+/**
+ * Évolutions du modèle des classeurs projet (DECISIONS.md D-030).
+ *
+ * Chaque classeur projet porte le numéro de version de son modèle (onglet
+ * caché `_Meta`). À l'ouverture par un éditeur ou un admin, et depuis
+ * l'Administration pour tous les projets d'un coup, les étapes en retard
+ * s'appliquent dans l'ordre.
+ *
+ * Pour faire évoluer le modèle :
+ *   - ajouter un champ : l'ajouter au schéma (model/task.ts…) avec
+ *     `autoCreate`. La colonne est créée à la première écriture ; une étape
+ *     `ensureColumns` la pose tout de suite dans tous les classeurs ;
+ *   - renommer un champ : changer `column`, mettre l'ancien nom dans
+ *     `aliases` (lu tant que le classeur n'est pas à jour), et ajouter une
+ *     étape `renameColumn` ;
+ *   - ne jamais supprimer une colonne : on arrête de la lire, ses données
+ *     restent dans le Sheet ;
+ *   - incrémenter SCHEMA_VERSION et mettre à jour les modèles .xlsx
+ *     (scripts/lib/sheet-schemas.mjs, `npm run templates`).
+ */
+
+import { PROJECT_SHEETS } from './schema';
+
+export interface WorkbookOps {
+  /** En-têtes de la ligne 1, ou null si l'onglet n'existe pas. */
+  headers(sheet: string): string[] | null;
+  /** Crée l'onglet s'il manque, puis ajoute à droite les en-têtes absents. */
+  ensureColumns(sheet: string, headers: string[]): void;
+  /** Renomme un en-tête s'il existe et que le nouveau nom n'existe pas déjà. */
+  renameColumn(sheet: string, from: string, to: string): void;
+}
+
+export interface Upgrade {
+  version: number;
+  summary: string;
+  apply(ops: WorkbookOps): void;
+}
+
+export const UPGRADES: Upgrade[] = [
+  {
+    version: 1,
+    summary: 'Modèle initial : Tasks, Members, Tags, Activity.',
+    apply: ops => PROJECT_SHEETS.forEach(([sheet, headers]) => ops.ensureColumns(sheet, headers))
+  }
+];
+
+export const SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
+
+export function pendingUpgrades(current: number): Upgrade[] {
+  return UPGRADES.filter(u => u.version > (Number(current) || 0));
+}
+
+/** Colonnes attendues absentes d'un classeur, par onglet. */
+export function missingColumns(ops: WorkbookOps): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  PROJECT_SHEETS.forEach(([sheet, expected]) => {
+    const have = ops.headers(sheet);
+    const missing = have ? expected.filter(h => have.indexOf(h) === -1) : expected.slice();
+    if (missing.length) out[sheet] = missing;
+  });
+  return out;
+}

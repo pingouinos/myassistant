@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session } from './workspace';
 import {
   addComment, createTask, deleteComment, deleteTask, editComment, getBoard, listActivity, moveTask, saveTag, setInPlanning, updateTask
 } from './tasks';
@@ -48,7 +48,7 @@ describe('workspace', () => {
     expect(reg && reg.getLastRow()).toBe(2);
     const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
     expect(wb.parent).toBe('shared-drive-folder');
-    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity']);
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
   });
@@ -150,5 +150,45 @@ describe('tasks', () => {
     expect(tags).toMatchObject([{ name: 'Infra', color: '#16a765' }]);
     expect(() => saveTag(code, { name: 'infra' })).toThrow(/existe déjà/);
     expect(getBoard(code).tags).toHaveLength(1);
+  });
+});
+
+describe('model upgrades', () => {
+  const projectBook = () => [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+
+  it('stamps new workbooks with the current version', () => {
+    setUpProject();
+    expect(checkWorkbooks(false).projects).toMatchObject([{ code: 'MIGR', version: 1, upToDate: true, error: '' }]);
+  });
+
+  it('brings an old workbook up to date when an editor opens it, not a viewer', () => {
+    const code = setUpProject();
+    const wb = projectBook();
+    // Classeur « ancien » : sans version, et sans la colonne milestone.
+    wb.sheets = wb.sheets.filter(s => s.getName() !== '_Meta');
+    const tasks = wb.getSheetByName('Tasks')!;
+    const i = (tasks.data[0] as string[]).indexOf('milestone');
+    tasks.data[0].splice(i, 1);
+    gas.as(VERA);
+    getProject(code);
+    expect(wb.getSheetByName('_Meta')).toBeNull();
+    gas.as(ANN);
+    const before = checkWorkbooks(false).projects[0];
+    expect(before).toMatchObject({ version: 0, upToDate: false, missing: { Tasks: ['milestone'] } });
+    gas.as(PAUL);
+    getProject(code);
+    expect((tasks.data[0] as string[]).indexOf('milestone')).toBeGreaterThan(-1);
+    gas.as(ANN);
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 1, upToDate: true });
+  });
+
+  it('lets a global admin update every workbook at once', () => {
+    setUpProject();
+    projectBook().sheets = projectBook().sheets.filter(s => s.getName() !== '_Meta');
+    const out = checkWorkbooks(true).projects[0];
+    expect(out.applied).toEqual(['v1 : Modèle initial : Tasks, Members, Tags, Activity.']);
+    expect(out.upToDate).toBe(true);
+    gas.as(PAUL);
+    expect(() => checkWorkbooks(false)).toThrow(/administrateurs de l'application/);
   });
 });

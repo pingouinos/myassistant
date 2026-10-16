@@ -597,6 +597,14 @@ tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles p
   tâche qui attend. Sans droit de lecture sur l'autre projet, la dépendance s'affiche
   « projet non accessible », sans dates. Le sens inverse (« qui dépend de moi ») n'est
   calculé que dans le Portefeuille, sur les projets ouverts.
+- *Évolutions du modèle (demandé le 2026-10-16, dans la V1).* Avec un classeur par
+  projet, un changement de colonnes doit atteindre tous les classeurs. Chacun porte
+  la version de son modèle (onglet caché `_Meta`). Quand un éditeur ou un admin ouvre
+  le projet, l'app applique dans l'ordre les étapes en retard
+  (`packages/projects/src/model/upgrades.ts`). L'Administration liste la version et
+  les colonnes manquantes de chaque classeur et peut tous les mettre à jour. Ajouter
+  un champ crée la colonne ; renommer passe par une étape écrite une fois, l'ancien
+  nom restant lu entre-temps ; aucune colonne n'est supprimée.
 - *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
   `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
   réutilise `core` et la page Administration du backlog. `backlog` et `planner`
