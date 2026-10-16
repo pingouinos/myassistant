@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : c1d54f5 — 2026-10-16T16:53:11.943Z
+ * Build   : 982d9f3 — 2026-10-16T16:55:47.329Z
  */
-var BUILD_INFO = { sha: 'c1d54f5', date: '2026-10-16T16:53:11.943Z' };
+var BUILD_INFO = { sha: '982d9f3', date: '2026-10-16T16:55:47.329Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2039,6 +2039,7 @@ const STRINGS = {
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'D\xE9but',
     'menu.language': 'Langue',
+    'gantt.rescheduled': '{count} t\xE2che(s) d\xE9pendante(s) report\xE9e(s).',
     'versions.title': 'Versions du planning',
     'versions.freezeHint': "Figer enregistre les dates et l'avancement des t\xE2ches au planning dans l'onglet \xAB Versions \xBB du classeur. Compare ensuite le planning \xE0 une version pour mesurer la d\xE9rive.",
     'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
@@ -2208,6 +2209,7 @@ const STRINGS = {
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
     'menu.language': 'Language',
+    'gantt.rescheduled': '{count} dependent task(s) pushed back.',
     'versions.title': 'Planning versions',
     'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\\'s "Versions" tab. Then compare the planning with a version to measure drift.',
     'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
@@ -2913,7 +2915,10 @@ function renderGantt() {
     G.mount(box, {
       lang: currentLang,
       canEdit: canEdit(),
-      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
+      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(res => {
+        if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
+        return loadBoard(false);
+      }),
       onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
@@ -3307,7 +3312,7 @@ async function saveTask() {
     const res = unwrapUpdate(await run('updateTask', code, id, input));
     if (parentChanged) await run('moveTask', code, id, parentId);
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
-    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : t('task.saved'));
+    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }
@@ -4417,6 +4422,9 @@ boot();
 .pg-host .gantt_task_line.pg-locked .gantt_task_drag { display: none !important; }
 .pg-host .gantt_task_line.pg-locked { cursor: default; }
 .pg-lock { font-size: 11px; margin-right: 4px; }
+.pg-lock-conflict { color: #c9372c; font-weight: 700; }
+/* Verrouill\xE9e en conflit avec une pr\xE9c\xE9dente (le report ne la bouge pas). */
+.pg-host .gantt_task_line.pg-conflict { box-shadow: 0 0 0 2px #c9372c; }
 
 /* Une sous-t\xE2che hors planning en retard marque la barre du lot. */
 .pg-host .gantt_task_line.pg-late {
@@ -4729,6 +4737,18 @@ boot();
     };
     gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
 
+    // Verrouill\xE9e mais commen\xE7ant avant la fin d'une pr\xE9c\xE9dente : le report
+    // automatique ne la bouge pas, c'est \xE0 r\xE9gler \xE0 la main (comme planner).
+    var endOf = {};
+    rows.forEach(function (r) { endOf[r.id] = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1)); });
+    rows.forEach(function (r) {
+      r.conflict = false;
+      if (!r.locked || r.unscheduled) return;
+      (tree.byId[r.id].dependencies || []).forEach(function (dep) {
+        if (dep !== r.id && endOf[dep] && endOf[dep] >= r.start) r.conflict = true;
+      });
+    });
+
     var links = [];
     rows.forEach(function (row) {
       var seen = {};
@@ -4824,6 +4844,7 @@ boot();
       rolledUp: 'Dates et avancement calcul\xE9s depuis les sous-t\xE2ches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
       locked: 'Verrouill\xE9e : d\xE9coche \xAB Verrouill\xE9e dans le Gantt \xBB dans la carte pour la d\xE9placer',
+      lockConflict: 'Conflit : verrouill\xE9e, elle commence avant la fin d\\'une t\xE2che dont elle d\xE9pend. D\xE9cale-la ou d\xE9verrouille-la.',
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer \xE0 une version fig\xE9e',
       colDrift: '\xC9cart',
@@ -4869,6 +4890,7 @@ boot();
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
       locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
+      lockConflict: 'Conflict: locked, it starts before a task it depends on ends. Move it or unlock it.',
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
       colDrift: 'Drift',
@@ -5030,7 +5052,7 @@ boot();
       { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
           var row = rowOf(task.id);
           if (!row) return esc(task.text);
-          var html = (row.locked ? '<span class="pg-lock" title="' + esc(t('locked')) + '">\u{1F512}</span>' : '') +
+          var html = (row.locked ? '<span class="pg-lock' + (row.conflict ? ' pg-lock-conflict' : '') + '" title="' + esc(t(row.conflict ? 'lockConflict' : 'locked')) + '">' + (row.conflict ? '\u26A0' : '\u{1F512}') + '</span>' : '') +
             '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
           var count = counterText(state.lang, row.openOutside, row.lateOutside);
           if (count) {
@@ -5179,6 +5201,7 @@ boot();
       var c = [];
       if (row.kind === 'parent') c.push('pg-parent');
       if (row.locked) c.push('pg-locked');
+      if (row.conflict) c.push('pg-conflict');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
       return c.join(' ');
@@ -7674,6 +7697,95 @@ ${stack}`
     return user;
   }
 
+  // src/model/schedule.ts
+  var DAY_MS = 864e5;
+  function dayNum(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
+  }
+  function addDays(iso, n) {
+    const d = dayNum(iso);
+    return d === null ? "" : new Date((d + n) * DAY_MS).toISOString().slice(0, 10);
+  }
+  function graph(tasks) {
+    const byId = /* @__PURE__ */ new Map();
+    tasks.filter((t) => t.inPlanning).forEach((t) => {
+      let start = t.start || "";
+      let end = t.end || "";
+      if (start && !end) end = start;
+      if (end && !start) start = end;
+      if (t.milestone && end) start = end;
+      byId.set(t.id, { start, end, task: t });
+    });
+    const kids = /* @__PURE__ */ new Map();
+    const dependents = /* @__PURE__ */ new Map();
+    byId.forEach(({ task }) => {
+      if (task.parentId && byId.has(task.parentId)) kids.set(task.parentId, (kids.get(task.parentId) || []).concat(task.id));
+      (task.dependencies || []).forEach((dep) => {
+        if (byId.has(dep) && dep !== task.id) dependents.set(dep, (dependents.get(dep) || []).concat(task.id));
+      });
+    });
+    return { byId, kids, dependents };
+  }
+  function effectiveEnd(g, id, seen = /* @__PURE__ */ new Set()) {
+    if (seen.has(id)) return "";
+    seen.add(id);
+    const children = g.kids.get(id);
+    if (!children || !children.length) return (g.byId.get(id) || { end: "" }).end;
+    return children.reduce((m, c) => {
+      const e = effectiveEnd(g, c, seen);
+      return e > m ? e : m;
+    }, "");
+  }
+  function latestPredecessorEnd(g, id) {
+    const node = g.byId.get(id);
+    if (!node) return "";
+    return (node.task.dependencies || []).filter((d) => g.byId.has(d) && d !== id).reduce((m, d) => {
+      const e = effectiveEnd(g, d);
+      return e > m ? e : m;
+    }, "");
+  }
+  function cascade(tasks, seedIds, includeSeed) {
+    const g = graph(tasks);
+    const parentOf = (id) => {
+      const n = g.byId.get(id);
+      return n && n.task.parentId && g.byId.has(n.task.parentId) ? n.task.parentId : "";
+    };
+    const affected = /* @__PURE__ */ new Set();
+    const queue = [];
+    const reach = (id) => {
+      for (let p = id; p; p = parentOf(p)) (g.dependents.get(p) || []).forEach((d) => queue.push(d));
+    };
+    seedIds.forEach((id) => {
+      if (includeSeed) queue.push(id);
+      else reach(id);
+    });
+    while (queue.length) {
+      const id = queue.shift();
+      if (affected.has(id)) continue;
+      affected.add(id);
+      reach(id);
+      (g.kids.get(id) || []).forEach((k) => queue.push(k));
+    }
+    const moved = /* @__PURE__ */ new Map();
+    for (let pass = 0; pass <= affected.size; pass++) {
+      let changed = false;
+      affected.forEach((id) => {
+        const node = g.byId.get(id);
+        if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
+        const maxEnd = latestPredecessorEnd(g, id);
+        if (!maxEnd || maxEnd < node.start) return;
+        const length = dayNum(node.end) - dayNum(node.start);
+        node.start = addDays(maxEnd, 1);
+        node.end = addDays(node.start, length);
+        moved.set(id, { id, start: node.start, end: node.end });
+        changed = true;
+      });
+      if (!changed) break;
+    }
+    return Array.from(moved.values());
+  }
+
   // src/model/gtasks.ts
   var GTASK_PREFIX = "GTASK:";
   var GOOGLE_TASKS_SOURCE = "Google Tasks";
@@ -7828,7 +7940,7 @@ ${stack}`
   function format(d) {
     return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
   }
-  function addDays(d, days2) {
+  function addDays2(d, days2) {
     return new Date(d.getTime() + days2 * 864e5);
   }
   function addMonths(base, k) {
@@ -7838,8 +7950,8 @@ ${stack}`
     return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), last)));
   }
   function nextWorkingDay(d) {
-    let next = addDays(d, 1);
-    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays(next, 1);
+    let next = addDays2(d, 1);
+    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays2(next, 1);
     return next;
   }
   function recurrenceStep(frequency) {
@@ -7853,7 +7965,7 @@ ${stack}`
     let next = base;
     for (let k = 1; k === 1 || next.getTime() <= now.getTime(); k++) {
       if (step === "Daily") next = nextWorkingDay(next);
-      else if (step === "Weekly") next = addDays(base, 7 * k);
+      else if (step === "Weekly") next = addDays2(base, 7 * k);
       else next = addMonths(base, k);
     }
     return format(next);
@@ -8133,6 +8245,8 @@ ${stack}`
       const by = me();
       const updated = repo.update(id, { ...patch, updatedBy: by });
       const log = trackedChanges(current, patch).map((change) => ({ taskId: id, change }));
+      const pushed = reschedule(repo, updated, current, patch, by);
+      log.push(...pushed.log);
       const done = isDone(updated.state);
       let next;
       if (done !== isDone(current.state)) {
@@ -8141,8 +8255,30 @@ ${stack}`
         if (next) log.push({ taskId: next.id, change: { field: "created", before: "", after: next.title } });
       }
       logChanges(workbookId, log);
-      return next ? { task: toPayload(updated), next: toPayload(next) } : { task: toPayload(updated) };
+      const res = { task: toPayload(updated) };
+      if (next) res.next = toPayload(next);
+      if (pushed.count) res.rescheduled = pushed.count;
+      return res;
     });
+  }
+  function reschedule(repo, updated, before, patch, by) {
+    const none = { log: [], count: 0 };
+    if (!updated.inPlanning) return none;
+    const touched = ["start", "end", "dependencies", "locked", "milestone"].some((k) => Object.prototype.hasOwnProperty.call(patch, k));
+    if (!touched) return none;
+    const newLink = (patch.dependencies || []).some((d) => (before.dependencies || []).indexOf(d) === -1);
+    const unlocked = isLocked(before) && !isLocked(updated);
+    const all = repo.findAll();
+    const moves = cascade(all.map(toPayload), [updated.id], newLink || unlocked);
+    if (!moves.length) return none;
+    const byId = new Map(all.map((t) => [t.id, t]));
+    repo.updateMany(moves.map((m) => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));
+    const log = [];
+    moves.forEach((m) => {
+      const old = byId.get(m.id);
+      trackedChanges(old, { start: m.start, end: m.end }).forEach((change) => log.push({ taskId: m.id, change }));
+    });
+    return { log, count: moves.length };
   }
   function moveTask(code, id, newParentId, order) {
     const { workbookId } = editable(code);
