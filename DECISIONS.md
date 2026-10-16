@@ -674,8 +674,12 @@ avec Activité ; 5) synchro Google Tasks par utilisateur, sans laquelle le backl
 peut pas être retiré ; 6) script de migration depuis `MyAssistant_Data` et les
 classeurs planner, puis retrait de `backlog` et `planner`.
 
+Les décisions restent dans le backlog, qui ne sert plus qu'à elles après la
+migration des actions (choisi le 2026-10-16).
+
 Après V1, dans l'ordre où ils sont arrivés, sans engagement : vue Portefeuille et
-dépendances entre projets ; vue Table ; synchro facultative des tags vers Gmail. Toute
+dépendances entre projets ; vue Table ; synchro facultative des tags vers Gmail ;
+registre des décisions par projet. Toute
 nouvelle idée s'ajoute à cette liste plutôt qu'au chantier en cours.
 
 ---
