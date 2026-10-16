@@ -528,11 +528,12 @@ gris.
   `DATA_SPREADSHEET_ID`) : gouvernance de l'application. Onglet `Users` (adresse,
   nom, rôle global `admin` | `member`, actif oui/non) et onglet `Projects`, le
   registre (code, nom, couleur, statut, ID du classeur projet, lien facultatif vers
-  un label Gmail). Le registre garde aussi, en copie, qui est membre de quel projet,
-  réécrite à chaque changement de droits, pour afficher « mes projets » sans ouvrir
-  tous les classeurs.
-- **Un classeur par projet** : ses actions, ses décisions, ses tags et ses membres
-  (onglet `Users` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
+  un label Gmail ; onglet `ProjectRegistry`). « Mes projets » s'obtient en ouvrant
+  chaque classeur du registre avec les droits de l'utilisateur (résultat gardé
+  quelques minutes en cache) : une copie des membres dans le classeur central ne
+  pourrait pas être tenue à jour par un admin de projet, qui n'y écrit pas.
+- **Un classeur par projet** : ses tâches, ses tags, son activité et ses membres
+  (onglet `Members` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
   planner applique déjà par classeur (`packages/planner/src/service/access.ts`) : il
   passe dans `core` et sert aux deux modules.
 - **Rôles.** Admin global : tout, y compris créer un projet et gérer les
