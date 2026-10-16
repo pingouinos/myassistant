@@ -583,6 +583,19 @@ tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles p
   n'est lu qu'à l'ouverture d'une carte. L'auteur peut corriger ou supprimer son
   commentaire, pas les changements. Le champ Notes devient une Description (ce
   qu'est la tâche) ; le suivi daté va dans l'Activité.
+- *Plusieurs projets dans une vue, dépendances entre projets (demandé le 2026-10-16,
+  après le reste).* Une vue Portefeuille montre le Kanban ou le Gantt de plusieurs
+  projets choisis, avec le projet sur chaque carte. L'app ouvre chaque classeur avec
+  les droits de la personne connectée, donc chacun ne voit que les projets qu'il peut
+  lire. Ceux qui suivent un déploiement deviennent `viewer` des projets concernés. Une
+  dépendance vers un autre projet est une référence `<code projet>:<ID tâche>` dans la
+  tâche qui attend. Elle ne vise qu'un jalon ou une tâche au planning de l'autre
+  projet, jamais une action : à la maille action, les liens entre projets ne se
+  maintiennent pas. Le Gantt dessine la tâche visée en barre fantôme avec ses dates
+  lues à l'ouverture, et signale le retard quand elle finit après le début de la
+  tâche qui attend. Sans droit de lecture sur l'autre projet, la dépendance s'affiche
+  « projet non accessible », sans dates. Le sens inverse (« qui dépend de moi ») n'est
+  calculé que dans le Portefeuille, sur les projets ouverts.
 - *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
   `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
   réutilise `core` et la page Administration du backlog. `backlog` et `planner`
@@ -658,7 +671,8 @@ projet. 3) Écran Administration (utilisateurs, projets, membres, tags), repris 
 celui du backlog. 4) Vues Kanban, Table et Gantt, détail de carte avec Activité. 5)
 Synchro Google Tasks par utilisateur, synchro facultative des tags vers Gmail. 6)
 Script de migration depuis `MyAssistant_Data` et les classeurs planner, puis
-retrait de `backlog` et `planner`.
+retrait de `backlog` et `planner`. 7) Vue Portefeuille et dépendances entre
+projets.
 
 ---
 
