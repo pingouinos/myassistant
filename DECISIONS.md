@@ -687,7 +687,11 @@ migration des actions (choisi le 2026-10-16).
 
 Après V1, dans l'ordre où ils sont arrivés, sans engagement : vue Portefeuille et
 dépendances entre projets ; vue Table ; synchro facultative des tags vers Gmail ;
-registre des décisions par projet. Toute
+registre des décisions par projet ; types de tâches par projet (champs propres à
+chaque type). Pour ces types, un onglet `TaskTypes` dans le classeur projet (type,
+champ, libellé, nature, valeurs) est proposé plutôt que des fichiers JSON dans un
+sous-dossier Drive : il voyage et se partage avec le classeur, se modifie sans
+éditeur JSON, et suit les mêmes versions de modèle. Toute
 nouvelle idée s'ajoute à cette liste plutôt qu'au chantier en cours.
 
 ---
