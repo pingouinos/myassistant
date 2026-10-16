@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 7dd9b07 — 2026-10-16T14:05:25.282Z
+ * Build   : 73882a9 — 2026-10-16T14:20:21.213Z
  */
-var BUILD_INFO = { sha: '7dd9b07', date: '2026-10-16T14:05:25.282Z' };
+var BUILD_INFO = { sha: '73882a9', date: '2026-10-16T14:20:21.213Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3044,31 +3044,45 @@ async function saveTask() {
   if (!input.title) { showToast(t('placeholder.title'), true); document.getElementById('inputTitle').focus(); return; }
   const parentId = document.getElementById('inputParent').value;
   const inPlanning = document.getElementById('inputInPlanning').checked;
+  if (!currentTask) return createFromForm(input, parentId, inPlanning);
+
+  const task = currentTask;
+  const id = task.id;
+  const code = currentCode;
+  const planningChanged = inPlanning !== !!task.inPlanning;
+  if (planningChanged) {
+    const others = planningCascade(task, inPlanning);
+    if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '\xAB ' + o.title + ' \xBB').join(', ') }))) return;
+  }
+  const parentChanged = parentId !== (parentOf(task) ? task.parentId : '');
+  // Enregistrement optimiste : la carte change tout de suite, le serveur suit en arri\xE8re-plan.
+  closeTask();
+  patchLocal(Object.assign({}, task, input, { parentId, inPlanning }));
+  render();
+  try {
+    await createMissingTags(input.tags);
+    const res = unwrapUpdate(await run('updateTask', code, id, input));
+    if (parentChanged) await run('moveTask', code, id, parentId);
+    if (planningChanged) await run('setInPlanning', code, id, inPlanning);
+    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : t('task.saved'));
+  } catch (err) {
+    failure(err);
+  }
+  // Cumuls, occurrence suivante, cascade du planning : la v\xE9rit\xE9 du serveur.
+  if (code === currentCode) loadBoard(false);
+}
+
+async function createFromForm(input, parentId, inPlanning) {
   const btn = document.getElementById('btnSaveTask');
   btn.disabled = true;
   try {
     await createMissingTags(input.tags);
-    if (!currentTask) {
-      const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
-      patchLocal(created);
-      showToast(t('task.created'));
-    } else {
-      const id = currentTask.id;
-      if (inPlanning !== !!currentTask.inPlanning) {
-        const others = planningCascade(currentTask, inPlanning);
-        if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '\xAB ' + o.title + ' \xBB').join(', ') }))) {
-          btn.disabled = false;
-          return;
-        }
-      }
-      const res = unwrapUpdate(await run('updateTask', currentCode, id, input));
-      if (res.next) showToast(t('toast.nextOccurrence', { date: res.next.due || '' }));
-      if (parentId !== (parentOf(currentTask) ? currentTask.parentId : '')) await run('moveTask', currentCode, id, parentId);
-      if (inPlanning !== !!currentTask.inPlanning) await run('setInPlanning', currentCode, id, inPlanning);
-      if (!res.next) showToast(t('task.saved'));
-    }
+    const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
+    patchLocal(created);
     closeTask();
-    await loadBoard(false);
+    render();
+    showToast(t('task.created'));
+    loadBoard(false);
   } catch (err) {
     failure(err);
   } finally {
@@ -7388,8 +7402,8 @@ ${stack}`
     });
   }
   function createTask(code, input) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
       const parentId = String(input.parentId || "").trim();
@@ -7418,8 +7432,8 @@ ${stack}`
     });
   }
   function updateTask(code, id, input) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = tasksRepo(workbookId);
       const current = repo.findById(id);
       if (!current || current.status === "deleted") throw new Error("T\xE2che introuvable.");
@@ -7443,8 +7457,8 @@ ${stack}`
     });
   }
   function moveTask(code, id, newParentId, order) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
       const target = String(newParentId || "").trim();
@@ -7472,8 +7486,8 @@ ${stack}`
     });
   }
   function setInPlanning(code, id, value) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
       const changes = planningChanges(tree, id, !!value);
@@ -7483,8 +7497,8 @@ ${stack}`
     });
   }
   function deleteTask(code, id) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
       if (!tree.byId.has(id)) throw new Error("T\xE2che introuvable.");
@@ -7503,8 +7517,8 @@ ${stack}`
   function addComment(code, taskId, text) {
     const body = String(text || "").trim();
     if (!body) throw new Error("Le commentaire est vide.");
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       if (!tasksRepo(workbookId).findById(taskId)) throw new Error("T\xE2che introuvable.");
       const entry = activityRepo(workbookId).insert({
         taskId,
@@ -7529,16 +7543,16 @@ ${stack}`
   function editComment(code, id, text) {
     const body = String(text || "").trim();
     if (!body) throw new Error("Le commentaire est vide.");
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = activityRepo(workbookId);
       ownComment(repo, id);
       return toItem(repo.update(id, { text: body }));
     });
   }
   function deleteComment(code, id) {
+    const { workbookId } = editable(code);
     return withLock(() => {
-      const { workbookId } = editable(code);
       const repo = activityRepo(workbookId);
       ownComment(repo, id);
       repo.softDelete(id);
@@ -7551,8 +7565,8 @@ ${stack}`
   function saveTag(code, input) {
     const name = String(input.name || "").trim();
     if (!name) throw new Error("Donne un nom au tag.");
+    const { ss } = editable(code);
     return withLock(() => {
-      const { ss } = editable(code);
       const tags = readTags(ss);
       if (tags.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== input.id)) throw new Error(`Le tag \xAB ${name} \xBB existe d\xE9j\xE0.`);
       const i = input.id ? tags.findIndex((t) => t.id === input.id) : -1;
@@ -7564,8 +7578,8 @@ ${stack}`
     });
   }
   function deleteTag(code, id) {
+    const { ss } = editable(code);
     return withLock(() => {
-      const { ss } = editable(code);
       const tags = readTags(ss).filter((t) => t.id !== id);
       writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map((t) => [t.id, t.name, t.color, t.gmailLabelId]));
       return tags;
