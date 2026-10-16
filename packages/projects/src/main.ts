@@ -23,10 +23,11 @@ import { AppUser, Member, MemberInput, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import {
-  Board, NewTaskInput, Tag, TagInput,
+  Board, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate,
   addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity,
   moveTask, saveTag, setInPlanning, updateTask
 } from './service/tasks';
+import { TasksSyncResult, getTasksAutoSync, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger } from './service/gtasks-sync';
 
 declare const BUILD_INFO: { sha: string; date: string };
 
@@ -83,7 +84,7 @@ export const api = {
   createTask(code: string, input: NewTaskInput): TaskPayload {
     return createTask(code, input);
   },
-  updateTask(code: string, id: string, input: TaskInput): TaskPayload {
+  updateTask(code: string, id: string, input: TaskInput): TaskUpdate {
     return updateTask(code, id, input);
   },
   moveTask(code: string, id: string, parentId: string, order?: number): TaskPayload[] {
@@ -92,7 +93,7 @@ export const api = {
   setInPlanning(code: string, id: string, value: boolean): TaskPayload[] {
     return setInPlanning(code, id, value);
   },
-  deleteTask(code: string, id: string): string[] {
+  deleteTask(code: string, id: string): TaskDeletion {
     return deleteTask(code, id);
   },
   listActivity(code: string, taskId: string): ActivityItem[] {
@@ -112,5 +113,19 @@ export const api = {
   },
   deleteTag(code: string, id: string): Tag[] {
     return deleteTag(code, id);
+  },
+  syncGoogleTasks(): TasksSyncResult {
+    return syncGoogleTasks();
+  },
+  getTasksAutoSync(): boolean {
+    return getTasksAutoSync();
+  },
+  setTasksAutoSync(enabled: boolean): boolean {
+    return setTasksAutoSync(!!enabled);
   }
 };
+
+/** Déclencheur horaire de la synchro Google Tasks (nom fixé par TASKS_TRIGGER_HANDLER). */
+export function onGoogleTasksTimer(): void {
+  syncGoogleTasksTrigger();
+}

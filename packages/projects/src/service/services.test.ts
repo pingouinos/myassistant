@@ -111,7 +111,7 @@ describe('tasks', () => {
     expect(() => createTask(code, { title: 'E', parentId: d.id })).toThrow(/Quatre niveaux/);
     expect(setInPlanning(code, d.id, true).map(t => t.id).sort()).toEqual([a.id, b.id, c.id, d.id].sort());
     expect(setInPlanning(code, b.id, false).map(t => t.id).sort()).toEqual([b.id, c.id, d.id].sort());
-    expect(deleteTask(code, b.id).sort()).toEqual([b.id, c.id, d.id].sort());
+    expect(deleteTask(code, b.id).ids.sort()).toEqual([b.id, c.id, d.id].sort());
     expect(getBoard(code).tasks.map(t => t.id)).toEqual([a.id]);
   });
 

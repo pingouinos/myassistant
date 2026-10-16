@@ -8,7 +8,7 @@ import { SheetRepository } from '@myassistant/core';
 import { canEdit } from '../model/access';
 import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
-  inputToPatch, toNode, toPayload, trackedChanges
+  inputToPatch, isDone, toNode, toPayload, trackedChanges
 } from '../model/task';
 import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
 import {
@@ -18,10 +18,11 @@ import {
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
+import { LeftGoogleTask, createNextOccurrences, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
-function tasksRepo(workbookId: string): SheetRepository<TaskEntity> {
+export function tasksRepo(workbookId: string): SheetRepository<TaskEntity> {
   return new SheetRepository<TaskEntity>(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
 }
 
@@ -59,7 +60,7 @@ export interface Board {
   today: string;
 }
 
-function today(): string {
+export function today(): string {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 }
 
@@ -81,7 +82,8 @@ function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tre
   return { tasks, tree: buildTree(tasks.map(t => toNode(toPayload(t)))) };
 }
 
-function logChanges(workbookId: string, entries: Array<{ taskId: string; change: FieldChange }>): void {
+/** Inscrit des changements dans l'Activité du projet, au nom de la personne connectée. */
+export function logChanges(workbookId: string, entries: Array<{ taskId: string; change: FieldChange }>): void {
   if (!entries.length) return;
   const at = new Date().toISOString();
   const by = me();
@@ -137,7 +139,18 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
   });
 }
 
-export function updateTask(code: unknown, id: string, input: TaskInput): TaskPayload {
+export interface TaskUpdate {
+  task: TaskPayload;
+  /** Occurrence suivante créée en passant à Done une tâche récurrente (D-025). */
+  next?: TaskPayload;
+}
+
+/**
+ * Passer à Done ou en sortir pousse tout de suite l'état vers la tâche Google
+ * liée, si elle est au compte connecté ; passer à Done une tâche récurrente
+ * crée son occurrence suivante.
+ */
+export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
   return withLock(() => {
     const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
@@ -150,8 +163,16 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskPay
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
     const by = me();
     const updated = repo.update(id, { ...patch, updatedBy: by });
-    logChanges(workbookId, trackedChanges(current, patch).map(change => ({ taskId: id, change })));
-    return toPayload(updated);
+    const log = trackedChanges(current, patch).map(change => ({ taskId: id, change }));
+    const done = isDone(updated.state);
+    let next: TaskEntity | undefined;
+    if (done !== isDone(current.state)) {
+      pushLinkedDone(updated, done);
+      if (done) next = createNextOccurrences(repo, repo.findAll(), [id], by, today())[0];
+      if (next) log.push({ taskId: next.id, change: { field: 'created', before: '', after: next.title } });
+    }
+    logChanges(workbookId, log);
+    return next ? { task: toPayload(updated), next: toPayload(next) } : { task: toPayload(updated) };
   });
 }
 
@@ -199,18 +220,32 @@ export function setInPlanning(code: unknown, id: string, value: boolean): TaskPa
   });
 }
 
-/** Retire une tâche et toute sa branche (suppression logique) ; renvoie les IDs retirés. */
-export function deleteTask(code: unknown, id: string): string[] {
+export interface TaskDeletion {
+  /** IDs retirés : la tâche et toute sa branche. */
+  ids: string[];
+  /** Tâches Google du compte connecté supprimées avec elles. */
+  googleTasksDeleted: number;
+  /** Tâches Google liées laissées en place : celles d'un autre compte, ou refusées par Google. */
+  googleTasksLeft: LeftGoogleTask[];
+}
+
+/**
+ * Retire une tâche et toute sa branche (suppression logique) ; supprime aussi
+ * les tâches Google liées du compte connecté. La synchro ne réimporte jamais
+ * une tâche Google dont la ligne est supprimée.
+ */
+export function deleteTask(code: unknown, id: string): TaskDeletion {
   return withLock(() => {
     const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
-    const { tree } = loadTree(repo);
+    const { tasks, tree } = loadTree(repo);
     if (!tree.byId.has(id)) throw new Error('Tâche introuvable.');
     const ids = [id].concat(descendants(tree, id).map(d => d.id));
     const by = me();
     repo.updateMany(ids.map(x => ({ id: x, status: 'deleted' as const, updatedBy: by })));
     logChanges(workbookId, [{ taskId: id, change: { field: 'deleted', before: '', after: String(ids.length) } }]);
-    return ids;
+    const google = removeLinkedTasks(tasks.filter(t => ids.indexOf(t.id) >= 0));
+    return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
   });
 }
 
