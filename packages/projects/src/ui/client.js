@@ -488,12 +488,13 @@ function onSession(s) {
     showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
     return;
   }
-  if (s.projects.some(p => p.role === 'admin' || p.role === 'editor')) refreshInboxCount();
   const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
   const known = code => s.projects.some(p => p.code === code);
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
-  openProject(code);
+  // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
+  const editor = s.projects.some(p => p.role === 'admin' || p.role === 'editor');
+  openProject(code).then(() => { if (editor) refreshInboxCount(); });
 }
 
 function handleInstall(btn) {
@@ -534,7 +535,7 @@ function openProject(code) {
   Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
   document.getElementById('filterSearch').value = '';
   openedCards.clear();
-  loadBoard(true);
+  return loadBoard(true);
 }
 
 function loadBoard(showSpinner) {
