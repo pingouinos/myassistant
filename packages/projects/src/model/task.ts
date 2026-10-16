@@ -48,8 +48,6 @@ export interface TaskEntity extends Entity {
   tasksAccount: string;
   /** Liens de la carte, un par ligne (« Titre | URL »). */
   links: string;
-  /** Notes d'origine, gardées telles quelles après leur découpage en commentaires (migration). */
-  legacyNotes: string;
   createdBy: string;
   updatedBy: string;
 }
@@ -81,7 +79,6 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   sourceUrl: s('sourceUrl'),
   tasksAccount: s('tasksAccount'),
   links: s('links'),
-  legacyNotes: s('legacyNotes'),
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },

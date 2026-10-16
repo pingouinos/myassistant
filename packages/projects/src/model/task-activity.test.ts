@@ -1,32 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inputToPatch, normalizeState, toPayload, trackedChanges, TaskEntity } from './task';
-import { sortActivity, splitDatedNotes, ActivityItem } from './activity';
-
-describe('splitDatedNotes', () => {
-  it('turns hand-written dated notes into dated comments', () => {
-    const notes = [
-      '- 14/08/2026: Ask to François how the budget is managed for travel even is the budget is budgeted at project level.',
-      'Can be mitigated by putting in place a "warm room" in Toulouse to support FE activities remotely => to be proposed to Fabien, Quentin, Tatiana.',
-      ' - 01/10/2026: As we cannot secure Quentin travel to FE, a 2hours working session has been planned on October 29.'
-    ].join('\n');
-    const out = splitDatedNotes(notes);
-    expect(out.description).toBe('');
-    expect(out.comments.map(c => c.date)).toEqual(['2026-08-14', '2026-10-01']);
-    expect(out.comments[0].text).toMatch(/^Ask to François.*\nCan be mitigated.*Tatiana\.$/s);
-    expect(out.comments[1].text).toMatch(/^As we cannot secure/);
-  });
-
-  it('keeps text before the first date as the description', () => {
-    expect(splitDatedNotes('Context line\n\n5.9.2026 - follow up')).toEqual({
-      description: 'Context line',
-      comments: [{ date: '2026-09-05', text: 'follow up' }]
-    });
-  });
-
-  it('leaves undated notes whole', () => {
-    expect(splitDatedNotes('just a note')).toEqual({ description: 'just a note', comments: [] });
-  });
-});
+import { sortActivity, ActivityItem } from './activity';
 
 describe('inputToPatch', () => {
   it('only returns fields that were sent', () => {

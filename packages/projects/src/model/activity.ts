@@ -69,38 +69,3 @@ export function toItem(e: ActivityEntity): ActivityItem {
 export function sortActivity(items: ActivityItem[]): ActivityItem[] {
   return items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.at < b.it.at ? 1 : a.it.at > b.it.at ? -1 : b.i - a.i)).map(x => x.it);
 }
-
-export interface DatedNote {
-  /** `AAAA-MM-JJ`. */
-  date: string;
-  text: string;
-}
-
-const DATED_LINE = /^\s*[-•*]?\s*(\d{1,2})[/.](\d{1,2})[/.](\d{4})\s*[:\-–]\s*(.*)$/;
-
-/**
- * Découpe des notes tenues à la main en commentaires datés : une ligne qui
- * commence par une date (« - 14/08/2026 : … », jour/mois/année) ouvre un
- * commentaire, les lignes suivantes sans date s'y rattachent. Le texte avant
- * la première date reste la description.
- */
-export function splitDatedNotes(notes: string): { description: string; comments: DatedNote[] } {
-  const lead: string[] = [];
-  const comments: DatedNote[] = [];
-  String(notes || '').split(/\r?\n/).forEach(line => {
-    const m = DATED_LINE.exec(line);
-    const day = m ? Number(m[1]) : 0;
-    const month = m ? Number(m[2]) : 0;
-    if (m && day >= 1 && day <= 31 && month >= 1 && month <= 12) {
-      const date = `${m[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      comments.push({ date, text: m[4].trim() });
-    } else if (comments.length) {
-      const last = comments[comments.length - 1];
-      last.text = last.text ? last.text + '\n' + line.trim() : line.trim();
-    } else {
-      lead.push(line);
-    }
-  });
-  comments.forEach(c => { c.text = c.text.replace(/\n+$/, '').trim(); });
-  return { description: lead.join('\n').trim(), comments: comments.filter(c => c.text) };
-}

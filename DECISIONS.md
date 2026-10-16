@@ -661,26 +661,18 @@ un admin de projet d'un éditeur et ne dit pas qui est membre sans lire les part
 de chaque fichier : l'onglet `Members` du projet reste la liste affichée, le partage
 Drive celle que Google applique, et l'app écrit toujours les deux ensemble.
 
-**Migration.** Un script découpe `ACTIONS` et `DECISIONS` de `MyAssistant_Data` en
-un classeur par projet (un par label utilisé), crée le registre et les tags à partir
-des labels Gmail actuels (en gardant leur ID pour la synchro), et inscrit le
-déployeur admin global et admin de chaque projet.
-
-Les notes existantes sont découpées en commentaires. Chaque ligne qui commence par
-une date (« - 14/08/2026 : … », jour/mois/année) ouvre un commentaire daté de ce
-jour, et les lignes suivantes sans date s'y rattachent ; l'auteur est celui qui
-lance la migration, puisque ces notes étaient écrites par l'admin du backlog. Le texte placé avant la première date reste en
-Description. Le texte d'origine est gardé dans une colonne `legacyNotes` pour
-contrôle. Les tâches du planner deviennent des tâches au planning du même classeur
-projet, et leurs liens avec les actions (D-026) deviennent des liens parent-enfant.
+**Migration (revue le 2026-10-16).** Pas de code de migration dans le dépôt : Sébastien
+reprend lui-même ses actions et ses tâches planner dans les classeurs projet, en
+s'appuyant sur les en-têtes des modèles `.xlsx`. L'app n'a ni colonne ni écran
+propres à cette reprise.
 
 **Étapes (package `packages/projects`).** V1, figée le 2026-10-16 : 1) squelette
 et modèle de l'arbre ; 2) classeurs central et projet, rôles et partage Drive,
 sélecteur de projet, URL par projet ; 3) écran Administration (utilisateurs, projets,
 membres, tags), repris de celui du backlog ; 4) vues Kanban et Gantt, détail de carte
 avec Activité ; 5) synchro Google Tasks par utilisateur, sans laquelle le backlog ne
-peut pas être retiré ; 6) script de migration depuis `MyAssistant_Data` et les
-classeurs planner, puis retrait de `backlog` et `planner`.
+peut pas être retiré ; 6) reprise des données par Sébastien (sans code dédié),
+puis retrait de `backlog` et `planner`.
 
 Les décisions restent dans le backlog, qui ne sert plus qu'à elles après la
 migration des actions (choisi le 2026-10-16).
