@@ -70,6 +70,7 @@ const STRINGS = {
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'Début',
     'menu.language': 'Langue',
+    'gantt.rescheduled': '{count} tâche(s) dépendante(s) reportée(s).',
     'versions.title': 'Versions du planning',
     'versions.freezeHint': "Figer enregistre les dates et l'avancement des tâches au planning dans l'onglet « Versions » du classeur. Compare ensuite le planning à une version pour mesurer la dérive.",
     'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
@@ -239,6 +240,7 @@ const STRINGS = {
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
     'menu.language': 'Language',
+    'gantt.rescheduled': '{count} dependent task(s) pushed back.',
     'versions.title': 'Planning versions',
     'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\'s "Versions" tab. Then compare the planning with a version to measure drift.',
     'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
@@ -944,7 +946,10 @@ function renderGantt() {
     G.mount(box, {
       lang: currentLang,
       canEdit: canEdit(),
-      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
+      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(res => {
+        if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
+        return loadBoard(false);
+      }),
       onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
@@ -1338,7 +1343,7 @@ async function saveTask() {
     const res = unwrapUpdate(await run('updateTask', code, id, input));
     if (parentChanged) await run('moveTask', code, id, parentId);
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
-    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : t('task.saved'));
+    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }

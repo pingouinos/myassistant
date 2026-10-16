@@ -8,13 +8,14 @@ import { SheetRepository } from '@myassistant/core';
 import { canEdit } from '../model/access';
 import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
-  inputToPatch, isDone, toNode, toPayload, trackedChanges, withPlannedDeadline
+  inputToPatch, isDone, isLocked, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
 import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
 import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
+import { cascade } from '../model/schedule';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
@@ -143,6 +144,8 @@ export interface TaskUpdate {
   task: TaskPayload;
   /** Occurrence suivante créée en passant à Done une tâche récurrente (D-025). */
   next?: TaskPayload;
+  /** Tâches dépendantes reportées par ce changement (model/schedule.ts). */
+  rescheduled?: number;
 }
 
 /**
@@ -164,6 +167,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const by = me();
     const updated = repo.update(id, { ...patch, updatedBy: by });
     const log = trackedChanges(current, patch).map(change => ({ taskId: id, change }));
+    const pushed = reschedule(repo, updated, current, patch, by);
+    log.push(...pushed.log);
     const done = isDone(updated.state);
     let next: TaskEntity | undefined;
     if (done !== isDone(current.state)) {
@@ -172,8 +177,39 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
       if (next) log.push({ taskId: next.id, change: { field: 'created', before: '', after: next.title } });
     }
     logChanges(workbookId, log);
-    return next ? { task: toPayload(updated), next: toPayload(next) } : { task: toPayload(updated) };
+    const res: TaskUpdate = { task: toPayload(updated) };
+    if (next) res.next = toPayload(next);
+    if (pushed.count) res.rescheduled = pushed.count;
+    return res;
   });
+}
+
+/**
+ * Après un changement de dates, de liens ou de verrou d'une tâche au
+ * planning : reporte les tâches qui en dépendent (model/schedule.ts), et la
+ * tâche elle-même si un lien vient d'être ajouté ou si elle vient d'être
+ * déverrouillée. Renvoie les changements à inscrire dans l'Activité.
+ */
+function reschedule(
+  repo: SheetRepository<TaskEntity>, updated: TaskEntity, before: TaskEntity, patch: Partial<TaskEntity>, by: string
+): { log: Array<{ taskId: string; change: FieldChange }>; count: number } {
+  const none = { log: [], count: 0 };
+  if (!updated.inPlanning) return none;
+  const touched = ['start', 'end', 'dependencies', 'locked', 'milestone'].some(k => Object.prototype.hasOwnProperty.call(patch, k));
+  if (!touched) return none;
+  const newLink = (patch.dependencies || []).some(d => (before.dependencies || []).indexOf(d) === -1);
+  const unlocked = isLocked(before) && !isLocked(updated);
+  const all = repo.findAll();
+  const moves = cascade(all.map(toPayload), [updated.id], newLink || unlocked);
+  if (!moves.length) return none;
+  const byId = new Map(all.map(t => [t.id, t]));
+  repo.updateMany(moves.map(m => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));
+  const log: Array<{ taskId: string; change: FieldChange }> = [];
+  moves.forEach(m => {
+    const old = byId.get(m.id) as TaskEntity;
+    trackedChanges(old, { start: m.start, end: m.end }).forEach(change => log.push({ taskId: m.id, change }));
+  });
+  return { log, count: moves.length };
 }
 
 /** Change le parent (`''` = racine) en respectant la profondeur ; une tâche au planning y fait entrer son nouveau parent. */

@@ -297,6 +297,18 @@
     };
     gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
 
+    // Verrouillée mais commençant avant la fin d'une précédente : le report
+    // automatique ne la bouge pas, c'est à régler à la main (comme planner).
+    var endOf = {};
+    rows.forEach(function (r) { endOf[r.id] = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1)); });
+    rows.forEach(function (r) {
+      r.conflict = false;
+      if (!r.locked || r.unscheduled) return;
+      (tree.byId[r.id].dependencies || []).forEach(function (dep) {
+        if (dep !== r.id && endOf[dep] && endOf[dep] >= r.start) r.conflict = true;
+      });
+    });
+
     var links = [];
     rows.forEach(function (row) {
       var seen = {};
@@ -392,6 +404,7 @@
       rolledUp: 'Dates et avancement calculés depuis les sous-tâches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
       locked: 'Verrouillée : décoche « Verrouillée dans le Gantt » dans la carte pour la déplacer',
+      lockConflict: 'Conflit : verrouillée, elle commence avant la fin d\'une tâche dont elle dépend. Décale-la ou déverrouille-la.',
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer à une version figée',
       colDrift: 'Écart',
@@ -437,6 +450,7 @@
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
       locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
+      lockConflict: 'Conflict: locked, it starts before a task it depends on ends. Move it or unlock it.',
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
       colDrift: 'Drift',
@@ -598,7 +612,7 @@
       { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
           var row = rowOf(task.id);
           if (!row) return esc(task.text);
-          var html = (row.locked ? '<span class="pg-lock" title="' + esc(t('locked')) + '">🔒</span>' : '') +
+          var html = (row.locked ? '<span class="pg-lock' + (row.conflict ? ' pg-lock-conflict' : '') + '" title="' + esc(t(row.conflict ? 'lockConflict' : 'locked')) + '">' + (row.conflict ? '⚠' : '🔒') + '</span>' : '') +
             '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
           var count = counterText(state.lang, row.openOutside, row.lateOutside);
           if (count) {
@@ -747,6 +761,7 @@
       var c = [];
       if (row.kind === 'parent') c.push('pg-parent');
       if (row.locked) c.push('pg-locked');
+      if (row.conflict) c.push('pg-conflict');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
       return c.join(' ');
