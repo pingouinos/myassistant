@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 0e06355 — 2026-10-16T15:17:52.043Z
+ * Build   : d0fe919 — 2026-10-16T16:37:36.111Z
  */
-var BUILD_INFO = { sha: '0e06355', date: '2026-10-16T15:17:52.043Z' };
+var BUILD_INFO = { sha: 'd0fe919', date: '2026-10-16T16:37:36.111Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -204,6 +204,7 @@ var App = (() => {
             </div>
           </div>
           <label class="check-row"><input type="checkbox" id="inputMilestone"> <span data-i18n="form.milestone"></span></label>
+          <label class="check-row" data-i18n-title="form.lockedTitle"><input type="checkbox" id="inputLocked"> <span data-i18n="form.locked"></span></label>
           <p class="hint" id="rollupHint" hidden></p>
         </div>
 
@@ -1988,6 +1989,8 @@ const STRINGS = {
     'form.end': 'Fin',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
+    'form.locked': '\u{1F512} Verrouill\xE9e dans le Gantt',
+    'form.lockedTitle': 'Une t\xE2che verrouill\xE9e ne peut plus \xEAtre gliss\xE9e ni \xE9tir\xE9e dans le Gantt. Un jalon est verrouill\xE9 par d\xE9faut.',
     'form.description': 'Description',
     'form.links': 'Liens',
     'form.subtasks': 'Sous-t\xE2ches',
@@ -2031,7 +2034,7 @@ const STRINGS = {
     'activity.saveFirst': 'L\\'activit\xE9 appara\xEEt une fois la carte cr\xE9\xE9e.',
     'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorit\xE9', 'field.owner': 'les porteurs',
     'field.due': 'l\\'\xE9ch\xE9ance', 'field.start': 'le d\xE9but', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
-    'field.inPlanning': '\xAB au planning \xBB', 'field.milestone': '\xAB jalon \xBB',
+    'field.inPlanning': '\xAB au planning \xBB', 'field.milestone': '\xAB jalon \xBB', 'field.locked': '\xAB verrouill\xE9e \xBB',
     'state.Not started': '\xC0 faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqu\xE9', 'state.Done': 'Termin\xE9',
     'priority.P0': 'P0 \xB7 critique', 'priority.P1': 'P1 \xB7 haute', 'priority.P2': 'P2 \xB7 normale', 'priority.P3': 'P3 \xB7 basse',
     'action.delete': 'Supprimer',
@@ -2141,6 +2144,8 @@ const STRINGS = {
     'form.end': 'End',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
+    'form.locked': '\u{1F512} Locked in the Gantt',
+    'form.lockedTitle': 'A locked task can no longer be dragged or resized in the Gantt. Milestones are locked by default.',
     'form.description': 'Description',
     'form.links': 'Links',
     'form.subtasks': 'Subtasks',
@@ -2184,7 +2189,7 @@ const STRINGS = {
     'activity.saveFirst': 'Activity shows up once the card is created.',
     'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
     'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
-    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"',
+    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"', 'field.locked': '"locked"',
     'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
     'priority.P0': 'P0 \xB7 critical', 'priority.P1': 'P1 \xB7 high', 'priority.P2': 'P2 \xB7 normal', 'priority.P3': 'P3 \xB7 low',
     'action.delete': 'Delete',
@@ -2870,7 +2875,7 @@ function openTaskForCreate(ctx) {
   const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
   fillTaskForm({
     id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
-    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false,
+    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
     type: '', frequency: '', links: []
   });
   document.getElementById('btnSaveTask').textContent = t('action.create');
@@ -2908,6 +2913,7 @@ function fillTaskForm(task) {
   document.getElementById('inputEnd').value = task.end || '';
   document.getElementById('inputProgress').value = task.progress || 0;
   document.getElementById('inputMilestone').checked = !!task.milestone;
+  document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
   renderPlanningBox();
@@ -2966,6 +2972,7 @@ function renderPlanningBox() {
   const on = document.getElementById('inputInPlanning').checked;
   document.getElementById('planningFields').hidden = !on;
   document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
+  document.getElementById('inputLocked').closest('.check-row').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
@@ -3040,7 +3047,8 @@ function readTaskForm() {
     frequency: document.getElementById('inputFrequency').value,
     description: document.getElementById('inputDescription').value,
     links: formLinks.slice(),
-    milestone: document.getElementById('inputMilestone').checked
+    milestone: document.getElementById('inputMilestone').checked,
+    locked: document.getElementById('inputLocked').checked
   };
   if (!document.getElementById('inputStart').disabled) {
     input.start = document.getElementById('inputStart').value;
@@ -3978,6 +3986,8 @@ function wireEvents() {
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
   document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  // Un jalon se verrouille par d\xE9faut ; on peut le d\xE9verrouiller ensuite.
+  document.getElementById('inputMilestone').addEventListener('change', e => { if (e.target.checked) document.getElementById('inputLocked').checked = true; });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
@@ -4162,6 +4172,10 @@ boot();
 .pg-host .gantt_task_line.pg-parent .gantt_task_drag,
 .pg-host .gantt_task_line.pg-parent .gantt_task_progress_drag { display: none !important; }
 .pg-host .gantt_task_line.pg-parent { cursor: default; opacity: 0.92; }
+/* Verrouill\xE9e : plus de poign\xE9es de dates ; l'avancement reste r\xE9glable. */
+.pg-host .gantt_task_line.pg-locked .gantt_task_drag { display: none !important; }
+.pg-host .gantt_task_line.pg-locked { cursor: default; }
+.pg-lock { font-size: 11px; margin-right: 4px; }
 
 /* Une sous-t\xE2che hors planning en retard marque la barre du lot. */
 .pg-host .gantt_task_line.pg-late {
@@ -4370,7 +4384,7 @@ boot();
    * Board -> { rows, links, range }. Chaque ligne :
    *   id, text, parent ('' = racine), kind ('parent'|'milestone'|'task'),
    *   start, endExclusive (ISO, vides si non planifi\xE9e), unscheduled, days,
-   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, owners.
+   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, locked, owners.
    * Les lignes sont dans l'ordre d'affichage (parcours en profondeur, fr\xE8res tri\xE9s par \`order\`).
    */
   function mapBoard(board) {
@@ -4465,6 +4479,7 @@ boot();
         openOutside: r ? Number(r.openOutside) || 0 : 0,
         lateOutside: r ? Number(r.lateOutside) || 0 : 0,
         done: done,
+        locked: !isParent && t.locked === true,
         owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
       });
       kids.forEach(function (k) { visit(k, rootId); });
@@ -4513,6 +4528,7 @@ boot();
       lateTitle: 'Une sous-t\xE2che hors planning est en retard',
       rolledUp: 'Dates et avancement calcul\xE9s depuis les sous-t\xE2ches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
+      locked: 'Verrouill\xE9e : d\xE9coche \xAB Verrouill\xE9e dans le Gantt \xBB dans la carte pour la d\xE9placer',
       empty: 'Aucune t\xE2che au planning.',
       emptyHint: 'Coche \xAB Au planning \xBB sur une carte du Kanban, ou cr\xE9e une t\xE2che ici.',
       create: '+ Nouvelle t\xE2che',
@@ -4547,6 +4563,7 @@ boot();
       lateTitle: 'A sub-task outside the planning is late',
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
+      locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
       create: '+ New task',
@@ -4695,7 +4712,8 @@ boot();
       { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
           var row = rowOf(task.id);
           if (!row) return esc(task.text);
-          var html = '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
+          var html = (row.locked ? '<span class="pg-lock" title="' + esc(t('locked')) + '">\u{1F512}</span>' : '') +
+            '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
           var count = counterText(state.lang, row.openOutside, row.lateOutside);
           if (count) {
             html += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '" title="' +
@@ -4832,6 +4850,7 @@ boot();
       if (!row) return '';
       var c = [];
       if (row.kind === 'parent') c.push('pg-parent');
+      if (row.locked) c.push('pg-locked');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
       return c.join(' ');
@@ -4850,9 +4869,11 @@ boot();
   }
 
   function wireEvents() {
-    on('onBeforeTaskDrag', function (id) {
+    on('onBeforeTaskDrag', function (id, mode) {
       var row = rowOf(id);
-      return !!(state.canEdit && row && row.kind !== 'parent');
+      if (!state.canEdit || !row || row.kind === 'parent') return false;
+      // Verrouill\xE9e : ses dates ne bougent plus au glisser ; l'avancement, si.
+      return !(row.locked && mode !== gantt.config.drag_mode.progress);
     });
 
     on('onAfterTaskDrag', function (id, mode) {
@@ -6353,6 +6374,7 @@ ${stack}`
     order: { column: "order", type: "number", autoCreate: true },
     dependencies: { column: "dependencies", type: "stringArray", autoCreate: true },
     milestone: { column: "milestone", type: "boolean", autoCreate: true },
+    locked: s("locked"),
     type: s("type"),
     frequency: s("frequency"),
     source: s("source"),
@@ -6378,6 +6400,12 @@ ${stack}`
     const people = cleanOwners(e.ownerPeople || []);
     return people.length ? people : ownersFromText(e.owner);
   }
+  function isLocked(e) {
+    const v = String(e.locked || "").trim().toLowerCase();
+    if (v === "yes") return true;
+    if (v === "no") return false;
+    return !!e.milestone;
+  }
   var num = (v, fallback = 0) => v === null || v === void 0 || String(v) === "" || isNaN(Number(v)) ? fallback : Number(v);
   function toPayload(e) {
     return {
@@ -6397,6 +6425,7 @@ ${stack}`
       order: num(e.order),
       dependencies: e.dependencies || [],
       milestone: !!e.milestone,
+      locked: isLocked(e),
       type: e.type || "",
       frequency: e.frequency || "",
       source: e.source || "",
@@ -6450,16 +6479,19 @@ ${stack}`
     if (has("order")) patch.order = num(input.order);
     if (has("dependencies")) patch.dependencies = (input.dependencies || []).map((d) => String(d).trim()).filter(Boolean);
     if (has("milestone")) patch.milestone = !!input.milestone;
+    if (has("locked")) patch.locked = input.locked ? "yes" : "no";
     if (has("type")) patch.type = normalizeChoice("type", String(input.type || ""));
     if (has("frequency")) patch.frequency = normalizeChoice("frequency", String(input.frequency || ""));
     if (has("links")) patch.links = formatLinks(input.links || []);
     if (patch.start && patch.end && patch.end < patch.start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
     return patch;
   }
-  var TRACKED_FIELDS = ["title", "state", "priority", "owner", "due", "start", "end", "parentId", "inPlanning", "milestone"];
+  var TRACKED_FIELDS = ["title", "state", "priority", "owner", "due", "start", "end", "parentId", "inPlanning", "milestone", "locked"];
   var show = (v) => v === void 0 || v === null ? "" : typeof v === "boolean" ? v ? "oui" : "non" : String(v);
   function trackedChanges(before, patch) {
-    return TRACKED_FIELDS.filter((f) => Object.prototype.hasOwnProperty.call(patch, f)).map((f) => ({ field: String(f), before: show(before[f]), after: show(patch[f]) })).filter((c) => c.before !== c.after);
+    const value = (f, e) => f === "locked" ? show(isLocked({ locked: e.locked || "", milestone: !!e.milestone })) : show(e[f]);
+    const after = Object.assign({}, before, patch);
+    return TRACKED_FIELDS.filter((f) => Object.prototype.hasOwnProperty.call(patch, f)).map((f) => ({ field: String(f), before: value(f, before), after: value(f, after) })).filter((c) => c.before !== c.after);
   }
 
   // src/model/activity.ts
@@ -6572,6 +6604,11 @@ ${stack}`
       version: 1,
       summary: "Mod\xE8le initial : Tasks, Members, Tags, Activity.",
       apply: (ops) => PROJECT_SHEETS.forEach(([sheet, headers]) => ops.ensureColumns(sheet, headers))
+    },
+    {
+      version: 2,
+      summary: "Tasks : colonne \xAB locked \xBB (verrou du Gantt).",
+      apply: (ops) => ops.ensureColumns(TASKS_SHEET, ["locked"])
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -7224,6 +7261,7 @@ ${stack}`
       order,
       dependencies: [],
       milestone: false,
+      locked: "",
       type: "",
       frequency: "",
       source: GOOGLE_TASKS_SOURCE,
@@ -7357,6 +7395,7 @@ ${stack}`
       order: from.order,
       dependencies: [],
       milestone: false,
+      locked: "",
       type: from.type || "",
       frequency: from.frequency,
       source: "",
