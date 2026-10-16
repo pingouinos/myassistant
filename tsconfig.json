@@ -4,6 +4,7 @@
     { "path": "packages/core" },
     { "path": "packages/rag" },
     { "path": "packages/backlog" },
-    { "path": "packages/planner" }
+    { "path": "packages/planner" },
+    { "path": "packages/projects" }
   ]
 }
