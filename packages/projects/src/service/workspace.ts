@@ -130,7 +130,7 @@ function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary
   return out;
 }
 
-interface OpenedProject {
+export interface OpenedProject {
   entry: RegistryEntry;
   ss: Spreadsheet;
   users: AppUser[];
@@ -157,7 +157,7 @@ export function openProject(codeValue: unknown): OpenedProject {
   return { entry, ss, users, members, role };
 }
 
-function info(p: OpenedProject): ProjectInfo {
+export function info(p: OpenedProject): ProjectInfo {
   return {
     code: p.entry.code,
     name: p.entry.name,

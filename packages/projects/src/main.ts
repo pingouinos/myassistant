@@ -14,6 +14,13 @@ import {
   createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
 } from './service/workspace';
 import { AppUser, Member, MemberInput, UserInput } from './model/access';
+import { TaskInput, TaskPayload } from './model/task';
+import { ActivityItem } from './model/activity';
+import {
+  Board, NewTaskInput, Tag, TagInput,
+  addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity,
+  moveTask, saveTag, setInPlanning, updateTask
+} from './service/tasks';
 
 declare const BUILD_INFO: { sha: string; date: string };
 
@@ -59,5 +66,41 @@ export const api = {
   },
   saveUser(input: UserInput): AppUser[] {
     return saveUser(input);
+  },
+  getBoard(code: string): Board {
+    return getBoard(code);
+  },
+  createTask(code: string, input: NewTaskInput): TaskPayload {
+    return createTask(code, input);
+  },
+  updateTask(code: string, id: string, input: TaskInput): TaskPayload {
+    return updateTask(code, id, input);
+  },
+  moveTask(code: string, id: string, parentId: string, order?: number): TaskPayload[] {
+    return moveTask(code, id, parentId, order);
+  },
+  setInPlanning(code: string, id: string, value: boolean): TaskPayload[] {
+    return setInPlanning(code, id, value);
+  },
+  deleteTask(code: string, id: string): string[] {
+    return deleteTask(code, id);
+  },
+  listActivity(code: string, taskId: string): ActivityItem[] {
+    return listActivity(code, taskId);
+  },
+  addComment(code: string, taskId: string, text: string): ActivityItem {
+    return addComment(code, taskId, text);
+  },
+  editComment(code: string, id: string, text: string): ActivityItem {
+    return editComment(code, id, text);
+  },
+  deleteComment(code: string, id: string): string {
+    return deleteComment(code, id);
+  },
+  saveTag(code: string, input: TagInput): Tag[] {
+    return saveTag(code, input);
+  },
+  deleteTag(code: string, id: string): Tag[] {
+    return deleteTag(code, id);
   }
 };

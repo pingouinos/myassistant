@@ -4,6 +4,10 @@
  * scripts/lib/sheet-schemas.mjs (modèles .xlsx) : changer les deux ensemble.
  */
 
+import { schemaColumns } from '@myassistant/core';
+import { TASKS_SCHEMA } from './task';
+import { ACTIVITY_SCHEMA } from './activity';
+
 /** Classeur central (MyAssistant_Data, DATA_SPREADSHEET_ID). */
 export const USERS_SHEET = 'Users';
 /** Même forme que l'onglet écrit par l'Administration du backlog : la liste sert aux deux. */
@@ -15,16 +19,13 @@ export const REGISTRY_HEADERS = ['Code', 'Name', 'Color', 'Status', 'Workbook ID
 export const MEMBERS_SHEET = 'Members';
 export const MEMBERS_HEADERS = ['Email', 'Role', 'Updated At', 'Updated By'];
 export const TASKS_SHEET = 'Tasks';
-export const TASKS_HEADERS = [
-  'ID', 'Parent ID', 'Title', 'Description', 'Status', 'Priority', 'Owner', 'Tags',
-  'In Planning', 'Start', 'End', 'Due', 'Progress', 'Order',
-  'Source', 'Source ID', 'Tasks Account', 'Links',
-  'Created At', 'Created By', 'Updated At', 'Updated By', 'Legacy Notes'
-];
+/** Colonnes : voir TASKS_SCHEMA (model/task.ts). */
+export const TASKS_HEADERS = schemaColumns(TASKS_SCHEMA);
 export const TAGS_SHEET = 'Tags';
 export const TAGS_HEADERS = ['ID', 'Name', 'Color', 'Gmail Label ID'];
 export const ACTIVITY_SHEET = 'Activity';
-export const ACTIVITY_HEADERS = ['ID', 'Task ID', 'At', 'By', 'Kind', 'Field', 'Before', 'After', 'Text'];
+/** Colonnes : voir ACTIVITY_SCHEMA (model/activity.ts). */
+export const ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
 
 export const PROJECT_SHEETS: Array<[string, string[]]> = [
   [TASKS_SHEET, TASKS_HEADERS],

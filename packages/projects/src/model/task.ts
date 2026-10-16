@@ -1,0 +1,239 @@
+/**
+ * Une tâche de projet (DECISIONS.md D-030) : action du backlog et tâche du
+ * planning à la fois. Le Kanban la montre toujours ; le Gantt seulement si
+ * « Au planning » est cochée. Cœur pur : schéma de la feuille, conversion vers
+ * le client, normalisation d'une saisie, changements à tracer dans l'Activité.
+ */
+
+import { Entity, Schema } from '@myassistant/core';
+import { CardLink, formatLinks, parseLinks } from '../shared/links';
+import { normalizeChoice, DEFAULT_PRIORITY } from '../shared/choices';
+import { normalizeDueDate } from '../shared/dates';
+import { OwnerPerson, cleanOwners, ownerText, ownersFromText } from '../shared/owners';
+import { TaskNode } from './tree';
+
+export const TASK_STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'] as const;
+export type TaskState = (typeof TASK_STATES)[number];
+export const DONE: TaskState = 'Done';
+
+export interface TaskEntity extends Entity {
+  parentId: string;
+  title: string;
+  description: string;
+  state: string;
+  priority: string;
+  owner: string;
+  ownerPeople: OwnerPerson[] | null;
+  /** IDs de l'onglet Tags du projet. */
+  tags: string[];
+  inPlanning: boolean;
+  start: string;
+  end: string;
+  due: string;
+  progress: number | null;
+  /** Rang dans sa colonne de Kanban, puis parmi ses frères dans le Gantt. */
+  order: number | null;
+  /** IDs des tâches à terminer avant celle-ci (fin → début), dans le même projet. */
+  dependencies: string[];
+  milestone: boolean;
+  /** Nature : ce qu'il y a à faire (Email, Meeting…), plusieurs valeurs. */
+  type: string;
+  /** Récurrence : Daily, Weekly, Monthly, ou vide. */
+  frequency: string;
+  /** Provenance (« Google Tasks »), vide pour une tâche saisie ici. */
+  source: string;
+  sourceId: string;
+  sourceUrl: string;
+  /** Compte Google de la tâche Google Tasks liée : seule sa session la modifie. */
+  tasksAccount: string;
+  /** Liens de la carte, un par ligne (« Titre | URL »). */
+  links: string;
+  /** Notes d'origine, gardées telles quelles après leur découpage en commentaires (migration). */
+  legacyNotes: string;
+  createdBy: string;
+  updatedBy: string;
+}
+
+const s = (column: string) => ({ column, type: 'string' as const, autoCreate: true });
+
+export const TASKS_SCHEMA: Schema<TaskEntity> = {
+  id: s('id'),
+  parentId: s('parentId'),
+  title: s('title'),
+  description: s('description'),
+  state: s('state'),
+  priority: s('priority'),
+  owner: s('owner'),
+  ownerPeople: { column: 'ownerPeople', type: 'json', autoCreate: true },
+  tags: { column: 'tags', type: 'stringArray', autoCreate: true },
+  inPlanning: { column: 'inPlanning', type: 'boolean', autoCreate: true },
+  start: s('start'),
+  end: s('end'),
+  due: s('due'),
+  progress: { column: 'progress', type: 'number', autoCreate: true },
+  order: { column: 'order', type: 'number', autoCreate: true },
+  dependencies: { column: 'dependencies', type: 'stringArray', autoCreate: true },
+  milestone: { column: 'milestone', type: 'boolean', autoCreate: true },
+  type: s('type'),
+  frequency: s('frequency'),
+  source: s('source'),
+  sourceId: s('sourceId'),
+  sourceUrl: s('sourceUrl'),
+  tasksAccount: s('tasksAccount'),
+  links: s('links'),
+  legacyNotes: s('legacyNotes'),
+  createdBy: s('createdBy'),
+  updatedBy: s('updatedBy'),
+  createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
+  updatedAt: { column: 'updatedAt', type: 'date', autoCreate: true },
+  status: s('status')
+};
+
+/** Ce que voit le client. */
+export interface TaskPayload {
+  id: string;
+  parentId: string;
+  title: string;
+  description: string;
+  state: string;
+  priority: string;
+  owners: OwnerPerson[];
+  tags: string[];
+  inPlanning: boolean;
+  start: string;
+  end: string;
+  due: string;
+  progress: number;
+  order: number;
+  dependencies: string[];
+  milestone: boolean;
+  type: string;
+  frequency: string;
+  source: string;
+  sourceUrl: string;
+  googleTaskLinked: boolean;
+  tasksAccount: string;
+  links: CardLink[];
+  createdAt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+/** Ce que le client envoie ; un champ absent reste inchangé à la mise à jour. */
+export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>>;
+
+export function isDone(state: string): boolean {
+  return String(state || '').trim().toLowerCase() === 'done';
+}
+
+export function normalizeState(value: unknown): TaskState {
+  const v = String(value || '').trim().toLowerCase();
+  const hit = TASK_STATES.find(st => st.toLowerCase() === v);
+  return hit || 'Not started';
+}
+
+function ownersOf(e: TaskEntity): OwnerPerson[] {
+  const people = cleanOwners(e.ownerPeople || []);
+  return people.length ? people : ownersFromText(e.owner);
+}
+
+const num = (v: unknown, fallback = 0): number => (v === null || v === undefined || String(v) === '' || isNaN(Number(v)) ? fallback : Number(v));
+
+export function toPayload(e: TaskEntity): TaskPayload {
+  return {
+    id: e.id,
+    parentId: e.parentId || '',
+    title: e.title || '',
+    description: e.description || '',
+    state: normalizeState(e.state),
+    priority: e.priority || DEFAULT_PRIORITY,
+    owners: ownersOf(e),
+    tags: e.tags || [],
+    inPlanning: !!e.inPlanning,
+    start: normalizeDueDate(e.start),
+    end: normalizeDueDate(e.end),
+    due: normalizeDueDate(e.due),
+    progress: num(e.progress),
+    order: num(e.order),
+    dependencies: e.dependencies || [],
+    milestone: !!e.milestone,
+    type: e.type || '',
+    frequency: e.frequency || '',
+    source: e.source || '',
+    sourceUrl: e.sourceUrl || '',
+    googleTaskLinked: /^GTASK:/.test(e.sourceId || ''),
+    tasksAccount: /^GTASK:/.test(e.sourceId || '') ? e.tasksAccount || '' : '',
+    links: parseLinks(e.links),
+    createdAt: e.createdAt || '',
+    createdBy: e.createdBy || '',
+    updatedAt: e.updatedAt || '',
+    updatedBy: e.updatedBy || ''
+  };
+}
+
+export function toNode(p: TaskPayload): TaskNode {
+  return {
+    id: p.id, parentId: p.parentId, title: p.title, done: isDone(p.state), inPlanning: p.inPlanning,
+    start: p.start, end: p.end, progress: p.progress
+  };
+}
+
+function isoOrEmpty(value: unknown): string {
+  const d = normalizeDueDate(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+}
+
+/**
+ * Saisie du client → colonnes à écrire. Seuls les champs présents sont
+ * renvoyés. L'arbre (parent, « Au planning ») est géré à part par le service,
+ * qui applique les règles de model/tree.ts.
+ */
+export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
+  const patch: Partial<TaskEntity> = {};
+  const has = (k: keyof TaskInput) => Object.prototype.hasOwnProperty.call(input, k);
+  if (has('title')) {
+    const title = String(input.title || '').trim();
+    if (!title) throw new Error('Le titre est obligatoire.');
+    patch.title = title;
+  }
+  if (has('description')) patch.description = String(input.description || '');
+  if (has('state')) patch.state = normalizeState(input.state);
+  if (has('priority')) patch.priority = normalizeChoice('priority', String(input.priority || '')) || DEFAULT_PRIORITY;
+  if (has('owners')) {
+    const people = cleanOwners(input.owners || []);
+    patch.ownerPeople = people;
+    patch.owner = ownerText(people);
+  }
+  if (has('tags')) patch.tags = (input.tags || []).map(t => String(t).trim()).filter(Boolean);
+  if (has('start')) patch.start = isoOrEmpty(input.start);
+  if (has('end')) patch.end = isoOrEmpty(input.end);
+  if (has('due')) patch.due = isoOrEmpty(input.due);
+  if (has('progress')) patch.progress = Math.min(100, Math.max(0, Math.round(num(input.progress))));
+  if (has('order')) patch.order = num(input.order);
+  if (has('dependencies')) patch.dependencies = (input.dependencies || []).map(d => String(d).trim()).filter(Boolean);
+  if (has('milestone')) patch.milestone = !!input.milestone;
+  if (has('type')) patch.type = normalizeChoice('type', String(input.type || ''));
+  if (has('frequency')) patch.frequency = normalizeChoice('frequency', String(input.frequency || ''));
+  if (has('links')) patch.links = formatLinks(input.links || []);
+  if (patch.start && patch.end && patch.end < patch.start) throw new Error('La fin ne peut pas précéder le début.');
+  return patch;
+}
+
+/** Champs dont un changement s'inscrit dans l'Activité de la carte. */
+export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone'];
+
+export interface FieldChange {
+  field: string;
+  before: string;
+  after: string;
+}
+
+const show = (v: unknown): string => (v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : String(v));
+
+/** Changements à tracer entre l'état avant et le patch appliqué. */
+export function trackedChanges(before: Partial<TaskEntity>, patch: Partial<TaskEntity>): FieldChange[] {
+  return TRACKED_FIELDS.filter(f => Object.prototype.hasOwnProperty.call(patch, f))
+    .map(f => ({ field: String(f), before: show(before[f]), after: show(patch[f]) }))
+    .filter(c => c.before !== c.after);
+}

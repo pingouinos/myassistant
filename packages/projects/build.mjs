@@ -15,6 +15,18 @@ const footerFunctions = [
   'function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }',
   'function api_listUsers() { return App.api.listUsers(); }',
   'function api_saveUser(input) { return App.api.saveUser(input); }',
+  'function api_getBoard(code) { return App.api.getBoard(code); }',
+  'function api_createTask(code, input) { return App.api.createTask(code, input); }',
+  'function api_updateTask(code, id, input) { return App.api.updateTask(code, id, input); }',
+  'function api_moveTask(code, id, parentId, order) { return App.api.moveTask(code, id, parentId, order); }',
+  'function api_setInPlanning(code, id, value) { return App.api.setInPlanning(code, id, value); }',
+  'function api_deleteTask(code, id) { return App.api.deleteTask(code, id); }',
+  'function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }',
+  'function api_addComment(code, taskId, text) { return App.api.addComment(code, taskId, text); }',
+  'function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }',
+  'function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }',
+  'function api_saveTag(code, input) { return App.api.saveTag(code, input); }',
+  'function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }',
   'function version() { return BUILD_INFO; }'
 ];
 
