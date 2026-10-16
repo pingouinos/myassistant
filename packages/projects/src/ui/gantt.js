@@ -193,7 +193,7 @@
    * Board -> { rows, links, range }. Chaque ligne :
    *   id, text, parent ('' = racine), kind ('parent'|'milestone'|'task'),
    *   start, endExclusive (ISO, vides si non planifiée), unscheduled, days,
-   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, owners.
+   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, locked, owners.
    * Les lignes sont dans l'ordre d'affichage (parcours en profondeur, frères triés par `order`).
    */
   function mapBoard(board) {
@@ -288,6 +288,7 @@
         openOutside: r ? Number(r.openOutside) || 0 : 0,
         lateOutside: r ? Number(r.lateOutside) || 0 : 0,
         done: done,
+        locked: !isParent && t.locked === true,
         owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
       });
       kids.forEach(function (k) { visit(k, rootId); });
@@ -336,6 +337,7 @@
       lateTitle: 'Une sous-tâche hors planning est en retard',
       rolledUp: 'Dates et avancement calculés depuis les sous-tâches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
+      locked: 'Verrouillée : décoche « Verrouillée dans le Gantt » dans la carte pour la déplacer',
       empty: 'Aucune tâche au planning.',
       emptyHint: 'Coche « Au planning » sur une carte du Kanban, ou crée une tâche ici.',
       create: '+ Nouvelle tâche',
@@ -370,6 +372,7 @@
       lateTitle: 'A sub-task outside the planning is late',
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
+      locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
       create: '+ New task',
@@ -518,7 +521,8 @@
       { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
           var row = rowOf(task.id);
           if (!row) return esc(task.text);
-          var html = '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
+          var html = (row.locked ? '<span class="pg-lock" title="' + esc(t('locked')) + '">🔒</span>' : '') +
+            '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
           var count = counterText(state.lang, row.openOutside, row.lateOutside);
           if (count) {
             html += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '" title="' +
@@ -655,6 +659,7 @@
       if (!row) return '';
       var c = [];
       if (row.kind === 'parent') c.push('pg-parent');
+      if (row.locked) c.push('pg-locked');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
       return c.join(' ');
@@ -673,9 +678,11 @@
   }
 
   function wireEvents() {
-    on('onBeforeTaskDrag', function (id) {
+    on('onBeforeTaskDrag', function (id, mode) {
       var row = rowOf(id);
-      return !!(state.canEdit && row && row.kind !== 'parent');
+      if (!state.canEdit || !row || row.kind === 'parent') return false;
+      // Verrouillée : ses dates ne bougent plus au glisser ; l'avancement, si.
+      return !(row.locked && mode !== gantt.config.drag_mode.progress);
     });
 
     on('onAfterTaskDrag', function (id, mode) {

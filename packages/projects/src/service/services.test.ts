@@ -5,6 +5,7 @@ import {
   addComment, createTask, deleteComment, deleteTask, editComment, getBoard, listActivity, moveTask, saveTag, setInPlanning, updateTask
 } from './tasks';
 import { getConfig } from '@myassistant/core';
+import { SCHEMA_VERSION } from '../model/upgrades';
 
 const ANN = 'ann@corp.com'; // admin global
 const PAUL = 'paul@corp.com'; // éditeur du projet
@@ -175,7 +176,7 @@ describe('model upgrades', () => {
 
   it('stamps new workbooks with the current version', () => {
     setUpProject();
-    expect(checkWorkbooks(false).projects).toMatchObject([{ code: 'MIGR', version: 1, upToDate: true, error: '' }]);
+    expect(checkWorkbooks(false).projects).toMatchObject([{ code: 'MIGR', version: SCHEMA_VERSION, upToDate: true, error: '' }]);
   });
 
   it('brings an old workbook up to date when an editor opens it, not a viewer', () => {
@@ -196,14 +197,31 @@ describe('model upgrades', () => {
     getProject(code);
     expect((tasks.data[0] as string[]).indexOf('milestone')).toBeGreaterThan(-1);
     gas.as(ANN);
-    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 1, upToDate: true });
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: SCHEMA_VERSION, upToDate: true });
+  });
+
+  it('adds the Gantt lock column to a v1 workbook', () => {
+    const code = setUpProject();
+    const wb = projectBook();
+    const tasks = wb.getSheetByName('Tasks')!;
+    tasks.data[0].splice((tasks.data[0] as string[]).indexOf('locked'), 1);
+    const meta = wb.getSheetByName('_Meta')!;
+    meta.data = meta.data.map(r => (r[0] === 'schemaVersion' ? ['schemaVersion', 1] : r));
+    gas.as(ANN);
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 1, upToDate: false, missing: { Tasks: ['locked'] } });
+    gas.as(PAUL);
+    getProject(code);
+    expect((tasks.data[0] as string[]).indexOf('locked')).toBeGreaterThan(-1);
+    gas.as(ANN);
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 2, upToDate: true });
   });
 
   it('lets a global admin update every workbook at once', () => {
     setUpProject();
     projectBook().sheets = projectBook().sheets.filter(s => s.getName() !== '_Meta');
     const out = checkWorkbooks(true).projects[0];
-    expect(out.applied).toEqual(['v1 : Modèle initial : Tasks, Members, Tags, Activity.']);
+    expect(out.applied?.[0]).toBe('v1 : Modèle initial : Tasks, Members, Tags, Activity.');
+    expect(out.applied).toHaveLength(SCHEMA_VERSION);
     expect(out.upToDate).toBe(true);
     gas.as(PAUL);
     expect(() => checkWorkbooks(false)).toThrow(/administrateurs de l'application/);

@@ -225,6 +225,7 @@ export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: nu
     order,
     dependencies: [],
     milestone: false,
+    locked: '',
     type: '',
     frequency: '',
     source: GOOGLE_TASKS_SOURCE,

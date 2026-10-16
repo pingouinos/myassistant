@@ -72,6 +72,14 @@ describe('mapBoard', () => {
     expect(a).toMatchObject({ kind: 'task', start: '2026-10-01', endExclusive: '2026-10-06', days: 5, progress: 50 });
   });
 
+  it('carries the Gantt lock on leaf rows only', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
+      task('P', '', { locked: true }), task('C', 'P', { start: '2026-10-01', end: '2026-10-02', locked: true }), task('F', '', { start: '2026-10-01', end: '2026-10-01' })
+    ] };
+    const rows = M.mapBoard(b).rows as Array<Row & { locked: boolean }>;
+    expect(rows.map(r => [r.id, r.locked])).toEqual([['P', false], ['C', true], ['F', false]]);
+  });
+
   it('renders a milestone on its date and an undated task without a bar', () => {
     const rows = M.mapBoard(board()).rows;
     expect(rows.find(r => r.id === 'B')).toMatchObject({ kind: 'milestone', start: '2026-10-06', days: 0 });

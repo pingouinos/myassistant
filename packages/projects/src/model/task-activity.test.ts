@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inputToPatch, normalizeState, toPayload, trackedChanges, TaskEntity } from './task';
+import { inputToPatch, isLocked, normalizeState, toPayload, trackedChanges, TaskEntity } from './task';
 import { sortActivity, ActivityItem } from './activity';
 
 describe('inputToPatch', () => {
@@ -43,5 +43,22 @@ describe('sortActivity', () => {
   it('shows the most recent first', () => {
     const item = (id: string, at: string) => ({ id, at } as ActivityItem);
     expect(sortActivity([item('a', '2026-08-14'), item('b', '2026-10-01T10:00:00Z'), item('c', '2026-10-01T10:00:00Z')]).map(i => i.id)).toEqual(['c', 'b', 'a']);
+  });
+});
+
+describe('Gantt lock', () => {
+  it('locks milestones by default and follows an explicit choice', () => {
+    expect(isLocked({ locked: '', milestone: true })).toBe(true);
+    expect(isLocked({ locked: '', milestone: false })).toBe(false);
+    expect(isLocked({ locked: 'no', milestone: true })).toBe(false);
+    expect(isLocked({ locked: 'yes', milestone: false })).toBe(true);
+    expect(inputToPatch({ locked: true })).toEqual({ locked: 'yes' });
+    expect(inputToPatch({ locked: false })).toEqual({ locked: 'no' });
+  });
+
+  it('logs only a change of the effective lock', () => {
+    expect(trackedChanges({ locked: '', milestone: false }, { locked: 'no' })).toEqual([]);
+    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'yes' })).toEqual([]);
+    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'no' })).toEqual([{ field: 'locked', before: 'oui', after: 'non' }]);
   });
 });
