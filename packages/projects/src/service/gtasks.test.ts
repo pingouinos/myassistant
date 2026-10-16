@@ -332,4 +332,18 @@ describe('Google Tasks sync', () => {
     expect(gas.taskLists.get(PAUL)!.map(l => l.title)).toEqual(['Boulot']);
     expect(out.items.map(i => i.title)).toEqual(['[MIGR] A', '[MIGR] B']);
   });
+
+  it('removes an imported task from the project without touching Google, for good', () => {
+    const { migr } = paulLists();
+    const g = gas.addGTask(migr, { title: 'Pas pour ce projet' });
+    gas.as(PAUL);
+    syncGoogleTasks();
+    const [task] = tasksOf('MIGR');
+    const res = deleteTask('MIGR', task.id, true);
+    expect(res).toEqual({ ids: [task.id], googleTasksDeleted: 0, googleTasksLeft: [] });
+    expect(gas.gtask(PAUL, g.id)!.deleted).toBeUndefined();
+    expect(tasksOf('MIGR')).toEqual([]);
+    expect(syncGoogleTasks()).toMatchObject({ created: 0, inbox: 0 });
+    expect(listInbox().tasks).toEqual([]);
+  });
 });

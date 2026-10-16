@@ -119,6 +119,10 @@ const STRINGS = {
     'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé',
     'priority.P0': 'P0 · critique', 'priority.P1': 'P1 · haute', 'priority.P2': 'P2 · normale', 'priority.P3': 'P3 · basse',
     'action.delete': 'Supprimer',
+    'action.removeFromProject': 'Retirer du projet',
+    'action.removeFromProjectTitle': 'Retire la carte sans toucher à la tâche dans Google Tasks ; elle ne sera plus importée.',
+    'task.removeConfirm': 'Retirer « {title} » du projet ? La tâche reste dans Google Tasks et ne sera plus importée.',
+    'task.removed': 'Carte retirée du projet ; la tâche reste dans Google Tasks.',
     'action.cancel': 'Annuler',
     'action.save': 'Enregistrer',
     'action.create': 'Créer',
@@ -267,6 +271,10 @@ const STRINGS = {
     'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
     'priority.P0': 'P0 · critical', 'priority.P1': 'P1 · high', 'priority.P2': 'P2 · normal', 'priority.P3': 'P3 · low',
     'action.delete': 'Delete',
+    'action.removeFromProject': 'Remove from project',
+    'action.removeFromProjectTitle': 'Removes the card without touching the task in Google Tasks; it will not be imported again.',
+    'task.removeConfirm': 'Remove "{title}" from the project? The task stays in Google Tasks and will not be imported again.',
+    'task.removed': 'Card removed from the project; the task stays in Google Tasks.',
     'action.cancel': 'Cancel',
     'action.save': 'Save',
     'action.create': 'Create',
@@ -987,6 +995,8 @@ function fillTaskForm(task) {
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
+  // Une tâche venue de Google Tasks qui n'a rien à faire dans ce projet : on la retire sans la supprimer dans Google.
+  document.getElementById('btnRemoveTask').hidden = !editing || ro || !task.googleTaskLinked || descendantsOf(task.id).length > 0;
   document.getElementById('btnSaveTask').hidden = ro;
   document.getElementById('inputComment').value = '';
   document.querySelector('.comment-box').hidden = !editing || ro;
@@ -1187,10 +1197,11 @@ async function createMissingTags(names) {
   }
 }
 
-async function deleteCurrentTask() {
+async function deleteCurrentTask(keepGoogle) {
   if (!currentTask || !canEdit()) return;
   const n = descendantsOf(currentTask.id).length;
-  const msg = n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
+  const msg = keepGoogle ? t('task.removeConfirm', { title: currentTask.title })
+    : n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
   if (!confirm(msg)) return;
   const id = currentTask.id;
   closeTask();
@@ -1199,7 +1210,8 @@ async function deleteCurrentTask() {
   tree = buildTree(board.tasks);
   render();
   try {
-    const res = await run('deleteTask', currentCode, id);
+    const res = await run('deleteTask', currentCode, id, !!keepGoogle);
+    if (keepGoogle) { showToast(t('task.removed')); refreshRollups(); return; }
     const extra = [];
     if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
     if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
@@ -2002,7 +2014,8 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
-  document.getElementById('btnDeleteTask').addEventListener('click', deleteCurrentTask);
+  document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
+  document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
   document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });

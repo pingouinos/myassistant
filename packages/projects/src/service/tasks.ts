@@ -231,10 +231,12 @@ export interface TaskDeletion {
 
 /**
  * Retire une tâche et toute sa branche (suppression logique) ; supprime aussi
- * les tâches Google liées du compte connecté. La synchro ne réimporte jamais
- * une tâche Google dont la ligne est supprimée.
+ * les tâches Google liées du compte connecté, sauf avec `keepGoogle` (« Retirer
+ * du projet » : une tâche importée qui n'a rien à faire là reste dans Google).
+ * La synchro ne réimporte jamais une tâche Google dont la ligne est supprimée,
+ * et « À trier » ne la propose plus.
  */
-export function deleteTask(code: unknown, id: string): TaskDeletion {
+export function deleteTask(code: unknown, id: string, keepGoogle = false): TaskDeletion {
   const { workbookId } = editable(code);
   return withLock(() => {
     const repo = tasksRepo(workbookId);
@@ -244,6 +246,7 @@ export function deleteTask(code: unknown, id: string): TaskDeletion {
     const by = me();
     repo.updateMany(ids.map(x => ({ id: x, status: 'deleted' as const, updatedBy: by })));
     logChanges(workbookId, [{ taskId: id, change: { field: 'deleted', before: '', after: String(ids.length) } }]);
+    if (keepGoogle) return { ids, googleTasksDeleted: 0, googleTasksLeft: [] };
     const google = removeLinkedTasks(tasks.filter(t => ids.indexOf(t.id) >= 0));
     return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
   });
