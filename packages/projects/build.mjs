@@ -23,7 +23,7 @@ const footerFunctions = [
   'function api_updateTask(code, id, input) { return App.api.updateTask(code, id, input); }',
   'function api_moveTask(code, id, parentId, order) { return App.api.moveTask(code, id, parentId, order); }',
   'function api_setInPlanning(code, id, value) { return App.api.setInPlanning(code, id, value); }',
-  'function api_deleteTask(code, id) { return App.api.deleteTask(code, id); }',
+  'function api_deleteTask(code, id, keepGoogle) { return App.api.deleteTask(code, id, keepGoogle); }',
   'function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }',
   'function api_addComment(code, taskId, text) { return App.api.addComment(code, taskId, text); }',
   'function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }',

@@ -124,8 +124,8 @@ export const api = {
   setInPlanning(code: string, id: string, value: boolean): TaskPayload[] {
     return setInPlanning(code, id, value);
   },
-  deleteTask(code: string, id: string): TaskDeletion {
-    return deleteTask(code, id);
+  deleteTask(code: string, id: string, keepGoogle?: boolean): TaskDeletion {
+    return deleteTask(code, id, !!keepGoogle);
   },
   listActivity(code: string, taskId: string): ActivityItem[] {
     return listActivity(code, taskId);
