@@ -66,6 +66,10 @@ export interface TasksSyncResult {
   updatedInGoogle: number;
   /** Tâches Google qui attendent un projet. */
   inbox: number;
+  /** Ce qui attend dans « À trier », pour l'afficher sans relire les listes. */
+  inboxDetail: Inbox;
+  /** Tâches importées d'office par ce passage (listes au nom d'un projet), qu'on peut retirer aussitôt. */
+  imported: Array<{ code: string; projectName: string; id: string; title: string }>;
   /** Ce qui a échoué sans arrêter la synchro (projet illisible, refus de Google). */
   errors: string[];
 }
@@ -195,6 +199,7 @@ export function syncGoogleTasks(): TasksSyncResult {
   const taken = (except: string): Set<string> => knownSourceIds(rowsByCode, except);
 
   const results: ProjectSyncResult[] = [];
+  const imported: TasksSyncResult['imported'] = [];
   opened.forEach(p => {
     const code = p.entry.code;
     const result: ProjectSyncResult = {
@@ -238,6 +243,7 @@ export function syncGoogleTasks(): TasksSyncResult {
         rowsByCode[code] = rows.concat(created, next);
         googleUpdates = plan.googleUpdates;
         result.created = created.length;
+        created.forEach(t => imported.push({ code, projectName: p.entry.name, id: t.id, title: t.title }));
         result.closedInApp = closed.length;
         result.reopenedInApp = plan.appUpdates.length - closed.length;
         result.nextOccurrences = next.length;
@@ -310,6 +316,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     }
   }
 
+  const inbox = buildInbox(opened, google, matches, rowsByCode, []);
   const sum = (k: keyof ProjectSyncResult) => results.reduce((n, r) => n + (r[k] as number), 0);
   return {
     account,
@@ -324,7 +331,9 @@ export function syncGoogleTasks(): TasksSyncResult {
     nextOccurrences: sum('nextOccurrences'),
     pushed: sum('pushed'),
     updatedInGoogle: sum('updatedInGoogle'),
-    inbox: inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).length,
+    inbox: inbox.tasks.length,
+    inboxDetail: inbox,
+    imported,
     errors
   };
 }
@@ -359,6 +368,10 @@ export interface Inbox {
 /** Tâches Google de la personne qu'aucun projet ne connaît encore, et les projets où elle peut les ranger. */
 export function listInbox(): Inbox {
   const { opened, google, matches, rowsByCode, errors } = loadContext(true);
+  return buildInbox(opened, google, matches, rowsByCode, errors);
+}
+
+function buildInbox(opened: OpenedProject[], google: GoogleTaskLite[], matches: ListMatches, rowsByCode: Record<string, TaskEntity[]>, errors: string[]): Inbox {
   const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map(t => ({
     listId: t.listId, id: t.id, listTitle: t.listTitle, title: t.title, notes: t.notes, due: gtaskDueDate(t.due), sourceUrl: t.sourceUrl
   }));
@@ -366,7 +379,7 @@ export function listInbox(): Inbox {
     code: p.entry.code,
     name: p.entry.name,
     color: p.entry.color,
-    lots: rowsByCode[p.entry.code]
+    lots: (rowsByCode[p.entry.code] || [])
       .filter(r => r.status !== 'deleted' && !r.parentId && !isDone(r.state))
       .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
       .map(r => ({ id: r.id, title: r.title }))

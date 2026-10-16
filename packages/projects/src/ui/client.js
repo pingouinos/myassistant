@@ -149,6 +149,11 @@ const STRINGS = {
     'inbox.filed': 'Rangée dans {project}.',
     'inbox.noProject': 'Tu n\'es éditeur d\'aucun projet : rien ne peut être rangé.',
     'gtasks.syncNow': 'Synchroniser maintenant',
+    'gtasks.toolbar': 'Google Tasks',
+    'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
+    'admin.button': 'Administration',
+    'inbox.importedTitle': 'Importées dans un projet',
+    'inbox.importedHint': 'Tâches de listes au nom d\'un projet, rangées d\'office par cette synchro. « Ignorer » les retire du projet sans les toucher dans Google.',
     'gtasks.syncing': 'Synchronisation…',
     'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
     'gtasks.autoOn': 'Synchro automatique activée.',
@@ -301,6 +306,11 @@ const STRINGS = {
     'inbox.filed': 'Filed in {project}.',
     'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
     'gtasks.syncNow': 'Sync now',
+    'gtasks.toolbar': 'Google Tasks',
+    'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
+    'admin.button': 'Admin',
+    'inbox.importedTitle': 'Imported into a project',
+    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google.',
     'gtasks.syncing': 'Syncing…',
     'gtasks.auto': 'Automatic sync (every 15 min)',
     'gtasks.autoOn': 'Automatic sync on.',
@@ -1657,6 +1667,7 @@ function wireUserMenu() {
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
   document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('btnSyncToolbar').addEventListener('click', syncTasks);
   document.getElementById('btnOpenInbox').addEventListener('click', () => { menu.classList.remove('open'); openInbox(); });
   document.getElementById('inboxButton').addEventListener('click', openInbox);
   document.getElementById('btnCloseInbox').addEventListener('click', closeInbox);
@@ -1675,14 +1686,21 @@ function wireUserMenu() {
   });
 }
 
+/** Synchronise, puis montre ce qui vient d'arriver : importées d'office (à retirer si besoin) et « À trier ». */
 function syncTasks() {
-  const btn = document.getElementById('btnSyncTasks');
+  const buttons = [document.getElementById('btnSyncTasks'), document.getElementById('btnSyncToolbar')];
+  const label = document.getElementById('syncToolbarLabel');
+  const menuBtn = buttons[0];
   const out = document.getElementById('syncResult');
-  btn.disabled = true;
-  btn.textContent = t('gtasks.syncing');
+  const busy = on => {
+    buttons.forEach(b => { b.disabled = on; });
+    menuBtn.textContent = t(on ? 'gtasks.syncing' : 'gtasks.syncNow');
+    label.textContent = t(on ? 'gtasks.syncing' : 'gtasks.toolbar');
+  };
+  busy(true);
+  document.getElementById('userMenu').classList.remove('open');
   run('syncGoogleTasks').then(res => {
-    btn.disabled = false;
-    btn.textContent = t('gtasks.syncNow');
+    busy(false);
     const lines = [t('gtasks.done', {
       created: res.created,
       closed: res.closedInApp + res.closedInGoogle,
@@ -1692,13 +1710,16 @@ function syncTasks() {
     if (res.inbox) lines.push(t('gtasks.inbox', { count: res.inbox }));
     if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
     lines.push.apply(lines, res.errors);
-    setInboxCount(res.inbox);
     out.textContent = lines.join(' ');
     out.hidden = false;
+    inbox = res.inboxDetail;
+    imported = res.imported || [];
+    setInboxCount(inbox.tasks.length);
     if (currentCode) loadBoard(false);
+    if (imported.length || inbox.tasks.length) showInbox(lines.join(' '));
+    else showToast(lines.join(' '));
   }, err => {
-    btn.disabled = false;
-    btn.textContent = t('gtasks.syncNow');
+    busy(false);
     failure(err);
   });
 }
@@ -1706,6 +1727,8 @@ function syncTasks() {
 // --- « À trier » : tâches Google qu'aucun projet ne connaît encore ------------------
 
 let inbox = null;
+/** Tâches importées d'office par la dernière synchro : on peut les retirer aussitôt. */
+let imported = [];
 
 function setInboxCount(count) {
   document.getElementById('inboxCount').textContent = count || '';
@@ -1718,7 +1741,10 @@ function refreshInboxCount() {
 }
 
 function openInbox() {
+  imported = [];
   document.getElementById('inboxModal').classList.add('active');
+  document.getElementById('inboxSummary').hidden = true;
+  document.getElementById('importedSection').hidden = true;
   const body = document.getElementById('inboxBody');
   body.innerHTML = `<div class="inbox-empty">${escapeHtml(t('inbox.loading'))}</div>`;
   run('listInbox').then(res => {
@@ -1727,6 +1753,39 @@ function openInbox() {
     renderInbox();
     if (res.errors.length) showToast(res.errors.join(' '), true);
   }, err => { closeInbox(); failure(err); });
+}
+
+/** Après une synchro : le résumé, les tâches importées d'office, puis « À trier », sans relire les listes. */
+function showInbox(summary) {
+  document.getElementById('inboxModal').classList.add('active');
+  const box = document.getElementById('inboxSummary');
+  box.textContent = summary || '';
+  box.hidden = !summary;
+  renderImported();
+  renderInbox();
+}
+
+function renderImported() {
+  const section = document.getElementById('importedSection');
+  section.hidden = !imported.length;
+  const body = document.getElementById('importedBody');
+  body.innerHTML = imported.map((task, i) => `<div class="inbox-item" data-index="${i}">
+      <div><div class="inbox-title">${escapeHtml(task.title)}</div><div class="inbox-meta">${escapeHtml(task.projectName)}</div></div>
+      <div class="inbox-actions">
+        <button type="button" class="btn-secondary imported-remove" title="${escapeHtml(t('action.removeFromProjectTitle'))}">${escapeHtml(t('inbox.dismiss'))}</button>
+      </div>
+    </div>`).join('');
+  body.querySelectorAll('.inbox-item').forEach(row => {
+    const task = imported[Number(row.dataset.index)];
+    row.querySelector('.imported-remove').addEventListener('click', e => {
+      e.target.disabled = true;
+      run('deleteTask', task.code, task.id, true).then(() => {
+        imported = imported.filter(x => x !== task);
+        renderImported();
+        if (task.code === currentCode) loadBoard(false);
+      }, err => { e.target.disabled = false; failure(err); });
+    });
+  });
 }
 
 function closeInbox() {

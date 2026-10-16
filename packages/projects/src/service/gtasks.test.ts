@@ -56,6 +56,10 @@ describe('Google Tasks sync', () => {
     gas.as(PAUL);
     const result = syncGoogleTasks();
     expect(result).toMatchObject({ account: PAUL, created: 1, ignoredLists: ['EQUIPE DONNEES', 'Perso'] });
+    // Ce passage dit ce qu'il a importé d'office, et ce qui attend dans « À trier ».
+    expect(result.imported).toEqual([{ code: 'MIGR', projectName: 'Migration', id: expect.any(String), title: 'Relancer François' }]);
+    expect(result.inboxDetail.tasks.map(t => t.title)).toEqual(['Courses']);
+    expect(result.inbox).toBe(1);
 
     const [task] = tasksOf('MIGR');
     expect(task).toMatchObject({

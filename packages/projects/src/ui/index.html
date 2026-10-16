@@ -65,6 +65,8 @@
       <button id="btnGanttView" data-view="gantt">Gantt</button>
     </div>
 
+    <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
+
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
@@ -73,7 +75,7 @@
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
-    <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>👥</a>
+    <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">⚙</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
@@ -225,6 +227,13 @@
       <button type="button" class="modal-close" id="btnCloseInbox">&times;</button>
     </div>
     <div class="modal-body">
+      <p class="inbox-summary" id="inboxSummary" hidden></p>
+      <div id="importedSection" hidden>
+        <h3 class="inbox-heading" data-i18n="inbox.importedTitle"></h3>
+        <p class="hint" data-i18n="inbox.importedHint"></p>
+        <div id="importedBody" class="inbox-list"></div>
+      </div>
+      <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
     </div>
