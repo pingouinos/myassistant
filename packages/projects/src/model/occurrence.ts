@@ -44,6 +44,7 @@ export function occurrenceOf(from: TaskEntity, dueDate: string, by: string): Omi
     order: from.order,
     dependencies: [],
     milestone: false,
+    locked: '',
     type: from.type || '',
     frequency: from.frequency,
     source: '',

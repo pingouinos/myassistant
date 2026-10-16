@@ -36,6 +36,11 @@ export interface TaskEntity extends Entity {
   /** IDs des tâches à terminer avant celle-ci (fin → début), dans le même projet. */
   dependencies: string[];
   milestone: boolean;
+  /**
+   * Verrou du Gantt : « yes », « no », ou vide = valeur par défaut (verrouillé
+   * pour un jalon, libre sinon). Une tâche verrouillée ne se glisse plus.
+   */
+  locked: string;
   /** Nature : ce qu'il y a à faire (Email, Meeting…), plusieurs valeurs. */
   type: string;
   /** Récurrence : Daily, Weekly, Monthly, ou vide. */
@@ -72,6 +77,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   order: { column: 'order', type: 'number', autoCreate: true },
   dependencies: { column: 'dependencies', type: 'stringArray', autoCreate: true },
   milestone: { column: 'milestone', type: 'boolean', autoCreate: true },
+  locked: s('locked'),
   type: s('type'),
   frequency: s('frequency'),
   source: s('source'),
@@ -104,6 +110,7 @@ export interface TaskPayload {
   order: number;
   dependencies: string[];
   milestone: boolean;
+  locked: boolean;
   type: string;
   frequency: string;
   source: string;
@@ -135,6 +142,14 @@ export function ownersOf(e: TaskEntity): OwnerPerson[] {
   return people.length ? people : ownersFromText(e.owner);
 }
 
+/** Verrou effectif : le choix explicite, sinon verrouillé pour un jalon. */
+export function isLocked(e: Pick<TaskEntity, 'locked' | 'milestone'>): boolean {
+  const v = String(e.locked || '').trim().toLowerCase();
+  if (v === 'yes') return true;
+  if (v === 'no') return false;
+  return !!e.milestone;
+}
+
 const num = (v: unknown, fallback = 0): number => (v === null || v === undefined || String(v) === '' || isNaN(Number(v)) ? fallback : Number(v));
 
 export function toPayload(e: TaskEntity): TaskPayload {
@@ -155,6 +170,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     order: num(e.order),
     dependencies: e.dependencies || [],
     milestone: !!e.milestone,
+    locked: isLocked(e),
     type: e.type || '',
     frequency: e.frequency || '',
     source: e.source || '',
@@ -210,6 +226,7 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   if (has('order')) patch.order = num(input.order);
   if (has('dependencies')) patch.dependencies = (input.dependencies || []).map(d => String(d).trim()).filter(Boolean);
   if (has('milestone')) patch.milestone = !!input.milestone;
+  if (has('locked')) patch.locked = input.locked ? 'yes' : 'no';
   if (has('type')) patch.type = normalizeChoice('type', String(input.type || ''));
   if (has('frequency')) patch.frequency = normalizeChoice('frequency', String(input.frequency || ''));
   if (has('links')) patch.links = formatLinks(input.links || []);
@@ -218,7 +235,7 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
 }
 
 /** Champs dont un changement s'inscrit dans l'Activité de la carte. */
-export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone'];
+export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked'];
 
 export interface FieldChange {
   field: string;
@@ -230,7 +247,11 @@ const show = (v: unknown): string => (v === undefined || v === null ? '' : typeo
 
 /** Changements à tracer entre l'état avant et le patch appliqué. */
 export function trackedChanges(before: Partial<TaskEntity>, patch: Partial<TaskEntity>): FieldChange[] {
+  // Le verrou se compare sur sa valeur effective : vide → « no » sur une tâche libre ne change rien.
+  const value = (f: keyof TaskEntity, e: Partial<TaskEntity>) =>
+    f === 'locked' ? show(isLocked({ locked: e.locked || '', milestone: !!e.milestone })) : show(e[f]);
+  const after = Object.assign({}, before, patch);
   return TRACKED_FIELDS.filter(f => Object.prototype.hasOwnProperty.call(patch, f))
-    .map(f => ({ field: String(f), before: show(before[f]), after: show(patch[f]) }))
+    .map(f => ({ field: String(f), before: value(f, before), after: value(f, after) }))
     .filter(c => c.before !== c.after);
 }

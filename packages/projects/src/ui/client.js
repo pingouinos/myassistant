@@ -72,6 +72,8 @@ const STRINGS = {
     'form.end': 'Fin',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
+    'form.locked': '🔒 Verrouillée dans le Gantt',
+    'form.lockedTitle': 'Une tâche verrouillée ne peut plus être glissée ni étirée dans le Gantt. Un jalon est verrouillé par défaut.',
     'form.description': 'Description',
     'form.links': 'Liens',
     'form.subtasks': 'Sous-tâches',
@@ -115,7 +117,7 @@ const STRINGS = {
     'activity.saveFirst': 'L\'activité apparaît une fois la carte créée.',
     'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorité', 'field.owner': 'les porteurs',
     'field.due': 'l\'échéance', 'field.start': 'le début', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
-    'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »',
+    'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »', 'field.locked': '« verrouillée »',
     'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé',
     'priority.P0': 'P0 · critique', 'priority.P1': 'P1 · haute', 'priority.P2': 'P2 · normale', 'priority.P3': 'P3 · basse',
     'action.delete': 'Supprimer',
@@ -225,6 +227,8 @@ const STRINGS = {
     'form.end': 'End',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
+    'form.locked': '🔒 Locked in the Gantt',
+    'form.lockedTitle': 'A locked task can no longer be dragged or resized in the Gantt. Milestones are locked by default.',
     'form.description': 'Description',
     'form.links': 'Links',
     'form.subtasks': 'Subtasks',
@@ -268,7 +272,7 @@ const STRINGS = {
     'activity.saveFirst': 'Activity shows up once the card is created.',
     'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
     'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
-    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"',
+    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"', 'field.locked': '"locked"',
     'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
     'priority.P0': 'P0 · critical', 'priority.P1': 'P1 · high', 'priority.P2': 'P2 · normal', 'priority.P3': 'P3 · low',
     'action.delete': 'Delete',
@@ -954,7 +958,7 @@ function openTaskForCreate(ctx) {
   const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
   fillTaskForm({
     id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
-    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false,
+    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
     type: '', frequency: '', links: []
   });
   document.getElementById('btnSaveTask').textContent = t('action.create');
@@ -992,6 +996,7 @@ function fillTaskForm(task) {
   document.getElementById('inputEnd').value = task.end || '';
   document.getElementById('inputProgress').value = task.progress || 0;
   document.getElementById('inputMilestone').checked = !!task.milestone;
+  document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
   renderPlanningBox();
@@ -1050,6 +1055,7 @@ function renderPlanningBox() {
   const on = document.getElementById('inputInPlanning').checked;
   document.getElementById('planningFields').hidden = !on;
   document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
+  document.getElementById('inputLocked').closest('.check-row').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
@@ -1124,7 +1130,8 @@ function readTaskForm() {
     frequency: document.getElementById('inputFrequency').value,
     description: document.getElementById('inputDescription').value,
     links: formLinks.slice(),
-    milestone: document.getElementById('inputMilestone').checked
+    milestone: document.getElementById('inputMilestone').checked,
+    locked: document.getElementById('inputLocked').checked
   };
   if (!document.getElementById('inputStart').disabled) {
     input.start = document.getElementById('inputStart').value;
@@ -2062,6 +2069,8 @@ function wireEvents() {
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
   document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  // Un jalon se verrouille par défaut ; on peut le déverrouiller ensuite.
+  document.getElementById('inputMilestone').addEventListener('change', e => { if (e.target.checked) document.getElementById('inputLocked').checked = true; });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
