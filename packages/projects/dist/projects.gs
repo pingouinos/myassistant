@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 0e1243b — 2026-10-16T14:27:44.072Z
+ * Build   : aa772ac — 2026-10-16T14:42:47.132Z
  */
-var BUILD_INFO = { sha: '0e1243b', date: '2026-10-16T14:27:44.072Z' };
+var BUILD_INFO = { sha: 'aa772ac', date: '2026-10-16T14:42:47.132Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -245,6 +245,7 @@ var App = (() => {
     </div>
     <div class="modal-footer">
       <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
+      <button type="button" class="btn-secondary" id="btnRemoveTask" data-i18n="action.removeFromProject" data-i18n-title="action.removeFromProjectTitle" hidden></button>
       <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
     </div>
@@ -2029,6 +2030,10 @@ const STRINGS = {
     'state.Not started': '\xC0 faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqu\xE9', 'state.Done': 'Termin\xE9',
     'priority.P0': 'P0 \xB7 critique', 'priority.P1': 'P1 \xB7 haute', 'priority.P2': 'P2 \xB7 normale', 'priority.P3': 'P3 \xB7 basse',
     'action.delete': 'Supprimer',
+    'action.removeFromProject': 'Retirer du projet',
+    'action.removeFromProjectTitle': 'Retire la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.',
+    'task.removeConfirm': 'Retirer \xAB {title} \xBB du projet ? La t\xE2che reste dans Google Tasks et ne sera plus import\xE9e.',
+    'task.removed': 'Carte retir\xE9e du projet ; la t\xE2che reste dans Google Tasks.',
     'action.cancel': 'Annuler',
     'action.save': 'Enregistrer',
     'action.create': 'Cr\xE9er',
@@ -2177,6 +2182,10 @@ const STRINGS = {
     'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
     'priority.P0': 'P0 \xB7 critical', 'priority.P1': 'P1 \xB7 high', 'priority.P2': 'P2 \xB7 normal', 'priority.P3': 'P3 \xB7 low',
     'action.delete': 'Delete',
+    'action.removeFromProject': 'Remove from project',
+    'action.removeFromProjectTitle': 'Removes the card without touching the task in Google Tasks; it will not be imported again.',
+    'task.removeConfirm': 'Remove "{title}" from the project? The task stays in Google Tasks and will not be imported again.',
+    'task.removed': 'Card removed from the project; the task stays in Google Tasks.',
     'action.cancel': 'Cancel',
     'action.save': 'Save',
     'action.create': 'Create',
@@ -2897,6 +2906,8 @@ function fillTaskForm(task) {
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
+  // Une t\xE2che venue de Google Tasks qui n'a rien \xE0 faire dans ce projet : on la retire sans la supprimer dans Google.
+  document.getElementById('btnRemoveTask').hidden = !editing || ro || !task.googleTaskLinked || descendantsOf(task.id).length > 0;
   document.getElementById('btnSaveTask').hidden = ro;
   document.getElementById('inputComment').value = '';
   document.querySelector('.comment-box').hidden = !editing || ro;
@@ -3097,10 +3108,11 @@ async function createMissingTags(names) {
   }
 }
 
-async function deleteCurrentTask() {
+async function deleteCurrentTask(keepGoogle) {
   if (!currentTask || !canEdit()) return;
   const n = descendantsOf(currentTask.id).length;
-  const msg = n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
+  const msg = keepGoogle ? t('task.removeConfirm', { title: currentTask.title })
+    : n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
   if (!confirm(msg)) return;
   const id = currentTask.id;
   closeTask();
@@ -3109,7 +3121,8 @@ async function deleteCurrentTask() {
   tree = buildTree(board.tasks);
   render();
   try {
-    const res = await run('deleteTask', currentCode, id);
+    const res = await run('deleteTask', currentCode, id, !!keepGoogle);
+    if (keepGoogle) { showToast(t('task.removed')); refreshRollups(); return; }
     const extra = [];
     if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
     if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
@@ -3912,7 +3925,8 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
-  document.getElementById('btnDeleteTask').addEventListener('click', deleteCurrentTask);
+  document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
+  document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
   document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
@@ -7576,7 +7590,7 @@ ${stack}`
       return repo.findAll().filter((t) => ids.indexOf(t.id) >= 0).map(toPayload);
     });
   }
-  function deleteTask(code, id) {
+  function deleteTask(code, id, keepGoogle = false) {
     const { workbookId } = editable(code);
     return withLock(() => {
       const repo = tasksRepo(workbookId);
@@ -7586,6 +7600,7 @@ ${stack}`
       const by = me();
       repo.updateMany(ids.map((x) => ({ id: x, status: "deleted", updatedBy: by })));
       logChanges(workbookId, [{ taskId: id, change: { field: "deleted", before: "", after: String(ids.length) } }]);
+      if (keepGoogle) return { ids, googleTasksDeleted: 0, googleTasksLeft: [] };
       const google = removeLinkedTasks(tasks.filter((t) => ids.indexOf(t.id) >= 0));
       return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
     });
@@ -8051,8 +8066,8 @@ ${stack}`
     setInPlanning(code, id, value) {
       return setInPlanning(code, id, value);
     },
-    deleteTask(code, id) {
-      return deleteTask(code, id);
+    deleteTask(code, id, keepGoogle) {
+      return deleteTask(code, id, !!keepGoogle);
     },
     listActivity(code, taskId) {
       return listActivity(code, taskId);
@@ -8116,7 +8131,7 @@ function api_createTask(code, input) { return App.api.createTask(code, input); }
 function api_updateTask(code, id, input) { return App.api.updateTask(code, id, input); }
 function api_moveTask(code, id, parentId, order) { return App.api.moveTask(code, id, parentId, order); }
 function api_setInPlanning(code, id, value) { return App.api.setInPlanning(code, id, value); }
-function api_deleteTask(code, id) { return App.api.deleteTask(code, id); }
+function api_deleteTask(code, id, keepGoogle) { return App.api.deleteTask(code, id, keepGoogle); }
 function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }
 function api_addComment(code, taskId, text) { return App.api.addComment(code, taskId, text); }
 function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }
