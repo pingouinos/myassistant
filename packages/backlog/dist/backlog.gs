@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : b174642 — 2026-10-16T08:56:27.039Z
+ * Build   : 6d47349 — 2026-10-16T12:18:31.216Z
  */
-var BUILD_INFO = { sha: 'b174642', date: '2026-10-16T08:56:27.039Z' };
+var BUILD_INFO = { sha: '6d47349', date: '2026-10-16T12:18:31.216Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3212,6 +3212,7 @@ ${stack}`
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
+    <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>\u{1F465}</a>
     <button type="button" class="btn-icon" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">\u2699\uFE0F</button>
     <span id="userBadge" class="user-badge" hidden></span>
   </div>
@@ -4965,6 +4966,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 }
 .user-badge[hidden] { display: none; }
 .user-badge img { width: 100%; height: 100%; object-fit: cover; }
+.admin-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.admin-link[hidden] { display: none; }
 `;
 
   // src/ui/client.js
@@ -5006,6 +5009,7 @@ const STRINGS = {
     'action.createAction': "Cr\xE9er l'action",
     'action.updateAction': 'Mettre \xE0 jour',
     'settings.tooltip': 'R\xE9glages',
+    'admin.tooltip': 'Administration : utilisateurs et membres des projets',
     'settings.title': 'R\xE9glages',
     'install.title': 'Installation',
     'install.desc': 'Cr\xE9e MyAssistant_Data, le seul classeur de backlog (onglets PROJECTS, ACTIONS, DECISIONS). Relan\xE7able sans risque : seuls les onglets manquants sont ajout\xE9s.',
@@ -5184,6 +5188,7 @@ const STRINGS = {
     'action.createAction': 'Create action',
     'action.updateAction': 'Update',
     'settings.tooltip': 'Settings',
+    'admin.tooltip': 'Administration: users and project members',
     'settings.title': 'Settings',
     'install.title': 'Installation',
     'install.desc': 'Creates MyAssistant_Data, backlog\\'s only workbook (tabs PROJECTS, ACTIONS, DECISIONS). Safe to run again: only missing tabs are added.',
@@ -5465,6 +5470,10 @@ window.addEventListener('DOMContentLoaded', () => {
     .withSuccessHandler(showUserBadge)
     .withFailureHandler(() => {})
     .api_getCurrentUser();
+  google.script.run
+    .withSuccessHandler(showAdminLink)
+    .withFailureHandler(() => {})
+    .api_getAdminAccess();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -6378,6 +6387,14 @@ function ownerAvatars(action) {
   return actionOwners(action).map(p => \`<span class="member\${p.email ? '' : ' no-email'}" title="\${escapeHtml(p.name + (p.email ? ' \xB7 ' + p.email : ''))}">\${escapeHtml(initials(p.name))}</span>\`).join('');
 }
 
+/** Bouton Administration : seulement pour un administrateur de l'app ou d'un projet. */
+function showAdminLink(access) {
+  const link = document.getElementById('adminLink');
+  if (!link || !access || !access.managesProjects || typeof APP_URL !== 'string' || !APP_URL) return;
+  link.href = APP_URL + (APP_URL.indexOf('?') >= 0 ? '&' : '?') + 'page=admin';
+  link.hidden = false;
+}
+
 /** Pastille de l'utilisateur connect\xE9 : photo Google, sinon initiales (survol = nom et email). */
 function showUserBadge(user) {
   const badge = document.getElementById('userBadge');
@@ -7277,10 +7294,295 @@ function afterDecisionWrite(message) {
     });
   }
 
+  // src/service/admin-model.ts
+  var GLOBAL_ROLES = ["admin", "member"];
+  var PROJECT_ROLES = ["admin", "editor", "viewer"];
+  var USERS_SHEET = "Users";
+  var USERS_HEADERS = ["Email", "Name", "Role", "Active", "Updated At", "Updated By"];
+  var MEMBERS_SHEET = "ProjectMembers";
+  var MEMBERS_HEADERS = ["Project Label ID", "Project", "Email", "Role", "Updated At", "Updated By"];
+  function normalizeEmail(value) {
+    const email = String(value || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Adresse email invalide.");
+    return email;
+  }
+  function oneOf(value, allowed, what) {
+    const v = String(value || "").trim().toLowerCase();
+    if (allowed.indexOf(v) === -1) throw new Error(`${what} inconnu : \xAB ${String(value || "")} \xBB.`);
+    return v;
+  }
+  function isActive(value) {
+    if (typeof value === "boolean") return value;
+    return !/^(false|faux|non|no|0|inactif|inactive)$/i.test(String(value === void 0 || value === null ? "" : value).trim());
+  }
+  function parseUsers(rows) {
+    const seen = {};
+    const users = [];
+    rows.forEach((row, i) => {
+      if (!row.some((v) => String(v === void 0 || v === null ? "" : v).trim() !== "")) return;
+      let email;
+      try {
+        email = normalizeEmail(row[0]);
+      } catch {
+        throw new Error(`Users, ligne ${i + 2} : adresse invalide.`);
+      }
+      if (seen[email]) throw new Error(`Users : \xAB ${email} \xBB appara\xEEt deux fois.`);
+      seen[email] = true;
+      users.push({
+        email,
+        name: String(row[1] || "").trim(),
+        role: oneOf(row[2] || "member", GLOBAL_ROLES, "R\xF4le"),
+        active: isActive(row[3] === "" || row[3] === void 0 ? true : row[3]),
+        updatedAt: String(row[4] || ""),
+        updatedBy: String(row[5] || "").trim().toLowerCase()
+      });
+    });
+    return users;
+  }
+  function parseMembers(rows) {
+    const seen = {};
+    const members = [];
+    rows.forEach((row, i) => {
+      if (!row.some((v) => String(v === void 0 || v === null ? "" : v).trim() !== "")) return;
+      const projectLabelId = String(row[0] || "").trim();
+      if (!projectLabelId) throw new Error(`ProjectMembers, ligne ${i + 2} : projet manquant.`);
+      let email;
+      try {
+        email = normalizeEmail(row[2]);
+      } catch {
+        throw new Error(`ProjectMembers, ligne ${i + 2} : adresse invalide.`);
+      }
+      const key = projectLabelId + "|" + email;
+      if (seen[key]) throw new Error(`ProjectMembers : \xAB ${email} \xBB appara\xEEt deux fois dans le m\xEAme projet.`);
+      seen[key] = true;
+      members.push({
+        projectLabelId,
+        project: String(row[1] || "").trim(),
+        email,
+        role: oneOf(row[3], PROJECT_ROLES, "R\xF4le projet"),
+        updatedAt: String(row[4] || ""),
+        updatedBy: String(row[5] || "").trim().toLowerCase()
+      });
+    });
+    return members;
+  }
+  function userRow(u) {
+    return [u.email, u.name, u.role, u.active, u.updatedAt, u.updatedBy];
+  }
+  function memberRow(m) {
+    return [m.projectLabelId, m.project, m.email, m.role, m.updatedAt, m.updatedBy];
+  }
+  function globalRoleOf(email, deployer2, users) {
+    const e = String(email || "").trim().toLowerCase();
+    if (!e) return "none";
+    if (e === String(deployer2 || "").trim().toLowerCase()) return "admin";
+    const user = users.find((u) => u.email === e);
+    return user && user.active ? user.role : "none";
+  }
+  function projectRoleOf(email, deployer2, users, members, projectLabelId) {
+    const global = globalRoleOf(email, deployer2, users);
+    if (global === "admin") return "admin";
+    if (global === "none") return "none";
+    const e = String(email || "").trim().toLowerCase();
+    const member = members.find((m) => m.projectLabelId === projectLabelId && m.email === e);
+    return member ? member.role : "none";
+  }
+  function upsertUser(users, input, deployer2, now, by) {
+    const email = normalizeEmail(input.email);
+    const role = oneOf(input.role, GLOBAL_ROLES, "R\xF4le");
+    const active = input.active === void 0 ? true : isActive(input.active);
+    if (email === String(deployer2 || "").trim().toLowerCase() && (role !== "admin" || !active)) {
+      throw new Error("Le compte qui a d\xE9ploy\xE9 l'application reste administrateur actif.");
+    }
+    const value = { email, name: String(input.name || "").trim(), role, active, updatedAt: now, updatedBy: String(by || "").trim().toLowerCase() };
+    const next = users.map((u) => ({ ...u }));
+    const i = next.findIndex((u) => u.email === email);
+    if (i >= 0) next[i] = { ...value, name: value.name || next[i].name };
+    else next.push(value);
+    return next;
+  }
+  function removeUser(users, members, emailValue, deployer2) {
+    const email = normalizeEmail(emailValue);
+    if (email === String(deployer2 || "").trim().toLowerCase()) throw new Error("Le compte qui a d\xE9ploy\xE9 l'application ne peut pas \xEAtre retir\xE9.");
+    if (!users.some((u) => u.email === email)) throw new Error(`Utilisateur \xAB ${email} \xBB introuvable.`);
+    return { users: users.filter((u) => u.email !== email), members: members.filter((m) => m.email !== email) };
+  }
+  function upsertMember(members, users, input, deployer2, now, by) {
+    const projectLabelId = String(input.projectLabelId || "").trim();
+    if (!projectLabelId) throw new Error("Projet manquant.");
+    const email = normalizeEmail(input.email);
+    if (email !== String(deployer2 || "").trim().toLowerCase() && !users.some((u) => u.email === email)) {
+      throw new Error(`\xAB ${email} \xBB n'est pas encore un utilisateur : ajoute-le d'abord dans Utilisateurs.`);
+    }
+    const value = {
+      projectLabelId,
+      project: String(input.project || "").trim(),
+      email,
+      role: oneOf(input.role, PROJECT_ROLES, "R\xF4le projet"),
+      updatedAt: now,
+      updatedBy: String(by || "").trim().toLowerCase()
+    };
+    const next = members.map((m) => ({ ...m }));
+    const i = next.findIndex((m) => m.projectLabelId === projectLabelId && m.email === email);
+    if (i >= 0) next[i] = value;
+    else next.push(value);
+    return next;
+  }
+  function removeMember(members, projectLabelId, emailValue) {
+    const id = String(projectLabelId || "").trim();
+    const email = normalizeEmail(emailValue);
+    if (!members.some((m) => m.projectLabelId === id && m.email === email)) throw new Error(`\xAB ${email} \xBB n'est pas membre de ce projet.`);
+    return members.filter((m) => !(m.projectLabelId === id && m.email === email));
+  }
+
+  // src/service/admin.ts
+  function deployer() {
+    return String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
+  }
+  function me() {
+    return String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+  }
+  function spreadsheet() {
+    const id = getConfig().dataSpreadsheetId;
+    if (!id) throw new Error("MyAssistant_Data n'est pas configur\xE9 : lance l'installation dans les R\xE9glages.");
+    return SpreadsheetApp.openById(id);
+  }
+  function readRows(name, width) {
+    const sheet = spreadsheet().getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 2) return [];
+    return sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
+  }
+  function writeRows(name, headers, rows) {
+    const ss = spreadsheet();
+    const sheet = ss.getSheetByName(name) || ss.insertSheet(name);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+    const last = sheet.getLastRow();
+    if (last > 1) sheet.getRange(2, 1, last - 1, headers.length).clearContent();
+    if (rows.length) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+  function readUsers() {
+    return parseUsers(readRows(USERS_SHEET, USERS_HEADERS.length));
+  }
+  function readMembers() {
+    return parseMembers(readRows(MEMBERS_SHEET, MEMBERS_HEADERS.length));
+  }
+  function withLock(fn) {
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    try {
+      return fn();
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function assertGlobalAdmin(users) {
+    if (globalRoleOf(me(), deployer(), users) !== "admin") throw new Error("R\xE9serv\xE9 aux administrateurs de l'application.");
+  }
+  function visibleMembers(users, members) {
+    const email = me();
+    const dep = deployer();
+    if (globalRoleOf(email, dep, users) === "admin") return members;
+    return members.filter((m) => projectRoleOf(email, dep, users, members, m.projectLabelId) === "admin");
+  }
+  function assertCanManage(users, members, projectLabelId) {
+    if (projectRoleOf(me(), deployer(), users, members, projectLabelId) !== "admin") {
+      throw new Error("R\xE9serv\xE9 aux administrateurs de l'application ou de ce projet.");
+    }
+  }
+  function adminAccess() {
+    const email = me();
+    const users = readUsers();
+    const globalRole = globalRoleOf(email, deployer(), users);
+    const managesProjects = globalRole === "admin" || globalRole === "member" && readMembers().some((m) => m.email === email && m.role === "admin");
+    return { email, globalRole, managesProjects };
+  }
+  function getAdminData() {
+    const users = readUsers();
+    const allMembers = readMembers();
+    const email = me();
+    const dep = deployer();
+    const globalRole = globalRoleOf(email, dep, users);
+    const canManage = (id) => projectRoleOf(email, dep, users, allMembers, id) === "admin";
+    const managed = allMembers.filter((m) => canManage(m.projectLabelId)).map((m) => m.projectLabelId);
+    if (globalRole !== "admin" && !managed.length) throw new Error("R\xE9serv\xE9 aux administrateurs de l'application ou d'un projet.");
+    const visible = globalRole === "admin" ? allMembers : allMembers.filter((m) => managed.indexOf(m.projectLabelId) >= 0);
+    const read = loadGmailLabels();
+    const labels = read.labels || [];
+    const projects = labels.filter((l) => globalRole === "admin" || canManage(l.id)).map((l) => ({ id: l.id, name: l.name, backgroundColor: l.backgroundColor, textColor: l.textColor }));
+    visible.forEach((m) => {
+      if (!projects.some((p) => p.id === m.projectLabelId)) projects.push({ id: m.projectLabelId, name: m.project || m.projectLabelId });
+    });
+    return {
+      me: { email, globalRole },
+      deployer: dep,
+      // Un admin de projet voit les utilisateurs pour choisir les membres, sans pouvoir les modifier.
+      users,
+      members: visible.map((m) => {
+        const label = labels.find((l) => l.id === m.projectLabelId);
+        return label ? { ...m, project: label.name } : m;
+      }),
+      projects,
+      projectsError: read.error
+    };
+  }
+  function saveUser(input) {
+    return withLock(() => {
+      const users = readUsers();
+      assertGlobalAdmin(users);
+      const next = upsertUser(users, input, deployer(), (/* @__PURE__ */ new Date()).toISOString(), me());
+      writeRows(USERS_SHEET, USERS_HEADERS, next.map(userRow));
+      return next;
+    });
+  }
+  function deleteUser(email) {
+    return withLock(() => {
+      const users = readUsers();
+      assertGlobalAdmin(users);
+      const next = removeUser(users, readMembers(), email, deployer());
+      writeRows(USERS_SHEET, USERS_HEADERS, next.users.map(userRow));
+      writeRows(MEMBERS_SHEET, MEMBERS_HEADERS, next.members.map(memberRow));
+      return next;
+    });
+  }
+  function saveProjectMember(input) {
+    return withLock(() => {
+      const users = readUsers();
+      const members = readMembers();
+      assertCanManage(users, members, String(input.projectLabelId || ""));
+      const next = upsertMember(members, users, input, deployer(), (/* @__PURE__ */ new Date()).toISOString(), me());
+      writeRows(MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+      return visibleMembers(users, next);
+    });
+  }
+  function deleteProjectMember(projectLabelId, email) {
+    return withLock(() => {
+      const users = readUsers();
+      const members = readMembers();
+      assertCanManage(users, members, projectLabelId);
+      const next = removeMember(members, projectLabelId, email);
+      writeRows(MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+      return visibleMembers(users, next);
+    });
+  }
+
+  // src/ui/admin.html
+  var admin_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n<style>/*__ADMIN_CSS__*/</style>\n\n<header>\n  <div class="logo-area">\n    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant-Backlog</span></h1>\n    <span class="admin-title" data-i18n="admin.title"></span>\n  </div>\n  <div class="filters-area">\n    <a id="backLink" class="btn-secondary admin-back" href="#" data-i18n="admin.back"></a>\n  </div>\n</header>\n\n<main class="admin-main">\n  <div id="adminError" class="admin-error" hidden></div>\n\n  <section id="usersPanel" class="admin-panel" hidden>\n    <div class="admin-panel-head">\n      <h2 data-i18n="admin.users"></h2>\n      <span class="admin-hint" data-i18n="admin.usersHint"></span>\n    </div>\n    <table class="admin-table">\n      <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th><th></th></tr></thead>\n      <tbody id="usersBody"></tbody>\n    </table>\n    <form class="admin-form" onsubmit="addUser(event)">\n      <input id="newUserEmail" type="email" required data-i18n-placeholder="admin.emailPlaceholder" list="directoryList" oninput="searchDirectory(this.value)" autocomplete="off">\n      <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">\n      <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>\n      <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>\n    </form>\n    <datalist id="directoryList"></datalist>\n  </section>\n\n  <section id="membersPanel" class="admin-panel" hidden>\n    <div class="admin-panel-head">\n      <h2 data-i18n="admin.members"></h2>\n      <span class="admin-hint" data-i18n="admin.membersHint"></span>\n    </div>\n    <div class="admin-project-pick">\n      <input id="projectFilter" type="text" data-i18n-placeholder="admin.projectFilter" oninput="renderProjects()">\n      <div id="projectList" class="admin-project-list"></div>\n    </div>\n    <div id="projectMembers" class="admin-project-members"></div>\n  </section>\n</main>\n\n<div id="toast"></div>\n\n<script>/*__ADMIN_JS__*/<\/script>\n';
+
+  // src/ui/admin.css
+  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 20px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n";
+
+  // src/ui/admin.js
+  var admin_default3 = "// Page Administration de backlog : utilisateurs de l'application et membres\n// de chaque projet (service/admin.ts). `APP_URL` est inject\xE9 par doGet.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour au backlog',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout ; un membre n\\'acc\xE8de qu\\'aux projets o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.remove': 'Retirer',\n    'admin.deployer': 'Propri\xE9taire de l\\'app, toujours administrateur',\n    'admin.members': 'Membres des projets',\n    'admin.membersHint': 'Choisis un projet (label Gmail), puis inscris des utilisateurs avec leur r\xF4le sur ce projet.',\n    'admin.projectFilter': 'Filtrer les projets\u2026',\n    'admin.pickProject': 'Choisis un projet ci-dessus.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.confirmRemoveUser': 'Retirer {email} de l\\'application et de tous ses projets ?',\n    'admin.saved': 'Enregistr\xE9',\n    'admin.loading': 'Chargement\u2026',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Chef de projet (admin)',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'yes': 'Oui',\n    'no': 'Non'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to backlog',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything; a member only reaches the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.remove': 'Remove',\n    'admin.deployer': 'App owner, always administrator',\n    'admin.members': 'Project members',\n    'admin.membersHint': 'Pick a project (Gmail label), then add users with their role on that project.',\n    'admin.projectFilter': 'Filter projects\u2026',\n    'admin.pickProject': 'Pick a project above.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.confirmRemoveUser': 'Remove {email} from the app and all their projects?',\n    'admin.saved': 'Saved',\n    'admin.loading': 'Loading\u2026',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project manager (admin)',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'yes': 'Yes',\n    'no': 'No'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let str = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  if (vars) Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });\n  return str;\n}\n\nfunction applyTranslations() {\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null) return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  setTimeout(() => { toast.style.display = 'none'; }, 3000);\n}\n\nfunction call(name, ...args) {\n  return new Promise((resolve, reject) => {\n    google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(e))[name](...args);\n  });\n}\n\nfunction fail(e) {\n  showToast((e && e.message) || String(e), true);\n}\n\nlet data = null;\nlet selectedProjectId = '';\n\nwindow.addEventListener('DOMContentLoaded', () => {\n  applyTranslations();\n  document.getElementById('backLink').href = typeof APP_URL === 'string' && APP_URL ? APP_URL : '#';\n  load();\n});\n\nfunction load() {\n  call('api_getAdminData').then(d => {\n    data = d;\n    render();\n  }).catch(e => {\n    const box = document.getElementById('adminError');\n    box.textContent = (e && e.message) || String(e);\n    box.hidden = false;\n  });\n}\n\nfunction render() {\n  const isAdmin = data.me.globalRole === 'admin';\n  document.getElementById('usersPanel').hidden = !isAdmin;\n  document.getElementById('membersPanel').hidden = false;\n  if (data.projectsError) {\n    const box = document.getElementById('adminError');\n    box.textContent = data.projectsError;\n    box.hidden = false;\n  }\n  if (isAdmin) renderUsers();\n  renderProjects();\n  renderMembers();\n}\n\nfunction userName(email) {\n  const u = data.users.find(x => x.email === email);\n  return u && u.name ? u.name : '';\n}\n\nfunction renderUsers() {\n  const rows = [];\n  if (!data.users.some(u => u.email === data.deployer)) {\n    rows.push(`<tr><td>${escapeHtml(data.deployer)}</td><td></td><td>${t('role.admin')}</td><td>${t('yes')}</td><td class=\"admin-fixed\">${t('admin.deployer')}</td></tr>`);\n  }\n  data.users.forEach(u => {\n    const fixed = u.email === data.deployer;\n    const enc = encodeURIComponent(u.email);\n    rows.push(`<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td>${fixed ? t('role.admin') : `<select onchange=\"updateUser('${enc}', { role: this.value })\">\n        <option value=\"member\"${u.role === 'member' ? ' selected' : ''}>${t('role.member')}</option>\n        <option value=\"admin\"${u.role === 'admin' ? ' selected' : ''}>${t('role.admin')}</option></select>`}</td>\n      <td>${fixed ? t('yes') : `<input type=\"checkbox\"${u.active ? ' checked' : ''} onchange=\"updateUser('${enc}', { active: this.checked })\">`}</td>\n      <td>${fixed ? `<span class=\"admin-fixed\">${t('admin.deployer')}</span>` : `<button class=\"link-danger\" onclick=\"deleteUser('${enc}')\">${t('admin.remove')}</button>`}</td>\n    </tr>`);\n  });\n  document.getElementById('usersBody').innerHTML = rows.join('');\n}\n\nlet directoryTimer = null;\nfunction searchDirectory(value) {\n  clearTimeout(directoryTimer);\n  const q = String(value || '').trim();\n  if (q.length < 2 || q.indexOf('@') > 0) return;\n  directoryTimer = setTimeout(() => {\n    call('api_searchPeople', q).then(res => {\n      peopleFound = res.people || [];\n      document.getElementById('directoryList').innerHTML = peopleFound\n        .filter(p => p.email)\n        .map(p => `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`).join('');\n    }).catch(() => {});\n  }, 300);\n}\nlet peopleFound = [];\n\nfunction addUser(event) {\n  event.preventDefault();\n  const email = document.getElementById('newUserEmail').value.trim();\n  const found = peopleFound.find(p => p.email && p.email.toLowerCase() === email.toLowerCase());\n  const name = document.getElementById('newUserName').value.trim() || (found ? found.name : '');\n  const role = document.getElementById('newUserRole').value;\n  call('api_saveUser', { email, name, role, active: true }).then(users => {\n    data.users = users;\n    document.getElementById('newUserEmail').value = '';\n    document.getElementById('newUserName').value = '';\n    renderUsers();\n    renderMembers();\n    showToast(t('admin.saved'));\n  }).catch(fail);\n}\n\nfunction updateUser(encEmail, patch) {\n  const email = decodeURIComponent(encEmail);\n  const u = data.users.find(x => x.email === email);\n  if (!u) return;\n  call('api_saveUser', Object.assign({ email: u.email, name: u.name, role: u.role, active: u.active }, patch)).then(users => {\n    data.users = users;\n    renderUsers();\n    showToast(t('admin.saved'));\n  }).catch(e => { fail(e); renderUsers(); });\n}\n\nfunction deleteUser(encEmail) {\n  const email = decodeURIComponent(encEmail);\n  if (!confirm(t('admin.confirmRemoveUser', { email }))) return;\n  call('api_deleteUser', email).then(res => {\n    data.users = res.users;\n    data.members = res.members;\n    renderUsers();\n    renderProjects();\n    renderMembers();\n  }).catch(fail);\n}\n\nfunction renderProjects() {\n  const filter = document.getElementById('projectFilter').value.trim().toLowerCase();\n  const counts = {};\n  data.members.forEach(m => { counts[m.projectLabelId] = (counts[m.projectLabelId] || 0) + 1; });\n  const projects = data.projects\n    .filter(p => !filter || p.name.toLowerCase().indexOf(filter) >= 0)\n    // Les projets qui ont d\xE9j\xE0 des membres d'abord.\n    .sort((a, b) => ((counts[b.id] ? 1 : 0) - (counts[a.id] ? 1 : 0)) || a.name.localeCompare(b.name));\n  document.getElementById('projectList').innerHTML = projects.map(p => {\n    const style = p.backgroundColor ? ` style=\"background:${escapeHtml(p.backgroundColor)};color:${escapeHtml(p.textColor || '#000')}\"` : '';\n    return `<button type=\"button\" class=\"project-chip${p.id === selectedProjectId ? ' selected' : ''}\"${style} onclick=\"selectProject('${encodeURIComponent(p.id)}')\">${escapeHtml(p.name)}${counts[p.id] ? `<span class=\"count\">\xB7 ${counts[p.id]}</span>` : ''}</button>`;\n  }).join('');\n}\n\nfunction selectProject(encId) {\n  selectedProjectId = decodeURIComponent(encId);\n  renderProjects();\n  renderMembers();\n}\n\nfunction roleOptions(selected) {\n  return ['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === selected ? ' selected' : ''}>${t('prole.' + r)}</option>`).join('');\n}\n\nfunction renderMembers() {\n  const box = document.getElementById('projectMembers');\n  const project = data.projects.find(p => p.id === selectedProjectId);\n  if (!project) { box.innerHTML = `<p class=\"admin-empty\">${t('admin.pickProject')}</p>`; return; }\n  const members = data.members.filter(m => m.projectLabelId === project.id);\n  const pid = encodeURIComponent(project.id);\n  const rows = members.map(m => {\n    const enc = encodeURIComponent(m.email);\n    return `<tr><td>${escapeHtml(m.email)}</td><td>${escapeHtml(userName(m.email))}</td>\n      <td><select onchange=\"saveMember('${pid}', '${enc}', this.value)\">${roleOptions(m.role)}</select></td>\n      <td><button class=\"link-danger\" onclick=\"deleteMember('${pid}', '${enc}')\">${t('admin.remove')}</button></td></tr>`;\n  }).join('');\n  const candidates = [data.deployer].concat(data.users.filter(u => u.active).map(u => u.email))\n    .filter((e, i, all) => all.indexOf(e) === i && !members.some(m => m.email === e));\n  box.innerHTML = `<h3>${escapeHtml(project.name)}</h3>\n    ${members.length ? `<table class=\"admin-table\"><thead><tr><th>${t('admin.email')}</th><th>${t('admin.name')}</th><th>${t('admin.role')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class=\"admin-empty\">${t('admin.noMembers')}</p>`}\n    <form class=\"member-form\" onsubmit=\"addMember(event)\">\n      <select id=\"newMemberEmail\" required><option value=\"\">${t('admin.pickUser')}</option>${candidates.map(e => `<option value=\"${escapeHtml(e)}\">${escapeHtml(userName(e) ? userName(e) + ' \xB7 ' + e : e)}</option>`).join('')}</select>\n      <select id=\"newMemberRole\">${roleOptions('editor')}</select>\n      <button type=\"submit\" class=\"btn-primary\">${t('admin.addMember')}</button>\n    </form>`;\n}\n\nfunction addMember(event) {\n  event.preventDefault();\n  const email = document.getElementById('newMemberEmail').value;\n  if (!email) return;\n  saveMember(encodeURIComponent(selectedProjectId), encodeURIComponent(email), document.getElementById('newMemberRole').value);\n}\n\nfunction saveMember(encProject, encEmail, role) {\n  const projectLabelId = decodeURIComponent(encProject);\n  const project = data.projects.find(p => p.id === projectLabelId);\n  call('api_saveProjectMember', { projectLabelId, project: project ? project.name : '', email: decodeURIComponent(encEmail), role }).then(members => {\n    data.members = mergeMembers(members);\n    renderProjects();\n    renderMembers();\n    showToast(t('admin.saved'));\n  }).catch(e => { fail(e); renderMembers(); });\n}\n\nfunction deleteMember(encProject, encEmail) {\n  call('api_deleteProjectMember', decodeURIComponent(encProject), decodeURIComponent(encEmail)).then(members => {\n    data.members = mergeMembers(members);\n    renderProjects();\n    renderMembers();\n  }).catch(fail);\n}\n\n/** Le serveur renvoie toute la liste ; un admin de projet ne garde que celle des projets qu'il g\xE8re. */\nfunction mergeMembers(all) {\n  if (data.me.globalRole === 'admin') return all;\n  const ids = data.projects.map(p => p.id);\n  return all.filter(m => ids.indexOf(m.projectLabelId) >= 0);\n}\n";
+
   // src/main.ts
-  function doGet() {
-    const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", String(client_default));
-    return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Backlog").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  function doGet(e) {
+    const appUrl = JSON.stringify(ScriptApp.getService().getUrl() || "").replace(/</g, "\\u003c");
+    const admin = !!(e && e.parameter && e.parameter.page === "admin");
+    const page = admin ? String(admin_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__ADMIN_CSS__*/", () => String(admin_default2)).replace("/*__ADMIN_JS__*/", () => `var APP_URL = ${appUrl};
+` + String(admin_default3)) : String(ui_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__JS__*/", () => `var APP_URL = ${appUrl};
+` + String(client_default));
+    return HtmlService.createHtmlOutput(page).setTitle(admin ? "MyAssistant-Backlog \xB7 Administration" : "MyAssistant-Backlog").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   function onSyncGoogleTasks() {
     syncGoogleTasksTrigger();
@@ -7342,6 +7644,25 @@ function afterDecisionWrite(message) {
     getCurrentUser() {
       return currentUser();
     },
+    // --- Administration : utilisateurs et membres des projets ---------------------
+    getAdminAccess() {
+      return adminAccess();
+    },
+    getAdminData() {
+      return getAdminData();
+    },
+    saveUser(input) {
+      return saveUser(input);
+    },
+    deleteUser(email) {
+      return deleteUser(email);
+    },
+    saveProjectMember(input) {
+      return saveProjectMember(input);
+    },
+    deleteProjectMember(projectLabelId, email) {
+      return deleteProjectMember(projectLabelId, email);
+    },
     /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID" || f.key === "PLANNING_SPREADSHEET_IDS");
@@ -7389,6 +7710,12 @@ function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
 function api_searchPeople(q) { return App.api.searchPeople(q); }
 function api_getCurrentUser() { return App.api.getCurrentUser(); }
+function api_getAdminAccess() { return App.api.getAdminAccess(); }
+function api_getAdminData() { return App.api.getAdminData(); }
+function api_saveUser(input) { return App.api.saveUser(input); }
+function api_deleteUser(email) { return App.api.deleteUser(email); }
+function api_saveProjectMember(input) { return App.api.saveProjectMember(input); }
+function api_deleteProjectMember(projectId, email) { return App.api.deleteProjectMember(projectId, email); }
 function api_getPlanningTasks() { return App.api.getPlanningTasks(); }
 function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
