@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 593ef39 — 2026-10-16T07:39:13.895Z
+ * Build   : 09f2142 — 2026-10-16T08:14:45.474Z
  */
-var BUILD_INFO = { sha: '593ef39', date: '2026-10-16T07:39:13.895Z' };
+var BUILD_INFO = { sha: '09f2142', date: '2026-10-16T08:14:45.474Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2289,6 +2289,37 @@ ${stack}`
       return { people: [], error: directoryErrorHint(message) };
     }
   }
+  function toCurrentUser(email, raw) {
+    var _a;
+    const wanted = String(email || "").trim().toLowerCase();
+    const person = (raw || []).find((p) => (p.emailAddresses || []).some((e) => String(e.value || "").trim().toLowerCase() === wanted));
+    const name = String(((_a = primary(person == null ? void 0 : person.names)) == null ? void 0 : _a.displayName) || "").trim() || wanted;
+    const photo = primary(person == null ? void 0 : person.photos);
+    return { email: wanted, name, photoUrl: photo && !photo.default ? String(photo.url || "") : "" };
+  }
+  var CURRENT_USER_CACHE_SECONDS = 6 * 60 * 60;
+  function currentUser() {
+    const email = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+    if (!email) return { email: "", name: "", photoUrl: "" };
+    const cache = CacheService.getUserCache();
+    const key = "currentUser:" + email;
+    const cached2 = cache ? cache.get(key) : null;
+    if (cached2) return JSON.parse(cached2);
+    let user = { email, name: email, photoUrl: "" };
+    try {
+      const response = People.People.searchDirectoryPeople({
+        query: email,
+        readMask: "names,emailAddresses,photos",
+        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE"],
+        pageSize: 5
+      });
+      user = toCurrentUser(email, response.people);
+    } catch (e) {
+      Logger_.warn("backlog.people", "Photo de l'utilisateur illisible", e instanceof Error ? e.message : String(e));
+    }
+    if (cache) cache.put(key, JSON.stringify(user), CURRENT_USER_CACHE_SECONDS);
+    return user;
+  }
 
   // src/service/recurrence.ts
   var STEPS = ["Daily", "Weekly", "Monthly"];
@@ -3160,6 +3191,7 @@ ${stack}`
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
     <button type="button" class="btn-icon" onclick="openSettingsModal()" data-i18n-title="settings.tooltip">\u2699\uFE0F</button>
+    <span id="userBadge" class="user-badge" hidden></span>
   </div>
 </header>
 
@@ -4901,6 +4933,16 @@ a.mini-link:hover { border-color: var(--primary-color); }
 }
 .sort-select:hover { background: rgba(255, 255, 255, 0.32); }
 .sort-select option { color: var(--trello-text); background: #fff; }
+
+/* Utilisateur connect\xE9, en haut \xE0 droite apr\xE8s les r\xE9glages : photo Google ou initiales. */
+.user-badge {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #0079bf; color: #fff; font-size: 12px; font-weight: 600;
+  overflow: hidden; cursor: default; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+.user-badge[hidden] { display: none; }
+.user-badge img { width: 100%; height: 100%; object-fit: cover; }
 `;
 
   // src/ui/client.js
@@ -5393,6 +5435,10 @@ window.addEventListener('DOMContentLoaded', () => {
     .withSuccessHandler(onLabelsLoaded)
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
+  google.script.run
+    .withSuccessHandler(showUserBadge)
+    .withFailureHandler(() => {})
+    .api_getCurrentUser();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -6304,6 +6350,22 @@ function priorityBadge(action) {
 /** Porteurs d'une carte : pastilles rondes \xE0 initiales (survol = nom et email). */
 function ownerAvatars(action) {
   return actionOwners(action).map(p => \`<span class="member\${p.email ? '' : ' no-email'}" title="\${escapeHtml(p.name + (p.email ? ' \xB7 ' + p.email : ''))}">\${escapeHtml(initials(p.name))}</span>\`).join('');
+}
+
+/** Pastille de l'utilisateur connect\xE9 : photo Google, sinon initiales (survol = nom et email). */
+function showUserBadge(user) {
+  const badge = document.getElementById('userBadge');
+  if (!badge || !user || !user.email) return;
+  badge.title = user.name && user.name !== user.email ? user.name + ' \xB7 ' + user.email : user.email;
+  badge.textContent = initials(user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' '));
+  if (user.photoUrl) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { badge.textContent = ''; badge.appendChild(img); };
+    img.src = user.photoUrl;
+  }
+  badge.hidden = false;
 }
 
 function initials(name) {
@@ -7240,6 +7302,10 @@ function afterDecisionWrite(message) {
     searchPeople(query) {
       return searchDirectory(query);
     },
+    /** Pastille de l'en-tête : nom, email et photo de l'utilisateur connecté. */
+    getCurrentUser() {
+      return currentUser();
+    },
     /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
     getConfigFields() {
       return CONFIG_FIELDS.filter((f) => f.key === "DATA_SPREADSHEET_ID" || f.key === "PLANNING_SPREADSHEET_IDS");
@@ -7286,6 +7352,7 @@ function api_supersedeDecision(id, input) { return App.api.supersedeDecision(id,
 function api_revokeDecision(id) { return App.api.revokeDecision(id); }
 function api_getDecisionRefData() { return App.api.getDecisionRefData(); }
 function api_searchPeople(q) { return App.api.searchPeople(q); }
+function api_getCurrentUser() { return App.api.getCurrentUser(); }
 function api_getPlanningTasks() { return App.api.getPlanningTasks(); }
 function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }
 function api_getConfigFields() { return App.api.getConfigFields(); }
