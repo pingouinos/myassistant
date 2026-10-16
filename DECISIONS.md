@@ -567,6 +567,12 @@ tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles p
 - *Kanban.* Montre les tâches de tous niveaux, avec le chemin du parent sur la carte
   (« Lot 2 › Recette ») et un filtre par lot. Le statut d'un parent n'est jamais
   calculé : quand tous ses enfants sont terminés, l'app propose de le terminer.
+- *Emplacement (choisi le 2026-10-16).* L'app fusionnée sera un nouveau package
+  `packages/projects` du monorepo, avec son propre déploiement Apps Script. Elle
+  réutilise `core` et la page Administration du backlog. `backlog` et `planner`
+  continuent de tourner pendant la construction, puis sont retirés après migration
+  des données. Un nouveau repository a été écarté : il aurait fallu dupliquer `core`,
+  le build et la CI.
 
 **Exécution.** Les webapps restent « exécuter en tant que moi » (le déployeur), en
 accès « tous les utilisateurs du domaine ». Les utilisateurs n'ont besoin d'aucun
