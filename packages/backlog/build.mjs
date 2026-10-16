@@ -21,6 +21,7 @@ const footerFunctions = [
   'function api_revokeDecision(id) { return App.api.revokeDecision(id); }',
   'function api_getDecisionRefData() { return App.api.getDecisionRefData(); }',
   'function api_searchPeople(q) { return App.api.searchPeople(q); }',
+  'function api_getCurrentUser() { return App.api.getCurrentUser(); }',
   'function api_getPlanningTasks() { return App.api.getPlanningTasks(); }',
   'function api_resolveOwnerEmails() { return App.api.resolveOwnerEmails(); }',
   'function api_getConfigFields() { return App.api.getConfigFields(); }',
