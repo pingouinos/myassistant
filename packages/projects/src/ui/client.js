@@ -1134,31 +1134,45 @@ async function saveTask() {
   if (!input.title) { showToast(t('placeholder.title'), true); document.getElementById('inputTitle').focus(); return; }
   const parentId = document.getElementById('inputParent').value;
   const inPlanning = document.getElementById('inputInPlanning').checked;
+  if (!currentTask) return createFromForm(input, parentId, inPlanning);
+
+  const task = currentTask;
+  const id = task.id;
+  const code = currentCode;
+  const planningChanged = inPlanning !== !!task.inPlanning;
+  if (planningChanged) {
+    const others = planningCascade(task, inPlanning);
+    if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '« ' + o.title + ' »').join(', ') }))) return;
+  }
+  const parentChanged = parentId !== (parentOf(task) ? task.parentId : '');
+  // Enregistrement optimiste : la carte change tout de suite, le serveur suit en arrière-plan.
+  closeTask();
+  patchLocal(Object.assign({}, task, input, { parentId, inPlanning }));
+  render();
+  try {
+    await createMissingTags(input.tags);
+    const res = unwrapUpdate(await run('updateTask', code, id, input));
+    if (parentChanged) await run('moveTask', code, id, parentId);
+    if (planningChanged) await run('setInPlanning', code, id, inPlanning);
+    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : t('task.saved'));
+  } catch (err) {
+    failure(err);
+  }
+  // Cumuls, occurrence suivante, cascade du planning : la vérité du serveur.
+  if (code === currentCode) loadBoard(false);
+}
+
+async function createFromForm(input, parentId, inPlanning) {
   const btn = document.getElementById('btnSaveTask');
   btn.disabled = true;
   try {
     await createMissingTags(input.tags);
-    if (!currentTask) {
-      const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
-      patchLocal(created);
-      showToast(t('task.created'));
-    } else {
-      const id = currentTask.id;
-      if (inPlanning !== !!currentTask.inPlanning) {
-        const others = planningCascade(currentTask, inPlanning);
-        if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '« ' + o.title + ' »').join(', ') }))) {
-          btn.disabled = false;
-          return;
-        }
-      }
-      const res = unwrapUpdate(await run('updateTask', currentCode, id, input));
-      if (res.next) showToast(t('toast.nextOccurrence', { date: res.next.due || '' }));
-      if (parentId !== (parentOf(currentTask) ? currentTask.parentId : '')) await run('moveTask', currentCode, id, parentId);
-      if (inPlanning !== !!currentTask.inPlanning) await run('setInPlanning', currentCode, id, inPlanning);
-      if (!res.next) showToast(t('task.saved'));
-    }
+    const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
+    patchLocal(created);
     closeTask();
-    await loadBoard(false);
+    render();
+    showToast(t('task.created'));
+    loadBoard(false);
   } catch (err) {
     failure(err);
   } finally {

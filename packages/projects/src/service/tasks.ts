@@ -107,8 +107,9 @@ export interface NewTaskInput extends TaskInput {
 }
 
 export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
+  // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const parentId = String(input.parentId || '').trim();
@@ -151,8 +152,8 @@ export interface TaskUpdate {
  * crée son occurrence suivante.
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
@@ -178,8 +179,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
 
 /** Change le parent (`''` = racine) en respectant la profondeur ; une tâche au planning y fait entrer son nouveau parent. */
 export function moveTask(code: unknown, id: string, newParentId: string, order?: number): TaskPayload[] {
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const target = String(newParentId || '').trim();
@@ -209,8 +210,8 @@ export function moveTask(code: unknown, id: string, newParentId: string, order?:
 
 /** Coche ou décoche « Au planning » avec la cascade de l'arbre ; renvoie les tâches modifiées. */
 export function setInPlanning(code: unknown, id: string, value: boolean): TaskPayload[] {
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const changes = planningChanges(tree, id, !!value);
@@ -235,8 +236,8 @@ export interface TaskDeletion {
  * une tâche Google dont la ligne est supprimée.
  */
 export function deleteTask(code: unknown, id: string): TaskDeletion {
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     if (!tree.byId.has(id)) throw new Error('Tâche introuvable.');
@@ -259,8 +260,8 @@ export function listActivity(code: unknown, taskId: string): ActivityItem[] {
 export function addComment(code: unknown, taskId: string, text: string): ActivityItem {
   const body = String(text || '').trim();
   if (!body) throw new Error('Le commentaire est vide.');
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     if (!tasksRepo(workbookId).findById(taskId)) throw new Error('Tâche introuvable.');
     const entry = activityRepo(workbookId).insert({
       taskId, at: new Date().toISOString(), by: me(), kind: 'comment', field: '', before: '', after: '', text: body, status: 'active'
@@ -279,8 +280,8 @@ function ownComment(repo: SheetRepository<ActivityEntity>, id: string): Activity
 export function editComment(code: unknown, id: string, text: string): ActivityItem {
   const body = String(text || '').trim();
   if (!body) throw new Error('Le commentaire est vide.');
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = activityRepo(workbookId);
     ownComment(repo, id);
     return toItem(repo.update(id, { text: body }));
@@ -288,8 +289,8 @@ export function editComment(code: unknown, id: string, text: string): ActivityIt
 }
 
 export function deleteComment(code: unknown, id: string): string {
+  const { workbookId } = editable(code);
   return withLock(() => {
-    const { workbookId } = editable(code);
     const repo = activityRepo(workbookId);
     ownComment(repo, id);
     repo.softDelete(id);
@@ -309,8 +310,8 @@ export interface TagInput { id?: string; name: string; color?: string }
 export function saveTag(code: unknown, input: TagInput): Tag[] {
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au tag.');
+  const { ss } = editable(code);
   return withLock(() => {
-    const { ss } = editable(code);
     const tags = readTags(ss);
     if (tags.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== input.id)) throw new Error(`Le tag « ${name} » existe déjà.`);
     const i = input.id ? tags.findIndex(t => t.id === input.id) : -1;
@@ -324,8 +325,8 @@ export function saveTag(code: unknown, input: TagInput): Tag[] {
 
 /** Retire le tag de la liste ; les tâches qui le portent le perdent à leur prochaine lecture côté client. */
 export function deleteTag(code: unknown, id: string): Tag[] {
+  const { ss } = editable(code);
   return withLock(() => {
-    const { ss } = editable(code);
     const tags = readTags(ss).filter(t => t.id !== id);
     writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
     return tags;
