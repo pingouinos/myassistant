@@ -314,6 +314,8 @@ export function deserializeValue(raw: unknown, type: FieldType): unknown {
 
 export class SheetRepository<T extends Entity> {
   private columnMapCache: ColumnMap | null = null;
+  /** Une instance vit le temps d'un appel : l'onglet n'est ouvert qu'une fois (chaque openById coûte un aller-retour). */
+  private sheetCache: GoogleAppsScript.Spreadsheet.Sheet | null = null;
 
   constructor(
     private readonly spreadsheetId: string,
@@ -323,11 +325,13 @@ export class SheetRepository<T extends Entity> {
   ) {}
 
   private getSheet(): GoogleAppsScript.Spreadsheet.Sheet {
+    if (this.sheetCache) return this.sheetCache;
     // Un ID vide ferait échouer openById avec un message opaque, sans dire quel onglet était attendu.
     if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" — check this module's Settings.`);
     const ss = SpreadsheetApp.openById(this.spreadsheetId);
     const sheet = ss.getSheetByName(this.sheetName);
     if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
+    this.sheetCache = sheet;
     return sheet;
   }
 
@@ -407,11 +411,24 @@ export class SheetRepository<T extends Entity> {
    * retourne le nombre de lignes complétées.
    */
   backfillMissingIds(): number {
+    return this.readBackfilled().filled;
+  }
+
+  /** `findAll` après `backfillMissingIds`, en une seule lecture. */
+  findAllBackfilled(includeDeleted = false): T[] {
+    const { values, map } = this.readBackfilled();
+    if (!map) return [];
+    const idIndex = map['id'].index;
+    const entities = values.filter(row => row[idIndex] !== '' && row[idIndex] !== null).map(row => this.rowToEntity(row, map));
+    return includeDeleted ? entities : entities.filter(e => (e as Entity).status !== 'deleted');
+  }
+
+  private readBackfilled(): { values: unknown[][]; map: ColumnMap | null; filled: number } {
     if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
     const sheet = this.getSheet();
     const map = this.getColumnMap(sheet);
     const lastRow = sheet.getLastRow();
-    if (lastRow < 2) return 0;
+    if (lastRow < 2) return { values: [], map, filled: 0 };
 
     const columnCount = sheet.getLastColumn();
     const idIndex = map['id'].index;
@@ -435,7 +452,7 @@ export class SheetRepository<T extends Entity> {
     });
 
     if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
-    return filled;
+    return { values, map, filled };
   }
 
   findById(id: string): T | null {
@@ -520,15 +537,14 @@ export class SheetRepository<T extends Entity> {
   }
 
   update(id: string, patch: Partial<T>): T {
-    this.updateMany([{ id, ...patch } as { id: string } & Partial<T>]);
-    const updated = this.findById(id);
+    const [updated] = this.updateMany([{ id, ...patch } as { id: string } & Partial<T>]);
     if (!updated) throw new SchemaError(`Entity "${id}" not found after update in sheet "${this.sheetName}".`);
     return updated;
   }
 
   /** Calcule la plage minimale englobante des lignes touchées, une seule lecture + une seule écriture. */
-  updateMany(patches: Array<{ id: string } & Partial<T>>): void {
-    if (patches.length === 0) return;
+  updateMany(patches: Array<{ id: string } & Partial<T>>): T[] {
+    if (patches.length === 0) return [];
     const sheet = this.getSheet();
     const map = this.getColumnMap(sheet);
     const columnCount = sheet.getLastColumn();
@@ -559,6 +575,8 @@ export class SheetRepository<T extends Entity> {
 
     const slice = allValues.slice(minRow, maxRow + 1);
     sheet.getRange(2 + minRow, 1, slice.length, columnCount).setValues(slice);
+    // Les lignes écrites, relues sans nouvel aller-retour.
+    return patches.map(patch => this.rowToEntity(allValues[localIndexById[patch.id]], map));
   }
 
   /** Suppression logique uniquement — jamais de suppression physique (règle d'or #13). */
