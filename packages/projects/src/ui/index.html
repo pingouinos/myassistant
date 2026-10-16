@@ -241,6 +241,27 @@
   </div>
 </div>
 
+<!-- Versions figées du planning (D-027) : figer, puis comparer dans le Gantt. -->
+<div class="modal-overlay" id="versionsModal">
+  <div class="modal modal-versions">
+    <div class="modal-header">
+      <h2 data-i18n="versions.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseVersions">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="freezeForm" class="freeze-form">
+        <p class="hint" data-i18n="versions.freezeHint"></p>
+        <div class="freeze-row">
+          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder">
+          <button type="submit" class="btn-primary" id="btnFreeze" data-i18n="versions.freeze"></button>
+        </div>
+        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
+      </form>
+      <div id="versionsTree" class="versions-tree"></div>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>

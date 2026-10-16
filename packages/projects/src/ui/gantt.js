@@ -11,7 +11,9 @@
 //     onOpen(id),                   // ouvre le détail de la carte
 //     onCreate(parentId)            // nouvelle tâche au planning sous parentId ('' = racine)
 //   });
+//     onVersions()                  // bouton « Versions » : figer / choisir une version à comparer
 //   window.ProjectsGantt.render(board);   // board = résultat de api_getBoard, à chaque changement
+//   window.ProjectsGantt.setBaseline(v);  // v = api_getVersion (version + tâches figées), null = fin de la comparaison
 //   window.ProjectsGantt.unmount();
 //
 // Règles (D-030) : seules les tâches « Au planning » sont montrées, en arbre.
@@ -313,6 +315,58 @@
     };
   }
 
+  function dayNum(iso) {
+    var t = Date.parse(String(iso || '') + 'T00:00:00Z');
+    return isNaN(t) ? null : Math.round(t / 86400000);
+  }
+
+  /** Écart en jours calendaires de `before` à `after` ; 0 si l'une des dates manque. */
+  function shiftDays(before, after) {
+    var a = dayNum(before);
+    var b = dayNum(after);
+    return a === null || b === null ? 0 : b - a;
+  }
+
+  /**
+   * Lignes du Gantt (mapBoard) comparées aux tâches d'une version figée
+   * (D-027, comme planner) : écart de début / fin par tâche (jours
+   * calendaires, positif = plus tard), tâches ajoutées depuis la version,
+   * tâches de la version qui ne sont plus au planning, dérive de la fin.
+   */
+  function computeDrift(rows, baseline) {
+    var base = {};
+    (baseline || []).forEach(function (b) { base[b.id] = b; });
+    var byTask = {};
+    var slipped = 0;
+    var advanced = 0;
+    var added = 0;
+    var currentEnd = '';
+    var seen = {};
+    rows.forEach(function (r) {
+      seen[r.id] = true;
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      if (end && end > currentEnd) currentEnd = end;
+      var b = base[r.id];
+      if (!b) {
+        added++;
+        byTask[r.id] = { baseStart: '', baseEnd: '', startShift: 0, endShift: 0, status: 'added' };
+        return;
+      }
+      var startShift = r.unscheduled ? 0 : shiftDays(b.start, r.start);
+      var endShift = shiftDays(b.end, end);
+      if (endShift > 0) slipped++;
+      if (endShift < 0) advanced++;
+      byTask[r.id] = { baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift, status: startShift || endShift ? 'moved' : 'same' };
+    });
+    var removed = (baseline || []).filter(function (b) { return !seen[b.id]; });
+    var baselineEnd = (baseline || []).reduce(function (m, b) { return b.end && b.end > m ? b.end : m; }, '');
+    return {
+      byTask: byTask,
+      removed: removed,
+      summary: { baselineEnd: baselineEnd, currentEnd: currentEnd, endShift: shiftDays(baselineEnd, currentEnd), slipped: slipped, advanced: advanced, added: added, removed: removed.length }
+    };
+  }
+
   var STRINGS = {
     fr: {
       colTask: 'Tâche',
@@ -338,6 +392,16 @@
       rolledUp: 'Dates et avancement calculés depuis les sous-tâches au planning',
       unscheduled: 'Sans dates : ouvre la carte pour la planifier',
       locked: 'Verrouillée : décoche « Verrouillée dans le Gantt » dans la carte pour la déplacer',
+      versions: 'Versions',
+      versionsTitle: 'Figer le planning, ou le comparer à une version figée',
+      colDrift: 'Écart',
+      driftDays: '{n} j',
+      driftNew: 'nouv.',
+      driftNewTitle: 'Tâche absente de la version',
+      driftShiftTitle: 'Version : {start} → {end}',
+      driftSummary: 'Comparé à « {name} » : fin du projet {shift} ({from} → {to}) · {slipped} tâche(s) qui finissent plus tard · {added} ajoutée(s) · {removed} retirée(s)',
+      driftRemovedTitle: 'Plus au planning depuis la version : {list}',
+      driftStop: 'Arrêter la comparaison',
       empty: 'Aucune tâche au planning.',
       emptyHint: 'Coche « Au planning » sur une carte du Kanban, ou crée une tâche ici.',
       create: '+ Nouvelle tâche',
@@ -373,6 +437,16 @@
       rolledUp: 'Dates and progress computed from the planned sub-tasks',
       unscheduled: 'No dates yet: open the card to schedule it',
       locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
+      versions: 'Versions',
+      versionsTitle: 'Freeze the planning, or compare it with a frozen version',
+      colDrift: 'Drift',
+      driftDays: '{n} d',
+      driftNew: 'new',
+      driftNewTitle: 'Task not in the version',
+      driftShiftTitle: 'Version: {start} → {end}',
+      driftSummary: 'Compared with "{name}": project end {shift} ({from} → {to}) · {slipped} task(s) finishing later · {added} added · {removed} removed',
+      driftRemovedTitle: 'No longer in the planning since the version: {list}',
+      driftStop: 'Stop comparing',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
       create: '+ New task',
@@ -407,6 +481,7 @@
     checkLink: checkLink,
     orderBetween: orderBetween,
     counterText: counterText,
+    computeDrift: computeDrift,
     translate: translate,
     addDaysIso: addDaysIso,
     STRINGS: STRINGS
@@ -421,6 +496,8 @@
 
   var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
+  var GRID_WIDTH = 610;
+  var DRIFT_WIDTH = 64;
 
   var state = null; // null tant que rien n'est monté
 
@@ -558,6 +635,16 @@
           return row.kind === 'milestone' ? '◆' : String(row.days);
         } }
     );
+    if (state.baseline) {
+      cols.push({ name: 'pgDrift', label: t('colDrift'), width: DRIFT_WIDTH, align: 'center', template: function (task) {
+          var d = state.drift && state.drift.byTask[task.id];
+          if (!d) return '';
+          if (d.status === 'added') return '<span class="pg-drift added" title="' + esc(t('driftNewTitle')) + '">' + esc(t('driftNew')) + '</span>';
+          if (!d.endShift) return '';
+          return '<span class="pg-drift ' + (d.endShift > 0 ? 'late' : 'early') + '" title="' +
+            esc(t('driftShiftTitle', { start: shortDate(d.baseStart), end: shortDate(d.baseEnd) })) + '">' + esc(signedDays(d.endShift)) + '</span>';
+        } });
+    }
     return cols;
   }
 
@@ -612,7 +699,7 @@
     cfg.row_height = 32;
     cfg.bar_height = 20;
     cfg.scale_height = 50;
-    cfg.grid_width = 610;
+    cfg.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
     cfg.auto_types = false;
     cfg.show_unscheduled = true;
     cfg.show_progress = true;
@@ -829,6 +916,8 @@
       else if (action === 'zoom-out') changeZoom(1);
       else if (action === 'today') showToday();
       else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
+      else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
+      else if (action === 'stop-compare') setBaseline(null);
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = défilement (comme planner).
@@ -935,6 +1024,8 @@
   function draw(board) {
     var mapped = mapBoard(board);
     state.mapped = mapped;
+    state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
+    renderDriftBar();
     state.rowsById = {};
     mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
 
@@ -969,8 +1060,11 @@
           '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + esc(t('zoomIn')) + '" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
         '</div>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">🕓 ' + esc(t('versions')) + '</button>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
+      '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
       '<div class="pg-empty" hidden>' +
         '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
@@ -1017,7 +1111,9 @@
       mapped: null,
       drawn: false,
       rebuilding: false,
-      pan: null
+      pan: null,
+      baseline: null,
+      drift: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
     state.root = container.querySelector('.pg-root');
@@ -1025,12 +1121,15 @@
     state.noticeEl = container.querySelector('.pg-notice');
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
+    state.driftBar = container.querySelector('.pg-drift-bar');
 
     configure();
     wireEvents();
     gantt.init(state.chart);
     on('onGanttRender', refreshTodayMarker);
     on('onDataRender', refreshTodayMarker);
+    on('onGanttRender', drawBaselines);
+    on('onDataRender', drawBaselines);
     wireDom();
   }
 
@@ -1041,5 +1140,67 @@
     draw(board);
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount };
+  // ----------------------------------------------------------------------
+  // Comparaison à une version figée : colonne « Écart », barre grise aux
+  // dates de la version sous chaque tâche, bandeau de synthèse.
+  // ----------------------------------------------------------------------
+  function signedDays(n) {
+    return t('driftDays', { n: (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) });
+  }
+
+  function renderDriftBar() {
+    var bar = state.driftBar;
+    if (!bar) return;
+    if (!state.drift) { bar.hidden = true; return; }
+    var s = state.drift.summary;
+    var text = bar.querySelector('.pg-drift-summary');
+    text.textContent = t('driftSummary', {
+      name: state.baseline.version.name, shift: signedDays(s.endShift),
+      from: shortDate(s.baselineEnd), to: shortDate(s.currentEnd),
+      slipped: s.slipped, added: s.added, removed: s.removed
+    });
+    text.title = s.removed ? t('driftRemovedTitle', { list: state.drift.removed.map(function (b) { return b.title; }).join(', ') }) : '';
+    bar.classList.toggle('late', s.endShift > 0);
+    bar.hidden = false;
+  }
+
+  /**
+   * Barre grise sous chaque tâche, aux dates de la version comparée. Dessinée
+   * à la main dans la zone des barres, comme dans planner : addTaskLayer
+   * n'existe pas dans l'édition libre de DHTMLX. Redessinée à chaque rendu.
+   */
+  function drawBaselines() {
+    if (!state) return;
+    var container = gantt.$task_bars || gantt.$task_data;
+    if (!container) return;
+    Array.prototype.slice.call(container.querySelectorAll('.pg-baseline')).forEach(function (el) { el.parentNode.removeChild(el); });
+    if (!state.drift) return;
+    var fragment = document.createDocumentFragment();
+    gantt.eachTask(function (task) {
+      var d = state.drift.byTask[task.id];
+      if (!d || !d.baseStart || !d.baseEnd || !gantt.isTaskVisible(task.id)) return;
+      var pos = gantt.getTaskPosition(task, isoToDate(d.baseStart), isoToDate(addDaysIso(d.baseEnd, 1)));
+      var el = document.createElement('div');
+      el.className = 'pg-baseline';
+      el.style.left = pos.left + 'px';
+      el.style.width = Math.max(pos.width, 4) + 'px';
+      el.style.top = (pos.top + (pos.rowHeight || gantt.config.row_height) - 6) + 'px';
+      fragment.appendChild(el);
+    });
+    container.appendChild(fragment);
+  }
+
+  function setBaseline(detail) {
+    if (!state) return;
+    var had = !!state.baseline;
+    state.baseline = detail && detail.version ? detail : null;
+    if (had !== !!state.baseline) {
+      gantt.config.columns = buildColumns();
+      gantt.config.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
+    }
+    if (state.board) draw(state.board);
+    if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
+  }
+
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
 })(typeof window !== 'undefined' ? window : globalThis);

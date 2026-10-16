@@ -34,6 +34,8 @@ import {
   addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity, listTags,
   moveTask, saveTag, setInPlanning, updateTask
 } from './service/tasks';
+import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
+import { VersionDetail, VersionInfo } from './model/versions';
 import {
   Inbox, TasksSyncResult, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
 } from './service/gtasks-sync';
@@ -147,6 +149,15 @@ export const api = {
   },
   deleteTag(code: string, id: string): Tag[] {
     return deleteTag(code, id);
+  },
+  listVersions(code: string): VersionInfo[] {
+    return listVersions(code);
+  },
+  getVersion(code: string, id: string): VersionDetail {
+    return getVersion(code, id);
+  },
+  freezeVersion(code: string, input: FreezeInput): VersionInfo {
+    return freezeVersion(code, input || {});
   },
   syncGoogleTasks(): TasksSyncResult {
     return syncGoogleTasks();
