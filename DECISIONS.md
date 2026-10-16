@@ -665,14 +665,17 @@ Description. Le texte d'origine est gardé dans une colonne `legacyNotes` pour
 contrôle. Les tâches du planner deviennent des tâches au planning du même classeur
 projet, et leurs liens avec les actions (D-026) deviennent des liens parent-enfant.
 
-**Étapes (package `packages/projects`).** 1) Squelette et modèle de l'arbre. 2)
-Classeurs central et projet, rôles et partage Drive, sélecteur de projet, URL par
-projet. 3) Écran Administration (utilisateurs, projets, membres, tags), repris de
-celui du backlog. 4) Vues Kanban, Table et Gantt, détail de carte avec Activité. 5)
-Synchro Google Tasks par utilisateur, synchro facultative des tags vers Gmail. 6)
-Script de migration depuis `MyAssistant_Data` et les classeurs planner, puis
-retrait de `backlog` et `planner`. 7) Vue Portefeuille et dépendances entre
-projets.
+**Étapes (package `packages/projects`).** V1, figée le 2026-10-16 : 1) squelette
+et modèle de l'arbre ; 2) classeurs central et projet, rôles et partage Drive,
+sélecteur de projet, URL par projet ; 3) écran Administration (utilisateurs, projets,
+membres, tags), repris de celui du backlog ; 4) vues Kanban et Gantt, détail de carte
+avec Activité ; 5) synchro Google Tasks par utilisateur, sans laquelle le backlog ne
+peut pas être retiré ; 6) script de migration depuis `MyAssistant_Data` et les
+classeurs planner, puis retrait de `backlog` et `planner`.
+
+Après V1, dans l'ordre où ils sont arrivés, sans engagement : vue Portefeuille et
+dépendances entre projets ; vue Table ; synchro facultative des tags vers Gmail. Toute
+nouvelle idée s'ajoute à cette liste plutôt qu'au chantier en cours.
 
 ---
 
