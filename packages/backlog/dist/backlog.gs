@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : 73882a9 — 2026-10-16T14:20:20.863Z
+ * Build   : 0e1243b — 2026-10-16T14:27:43.773Z
  */
-var BUILD_INFO = { sha: '73882a9', date: '2026-10-16T14:20:20.863Z' };
+var BUILD_INFO = { sha: '0e1243b', date: '2026-10-16T14:27:43.773Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -527,12 +527,16 @@ var App = (() => {
       this.schema = schema;
       this.idGenerator = idGenerator;
       this.columnMapCache = null;
+      /** Une instance vit le temps d'un appel : l'onglet n'est ouvert qu'une fois (chaque openById coûte un aller-retour). */
+      this.sheetCache = null;
     }
     getSheet() {
+      if (this.sheetCache) return this.sheetCache;
       if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" \u2014 check this module's Settings.`);
       const ss = SpreadsheetApp.openById(this.spreadsheetId);
       const sheet = ss.getSheetByName(this.sheetName);
       if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
+      this.sheetCache = sheet;
       return sheet;
     }
     getColumnMap(sheet) {
@@ -603,11 +607,22 @@ var App = (() => {
      * retourne le nombre de lignes complétées.
      */
     backfillMissingIds() {
+      return this.readBackfilled().filled;
+    }
+    /** `findAll` après `backfillMissingIds`, en une seule lecture. */
+    findAllBackfilled(includeDeleted = false) {
+      const { values, map } = this.readBackfilled();
+      if (!map) return [];
+      const idIndex = map["id"].index;
+      const entities = values.filter((row) => row[idIndex] !== "" && row[idIndex] !== null).map((row) => this.rowToEntity(row, map));
+      return includeDeleted ? entities : entities.filter((e) => e.status !== "deleted");
+    }
+    readBackfilled() {
       if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
       const sheet = this.getSheet();
       const map = this.getColumnMap(sheet);
       const lastRow = sheet.getLastRow();
-      if (lastRow < 2) return 0;
+      if (lastRow < 2) return { values: [], map, filled: 0 };
       const columnCount = sheet.getLastColumn();
       const idIndex = map["id"].index;
       const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
@@ -630,7 +645,7 @@ var App = (() => {
         filled++;
       });
       if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
-      return filled;
+      return { values, map, filled };
     }
     findById(id) {
       return this.findAll(true).find((e) => e.id === id) || null;
@@ -701,15 +716,14 @@ var App = (() => {
       return fullEntities;
     }
     update(id, patch) {
-      this.updateMany([{ id, ...patch }]);
-      const updated = this.findById(id);
+      const [updated] = this.updateMany([{ id, ...patch }]);
       if (!updated) throw new SchemaError(`Entity "${id}" not found after update in sheet "${this.sheetName}".`);
       return updated;
     }
     /** Calcule la plage minimale englobante des lignes touchées, une seule lecture + une seule écriture. */
     updateMany(patches) {
       var _a;
-      if (patches.length === 0) return;
+      if (patches.length === 0) return [];
       const sheet = this.getSheet();
       const map = this.getColumnMap(sheet);
       const columnCount = sheet.getLastColumn();
@@ -735,6 +749,7 @@ var App = (() => {
       });
       const slice = allValues.slice(minRow, maxRow + 1);
       sheet.getRange(2 + minRow, 1, slice.length, columnCount).setValues(slice);
+      return patches.map((patch) => this.rowToEntity(allValues[localIndexById[patch.id]], map));
     }
     /** Suppression logique uniquement — jamais de suppression physique (règle d'or #13). */
     softDelete(id) {

@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 73882a9 — 2026-10-16T14:20:21.213Z
+ * Build   : 0e1243b — 2026-10-16T14:27:44.072Z
  */
-var BUILD_INFO = { sha: '73882a9', date: '2026-10-16T14:20:21.213Z' };
+var BUILD_INFO = { sha: '0e1243b', date: '2026-10-16T14:27:44.072Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5655,12 +5655,16 @@ boot();
       this.schema = schema;
       this.idGenerator = idGenerator;
       this.columnMapCache = null;
+      /** Une instance vit le temps d'un appel : l'onglet n'est ouvert qu'une fois (chaque openById coûte un aller-retour). */
+      this.sheetCache = null;
     }
     getSheet() {
+      if (this.sheetCache) return this.sheetCache;
       if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" \u2014 check this module's Settings.`);
       const ss = SpreadsheetApp.openById(this.spreadsheetId);
       const sheet = ss.getSheetByName(this.sheetName);
       if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
+      this.sheetCache = sheet;
       return sheet;
     }
     getColumnMap(sheet) {
@@ -5731,11 +5735,22 @@ boot();
      * retourne le nombre de lignes complétées.
      */
     backfillMissingIds() {
+      return this.readBackfilled().filled;
+    }
+    /** `findAll` après `backfillMissingIds`, en une seule lecture. */
+    findAllBackfilled(includeDeleted = false) {
+      const { values, map } = this.readBackfilled();
+      if (!map) return [];
+      const idIndex = map["id"].index;
+      const entities = values.filter((row) => row[idIndex] !== "" && row[idIndex] !== null).map((row) => this.rowToEntity(row, map));
+      return includeDeleted ? entities : entities.filter((e) => e.status !== "deleted");
+    }
+    readBackfilled() {
       if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
       const sheet = this.getSheet();
       const map = this.getColumnMap(sheet);
       const lastRow = sheet.getLastRow();
-      if (lastRow < 2) return 0;
+      if (lastRow < 2) return { values: [], map, filled: 0 };
       const columnCount = sheet.getLastColumn();
       const idIndex = map["id"].index;
       const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
@@ -5758,7 +5773,7 @@ boot();
         filled++;
       });
       if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
-      return filled;
+      return { values, map, filled };
     }
     findById(id) {
       return this.findAll(true).find((e) => e.id === id) || null;
@@ -5829,15 +5844,14 @@ boot();
       return fullEntities;
     }
     update(id, patch) {
-      this.updateMany([{ id, ...patch }]);
-      const updated = this.findById(id);
+      const [updated] = this.updateMany([{ id, ...patch }]);
       if (!updated) throw new SchemaError(`Entity "${id}" not found after update in sheet "${this.sheetName}".`);
       return updated;
     }
     /** Calcule la plage minimale englobante des lignes touchées, une seule lecture + une seule écriture. */
     updateMany(patches) {
       var _a;
-      if (patches.length === 0) return;
+      if (patches.length === 0) return [];
       const sheet = this.getSheet();
       const map = this.getColumnMap(sheet);
       const columnCount = sheet.getLastColumn();
@@ -5863,6 +5877,7 @@ boot();
       });
       const slice = allValues.slice(minRow, maxRow + 1);
       sheet.getRange(2 + minRow, 1, slice.length, columnCount).setValues(slice);
+      return patches.map((patch) => this.rowToEntity(allValues[localIndexById[patch.id]], map));
     }
     /** Suppression logique uniquement — jamais de suppression physique (règle d'or #13). */
     softDelete(id) {
@@ -6569,6 +6584,55 @@ ${stack}`
   var readUsers = (ss) => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
   var readRegistry = (ss) => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
   var readMembers = (ss) => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
+  var CACHE_SECONDS = 120;
+  var centralKey = () => "projects:central:v1:" + getConfig().dataSpreadsheetId;
+  var workbookKey = (id) => "projects:wb:v1:" + id;
+  function cacheGet(key) {
+    try {
+      const hit = CacheService.getScriptCache().get(key);
+      return hit ? JSON.parse(hit) : null;
+    } catch {
+      return null;
+    }
+  }
+  function cachePut(key, value) {
+    try {
+      CacheService.getScriptCache().put(key, JSON.stringify(value), CACHE_SECONDS);
+    } catch {
+    }
+  }
+  function cacheRemove(key) {
+    try {
+      CacheService.getScriptCache().remove(key);
+    } catch {
+    }
+  }
+  function centralData(fresh) {
+    if (!fresh) {
+      const hit = cacheGet(centralKey());
+      if (hit) return hit;
+    }
+    const c = central();
+    const data = { users: readUsers(c), registry: readRegistry(c) };
+    cachePut(centralKey(), data);
+    return data;
+  }
+  function forgetCentral() {
+    cacheRemove(centralKey());
+  }
+  function workbookData(ss, fresh) {
+    const key = workbookKey(ss.getId());
+    if (!fresh) {
+      const hit = cacheGet(key);
+      if (hit) return hit;
+    }
+    const data = { members: readMembers(ss), version: readSchemaVersion(ss) };
+    cachePut(key, data);
+    return data;
+  }
+  function forgetWorkbook(id) {
+    cacheRemove(workbookKey(id));
+  }
   function assertGlobalAdmin(users) {
     if (globalRoleOf(me(), users) !== "admin") throw new Error("R\xE9serv\xE9 aux administrateurs de l'application.");
   }
@@ -6582,6 +6646,7 @@ ${stack}`
       const next = bootstrapUsers(users, me(), (/* @__PURE__ */ new Date()).toISOString());
       if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
     });
+    forgetCentral();
     forgetProjects();
     return session();
   }
@@ -6590,9 +6655,10 @@ ${stack}`
     let users;
     let registry;
     try {
-      const ss = central();
-      users = readUsers(ss);
-      registry = readRegistry(ss);
+      let data = centralData(false);
+      if (globalRoleOf(email, data.users) === "none") data = centralData(true);
+      users = data.users;
+      registry = data.registry;
     } catch (e) {
       return { email, globalRole: "none", setupError: e.message, projects: [] };
     }
@@ -6626,11 +6692,14 @@ ${stack}`
     cache.put(CACHE_KEY, JSON.stringify(out), 300);
     return out;
   }
-  function openProject(codeValue) {
+  function openProject(codeValue, fresh = false) {
     const code = normalizeCode(codeValue);
-    const c = central();
-    const users = readUsers(c);
-    const entry = readRegistry(c).find((r) => r.code === code);
+    let { users, registry } = centralData(fresh);
+    let entry = registry.find((r) => r.code === code);
+    if (!entry && !fresh) {
+      ({ users, registry } = centralData(true));
+      entry = registry.find((r) => r.code === code);
+    }
     if (!entry) throw new Error(`Projet \xAB ${code} \xBB inconnu.`);
     let ss;
     try {
@@ -6638,11 +6707,19 @@ ${stack}`
     } catch {
       throw new Error(`Tu n'as pas acc\xE8s au projet \xAB ${entry.name} \xBB.`);
     }
-    const members = readMembers(ss);
-    const role = projectRoleOf(me(), users, members);
+    let wb = workbookData(ss, fresh);
+    let role = projectRoleOf(me(), users, wb.members);
+    if (role === "none" && !fresh) {
+      users = centralData(true).users;
+      wb = workbookData(ss, true);
+      role = projectRoleOf(me(), users, wb.members);
+    }
     if (role === "none") throw new Error(`Tu n'es pas membre du projet \xAB ${entry.name} \xBB.`);
-    if (canEdit(role) && readSchemaVersion(ss) < SCHEMA_VERSION) withLock(() => upgradeWorkbook(ss));
-    return { entry, ss, users, members, role };
+    if (canEdit(role) && wb.version < SCHEMA_VERSION) {
+      withLock(() => upgradeWorkbook(ss));
+      forgetWorkbook(entry.workbookId);
+    }
+    return { entry, ss, users, members: wb.members, role };
   }
   function info(p) {
     return {
@@ -6687,6 +6764,7 @@ ${stack}`
         createdBy: by
       };
       writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
+      forgetCentral();
       const file = DriveApp.getFileById(ss.getId());
       users.filter((u) => u.active && u.role === "admin" && u.email !== by).forEach((u) => file.addEditor(u.email));
       return { entry, ss, users, members: readMembers(ss), role: "admin" };
@@ -6717,11 +6795,12 @@ ${stack}`
   }
   function changeMembers(code, change) {
     return withLock(() => {
-      const p = openProject(code);
+      const p = openProject(code, true);
       if (!canManage(p.role)) throw new Error("R\xE9serv\xE9 aux administrateurs de ce projet.");
       const next = change(p, (/* @__PURE__ */ new Date()).toISOString());
       applySharing(p.entry.workbookId, sharingChanges(p.members, next));
       writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+      forgetWorkbook(p.entry.workbookId);
       return next;
     });
   }
@@ -6753,6 +6832,7 @@ ${stack}`
         file.addViewer(saved.email);
       }
       writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+      forgetCentral();
       const before = users.find((u) => u.email === saved.email);
       const wasAdmin = !!(before && before.active && before.role === "admin");
       const isAdmin = saved.active && saved.role === "admin";
@@ -6784,6 +6864,7 @@ ${stack}`
       }
       try {
         const applied = apply ? withLock(() => upgradeWorkbook(ss)) : void 0;
+        if (apply) forgetWorkbook(entry.workbookId);
         return { ...base, error: "", ...checkWorkbook(ss), applied };
       } catch (e) {
         return { ...base, error: e.message };
@@ -7363,8 +7444,7 @@ ${stack}`
     const p = openProject(code);
     const project = info(p);
     const repo = tasksRepo(p.entry.workbookId);
-    repo.backfillMissingIds();
-    const tasks = repo.findAll().map(toPayload);
+    const tasks = repo.findAllBackfilled().map(toPayload);
     const tree = buildTree(tasks.map(toNode));
     const day = today();
     const rollups = {};
