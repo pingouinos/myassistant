@@ -549,6 +549,25 @@ gris.
   synchronisation facultative, à sens unique (projet vers Gmail), crée ou renomme les
   labels dans la boîte du compte qui exécute ; un renommage fait dans Gmail est ignoré.
 
+**Piste en réflexion : backlog et planning fusionnés, en arbre.** Une seule liste de
+tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles proposées :
+
+- *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur trois niveaux au plus
+  (lot › tâche › action) pour rester lisible ; on change de parent depuis le formulaire
+  ou par glisser-déposer dans le Gantt.
+- *Case « Au planning ».* Cochée par défaut pour une tâche créée dans le Gantt ou qui
+  a des sous-tâches, décochée pour une action créée dans le Kanban ou importée de
+  Google Tasks. Cocher une tâche coche ses ancêtres (le Gantt a besoin de la branche
+  entière) ; décocher un parent décoche ses descendants, après confirmation.
+- *Dates et avancement.* Un parent au planning tient ses dates et son avancement de
+  ses enfants au planning seulement. Les enfants hors planning ne bougent pas la
+  barre : ils s'affichent comme compteur (« 3 actions ouvertes, 1 en retard ») et une
+  action en retard marque la barre de son lot.
+- *Dépendances et versions figées* : seulement entre tâches au planning.
+- *Kanban.* Montre les tâches de tous niveaux, avec le chemin du parent sur la carte
+  (« Lot 2 › Recette ») et un filtre par lot. Le statut d'un parent n'est jamais
+  calculé : quand tous ses enfants sont terminés, l'app propose de le terminer.
+
 **Exécution.** Les webapps restent « exécuter en tant que moi » (le déployeur), en
 accès « tous les utilisateurs du domaine ». Les utilisateurs n'ont besoin d'aucun
 accès Drive aux classeurs, ce qui rend les droits de l'app réels. Les classeurs sont
