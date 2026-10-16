@@ -69,6 +69,18 @@ const STRINGS = {
     'form.nature': 'Nature',
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'Début',
+    'menu.language': 'Langue',
+    'versions.title': 'Versions du planning',
+    'versions.freezeHint': "Figer enregistre les dates et l'avancement des tâches au planning dans l'onglet « Versions » du classeur. Compare ensuite le planning à une version pour mesurer la dérive.",
+    'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
+    'versions.notePlaceholder': 'Note (facultatif)',
+    'versions.freeze': 'Figer maintenant',
+    'versions.none': 'Aucune version figée pour l\'instant.',
+    'versions.loading': 'Chargement…',
+    'versions.compare': 'Comparer',
+    'versions.comparing': 'Comparée',
+    'versions.meta': '{id} · {date} · {by} · {count} tâches',
+    'versions.frozen': 'Version « {name} » figée ({count} tâches).',
     'form.end': 'Fin (échéance)',
     'form.duration': 'Durée (j)',
     'form.durationTitle': 'Jours calendaires, début et fin compris, comme la colonne « Jours » du Gantt. Changer la durée recalcule la fin, et inversement.',
@@ -226,6 +238,18 @@ const STRINGS = {
     'form.nature': 'Type',
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
+    'menu.language': 'Language',
+    'versions.title': 'Planning versions',
+    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\'s "Versions" tab. Then compare the planning with a version to measure drift.',
+    'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
+    'versions.notePlaceholder': 'Note (optional)',
+    'versions.freeze': 'Freeze now',
+    'versions.none': 'No frozen version yet.',
+    'versions.loading': 'Loading…',
+    'versions.compare': 'Compare',
+    'versions.comparing': 'Compared',
+    'versions.meta': '{id} · {date} · {by} · {count} tasks',
+    'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
     'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
@@ -923,12 +947,106 @@ function renderGantt() {
       onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
       onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
-      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' })
+      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
+      onVersions: openVersions,
+      onStopCompare: () => { comparedVersion = null; }
     });
     ganttMounted = true;
+    // Remonté (langue, projet…) : la comparaison en cours reste affichée.
+    if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
+    else comparedVersion = null;
   }
   const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
   G.render(visible);
+}
+
+// --- Versions figées du planning (D-027) ------------------------------------------
+
+/** Version comparée dans le Gantt : { code, detail } ; null sans comparaison. */
+let comparedVersion = null;
+let versionsList = [];
+
+function openVersions() {
+  document.getElementById('freezeForm').hidden = !canEdit();
+  document.getElementById('versionsModal').classList.add('active');
+  const box = document.getElementById('versionsTree');
+  box.innerHTML = `<div class="version-empty">${escapeHtml(t('versions.loading'))}</div>`;
+  const code = currentCode;
+  run('listVersions', code).then(list => {
+    if (code !== currentCode) return;
+    versionsList = list || [];
+    renderVersions();
+  }, failure);
+}
+
+function closeVersions() {
+  document.getElementById('versionsModal').classList.remove('active');
+}
+
+function shortIsoDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
+}
+
+/** Versions en arbre : chaque version sous sa parente, dans l'ordre de figeage. */
+function renderVersions() {
+  const box = document.getElementById('versionsTree');
+  if (!versionsList.length) { box.innerHTML = `<div class="version-empty">${escapeHtml(t('versions.none'))}</div>`; return; }
+  const known = new Set(versionsList.map(v => v.id));
+  const children = {};
+  versionsList.forEach(v => {
+    const key = v.parentId && known.has(v.parentId) ? v.parentId : '';
+    (children[key] = children[key] || []).push(v);
+  });
+  const activeId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
+  const render = (parentId, depth) => (children[parentId] || []).map(v => {
+    const active = v.id === activeId;
+    return `<div class="version-node${active ? ' active' : ''}" style="margin-left:${depth * 22}px">
+      <div class="version-main">
+        <div class="version-name">${depth ? '└ ' : ''}${escapeHtml(v.name)}</div>
+        <div class="version-meta">${escapeHtml(t('versions.meta', { id: v.id, date: shortIsoDate(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount }))}</div>
+        ${v.note ? `<div class="version-note">${escapeHtml(v.note)}</div>` : ''}
+      </div>
+      <button type="button" class="${active ? 'btn-primary' : 'btn-secondary'}" data-compare="${escapeHtml(v.id)}">${escapeHtml(t(active ? 'versions.comparing' : 'versions.compare'))}</button>
+    </div>` + render(v.id, depth + 1);
+  }).join('');
+  box.innerHTML = render('', 0);
+}
+
+function compareWithVersion(id) {
+  const code = currentCode;
+  run('getVersion', code, id).then(detail => {
+    if (code !== currentCode) return;
+    comparedVersion = { code, detail };
+    closeVersions();
+    if (window.ProjectsGantt && ganttMounted) window.ProjectsGantt.setBaseline(detail);
+  }, failure);
+}
+
+function freezeVersion(e) {
+  e.preventDefault();
+  const btn = document.getElementById('btnFreeze');
+  btn.disabled = true;
+  const name = document.getElementById('freezeName');
+  const note = document.getElementById('freezeNote');
+  run('freezeVersion', currentCode, { name: name.value, note: note.value }).then(v => {
+    btn.disabled = false;
+    name.value = '';
+    note.value = '';
+    showToast(t('versions.frozen', { name: v.name, count: v.taskCount }));
+    versionsList.push(v);
+    renderVersions();
+  }, err => { btn.disabled = false; failure(err); });
+}
+
+function wireVersions() {
+  document.getElementById('btnCloseVersions').addEventListener('click', closeVersions);
+  document.getElementById('versionsModal').addEventListener('mousedown', e => { if (e.target.id === 'versionsModal') closeVersions(); });
+  document.getElementById('freezeForm').addEventListener('submit', freezeVersion);
+  document.getElementById('versionsTree').addEventListener('click', e => {
+    const btn = e.target.closest('[data-compare]');
+    if (btn) compareWithVersion(btn.getAttribute('data-compare'));
+  });
 }
 
 function unmountGantt() {
@@ -2112,6 +2230,7 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   wireDuration();
+  wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));

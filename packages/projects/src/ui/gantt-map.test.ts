@@ -24,6 +24,11 @@ interface GanttMap {
   checkLink(board: unknown, source: string, target: string, type: string): string;
   orderBetween(prev: number | null, next: number | null): number;
   counterText(lang: string, open: number, late: number): string;
+  computeDrift(rows: Row[], baseline: Array<{ id: string; title: string; start: string; end: string }>): {
+    byTask: Record<string, { baseStart: string; baseEnd: string; startShift: number; endShift: number; status: string }>;
+    removed: Array<{ id: string }>;
+    summary: { baselineEnd: string; currentEnd: string; endShift: number; slipped: number; advanced: number; added: number; removed: number };
+  };
 }
 
 const M = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
@@ -70,6 +75,24 @@ describe('mapBoard', () => {
   it('turns the inclusive end into the exclusive end DHTMLX wants', () => {
     const a = M.mapBoard(board()).rows.find(r => r.id === 'A')!;
     expect(a).toMatchObject({ kind: 'task', start: '2026-10-01', endExclusive: '2026-10-06', days: 5, progress: 50 });
+  });
+
+  it('compares the rows with a frozen version', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
+      task('A', '', { start: '2026-10-05', end: '2026-10-09' }),
+      task('M', '', { start: '2026-10-20', end: '2026-10-20', milestone: true }),
+      task('N', '', { start: '2026-10-01', end: '2026-10-02' })
+    ] };
+    const drift = M.computeDrift(M.mapBoard(b).rows, [
+      { id: 'A', title: 'A', start: '2026-10-05', end: '2026-10-07' },
+      { id: 'M', title: 'M', start: '2026-10-22', end: '2026-10-22' },
+      { id: 'GONE', title: 'Gone', start: '2026-10-01', end: '2026-10-30' }
+    ]);
+    expect(drift.byTask.A).toMatchObject({ endShift: 2, startShift: 0, status: 'moved' });
+    expect(drift.byTask.M).toMatchObject({ endShift: -2 });
+    expect(drift.byTask.N.status).toBe('added');
+    expect(drift.removed.map(r => r.id)).toEqual(['GONE']);
+    expect(drift.summary).toEqual({ baselineEnd: '2026-10-30', currentEnd: '2026-10-20', endShift: -10, slipped: 1, advanced: 1, added: 1, removed: 1 });
   });
 
   it('carries the Gantt lock on leaf rows only', () => {

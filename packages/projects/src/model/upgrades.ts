@@ -19,7 +19,7 @@
  *     (scripts/lib/sheet-schemas.mjs, `npm run templates`).
  */
 
-import { PROJECT_SHEETS, TASKS_SHEET } from './schema';
+import { PROJECT_SHEETS, TASKS_SHEET, VERSIONS_HEADERS, VERSIONS_SHEET } from './schema';
 
 export interface WorkbookOps {
   /** En-têtes de la ligne 1, ou null si l'onglet n'existe pas. */
@@ -46,6 +46,11 @@ export const UPGRADES: Upgrade[] = [
     version: 2,
     summary: 'Tasks : colonne « locked » (verrou du Gantt).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['locked'])
+  },
+  {
+    version: 3,
+    summary: 'Onglet « Versions » (versions figées du planning).',
+    apply: ops => ops.ensureColumns(VERSIONS_SHEET, VERSIONS_HEADERS)
   }
 ];
 

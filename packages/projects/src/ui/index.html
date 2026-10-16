@@ -70,16 +70,19 @@
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
-    <div class="lang-switch" id="lang-switch">
-      <button type="button" class="lang-btn" data-lang="fr">FR</button>
-      <button type="button" class="lang-btn" data-lang="en">EN</button>
-    </div>
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">⚙</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
         <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-row">
+          <span data-i18n="menu.language"></span>
+          <div class="lang-switch" id="lang-switch">
+            <button type="button" class="lang-btn" data-lang="fr">FR</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
         <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
       </div>
     </div>
@@ -234,6 +237,27 @@
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Versions figées du planning (D-027) : figer, puis comparer dans le Gantt. -->
+<div class="modal-overlay" id="versionsModal">
+  <div class="modal modal-versions">
+    <div class="modal-header">
+      <h2 data-i18n="versions.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseVersions">&times;</button>
+    </div>
+    <div class="modal-body">
+      <form id="freezeForm" class="freeze-form">
+        <p class="hint" data-i18n="versions.freezeHint"></p>
+        <div class="freeze-row">
+          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder">
+          <button type="submit" class="btn-primary" id="btnFreeze" data-i18n="versions.freeze"></button>
+        </div>
+        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
+      </form>
+      <div id="versionsTree" class="versions-tree"></div>
     </div>
   </div>
 </div>

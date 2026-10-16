@@ -182,5 +182,6 @@ export const PROJECT_SHEETS_SPEC = [
   ]],
   ['Members', ['Email', 'Role', 'Updated At', 'Updated By']],
   ['Tags', ['ID', 'Name', 'Color', 'Gmail Label ID']],
-  ['Activity', ['id', 'taskId', 'at', 'by', 'kind', 'field', 'before', 'after', 'text', 'createdAt', 'updatedAt', 'status']]
+  ['Activity', ['id', 'taskId', 'at', 'by', 'kind', 'field', 'before', 'after', 'text', 'createdAt', 'updatedAt', 'status']],
+  ['Versions', ['versionId', 'versionName', 'parentId', 'frozenAt', 'frozenBy', 'note', 'taskId', 'taskTitle', 'taskParent', 'start', 'end', 'progress', 'milestone']]
 ];

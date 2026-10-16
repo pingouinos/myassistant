@@ -7,6 +7,7 @@
 import { schemaColumns } from '@myassistant/core';
 import { TASKS_SCHEMA } from './task';
 import { ACTIVITY_SCHEMA } from './activity';
+import { VERSIONS_HEADERS } from './versions';
 
 /** Classeur central (MyAssistant_Data, DATA_SPREADSHEET_ID). */
 export const USERS_SHEET = 'Users';
@@ -27,11 +28,16 @@ export const ACTIVITY_SHEET = 'Activity';
 /** Colonnes : voir ACTIVITY_SCHEMA (model/activity.ts). */
 export const ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
 
+/** Versions figées du planning : voir model/versions.ts. */
+export const VERSIONS_SHEET = 'Versions';
+export { VERSIONS_HEADERS };
+
 export const PROJECT_SHEETS: Array<[string, string[]]> = [
   [TASKS_SHEET, TASKS_HEADERS],
   [MEMBERS_SHEET, MEMBERS_HEADERS],
   [TAGS_SHEET, TAGS_HEADERS],
-  [ACTIVITY_SHEET, ACTIVITY_HEADERS]
+  [ACTIVITY_SHEET, ACTIVITY_HEADERS],
+  [VERSIONS_SHEET, VERSIONS_HEADERS]
 ];
 
 export const PROJECT_WORKBOOK_PREFIX = 'MyAssistant_Project_';

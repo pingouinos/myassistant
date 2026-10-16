@@ -1515,6 +1515,12 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 .user-menu.open { display: block; }
 .user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
 .user-menu .btn-secondary { height: 32px; }
+/* Réglages de l'utilisateur : langue, synchro Google Tasks. */
+.user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 10px; }
+.user-menu .lang-switch { height: 28px; border: 1px solid #dcdfe4; border-radius: 4px; overflow: hidden; gap: 0; }
+.user-menu .lang-btn { background: #fff; color: #44546f; padding: 0 12px; }
+.user-menu .lang-btn:hover { background: #f1f2f4; }
+.user-menu .lang-btn.active { background: #0c66e4; color: #fff; }
 
 .empty-state {
   margin: 60px auto; max-width: 520px; padding: 24px; background: #fff; border-radius: 12px;
@@ -1617,6 +1623,19 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-button:hover { background: #f1f2f4; }
 .inbox-count { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #0c66e4; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
 .modal-inbox { max-width: 760px; width: 100%; }
+.modal-versions { max-width: 640px; width: 100%; }
+.freeze-form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #dcdfe4; }
+.freeze-row { display: flex; gap: 8px; }
+.freeze-row input { flex: 1; }
+.freeze-form input { padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 6px; font: inherit; }
+.versions-tree { display: flex; flex-direction: column; gap: 6px; }
+.version-node { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
+.version-node.active { border-color: #0c66e4; background: #e9f2ff; }
+.version-main { flex: 1; min-width: 0; }
+.version-name { font-weight: 600; font-size: 14px; }
+.version-meta { font-size: 12px; color: #626f86; }
+.version-note { font-size: 12px; color: #44546f; margin-top: 2px; }
+.version-empty { font-size: 13px; color: #626f86; font-style: italic; }
 .inbox-list { display: flex; flex-direction: column; gap: 8px; }
 .inbox-item { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
 .inbox-title { font-weight: 600; font-size: 14px; word-break: break-word; }

@@ -6,6 +6,7 @@ import {
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
+import { freezeVersion, getVersion, listVersions } from './versions';
 
 const ANN = 'ann@corp.com'; // admin global
 const PAUL = 'paul@corp.com'; // éditeur du projet
@@ -49,7 +50,7 @@ describe('workspace', () => {
     expect(reg && reg.getLastRow()).toBe(2);
     const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
     expect(wb.parent).toBe('shared-drive-folder');
-    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', '_Meta']);
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
   });
@@ -213,7 +214,7 @@ describe('model upgrades', () => {
     getProject(code);
     expect((tasks.data[0] as string[]).indexOf('locked')).toBeGreaterThan(-1);
     gas.as(ANN);
-    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: 2, upToDate: true });
+    expect(checkWorkbooks(false).projects[0]).toMatchObject({ version: SCHEMA_VERSION, upToDate: true });
   });
 
   it('lets a global admin update every workbook at once', () => {
@@ -225,5 +226,27 @@ describe('model upgrades', () => {
     expect(out.upToDate).toBe(true);
     gas.as(PAUL);
     expect(() => checkWorkbooks(false)).toThrow(/administrateurs de l'application/);
+  });
+});
+
+describe('planning versions', () => {
+  it('freezes what the Gantt shows, in a tree of versions, editors only', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot', origin: 'gantt' });
+    const a = createTask(code, { title: 'A', parentId: lot.id, origin: 'gantt', start: '2026-10-05', end: '2026-10-09' });
+    const m = createTask(code, { title: 'Go', parentId: lot.id, origin: 'gantt', start: '2026-10-12', end: '2026-10-12', milestone: true });
+    createTask(code, { title: 'Hors planning', due: '2026-10-20' });
+    const v1 = freezeVersion(code, { name: 'Baseline COPIL' });
+    expect(v1).toMatchObject({ id: 'V1', name: 'Baseline COPIL', parentId: '', frozenBy: PAUL, taskCount: 3 });
+    const base = getVersion(code, 'V1').tasks;
+    expect(base.find(t => t.id === lot.id)).toMatchObject({ start: '2026-10-05', end: '2026-10-12' });
+    expect(base.find(t => t.id === m.id)).toMatchObject({ start: '2026-10-12', end: '2026-10-12', milestone: true });
+    updateTask(code, a.id, { start: '2026-10-07', end: '2026-10-14' });
+    expect(freezeVersion(code, {})).toMatchObject({ id: 'V2', parentId: 'V1' });
+    expect(getVersion(code, 'V2').tasks.find(t => t.id === a.id)).toMatchObject({ end: '2026-10-14' });
+    gas.as(VERA);
+    expect(listVersions(code).map(v => v.id)).toEqual(['V1', 'V2']);
+    expect(() => freezeVersion(code, {})).toThrow(/Lecture seule/);
   });
 });

@@ -41,6 +41,7 @@ class FakeRange {
     return this;
   }
   setFontWeight(): FakeRange { return this; }
+  setNumberFormat(): FakeRange { return this; }
 }
 
 class FakeSheet {
