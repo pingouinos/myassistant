@@ -15,6 +15,12 @@ import pageJs from './ui/client.js';
 import ganttCss from './ui/gantt.css';
 // @ts-ignore
 import ganttJs from './ui/gantt.js';
+// @ts-ignore
+import adminHtml from './ui/admin.html';
+// @ts-ignore
+import adminCss from './ui/admin.css';
+// @ts-ignore
+import adminJs from './ui/admin.js';
 import {
   ProjectCheck, ProjectInfo, ProjectInput, SessionInfo,
   checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
@@ -25,7 +31,7 @@ import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate,
-  addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity,
+  addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity, listTags,
   moveTask, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { TasksSyncResult, getTasksAutoSync, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger } from './service/gtasks-sync';
@@ -40,6 +46,19 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     appUrl: ScriptApp.getService().getUrl(),
     project: String(params.projet || params.project || '')
   };
+  const bootJs = () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
+  // `?page=admin` : administration (projets, membres, tags, utilisateurs) ; chaque appel revérifie les droits.
+  if (params.page === 'admin') {
+    const admin = String(adminHtml)
+      .replace('/*__CSS__*/', () => String(pageCss))
+      .replace('/*__ADMIN_CSS__*/', () => String(adminCss))
+      .replace('/*__ADMIN_JS__*/', () => String(adminJs))
+      .replace('/*__BOOT__*/', bootJs);
+    return HtmlService.createHtmlOutput(admin)
+      .setTitle('MyAssistant-Projects · Administration')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   // `<` échappé : la valeur vient de l'URL et finit dans un <script>.
   const page = String(pageHtml)
     .replace('/*__CSS__*/', () => String(pageCss))
@@ -47,7 +66,7 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     .replace('/*__GANTT_JS__*/', () => String(ganttJs))
     .replace('/*__JS__*/', () => String(pageJs))
     // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
-    .replace('/*__BOOT__*/', () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';');
+    .replace('/*__BOOT__*/', bootJs);
   return HtmlService.createHtmlOutput(page)
     .setTitle('MyAssistant-Projects')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -117,6 +136,9 @@ export const api = {
   },
   deleteComment(code: string, id: string): string {
     return deleteComment(code, id);
+  },
+  listTags(code: string): Tag[] {
+    return listTags(code);
   },
   saveTag(code: string, input: TagInput): Tag[] {
     return saveTag(code, input);

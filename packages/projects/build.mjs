@@ -28,6 +28,7 @@ const footerFunctions = [
   'function api_addComment(code, taskId, text) { return App.api.addComment(code, taskId, text); }',
   'function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }',
   'function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }',
+  'function api_listTags(code) { return App.api.listTags(code); }',
   'function api_saveTag(code, input) { return App.api.saveTag(code, input); }',
   'function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }',
   'function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }',

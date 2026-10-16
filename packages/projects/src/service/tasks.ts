@@ -299,6 +299,11 @@ export function deleteComment(code: unknown, id: string): string {
 
 // --- Tags ---------------------------------------------------------------------
 
+/** Tags du projet, pour tout membre (l'administration n'a pas besoin des tâches). */
+export function listTags(code: unknown): Tag[] {
+  return readTags(openProject(code).ss);
+}
+
 export interface TagInput { id?: string; name: string; color?: string }
 
 export function saveTag(code: unknown, input: TagInput): Tag[] {
