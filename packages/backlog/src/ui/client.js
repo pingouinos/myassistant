@@ -487,6 +487,10 @@ window.addEventListener('DOMContentLoaded', () => {
     .withSuccessHandler(onLabelsLoaded)
     .withFailureHandler(() => {})
     .api_getDecisionRefData();
+  google.script.run
+    .withSuccessHandler(showUserBadge)
+    .withFailureHandler(() => {})
+    .api_getCurrentUser();
 
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.filter-group')) {
@@ -1398,6 +1402,22 @@ function priorityBadge(action) {
 /** Porteurs d'une carte : pastilles rondes à initiales (survol = nom et email). */
 function ownerAvatars(action) {
   return actionOwners(action).map(p => `<span class="member${p.email ? '' : ' no-email'}" title="${escapeHtml(p.name + (p.email ? ' · ' + p.email : ''))}">${escapeHtml(initials(p.name))}</span>`).join('');
+}
+
+/** Pastille de l'utilisateur connecté : photo Google, sinon initiales (survol = nom et email). */
+function showUserBadge(user) {
+  const badge = document.getElementById('userBadge');
+  if (!badge || !user || !user.email) return;
+  badge.title = user.name && user.name !== user.email ? user.name + ' · ' + user.email : user.email;
+  badge.textContent = initials(user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' '));
+  if (user.photoUrl) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { badge.textContent = ''; badge.appendChild(img); };
+    img.src = user.photoUrl;
+  }
+  badge.hidden = false;
 }
 
 function initials(name) {

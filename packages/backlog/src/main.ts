@@ -28,7 +28,7 @@ import pageHtml from './ui/index.html';
 import pageCss from './ui/styles.css';
 // @ts-ignore
 import pageJs from './ui/client.js';
-import { DirectorySearch, searchDirectory } from './service/people';
+import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './service/people';
 import { listPlanningTasks, PlanningWorkbook } from './service/planning';
 
 export function doGet(): GoogleAppsScript.HTML.HtmlOutput {
@@ -96,6 +96,10 @@ export const api = {
   },
   searchPeople(query: string): DirectorySearch {
     return searchDirectory(query);
+  },
+  /** Pastille de l'en-tête : nom, email et photo de l'utilisateur connecté. */
+  getCurrentUser(): CurrentUser {
+    return currentUser();
   },
   /** Un seul réglage (D-022) : l'ID de MyAssistant_Data, le seul classeur que backlog lit. */
   getConfigFields(): ConfigFieldDescriptor[] {
