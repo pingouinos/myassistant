@@ -179,6 +179,9 @@
 .pg-host .gantt_task_line.pg-locked .gantt_task_drag { display: none !important; }
 .pg-host .gantt_task_line.pg-locked { cursor: default; }
 .pg-lock { font-size: 11px; margin-right: 4px; }
+.pg-lock-conflict { color: #c9372c; font-weight: 700; }
+/* Verrouillée en conflit avec une précédente (le report ne la bouge pas). */
+.pg-host .gantt_task_line.pg-conflict { box-shadow: 0 0 0 2px #c9372c; }
 
 /* Une sous-tâche hors planning en retard marque la barre du lot. */
 .pg-host .gantt_task_line.pg-late {

@@ -95,6 +95,16 @@ describe('mapBoard', () => {
     expect(drift.summary).toEqual({ baselineEnd: '2026-10-30', currentEnd: '2026-10-20', endShift: -10, slipped: 1, advanced: 1, added: 1, removed: 1 });
   });
 
+  it('flags a locked task that starts before a predecessor ends', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
+      task('A', '', { start: '2026-10-01', end: '2026-10-10' }),
+      task('M', '', { start: '2026-10-08', end: '2026-10-08', milestone: true, locked: true, dependencies: ['A'] }),
+      task('N', '', { start: '2026-10-11', end: '2026-10-11', locked: true, dependencies: ['A'] })
+    ] };
+    const rows = M.mapBoard(b).rows as Array<Row & { conflict: boolean }>;
+    expect(rows.map(r => [r.id, r.conflict])).toEqual([['A', false], ['M', true], ['N', false]]);
+  });
+
   it('carries the Gantt lock on leaf rows only', () => {
     const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
       task('P', '', { locked: true }), task('C', 'P', { start: '2026-10-01', end: '2026-10-02', locked: true }), task('F', '', { start: '2026-10-01', end: '2026-10-01' })
