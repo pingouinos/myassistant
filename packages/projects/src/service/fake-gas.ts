@@ -213,7 +213,9 @@ export class FakeGas {
         }
       },
       Tasks: {
-        list: (listId: string) => ({ items: listOf(listId).items.map(copy) }),
+        list: (listId: string, options: { showCompleted?: boolean } = {}) => ({
+          items: listOf(listId).items.filter(t => options.showCompleted !== false || t.status !== 'completed').map(copy)
+        }),
         insert: (resource: Partial<FakeGTask>, listId: string) => copy(gas.addGTask(listOf(listId), { ...resource, title: resource.title || '' })),
         patch: (resource: Partial<FakeGTask>, listId: string, taskId: string) => {
           const task = taskOf(listId, taskId);

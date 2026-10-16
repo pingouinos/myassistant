@@ -12,7 +12,7 @@ import { canEdit } from '../model/access';
 import { DONE, TaskEntity, TaskPayload, isDone, ownersOf, toPayload } from '../model/task';
 import {
   GoogleTaskLite, LinkedTaskLite, ListMatches, PushRow, gtaskDueDate, gtaskSourceId, importedTask, inboxTasks, matchLists,
-  planProjectSync, planPush
+  ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
 } from '../model/gtasks';
 import { MAX_DEPTH, depthOf } from '../model/tree';
 import { OpenedProject, openProject, session } from './workspace';
@@ -94,7 +94,8 @@ interface SyncContext {
   errors: string[];
 }
 
-function loadContext(): SyncContext {
+/** `openOnly` : « À trier » n'a besoin que des tâches ouvertes. */
+function loadContext(openOnly = false): SyncContext {
   const account = tasksAccount();
   const s = session();
   if (s.setupError) throw new Error(s.setupError);
@@ -114,13 +115,23 @@ function loadContext(): SyncContext {
   const lists = readTaskLists();
   const matches = matchLists(lists, opened.map(p => ({ code: p.entry.code, name: p.entry.name })));
   const rowsByCode: Record<string, TaskEntity[]> = {};
-  opened.forEach(p => { rowsByCode[p.entry.code] = tasksRepo(p.entry.workbookId).findAll(true); });
+  // Listes dont l'état terminé compte : celles d'un projet et celles des tâches déjà liées à ce compte.
+  const full: Record<string, boolean> = {};
+  Object.keys(matches.byList).forEach(id => { full[id] = true; });
+  opened.forEach(p => {
+    const rows = tasksRepo(p.entry.workbookId).findAll(true);
+    rowsByCode[p.entry.code] = rows;
+    rows.forEach(r => {
+      const link = parseGtaskSourceId(r.sourceId);
+      if (link && r.status !== 'deleted' && ownsLinkedTask(r.tasksAccount, account)) full[link.listId] = true;
+    });
+  });
 
-  // Toutes les listes : celles d'un projet, celles des tâches déjà liées et celles dont les tâches attendent « À trier ».
+  // Toutes les listes, les autres sans leurs tâches terminées : seules leurs tâches ouvertes attendent « À trier ».
   const google: GoogleTaskLite[] = [];
   lists.forEach(l => {
     try {
-      google.push(...readListTasks(l));
+      google.push(...readListTasks(l, openOnly || !full[l.id]));
     } catch (e) {
       errors.push(`Liste « ${l.title} » : ${(e as Error).message}`);
     }
@@ -347,7 +358,7 @@ export interface Inbox {
 
 /** Tâches Google de la personne qu'aucun projet ne connaît encore, et les projets où elle peut les ranger. */
 export function listInbox(): Inbox {
-  const { opened, google, matches, rowsByCode, errors } = loadContext();
+  const { opened, google, matches, rowsByCode, errors } = loadContext(true);
   const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map(t => ({
     listId: t.listId, id: t.id, listTitle: t.listTitle, title: t.title, notes: t.notes, due: gtaskDueDate(t.due), sourceUrl: t.sourceUrl
   }));

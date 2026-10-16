@@ -23,12 +23,13 @@ export function readTaskLists(): Array<{ id: string; title: string }> {
   return out;
 }
 
-export function readListTasks(list: { id: string; title: string }): GoogleTaskLite[] {
+/** `openOnly` : sans les tâches terminées, bien plus rapide sur une liste qui a de l'historique. */
+export function readListTasks(list: { id: string; title: string }, openOnly = false): GoogleTaskLite[] {
   const out: GoogleTaskLite[] = [];
   let token: string | undefined;
   do {
     // showAssigned : sans lui, l'API omet les tâches assignées depuis un espace Chat ou un document.
-    const options = { maxResults: 100, pageToken: token, showCompleted: true, showHidden: true, showAssigned: true };
+    const options = { maxResults: 100, pageToken: token, showCompleted: !openOnly, showHidden: !openOnly, showAssigned: true };
     const page = Tasks.Tasks!.list(list.id, options as typeof options & Record<string, unknown>);
     (page.items || []).forEach(item => {
       if (item.deleted) return;
