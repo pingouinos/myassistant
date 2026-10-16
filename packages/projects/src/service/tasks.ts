@@ -114,7 +114,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     if (parentId && !parent) throw new Error('Tâche parente introuvable.');
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
 
-    const patch = inputToPatch({ state: 'Not started', ...input, title: input.title });
+    const patch = inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title });
     const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
