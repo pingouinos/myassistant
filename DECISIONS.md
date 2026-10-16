@@ -520,7 +520,7 @@ gris.
 
 ## D-030 — Droits par projet : un classeur central, un classeur par projet
 
-**Date** : 2026-10-16 · **Statut** : proposée · **Réf.** : remplace D-024 et D-028, et D-020 pour backlog ; absorbe la PR #165 (lecture seule globale, jamais fusionnée) ; ARCHITECTURE.md §3.10 ; exécution en tant qu'utilisateur choisie le 2026-10-16
+**Date** : 2026-10-16 · **Statut** : acceptée · **Réf.** : remplace D-024 et D-028, et D-020 pour backlog ; absorbe la PR #165 (lecture seule globale, jamais fusionnée) ; ARCHITECTURE.md §3.10 ; exécution en tant qu'utilisateur choisie le 2026-10-16
 
 **Décision.** Comme dans Trello ou ClickUp, la frontière des droits est le projet.
 
@@ -549,7 +549,7 @@ gris.
   synchronisation facultative, à sens unique (projet vers Gmail), crée ou renomme les
   labels dans la boîte du compte qui exécute ; un renommage fait dans Gmail est ignoré.
 
-**Piste en réflexion : backlog et planning fusionnés, en arbre.** Une seule liste de
+**Backlog et planning fusionnés, en arbre (choisi le 2026-10-16).** Une seule liste de
 tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles proposées :
 
 - *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur quatre niveaux au plus
