@@ -13,6 +13,7 @@ import {
 } from './projects';
 import { normalizeChoice, DEFAULT_PRIORITY } from './choices';
 import { normalizeDueDate } from './dates';
+import { ownsLinkedTask } from '../gtasks/plan';
 import {
   OwnerPerson, cleanOwners, ownerText, ownersFromText, planOwnerChips, readOwnerChipEmails, writeOwnerChips,
   ownersWithoutEmail, pickDirectoryMatch, planOwnerResolution, ownerNameKey
@@ -50,6 +51,8 @@ export interface ActionEntity extends Entity {
   planningTaskRef?: string;
   /** Nom de cette tâche au moment du lien : la carte reste lisible sans relire le planning. */
   planningTask?: string;
+  /** Compte Google (adresse) dont vient la tâche Google Tasks liée : seul lui peut la modifier. Vide = compte qui exécute. */
+  tasksAccount?: string;
   /** Colonne « Task ID » d'un ancien ACTIONS tenu à la main : l'ID Google Tasks de la tâche, pour que la synchro (D-023) la reconnaisse au lieu de la recréer. */
   legacyTaskId?: string;
 }
@@ -75,6 +78,7 @@ export const ACTIONS_SCHEMA: Schema<ActionEntity> = {
   file: { column: 'file', type: 'string', aliases: ['File'], autoCreate: true },
   sourceId: { column: 'sourceId', type: 'string', autoCreate: true },
   sourceUrl: { column: 'sourceUrl', type: 'string', autoCreate: true },
+  tasksAccount: { column: 'tasksAccount', type: 'string', autoCreate: true },
   source: { column: 'source', type: 'string', aliases: ['Source'], autoCreate: true },
   planningTaskRef: { column: 'planningTaskRef', type: 'string', autoCreate: true },
   planningTask: { column: 'planningTask', type: 'string', autoCreate: true },
@@ -117,6 +121,8 @@ export interface ActionPayload {
   source?: string;
   /** Lecture seule : l'action est liée à une Google Task (supprimer l'action la supprime aussi). */
   googleTaskLinked?: boolean;
+  /** Lecture seule : compte Google dont vient la tâche liée, vide si inconnu. */
+  tasksAccount?: string;
 }
 
 export const GOOGLE_TASKS_SOURCE = 'Google Tasks';
@@ -180,7 +186,8 @@ function toPayload(entity: ActionEntity): ActionPayload {
     planningTask: entity.planningTask || '',
     sourceUrl: entity.sourceUrl || '',
     source: entity.source || '',
-    googleTaskLinked: /^GTASK:/.test(entity.sourceId || '')
+    googleTaskLinked: /^GTASK:/.test(entity.sourceId || ''),
+    tasksAccount: /^GTASK:/.test(entity.sourceId || '') ? (entity.tasksAccount || '') : ''
   };
 }
 
@@ -363,6 +370,8 @@ export function deleteAction(id: string): { id: string; googleTask: 'deleted' | 
   repo.softDelete(id);
   const m = /^GTASK:([^:]+):(.+)$/.exec(current.sourceId || '');
   if (!m) return { id, googleTask: 'none' };
+  // La tâche d'un autre compte n'est pas atteignable d'ici : elle reste dans ses Tasks.
+  if (!ownsLinkedTask(current.tasksAccount, currentAccount())) return { id, googleTask: 'failed' };
   try {
     Tasks.Tasks!.remove(m[1], m[2]);
     return { id, googleTask: 'deleted' };
@@ -386,6 +395,8 @@ function pushDoneStateToGoogle(before: ActionEntity, after: ActionEntity): void 
   if (done === isDoneCode(before.statusCode)) return;
   const m = /^GTASK:([^:]+):(.+)$/.exec(after.sourceId || '');
   if (!m) return;
+  // Tâche d'un autre compte : sa synchro appliquera l'état (l'action, modifiée en dernier, l'emporte).
+  if (!ownsLinkedTask(after.tasksAccount, currentAccount())) return;
   try {
     // `completed: null` est nécessaire pour rouvrir : sans lui l'API garde la date de fin.
     const patch = (done ? { status: 'completed' } : { status: 'needsAction', completed: null }) as GoogleAppsScript.Tasks.Schema.Task;
@@ -393,6 +404,11 @@ function pushDoneStateToGoogle(before: ActionEntity, after: ActionEntity): void 
   } catch (e) {
     console.warn(`Google Task non mise à jour pour ${after.id} : ${e}`);
   }
+}
+
+/** Compte qui exécute : celui dont l'API Tasks voit les listes. */
+export function currentAccount(): string {
+  return String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase();
 }
 
 /** Liste et tâche Google d'une action liée (`GTASK:<listId>:<taskId>`), ou null. */
@@ -426,12 +442,14 @@ export function createNextOccurrences(doneIds: string[]): ActionEntity[] {
   const created = repo.insertManyWithId(plan.map((p, i): Omit<ActionEntity, 'createdAt' | 'updatedAt'> => {
     const from = byId[p.fromId];
     let sourceId = '';
-    const listId = linkedTaskList(from.sourceId);
+    let tasksAccount = '';
+    const listId = ownsLinkedTask(from.tasksAccount, currentAccount()) ? linkedTaskList(from.sourceId) : null;
     if (listId) {
       try {
         // L'API ne garde que la date de l'échéance : l'heure est ignorée.
         const task = Tasks.Tasks!.insert({ title: from.description, notes: from.comments || '', due: `${p.dueDate}T00:00:00.000Z` }, listId);
         sourceId = `GTASK:${listId}:${task.id}`;
+        tasksAccount = currentAccount();
       } catch (e) {
         console.warn(`Google Task non créée pour l'occurrence suivante de ${from.id} : ${e}`);
       }
@@ -457,6 +475,7 @@ export function createNextOccurrences(doneIds: string[]): ActionEntity[] {
       sourceId,
       sourceUrl: from.sourceUrl || '',
       source: from.source || '',
+      tasksAccount,
       status: 'active'
     };
   }));

@@ -8,7 +8,7 @@
  */
 
 import { Ids, Referentiel, Logger_, getConfig } from '@myassistant/core';
-import { ActionEntity, actionsRepo, matchCode, resolveStatusCode, createNextOccurrences, GOOGLE_TASKS_SOURCE } from '../service';
+import { ActionEntity, actionsRepo, matchCode, resolveStatusCode, createNextOccurrences, currentAccount, GOOGLE_TASKS_SOURCE } from '../service';
 import { readGmailLabels } from '../service/projects';
 import { DEFAULT_PRIORITY } from '../service/choices';
 import { GoogleTaskLite, GoogleTaskLinks, planTasksSync, gtaskSourceId, gtaskDueDate, gtaskSourceUrl } from './plan';
@@ -85,7 +85,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const doneCode = resolveStatusCode('Done').toLowerCase();
     const isDone = (a: ActionEntity): boolean => (a.statusCode || '').toLowerCase() === doneCode;
 
-    const plan = planTasksSync(tasks, everything.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '', legacyTaskId: a.legacyTaskId || '', deleted: a.status === 'deleted' })));
+    const plan = planTasksSync(tasks, everything.map(a => ({ id: a.id, sourceId: a.sourceId, done: isDone(a), updatedAt: a.updatedAt, sourceUrl: a.sourceUrl || '', legacyTaskId: a.legacyTaskId || '', deleted: a.status === 'deleted', tasksAccount: a.tasksAccount || '' })));
 
     // Une liste nommée comme un label Gmail (D-024) range ses tâches dans ce
     // projet ; Gmail inaccessible, on compare aux projets de PROJECTS ; sinon
@@ -101,6 +101,7 @@ export function syncGoogleTasks(): TasksSyncResult {
       return { projectCode: projects.some(p => p.code === code) ? code : '', projectLabelId: '' };
     };
     const owner = Session.getEffectiveUser().getEmail();
+    const account = currentAccount();
     const notStarted = resolveStatusCode('Not started');
 
     const ids = Ids.nextBatch('ACT', plan.toCreate.length);
@@ -119,6 +120,7 @@ export function syncGoogleTasks(): TasksSyncResult {
       comments: task.notes,
       sourceId: gtaskSourceId(task.listId, task.id),
       sourceUrl: task.sourceUrl,
+      tasksAccount: account,
       status: 'active'
     })));
 
@@ -128,7 +130,8 @@ export function syncGoogleTasks(): TasksSyncResult {
     const patchOf = (id: string) => (patches[id] = patches[id] || { id });
     plan.backlogUpdates.forEach(u => { patchOf(u.actionId).statusCode = u.done ? doneStatus : notStarted; });
     plan.urlUpdates.forEach(u => { patchOf(u.actionId).sourceUrl = u.sourceUrl; });
-    plan.linkUpdates.forEach(u => { patchOf(u.actionId).sourceId = u.sourceId; });
+    plan.linkUpdates.forEach(u => { const p = patchOf(u.actionId); p.sourceId = u.sourceId; p.tasksAccount = account; });
+    plan.accountUpdates.forEach(id => { patchOf(id).tasksAccount = account; });
     // Suppression douce (status `deleted`) : réversible depuis la feuille.
     plan.duplicates.forEach(id => { patchOf(id).status = 'deleted'; });
     repo.updateMany(Object.keys(patches).map(id => patches[id]));

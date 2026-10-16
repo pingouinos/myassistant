@@ -18,6 +18,10 @@
  *     tâche (le mail d'où elle a été créée, sinon le document ou l'espace
  *     Chat qui l'a assignée, sinon la tâche elle-même), complété au passage
  *     suivant pour les actions déjà liées ;
+ *   - l'action garde dans `tasksAccount` le compte Google dont vient la
+ *     tâche (plusieurs personnes peuvent modifier un même projet) ; seul ce
+ *     compte peut modifier la tâche, une action liée avant cette colonne la
+ *     reçoit au passage suivant ;
  *   - une action d'un ancien ACTIONS tenu à la main porte l'ID de sa tâche
  *     dans « Task ID » (`legacyTaskId`) : elle est reconnue et liée (son
  *     `sourceId` est posé) au lieu d'être recréée. Si une synchro antérieure
@@ -67,6 +71,8 @@ export interface LinkedActionLite {
   legacyTaskId?: string;
   /** Action supprimée dans le backlog : sa tâche Google n'est plus synchronisée ni réimportée. */
   deleted?: boolean;
+  /** Compte Google dont vient la tâche liée ; vide pour une action liée avant que ce compte soit noté. */
+  tasksAccount?: string;
 }
 
 export interface TasksSyncPlan {
@@ -81,6 +87,8 @@ export interface TasksSyncPlan {
   linkUpdates: Array<{ actionId: string; sourceId: string }>;
   /** Doublons créés par une synchro qui n'avait pas reconnu l'ancien « Task ID ». */
   duplicates: string[];
+  /** Actions liées à une tâche de ce compte dont le compte n'est pas encore noté. */
+  accountUpdates: string[];
 }
 
 export function gtaskSourceId(listId: string, taskId: string): string {
@@ -90,6 +98,16 @@ export function gtaskSourceId(listId: string, taskId: string): string {
 /** `2026-08-15T00:00:00.000Z` → `2026-08-15` ; l'API Tasks ne garde que la date. */
 export function gtaskDueDate(due: string): string {
   return /^\d{4}-\d{2}-\d{2}/.test(due || '') ? due.slice(0, 10) : '';
+}
+
+/**
+ * La tâche liée appartient-elle au compte qui exécute ? Seul ce compte peut la
+ * modifier dans Google Tasks. Sans compte noté (action liée avant cette
+ * colonne), la tâche est celle du compte qui synchronise.
+ */
+export function ownsLinkedTask(tasksAccount: string | undefined, currentAccount: string): boolean {
+  const owner = String(tasksAccount || '').trim().toLowerCase();
+  return !owner || owner === String(currentAccount || '').trim().toLowerCase();
 }
 
 function timeOf(value: string | Date): number {
@@ -117,7 +135,7 @@ export function planTasksSync(tasks: GoogleTaskLite[], actions: LinkedActionLite
     if (key && !byLegacy[key]) byLegacy[key] = action;
   });
 
-  const plan: TasksSyncPlan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] };
+  const plan: TasksSyncPlan = { toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [], accountUpdates: [] };
   tasks.forEach(task => {
     if (!task.title || !task.title.trim()) return;
     const sourceId = gtaskSourceId(task.listId, task.id);
@@ -133,6 +151,7 @@ export function planTasksSync(tasks: GoogleTaskLite[], actions: LinkedActionLite
       if (!task.completed && !removed[sourceId]) plan.toCreate.push(task);
       return;
     }
+    if (!String(action.tasksAccount || '').trim()) plan.accountUpdates.push(action.id);
     if (task.sourceUrl && task.sourceUrl !== action.sourceUrl) plan.urlUpdates.push({ actionId: action.id, sourceUrl: task.sourceUrl });
     if (action.done === task.completed) return;
     if (timeOf(task.updated) >= timeOf(action.updatedAt)) {

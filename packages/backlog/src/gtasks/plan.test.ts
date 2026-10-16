@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GoogleTaskLite, LinkedActionLite, gtaskDueDate, gtaskSourceId, gtaskSourceUrl, planTasksSync } from './plan';
+import { GoogleTaskLite, LinkedActionLite, gtaskDueDate, gtaskSourceId, gtaskSourceUrl, planTasksSync, ownsLinkedTask } from './plan';
 
 function task(overrides: Partial<GoogleTaskLite> = {}): GoogleTaskLite {
   return {
@@ -76,13 +76,13 @@ describe('planTasksSync', () => {
   });
 
   it('does nothing when both sides agree', () => {
-    const plan = planTasksSync([task({ completed: true })], [action({ done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] });
+    const plan = planTasksSync([task({ completed: true })], [action({ done: true, tasksAccount: 'seb@example.com' })]);
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [], accountUpdates: [] });
   });
 
   it('ignores actions that are not linked to Google Tasks', () => {
     const plan = planTasksSync([], [action({ sourceId: '' , done: true })]);
-    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [] });
+    expect(plan).toEqual({ toCreate: [], backlogUpdates: [], googleUpdates: [], urlUpdates: [], linkUpdates: [], duplicates: [], accountUpdates: [] });
   });
 });
 
@@ -141,5 +141,21 @@ describe('planTasksSync with a hand-kept "Task ID" column', () => {
     const plan = planTasksSync([task()], [legacy({ sourceId: gtaskSourceId('L1', 'T1') })]);
     expect(plan.linkUpdates).toEqual([]);
     expect(plan.duplicates).toEqual([]);
+  });
+});
+
+describe('tasks account', () => {
+  it('owns a linked task when no account is recorded or it is the current one', () => {
+    expect(ownsLinkedTask('', 'seb@example.com')).toBe(true);
+    expect(ownsLinkedTask(undefined, 'seb@example.com')).toBe(true);
+    expect(ownsLinkedTask('Seb@Example.com', 'seb@example.com')).toBe(true);
+    expect(ownsLinkedTask('paul@example.com', 'seb@example.com')).toBe(false);
+  });
+
+  it('records the account of linked actions that lack it', () => {
+    const task = { listId: 'L1', listTitle: 'Inbox', id: 'T1', title: 'Do it', notes: '', due: '', completed: false, updated: '2026-10-01T00:00:00Z', sourceUrl: '' };
+    const base = { sourceId: gtaskSourceId('L1', 'T1'), done: false, updatedAt: '2026-10-01T00:00:00Z', sourceUrl: '' };
+    expect(planTasksSync([task], [{ id: 'A1', ...base }]).accountUpdates).toEqual(['A1']);
+    expect(planTasksSync([task], [{ id: 'A1', ...base, tasksAccount: 'seb@example.com' }]).accountUpdates).toEqual([]);
   });
 });
