@@ -518,6 +518,72 @@ gris.
 
 ---
 
+## D-030 — Droits par projet : un classeur central, un classeur par projet
+
+**Date** : 2026-10-16 · **Statut** : proposée · **Réf.** : remplace D-024 et D-028, et D-020 pour backlog ; absorbe la PR #165 (lecture seule globale, jamais fusionnée) ; ARCHITECTURE.md §3.10
+
+**Décision.** Comme dans Trello ou ClickUp, la frontière des droits est le projet.
+
+- **Classeur central** (l'actuel `MyAssistant_Data`, même réglage
+  `DATA_SPREADSHEET_ID`) : gouvernance de l'application. Onglet `Users` (adresse,
+  nom, rôle global `admin` | `member`, actif oui/non) et onglet `Projects`, le
+  registre (code, nom, couleur, statut, ID du classeur projet, lien facultatif vers
+  un label Gmail). Le registre garde aussi, en copie, qui est membre de quel projet,
+  réécrite à chaque changement de droits, pour afficher « mes projets » sans ouvrir
+  tous les classeurs.
+- **Un classeur par projet** : ses actions, ses décisions, ses tags et ses membres
+  (onglet `Users` : adresse, rôle `admin` | `editor` | `viewer`). C'est le modèle que
+  planner applique déjà par classeur (`packages/planner/src/service/access.ts`) : il
+  passe dans `core` et sert aux deux modules.
+- **Rôles.** Admin global : tout, y compris créer un projet et gérer les
+  utilisateurs. Sur un projet : `admin` (chef de projet, gère aussi les membres),
+  `editor` (modifie), `viewer` (consulte). Un utilisateur inactif n'a plus accès à
+  rien. On ne voit que les projets dont on est membre ; rien n'est public par défaut.
+- **Contrôle côté serveur.** Chaque appel `api_*` vérifie le rôle de
+  `Session.getActiveUser()` sur le projet visé ; masquer un bouton n'est jamais une
+  autorisation. Une liste invalide échoue fermée et garde au moins un admin.
+- **URL par projet.** La même webapp avec `?projet=<code>` ouvre directement ce
+  projet, droits vérifiés comme ailleurs. Un seul déploiement.
+- **Tags maîtres dans le projet.** Chaque projet a sa liste de tags (nom, couleur
+  dans la palette Gmail). Projets et tags ne sont plus les labels Gmail. Une
+  synchronisation facultative, à sens unique (projet vers Gmail), crée ou renomme les
+  labels dans la boîte du compte qui exécute ; un renommage fait dans Gmail est ignoré.
+
+**Exécution.** Les webapps restent « exécuter en tant que moi » (le déployeur), en
+accès « tous les utilisateurs du domaine ». Les utilisateurs n'ont besoin d'aucun
+accès Drive aux classeurs, ce qui rend les droits de l'app réels. Les classeurs sont
+dans un Drive partagé et ne sont modifiables directement que par les admins
+globaux : un chef de projet qui pourrait éditer le Sheet pourrait s'ajouter des
+droits lui-même. La synchro Google Tasks reste celle du déployeur ; elle range une
+tâche dans le projet dont le nom égale celui de sa liste.
+
+**Écarté — exécuter en tant qu'utilisateur.** Chaque utilisateur devrait pouvoir
+modifier le Sheet, donc lire et changer tous les projets hors de l'app ; les labels
+Gmail diffèrent d'une boîte à l'autre ; une action importée des Tasks d'un
+utilisateur ne peut pas être cochée par un autre ; chacun accepte un écran de
+consentement large (Drive, Gmail, Tasks, annuaire). Ne règle pas non plus la
+dépendance au compte du déployeur, traitée par le Drive partagé et un second admin,
+éditeur du script, qui peut redéployer.
+
+**Écarté — un onglet de droits dans le seul `MyAssistant_Data`.** Moins de travail
+pour les mêmes droits, mais un projet ne s'archive pas, ne se transfère pas et ne
+sert pas de source Gemini isolément.
+
+**Écarté — rôles portés par les seules permissions Drive.** Obligerait à donner
+l'accès au Sheet, donc à contourner l'app.
+
+**Migration.** Un script découpe `ACTIONS` et `DECISIONS` de `MyAssistant_Data` en
+un classeur par projet (un par label utilisé), crée le registre et les tags à partir
+des labels Gmail actuels (en gardant leur ID pour la synchro), et inscrit le
+déployeur admin global et admin de chaque projet.
+
+**Étapes.** 1) `core` : registre, utilisateurs, membres, rôles (repris de planner) et
+script de migration. 2) backlog : droits côté serveur, sélecteur de projet, URL par
+projet. 3) écran Administration (utilisateurs, projets, membres, tags). 4) planner
+sur le même modèle, selon O-8. 5) synchro facultative des tags vers Gmail.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |
@@ -528,3 +594,4 @@ gris.
 | O-5 | Passer au plan B (projet Apps Script unique) ? | À rouvrir si les trois collages et le cloisonnement `ScriptProperties` créent une friction avérée. Neutraliserait D-002 et D-003. |
 | O-6 | Le GEM cible déréférence-t-il réellement une URL Drive/Gmail non attachée ? | Attacher un manifest qui ne contient qu'une URL vers une source autorisée portant un nonce unique, vérifier les permissions avec le même compte, demander précisément ce nonce au GEM et consigner prompt, pièces attachées, date, modèle et résultat. D-012 reste fail-closed tant qu'une nouvelle décision ne la remplace pas. |
 | O-7 | Qui produit et valide les `summary` et `synthese` publiés ? | Comparer saisie humaine, résumé extractif déterministe et modèle/API explicitement autorisé. Le renderer échoue si la représentation exigée par `niveauInjection` manque ; aucun titre ou extrait arbitraire n'est substitué silencieusement. |
+| O-8 | Le planning d'un projet vit-il dans le classeur du projet (onglets `Tasks`, `Resources`, `Versions` à côté de `ACTIONS`) ou reste-t-il un classeur séparé rattaché au projet par le registre ? | Proposé : même classeur, avec une seule liste de membres, et le lien action–tâche (D-026) devient interne au classeur. Revient sur les classeurs planning séparés de D-026 : à valider avec l'utilisateur. |
