@@ -1,10 +1,11 @@
 # MyAssistant — suite PMO assistée par IA (Google Apps Script)
 
 Outillage personnel d'un chef de projet transverse. 
-Trois modules Google Apps Script:
-- `rag` (découverte Drive/Gmail, génération de Markdown pour un GEM Gemini), 
-- `backlog` (actions PMO + connecteur notes de réunion),
-- `planner` (planning Gantt) — partagent une bibliothèque commune (`core`) et un référentiel de projets/thèmes/documents unique.
+Modules Google Apps Script, qui partagent une bibliothèque commune (`core`) :
+- `projects` (une seule arborescence de tâches par projet, Kanban et Gantt, un classeur par projet — en construction, DECISIONS.md D-030 ; remplacera `backlog` et `planner`),
+- `backlog` (actions et décisions PMO dans `MyAssistant_Data`, synchronisées avec Google Tasks — tourne jusqu'à la reprise des données dans `projects`),
+- `planner` (planning Gantt — même sort que `backlog`),
+- `rag` (découverte Drive/Gmail, génération de Markdown pour un GEM Gemini — gelé depuis D-020, plus d'évolution).
 
 **`ARCHITECTURE.md` est la spécification de référence.** Ce README ne fait qu'orienter ; toute question de conception (schéma du référentiel, règles d'or, definition of done) se répond là, pas ici.
 
@@ -13,9 +14,10 @@ Trois modules Google Apps Script:
 ```
 packages/
 ├── core/        # bibliothèque partagée, jamais déployée seule
-├── rag/         # découverte + scan Drive & Gmail + Markdown
-├── backlog/     # webapp actions PMO + connecteur notes de réunion
-└── planner/     # webapp planning Gantt (DHTMLX)
+├── projects/    # webapp tâches par projet : Kanban, Gantt, Activité (D-030)
+├── backlog/     # webapp actions/décisions PMO (sera retirée après reprise)
+├── planner/     # webapp planning Gantt (sera retirée après reprise)
+└── rag/         # découverte + scan Drive & Gmail + Markdown (gelé)
 scripts/         # outillage Node local (seed du référentiel, sync labels Gmail, dump de structure Docs)
 ```
 
@@ -35,7 +37,7 @@ npm run build        # produit packages/*/dist/*.gs
 2. Ouvrir ce fichier, tout sélectionner, tout copier.
 3. Dans l'éditeur Apps Script du module concerné (`script.google.com`), coller dans l'unique fichier `.gs` du projet (en remplaçant son contenu), enregistrer.
 4. Si `packages/<module>/appsscript.json` a changé : le recopier à la main dans le manifeste (**Paramètres du projet > afficher le fichier manifeste**) — il n'est jamais transporté par le build.
-5. Pour une webapp (`rag`, `backlog`, `planner`) : **Déployer > Gérer les déploiements > créer une nouvelle version**, sinon les visiteurs continuent de voir l'ancien code. Cette étape est notamment indispensable pour publier le sélecteur fermé de statut dans l'UI RAG.
+5. Pour une webapp (`projects`, `backlog`, `planner`, `rag`) : **Déployer > Gérer les déploiements > créer une nouvelle version**, sinon les visiteurs continuent de voir l'ancien code. Cette étape est notamment indispensable pour publier le sélecteur fermé de statut dans l'UI RAG.
 
 **Règle absolue : le flux est à sens unique.** Ne jamais modifier le code directement dans l'éditeur Apps Script — le prochain collage l'écraserait silencieusement. Un correctif se fait dans le repo, puis se recompile/recolle.
 
@@ -49,10 +51,8 @@ npm run build        # produit packages/*/dist/*.gs
 
 ## État
 
-Réécriture en cours vers l'architecture décrite dans `ARCHITECTURE.md` (monorepo TypeScript, référentiel partagé, graphe de liens). Points explicitement non vérifiés à ce stade — voir les commentaires d'en-tête des fichiers concernés avant de s'y appuyer :
+- `projects` est en construction : V1 figée dans DECISIONS.md D-030 (étapes et liste « Après V1 »). Son déploiement attend le point ouvert O-9 (partage dans le Drive partagé, consentement DSI).
+- `backlog` et `planner` reçoivent encore des correctifs et de petits ajouts ; les nouvelles fonctions vont dans `projects`.
+- `rag` est gelé (D-020) : le code reste, rien n'en dépend. `packages/rag/src/mail/` (ingestion Gmail par fils) n'a jamais été exécuté contre un vrai compte.
 
-- `packages/backlog/src/sync/index.ts` (connecteur notes de réunion, Docs API v1) : structure des checklists non confirmée contre un vrai document — préalable `scripts/dump-doc-structure.mjs` non encore fait.
-- `packages/rag/src/mail/` (ingestion Gmail par fils) : nouvelle fonctionnalité, jamais exécutée contre un vrai compte.
-- Les deux classeurs partagés (`MyAssistant_Reference` — config curatée ; `MyAssistant_Index` — registres générés, voir `ARCHITECTURE.md` §4.3bis) n'ont pas encore été créés/peuplés sur de vrais classeurs (`scripts/seed-referentiel.mjs`, ou `npm run templates` pour un import manuel).
-
-Suivi détaillé des tâches restantes : voir le [GitHub Project](https://github.com/users/pingouinos/projects/3) du dépôt.
+Suivi des tâches restantes : les [issues ouvertes](https://github.com/pingouinos/myassistant/issues) du dépôt ; celles préfixées `[projects]` portent la suite de l'app fusionnée.
