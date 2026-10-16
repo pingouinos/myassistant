@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : aa772ac — 2026-10-16T14:42:47.132Z
+ * Build   : c46eda7 — 2026-10-16T14:59:13.931Z
  */
-var BUILD_INFO = { sha: 'aa772ac', date: '2026-10-16T14:42:47.132Z' };
+var BUILD_INFO = { sha: 'c46eda7', date: '2026-10-16T14:59:13.931Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -100,6 +100,8 @@ var App = (() => {
       <button id="btnGanttView" data-view="gantt">Gantt</button>
     </div>
 
+    <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">\u27F3</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
+
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
@@ -108,7 +110,7 @@ var App = (() => {
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>\u{1F4E5} <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
-    <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>\u{1F465}</a>
+    <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">\u2699</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
@@ -260,6 +262,13 @@ var App = (() => {
       <button type="button" class="modal-close" id="btnCloseInbox">&times;</button>
     </div>
     <div class="modal-body">
+      <p class="inbox-summary" id="inboxSummary" hidden></p>
+      <div id="importedSection" hidden>
+        <h3 class="inbox-heading" data-i18n="inbox.importedTitle"></h3>
+        <p class="hint" data-i18n="inbox.importedHint"></p>
+        <div id="importedBody" class="inbox-list"></div>
+      </div>
+      <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
     </div>
@@ -1757,7 +1766,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 }
 .user-badge[hidden] { display: none; }
 .user-badge img { width: 100%; height: 100%; object-fit: cover; }
-.admin-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.admin-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #fff; color: #172b4d; font-size: 13px; font-weight: 600; }
+.admin-link:hover { background: #f1f2f4; }
 .admin-link[hidden] { display: none; }
 
 /* --- projects (D-030) : s\xE9lecteur de projet, sous-t\xE2ches, fiche avec Activit\xE9 --- */
@@ -1902,10 +1912,13 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-title a { margin-left: 6px; text-decoration: none; font-weight: 400; }
 .inbox-meta { font-size: 12px; color: #626f86; margin-top: 2px; }
 .inbox-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.inbox-actions select { height: 32px; max-width: 180px; }
+.inbox-actions select { height: 32px; padding: 0 8px; font-size: 13px; line-height: 30px; width: 160px; max-width: 160px; margin: 0; }
 .inbox-actions button { height: 32px; }
 .inbox-empty { padding: 24px; text-align: center; color: #626f86; }
 @media (max-width: 640px) { .inbox-item { grid-template-columns: 1fr; } .inbox-actions { justify-content: flex-start; } }
+.inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
+.inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
+#importedSection .inbox-heading { margin-top: 8px; }
 `;
 
   // src/ui/client.js
@@ -2060,6 +2073,11 @@ const STRINGS = {
     'inbox.filed': 'Rang\xE9e dans {project}.',
     'inbox.noProject': 'Tu n\\'es \xE9diteur d\\'aucun projet : rien ne peut \xEAtre rang\xE9.',
     'gtasks.syncNow': 'Synchroniser maintenant',
+    'gtasks.toolbar': 'Google Tasks',
+    'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
+    'admin.button': 'Administration',
+    'inbox.importedTitle': 'Import\xE9es dans un projet',
+    'inbox.importedHint': 'T\xE2ches de listes au nom d\\'un projet, rang\xE9es d\\'office par cette synchro. \xAB Ignorer \xBB les retire du projet sans les toucher dans Google.',
     'gtasks.syncing': 'Synchronisation\u2026',
     'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
     'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
@@ -2212,6 +2230,11 @@ const STRINGS = {
     'inbox.filed': 'Filed in {project}.',
     'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
     'gtasks.syncNow': 'Sync now',
+    'gtasks.toolbar': 'Google Tasks',
+    'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
+    'admin.button': 'Admin',
+    'inbox.importedTitle': 'Imported into a project',
+    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. \xAB Ignore \xBB removes them from the project without touching them in Google.',
     'gtasks.syncing': 'Syncing\u2026',
     'gtasks.auto': 'Automatic sync (every 15 min)',
     'gtasks.autoOn': 'Automatic sync on.',
@@ -3568,6 +3591,7 @@ function wireUserMenu() {
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
   document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('btnSyncToolbar').addEventListener('click', syncTasks);
   document.getElementById('btnOpenInbox').addEventListener('click', () => { menu.classList.remove('open'); openInbox(); });
   document.getElementById('inboxButton').addEventListener('click', openInbox);
   document.getElementById('btnCloseInbox').addEventListener('click', closeInbox);
@@ -3586,14 +3610,21 @@ function wireUserMenu() {
   });
 }
 
+/** Synchronise, puis montre ce qui vient d'arriver : import\xE9es d'office (\xE0 retirer si besoin) et \xAB \xC0 trier \xBB. */
 function syncTasks() {
-  const btn = document.getElementById('btnSyncTasks');
+  const buttons = [document.getElementById('btnSyncTasks'), document.getElementById('btnSyncToolbar')];
+  const label = document.getElementById('syncToolbarLabel');
+  const menuBtn = buttons[0];
   const out = document.getElementById('syncResult');
-  btn.disabled = true;
-  btn.textContent = t('gtasks.syncing');
+  const busy = on => {
+    buttons.forEach(b => { b.disabled = on; });
+    menuBtn.textContent = t(on ? 'gtasks.syncing' : 'gtasks.syncNow');
+    label.textContent = t(on ? 'gtasks.syncing' : 'gtasks.toolbar');
+  };
+  busy(true);
+  document.getElementById('userMenu').classList.remove('open');
   run('syncGoogleTasks').then(res => {
-    btn.disabled = false;
-    btn.textContent = t('gtasks.syncNow');
+    busy(false);
     const lines = [t('gtasks.done', {
       created: res.created,
       closed: res.closedInApp + res.closedInGoogle,
@@ -3603,13 +3634,16 @@ function syncTasks() {
     if (res.inbox) lines.push(t('gtasks.inbox', { count: res.inbox }));
     if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
     lines.push.apply(lines, res.errors);
-    setInboxCount(res.inbox);
     out.textContent = lines.join(' ');
     out.hidden = false;
+    inbox = res.inboxDetail;
+    imported = res.imported || [];
+    setInboxCount(inbox.tasks.length);
     if (currentCode) loadBoard(false);
+    if (imported.length || inbox.tasks.length) showInbox(lines.join(' '));
+    else showToast(lines.join(' '));
   }, err => {
-    btn.disabled = false;
-    btn.textContent = t('gtasks.syncNow');
+    busy(false);
     failure(err);
   });
 }
@@ -3617,6 +3651,8 @@ function syncTasks() {
 // --- \xAB \xC0 trier \xBB : t\xE2ches Google qu'aucun projet ne conna\xEEt encore ------------------
 
 let inbox = null;
+/** T\xE2ches import\xE9es d'office par la derni\xE8re synchro : on peut les retirer aussit\xF4t. */
+let imported = [];
 
 function setInboxCount(count) {
   document.getElementById('inboxCount').textContent = count || '';
@@ -3629,7 +3665,10 @@ function refreshInboxCount() {
 }
 
 function openInbox() {
+  imported = [];
   document.getElementById('inboxModal').classList.add('active');
+  document.getElementById('inboxSummary').hidden = true;
+  document.getElementById('importedSection').hidden = true;
   const body = document.getElementById('inboxBody');
   body.innerHTML = \`<div class="inbox-empty">\${escapeHtml(t('inbox.loading'))}</div>\`;
   run('listInbox').then(res => {
@@ -3638,6 +3677,39 @@ function openInbox() {
     renderInbox();
     if (res.errors.length) showToast(res.errors.join(' '), true);
   }, err => { closeInbox(); failure(err); });
+}
+
+/** Apr\xE8s une synchro : le r\xE9sum\xE9, les t\xE2ches import\xE9es d'office, puis \xAB \xC0 trier \xBB, sans relire les listes. */
+function showInbox(summary) {
+  document.getElementById('inboxModal').classList.add('active');
+  const box = document.getElementById('inboxSummary');
+  box.textContent = summary || '';
+  box.hidden = !summary;
+  renderImported();
+  renderInbox();
+}
+
+function renderImported() {
+  const section = document.getElementById('importedSection');
+  section.hidden = !imported.length;
+  const body = document.getElementById('importedBody');
+  body.innerHTML = imported.map((task, i) => \`<div class="inbox-item" data-index="\${i}">
+      <div><div class="inbox-title">\${escapeHtml(task.title)}</div><div class="inbox-meta">\${escapeHtml(task.projectName)}</div></div>
+      <div class="inbox-actions">
+        <button type="button" class="btn-secondary imported-remove" title="\${escapeHtml(t('action.removeFromProjectTitle'))}">\${escapeHtml(t('inbox.dismiss'))}</button>
+      </div>
+    </div>\`).join('');
+  body.querySelectorAll('.inbox-item').forEach(row => {
+    const task = imported[Number(row.dataset.index)];
+    row.querySelector('.imported-remove').addEventListener('click', e => {
+      e.target.disabled = true;
+      run('deleteTask', task.code, task.id, true).then(() => {
+        imported = imported.filter(x => x !== task);
+        renderImported();
+        if (task.code === currentCode) loadBoard(false);
+      }, err => { e.target.disabled = false; failure(err); });
+    });
+  });
 }
 
 function closeInbox() {
@@ -7790,6 +7862,7 @@ ${stack}`
     let pushBudget = MAX_PUSH_PER_RUN;
     const taken = (except) => knownSourceIds(rowsByCode, except);
     const results = [];
+    const imported = [];
     opened.forEach((p) => {
       const code = p.entry.code;
       const result = {
@@ -7840,6 +7913,7 @@ ${stack}`
           rowsByCode[code] = rows.concat(created, next);
           googleUpdates = plan.googleUpdates;
           result.created = created.length;
+          created.forEach((t) => imported.push({ code, projectName: p.entry.name, id: t.id, title: t.title }));
           result.closedInApp = closed.length;
           result.reopenedInApp = plan.appUpdates.length - closed.length;
           result.nextOccurrences = next.length;
@@ -7908,6 +7982,7 @@ ${stack}`
         errors.push(`${p.entry.name} : ${e.message}`);
       }
     }
+    const inbox = buildInbox(opened, google, matches, rowsByCode, []);
     const sum = (k) => results.reduce((n, r) => n + r[k], 0);
     return {
       account,
@@ -7922,12 +7997,17 @@ ${stack}`
       nextOccurrences: sum("nextOccurrences"),
       pushed: sum("pushed"),
       updatedInGoogle: sum("updatedInGoogle"),
-      inbox: inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).length,
+      inbox: inbox.tasks.length,
+      inboxDetail: inbox,
+      imported,
       errors
     };
   }
   function listInbox() {
     const { opened, google, matches, rowsByCode, errors } = loadContext(true);
+    return buildInbox(opened, google, matches, rowsByCode, errors);
+  }
+  function buildInbox(opened, google, matches, rowsByCode, errors) {
     const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map((t) => ({
       listId: t.listId,
       id: t.id,
@@ -7941,7 +8021,7 @@ ${stack}`
       code: p.entry.code,
       name: p.entry.name,
       color: p.entry.color,
-      lots: rowsByCode[p.entry.code].filter((r) => r.status !== "deleted" && !r.parentId && !isDone(r.state)).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((r) => ({ id: r.id, title: r.title }))
+      lots: (rowsByCode[p.entry.code] || []).filter((r) => r.status !== "deleted" && !r.parentId && !isDone(r.state)).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((r) => ({ id: r.id, title: r.title }))
     }));
     return { tasks, projects, errors };
   }
