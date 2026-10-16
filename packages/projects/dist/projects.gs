@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 6d47349 — 2026-10-16T12:18:31.530Z
+ * Build   : 7f6ab7e — 2026-10-16T12:57:49.040Z
  */
-var BUILD_INFO = { sha: '6d47349', date: '2026-10-16T12:18:31.530Z' };
+var BUILD_INFO = { sha: '7f6ab7e', date: '2026-10-16T12:57:49.040Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -27,18 +27,7628 @@ var App = (() => {
   // src/main.ts
   var main_exports = {};
   __export(main_exports, {
-    doGet: () => doGet
+    api: () => api,
+    doGet: () => doGet,
+    onGoogleTasksTimer: () => onGoogleTasksTimer
   });
 
   // src/ui/index.html
-  var ui_default = '<!DOCTYPE html>\n<html>\n  <head>\n    <base target="_top">\n    <style>\n      body { font-family: system-ui, sans-serif; margin: 0; padding: 32px 16px; background: #f4f5f7; color: #172b4d; }\n      main { max-width: 560px; margin: 0 auto; }\n      small { color: #6b778c; }\n    </style>\n  </head>\n  <body>\n    <main>\n      <h1>MyAssistant Projects</h1>\n      <p>Backlog et planning r\xE9unis par projet. En construction.</p>\n      <small>Build __BUILD__</small>\n    </main>\n  </body>\n</html>\n';
+  var ui_default = `<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css"
+      onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
+<style>/*__CSS__*/</style>
+<style>/*__GANTT_CSS__*/</style>
+</head>
+<body>
+<header>
+  <div class="logo-area">
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
+    <select id="projectSelect" class="project-select" data-i18n-title="project.switch"></select>
+    <span id="roleBadge" class="role-badge" hidden></span>
+  </div>
+
+  <div class="filters-area" id="boardTools" hidden>
+    <div class="search-box">
+      <span class="search-icon">\u2315</span>
+      <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder">
+    </div>
+    <div class="filter-anchor">
+      <button type="button" class="btn-filter" id="btnFilters">
+        <span class="filter-icon">\u2630</span><span data-i18n="filter.button"></span><span class="filter-count" id="filterCount"></span>
+      </button>
+      <div class="filter-panel" id="filterPanel">
+        <div class="filter-panel-head">
+          <span data-i18n="filter.button"></span>
+          <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.lot"></span></div>
+          <div class="filter-list" id="lotMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.tags"></span></div>
+          <div class="filter-list" id="tagMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.priority"></span></div>
+          <div class="filter-list" id="priorityMenu"></div>
+        </div>
+        <div class="filter-section">
+          <div class="filter-section-title"><span data-i18n="filter.owner"></span></div>
+          <div class="filter-list" id="ownerMenu"></div>
+        </div>
+      </div>
+    </div>
+
+    <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
+      <option value="collapsed" data-i18n="subtasks.collapsed"></option>
+      <option value="expanded" data-i18n="subtasks.expanded"></option>
+      <option value="separate" data-i18n="subtasks.separate"></option>
+    </select>
+
+    <select id="sortSelect" class="sort-select" data-i18n-title="sort.title">
+      <option value="priority" data-i18n="sort.priority"></option>
+      <option value="due" data-i18n="sort.due"></option>
+      <option value="order" data-i18n="sort.order"></option>
+    </select>
+
+    <div class="view-toggle">
+      <button id="btnKanbanView" class="active" data-view="kanban">Kanban</button>
+      <button id="btnGanttView" data-view="gantt">Gantt</button>
+    </div>
+
+    <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
+  </div>
+  <div class="header-end">
+    <div class="lang-switch" id="lang-switch">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <a id="adminLink" class="btn-icon admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden>\u{1F465}</a>
+    <div class="user-anchor">
+      <button type="button" id="userBadge" class="user-badge" hidden></button>
+      <div class="user-menu" id="userMenu">
+        <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-section">
+          <div class="filter-section-title" data-i18n="gtasks.title"></div>
+          <p class="hint" data-i18n="gtasks.hint"></p>
+          <button type="button" class="btn-secondary" id="btnSyncTasks" data-i18n="gtasks.syncNow"></button>
+          <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+          <p class="hint" id="syncResult" hidden></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div id="loadingOverlay" class="loading-overlay visible" role="status">
+    <div class="spinner"></div>
+    <span data-i18n="toast.loading"></span>
+  </div>
+  <div id="emptyState" class="empty-state" hidden></div>
+  <div id="kanbanView" class="kanban-board"></div>
+  <div id="ganttView" class="gantt-view" hidden></div>
+</main>
+
+<!-- D\xE9tail d'une carte, \xE0 la ClickUp : champs \xE0 gauche, Activit\xE9 \xE0 droite. -->
+<div class="modal-overlay" id="taskModal">
+  <div class="modal modal-task">
+    <div class="modal-header">
+      <div class="task-head">
+        <div class="breadcrumb" id="taskBreadcrumb"></div>
+        <input type="text" id="inputTitle" class="title-input" maxlength="300" data-i18n-placeholder="placeholder.title">
+        <a id="taskSourceLink" class="source-link-row" target="_blank" rel="noopener" hidden></a>
+      </div>
+      <button type="button" class="modal-close" id="btnCloseTask">&times;</button>
+    </div>
+    <div class="task-body modal-body">
+      <div class="task-main">
+        <input type="hidden" id="editTaskId" value="">
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label for="inputState" data-i18n="form.state"></label>
+            <select id="inputState"></select>
+          </div>
+          <div class="form-group">
+            <label for="inputPriority" data-i18n="form.priority"></label>
+            <select id="inputPriority">
+              <option value="P0">P0</option><option value="P1">P1</option><option value="P2" selected>P2</option><option value="P3">P3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inputDue" data-i18n="form.due"></label>
+            <input type="date" id="inputDue">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="form.owner"></label>
+          <div id="inputOwnerPicker" class="chip-picker owner-picker"></div>
+        </div>
+
+        <div class="form-group">
+          <label data-i18n="form.tags"></label>
+          <div id="inputTagsPicker" class="chip-picker"></div>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label for="inputParent" data-i18n="form.parent"></label>
+            <select id="inputParent"></select>
+          </div>
+          <div class="form-group">
+            <label for="inputFrequency" data-i18n="form.frequency"></label>
+            <select id="inputFrequency"></select>
+          </div>
+          <div class="form-group">
+            <label data-i18n="form.nature"></label>
+            <div id="inputTypePicker" class="chip-picker"></div>
+          </div>
+        </div>
+
+        <div class="planning-box">
+          <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
+          <div class="form-row form-row-3" id="planningFields">
+            <div class="form-group">
+              <label for="inputStart" data-i18n="form.start"></label>
+              <input type="date" id="inputStart">
+            </div>
+            <div class="form-group">
+              <label for="inputEnd" data-i18n="form.end"></label>
+              <input type="date" id="inputEnd">
+            </div>
+            <div class="form-group">
+              <label for="inputProgress" data-i18n="form.progress"></label>
+              <input type="number" id="inputProgress" min="0" max="100" step="5">
+            </div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="inputMilestone"> <span data-i18n="form.milestone"></span></label>
+          <p class="hint" id="rollupHint" hidden></p>
+        </div>
+
+        <div class="form-group">
+          <label for="inputDescription" data-i18n="form.description"></label>
+          <textarea id="inputDescription" rows="4" data-i18n-placeholder="placeholder.description"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label><span data-i18n="form.links"></span> <span id="linksCount"></span></label>
+          <div id="linksGrid" class="links-grid"></div>
+          <div id="linkAddForm" class="link-add-form" hidden>
+            <input type="url" id="inputLinkUrl" data-i18n-placeholder="links.urlPlaceholder">
+            <input type="text" id="inputLinkTitle" data-i18n-placeholder="links.titlePlaceholder">
+            <button type="button" class="btn-primary" id="btnAddLink" data-i18n="links.addButton"></button>
+          </div>
+        </div>
+
+        <div class="form-group" id="subtasksBox">
+          <label><span data-i18n="form.subtasks"></span> <span id="subtasksCount"></span></label>
+          <ul id="subtasksList" class="subtask-list"></ul>
+          <input type="text" id="inputNewSubtask" class="subtask-add" data-i18n-placeholder="subtasks.addPlaceholder">
+        </div>
+      </div>
+
+      <aside class="task-activity">
+        <h4 data-i18n="activity.title"></h4>
+        <div class="comment-box">
+          <textarea id="inputComment" rows="2" data-i18n-placeholder="activity.placeholder"></textarea>
+          <button type="button" class="btn-primary" id="btnAddComment" data-i18n="activity.send"></button>
+        </div>
+        <ul id="activityList" class="activity-list"></ul>
+      </aside>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
+      <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
+      <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>
+<script>
+  if (typeof window.gantt === 'undefined') {
+    document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\\/script>');
+  }
+<\/script>
+<script>/*__BOOT__*/<\/script>
+<script>/*__GANTT_JS__*/<\/script>
+<script>/*__JS__*/<\/script>
+</body>
+</html>
+`;
+
+  // src/ui/styles.css
+  var styles_default = `/* Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */
+:root {
+  --bg-primary: #f4f6f9;
+  --panel-bg: #ffffff;
+  --text-main: #1f2937;
+  --text-muted: #6b7280;
+  --border-color: #d1d5db;
+  --primary-color: #2563eb;
+  --primary-hover: #1d4ed8;
+}
+
+.lang-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  overflow: hidden;
+  height: 34px;
+}
+.lang-btn {
+  background: white;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.lang-btn.active { background: var(--primary-color); color: #fff; }
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+header {
+  background: var(--panel-bg);
+  border-bottom: 1px solid #e5e7eb;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.logo-area h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.filters-area {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-grow: 1;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+}
+
+.search-input { height: 34px; width: 150px; }
+
+/* \xC9crans \xE9troits (~14") : header/.filters-area passent d\xE9j\xE0 \xE0 la ligne
+   (flex-wrap ci-dessus) \u2014 on r\xE9duit juste la recherche pour limiter le
+   nombre de retours \xE0 la ligne n\xE9cessaires. */
+@media (max-width: 900px) {
+  .search-input { width: 110px; }
+}
+
+.filter-group label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+input,
+button,
+select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+  font-size: 0.825rem;
+  outline: none;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--primary-color);
+}
+
+.custom-dropdown-btn {
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.825rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 130px;
+  height: 34px;
+  user-select: none;
+}
+
+.custom-dropdown-btn:hover {
+  border-color: #9ca3af;
+}
+
+.custom-dropdown-btn::after {
+  content: "\u25BC";
+  font-size: 0.6rem;
+  color: var(--text-muted);
+}
+
+.custom-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 4px;
+  background: white;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15);
+  z-index: 999;
+  min-width: 180px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.custom-dropdown-menu.show {
+  display: block !important;
+}
+
+.dropdown-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-main);
+}
+
+.dropdown-item:hover {
+  background: #f3f4f6;
+}
+
+.dropdown-item input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: var(--primary-color);
+  width: 14px;
+  height: 14px;
+}
+
+.btn-primary {
+  background-color: var(--primary-color);
+  color: white;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+  height: 34px;
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover);
+}
+
+.view-toggle {
+  display: flex;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  overflow: hidden;
+  height: 34px;
+}
+
+.view-toggle button {
+  border: none;
+  border-radius: 0;
+  background: white;
+  cursor: pointer;
+  padding: 6px 12px;
+  color: var(--text-muted);
+  height: 100%;
+}
+
+.view-toggle button.active {
+  background: #e0e7ff;
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+main {
+  flex: 1;
+  padding: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 58px);
+}
+
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(250px, 1fr));
+  gap: 14px;
+  height: 100%;
+  align-items: stretch;
+  overflow-x: auto;
+}
+
+.kanban-col {
+  background: #ebedf0;
+  border-radius: 8px;
+  padding: 10px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  transition: background 0.2s;
+  overflow: hidden;
+}
+
+.kanban-col.drag-over {
+  background: #dbeafe;
+  border: 2px dashed #2563eb;
+}
+
+.kanban-col-header {
+  font-weight: 700;
+  font-size: 0.875rem;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #374151;
+  flex-shrink: 0;
+}
+
+.kanban-col-count {
+  background: #d1d5db;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+}
+
+.kanban-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+}
+
+.card {
+  position: relative;
+  background: white;
+  border-radius: 6px;
+  padding: 10px 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  cursor: move;
+  transition: transform 0.15s, box-shadow 0.15s;
+  border-left: 4px solid #3b82f6;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.12);
+}
+
+.card.dragging {
+  opacity: 0.3;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  padding-right: 20px;
+}
+
+.card-title {
+  font-weight: 500;
+  font-size: 0.85rem;
+  margin: 6px 0;
+  line-height: 1.35;
+  color: #1f2937;
+  word-break: break-word;
+}
+
+.card-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.tag {
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #f3f4f6;
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.tag-freq {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.tag-nature {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+
+
+
+
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  border-top: 1px solid #f3f4f6;
+  padding-top: 6px;
+  margin-top: 4px;
+}
+
+.btn-edit-card {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  opacity: 0.4;
+  transition: opacity 0.2s;
+  padding: 2px;
+}
+
+.card:hover .btn-edit-card {
+  opacity: 1;
+}
+
+.tooltip-icon {
+  display: inline-block;
+  margin-left: 4px;
+  cursor: help;
+  font-size: 0.8rem;
+}
+
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #1f2937;
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  white-space: pre-wrap;
+  max-width: 240px;
+  width: max-content;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2);
+  z-index: 100;
+  pointer-events: none;
+  margin-bottom: 6px;
+}
+
+.prio-P0 {
+  border-left-color: #7f1d1d;
+}
+
+.prio-Haute,
+.prio-High,
+.prio-P1 {
+  border-left-color: #ef4444;
+}
+
+.prio-Moyenne,
+.prio-Medium,
+.prio-P2 {
+  border-left-color: #f59e0b;
+}
+
+.prio-Basse,
+.prio-Low,
+.prio-P3 {
+  border-left-color: #10b981;
+}
+
+.table-container {
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  overflow: auto;
+  height: 100%;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+th,
+td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+th {
+  background: #f9fafb;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+}
+
+tbody tr:hover {
+  background: #f9fafb;
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.modal-overlay.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal {
+  background: white;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 550px;
+  padding: 20px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.settings-install-row {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+.settings-install-row strong { display: block; font-size: 0.85rem; margin-bottom: 3px; }
+
+.settings-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  margin: 0 0 8px;
+}
+
+.setup-report { margin-top: 8px; font-size: 0.78rem; }
+.setup-report ul { margin: 4px 0 0; padding-left: 18px; }
+.setup-report .ok { color: #15803d; }
+.setup-report .ko { color: #b91c1c; }
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+
+.form-group label {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 80px;
+  line-height: 1.45;
+  font-family: inherit;
+}
+
+.form-group {
+  margin-bottom: 10px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+#toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #1f2937;
+  color: white;
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: none;
+  z-index: 2000;
+}
+
+/* ----------------------------------------------------------------------
+   D\xE9cisions (\xA77, D-014). \`display: contents\` sur les conteneurs de mode :
+   ils groupent les filtres sans s'interposer dans le flex de .filters-area,
+   qui continue donc d'aligner les .filter-group comme avant.
+   ---------------------------------------------------------------------- */
+.mode-pane { display: contents; }
+.mode-pane[style*="none"] { display: none !important; }
+
+.mode-switch { display: flex; gap: 4px; margin-right: 12px; }
+.mode-switch button {
+  padding: 6px 14px; border: 1px solid #d1d5db; background: #fff;
+  border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+}
+.mode-switch button.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+
+/* Statuts de d\xE9cision : couleurs porteuses de sens, pas d\xE9coratives \u2014
+   \`superseded\` et \`revoked\` doivent se distinguer d'un coup d'oeil d'une
+   d\xE9cision en vigueur. */
+.dec-candidate { background: #eff6ff; color: #1d4ed8; }
+.dec-confirmed { background: #ecfdf5; color: #047857; }
+.dec-superseded { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }
+.dec-revoked { background: #fef2f2; color: #b91c1c; text-decoration: line-through; }
+
+.frozen-banner {
+  margin: 0 20px 12px; padding: 8px 12px; border-radius: 6px;
+  background: #f3f4f6; color: #374151; font-size: 0.8rem; border-left: 3px solid #9ca3af;
+}
+
+.source-link {
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.source-link-row {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #2563eb;
+}
+
+/* ----------------------------------------------------------------------
+   Formulaires d'\xE9dition (actions, d\xE9cisions) : une seule apparence pour
+   tous les champs, textes longs compris.
+   ---------------------------------------------------------------------- */
+.modal.modal-wide {
+  max-width: 760px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+  border-radius: 12px;
+}
+
+.modal-wide .modal-header {
+  padding: 18px 22px 12px;
+  margin: 0;
+  border-bottom: 1px solid #eef0f3;
+  align-items: flex-start;
+}
+
+.modal-wide .modal-header h3 {
+  font-size: 1.05rem;
+}
+
+.modal-close {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--text-muted);
+  padding: 2px 6px;
+}
+.modal-close:hover { color: var(--text-main); }
+
+.modal-body {
+  padding: 16px 22px;
+  overflow-y: auto;
+}
+
+.modal-wide > .modal-footer {
+  margin: 0;
+  padding: 12px 22px;
+  border-top: 1px solid #eef0f3;
+  background: #fafbfc;
+  border-radius: 0 0 12px 12px;
+}
+
+.modal-body .form-group {
+  margin-bottom: 14px;
+}
+
+.modal-body .form-group > label {
+  font-size: 0.68rem;
+  letter-spacing: 0.03em;
+  margin-bottom: 5px;
+}
+
+.modal-body input[type="text"],
+.modal-body input[type="date"],
+.modal-body select,
+.modal-body textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-family: inherit;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.modal-body input[type="text"],
+.modal-body input[type="date"],
+.modal-body select {
+  height: 38px;
+}
+
+.modal-body textarea {
+  min-height: 0;
+  resize: vertical;
+}
+
+.modal-body input[type="text"]:focus,
+.modal-body input[type="date"]:focus,
+.modal-body select:focus,
+.modal-body textarea:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.modal-body input:disabled,
+.modal-body select:disabled,
+.modal-body textarea:disabled {
+  background: #f3f4f6;
+  color: var(--text-muted);
+}
+
+.form-row.form-row-3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .form-row, .form-row.form-row-3 { grid-template-columns: 1fr; }
+}
+
+.btn-secondary {
+  background: #fff;
+  border: 1px solid var(--border-color);
+  height: 34px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.btn-secondary:hover { background: #f3f4f6; }
+
+.source-link-row {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--primary-color);
+  text-decoration: none;
+}
+.source-link-row:hover { text-decoration: underline; }
+
+/* Pastilles de labels Gmail : couleur d'origine du label quand il en a une. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip-sm {
+  padding: 1px 7px;
+  font-size: 0.68rem;
+}
+
+.chip-project {
+  font-weight: 700;
+}
+
+.chip-picker {
+  position: relative;
+}
+
+.chip-picker .tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: #fff;
+  cursor: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.chip-picker .tag-input:focus-within {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.chip-picker .tag-selected {
+  display: contents;
+}
+
+.modal-body .chip-picker input.tag-typed {
+  flex: 1;
+  min-width: 140px;
+  width: auto;
+  height: 28px;
+  padding: 0 2px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.chip-picker .chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 0 0 4px;
+  height: auto;
+  opacity: 0.75;
+}
+.chip-picker .chip-remove:hover { opacity: 1; }
+
+.chip-picker .chip.outside {
+  border-style: dashed;
+  background: #fff;
+}
+
+.chip-picker .tag-suggest {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+.chip-picker .tag-option {
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chip-picker .tag-option:hover,
+.chip-picker .tag-option.active {
+  background: #eef2ff;
+}
+
+.chip-picker .tag-empty {
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.chip-picker.disabled .tag-input {
+  background: #f3f4f6;
+  cursor: default;
+}
+
+.chip-notice:empty { display: none; }
+.chip-notice { margin-top: 4px; }
+
+.chip-empty {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.chip-empty.error {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.chip-account {
+  margin-top: 6px;
+  padding: 0 4px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Owner : suggestions de l'annuaire sous le champ (\xAB @\u2026 \xBB). */
+.owner-picker .tag-option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.owner-picker .owner-email {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.owner-picker .tag-empty.error {
+  color: #b91c1c;
+}
+
+.owner-picker .tag-suggest {
+  right: auto;
+  min-width: 100%;
+  width: max-content;
+  max-width: 420px;
+}
+
+/* Porteurs : chip \xAB personne \xBB, comme dans Google Sheets / Docs. */
+.chip.person-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  background: #e8f0fe;
+  border-color: #d2e3fc;
+  color: #174ea6;
+  border-radius: 999px;
+}
+
+.chip.person-chip.no-email {
+  background: #f1f3f4;
+  border-color: #e0e0e0;
+  color: var(--text-main);
+}
+
+.person-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.person-chip.no-email .person-avatar {
+  background: #9aa0a6;
+}
+
+.person-inline {
+  white-space: nowrap;
+}
+
+/* ===========================================================================
+   Th\xE8me \xAB Trello \xBB : fond de tableau color\xE9, en-t\xEAte translucide, colonnes
+   grises arrondies, cartes blanches plates, un seul bouton Filtres.
+   =========================================================================== */
+:root {
+  --trello-text: #172b4d;
+  --trello-subtle: #44546f;
+  --trello-list: #f1f2f4;
+  --trello-blue: #0c66e4;
+  --text-main: #172b4d;
+  --text-muted: #626f86;
+  --primary-color: #0c66e4;
+  --primary-hover: #0055cc;
+}
+
+* {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Noto Sans", "Ubuntu", "Droid Sans", "Helvetica Neue", sans-serif;
+}
+
+body {
+  background: linear-gradient(135deg, #0c66e4 0%, #5e4db2 100%);
+  color: var(--trello-text);
+  font-size: 14px;
+}
+
+header {
+  background: rgba(0, 0, 0, 0.32);
+  border-bottom: none;
+  padding: 8px 16px;
+  backdrop-filter: blur(6px);
+  /* Le flou cr\xE9e un contexte d'empilement : sans z-index, le panneau Filtres passerait sous le tableau. */
+  position: relative;
+  z-index: 50;
+}
+
+.logo-area h1 {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.filters-area {
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-pane {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+header button,
+header .view-toggle {
+  height: 32px;
+}
+
+.mode-switch button,
+.view-toggle button,
+.btn-filter,
+.btn-icon,
+.lang-btn {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border: none;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.mode-switch button:hover,
+.view-toggle button:hover,
+.btn-filter:hover,
+.btn-icon:hover,
+.lang-btn:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.mode-switch button.active,
+.view-toggle button.active,
+.lang-btn.active {
+  background: #fff;
+  color: var(--trello-text);
+  font-weight: 600;
+}
+
+.view-toggle,
+.lang-switch {
+  border: none;
+  border-radius: 4px;
+  gap: 2px;
+  background: transparent;
+}
+
+.lang-switch { height: 32px; border-radius: 4px; }
+
+.view-toggle button { border-radius: 4px; }
+
+.btn-primary {
+  background: #fff;
+  color: var(--trello-text);
+  border-radius: 4px;
+  height: 32px;
+  padding: 0 12px;
+}
+
+.btn-primary:hover { background: #dcdfe4; }
+
+/* Recherche unique, toujours visible. */
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 9px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.search-box .search-input {
+  height: 32px;
+  width: 220px;
+  padding-left: 28px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  color: #fff;
+  font-size: 14px;
+  transition: background 0.15s, width 0.15s;
+}
+
+.search-box .search-input::placeholder { color: rgba(255, 255, 255, 0.8); }
+
+.search-box .search-input:focus {
+  background: #fff;
+  color: var(--trello-text);
+  width: 280px;
+  border-color: #fff;
+}
+
+.search-box:focus-within .search-icon { color: var(--trello-subtle); }
+
+@media (max-width: 900px) {
+  .search-box .search-input, .search-box .search-input:focus { width: 150px; }
+}
+
+/* Bouton et panneau \xAB Filtres \xBB. */
+.filter-anchor { position: relative; }
+
+.btn-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 4px;
+}
+
+.btn-filter.active { background: #fff; color: var(--trello-text); }
+
+.filter-count {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--trello-blue);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.filter-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000;
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+  color: var(--trello-text);
+}
+
+.filter-panel.show { display: block; }
+
+.filter-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--trello-subtle);
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #dcdfe4;
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--trello-blue);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+  height: auto;
+}
+
+.link-btn:hover { text-decoration: underline; }
+
+.filter-section { padding: 8px 0 4px; }
+
+.filter-section-title {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--trello-subtle);
+  margin-bottom: 4px;
+}
+
+.filter-summary { font-weight: 400; color: var(--text-muted); }
+
+.filter-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.filter-list .dropdown-item {
+  font-size: 14px;
+  padding: 4px 6px;
+  color: var(--trello-text);
+}
+
+/* Colonnes. */
+main { padding: 12px 12px 0; }
+
+.kanban-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.kanban-col {
+  flex: 0 0 272px;
+  max-height: 100%;
+  height: auto;
+  background: var(--trello-list);
+  border-radius: 12px;
+  padding: 8px 8px 4px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+}
+
+.kanban-col.drag-over {
+  background: #e9f2ff;
+  border: none;
+  box-shadow: 0 0 0 2px var(--trello-blue);
+}
+
+.kanban-col-header {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--trello-text);
+  padding: 4px 8px 8px;
+  margin: 0;
+}
+
+.kanban-col-count {
+  background: transparent;
+  color: var(--trello-subtle);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.kanban-cards {
+  gap: 8px;
+  padding: 0 0 4px;
+}
+
+/* Cartes. */
+.card {
+  border-left: none;
+  border-radius: 8px;
+  padding: 8px 12px 6px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  transition: outline-color 0.1s;
+}
+
+.card:hover {
+  transform: none;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  outline-color: var(--trello-blue);
+}
+
+.card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding-right: 22px;
+}
+
+.card-labels .chip {
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  padding: 0 8px;
+  min-height: 16px;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  margin: 0 0 4px;
+  color: var(--trello-text);
+  padding-right: 18px;
+}
+
+.card-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 22px;
+  font-size: 12px;
+  color: var(--trello-subtle);
+}
+
+.badge-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 18px;
+}
+
+.badge-item.due-late { background: #c9372c; color: #fff; }
+.badge-item.due-soon { background: #f5cd47; color: var(--trello-text); }
+.badge-item.due-done { background: #1f845a; color: #fff; }
+.badge-item.prio-high { color: #c9372c; font-weight: 600; }
+
+.card-badges .source-link { text-decoration: none; font-size: 12px; }
+
+.card-members {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.member {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -4px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--trello-blue);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.member.no-email { background: #8590a2; }
+
+.btn-edit-card {
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f1f2f4;
+  color: var(--trello-subtle);
+  font-size: 13px;
+  opacity: 0;
+  padding: 0;
+}
+
+.card:hover .btn-edit-card { opacity: 1; }
+.btn-edit-card:hover { background: #dcdfe4; }
+
+/* Supprimer \xE0 gauche du pied de la modale, loin d'Enregistrer. */
+.btn-danger {
+  margin-right: auto;
+  padding: 8px 14px;
+  border: 1px solid #f87168;
+  border-radius: 6px;
+  background: #fff;
+  color: #ae2e24;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-danger:hover { background: #ffeceb; }
+
+/* Vue tableau sur le fond color\xE9. */
+.table-container { border: none; border-radius: 12px; }
+th { color: var(--trello-subtle); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
+td { color: var(--trello-text); }
+
+/* Logo devant le titre, comme le planner. */
+.logo-area h1 { display: inline-flex; align-items: center; gap: 8px; }
+.logo-icon { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* Premier chargement sans liste en cache : voile et spinner sur le tableau. */
+main { position: relative; }
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  z-index: 20;
+}
+.loading-overlay.visible { display: flex; }
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: backlog-spin .8s linear infinite;
+}
+@keyframes backlog-spin { to { transform: rotate(360deg); } }
+
+/* Liens de la carte : mini-vignettes cliquables sans ouvrir la carte. */
+.card-links { display: flex; gap: 4px; margin-top: 8px; align-items: center; }
+.mini-link {
+  width: 44px; height: 30px; border-radius: 5px; border: 1px solid #e5e7eb;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; text-decoration: none;
+}
+a.mini-link:hover { border-color: var(--primary-color); }
+.mini-more { font-size: 11px; color: var(--text-muted); margin-left: 2px; }
+
+/* Fiche : grille de vignettes, ajout par URL. */
+.links-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.link-tile { position: relative; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden; background: #fff; }
+.link-tile:hover { box-shadow: 0 0 0 2px var(--primary-color); }
+.link-tile > a { display: block; color: inherit; text-decoration: none; }
+.link-thumb { position: relative; height: 70px; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+.link-tag { position: absolute; left: 8px; bottom: 6px; font-size: 10px; font-weight: 700; color: #fff; padding: 1px 6px; border-radius: 4px; }
+.link-cap { display: block; padding: 7px 9px; min-width: 0; }
+.link-cap b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.link-cap span { font-size: 11px; color: var(--text-muted); }
+.link-cap .link-rename { width: 100%; font-size: 12.5px; padding: 2px 4px; }
+.link-acts { position: absolute; top: 6px; right: 6px; display: none; gap: 4px; z-index: 1; }
+.link-tile:hover .link-acts, .link-tile:focus-within .link-acts { display: flex; }
+.link-acts button {
+  width: 24px; height: 24px; border: none; border-radius: 6px; background: #fff; cursor: pointer;
+  font-size: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); padding: 0;
+}
+.link-add-tile {
+  min-height: 110px; border: 2px dashed #cbd5e1; border-radius: 10px; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--primary-color); font-weight: 600; font-size: 13px;
+}
+.link-add-tile:hover { border-color: var(--primary-color); }
+.link-add-form { display: flex; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 10px; flex-wrap: wrap; }
+.link-add-form input { flex: 1 1 200px; min-width: 0; }
+.link-add-form input#inputLinkTitle { flex: .7 1 140px; }
+
+/* Tri des cartes : m\xEAme habillage que le bouton \xAB Filtres \xBB. */
+.sort-select {
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sort-select:hover { background: rgba(255, 255, 255, 0.32); }
+.sort-select option { color: var(--trello-text); background: #fff; }
+
+/* Utilisateur connect\xE9, en haut \xE0 droite apr\xE8s les r\xE9glages : photo Google ou initiales. */
+.user-badge {
+  width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #0079bf; color: #fff; font-size: 12px; font-weight: 600;
+  overflow: hidden; cursor: default; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+.user-badge[hidden] { display: none; }
+.user-badge img { width: 100%; height: 100%; object-fit: cover; }
+.admin-link { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.admin-link[hidden] { display: none; }
+
+/* --- projects (D-030) : s\xE9lecteur de projet, sous-t\xE2ches, fiche avec Activit\xE9 --- */
+[hidden] { display: none !important; }
+
+.project-select {
+  height: 32px; max-width: 260px; padding: 0 8px; border: none; border-radius: 4px;
+  background: rgba(255, 255, 255, 0.2); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+.project-select:hover { background: rgba(255, 255, 255, 0.32); }
+.project-select option { color: var(--trello-text); background: #fff; }
+.role-badge {
+  font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25); color: #fff; text-transform: uppercase; letter-spacing: .03em;
+}
+.role-badge.role-viewer { background: #f5cd47; color: var(--trello-text); }
+.logo-area { display: flex; align-items: center; gap: 10px; }
+.header-end { display: flex; align-items: center; gap: 10px; }
+
+.filter-item { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 4px 6px; cursor: pointer; border-radius: 4px; }
+.filter-item:hover { background: #f1f2f4; }
+.filter-empty { font-size: 13px; color: var(--text-muted); padding: 4px 6px; }
+.btn-filter.has-filters { background: #fff; color: var(--trello-text); }
+
+/* Menu de l'utilisateur : synchro Google Tasks. */
+.user-anchor { position: relative; }
+button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
+.user-menu {
+  display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 1000; width: 300px;
+  padding: 12px; background: #fff; border-radius: 8px; color: var(--trello-text);
+  box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f;
+}
+.user-menu.open { display: block; }
+.user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
+.user-menu-section { display: flex; flex-direction: column; gap: 8px; }
+.user-menu .btn-secondary { height: 32px; }
+
+.empty-state {
+  margin: 60px auto; max-width: 520px; padding: 24px; background: #fff; border-radius: 12px;
+  color: var(--trello-text); text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
+}
+.empty-state a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; padding: 8px 14px; }
+
+/* Tableau : un bandeau facultatif (lot ouvert) au-dessus des colonnes. */
+.kanban-board { flex-direction: column; align-items: stretch; height: 100%; }
+.kanban-columns { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-height: 0; }
+.drill-hint { color: #fff; font-weight: 600; font-size: 14px; padding: 2px 4px 8px; }
+.col-empty { font-size: 12px; color: var(--trello-subtle); padding: 6px 8px; font-style: italic; }
+.kanban-board.readonly .card { cursor: pointer; }
+
+.card-crumbs { font-size: 11px; color: var(--trello-subtle); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-done .card-title { color: var(--trello-subtle); text-decoration: line-through; }
+button.badge-item { border: none; font: inherit; cursor: pointer; }
+.subtask-count:hover { background: #dcdfe4; }
+.subtask-count.all-done { background: #baf3db; color: #164b35; }
+.badge-item.planning { color: var(--trello-blue); }
+.card-subtasks { list-style: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid #dcdfe4; display: flex; flex-direction: column; gap: 2px; }
+.card-subtasks li { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 2px 0; }
+.card-subtasks li.done .sub-title { text-decoration: line-through; color: var(--trello-subtle); }
+.card-subtasks .card-members { margin-left: auto; }
+.card-subtasks .member { width: 20px; height: 20px; font-size: 9px; }
+.sub-title { flex: 1; min-width: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-title:hover { text-decoration: underline; }
+.sub-count { font-size: 11px; color: var(--trello-subtle); }
+
+/* Fiche d'une carte : champs \xE0 gauche, Activit\xE9 \xE0 droite (comme ClickUp). */
+.modal.modal-task { max-width: 1080px; width: 96vw; max-height: 92vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.modal-task .modal-header { padding: 16px 20px 10px; align-items: flex-start; border-bottom: 1px solid #e5e7eb; }
+.task-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.breadcrumb { font-size: 12px; color: var(--trello-subtle); }
+.breadcrumb a { color: var(--trello-blue); text-decoration: none; }
+.breadcrumb a:hover { text-decoration: underline; }
+.title-input { font-size: 20px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; width: 100%; color: var(--trello-text); }
+.title-input:hover, .title-input:focus { border-color: #d1d5db; }
+.title-input:disabled { background: none; }
+.source-link-row { font-size: 12px; color: var(--trello-blue); text-decoration: none; }
+.task-body { display: flex; flex: 1; min-height: 0; }
+.task-main { flex: 1 1 62%; padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.task-activity { flex: 1 1 38%; max-width: 420px; background: #f7f8f9; border-left: 1px solid #e5e7eb; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.task-activity h4 { font-size: 14px; color: var(--trello-text); }
+.form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.modal-task .modal-footer { padding: 12px 20px; border-top: 1px solid #e5e7eb; margin: 0; }
+
+.planning-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
+.check-row input { width: auto; }
+.hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+.subtask-list { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.subtask-list li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 14px; }
+.subtask-list li:hover { background: #f1f2f4; }
+.subtask-list li a { flex: 1; color: var(--trello-text); text-decoration: none; }
+.subtask-list li.done a { text-decoration: line-through; color: var(--trello-subtle); }
+.subtask-list input { width: auto; }
+.subtask-list .member { width: 22px; height: 22px; font-size: 9px; }
+.subtask-add { width: 100%; }
+
+.comment-box { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.comment-box textarea { width: 100%; resize: vertical; }
+.activity-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.activity-list li { display: flex; gap: 8px; font-size: 13px; color: var(--trello-text); }
+.activity-empty { color: var(--text-muted); font-style: italic; }
+.activity-empty.error { color: #dc2626; font-style: normal; }
+.activity-avatar {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; background: #dfe1e6; color: var(--trello-text);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+}
+.activity-body { flex: 1; min-width: 0; line-height: 1.4; }
+.activity-who { font-weight: 600; }
+.activity-when { font-size: 11px; color: var(--text-muted); }
+.activity-change { color: var(--trello-subtle); }
+.activity-change .activity-body { color: var(--trello-subtle); }
+.comment-text { margin-top: 4px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; word-wrap: break-word; }
+.comment-text textarea { width: 100%; }
+.comment-acts { margin-top: 2px; font-size: 11px; color: var(--text-muted); display: flex; gap: 4px; align-items: center; }
+.comment-text .comment-acts { margin-top: 6px; }
+.btn-sm { padding: 4px 10px; font-size: 12px; height: auto; }
+
+.gantt-view { flex: 1; min-height: 0; background: #fff; border-radius: 10px; overflow: hidden; }
+
+@media (max-width: 820px) {
+  .task-body { flex-direction: column; overflow-y: auto; }
+  .task-main, .task-activity { max-width: none; overflow: visible; }
+  .task-activity { border-left: none; border-top: 1px solid #e5e7eb; }
+  .form-row-3 { grid-template-columns: 1fr; }
+}
+.modal .btn-primary { background: var(--trello-blue); color: #fff; border: none; }
+.modal .btn-primary:hover { background: #0055cc; }
+.modal .btn-primary:disabled { opacity: .6; }
+.modal-task .task-body { padding: 0; }
+#subtaskMode, #sortSelect { max-width: 190px; }
+`;
+
+  // src/ui/client.js
+  var client_default = `// Interface de \`projects\` (DECISIONS.md D-030) : un projet \xE0 la fois, ses
+// t\xE2ches en Kanban (sous-t\xE2ches \xE0 la ClickUp) ou en Gantt, et le d\xE9tail d'une
+// carte avec son Activit\xE9. Les droits r\xE9els sont port\xE9s par Drive : l'interface
+// ne fait que masquer ce qu'un lecteur ne peut pas faire.
+
+const LANG_STORAGE_KEY = 'myassistant_lang';
+const PREFS_KEY = 'myassistant.projects.prefs.v1';
+
+const STRINGS = {
+  fr: {
+    'project.switch': 'Changer de projet',
+    'project.none': 'Tu n\\'as encore acc\xE8s \xE0 aucun projet. Demande \xE0 un administrateur de t\\'ajouter comme membre.',
+    'project.noneAdmin': 'Aucun projet pour l\\'instant : cr\xE9e le premier depuis l\\'administration.',
+    'project.openAdmin': 'Ouvrir l\\'administration',
+    'project.unknown': 'Le projet \xAB {code} \xBB n\\'existe pas ou tu n\\'y as pas acc\xE8s.',
+    'project.openSheet': 'Ouvrir le classeur du projet',
+    'role.admin': 'Admin', 'role.editor': '\xC9diteur', 'role.viewer': 'Lecteur',
+    'setup.install': 'Installer l\\'application',
+    'setup.installing': 'Installation\u2026',
+    'setup.done': 'Application install\xE9e : tu en es l\\'administrateur.',
+    'filter.searchPlaceholder': 'Rechercher une carte\u2026',
+    'filter.button': 'Filtres',
+    'filter.clear': 'Tout effacer',
+    'filter.lot': 'Lot',
+    'filter.tags': 'Tags',
+    'filter.priority': 'Priorit\xE9',
+    'filter.owner': 'Porteur',
+    'filter.empty': 'Aucun',
+    'filter.noOwner': 'Sans porteur',
+    'subtasks.title': 'Affichage des sous-t\xE2ches',
+    'subtasks.collapsed': 'Sous-t\xE2ches repli\xE9es',
+    'subtasks.expanded': 'Sous-t\xE2ches d\xE9pli\xE9es',
+    'subtasks.separate': 'Sous-t\xE2ches en cartes',
+    'subtasks.addPlaceholder': '+ Ajouter une sous-t\xE2che (Entr\xE9e)',
+    'subtasks.saveFirst': 'Enregistre la carte avant d\\'y ajouter des sous-t\xE2ches.',
+    'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-t\xE2ches.',
+    'sort.title': 'Tri des cartes',
+    'sort.priority': 'Tri : priorit\xE9',
+    'sort.due': 'Tri : \xE9ch\xE9ance',
+    'sort.order': 'Tri : ordre manuel',
+    'task.new': '+ Nouvelle carte',
+    'task.newTitle': 'Nouvelle carte',
+    'task.created': 'Carte cr\xE9\xE9e.',
+    'task.saved': 'Carte enregistr\xE9e.',
+    'task.deleted': 'Carte supprim\xE9e.',
+    'task.deleteConfirm': 'Supprimer \xAB {title} \xBB ?',
+    'task.deleteConfirmBranch': 'Supprimer \xAB {title} \xBB et ses {n} sous-t\xE2ches ?',
+    'task.moved': '\xAB {title} \xBB \u2192 {state}',
+    'task.root': '\u2014 Aucune (niveau 1) \u2014',
+    'task.empty': 'Aucune carte',
+    'task.drillHint': 'Lot \xAB {title} \xBB : ses sous-t\xE2ches en cartes.',
+    'task.subtaskCount': '{done}/{total} sous-t\xE2ches termin\xE9es',
+    'task.lateOutside': '{n} sous-t\xE2che(s) hors planning en retard',
+    'task.inPlanning': 'Au planning',
+    'task.milestone': 'Jalon',
+    'task.hasDescription': 'A une description',
+    'task.closeParent': 'Toutes les sous-t\xE2ches de \xAB {title} \xBB sont termin\xE9es. La terminer aussi ?',
+    'planning.cascadeOn': 'Mettre au planning fera aussi entrer : {list}. Continuer ?',
+    'planning.cascadeOff': 'Retirer du planning retirera aussi : {list}. Continuer ?',
+    'planning.rollup': 'Calcul\xE9 depuis les sous-t\xE2ches au planning : {start} \u2192 {end}, {progress} %.',
+    'planning.rollupOutside': '{n} sous-t\xE2che(s) hors planning non termin\xE9e(s).',
+    'form.state': 'Statut',
+    'form.priority': 'Priorit\xE9',
+    'form.due': '\xC9ch\xE9ance',
+    'form.owner': 'Porteurs',
+    'form.tags': 'Tags',
+    'form.parent': 'Carte parente',
+    'form.frequency': 'Fr\xE9quence',
+    'form.nature': 'Nature',
+    'form.inPlanning': 'Au planning (visible dans le Gantt)',
+    'form.start': 'D\xE9but',
+    'form.end': 'Fin',
+    'form.progress': 'Avancement %',
+    'form.milestone': 'Jalon',
+    'form.description': 'Description',
+    'form.links': 'Liens',
+    'form.subtasks': 'Sous-t\xE2ches',
+    'placeholder.title': 'Titre de la carte',
+    'placeholder.description': 'Contexte, objectif, crit\xE8res de fin\u2026',
+    'placeholder.owner': 'Nom ou email\u2026',
+    'picker.search': 'Rechercher\u2026',
+    'picker.searchTag': 'Tag existant ou nouveau\u2026',
+    'picker.searchType': 'Nature\u2026',
+    'picker.noMatch': 'Aucune correspondance',
+    'owner.searching': 'Recherche dans l\\'annuaire\u2026',
+    'owner.noMatch': 'Personne trouv\xE9e : Entr\xE9e pour l\\'ajouter en texte libre.',
+    'owner.noEmail': 'Sans email : pas une personne de l\\'annuaire',
+    'links.add': 'Ajouter un lien',
+    'links.addButton': 'Ajouter',
+    'links.urlPlaceholder': 'https://\u2026',
+    'links.titlePlaceholder': 'Titre (facultatif)',
+    'links.rename': 'Renommer',
+    'links.remove': 'Retirer',
+    'links.invalid': 'Le lien doit commencer par http:// ou https://.',
+    'links.noUrl': 'sans lien',
+    'links.more': '{n} lien(s) de plus',
+    'source.open': 'Ouvrir l\\'\xE9l\xE9ment d\\'origine',
+    'source.link': 'Origine',
+    'source.account': 'Compte Google : {email}',
+    'source.tasksOf': 'Tasks de {name}',
+    'activity.title': 'Activit\xE9',
+    'activity.placeholder': '\xC9crire un commentaire\u2026',
+    'activity.send': 'Commenter',
+    'activity.empty': 'Rien pour l\\'instant.',
+    'activity.loading': 'Chargement\u2026',
+    'activity.edit': 'Modifier',
+    'activity.delete': 'Supprimer',
+    'activity.deleteConfirm': 'Supprimer ce commentaire ?',
+    'activity.edited': '(modifi\xE9)',
+    'activity.created': 'a cr\xE9\xE9 la carte',
+    'activity.deleted': 'a supprim\xE9 la carte',
+    'activity.changed': 'a chang\xE9 {field} : {before} \u2192 {after}',
+    'activity.set': 'a mis {field} \xE0 {after}',
+    'activity.cleared': 'a vid\xE9 {field}',
+    'activity.saveFirst': 'L\\'activit\xE9 appara\xEEt une fois la carte cr\xE9\xE9e.',
+    'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorit\xE9', 'field.owner': 'les porteurs',
+    'field.due': 'l\\'\xE9ch\xE9ance', 'field.start': 'le d\xE9but', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
+    'field.inPlanning': '\xAB au planning \xBB', 'field.milestone': '\xAB jalon \xBB',
+    'state.Not started': '\xC0 faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqu\xE9', 'state.Done': 'Termin\xE9',
+    'priority.P0': 'P0 \xB7 critique', 'priority.P1': 'P1 \xB7 haute', 'priority.P2': 'P2 \xB7 normale', 'priority.P3': 'P3 \xB7 basse',
+    'action.delete': 'Supprimer',
+    'action.cancel': 'Annuler',
+    'action.save': 'Enregistrer',
+    'action.create': 'Cr\xE9er',
+    'admin.tooltip': 'Administration',
+    'readonly.banner': 'Lecture seule : tu es lecteur de ce projet.',
+    'toast.loading': 'Chargement\u2026',
+    'toast.error': 'Erreur : {message}',
+    'toast.nextOccurrence': 'Prochaine occurrence cr\xE9\xE9e pour le {date}.',
+    'gantt.unavailable': 'Le Gantt n\\'a pas pu se charger (biblioth\xE8que bloqu\xE9e ?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'Une liste Google Tasks dont le titre est le nom ou le code d\\'un projet alimente ce projet, dans les deux sens (termin\xE9 / rouvert).',
+    'gtasks.syncNow': 'Synchroniser maintenant',
+    'gtasks.syncing': 'Synchronisation\u2026',
+    'gtasks.auto': 'Synchro automatique (toutes les 15 min)',
+    'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
+    'gtasks.autoOff': 'Synchro automatique d\xE9sactiv\xE9e.',
+    'gtasks.done': '{created} import\xE9e(s), {closed} termin\xE9e(s), {reopened} rouverte(s).',
+    'gtasks.ignored': 'Listes sans projet : {list}.',
+    'gtasks.ambiguous': 'Listes qui correspondent \xE0 plusieurs projets : {list}.',
+    'task.deletedGoogle': '{n} t\xE2che(s) Google Tasks supprim\xE9e(s) aussi.',
+    'task.leftGoogle': '{n} t\xE2che(s) Google Tasks d\\'autres comptes restent \xE0 supprimer par leur propri\xE9taire.'
+  },
+  en: {
+    'project.switch': 'Switch project',
+    'project.none': 'You don\\'t have access to any project yet. Ask an administrator to add you as a member.',
+    'project.noneAdmin': 'No project yet: create the first one from the admin page.',
+    'project.openAdmin': 'Open admin',
+    'project.unknown': 'Project "{code}" doesn\\'t exist or you don\\'t have access to it.',
+    'project.openSheet': 'Open the project workbook',
+    'role.admin': 'Admin', 'role.editor': 'Editor', 'role.viewer': 'Viewer',
+    'setup.install': 'Install the app',
+    'setup.installing': 'Installing\u2026',
+    'setup.done': 'App installed: you are its administrator.',
+    'filter.searchPlaceholder': 'Search cards\u2026',
+    'filter.button': 'Filters',
+    'filter.clear': 'Clear all',
+    'filter.lot': 'Lot',
+    'filter.tags': 'Tags',
+    'filter.priority': 'Priority',
+    'filter.owner': 'Owner',
+    'filter.empty': 'None',
+    'filter.noOwner': 'No owner',
+    'subtasks.title': 'Subtask display',
+    'subtasks.collapsed': 'Subtasks collapsed',
+    'subtasks.expanded': 'Subtasks expanded',
+    'subtasks.separate': 'Subtasks as cards',
+    'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
+    'subtasks.saveFirst': 'Save the card before adding subtasks.',
+    'subtasks.maxDepth': 'Four levels at most: this card can\\'t have subtasks.',
+    'sort.title': 'Card order',
+    'sort.priority': 'Sort: priority',
+    'sort.due': 'Sort: due date',
+    'sort.order': 'Sort: manual order',
+    'task.new': '+ New card',
+    'task.newTitle': 'New card',
+    'task.created': 'Card created.',
+    'task.saved': 'Card saved.',
+    'task.deleted': 'Card deleted.',
+    'task.deleteConfirm': 'Delete "{title}"?',
+    'task.deleteConfirmBranch': 'Delete "{title}" and its {n} subtasks?',
+    'task.moved': '"{title}" \u2192 {state}',
+    'task.root': '\u2014 None (level 1) \u2014',
+    'task.empty': 'No cards',
+    'task.drillHint': 'Lot "{title}": its subtasks as cards.',
+    'task.subtaskCount': '{done}/{total} subtasks done',
+    'task.lateOutside': '{n} late subtask(s) outside the plan',
+    'task.inPlanning': 'In the plan',
+    'task.milestone': 'Milestone',
+    'task.hasDescription': 'Has a description',
+    'task.closeParent': 'All subtasks of "{title}" are done. Mark it done too?',
+    'planning.cascadeOn': 'Adding to the plan also adds: {list}. Continue?',
+    'planning.cascadeOff': 'Removing from the plan also removes: {list}. Continue?',
+    'planning.rollup': 'Computed from subtasks in the plan: {start} \u2192 {end}, {progress}%.',
+    'planning.rollupOutside': '{n} open subtask(s) outside the plan.',
+    'form.state': 'Status',
+    'form.priority': 'Priority',
+    'form.due': 'Due date',
+    'form.owner': 'Owners',
+    'form.tags': 'Tags',
+    'form.parent': 'Parent card',
+    'form.frequency': 'Frequency',
+    'form.nature': 'Type',
+    'form.inPlanning': 'In the plan (shown in the Gantt)',
+    'form.start': 'Start',
+    'form.end': 'End',
+    'form.progress': 'Progress %',
+    'form.milestone': 'Milestone',
+    'form.description': 'Description',
+    'form.links': 'Links',
+    'form.subtasks': 'Subtasks',
+    'placeholder.title': 'Card title',
+    'placeholder.description': 'Context, goal, definition of done\u2026',
+    'placeholder.owner': 'Name or email\u2026',
+    'picker.search': 'Search\u2026',
+    'picker.searchTag': 'Existing or new tag\u2026',
+    'picker.searchType': 'Type\u2026',
+    'picker.noMatch': 'No match',
+    'owner.searching': 'Searching the directory\u2026',
+    'owner.noMatch': 'Nobody found: press Enter to add as free text.',
+    'owner.noEmail': 'No email: not a directory person',
+    'links.add': 'Add a link',
+    'links.addButton': 'Add',
+    'links.urlPlaceholder': 'https://\u2026',
+    'links.titlePlaceholder': 'Title (optional)',
+    'links.rename': 'Rename',
+    'links.remove': 'Remove',
+    'links.invalid': 'The link must start with http:// or https://.',
+    'links.noUrl': 'no link',
+    'links.more': '{n} more link(s)',
+    'source.open': 'Open the original item',
+    'source.link': 'Origin',
+    'source.account': 'Google account: {email}',
+    'source.tasksOf': '{name}\\'s Tasks',
+    'activity.title': 'Activity',
+    'activity.placeholder': 'Write a comment\u2026',
+    'activity.send': 'Comment',
+    'activity.empty': 'Nothing yet.',
+    'activity.loading': 'Loading\u2026',
+    'activity.edit': 'Edit',
+    'activity.delete': 'Delete',
+    'activity.deleteConfirm': 'Delete this comment?',
+    'activity.edited': '(edited)',
+    'activity.created': 'created the card',
+    'activity.deleted': 'deleted the card',
+    'activity.changed': 'changed {field}: {before} \u2192 {after}',
+    'activity.set': 'set {field} to {after}',
+    'activity.cleared': 'cleared {field}',
+    'activity.saveFirst': 'Activity shows up once the card is created.',
+    'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
+    'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
+    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"',
+    'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
+    'priority.P0': 'P0 \xB7 critical', 'priority.P1': 'P1 \xB7 high', 'priority.P2': 'P2 \xB7 normal', 'priority.P3': 'P3 \xB7 low',
+    'action.delete': 'Delete',
+    'action.cancel': 'Cancel',
+    'action.save': 'Save',
+    'action.create': 'Create',
+    'admin.tooltip': 'Administration',
+    'readonly.banner': 'Read-only: you are a viewer of this project.',
+    'toast.loading': 'Loading\u2026',
+    'toast.error': 'Error: {message}',
+    'toast.nextOccurrence': 'Next occurrence created for {date}.',
+    'gantt.unavailable': 'The Gantt could not load (library blocked?).',
+    'gtasks.title': 'Google Tasks',
+    'gtasks.hint': 'A Google Tasks list whose title is a project\\'s name or code feeds that project, both ways (done / reopened).',
+    'gtasks.syncNow': 'Sync now',
+    'gtasks.syncing': 'Syncing\u2026',
+    'gtasks.auto': 'Automatic sync (every 15 min)',
+    'gtasks.autoOn': 'Automatic sync on.',
+    'gtasks.autoOff': 'Automatic sync off.',
+    'gtasks.done': '{created} imported, {closed} closed, {reopened} reopened.',
+    'gtasks.ignored': 'Lists without a project: {list}.',
+    'gtasks.ambiguous': 'Lists matching several projects: {list}.',
+    'task.deletedGoogle': '{n} Google Tasks task(s) deleted too.',
+    'task.leftGoogle': '{n} Google Tasks task(s) from other accounts are left for their owners to delete.'
+  }
+};
+
+let currentLang = readStored(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en');
+
+function readStored(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+function writeStored(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) { /* stockage indisponible : sans effet */ }
+}
+
+function t(key, vars) {
+  const table = STRINGS[currentLang] || STRINGS.fr;
+  let s = table[key] !== undefined ? table[key] : (STRINGS.fr[key] !== undefined ? STRINGS.fr[key] : key);
+  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });
+  return s;
+}
+
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  writeStored(LANG_STORAGE_KEY, lang);
+  applyTranslations();
+  fillStateSelect();
+  if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
+  if (board) { renderFilters(); render(); }
+  if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
+}
+
+// --- Appels serveur -------------------------------------------------------------
+
+/** google.script.run en promesse : run('getBoard', code) appelle api_getBoard(code). */
+function run(name) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return new Promise((resolve, reject) => {
+    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    runner['api_' + name].apply(runner, args);
+  });
+}
+
+function failure(err) {
+  showToast(t('toast.error', { message: (err && err.message) || String(err) }), true);
+}
+
+// --- \xC9tat -----------------------------------------------------------------------
+
+const STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'];
+const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
+const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2, P3: 3 };
+const CHOICE_DEFAULTS = {
+  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
+  type: ['Email', 'Meeting', 'Presentation', 'Files update']
+};
+
+let sessionInfo = null;
+let me = '';
+let currentCode = '';
+let board = null;
+let tree = { byId: new Map(), children: new Map(), roots: [] };
+let currentView = 'kanban';
+let ganttMounted = false;
+let draggedId = null;
+/** Cartes d\xE9pli\xE9es une \xE0 une en mode repli\xE9 (clic sur le compteur). */
+const openedCards = new Set();
+
+const prefs = loadPrefs();
+const filters = { search: '', lots: [], tags: [], priorities: [], owners: [] };
+
+function loadPrefs() {
+  try {
+    const p = JSON.parse(readStored(PREFS_KEY) || '{}');
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '' };
+  } catch (e) {
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '' };
+  }
+}
+
+function savePrefs() {
+  writeStored(PREFS_KEY, JSON.stringify(prefs));
+}
+
+function canEdit() {
+  return !!(board && board.project && board.project.role !== 'viewer');
+}
+
+// --- Arbre (m\xEAmes r\xE8gles que model/tree.ts) -------------------------------------
+
+function buildTree(tasks) {
+  const byId = new Map();
+  tasks.forEach(task => byId.set(task.id, task));
+  const children = new Map();
+  const roots = [];
+  tasks.forEach(task => {
+    let parent = task.parentId && byId.get(task.parentId);
+    // Boucle ou parent supprim\xE9 : la t\xE2che remonte \xE0 la racine.
+    for (let p = parent, guard = 0; p && guard < 10; p = byId.get(p.parentId), guard++) {
+      if (p.id === task.id) { parent = null; break; }
+    }
+    if (parent) {
+      if (!children.has(parent.id)) children.set(parent.id, []);
+      children.get(parent.id).push(task);
+    } else {
+      roots.push(task);
+    }
+  });
+  return { byId, children, roots };
+}
+
+function kids(id) {
+  return tree.children.get(id) || [];
+}
+
+function parentOf(task) {
+  const p = task && task.parentId ? tree.byId.get(task.parentId) : null;
+  return p && kids(p.id).indexOf(task) >= 0 ? p : null;
+}
+
+function ancestorsOf(task) {
+  const out = [];
+  for (let p = parentOf(task); p && out.length < 10; p = parentOf(p)) out.unshift(p);
+  return out;
+}
+
+function descendantsOf(id) {
+  const out = [];
+  const walk = x => kids(x).forEach(c => { out.push(c); walk(c.id); });
+  walk(id);
+  return out;
+}
+
+function depthOf(task) {
+  return ancestorsOf(task).length + 1;
+}
+
+function heightOf(id) {
+  const k = kids(id);
+  return k.length ? 1 + Math.max.apply(null, k.map(c => heightOf(c.id))) : 1;
+}
+
+function rootOf(task) {
+  const a = ancestorsOf(task);
+  return a.length ? a[0] : task;
+}
+
+function isDone(task) {
+  return task.state === 'Done';
+}
+
+// --- D\xE9marrage ------------------------------------------------------------------
+
+function boot() {
+  applyTranslations();
+  fillStateSelect();
+  wireEvents();
+  document.getElementById('subtaskMode').value = prefs.subtaskMode;
+  document.getElementById('sortSelect').value = prefs.sort;
+  run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
+  run('getCurrentUser').then(showUserBadge, () => undefined);
+  wireUserMenu();
+}
+
+function onSession(s) {
+  sessionInfo = s;
+  me = s.email;
+  if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
+  showAdminLink();
+  if (s.setupError) {
+    const installable = s.globalRole === 'none' && /pas encore install\xE9e/.test(s.setupError);
+    showEmpty(s.setupError, installable ? [{ label: t('setup.install'), onClick: handleInstall }] : []);
+    return;
+  }
+  fillProjectSelect();
+  if (!s.projects.length) {
+    const admin = s.globalRole === 'admin';
+    showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
+    return;
+  }
+  const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
+  const known = code => s.projects.some(p => p.code === code);
+  if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
+  const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
+  openProject(code);
+}
+
+function handleInstall(btn) {
+  btn.disabled = true;
+  btn.textContent = t('setup.installing');
+  run('install').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = t('setup.install'); failure(err); });
+}
+
+function adminUrl() {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'page=admin' : '';
+}
+
+/** L'administration sert \xE0 un admin de l'app ou d'au moins un projet. */
+function showAdminLink() {
+  const link = document.getElementById('adminLink');
+  const url = adminUrl();
+  const manages = sessionInfo && (sessionInfo.globalRole === 'admin' || sessionInfo.projects.some(p => p.role === 'admin'));
+  link.hidden = !(url && manages);
+  if (url) link.href = url;
+}
+
+function fillProjectSelect() {
+  const select = document.getElementById('projectSelect');
+  select.innerHTML = sessionInfo.projects.map(p => \`<option value="\${escapeHtml(p.code)}">\${escapeHtml(p.name || p.code)} (\${escapeHtml(p.code)})</option>\`).join('');
+  select.hidden = !sessionInfo.projects.length;
+  if (currentCode) select.value = currentCode;
+}
+
+function openProject(code) {
+  currentCode = code;
+  prefs.project = code;
+  savePrefs();
+  document.getElementById('projectSelect').value = code;
+  // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
+  try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
+  if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet \xE0 l'autre
+  Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
+  document.getElementById('filterSearch').value = '';
+  openedCards.clear();
+  loadBoard(true);
+}
+
+function loadBoard(showSpinner) {
+  if (showSpinner) setLoading(true);
+  const code = currentCode;
+  return run('getBoard', code).then(b => {
+    if (code !== currentCode) return;
+    setBoard(b);
+    setLoading(false);
+  }, err => {
+    setLoading(false);
+    showEmpty(err.message || String(err));
+  });
+}
+
+function setBoard(b) {
+  board = b;
+  tree = buildTree(board.tasks);
+  board.tasks.forEach(task => (task.owners || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
+  document.getElementById('emptyState').hidden = true;
+  document.getElementById('boardTools').hidden = false;
+  document.getElementById('btnNewTask').hidden = !canEdit();
+  const badge = document.getElementById('roleBadge');
+  badge.textContent = t('role.' + board.project.role);
+  badge.className = 'role-badge role-' + board.project.role;
+  badge.title = board.project.role === 'viewer' ? t('readonly.banner') : '';
+  badge.hidden = false;
+  renderFilters();
+  switchView(prefs.view, true);
+}
+
+function setLoading(on) {
+  document.getElementById('loadingOverlay').classList.toggle('visible', !!on);
+}
+
+function showEmpty(message, buttons) {
+  setLoading(false);
+  document.getElementById('boardTools').hidden = true;
+  document.getElementById('kanbanView').hidden = true;
+  document.getElementById('ganttView').hidden = true;
+  const box = document.getElementById('emptyState');
+  box.innerHTML = \`<p>\${escapeHtml(message)}</p>\`;
+  (buttons || []).forEach(b => {
+    const el = document.createElement(b.href ? 'a' : 'button');
+    el.className = 'btn-primary';
+    el.textContent = b.label;
+    if (b.href) { el.href = b.href; el.target = '_top'; } else { el.type = 'button'; el.addEventListener('click', () => b.onClick(el)); }
+    box.appendChild(el);
+  });
+  box.hidden = false;
+}
+
+// --- Filtres et tri -------------------------------------------------------------
+
+function tagByName(name) {
+  return board ? board.tags.find(x => x.name.toLowerCase() === String(name).toLowerCase()) : null;
+}
+
+function renderFilters() {
+  const lots = tree.roots.slice().sort(byOrder);
+  const owners = new Map();
+  board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
+  const tagNames = new Map();
+  board.tags.forEach(x => tagNames.set(x.name.toLowerCase(), x.name));
+  board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!tagNames.has(n.toLowerCase())) tagNames.set(n.toLowerCase(), n); }));
+
+  renderFilterList('lotMenu', 'lots', lots.map(l => ({ value: l.id, html: escapeHtml(l.title) })));
+  renderFilterList('tagMenu', 'tags', [...tagNames.values()].sort().map(n => ({ value: n, html: tagChip(n, 'chip-sm') })));
+  renderFilterList('priorityMenu', 'priorities', PRIORITIES.map(p => ({ value: p, html: escapeHtml(t('priority.' + p)) })));
+  renderFilterList('ownerMenu', 'owners', [{ value: '', html: \`<em>\${escapeHtml(t('filter.noOwner'))}</em>\` }]
+    .concat([...owners.values()].sort().map(n => ({ value: n, html: escapeHtml(n) }))));
+  updateFilterCount();
+}
+
+function renderFilterList(id, key, items) {
+  const box = document.getElementById(id);
+  // Un filtre sur une valeur disparue (lot supprim\xE9) est oubli\xE9.
+  filters[key] = filters[key].filter(v => items.some(i => i.value === v));
+  box.innerHTML = items.length
+    ? items.map(i => \`<label class="filter-item"><input type="checkbox" value="\${escapeHtml(i.value)}"\${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> \${i.html}</label>\`).join('')
+    : \`<div class="filter-empty">\${escapeHtml(t('filter.empty'))}</div>\`;
+  box.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
+    filters[key] = [...box.querySelectorAll('input:checked')].map(c => c.value);
+    updateFilterCount();
+    render();
+  }));
+}
+
+function updateFilterCount() {
+  const n = filters.lots.length + filters.tags.length + filters.priorities.length + filters.owners.length;
+  document.getElementById('filterCount').textContent = n ? String(n) : '';
+  document.getElementById('btnFilters').classList.toggle('has-filters', n > 0);
+}
+
+/** La t\xE2che elle-m\xEAme correspond aux filtres (sans regarder ses sous-t\xE2ches). */
+function matchesSelf(task) {
+  const q = filters.search.trim().toLowerCase();
+  if (q && (task.title + ' ' + (task.description || '')).toLowerCase().indexOf(q) < 0) return false;
+  if (filters.tags.length && !(task.tags || []).some(n => filters.tags.some(f => f.toLowerCase() === n.toLowerCase()))) return false;
+  if (filters.priorities.length && filters.priorities.indexOf(task.priority) < 0) return false;
+  if (filters.owners.length) {
+    const names = (task.owners || []).map(p => p.name);
+    const ok = filters.owners.some(f => (f === '' ? !names.length : names.indexOf(f) >= 0));
+    if (!ok) return false;
+  }
+  return true;
+}
+
+function inLots(task) {
+  return !filters.lots.length || filters.lots.indexOf(rootOf(task).id) >= 0;
+}
+
+/** Une carte reste visible si elle ou l'une de ses sous-t\xE2ches correspond. */
+function matchesBranch(task) {
+  return matchesSelf(task) || descendantsOf(task.id).some(matchesSelf);
+}
+
+function hasActiveFilters() {
+  return !!(filters.search.trim() || filters.tags.length || filters.priorities.length || filters.owners.length);
+}
+
+function byOrder(a, b) {
+  return (a.order || 0) - (b.order || 0) || String(a.title).localeCompare(String(b.title));
+}
+
+function compareCards(a, b) {
+  const prio = (PRIORITY_RANK[a.priority] !== undefined ? PRIORITY_RANK[a.priority] : 2) - (PRIORITY_RANK[b.priority] !== undefined ? PRIORITY_RANK[b.priority] : 2);
+  const due = (a.due || '9999') < (b.due || '9999') ? -1 : (a.due || '9999') > (b.due || '9999') ? 1 : 0;
+  if (prefs.sort === 'order') return byOrder(a, b);
+  if (prefs.sort === 'due') return due || prio || byOrder(a, b);
+  return prio || due || byOrder(a, b);
+}
+
+/**
+ * Cartes du tableau selon l'affichage des sous-t\xE2ches :
+ * - repli\xE9/d\xE9pli\xE9 : les t\xE2ches de premier niveau, ou les enfants directs du lot
+ *   quand un seul lot est filtr\xE9 (on \xAB entre \xBB dans le lot, comme une liste ClickUp) ;
+ * - en cartes : chaque t\xE2che, avec son fil d'Ariane.
+ */
+function boardCards() {
+  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inLots(x) && matchesSelf(x));
+  const top = drillLot() ? kids(drillLot().id) : tree.roots.filter(inLots);
+  return top.filter(matchesBranch);
+}
+
+function drillLot() {
+  return prefs.subtaskMode !== 'separate' && filters.lots.length === 1 ? tree.byId.get(filters.lots[0]) : null;
+}
+
+// --- Rendu ----------------------------------------------------------------------
+
+function render() {
+  if (!board) return;
+  if (currentView === 'gantt') renderGantt();
+  else renderKanban();
+}
+
+function switchView(view, force) {
+  if (view !== 'gantt') view = 'kanban';
+  if (view === currentView && !force) return;
+  currentView = view;
+  prefs.view = view;
+  savePrefs();
+  document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
+  document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
+  document.getElementById('kanbanView').hidden = view !== 'kanban';
+  document.getElementById('ganttView').hidden = view !== 'gantt';
+  // Les r\xE9glages propres au Kanban n'ont pas de sens dans le Gantt.
+  document.getElementById('subtaskMode').hidden = view !== 'kanban';
+  document.getElementById('sortSelect').hidden = view !== 'kanban';
+  if (view !== 'gantt' && ganttMounted) unmountGantt();
+  render();
+}
+
+function renderKanban() {
+  const view = document.getElementById('kanbanView');
+  const cards = boardCards();
+  const lot = drillLot();
+  view.innerHTML = '';
+  view.classList.toggle('readonly', !canEdit());
+  if (lot) {
+    const hint = document.createElement('div');
+    hint.className = 'drill-hint';
+    hint.textContent = t('task.drillHint', { title: lot.title });
+    view.appendChild(hint);
+  }
+  const columns = document.createElement('div');
+  columns.className = 'kanban-columns';
+  STATES.forEach(state => {
+    const list = cards.filter(c => (c.state || 'Not started') === state).sort(compareCards);
+    const col = document.createElement('div');
+    col.className = 'kanban-col';
+    col.dataset.state = state;
+    col.innerHTML = \`
+      <div class="kanban-col-header">
+        <span>\${escapeHtml(t('state.' + state))}</span>
+        <span class="kanban-col-count">\${list.length}</span>
+      </div>
+      <div class="kanban-cards">\${list.length ? '' : \`<div class="col-empty">\${escapeHtml(t('task.empty'))}</div>\`}</div>\`;
+    const holder = col.querySelector('.kanban-cards');
+    list.forEach(task => holder.appendChild(cardElement(task)));
+    if (canEdit()) wireDrop(col, state);
+    columns.appendChild(col);
+  });
+  view.appendChild(columns);
+}
+
+function wireDrop(col, state) {
+  col.addEventListener('dragover', e => {
+    if (!draggedId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    col.classList.add('drag-over');
+  });
+  col.addEventListener('dragleave', () => col.classList.remove('drag-over'));
+  col.addEventListener('drop', e => {
+    e.preventDefault();
+    col.classList.remove('drag-over');
+    const id = draggedId;
+    draggedId = null;
+    if (id) changeState(id, state);
+  });
+}
+
+function cardElement(task) {
+  const card = document.createElement('div');
+  const subs = kids(task.id);
+  const done = subs.filter(isDone).length;
+  const rollup = board.rollups[task.id];
+  const showSubs = subs.length && prefs.subtaskMode !== 'separate' && (prefs.subtaskMode === 'expanded' || openedCards.has(task.id));
+  card.className = \`card prio-\${task.priority}\${isDone(task) ? ' card-done' : ''}\`;
+  card.dataset.id = task.id;
+  card.setAttribute('draggable', canEdit() ? 'true' : 'false');
+  const crumbs = prefs.subtaskMode === 'separate' || drillLot() ? ancestorsOf(task).filter(a => a !== drillLot()) : [];
+  card.innerHTML = \`
+    \${crumbs.length ? \`<div class="card-crumbs">\${crumbs.map(a => escapeHtml(a.title)).join(' \u203A ')}</div>\` : ''}
+    \${(task.tags || []).length ? \`<div class="card-labels">\${task.tags.map(n => tagChip(n, 'chip-sm')).join('')}</div>\` : ''}
+    <div class="card-title">\${escapeHtml(task.title)}</div>
+    <div class="card-footer">
+      <div class="card-badges">
+        \${dueBadge(task)}
+        \${priorityBadge(task)}
+        \${subs.length ? \`<button type="button" class="badge-item subtask-count\${done === subs.length ? ' all-done' : ''}" data-act="toggle" title="\${escapeHtml(t('task.subtaskCount', { done, total: subs.length }))}">\u2610 \${done}/\${subs.length}</button>\` : ''}
+        \${task.inPlanning ? \`<span class="badge-item planning" title="\${escapeHtml(t('task.inPlanning'))}">\u25A4\${task.milestone ? ' \u25C6' : ''}</span>\` : ''}
+        \${rollup && rollup.lateOutside ? \`<span class="badge-item due-late" title="\${escapeHtml(t('task.lateOutside', { n: rollup.lateOutside }))}">\u26A0 \${rollup.lateOutside}</span>\` : ''}
+        \${task.frequency && task.frequency !== 'One-off' ? \`<span class="badge-item" title="\${escapeHtml(t('form.frequency'))}">\u21BB \${escapeHtml(task.frequency)}</span>\` : ''}
+        \${task.description ? \`<span class="badge-item" title="\${escapeHtml(t('task.hasDescription'))}">\u2261</span>\` : ''}
+        \${sourceLink(task)}
+      </div>
+      <div class="card-members">\${ownerAvatars(task)}</div>
+    </div>
+    \${cardLinksHtml(task)}
+    \${showSubs ? subtaskListHtml(task) : ''}\`;
+
+  card.addEventListener('click', e => {
+    const act = e.target.closest('[data-act]');
+    if (act && act.dataset.act === 'toggle') {
+      e.stopPropagation();
+      if (prefs.subtaskMode === 'collapsed') {
+        if (openedCards.has(task.id)) openedCards.delete(task.id); else openedCards.add(task.id);
+        renderKanban();
+      }
+      return;
+    }
+    if (act && act.dataset.act === 'check') {
+      e.stopPropagation();
+      if (canEdit()) changeState(act.dataset.id, act.checked ? 'Done' : 'Not started');
+      else act.checked = !act.checked;
+      return;
+    }
+    if (act && act.dataset.act === 'open') {
+      e.stopPropagation();
+      openTask(act.dataset.id);
+      return;
+    }
+    if (e.target.closest('a')) return;
+    openTask(task.id);
+  });
+  if (canEdit()) {
+    card.addEventListener('dragstart', e => {
+      draggedId = task.id;
+      e.dataTransfer.setData('text/plain', task.id);
+      e.dataTransfer.effectAllowed = 'move';
+      card.classList.add('dragging');
+    });
+    card.addEventListener('dragend', () => { card.classList.remove('dragging'); draggedId = null; });
+  }
+  return card;
+}
+
+/** Sous-t\xE2ches directes dans la carte : case \xE0 cocher (termin\xE9e) et titre cliquable. */
+function subtaskListHtml(task) {
+  return '<ul class="card-subtasks">' + kids(task.id).slice().sort(byOrder).map(s => {
+    const n = kids(s.id).length;
+    return \`<li class="\${isDone(s) ? 'done' : ''}">
+      <input type="checkbox" data-act="check" data-id="\${escapeHtml(s.id)}"\${isDone(s) ? ' checked' : ''}\${canEdit() ? '' : ' disabled'}>
+      <span class="sub-title" data-act="open" data-id="\${escapeHtml(s.id)}">\${escapeHtml(s.title)}</span>
+      \${n ? \`<span class="sub-count">\u2610 \${kids(s.id).filter(isDone).length}/\${n}</span>\` : ''}
+      \${s.owners && s.owners.length ? \`<span class="card-members">\${ownerAvatars(s)}</span>\` : ''}
+    </li>\`;
+  }).join('') + '</ul>';
+}
+
+// --- \xC9critures rapides (statut) -------------------------------------------------
+
+function patchLocal(task) {
+  const i = board.tasks.findIndex(x => x.id === task.id);
+  if (i >= 0) board.tasks[i] = task; else board.tasks.push(task);
+  tree = buildTree(board.tasks);
+}
+
+/** La r\xE9ponse de updateTask est la t\xE2che, ou { task, next } pour une r\xE9currence termin\xE9e. */
+function unwrapUpdate(res) {
+  return res && res.task ? res : { task: res, next: null };
+}
+
+function changeState(id, state) {
+  const task = tree.byId.get(id);
+  if (!task || task.state === state) return;
+  const before = task.state;
+  task.state = state;
+  render();
+  showToast(t('task.moved', { title: task.title, state: t('state.' + state) }));
+  run('updateTask', currentCode, id, { state }).then(res => {
+    const out = unwrapUpdate(res);
+    patchLocal(out.task);
+    if (out.next) {
+      patchLocal(out.next);
+      showToast(t('toast.nextOccurrence', { date: out.next.due || '' }));
+    }
+    refreshRollups();
+    render();
+    if (state === 'Done') offerCloseParent(out.task);
+  }, err => {
+    task.state = before;
+    render();
+    failure(err);
+  });
+}
+
+/** Comme ClickUp : la derni\xE8re sous-t\xE2che termin\xE9e propose de terminer le parent. */
+function offerCloseParent(task) {
+  const parent = parentOf(task);
+  if (!parent || isDone(parent)) return;
+  if (!kids(parent.id).every(isDone)) return;
+  if (confirm(t('task.closeParent', { title: parent.title }))) changeState(parent.id, 'Done');
+}
+
+/** Les cumuls viennent du serveur ; apr\xE8s une \xE9criture, on recharge en arri\xE8re-plan. */
+let rollupTimer = null;
+function refreshRollups() {
+  clearTimeout(rollupTimer);
+  rollupTimer = setTimeout(() => loadBoard(false), 1500);
+}
+
+// --- Gantt ----------------------------------------------------------------------
+
+function renderGantt() {
+  const G = window.ProjectsGantt;
+  const box = document.getElementById('ganttView');
+  if (!G) { box.textContent = t('gantt.unavailable'); return; }
+  if (!ganttMounted) {
+    // Un rejet est signal\xE9 par le Gantt lui-m\xEAme (il redessine depuis le dernier tableau) : pas de toast ici.
+    G.mount(box, {
+      lang: currentLang,
+      canEdit: canEdit(),
+      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
+      onOpen: id => openTask(id),
+      onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' })
+    });
+    ganttMounted = true;
+  }
+  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
+  G.render(visible);
+}
+
+function unmountGantt() {
+  if (window.ProjectsGantt) window.ProjectsGantt.unmount();
+  ganttMounted = false;
+}
+
+// --- Fiche d'une carte ----------------------------------------------------------
+
+/** Carte ouverte ; \`null\` pour une cr\xE9ation. */
+let currentTask = null;
+let createContext = { parentId: '', origin: 'kanban' };
+let activityItems = [];
+
+function fillStateSelect() {
+  const select = document.getElementById('inputState');
+  const value = select.value;
+  select.innerHTML = STATES.map(s => \`<option value="\${s}">\${escapeHtml(t('state.' + s))}</option>\`).join('');
+  if (value) select.value = value;
+  const prio = document.getElementById('inputPriority');
+  const pv = prio.value || 'P2';
+  prio.innerHTML = PRIORITIES.map(p => \`<option value="\${p}">\${escapeHtml(t('priority.' + p))}</option>\`).join('');
+  prio.value = pv;
+}
+
+function openTaskForCreate(ctx) {
+  if (!canEdit()) return;
+  currentTask = null;
+  createContext = Object.assign({ parentId: '', origin: currentView === 'gantt' ? 'gantt' : 'kanban' }, ctx || {});
+  const parent = createContext.parentId ? tree.byId.get(createContext.parentId) : null;
+  const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
+  fillTaskForm({
+    id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
+    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false,
+    type: '', frequency: '', links: []
+  });
+  document.getElementById('btnSaveTask').textContent = t('action.create');
+  document.getElementById('taskModal').classList.add('active');
+  document.getElementById('inputTitle').focus();
+}
+
+function openTask(id) {
+  const task = tree.byId.get(id);
+  if (!task) return;
+  currentTask = task;
+  fillTaskForm(task);
+  document.getElementById('btnSaveTask').textContent = t('action.save');
+  document.getElementById('taskModal').classList.add('active');
+  loadActivity(task.id);
+}
+
+function fillTaskForm(task) {
+  const editing = !!task.id;
+  const ro = !canEdit();
+  document.getElementById('editTaskId').value = task.id;
+  document.getElementById('inputTitle').value = task.title;
+  renderBreadcrumb(task);
+  showSource(editing ? task : null);
+  document.getElementById('inputState').value = task.state || 'Not started';
+  setSelectValue('inputPriority', task.priority, 'P2');
+  document.getElementById('inputDue').value = task.due || '';
+  setPicker('inputOwner', (task.owners || []).map(p => p.name));
+  setPicker('inputTags', task.tags || []);
+  setPicker('inputType', splitTypes(task.type));
+  fillParentSelect(task);
+  fillChoiceSelect('inputFrequency', 'frequency', task.frequency);
+  document.getElementById('inputInPlanning').checked = !!task.inPlanning;
+  document.getElementById('inputStart').value = task.start || '';
+  document.getElementById('inputEnd').value = task.end || '';
+  document.getElementById('inputProgress').value = task.progress || 0;
+  document.getElementById('inputMilestone').checked = !!task.milestone;
+  document.getElementById('inputDescription').value = task.description || '';
+  setFormLinks(task.links || []);
+  renderPlanningBox();
+  renderSubtasks();
+  document.getElementById('btnDeleteTask').hidden = !editing || ro;
+  document.getElementById('btnSaveTask').hidden = ro;
+  document.getElementById('inputComment').value = '';
+  document.querySelector('.comment-box').hidden = !editing || ro;
+  if (!editing) {
+    activityItems = [];
+    document.getElementById('activityList').innerHTML = \`<li class="activity-empty">\${escapeHtml(t('activity.saveFirst'))}</li>\`;
+  }
+  // Lecteur : tout est gris\xE9, rien n'est envoy\xE9.
+  document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
+    .forEach(el => { el.disabled = ro; });
+  ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+}
+
+function renderBreadcrumb(task) {
+  const box = document.getElementById('taskBreadcrumb');
+  const chain = task.id ? ancestorsOf(task) : (task.parentId && tree.byId.get(task.parentId) ? ancestorsOf(tree.byId.get(task.parentId)).concat([tree.byId.get(task.parentId)]) : []);
+  box.innerHTML = [\`<span>\${escapeHtml(board.project.name || board.project.code)}</span>\`]
+    .concat(chain.map(a => \`<a href="#" data-id="\${escapeHtml(a.id)}">\${escapeHtml(a.title)}</a>\`)).join(' \u203A ');
+  box.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+}
+
+function showSource(task) {
+  const link = document.getElementById('taskSourceLink');
+  const url = safeUrl(task && task.sourceUrl);
+  link.hidden = !(task && (url || task.source));
+  if (link.hidden) return;
+  link.href = url || '#';
+  link.textContent = '\u{1F517} ' + t('source.link') + ' \xB7 ' + sourceText(task);
+  link.title = task.tasksAccount ? t('source.account', { email: task.tasksAccount }) : '';
+}
+
+/** Parents possibles : pas soi-m\xEAme ni sa branche, et la branche d\xE9plac\xE9e tient dans 4 niveaux. */
+function fillParentSelect(task) {
+  const select = document.getElementById('inputParent');
+  const branch = task.id ? heightOf(task.id) : 1;
+  const excluded = new Set(task.id ? [task.id].concat(descendantsOf(task.id).map(d => d.id)) : []);
+  const options = [];
+  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
+    if (excluded.has(x.id)) return;
+    if (depth + branch <= board.maxDepth) options.push(\`<option value="\${escapeHtml(x.id)}">\${'  '.repeat(depth - 1).replace(/ /g, '\xA0')}\${depth > 1 ? '\u2514 ' : ''}\${escapeHtml(x.title)}</option>\`);
+    walk(kids(x.id), depth + 1);
+  });
+  walk(tree.roots, 1);
+  select.innerHTML = \`<option value="">\${escapeHtml(t('task.root'))}</option>\` + options.join('');
+  select.value = task.parentId && tree.byId.has(task.parentId) ? task.parentId : '';
+}
+
+function renderPlanningBox() {
+  const on = document.getElementById('inputInPlanning').checked;
+  document.getElementById('planningFields').hidden = !on;
+  document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
+  const hint = document.getElementById('rollupHint');
+  const id = document.getElementById('editTaskId').value;
+  const planned = id ? kids(id).filter(k => k.inPlanning) : [];
+  const r = id && board.rollups[id];
+  const fromChildren = on && planned.length > 0;
+  ['inputStart', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
+  const lines = [];
+  if (fromChildren && r) lines.push(t('planning.rollup', { start: formatDate(r.start) || '\u2026', end: formatDate(r.end) || '\u2026', progress: r.progress || 0 }));
+  if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
+  hint.textContent = lines.join(' ');
+  hint.hidden = !lines.length;
+}
+
+function renderSubtasks() {
+  const id = document.getElementById('editTaskId').value;
+  const list = document.getElementById('subtasksList');
+  const input = document.getElementById('inputNewSubtask');
+  const subs = id ? kids(id).slice().sort(byOrder) : [];
+  const task = id ? tree.byId.get(id) : null;
+  const full = task && depthOf(task) >= board.maxDepth;
+  document.getElementById('subtasksCount').textContent = subs.length ? \`(\${subs.filter(isDone).length}/\${subs.length})\` : '';
+  list.innerHTML = subs.map(s => \`<li class="\${isDone(s) ? 'done' : ''}">
+      <input type="checkbox" data-id="\${escapeHtml(s.id)}"\${isDone(s) ? ' checked' : ''}\${canEdit() ? '' : ' disabled'}>
+      <a href="#" data-id="\${escapeHtml(s.id)}">\${escapeHtml(s.title)}</a>
+      \${kids(s.id).length ? \`<span class="sub-count">\u2610 \${kids(s.id).filter(isDone).length}/\${kids(s.id).length}</span>\` : ''}
+      \${s.inPlanning ? \`<span class="sub-count" title="\${escapeHtml(t('task.inPlanning'))}">\u25A4</span>\` : ''}
+      <span class="card-members">\${ownerAvatars(s)}</span>
+    </li>\`).join('');
+  list.querySelectorAll('input[type=checkbox]').forEach(cb => cb.addEventListener('change', () => {
+    changeState(cb.dataset.id, cb.checked ? 'Done' : 'Not started');
+    setTimeout(renderSubtasks, 0);
+  }));
+  list.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+  input.hidden = !canEdit();
+  input.disabled = !id || full;
+  input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth') : t('subtasks.addPlaceholder');
+}
+
+function addSubtask() {
+  const input = document.getElementById('inputNewSubtask');
+  const parentId = document.getElementById('editTaskId').value;
+  const title = input.value.trim();
+  if (!title || !parentId) return;
+  input.value = '';
+  input.disabled = true;
+  run('createTask', currentCode, { title, parentId, origin: 'kanban' }).then(task => {
+    patchLocal(task);
+    input.disabled = false;
+    input.focus();
+    renderSubtasks();
+    render();
+    refreshRollups();
+    loadActivity(parentId, true);
+  }, err => { input.disabled = false; input.value = title; failure(err); });
+}
+
+function closeTask() {
+  document.getElementById('taskModal').classList.remove('active');
+  currentTask = null;
+}
+
+/** Ce que le formulaire envoie (hors parent et \xAB au planning \xBB, trait\xE9s \xE0 part). */
+function readTaskForm() {
+  const input = {
+    title: document.getElementById('inputTitle').value.trim(),
+    state: document.getElementById('inputState').value,
+    priority: document.getElementById('inputPriority').value,
+    due: document.getElementById('inputDue').value,
+    owners: selectedOwners(),
+    tags: pickers.inputTags.selected.slice(),
+    type: pickers.inputType.selected.join(', '),
+    frequency: document.getElementById('inputFrequency').value,
+    description: document.getElementById('inputDescription').value,
+    links: formLinks.slice(),
+    milestone: document.getElementById('inputMilestone').checked
+  };
+  if (!document.getElementById('inputStart').disabled) {
+    input.start = document.getElementById('inputStart').value;
+    input.end = document.getElementById('inputEnd').value;
+    input.progress = Number(document.getElementById('inputProgress').value || 0);
+  }
+  return input;
+}
+
+/** T\xE2ches dont \xAB au planning \xBB basculera avec celle-ci (m\xEAme r\xE8gle que planningChanges c\xF4t\xE9 serveur). */
+function planningCascade(task, value) {
+  const others = value ? ancestorsOf(task).filter(a => !a.inPlanning) : descendantsOf(task.id).filter(d => d.inPlanning);
+  return others;
+}
+
+async function saveTask() {
+  if (!canEdit()) return;
+  const input = readTaskForm();
+  if (!input.title) { showToast(t('placeholder.title'), true); document.getElementById('inputTitle').focus(); return; }
+  const parentId = document.getElementById('inputParent').value;
+  const inPlanning = document.getElementById('inputInPlanning').checked;
+  const btn = document.getElementById('btnSaveTask');
+  btn.disabled = true;
+  try {
+    await createMissingTags(input.tags);
+    if (!currentTask) {
+      const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
+      patchLocal(created);
+      showToast(t('task.created'));
+    } else {
+      const id = currentTask.id;
+      if (inPlanning !== !!currentTask.inPlanning) {
+        const others = planningCascade(currentTask, inPlanning);
+        if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '\xAB ' + o.title + ' \xBB').join(', ') }))) {
+          btn.disabled = false;
+          return;
+        }
+      }
+      const res = unwrapUpdate(await run('updateTask', currentCode, id, input));
+      if (res.next) showToast(t('toast.nextOccurrence', { date: res.next.due || '' }));
+      if (parentId !== (parentOf(currentTask) ? currentTask.parentId : '')) await run('moveTask', currentCode, id, parentId);
+      if (inPlanning !== !!currentTask.inPlanning) await run('setInPlanning', currentCode, id, inPlanning);
+      if (!res.next) showToast(t('task.saved'));
+    }
+    closeTask();
+    await loadBoard(false);
+  } catch (err) {
+    failure(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/** Un tag saisi qui n'existe pas encore est ajout\xE9 aux tags du projet. */
+async function createMissingTags(names) {
+  for (const name of names) {
+    if (!tagByName(name)) board.tags = await run('saveTag', currentCode, { name });
+  }
+}
+
+async function deleteCurrentTask() {
+  if (!currentTask || !canEdit()) return;
+  const n = descendantsOf(currentTask.id).length;
+  const msg = n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
+  if (!confirm(msg)) return;
+  const id = currentTask.id;
+  closeTask();
+  const removed = new Set([id].concat(descendantsOf(id).map(d => d.id)));
+  board.tasks = board.tasks.filter(x => !removed.has(x.id));
+  tree = buildTree(board.tasks);
+  render();
+  try {
+    const res = await run('deleteTask', currentCode, id);
+    const extra = [];
+    if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
+    if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
+    showToast([t('task.deleted')].concat(extra).join(' '));
+    refreshRollups();
+  } catch (err) {
+    failure(err);
+    loadBoard(false);
+  }
+}
+
+// --- Activit\xE9 -------------------------------------------------------------------
+
+function loadActivity(taskId, quiet) {
+  const list = document.getElementById('activityList');
+  if (!quiet) list.innerHTML = \`<li class="activity-empty">\${escapeHtml(t('activity.loading'))}</li>\`;
+  run('listActivity', currentCode, taskId).then(items => {
+    if (!currentTask || currentTask.id !== taskId) return;
+    activityItems = items;
+    renderActivity();
+  }, err => { list.innerHTML = \`<li class="activity-empty error">\${escapeHtml(err.message || String(err))}</li>\`; });
+}
+
+/** Nom affich\xE9 d'un auteur ; \xAB Toi \xBB pour soi, sauf pour les initiales (\`real\`). */
+function personName(email, real) {
+  if (!email) return '?';
+  if (email === me && !real) return currentLang === 'fr' ? 'Toi' : 'You';
+  for (const [name, mail] of ownerEmails) if (mail === email) return name;
+  return email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+}
+
+function formatWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso || '';
+  return d.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function changeValue(field, value) {
+  if (value === '' || value === undefined || value === null) return '\u2205';
+  if (field === 'state') return t('state.' + value);
+  if (field === 'oui' || value === 'oui') return currentLang === 'fr' ? 'oui' : 'yes';
+  if (value === 'non') return currentLang === 'fr' ? 'non' : 'no';
+  if (field === 'parentId') { const p = tree.byId.get(value); return p ? p.title : value; }
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return formatDate(value);
+  return value;
+}
+
+function changeText(item) {
+  if (item.field === 'created') return t('activity.created');
+  if (item.field === 'deleted') return t('activity.deleted');
+  const field = t('field.' + item.field);
+  if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
+  if (!item.after) return t('activity.cleared', { field });
+  return t('activity.changed', { field, before: changeValue(item.field, item.before), after: changeValue(item.field, item.after) });
+}
+
+function renderActivity() {
+  const list = document.getElementById('activityList');
+  if (!activityItems.length) { list.innerHTML = \`<li class="activity-empty">\${escapeHtml(t('activity.empty'))}</li>\`; return; }
+  list.innerHTML = activityItems.map(item => {
+    const who = \`<span class="activity-avatar" title="\${escapeHtml(item.by)}">\${escapeHtml(initials(personName(item.by, true)))}</span>\`;
+    const head = \`<span class="activity-who">\${escapeHtml(personName(item.by))}</span> <span class="activity-when">\${escapeHtml(formatWhen(item.at))}</span>\`;
+    if (item.kind === 'comment') {
+      const mine = item.by === me && canEdit();
+      return \`<li class="activity-comment" data-id="\${escapeHtml(item.id)}">\${who}<div class="activity-body">
+        <div class="activity-head">\${head}\${item.edited ? \` <span class="activity-when">\${escapeHtml(t('activity.edited'))}</span>\` : ''}</div>
+        <div class="comment-text">\${linkify(item.text)}</div>
+        \${mine ? \`<div class="comment-acts"><button type="button" class="link-btn" data-act="edit">\${escapeHtml(t('activity.edit'))}</button> \xB7 <button type="button" class="link-btn" data-act="delete">\${escapeHtml(t('activity.delete'))}</button></div>\` : ''}
+      </div></li>\`;
+    }
+    return \`<li class="activity-change">\${who}<div class="activity-body"><span class="activity-who">\${escapeHtml(personName(item.by))}</span> \${escapeHtml(changeText(item))} <span class="activity-when">\${escapeHtml(formatWhen(item.at))}</span></div></li>\`;
+  }).join('');
+  list.querySelectorAll('.activity-comment [data-act]').forEach(btn => btn.addEventListener('click', () => {
+    const li = btn.closest('li');
+    if (btn.dataset.act === 'delete') deleteComment(li.dataset.id);
+    else startEditComment(li);
+  }));
+}
+
+/** Texte d'un commentaire : \xE9chapp\xE9, liens http(s) cliquables, retours \xE0 la ligne gard\xE9s. */
+function linkify(text) {
+  return escapeHtml(text).replace(/https?:\\/\\/[^\\s<]+/g, u => \`<a href="\${u}" target="_blank" rel="noopener">\${u}</a>\`).replace(/\\n/g, '<br>');
+}
+
+function addComment() {
+  const box = document.getElementById('inputComment');
+  const text = box.value.trim();
+  if (!text || !currentTask) return;
+  const btn = document.getElementById('btnAddComment');
+  btn.disabled = true;
+  run('addComment', currentCode, currentTask.id, text).then(item => {
+    box.value = '';
+    btn.disabled = false;
+    activityItems.unshift(item);
+    renderActivity();
+  }, err => { btn.disabled = false; failure(err); });
+}
+
+function startEditComment(li) {
+  const item = activityItems.find(i => i.id === li.dataset.id);
+  if (!item) return;
+  const body = li.querySelector('.comment-text');
+  body.innerHTML = \`<textarea rows="3" class="comment-edit">\${escapeHtml(item.text)}</textarea>
+    <div class="comment-acts"><button type="button" class="btn-primary btn-sm" data-act="save">\${escapeHtml(t('action.save'))}</button>
+    <button type="button" class="btn-secondary btn-sm" data-act="cancel">\${escapeHtml(t('action.cancel'))}</button></div>\`;
+  li.querySelector('.activity-body > .comment-acts') && (li.querySelector('.activity-body > .comment-acts').hidden = true);
+  const area = body.querySelector('textarea');
+  area.focus();
+  body.querySelector('[data-act=cancel]').addEventListener('click', renderActivity);
+  body.querySelector('[data-act=save]').addEventListener('click', () => {
+    const text = area.value.trim();
+    if (!text) return;
+    run('editComment', currentCode, item.id, text).then(updated => {
+      Object.assign(item, updated);
+      renderActivity();
+    }, failure);
+  });
+}
+
+function deleteComment(id) {
+  if (!confirm(t('activity.deleteConfirm'))) return;
+  run('deleteComment', currentCode, id).then(() => {
+    activityItems = activityItems.filter(i => i.id !== id);
+    renderActivity();
+  }, failure);
+}
+
+// --- Pickers (repris du backlog) ------------------------------------------------
+
+const pickers = {
+  inputOwner: { containerId: 'inputOwnerPicker', multiple: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
+    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
+  inputTags: { containerId: 'inputTagsPicker', multiple: true, allowNew: true, options: tagOptions, placeholder: 'picker.searchTag',
+    renderOption: n => tagChip(n, 'chip-sm'), chipHtml: tagPickerChip },
+  inputType: { containerId: 'inputTypePicker', multiple: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' }
+};
+
+const PICKER_MAX_SUGGESTIONS = 12;
+
+function setPicker(id, values) {
+  const state = pickers[id];
+  state.selected = (values || []).filter(Boolean);
+  state.query = '';
+  state.active = 0;
+  state.open = false;
+  state.disabled = false;
+  const box = document.getElementById(state.containerId);
+  box.innerHTML = \`
+    <div class="tag-input">
+      <span class="tag-selected"></span>
+      <input type="text" class="tag-typed" autocomplete="off" placeholder="\${escapeHtml(t(state.placeholder || 'picker.search'))}">
+    </div>
+    <div class="tag-suggest" role="listbox"></div>\`;
+  const input = box.querySelector('.tag-typed');
+  input.addEventListener('input', () => {
+    state.query = input.value;
+    state.active = 0;
+    state.open = true;
+    if (state.onQuery) state.onQuery(id);
+    renderPicker(id);
+  });
+  input.addEventListener('focus', () => { state.open = true; renderPicker(id); });
+  // Un clic dans la liste (mousedown) passe avant la perte de focus : on referme apr\xE8s.
+  input.addEventListener('blur', () => setTimeout(() => { state.open = false; renderPicker(id); }, 150));
+  input.addEventListener('keydown', e => onPickerKey(id, e));
+  box.querySelector('.tag-input').addEventListener('click', e => {
+    const remove = e.target.closest('.chip-remove');
+    if (remove && !state.disabled) { togglePickerValue(id, remove.getAttribute('data-name')); return; }
+    if (!state.disabled) input.focus();
+  });
+  box.querySelector('.tag-suggest').addEventListener('mousedown', e => {
+    const item = e.target.closest('.tag-option');
+    if (!item) return;
+    e.preventDefault();
+    choosePickerValue(id, item.getAttribute('data-name'));
+  });
+  renderPicker(id);
+}
+
+function pickerSuggestions(id) {
+  const state = pickers[id];
+  if (state.suggest) return state.suggest(id).filter(n => state.selected.indexOf(n) === -1).slice(0, PICKER_MAX_SUGGESTIONS);
+  const needle = (state.query || '').trim().toLowerCase();
+  return state.options()
+    .filter(n => state.selected.indexOf(n) === -1)
+    .filter(n => !needle || n.toLowerCase().indexOf(needle) !== -1)
+    .sort((a, b) => (needle && a.toLowerCase().indexOf(needle) === 0 ? 0 : 1) - (needle && b.toLowerCase().indexOf(needle) === 0 ? 0 : 1))
+    .slice(0, PICKER_MAX_SUGGESTIONS);
+}
+
+function onPickerKey(id, e) {
+  const state = pickers[id];
+  const suggestions = pickerSuggestions(id);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (!suggestions.length) return;
+    state.open = true;
+    state.active = (state.active + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+    renderPicker(id);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (state.open && suggestions[state.active]) choosePickerValue(id, suggestions[state.active]);
+    else if (state.allowNew && e.target.value.trim()) choosePickerValue(id, e.target.value.trim());
+  } else if (e.key === 'Escape') {
+    e.stopPropagation();
+    state.open = false;
+    renderPicker(id);
+  } else if (e.key === 'Backspace' && !e.target.value && state.selected.length) {
+    state.selected.pop();
+    renderPicker(id);
+  }
+}
+
+function choosePickerValue(id, name) {
+  const state = pickers[id];
+  name = String(name).replace(/^@+/, '').trim();
+  if (!name) return;
+  const known = state.options().find(n => n.toLowerCase() === name.toLowerCase());
+  if (known) name = known;
+  if (state.selected.indexOf(name) === -1) state.selected.push(name);
+  state.query = '';
+  state.active = 0;
+  state.open = true;
+  document.getElementById(state.containerId).querySelector('.tag-typed').value = '';
+  renderPicker(id);
+}
+
+function togglePickerValue(id, name) {
+  const state = pickers[id];
+  const i = state.selected.indexOf(name);
+  if (i !== -1) state.selected.splice(i, 1);
+  else choosePickerValue(id, name);
+  renderPicker(id);
+}
+
+function setPickerDisabled(id, disabled) {
+  const state = pickers[id];
+  state.disabled = disabled;
+  const box = document.getElementById(state.containerId);
+  box.classList.toggle('disabled', disabled);
+  box.querySelector('.tag-typed').disabled = disabled;
+  renderPicker(id);
+}
+
+function renderPicker(id) {
+  const state = pickers[id];
+  const box = document.getElementById(state.containerId);
+  box.querySelector('.tag-selected').innerHTML = state.selected.map(n => state.chipHtml
+    ? state.chipHtml(n, state.disabled)
+    : \`<span class="chip">\${escapeHtml(n)}\${state.disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(n)}" aria-label="\xD7">\xD7</button>\`}</span>\`).join('');
+  const suggest = box.querySelector('.tag-suggest');
+  const suggestions = pickerSuggestions(id);
+  const status = state.status ? state.status(id) : '';
+  if (state.open && !state.disabled && (suggestions.length || status)) {
+    suggest.innerHTML = suggestions.map((n, i) => \`<div class="tag-option\${i === state.active ? ' active' : ''}" role="option" data-name="\${escapeHtml(n)}">\` +
+      (state.renderOption ? state.renderOption(n) : escapeHtml(n)) + '</div>').join('') + status;
+    suggest.style.display = 'block';
+  } else {
+    suggest.innerHTML = '';
+    suggest.style.display = 'none';
+  }
+}
+
+function setSelectValue(id, value, fallback) {
+  const select = document.getElementById(id);
+  select.querySelectorAll('option.legacy').forEach(o => o.remove());
+  const wanted = String(value || '').trim();
+  if (!wanted) { select.value = fallback; return; }
+  const needle = wanted.toLowerCase();
+  const match = [...select.options].find(o => o.value.toLowerCase() === needle || o.textContent.trim().toLowerCase() === needle);
+  if (match) { select.value = match.value; return; }
+  const extra = document.createElement('option');
+  extra.className = 'legacy';
+  extra.value = wanted;
+  extra.textContent = wanted;
+  select.appendChild(extra);
+  select.value = wanted;
+}
+
+function fillChoiceSelect(id, field, value) {
+  const seen = new Map();
+  CHOICE_DEFAULTS[field].concat(board.tasks.map(x => x[field])).forEach(v => {
+    const text = String(v || '').trim();
+    if (text && !seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
+  });
+  document.getElementById(id).innerHTML = '<option value="">\u2014</option>' + [...seen.values()]
+    .map(v => \`<option value="\${escapeHtml(v)}">\${escapeHtml(v)}</option>\`).join('');
+  setSelectValue(id, value, '');
+}
+
+function splitTypes(value) {
+  return String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+}
+
+function typeOptions() {
+  const seen = new Map();
+  CHOICE_DEFAULTS.type.concat(board ? board.tasks.flatMap(x => splitTypes(x.type)) : []).forEach(v => {
+    if (!seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+  });
+  return [...seen.values()];
+}
+
+// --- Tags -----------------------------------------------------------------------
+
+function tagOptions() {
+  return board ? board.tags.map(x => x.name) : [];
+}
+
+/** Texte noir ou blanc selon la couleur de fond. */
+function contrastText(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#1f2937';
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#1f2937' : '#ffffff';
+}
+
+function tagStyle(name) {
+  const tag = tagByName(name);
+  return tag && tag.color ? \`background:\${tag.color};color:\${contrastText(tag.color)};border-color:\${tag.color};\` : '';
+}
+
+function tagChip(name, extraClass) {
+  return \`<span class="chip \${extraClass || ''}" style="\${escapeHtml(tagStyle(name))}">\${escapeHtml(name)}</span>\`;
+}
+
+function tagPickerChip(name, disabled) {
+  return \`<span class="chip" style="\${escapeHtml(tagStyle(name))}">\${escapeHtml(name)}\` +
+    (disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(name)}" aria-label="\xD7">\xD7</button>\`) + '</span>';
+}
+
+// --- Porteurs (annuaire Google Workspace) ---------------------------------------
+
+const ownerEmails = new Map();
+const ownerSearch = { query: '', people: [], error: '', loading: false, timer: null, seq: 0 };
+
+function ownerOptions() {
+  const seen = new Set();
+  const names = [];
+  (board ? board.tasks : []).forEach(x => (x.owners || []).forEach(p => {
+    if (!seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); names.push(p.name); }
+  }));
+  return names;
+}
+
+function ownerSuggestionNames(id) {
+  const needle = String(pickers[id].query || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!needle) return [];
+  const names = ownerSearch.people.map(p => p.name);
+  ownerOptions().forEach(n => {
+    if (n.toLowerCase().indexOf(needle) !== -1 && !names.some(m => m.toLowerCase() === n.toLowerCase())) names.push(n);
+  });
+  return names;
+}
+
+function searchOwners(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  clearTimeout(ownerSearch.timer);
+  const seq = ++ownerSearch.seq;
+  ownerSearch.people = [];
+  ownerSearch.error = '';
+  ownerSearch.loading = query.length >= 2;
+  if (!ownerSearch.loading) return;
+  ownerSearch.timer = setTimeout(() => {
+    run('searchPeople', query).then(res => {
+      if (seq !== ownerSearch.seq) return;
+      ownerSearch.loading = false;
+      ownerSearch.people = (res && res.people) || [];
+      ownerSearch.error = (res && res.error) || '';
+      ownerSearch.people.forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+      renderPicker(id);
+    }, err => {
+      if (seq !== ownerSearch.seq) return;
+      ownerSearch.loading = false;
+      ownerSearch.error = err.message;
+      renderPicker(id);
+    });
+  }, 250);
+}
+
+function ownerOptionHtml(name) {
+  const email = ownerEmails.get(name);
+  return \`<span class="owner-name">\${escapeHtml(name)}</span>\${email ? \`<span class="owner-email">\${escapeHtml(email)}</span>\` : ''}\`;
+}
+
+function ownerChipHtml(name, disabled) {
+  const email = ownerEmails.get(name);
+  return \`<span class="chip person-chip\${email ? '' : ' no-email'}" title="\${escapeHtml(email || t('owner.noEmail'))}">\` +
+    \`<span class="person-avatar">\${escapeHtml(name.charAt(0).toUpperCase())}</span>\${escapeHtml(name)}\` +
+    (disabled ? '' : \`<button type="button" class="chip-remove" data-name="\${escapeHtml(name)}" aria-label="\xD7">\xD7</button>\`) + '</span>';
+}
+
+function ownerStatusHtml(id) {
+  const query = String(pickers[id].query || '').replace(/^@+/, '').trim();
+  if (query.length < 2) return '';
+  if (ownerSearch.loading) return \`<div class="tag-empty">\${escapeHtml(t('owner.searching'))}</div>\`;
+  if (ownerSearch.error) return \`<div class="tag-empty error">\${escapeHtml(ownerSearch.error)}</div>\`;
+  if (!ownerSuggestionNames(id).length) return \`<div class="tag-empty">\${escapeHtml(t('owner.noMatch'))}</div>\`;
+  return '';
+}
+
+function selectedOwners() {
+  return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
+}
+
+function ownerAvatars(task) {
+  return (task.owners || []).map(p => \`<span class="member\${p.email ? '' : ' no-email'}" title="\${escapeHtml(p.name + (p.email ? ' \xB7 ' + p.email : ''))}">\${escapeHtml(initials(p.name))}</span>\`).join('');
+}
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\\s+/).filter(Boolean);
+  return ((parts[0] || '').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase();
+}
+
+/** Pastille de l'utilisateur connect\xE9 : photo Google, sinon initiales. */
+function showUserBadge(user) {
+  const badge = document.getElementById('userBadge');
+  if (!badge || !user || !user.email) return;
+  const name = user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' ');
+  badge.title = user.name && user.name !== user.email ? user.name + ' \xB7 ' + user.email : user.email;
+  document.getElementById('userMenuEmail').textContent = badge.title;
+  badge.textContent = initials(name);
+  if (user.photoUrl) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { badge.textContent = ''; badge.appendChild(img); };
+    img.src = user.photoUrl;
+  }
+  badge.hidden = false;
+}
+
+// --- Menu utilisateur : synchro Google Tasks (propre \xE0 chacun) ------------------
+
+function wireUserMenu() {
+  const menu = document.getElementById('userMenu');
+  document.getElementById('userBadge').addEventListener('click', e => {
+    e.stopPropagation();
+    const open = !menu.classList.contains('open');
+    menu.classList.toggle('open', open);
+    if (open) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
+  });
+  menu.addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => menu.classList.remove('open'));
+  document.getElementById('btnSyncTasks').addEventListener('click', syncTasks);
+  document.getElementById('inputAutoSync').addEventListener('change', e => {
+    const box = e.target;
+    box.disabled = true;
+    run('setTasksAutoSync', box.checked).then(on => {
+      box.disabled = false;
+      box.checked = !!on;
+      showToast(t(on ? 'gtasks.autoOn' : 'gtasks.autoOff'));
+    }, err => { box.disabled = false; box.checked = !box.checked; failure(err); });
+  });
+}
+
+function syncTasks() {
+  const btn = document.getElementById('btnSyncTasks');
+  const out = document.getElementById('syncResult');
+  btn.disabled = true;
+  btn.textContent = t('gtasks.syncing');
+  run('syncGoogleTasks').then(res => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    const lines = [t('gtasks.done', {
+      created: res.created,
+      closed: res.closedInApp + res.closedInGoogle,
+      reopened: res.reopenedInApp + res.reopenedInGoogle
+    })];
+    if (res.ambiguousLists.length) lines.push(t('gtasks.ambiguous', { list: res.ambiguousLists.join(', ') }));
+    if (res.ignoredLists.length) lines.push(t('gtasks.ignored', { list: res.ignoredLists.join(', ') }));
+    lines.push.apply(lines, res.errors);
+    out.textContent = lines.join(' ');
+    out.hidden = false;
+    if (currentCode) loadBoard(false);
+  }, err => {
+    btn.disabled = false;
+    btn.textContent = t('gtasks.syncNow');
+    failure(err);
+  });
+}
+
+// --- Badges ---------------------------------------------------------------------
+
+function formatDate(value) {
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value || '');
+  if (!m) return value || '';
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(currentLang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** \xC9ch\xE9ance fa\xE7on Trello : rouge si d\xE9pass\xE9e, orange sous 2 jours, vert si termin\xE9e. */
+function dueBadge(task) {
+  if (!task.due) return '';
+  let cls = '';
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(task.due);
+  if (isDone(task)) cls = ' due-done';
+  else if (m) {
+    const days = (new Date(+m[1], +m[2] - 1, +m[3]) - new Date(new Date().toDateString())) / 86400000;
+    if (days < 0) cls = ' due-late';
+    else if (days <= 2) cls = ' due-soon';
+  }
+  return \`<span class="badge-item due\${cls}" title="\${escapeHtml(t('form.due'))}">\u25F7 \${escapeHtml(formatDate(task.due))}</span>\`;
+}
+
+function priorityBadge(task) {
+  if (task.priority !== 'P0' && task.priority !== 'P1') return '';
+  return \`<span class="badge-item prio-high" title="\${escapeHtml(t('priority.' + task.priority))}">\u25B2 \${escapeHtml(task.priority)}</span>\`;
+}
+
+// --- Liens (repris du backlog) --------------------------------------------------
+
+function safeUrl(url) {
+  return /^https?:\\/\\//i.test(url || '') ? url : '';
+}
+
+function linkKind(url) {
+  const u = String(url || '').toLowerCase();
+  if (!u) return 'text';
+  if (u.indexOf('docs.google.com/document') !== -1) return 'docs';
+  if (u.indexOf('docs.google.com/spreadsheets') !== -1) return 'sheets';
+  if (u.indexOf('docs.google.com/presentation') !== -1) return 'slides';
+  if (u.indexOf('docs.google.com/forms') !== -1) return 'forms';
+  if (/drive\\.google\\.com\\/drive\\/.*folders/.test(u)) return 'folder';
+  if (/\\.pdf($|[?#])/.test(u)) return 'pdf';
+  if (u.indexOf('drive.google.com') !== -1) return 'drive';
+  if (/sharepoint\\.com|onedrive|office\\.com|\\.(docx?|xlsx?|pptx?)($|[?#])/.test(u)) return 'office';
+  return 'web';
+}
+
+const LINK_KINDS = {
+  docs: { icon: '\u{1F4C4}', label: 'Docs', bg: '#e8f0fe', tag: '#4285f4' },
+  sheets: { icon: '\u{1F4CA}', label: 'Sheets', bg: '#e6f4ea', tag: '#0f9d58' },
+  slides: { icon: '\u{1F4FD}\uFE0F', label: 'Slides', bg: '#fef7e0', tag: '#e8a600' },
+  forms: { icon: '\u{1F4DD}', label: 'Forms', bg: '#f3e8fd', tag: '#7248b9' },
+  folder: { icon: '\u{1F4C1}', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  drive: { icon: '\u{1F5C2}\uFE0F', label: 'Drive', bg: '#f1f3f4', tag: '#5f6368' },
+  pdf: { icon: '\u{1F4D5}', label: 'PDF', bg: '#fce8e6', tag: '#db4437' },
+  office: { icon: '\u{1F4D8}', label: 'Office', bg: '#e7effa', tag: '#185abd' },
+  web: { icon: '\u{1F310}', label: 'Web', bg: '#eef2ff', tag: '#6366f1' },
+  text: { icon: '\u{1F4CE}', label: '', bg: '#f3f4f6', tag: '#6b7280' }
+};
+
+function linkHost(url) {
+  const m = /^https?:\\/\\/([^/?#]+)/i.exec(url || '');
+  return m ? m[1].replace(/^www\\./, '') : '';
+}
+
+function linkLabel(link) {
+  if (link.title) return link.title;
+  const kind = linkKind(link.url);
+  if (kind !== 'web' && kind !== 'office' && kind !== 'pdf' && LINK_KINDS[kind].label) return LINK_KINDS[kind].label;
+  const path = String(link.url || '').replace(/[?#].*$/, '').split('/').filter(Boolean);
+  const last = path.length > 2 ? decodeURIComponent(path[path.length - 1]) : '';
+  return last || linkHost(link.url) || link.url;
+}
+
+function cardLinksHtml(task) {
+  const links = task.links || [];
+  if (!links.length) return '';
+  const minis = links.slice(0, 3).map(l => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const tip = escapeHtml(linkLabel(l) + (l.url ? '' : ' \u2014 ' + t('links.noUrl')));
+    const url = safeUrl(l.url);
+    return url
+      ? \`<a class="mini-link" style="background:\${k.bg}" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${tip}" draggable="false">\${k.icon}</a>\`
+      : \`<span class="mini-link" style="background:\${k.bg}" title="\${tip}">\${k.icon}</span>\`;
+  }).join('');
+  const more = links.length > 3 ? \`<span class="mini-more" title="\${escapeHtml(t('links.more', { n: links.length - 3 }))}">+\${links.length - 3}</span>\` : '';
+  return \`<div class="card-links">\${minis}\${more}</div>\`;
+}
+
+let formLinks = [];
+let renamingLink = -1;
+
+function setFormLinks(links) {
+  formLinks = (links || []).map(l => ({ title: l.title || '', url: l.url || '' }));
+  renamingLink = -1;
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+function renderLinkTiles() {
+  const grid = document.getElementById('linksGrid');
+  document.getElementById('linksCount').textContent = formLinks.length ? \`(\${formLinks.length})\` : '';
+  const readonly = !canEdit();
+  grid.innerHTML = formLinks.map((l, i) => {
+    const k = LINK_KINDS[linkKind(l.url)];
+    const url = safeUrl(l.url);
+    const caption = renamingLink === i
+      ? \`<input type="text" class="link-rename" id="linkRename\${i}" value="\${escapeHtml(l.title || linkLabel(l))}">\`
+      : \`<b title="\${escapeHtml(linkLabel(l))}">\${escapeHtml(linkLabel(l))}</b>\`;
+    const tag = k.label ? \`<span class="link-tag" style="background:\${k.tag}">\${k.label}</span>\` : '';
+    const acts = readonly ? '' : \`<span class="link-acts">
+        <button type="button" title="\${escapeHtml(t('links.rename'))}" data-act="rename" data-i="\${i}">\u270E</button>
+        <button type="button" title="\${escapeHtml(t('links.remove'))}" data-act="remove" data-i="\${i}">\u2715</button>
+      </span>\`;
+    const thumb = \`<span class="link-thumb" style="background:\${k.bg}">\${k.icon}\${tag}</span>\`;
+    const body = \`\${thumb}<span class="link-cap">\${caption}<span>\${escapeHtml(url ? linkHost(url) : t('links.noUrl'))}</span></span>\`;
+    return url && renamingLink !== i
+      ? \`<div class="link-tile">\${acts}<a href="\${escapeHtml(url)}" target="_blank" rel="noopener">\${body}</a></div>\`
+      : \`<div class="link-tile">\${acts}\${body}</div>\`;
+  }).join('') + (readonly ? '' : \`<button type="button" class="link-add-tile" data-act="add"><span>\uFF0B</span>\${escapeHtml(t('links.add'))}</button>\`);
+  grid.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    const i = Number(b.dataset.i);
+    if (b.dataset.act === 'add') showLinkAddForm();
+    else if (b.dataset.act === 'remove') { formLinks.splice(i, 1); renamingLink = -1; renderLinkTiles(); }
+    else { renamingLink = i; renderLinkTiles(); }
+  }));
+  if (renamingLink >= 0) {
+    const input = document.getElementById('linkRename' + renamingLink);
+    input.focus();
+    input.select();
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renamingLink = -1; renderLinkTiles(); }
+    });
+    input.addEventListener('blur', () => {
+      if (renamingLink < 0) return;
+      formLinks[renamingLink].title = input.value.trim();
+      renamingLink = -1;
+      renderLinkTiles();
+    });
+  }
+}
+
+function showLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = false;
+  document.getElementById('inputLinkUrl').focus();
+}
+
+function hideLinkAddForm() {
+  document.getElementById('linkAddForm').hidden = true;
+  document.getElementById('inputLinkUrl').value = '';
+  document.getElementById('inputLinkTitle').value = '';
+}
+
+function addLinkFromForm() {
+  const url = document.getElementById('inputLinkUrl').value.trim();
+  const title = document.getElementById('inputLinkTitle').value.trim();
+  if (!safeUrl(url)) { showToast(t('links.invalid'), true); return; }
+  formLinks.push({ title, url });
+  hideLinkAddForm();
+  renderLinkTiles();
+}
+
+/** Provenance (\xAB Tasks de Paul \xBB), cliquable vers l'\xE9l\xE9ment d'origine quand le lien est connu. */
+function sourceLink(task) {
+  const url = safeUrl(task.sourceUrl);
+  const text = sourceText(task);
+  if (!url && !text) return '';
+  const title = [task.tasksAccount ? t('source.account', { email: task.tasksAccount }) : '', url ? t('source.open') : ''].filter(Boolean).join(' \xB7 ');
+  if (url) return \`<a class="source-link" href="\${escapeHtml(url)}" target="_blank" rel="noopener" title="\${escapeHtml(title)}">\u{1F517} \${escapeHtml(text)}</a>\`;
+  return \`<span class="badge-item source-link" title="\${escapeHtml(title)}">\${escapeHtml(text)}</span>\`;
+}
+
+function sourceText(task) {
+  if (!task.tasksAccount) return task.source || '';
+  const first = String(task.tasksAccount).split('@')[0].split(/[._-]+/)[0] || task.tasksAccount;
+  return t('source.tasksOf', { name: first.charAt(0).toUpperCase() + first.slice(1) });
+}
+
+// --- Divers ---------------------------------------------------------------------
+
+let toastTimer = null;
+function showToast(message, isError) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.style.background = isError ? '#dc2626' : '#1f2937';
+  toast.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+}
+
+function escapeHtml(str) {
+  if (str === undefined || str === null || str === '') return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function wireEvents() {
+  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
+  document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
+  document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
+  document.getElementById('btnFilters').addEventListener('click', e => {
+    e.stopPropagation();
+    document.getElementById('filterPanel').classList.toggle('show');
+  });
+  document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
+  document.getElementById('btnClearFilters').addEventListener('click', () => {
+    filters.lots = []; filters.tags = []; filters.priorities = []; filters.owners = [];
+    renderFilters();
+    render();
+  });
+  document.getElementById('subtaskMode').addEventListener('change', e => { prefs.subtaskMode = e.target.value; savePrefs(); render(); });
+  document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
+  document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
+  document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
+  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillLot() ? drillLot().id : '' }));
+
+  document.getElementById('btnCloseTask').addEventListener('click', closeTask);
+  document.getElementById('btnCancelTask').addEventListener('click', closeTask);
+  document.getElementById('btnSaveTask').addEventListener('click', saveTask);
+  document.getElementById('btnDeleteTask').addEventListener('click', deleteCurrentTask);
+  document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
+  document.getElementById('inputInPlanning').addEventListener('change', renderPlanningBox);
+  document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
+  document.getElementById('btnAddComment').addEventListener('click', addComment);
+  document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
+  document.getElementById('btnAddLink').addEventListener('click', addLinkFromForm);
+  ['inputLinkUrl', 'inputLinkTitle'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); addLinkFromForm(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideLinkAddForm(); }
+  }));
+  document.getElementById('inputTitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveTask(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('taskModal').classList.contains('active')) closeTask();
+  });
+}
+
+boot();
+`;
+
+  // src/ui/gantt.css
+  var gantt_default = `/* Vue Gantt de projects (DECISIONS.md D-030) : voir gantt.js. Aspect port\xE9 de
+   planner (packages/planner/src/ui/styles.css, th\xE8me \xAB Trello \xBB). Toutes les
+   classes propres \xE0 la vue commencent par pg-. */
+
+.gantt-view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pg-host {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  overflow: hidden;
+}
+
+.pg-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.pg-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #dcdfe4;
+  background: #fff;
+}
+
+.pg-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.pg-zoom-label { min-width: 70px; text-align: center; font-size: 12px; font-weight: 600; color: #626f86; }
+
+.pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #dcdfe4;
+  border-radius: 6px;
+  background: #fff;
+  color: #44546f;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pg-btn:hover { background: #f1f2f4; }
+.pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
+
+.pg-notice {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fff4e5;
+  color: #a54800;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pg-notice[hidden] { display: none; }
+
+.pg-chart { flex: 1; min-height: 240px; position: relative; }
+
+.pg-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -30%);
+  text-align: center;
+  padding: 18px 24px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 4px rgba(9, 30, 66, 0.2);
+  z-index: 5;
+}
+.pg-empty[hidden], .pg-empty-create[hidden] { display: none; }
+.pg-empty-title { font-weight: 700; margin-bottom: 4px; }
+.pg-empty-hint { color: #626f86; font-size: 13px; margin-bottom: 10px; }
+
+/* --- Th\xE8me DHTMLX (comme planner) --- */
+.pg-host .gantt_container,
+.pg-host .gantt_grid,
+.pg-host .gantt_task {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif;
+  color: #172b4d;
+}
+.pg-host .gantt_container { border: 0; }
+.pg-host .gantt_grid_scale, .pg-host .gantt_task_scale { background: #f7f8f9; color: #626f86; font-weight: 600; }
+.pg-host .gantt_grid_head_cell { color: #626f86; font-weight: 600; }
+.pg-host .gantt_row.gantt_selected, .pg-host .gantt_row.odd.gantt_selected,
+.pg-host .gantt_task_row.gantt_selected { background: #e9f2ff; }
+.pg-host .gantt_task_line { border-radius: 4px; cursor: pointer; }
+.pg-host .gantt_task_line.gantt_project { border-color: rgba(0, 0, 0, 0.35); }
+
+/* Libell\xE9 dans la barre : blanc + liser\xE9 sombre ; \xE0 droite de la barre : texte normal en gras. */
+.pg-host .gantt_task_content { color: #fff; font-weight: 600; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
+.pg-host .gantt_task_line .gantt_side_content { color: #172b4d; font-weight: 600; }
+
+/* Fond du planning : glisser pour se d\xE9placer (voir wireDom). */
+.pg-host .gantt_task { cursor: grab; }
+.pg-chart.pg-panning .gantt_task { cursor: grabbing; }
+
+/* Trait du jour (le CSS du plugin marker est encore livr\xE9 avec DHTMLX). */
+.pg-host .gantt_marker.pg-today { background-color: #d03b3b; width: 2px; pointer-events: none; }
+.pg-host .gantt_marker.pg-today .gantt_marker_content {
+  background-color: #d03b3b;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* --- Grille --- */
+.pg-name { cursor: pointer; }
+.pg-name:hover { text-decoration: underline; color: #0c66e4; }
+.pg-row-parent .pg-name { font-weight: 700; }
+.pg-row-nodate .pg-name { color: #626f86; font-style: italic; }
+.pg-nodate { color: #8590a2; }
+
+.pg-count {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #e9edf2;
+  color: #44546f;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.pg-count-late { background: #fdecec; color: #c9372c; }
+
+/* \xAB + \xBB rond, comme la colonne quickAdd de planner. */
+.pg-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #626f86;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.pg-add:hover { background: #0c66e4; color: #fff; }
+.pg-add.pg-add-off { opacity: 0.3; cursor: not-allowed; }
+.pg-add.pg-add-off:hover { background: none; color: #626f86; }
+
+/* --- Barres --- */
+/* Un parent est calcul\xE9 : ni poign\xE9es de redimensionnement ni d'avancement. */
+.pg-host .gantt_task_line.pg-parent .gantt_task_drag,
+.pg-host .gantt_task_line.pg-parent .gantt_task_progress_drag { display: none !important; }
+.pg-host .gantt_task_line.pg-parent { cursor: default; opacity: 0.92; }
+
+/* Une sous-t\xE2che hors planning en retard marque la barre du lot. */
+.pg-host .gantt_task_line.pg-late {
+  outline: 2px solid #c9372c;
+  outline-offset: 1px;
+  background-image: repeating-linear-gradient(135deg, rgba(201, 55, 44, 0.35) 0 6px, transparent 6px 12px);
+}
+.pg-row-late .pg-name { color: #ae2e24; }
+
+.pg-host .gantt_task_line.pg-done { opacity: 0.6; }
+`;
+
+  // src/ui/gantt.js
+  var gantt_default2 = `// Vue Gantt de projects (DECISIONS.md D-030), port\xE9e du Gantt de planner
+// (packages/planner/src/ui : client.js, gantt-adapter.js) sur DHTMLX Gantt v10
+// (\xE9dition libre, \`window.gantt\`, charg\xE9e par index.html). Contrat avec client.js :
+//
+//   window.ProjectsGantt.mount(container, {
+//     lang,                         // 'fr' | 'en'
+//     canEdit,                      // false pour un lecteur : ni glisser, ni lien, ni \xAB + \xBB
+//     onUpdate(id, patch),          // sous-ensemble de { start, end, progress, dependencies }
+//                                   //   (dates 'YYYY-MM-DD') -> Promise ; rejet = on annule
+//     onMove(id, parentId, order),  // rattachement dans la grille -> Promise
+//     onOpen(id),                   // ouvre le d\xE9tail de la carte
+//     onCreate(parentId)            // nouvelle t\xE2che au planning sous parentId ('' = racine)
+//   });
+//   window.ProjectsGantt.render(board);   // board = r\xE9sultat de api_getBoard, \xE0 chaque changement
+//   window.ProjectsGantt.unmount();
+//
+// R\xE8gles (D-030) : seules les t\xE2ches \xAB Au planning \xBB sont montr\xE9es, en arbre.
+// Un parent (une t\xE2che qui a des enfants au planning) est une ligne \xAB project \xBB
+// en lecture seule : dates et avancement viennent de board.rollups, calcul\xE9s
+// sur ses enfants au planning. Ses enfants hors planning n'apparaissent que
+// comme compteur (\xAB 3 ouvertes \xB7 1 en retard \xBB), et un retard marque la barre.
+//
+// Dates : \`end\` est INCLUSIVE c\xF4t\xE9 donn\xE9es (une t\xE2che du 3 au 3 dure un jour,
+// comme rollup() dans model/tree.ts) ; DHTMLX attend une fin exclusive, d'o\xF9
+// le +1 jour \xE0 l'aller et le -1 jour au retour. Une t\xE2che sans dates reste
+// dans la grille, sans barre (\xAB unscheduled \xBB de DHTMLX) : on la date depuis
+// sa carte.
+//
+// La premi\xE8re partie (ProjectsGanttMap) est pure \u2014 ni DOM ni DHTMLX \u2014 pour
+// \xEAtre test\xE9e hors navigateur (gantt-map.test.ts). Ce fichier est ins\xE9r\xE9 tel
+// quel dans la page (loader "text" d'esbuild), il n'est pas un module.
+(function (root) {
+  'use strict';
+
+  // ======================================================================
+  // Partie pure : board -> lignes et liens du Gantt, contr\xF4les de l'arbre.
+  // ======================================================================
+
+  // M\xEAme palette que planner (gantt-adapter.js), une couleur par lot racine.
+  var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
+  var DEFAULT_MAX_DEPTH = 4;
+  var RANGE_PADDING_DAYS = 30;
+
+  function isIsoDate(s) {
+    return /^\\d{4}-\\d{2}-\\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T00:00:00Z'));
+  }
+
+  function addDaysIso(iso, n) {
+    var t = Date.parse(iso + 'T00:00:00Z');
+    if (isNaN(t)) return '';
+    return new Date(t + n * 86400000).toISOString().slice(0, 10);
+  }
+
+  /** Dur\xE9e inclusive en jours (3 \u2192 3 = 1 jour). */
+  function daysInclusive(start, end) {
+    var a = Date.parse(start + 'T00:00:00Z');
+    var b = Date.parse(end + 'T00:00:00Z');
+    if (isNaN(a) || isNaN(b)) return 0;
+    return Math.max(1, Math.round((b - a) / 86400000) + 1);
+  }
+
+  function clampProgress(n) {
+    n = Math.round(Number(n) || 0);
+    return Math.min(100, Math.max(0, n));
+  }
+
+  function isDoneState(state) {
+    return String(state || '').trim().toLowerCase() === 'done';
+  }
+
+  /**
+   * Arbre complet (toutes les t\xE2ches, au planning ou non), avec la m\xEAme
+   * correction que buildTree (model/tree.ts) : un parent absent ou une boucle
+   * renvoie la t\xE2che \xE0 la racine.
+   */
+  function fullTree(tasks) {
+    var byId = {};
+    (tasks || []).forEach(function (t) { if (t && t.id) byId[t.id] = t; });
+    var parent = {};
+    Object.keys(byId).forEach(function (id) {
+      var t = byId[id];
+      var p = t.parentId;
+      if (!p || !byId[p]) { parent[id] = ''; return; }
+      var seen = {};
+      seen[id] = true;
+      var cur = p;
+      var loop = false;
+      while (cur) {
+        if (seen[cur]) { loop = true; break; }
+        seen[cur] = true;
+        var c = byId[cur];
+        cur = c && c.parentId && byId[c.parentId] ? c.parentId : '';
+      }
+      parent[id] = loop ? '' : p;
+    });
+    var children = {};
+    Object.keys(parent).forEach(function (id) {
+      var p = parent[id];
+      if (!p) return;
+      (children[p] = children[p] || []).push(id);
+    });
+    return { byId: byId, parent: parent, children: children };
+  }
+
+  function depthIn(tree, id) {
+    var d = 1;
+    var p = tree.parent[id];
+    while (p) { d++; p = tree.parent[p]; }
+    return d;
+  }
+
+  function heightIn(tree, id) {
+    var kids = tree.children[id] || [];
+    var h = 0;
+    kids.forEach(function (k) { h = Math.max(h, heightIn(tree, k)); });
+    return 1 + h;
+  }
+
+  function isDescendant(tree, candidate, ancestor) {
+    var p = tree.parent[candidate];
+    while (p) {
+      if (p === ancestor) return true;
+      p = tree.parent[p];
+    }
+    return false;
+  }
+
+  /**
+   * Peut-on rattacher \`id\` (et sa branche) sous \`newParentId\` ('' = racine) ?
+   * M\xEAme r\xE8gle que canMove (model/tree.ts), que le serveur applique aussi.
+   * Renvoie { ok: true } ou { ok: false, reason: 'self'|'descendant'|'depth'|'unknown' }.
+   */
+  function checkMove(board, id, newParentId) {
+    var tree = fullTree(board && board.tasks);
+    var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var target = newParentId ? String(newParentId) : '';
+    if (!tree.byId[id]) return { ok: false, reason: 'unknown' };
+    if (!target) return heightIn(tree, id) <= max ? { ok: true } : { ok: false, reason: 'depth' };
+    if (!tree.byId[target]) return { ok: false, reason: 'unknown' };
+    if (target === id) return { ok: false, reason: 'self' };
+    if (isDescendant(tree, target, id)) return { ok: false, reason: 'descendant' };
+    return depthIn(tree, target) + heightIn(tree, id) <= max ? { ok: true } : { ok: false, reason: 'depth' };
+  }
+
+  /**
+   * Rang \xE0 envoyer \xE0 onMove pour une t\xE2che pos\xE9e entre deux fr\xE8res (leurs
+   * \`order\`, null s'il n'y en a pas de ce c\xF4t\xE9).
+   */
+  function orderBetween(prev, next) {
+    var hasPrev = prev !== null && prev !== undefined && !isNaN(Number(prev));
+    var hasNext = next !== null && next !== undefined && !isNaN(Number(next));
+    if (!hasPrev && !hasNext) return 0;
+    if (!hasPrev) return Number(next) - 1;
+    if (!hasNext) return Number(prev) + 1;
+    prev = Number(prev);
+    next = Number(next);
+    return next > prev ? (prev + next) / 2 : prev + 1;
+  }
+
+  /** Vrai si \`from\` d\xE9pend d\xE9j\xE0, directement ou non, de \`to\` (le lien to \u2192 from ferait une boucle). */
+  function dependsOn(byId, from, to) {
+    var seen = {};
+    var stack = [from];
+    while (stack.length) {
+      var cur = stack.pop();
+      if (cur === to) return true;
+      if (seen[cur]) continue;
+      seen[cur] = true;
+      var t = byId[cur];
+      (t && t.dependencies || []).forEach(function (d) { stack.push(d); });
+    }
+    return false;
+  }
+
+  /**
+   * Un lien source \u2192 target (fin \u2192 d\xE9but) dessin\xE9 dans le Gantt est-il
+   * acceptable ? Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
+   */
+  function checkLink(board, source, target, type) {
+    if (String(type) !== '0') return 'type';
+    if (source === target) return 'self';
+    var byId = {};
+    (board && board.tasks || []).forEach(function (t) { byId[t.id] = t; });
+    var s = byId[source];
+    var t = byId[target];
+    if (!s || !t || !s.inPlanning || !t.inPlanning) return 'hidden';
+    if ((t.dependencies || []).indexOf(source) >= 0) return 'duplicate';
+    if (dependsOn(byId, source, target)) return 'cycle';
+    return '';
+  }
+
+  /**
+   * Board -> { rows, links, range }. Chaque ligne :
+   *   id, text, parent ('' = racine), kind ('parent'|'milestone'|'task'),
+   *   start, endExclusive (ISO, vides si non planifi\xE9e), unscheduled, days,
+   *   progress (0..100), color, depth, canAddChild, openOutside, lateOutside, done, owners.
+   * Les lignes sont dans l'ordre d'affichage (parcours en profondeur, fr\xE8res tri\xE9s par \`order\`).
+   */
+  function mapBoard(board) {
+    var tasks = (board && board.tasks) || [];
+    var rollups = (board && board.rollups) || {};
+    var today = (board && isIsoDate(board.today)) ? board.today : new Date().toISOString().slice(0, 10);
+    var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var tree = fullTree(tasks);
+    var index = {};
+    tasks.forEach(function (t, i) { index[t.id] = i; });
+
+    var shown = {};
+    tasks.forEach(function (t) { if (t && t.id && t.inPlanning === true) shown[t.id] = true; });
+
+    // Parent dans le Gantt : l'anc\xEAtre au planning le plus proche (normalement
+    // le parent direct, puisque cocher une t\xE2che coche ses anc\xEAtres).
+    var gParent = {};
+    Object.keys(shown).forEach(function (id) {
+      var p = tree.parent[id];
+      while (p && !shown[p]) p = tree.parent[p];
+      gParent[id] = p || '';
+    });
+    var gChildren = {};
+    var gRoots = [];
+    Object.keys(shown).forEach(function (id) {
+      var p = gParent[id];
+      if (p) (gChildren[p] = gChildren[p] || []).push(id);
+      else gRoots.push(id);
+    });
+    var bySiblingOrder = function (a, b) {
+      var oa = Number(tree.byId[a].order) || 0;
+      var ob = Number(tree.byId[b].order) || 0;
+      return oa !== ob ? oa - ob : index[a] - index[b];
+    };
+
+    var rows = [];
+    var colorOfRoot = {};
+    var nextColor = 0;
+    var minDate = today;
+    var maxDate = today;
+
+    var visit = function (id, rootId) {
+      var t = tree.byId[id];
+      var kids = (gChildren[id] || []).slice().sort(bySiblingOrder);
+      var isParent = kids.length > 0;
+      var r = rollups[id] || null;
+      var start = '';
+      var end = '';
+      var progress = 0;
+      var done = isDoneState(t.state);
+      if (isParent && r) {
+        start = r.start || '';
+        end = r.end || '';
+        progress = clampProgress(r.progress);
+      } else {
+        start = t.start || '';
+        end = t.end || '';
+        progress = done ? 100 : clampProgress(t.progress);
+      }
+      if (!isIsoDate(start)) start = '';
+      if (!isIsoDate(end)) end = '';
+      if (start && !end) end = start;
+      if (end && !start) start = end;
+      if (start && end < start) end = start;
+
+      var milestone = !isParent && t.milestone === true;
+      if (milestone && start) start = end; // un jalon tombe sur son \xE9ch\xE9ance
+      var kind = isParent ? 'parent' : (milestone ? 'milestone' : 'task');
+      var unscheduled = !start;
+
+      if (!colorOfRoot[rootId]) {
+        colorOfRoot[rootId] = COLOR_PRESETS[nextColor % COLOR_PRESETS.length];
+        nextColor++;
+      }
+      if (start && start < minDate) minDate = start;
+      if (end && end > maxDate) maxDate = end;
+
+      var depth = depthIn(tree, id);
+      rows.push({
+        id: id,
+        text: String(t.title || ''),
+        parent: gParent[id],
+        kind: kind,
+        start: start,
+        endExclusive: unscheduled ? '' : (milestone ? start : addDaysIso(end, 1)),
+        unscheduled: unscheduled,
+        days: unscheduled || milestone ? 0 : daysInclusive(start, end),
+        progress: progress,
+        color: colorOfRoot[rootId],
+        depth: depth,
+        canAddChild: depth < max,
+        openOutside: r ? Number(r.openOutside) || 0 : 0,
+        lateOutside: r ? Number(r.lateOutside) || 0 : 0,
+        done: done,
+        owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
+      });
+      kids.forEach(function (k) { visit(k, rootId); });
+    };
+    gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
+
+    var links = [];
+    rows.forEach(function (row) {
+      var seen = {};
+      (tree.byId[row.id].dependencies || []).forEach(function (dep) {
+        if (!shown[dep] || dep === row.id || seen[dep]) return; // d\xE9pendance vers une t\xE2che non montr\xE9e : ignor\xE9e
+        seen[dep] = true;
+        links.push({ id: dep + '__' + row.id, source: dep, target: row.id, type: '0' });
+      });
+    });
+
+    return {
+      rows: rows,
+      links: links,
+      range: { start: addDaysIso(minDate, -RANGE_PADDING_DAYS), end: addDaysIso(maxDate, RANGE_PADDING_DAYS) },
+      today: today
+    };
+  }
+
+  var STRINGS = {
+    fr: {
+      colTask: 'T\xE2che',
+      colOwner: 'Responsable',
+      colStart: 'D\xE9but',
+      colDays: 'Jours',
+      addChild: 'Ajouter une sous-t\xE2che au planning',
+      addRoot: 'Nouvelle t\xE2che au planning',
+      maxDepth: 'Quatre niveaux au plus',
+      today: "Aujourd'hui",
+      todayTitle: "Aller \xE0 aujourd'hui",
+      todayPrefix: "Aujourd'hui : ",
+      zoomIn: 'Zoom avant',
+      zoomOut: 'Zoom arri\xE8re',
+      zoom_day: 'Jour', zoom_week: 'Semaine', zoom_month: 'Mois', zoom_quarter: 'Trimestre', zoom_year: 'Ann\xE9e',
+      weekFormat: 'Sem. %W',
+      quarterFormat: 'T{q} {yyyy}',
+      openOne: '{n} ouverte',
+      openMany: '{n} ouvertes',
+      late: '{n} en retard',
+      counterTitle: 'Sous-t\xE2ches hors planning, non termin\xE9es',
+      lateTitle: 'Une sous-t\xE2che hors planning est en retard',
+      rolledUp: 'Dates et avancement calcul\xE9s depuis les sous-t\xE2ches au planning',
+      unscheduled: 'Sans dates : ouvre la carte pour la planifier',
+      empty: 'Aucune t\xE2che au planning.',
+      emptyHint: 'Coche \xAB Au planning \xBB sur une carte du Kanban, ou cr\xE9e une t\xE2che ici.',
+      create: '+ Nouvelle t\xE2che',
+      saveFailed: "Modification non enregistr\xE9e, l'affichage est revenu en arri\xE8re.",
+      moveSelf: 'Une t\xE2che ne peut pas \xEAtre son propre parent.',
+      moveDescendant: "Impossible de d\xE9placer une t\xE2che sous l'une de ses sous-t\xE2ches.",
+      moveDepth: 'Quatre niveaux au plus : ce d\xE9placement en ferait un de trop.',
+      linkType: 'Seules les d\xE9pendances \xAB fin \u2192 d\xE9but \xBB sont g\xE9r\xE9es : tire le lien depuis la fin de la t\xE2che.',
+      linkCycle: 'Ce lien cr\xE9erait une boucle de d\xE9pendances.',
+      noLibrary: "La biblioth\xE8que Gantt n'a pas pu \xEAtre charg\xE9e (r\xE9seau ou bloqueur ?)."
+    },
+    en: {
+      colTask: 'Task',
+      colOwner: 'Owner',
+      colStart: 'Start',
+      colDays: 'Days',
+      addChild: 'Add a planned sub-task',
+      addRoot: 'New planned task',
+      maxDepth: 'Four levels at most',
+      today: 'Today',
+      todayTitle: 'Jump to today',
+      todayPrefix: 'Today: ',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      zoom_day: 'Day', zoom_week: 'Week', zoom_month: 'Month', zoom_quarter: 'Quarter', zoom_year: 'Year',
+      weekFormat: 'Week #%W',
+      quarterFormat: 'Q{q} {yyyy}',
+      openOne: '{n} open',
+      openMany: '{n} open',
+      late: '{n} late',
+      counterTitle: 'Sub-tasks outside the planning, not done',
+      lateTitle: 'A sub-task outside the planning is late',
+      rolledUp: 'Dates and progress computed from the planned sub-tasks',
+      unscheduled: 'No dates yet: open the card to schedule it',
+      empty: 'No task in the planning.',
+      emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
+      create: '+ New task',
+      saveFailed: 'Change not saved, the chart was reverted.',
+      moveSelf: 'A task cannot be its own parent.',
+      moveDescendant: 'Cannot move a task under one of its own sub-tasks.',
+      moveDepth: 'Four levels at most: this move would add one too many.',
+      linkType: 'Only finish-to-start dependencies are supported: drag the link from the end of the task.',
+      linkCycle: 'This link would create a dependency loop.',
+      noLibrary: 'The Gantt library failed to load (network issue or blocker?).'
+    }
+  };
+
+  function translate(lang, key, vars) {
+    var dict = STRINGS[lang] || STRINGS.fr;
+    var s = dict[key] !== undefined ? dict[key] : (STRINGS.fr[key] !== undefined ? STRINGS.fr[key] : key);
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); });
+    return s;
+  }
+
+  /** \xAB 3 ouvertes \xB7 1 en retard \xBB ; '' quand rien n'est ouvert hors planning. */
+  function counterText(lang, openOutside, lateOutside) {
+    if (!openOutside) return '';
+    var s = translate(lang, openOutside === 1 ? 'openOne' : 'openMany', { n: openOutside });
+    if (lateOutside > 0) s += ' \xB7 ' + translate(lang, 'late', { n: lateOutside });
+    return s;
+  }
+
+  var Map_ = {
+    mapBoard: mapBoard,
+    checkMove: checkMove,
+    checkLink: checkLink,
+    orderBetween: orderBetween,
+    counterText: counterText,
+    translate: translate,
+    addDaysIso: addDaysIso,
+    STRINGS: STRINGS
+  };
+  root.ProjectsGanttMap = Map_;
+
+  if (typeof document === 'undefined') return; // hors navigateur (tests) : la partie pure suffit
+
+  // ======================================================================
+  // Partie navigateur : DHTMLX.
+  // ======================================================================
+
+  var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+  var ZOOM_KEY = 'projects.gantt.zoom';
+
+  var state = null; // null tant que rien n'est mont\xE9
+
+  function storedZoom() {
+    try {
+      var v = window.localStorage.getItem(ZOOM_KEY);
+      var i = ZOOM_LEVELS.indexOf(v);
+      if (i >= 0) return i;
+    } catch (e) { /* stockage indisponible : zoom par d\xE9faut */ }
+    return ZOOM_LEVELS.indexOf('month');
+  }
+
+  function rememberZoom(i) {
+    try { window.localStorage.setItem(ZOOM_KEY, ZOOM_LEVELS[i]); } catch (e) { /* sans importance */ }
+  }
+
+  function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
+
+  function esc(s) {
+    return String(s === null || s === undefined ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function isoToDate(iso) {
+    var p = String(iso).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  }
+
+  function dateToIso(d) {
+    var dt = d instanceof Date ? d : new Date(d);
+    return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+  }
+
+  function shortDate(iso) {
+    if (!iso) return '';
+    var p = iso.split('-');
+    if (state && state.lang === 'en') {
+      return p[2] + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(p[1]) - 1] + ' ' + p[0].slice(2);
+    }
+    return p[2] + '/' + p[1] + '/' + p[0].slice(2);
+  }
+
+  /** Ouvre la carte ; un double clic sur le nom ne l'ouvre qu'une fois. */
+  function openCard(id) {
+    var now = Date.now();
+    if (state.lastOpen && state.lastOpen.id === id && now - state.lastOpen.at < 600) return;
+    state.lastOpen = { id: id, at: now };
+    if (state.opts.onOpen) state.opts.onOpen(id);
+  }
+
+  function rowOf(id) { return state && state.rowsById[id]; }
+
+  function taskOf(id) {
+    if (!state || !state.board) return null;
+    var list = state.board.tasks || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function notify(message) {
+    if (!state) return;
+    var el = state.noticeEl;
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(state.noticeTimer);
+    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, 4000);
+  }
+
+  /** Appelle un callback du client ; un rejet (ou une exception) remet l'affichage du dernier board. */
+  function call(fn, args) {
+    var revert = function () {
+      notify(t('saveFailed'));
+      if (state && state.board) draw(state.board);
+    };
+    var res;
+    try {
+      res = typeof fn === 'function' ? fn.apply(null, args) : undefined;
+    } catch (e) {
+      revert();
+      return;
+    }
+    if (res && typeof res.then === 'function') res.then(null, revert);
+  }
+
+  function on(name, fn) { state.events.push(gantt.attachEvent(name, fn)); }
+
+  function listen(target, type, fn, opts) {
+    target.addEventListener(type, fn, opts);
+    state.listeners.push(function () { target.removeEventListener(type, fn, opts); });
+  }
+
+  // ----------------------------------------------------------------------
+  // Configuration (r\xE9appliqu\xE9e \xE0 chaque mount : \`gantt\` est un singleton).
+  // ----------------------------------------------------------------------
+  function buildColumns() {
+    var cols = [
+      { name: 'text', label: t('colTask'), tree: true, width: '*', min_width: 220, resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return esc(task.text);
+          var html = '<span class="pg-name" data-pg-open="' + esc(row.id) + '">' + esc(row.text) + '</span>';
+          var count = counterText(state.lang, row.openOutside, row.lateOutside);
+          if (count) {
+            html += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '" title="' +
+              esc(row.lateOutside > 0 ? t('lateTitle') : t('counterTitle')) + '">' + esc(count) + '</span>';
+          }
+          return html;
+        } }
+    ];
+    if (state.canEdit) {
+      cols.push({ name: 'pgAdd', width: 36, align: 'center',
+        label: '<span class="pg-add" data-pg-add="" title="' + esc(t('addRoot')) + '">+</span>',
+        template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return '';
+          if (!row.canAddChild) return '<span class="pg-add pg-add-off" title="' + esc(t('maxDepth')) + '">+</span>';
+          return '<span class="pg-add" data-pg-add="' + esc(row.id) + '" title="' + esc(t('addChild')) + '">+</span>';
+        } });
+    }
+    cols.push(
+      { name: 'pgOwner', label: t('colOwner'), width: 100, align: 'center', resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          return row && row.owners.length ? '<span title="' + esc(row.owners.join(', ')) + '">' + esc(row.owners.join(', ')) + '</span>' : '';
+        } },
+      { name: 'pgStart', label: t('colStart'), width: 84, align: 'center', resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          if (!row) return '';
+          if (row.unscheduled) return '<span class="pg-nodate" title="' + esc(t('unscheduled')) + '">\u2014</span>';
+          return esc(shortDate(row.start));
+        } },
+      { name: 'pgDays', label: t('colDays'), width: 46, align: 'center', template: function (task) {
+          var row = rowOf(task.id);
+          if (!row || row.unscheduled) return '';
+          return row.kind === 'milestone' ? '\u25C6' : String(row.days);
+        } }
+    );
+    return cols;
+  }
+
+  function applyZoom() {
+    var unit = ZOOM_LEVELS[state.zoom];
+    if (unit === 'day') {
+      gantt.config.scales = [{ unit: 'month', step: 1, format: '%F %Y' }, { unit: 'day', step: 1, format: '%d' }];
+    } else if (unit === 'week') {
+      gantt.config.scales = [{ unit: 'month', step: 1, format: '%F %Y' }, { unit: 'week', step: 1, format: t('weekFormat') }];
+    } else if (unit === 'month') {
+      gantt.config.scales = [{ unit: 'year', step: 1, format: '%Y' }, { unit: 'month', step: 1, format: '%M' }];
+    } else if (unit === 'quarter') {
+      gantt.config.scales = [
+        { unit: 'year', step: 1, format: '%Y' },
+        { unit: 'quarter', step: 1, template: function (date) {
+            return t('quarterFormat', { q: Math.floor(date.getMonth() / 3) + 1, yyyy: date.getFullYear() });
+          } }
+      ];
+    } else {
+      gantt.config.scales = [{ unit: 'year', step: 1, format: '%Y' }];
+    }
+    state.zoomLabel.textContent = t('zoom_' + unit);
+  }
+
+  function changeZoom(delta) {
+    var next = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, state.zoom + delta));
+    if (next === state.zoom) return;
+    state.zoom = next;
+    rememberZoom(next);
+    applyZoom();
+    gantt.render();
+  }
+
+  var measureCtx = null;
+  function labelFits(start, end, label) {
+    if (!label) return true;
+    if (!measureCtx) {
+      measureCtx = document.createElement('canvas').getContext('2d');
+      measureCtx.font = '600 13px Arial, sans-serif';
+    }
+    return measureCtx.measureText(label).width + 12 <= gantt.posFromDate(end) - gantt.posFromDate(start);
+  }
+
+  function configure() {
+    var cfg = gantt.config;
+    if (gantt.i18n && gantt.i18n.setLocale) gantt.i18n.setLocale(state.lang === 'en' ? 'en' : 'fr');
+    cfg.date_format = '%Y-%m-%d';
+    cfg.duration_unit = 'day';
+    // Glisser au jour pr\xE8s, quel que soit le zoom (sinon DHTMLX cale sur l'unit\xE9 de l'\xE9chelle : le mois).
+    cfg.round_dnd_dates = false;
+    cfg.time_step = 24 * 60;
+    cfg.row_height = 32;
+    cfg.bar_height = 20;
+    cfg.scale_height = 50;
+    cfg.grid_width = 610;
+    cfg.auto_types = false;
+    cfg.show_unscheduled = true;
+    cfg.show_progress = true;
+    cfg.show_errors = false;
+    cfg.drag_project = false;
+    cfg.details_on_dblclick = false;
+    cfg.details_on_create = false;
+    cfg.readonly = !state.canEdit;
+    cfg.drag_move = state.canEdit;
+    cfg.drag_resize = state.canEdit;
+    cfg.drag_progress = state.canEdit;
+    cfg.drag_links = state.canEdit;
+    // Glisser une ligne de la grille : r\xE9ordonner ET changer de parent ; le
+    // mode \xAB marker \xBB ne touche aux donn\xE9es qu'au l\xE2cher.
+    cfg.order_branch = state.canEdit ? 'marker' : false;
+    cfg.order_branch_free = true;
+    cfg.columns = buildColumns();
+    if (!state.lightboxPatched) {
+      // Toujours notre propre d\xE9tail de carte, jamais la lightbox native (comme planner).
+      state.savedShowLightbox = gantt.showLightbox;
+      gantt.showLightbox = function () {};
+      state.lightboxPatched = true;
+    }
+
+    // Trimestre calendaire, absent de DHTMLX (voir planner, initGantt_).
+    gantt.date.quarter_start = function (date) {
+      return new Date(date.getFullYear(), date.getMonth() - (date.getMonth() % 3), 1);
+    };
+    gantt.date.add_quarter = function (date, inc) { return gantt.date.add(date, inc * 3, 'month'); };
+
+    gantt.templates.task_text = function (start, end, task) {
+      if (task.type === gantt.config.types.milestone) return '';
+      return labelFits(start, end, task.text) ? esc(task.text) : '';
+    };
+    gantt.templates.rightside_text = function (start, end, task) {
+      var row = rowOf(task.id);
+      var label = task.type === gantt.config.types.milestone || !labelFits(start, end, task.text) ? esc(task.text) : '';
+      var count = row ? counterText(state.lang, row.openOutside, row.lateOutside) : '';
+      if (count) label += ' <span class="pg-count' + (row.lateOutside > 0 ? ' pg-count-late' : '') + '">' + esc(count) + '</span>';
+      return label;
+    };
+    gantt.templates.task_class = function (start, end, task) {
+      var row = rowOf(task.id);
+      if (!row) return '';
+      var c = [];
+      if (row.kind === 'parent') c.push('pg-parent');
+      if (row.lateOutside > 0) c.push('pg-late');
+      if (row.done) c.push('pg-done');
+      return c.join(' ');
+    };
+    gantt.templates.grid_row_class = function (start, end, task) {
+      var row = rowOf(task.id);
+      if (!row) return '';
+      var c = [];
+      if (row.kind === 'parent') c.push('pg-row-parent');
+      if (row.lateOutside > 0) c.push('pg-row-late');
+      if (row.unscheduled) c.push('pg-row-nodate');
+      return c.join(' ');
+    };
+    gantt.templates.tooltip_text = function () { return ''; };
+    applyZoom();
+  }
+
+  function wireEvents() {
+    on('onBeforeTaskDrag', function (id) {
+      var row = rowOf(id);
+      return !!(state.canEdit && row && row.kind !== 'parent');
+    });
+
+    on('onAfterTaskDrag', function (id, mode) {
+      if (state.rebuilding) return;
+      var row = rowOf(id);
+      if (!row || row.kind === 'parent') return;
+      var gt = gantt.getTask(id);
+      if (mode === gantt.config.drag_mode.progress) {
+        var p = clampProgress((gt.progress || 0) * 100);
+        if (p !== row.progress) call(state.opts.onUpdate, [id, { progress: p }]);
+        return;
+      }
+      var start = dateToIso(gt.start_date);
+      var end;
+      if (row.kind === 'milestone') end = start;
+      else {
+        var last = new Date(gt.end_date.getTime());
+        last.setDate(last.getDate() - 1); // fin exclusive DHTMLX -> fin inclusive
+        end = dateToIso(last);
+        if (end < start) end = start;
+      }
+      var task = taskOf(id) || {};
+      if (start === task.start && end === task.end) return;
+      call(state.opts.onUpdate, [id, { start: start, end: end }]);
+    });
+
+    on('onTaskDblClick', function (id, e) {
+      // Double clic sur une fl\xE8che : DHTMLX propose de supprimer la d\xE9pendance.
+      if (e && e.target && e.target.closest && e.target.closest('.gantt_task_link')) return true;
+      if (id && rowOf(id)) openCard(String(id));
+      return false;
+    });
+    on('onBeforeTaskAdd', function () { return state.rebuilding; });
+    on('onBeforeTaskDelete', function () { return state.rebuilding; });
+    on('onTaskOpened', function (id) { if (!state.rebuilding) delete state.collapsed[id]; });
+    on('onTaskClosed', function (id) { if (!state.rebuilding) state.collapsed[id] = true; });
+
+    // --- D\xE9pendances (fin \u2192 d\xE9but) ---
+    on('onBeforeLinkAdd', function (id, link) {
+      if (state.rebuilding) return true;
+      if (!state.canEdit) return false;
+      var reason = checkLink(withPendingDeps(state.board), String(link.source), String(link.target), link.type);
+      if (reason === 'type') notify(t('linkType'));
+      if (reason === 'cycle') notify(t('linkCycle'));
+      return !reason;
+    });
+    on('onAfterLinkAdd', function (id, link) {
+      if (state.rebuilding) return;
+      var target = String(link.target);
+      var deps = depsOf(target).concat([String(link.source)]);
+      state.pendingDeps[target] = deps;
+      call(state.opts.onUpdate, [target, { dependencies: deps }]);
+    });
+    on('onBeforeLinkDelete', function () { return state.rebuilding || state.canEdit; });
+    on('onAfterLinkDelete', function (id, link) {
+      if (state.rebuilding) return;
+      var target = String(link.target);
+      var source = String(link.source);
+      var deps = depsOf(target).filter(function (d) { return d !== source; });
+      state.pendingDeps[target] = deps;
+      call(state.opts.onUpdate, [target, { dependencies: deps }]);
+    });
+
+    // --- Rattachement par glisser-d\xE9poser dans la grille ---
+    // DHTMLX passe le parent et le rang VIS\xC9S ; la ligne n'a pas encore boug\xE9.
+    on('onBeforeRowDragMove', function (id, parent) {
+      return checkMove(state.board, String(id), parentKey(parent)).ok;
+    });
+    on('onRowDragStart', function (id) {
+      var tid = String(id);
+      state.rowDrag = { id: tid, parent: parentKey(gantt.getParent(tid)), index: gantt.getTaskIndex(tid) };
+      return true;
+    });
+    on('onBeforeRowDragEnd', function (id, parent) {
+      if (state.rebuilding) return true;
+      var check = checkMove(state.board, String(id), parentKey(parent));
+      if (!check.ok) {
+        state.rowDrag = null;
+        notify(t(check.reason === 'self' ? 'moveSelf' : check.reason === 'descendant' ? 'moveDescendant' : 'moveDepth'));
+        return false;
+      }
+      return true;
+    });
+    // La ligne est \xE0 sa nouvelle place : on en d\xE9duit le rang entre ses voisines.
+    on('onAfterTaskMove', function (id) {
+      var drag = state.rowDrag;
+      var tid = String(id);
+      if (state.rebuilding || !drag || drag.id !== tid) return;
+      state.rowDrag = null;
+      var parentId = parentKey(gantt.getParent(tid));
+      var siblings = gantt.getChildren(parentId || gantt.config.root_id).map(String);
+      var idx = siblings.indexOf(tid);
+      if (parentId === drag.parent && idx === drag.index) return; // repos\xE9e \xE0 sa place
+      var orderOf = function (sid) { var tk = taskOf(sid); return tk ? Number(tk.order) || 0 : null; };
+      var order = orderBetween(idx > 0 ? orderOf(siblings[idx - 1]) : null,
+        idx >= 0 && idx < siblings.length - 1 ? orderOf(siblings[idx + 1]) : null);
+      call(state.opts.onMove, [tid, parentId, order]);
+    });
+    on('onRowDragEnd', function () { state.rowDrag = null; });
+  }
+
+  function parentKey(p) {
+    return p === undefined || p === null || p === 0 || p === '0' || p === gantt.config.root_id ? '' : String(p);
+  }
+
+  function depsOf(id) {
+    if (state.pendingDeps[id]) return state.pendingDeps[id].slice();
+    var task = taskOf(id);
+    return task && task.dependencies ? task.dependencies.slice() : [];
+  }
+
+  /** Le board, avec les d\xE9pendances envoy\xE9es mais pas encore revenues du serveur. */
+  function withPendingDeps(board) {
+    var keys = Object.keys(state.pendingDeps);
+    if (!keys.length) return board;
+    return Object.assign({}, board, {
+      tasks: (board.tasks || []).map(function (tk) {
+        return state.pendingDeps[tk.id] ? Object.assign({}, tk, { dependencies: state.pendingDeps[tk.id] }) : tk;
+      })
+    });
+  }
+
+  // ----------------------------------------------------------------------
+  // Interactions DOM (clic sur le nom, \xAB + \xBB, navigation fa\xE7on carte).
+  // ----------------------------------------------------------------------
+  function wireDom() {
+    listen(state.root, 'click', function (e) {
+      var add = e.target.closest('[data-pg-add]');
+      if (add && state.canEdit) {
+        e.stopPropagation();
+        if (state.opts.onCreate) state.opts.onCreate(add.getAttribute('data-pg-add') || '');
+        return;
+      }
+      var name = e.target.closest('[data-pg-open]');
+      if (name) {
+        e.stopPropagation();
+        openCard(name.getAttribute('data-pg-open'));
+        return;
+      }
+      var btn = e.target.closest('[data-pg-action]');
+      if (!btn) return;
+      var action = btn.getAttribute('data-pg-action');
+      if (action === 'zoom-in') changeZoom(-1);
+      else if (action === 'zoom-out') changeZoom(1);
+      else if (action === 'today') showToday();
+      else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
+    }, true);
+
+    // Ctrl/Cmd + molette = zoom, glisser le fond = d\xE9filement (comme planner).
+    var lastWheel = 0;
+    listen(state.chart, 'wheel', function (e) {
+      if (!e.target.closest('.gantt_task')) return;
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      var now = Date.now();
+      if (now - lastWheel < 220) return;
+      lastWheel = now;
+      changeZoom(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+
+    listen(state.chart, 'mousedown', function (e) {
+      if (e.button !== 0 || !e.target.closest('.gantt_task')) return;
+      if (e.target.closest('.gantt_task_line, .gantt_link_control, .gantt_task_link, .gantt_hor_scroll, .gantt_ver_scroll, .gantt_task_scale')) return;
+      var s = gantt.getScrollState();
+      state.pan = { x: e.clientX, y: e.clientY, sx: s.x, sy: s.y };
+      state.chart.classList.add('pg-panning');
+      e.preventDefault();
+    });
+    listen(document, 'mousemove', function (e) {
+      if (!state.pan) return;
+      gantt.scrollTo(state.pan.sx + (state.pan.x - e.clientX), state.pan.sy + (state.pan.y - e.clientY));
+    });
+    listen(document, 'mouseup', function () {
+      if (!state.pan) return;
+      state.pan = null;
+      state.chart.classList.remove('pg-panning');
+    });
+
+    // Le conteneur passe de cach\xE9 \xE0 visible (bascule Kanban/Gantt) ou change de taille.
+    if (typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(function () {
+        if (state && state.chart.offsetWidth) gantt.setSizes();
+      });
+      ro.observe(state.chart);
+      state.listeners.push(function () { ro.disconnect(); });
+    } else {
+      listen(window, 'resize', function () { gantt.setSizes(); });
+    }
+  }
+
+  /**
+   * Trait du jour, recr\xE9\xE9 \xE0 la main comme dans planner : la v10 libre de
+   * DHTMLX n'a plus le JS du plugin \xAB marker \xBB, mais garde son CSS.
+   */
+  function refreshTodayMarker() {
+    if (!state || !gantt.$task_data) return;
+    var area = gantt.$task_data.querySelector('.gantt_marker_area');
+    if (!area) {
+      area = document.createElement('div');
+      area.className = 'gantt_marker_area';
+      gantt.$task_data.appendChild(area);
+    }
+    var marker = area.querySelector('.pg-today');
+    if (!marker) {
+      marker = document.createElement('div');
+      marker.className = 'gantt_marker pg-today';
+      area.appendChild(marker);
+    }
+    var today = state.mapped ? state.mapped.today : dateToIso(new Date());
+    marker.innerHTML = '<div class="gantt_marker_content">' + esc(t('today')) + '</div>';
+    marker.title = t('todayPrefix') + shortDate(today);
+    marker.style.left = gantt.posFromDate(isoToDate(today)) + 'px';
+    marker.style.height = Math.max(gantt.getRowTop(gantt.getVisibleTaskCount()), 0) + 'px';
+  }
+
+  function showToday() {
+    var today = state.mapped ? state.mapped.today : dateToIso(new Date());
+    gantt.showDate(isoToDate(today));
+  }
+
+  // ----------------------------------------------------------------------
+  // Rendu
+  // ----------------------------------------------------------------------
+  function toGanttTask(row) {
+    var types = gantt.config.types;
+    var task = {
+      id: row.id,
+      text: row.text,
+      parent: row.parent || gantt.config.root_id,
+      type: row.kind === 'parent' ? types.project : row.kind === 'milestone' ? types.milestone : types.task,
+      progress: row.progress / 100,
+      color: row.color,
+      open: !state.collapsed[row.id]
+    };
+    if (row.unscheduled) {
+      task.unscheduled = true;
+      // DHTMLX veut des dates m\xEAme pour une t\xE2che non planifi\xE9e : elles ne sont pas dessin\xE9es.
+      task.start_date = state.mapped.today;
+      task.end_date = addDaysIso(state.mapped.today, 1);
+    } else if (row.kind === 'milestone') {
+      task.start_date = row.start;
+      task.duration = 0;
+    } else {
+      task.start_date = row.start;
+      task.end_date = row.endExclusive;
+    }
+    return task;
+  }
+
+  function draw(board) {
+    var mapped = mapBoard(board);
+    state.mapped = mapped;
+    state.rowsById = {};
+    mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
+
+    var first = !state.drawn;
+    var scroll = first ? null : gantt.getScrollState();
+    gantt.config.start_date = isoToDate(mapped.range.start);
+    gantt.config.end_date = isoToDate(mapped.range.end);
+
+    state.rebuilding = true;
+    try {
+      gantt.clearAll();
+      gantt.parse({ data: mapped.rows.map(toGanttTask), links: mapped.links });
+    } finally {
+      state.rebuilding = false;
+    }
+    state.drawn = true;
+
+    state.emptyEl.hidden = mapped.rows.length > 0;
+    state.emptyEl.querySelector('.pg-empty-create').hidden = !state.canEdit;
+
+    refreshTodayMarker();
+    if (first) showToday();
+    else if (scroll) gantt.scrollTo(scroll.x, scroll.y);
+  }
+
+  function shellHtml() {
+    return '' +
+      '<div class="pg-toolbar">' +
+        '<div class="pg-zoom">' +
+          '<button type="button" class="pg-btn" data-pg-action="zoom-out" title="' + esc(t('zoomOut')) + '" aria-label="' + esc(t('zoomOut')) + '">\u2212</button>' +
+          '<span class="pg-zoom-label"></span>' +
+          '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + esc(t('zoomIn')) + '" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
+        '</div>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
+        '<div class="pg-notice" role="status" hidden></div>' +
+      '</div>' +
+      '<div class="pg-chart"></div>' +
+      '<div class="pg-empty" hidden>' +
+        '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
+        '<p class="pg-empty-hint">' + esc(t('emptyHint')) + '</p>' +
+        '<button type="button" class="pg-btn pg-btn-text pg-empty-create" data-pg-action="create">' + esc(t('create')) + '</button>' +
+      '</div>';
+  }
+
+  function unmount() {
+    if (!state) return;
+    var s = state;
+    s.events.forEach(function (id) { gantt.detachEvent(id); });
+    s.listeners.forEach(function (off) { off(); });
+    clearTimeout(s.noticeTimer);
+    if (s.lightboxPatched && s.savedShowLightbox) gantt.showLightbox = s.savedShowLightbox;
+    s.rebuilding = true;
+    try { gantt.clearAll(); } catch (e) { /* d\xE9j\xE0 vid\xE9 */ }
+    s.container.classList.remove('pg-host');
+    s.container.innerHTML = '';
+    state = null;
+  }
+
+  function mount(container, opts) {
+    if (state) unmount();
+    opts = opts || {};
+    var lang = opts.lang === 'en' ? 'en' : 'fr';
+    if (typeof window.gantt === 'undefined' || !window.gantt) {
+      container.textContent = translate(lang, 'noLibrary');
+      return;
+    }
+    container.classList.add('pg-host');
+    state = {
+      container: container,
+      opts: opts,
+      lang: lang,
+      canEdit: !!opts.canEdit,
+      zoom: storedZoom(),
+      events: [],
+      listeners: [],
+      collapsed: {},
+      pendingDeps: {},
+      rowsById: {},
+      board: null,
+      mapped: null,
+      drawn: false,
+      rebuilding: false,
+      pan: null
+    };
+    container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
+    state.root = container.querySelector('.pg-root');
+    state.chart = container.querySelector('.pg-chart');
+    state.noticeEl = container.querySelector('.pg-notice');
+    state.emptyEl = container.querySelector('.pg-empty');
+    state.zoomLabel = container.querySelector('.pg-zoom-label');
+
+    configure();
+    wireEvents();
+    gantt.init(state.chart);
+    on('onGanttRender', refreshTodayMarker);
+    on('onDataRender', refreshTodayMarker);
+    wireDom();
+  }
+
+  function render(board) {
+    if (!state || !board) return;
+    state.board = board;
+    state.pendingDeps = {};
+    draw(board);
+  }
+
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount };
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+
+  // src/ui/admin.html
+  var admin_default = `<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>/*__CSS__*/</style>
+<style>/*__ADMIN_CSS__*/</style>
+</head>
+<body class="admin-page">
+<header>
+  <div class="logo-area">
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
+    <span class="admin-title" data-i18n="admin.title"></span>
+  </div>
+  <div class="header-end">
+    <div class="lang-switch">
+      <button type="button" class="lang-btn" data-lang="fr">FR</button>
+      <button type="button" class="lang-btn" data-lang="en">EN</button>
+    </div>
+    <a id="backLink" class="admin-back" href="#" target="_top" data-i18n="admin.back"></a>
+  </div>
+</header>
+
+<main class="admin-main">
+  <div id="adminError" class="admin-error" hidden></div>
+  <div id="adminLoading" class="admin-panel admin-empty" data-i18n="admin.loading"></div>
+
+  <!-- Projets : cr\xE9ation (admin global), puis membres et tags du projet choisi. -->
+  <section id="projectsPanel" class="admin-panel" hidden>
+    <div class="admin-panel-head">
+      <h2 data-i18n="admin.projects"></h2>
+      <span class="admin-hint" data-i18n="admin.projectsHint"></span>
+    </div>
+    <div id="projectList" class="admin-project-list"></div>
+    <form id="newProjectForm" class="admin-form" hidden>
+      <input id="newProjectCode" type="text" required maxlength="32" data-i18n-placeholder="admin.codePlaceholder">
+      <input id="newProjectName" type="text" required data-i18n-placeholder="admin.projectNamePlaceholder">
+      <input id="newProjectColor" type="color" value="#0c66e4">
+      <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
+    </form>
+
+    <div id="projectDetail" class="admin-project-detail" hidden>
+      <div class="admin-panel-head">
+        <h3 id="projectTitle"></h3>
+        <a id="projectSheetLink" class="admin-hint" target="_blank" rel="noopener" data-i18n="admin.openSheet"></a>
+        <a id="projectOpenLink" class="admin-hint" target="_top" data-i18n="admin.openBoard"></a>
+      </div>
+
+      <div class="admin-columns">
+        <div>
+          <h4 data-i18n="admin.members"></h4>
+          <p class="admin-hint" data-i18n="admin.membersHint"></p>
+          <table class="admin-table">
+            <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.role"></th><th></th></tr></thead>
+            <tbody id="membersBody"></tbody>
+          </table>
+          <form id="memberForm" class="admin-form">
+            <select id="newMemberEmail" required></select>
+            <select id="newMemberRole">
+              <option value="editor" data-i18n="prole.editor"></option>
+              <option value="viewer" data-i18n="prole.viewer"></option>
+              <option value="admin" data-i18n="prole.admin"></option>
+            </select>
+            <button type="submit" class="btn-primary" data-i18n="admin.addMember"></button>
+          </form>
+        </div>
+        <div>
+          <h4 data-i18n="admin.tags"></h4>
+          <p class="admin-hint" data-i18n="admin.tagsHint"></p>
+          <ul id="tagsList" class="admin-tags"></ul>
+          <form id="tagForm" class="admin-form">
+            <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
+            <input id="newTagColor" type="color" value="#16a765">
+            <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Utilisateurs de l'application : admin global seulement. -->
+  <section id="usersPanel" class="admin-panel" hidden>
+    <div class="admin-panel-head">
+      <h2 data-i18n="admin.users"></h2>
+      <span class="admin-hint" data-i18n="admin.usersHint"></span>
+    </div>
+    <table class="admin-table">
+      <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th></tr></thead>
+      <tbody id="usersBody"></tbody>
+    </table>
+    <form id="userForm" class="admin-form">
+      <input id="newUserEmail" type="email" required list="directoryList" autocomplete="off" data-i18n-placeholder="admin.emailPlaceholder">
+      <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">
+      <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>
+      <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>
+    </form>
+    <datalist id="directoryList"></datalist>
+  </section>
+
+  <!-- Mod\xE8le des classeurs projet (\xE9volutions, D-030). -->
+  <section id="workbooksPanel" class="admin-panel" hidden>
+    <div class="admin-panel-head">
+      <h2 data-i18n="admin.workbooks"></h2>
+      <span class="admin-hint" data-i18n="admin.workbooksHint"></span>
+    </div>
+    <div class="admin-form">
+      <button type="button" class="btn-secondary" id="btnCheckWorkbooks" data-i18n="admin.check"></button>
+      <button type="button" class="btn-primary" id="btnUpgradeWorkbooks" data-i18n="admin.upgrade" hidden></button>
+    </div>
+    <table class="admin-table" id="workbooksTable" hidden>
+      <thead><tr><th data-i18n="admin.project"></th><th data-i18n="admin.version"></th><th data-i18n="admin.state"></th></tr></thead>
+      <tbody id="workbooksBody"></tbody>
+    </table>
+  </section>
+</main>
+
+<div id="toast"></div>
+<script>/*__BOOT__*/<\/script>
+<script>/*__ADMIN_JS__*/<\/script>
+</body>
+</html>
+`;
+
+  // src/ui/admin.css
+  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 20px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-main { overflow-y: auto; height: auto; display: grid; }\n.admin-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }\n.admin-columns h4 { font-size: 14px; margin: 0 0 4px; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags input[type=color], .admin-form input[type=color] { width: 34px; height: 30px; padding: 0 2px; border: 1px solid #c1c7d0; border-radius: 6px; background: #fff; }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n@media (max-width: 820px) { .admin-columns { grid-template-columns: 1fr; } }\n";
+
+  // src/ui/admin.js
+  var admin_default3 = "// Administration de `projects` (DECISIONS.md D-030) : projets et leurs membres\n// et tags, utilisateurs de l'application, mod\xE8le des classeurs. Chaque appel\n// est rev\xE9rifi\xE9 c\xF4t\xE9 serveur ; la page ne fait que masquer ce qui serait refus\xE9.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour aux projets',\n    'admin.loading': 'Chargement\u2026',\n    'admin.projects': 'Projets',\n    'admin.projectsHint': 'Un projet = un classeur partag\xE9 dans Drive. Choisis-en un pour g\xE9rer ses membres et ses tags.',\n    'admin.codePlaceholder': 'Code (ex. MIGR)',\n    'admin.projectNamePlaceholder': 'Nom du projet',\n    'admin.createProject': 'Cr\xE9er le projet',\n    'admin.projectCreated': 'Projet {code} cr\xE9\xE9.',\n    'admin.noProjects': 'Aucun projet que tu administres.',\n    'admin.openSheet': 'Ouvrir le classeur',\n    'admin.openBoard': 'Ouvrir le tableau',\n    'admin.members': 'Membres',\n    'admin.membersHint': 'Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur : \xE9diteur pour admin et \xE9diteur, lecteur sinon.',\n    'admin.notManager': 'Seuls les admins de ce projet voient et g\xE8rent ses membres.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.noUserLeft': 'Tous les utilisateurs actifs sont d\xE9j\xE0 membres.',\n    'admin.remove': 'Retirer',\n    'admin.confirmRemoveMember': 'Retirer {email} de ce projet (et du partage du classeur) ?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Propos\xE9s sur les cartes du projet. Un tag retir\xE9 reste sur les cartes qui l\\'ont d\xE9j\xE0.',\n    'admin.tagPlaceholder': 'Nouveau tag',\n    'admin.addTag': 'Ajouter',\n    'admin.noTags': 'Aucun tag.',\n    'admin.confirmRemoveTag': 'Retirer le tag \xAB {name} \xBB ?',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout et voit tous les projets ; un membre ne voit que ceux o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.workbooks': 'Mod\xE8le des classeurs',\n    'admin.workbooksHint': 'Apr\xE8s une mise \xE0 jour de l\\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\\'est jamais supprim\xE9.',\n    'admin.check': 'V\xE9rifier les classeurs',\n    'admin.upgrade': 'Tout mettre \xE0 jour',\n    'admin.project': 'Projet',\n    'admin.version': 'Version',\n    'admin.state': '\xC9tat',\n    'admin.upToDate': '\xC0 jour',\n    'admin.missing': 'Manque : {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Mis \xE0 jour : {list}',\n    'admin.saved': 'Enregistr\xE9.',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Admin du projet',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'error': 'Erreur : {message}'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to projects',\n    'admin.loading': 'Loading\u2026',\n    'admin.projects': 'Projects',\n    'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',\n    'admin.codePlaceholder': 'Code (e.g. MIGR)',\n    'admin.projectNamePlaceholder': 'Project name',\n    'admin.createProject': 'Create project',\n    'admin.projectCreated': 'Project {code} created.',\n    'admin.noProjects': 'No project you administer.',\n    'admin.openSheet': 'Open the workbook',\n    'admin.openBoard': 'Open the board',\n    'admin.members': 'Members',\n    'admin.membersHint': 'The role is also applied to the workbook\\'s Drive sharing: editor for admins and editors, viewer otherwise.',\n    'admin.notManager': 'Only this project\\'s admins see and manage its members.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.noUserLeft': 'Every active user is already a member.',\n    'admin.remove': 'Remove',\n    'admin.confirmRemoveMember': 'Remove {email} from this project (and from the workbook\\'s sharing)?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Offered on the project\\'s cards. A removed tag stays on cards that already have it.',\n    'admin.tagPlaceholder': 'New tag',\n    'admin.addTag': 'Add',\n    'admin.noTags': 'No tags.',\n    'admin.confirmRemoveTag': 'Remove tag \"{name}\"?',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.workbooks': 'Workbook model',\n    'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',\n    'admin.check': 'Check workbooks',\n    'admin.upgrade': 'Update all',\n    'admin.project': 'Project',\n    'admin.version': 'Version',\n    'admin.state': 'State',\n    'admin.upToDate': 'Up to date',\n    'admin.missing': 'Missing: {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Updated: {list}',\n    'admin.saved': 'Saved.',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project admin',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'error': 'Error: {message}'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let s = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });\n  return s;\n}\n\nfunction applyTranslations() {\n  document.documentElement.lang = currentLang;\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });\n  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));\n}\n\nfunction run(name) {\n  const args = Array.prototype.slice.call(arguments, 1);\n  return new Promise((resolve, reject) => {\n    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);\n    runner['api_' + name].apply(runner, args);\n  });\n}\n\nfunction failure(err) {\n  showToast(t('error', { message: (err && err.message) || String(err) }), true);\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null || str === '') return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nlet toastTimer = null;\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  clearTimeout(toastTimer);\n  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);\n}\n\nfunction appUrl(params) {\n  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';\n  const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');\n  return base + (q ? (base.indexOf('?') >= 0 ? '&' : '?') + q : '');\n}\n\n// --- \xC9tat -----------------------------------------------------------------------\n\nlet sessionInfo = null;\nlet users = [];\nlet selected = null; // ProjectInfo du projet ouvert\nlet tags = [];\n\nconst isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');\n\nfunction boot() {\n  applyTranslations();\n  document.getElementById('backLink').href = appUrl();\n  wire();\n  run('getSession').then(s => {\n    sessionInfo = s;\n    document.getElementById('adminLoading').hidden = true;\n    if (s.setupError) { showError(s.setupError); return; }\n    const managed = s.projects.filter(p => p.role === 'admin');\n    if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }\n    document.getElementById('projectsPanel').hidden = false;\n    document.getElementById('newProjectForm').hidden = !isGlobalAdmin();\n    document.getElementById('usersPanel').hidden = !isGlobalAdmin();\n    document.getElementById('workbooksPanel').hidden = !isGlobalAdmin();\n    renderProjectList();\n    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);\n    const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();\n    const first = managed.find(p => p.code === wanted) || managed[0];\n    if (first) openProject(first.code);\n  }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });\n}\n\nfunction showError(message) {\n  const box = document.getElementById('adminError');\n  box.textContent = message;\n  box.hidden = false;\n}\n\n// --- Projets --------------------------------------------------------------------\n\nfunction renderProjectList() {\n  const box = document.getElementById('projectList');\n  const managed = sessionInfo.projects.filter(p => p.role === 'admin');\n  box.innerHTML = managed.length\n    ? managed.map(p => `<button type=\"button\" class=\"project-chip${selected && selected.code === p.code ? ' selected' : ''}\" data-code=\"${escapeHtml(p.code)}\"${p.color ? ` style=\"border-left:4px solid ${escapeHtml(p.color)}\"` : ''}>${escapeHtml(p.name)} <span class=\"count\">${escapeHtml(p.code)}</span></button>`).join('')\n    : `<span class=\"admin-empty\">${escapeHtml(t('admin.noProjects'))}</span>`;\n  box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));\n}\n\nfunction openProject(code) {\n  Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {\n    selected = project;\n    tags = list;\n    renderProjectList();\n    document.getElementById('projectDetail').hidden = false;\n    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';\n    const sheet = document.getElementById('projectSheetLink');\n    sheet.href = project.workbookUrl || '#';\n    sheet.hidden = !project.workbookUrl;\n    document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });\n    renderMembers();\n    renderTags();\n  }, failure);\n}\n\nfunction createProject(e) {\n  e.preventDefault();\n  const code = document.getElementById('newProjectCode').value.trim();\n  const name = document.getElementById('newProjectName').value.trim();\n  const color = document.getElementById('newProjectColor').value;\n  const btn = e.target.querySelector('button');\n  btn.disabled = true;\n  run('createProject', { code, name, color }).then(project => {\n    btn.disabled = false;\n    e.target.reset();\n    showToast(t('admin.projectCreated', { code: project.code }));\n    return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });\n  }, err => { btn.disabled = false; failure(err); });\n}\n\n// --- Membres --------------------------------------------------------------------\n\nfunction renderMembers() {\n  const body = document.getElementById('membersBody');\n  const members = selected.members || [];\n  body.innerHTML = members.length ? members.map(m => `<tr>\n      <td>${escapeHtml(m.email)}${userName(m.email) ? ` <span class=\"admin-fixed\">${escapeHtml(userName(m.email))}</span>` : ''}</td>\n      <td><select data-email=\"${escapeHtml(m.email)}\">${['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === m.role ? ' selected' : ''}>${escapeHtml(t('prole.' + r))}</option>`).join('')}</select></td>\n      <td><button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(m.email)}\">${escapeHtml(t('admin.remove'))}</button></td>\n    </tr>`).join('') : `<tr><td colspan=\"3\" class=\"admin-empty\">${escapeHtml(t('admin.noMembers'))}</td></tr>`;\n  body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));\n  body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;\n    run('deleteMember', selected.code, b.dataset.remove).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n  }));\n  renderMemberChoices();\n}\n\nfunction userName(email) {\n  const u = users.find(x => x.email === email);\n  return u && u.name && u.name !== email ? u.name : '';\n}\n\n/** On n'inscrit que des utilisateurs actifs de l'app qui ne sont pas d\xE9j\xE0 membres. */\nfunction renderMemberChoices() {\n  const select = document.getElementById('newMemberEmail');\n  if (!selected) return;\n  const taken = new Set((selected.members || []).map(m => m.email));\n  const free = users.filter(u => u.active && !taken.has(u.email));\n  select.innerHTML = free.length\n    ? `<option value=\"\">${escapeHtml(t('admin.pickUser'))}</option>` + free.map(u => `<option value=\"${escapeHtml(u.email)}\">${escapeHtml(u.name && u.name !== u.email ? u.name + ' \xB7 ' + u.email : u.email)}</option>`).join('')\n    : `<option value=\"\">${escapeHtml(t('admin.noUserLeft'))}</option>`;\n}\n\nfunction saveMember(email, role) {\n  run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n}\n\n// --- Tags -----------------------------------------------------------------------\n\nfunction renderTags() {\n  const list = document.getElementById('tagsList');\n  list.innerHTML = tags.length ? tags.map(tag => `<li>\n      <input type=\"color\" value=\"${escapeHtml(tag.color || '#dfe1e6')}\" data-id=\"${escapeHtml(tag.id)}\">\n      <span class=\"chip\" style=\"background:${escapeHtml(tag.color || '#dfe1e6')}\">${escapeHtml(tag.name)}</span>\n      <button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(tag.id)}\" data-name=\"${escapeHtml(tag.name)}\">${escapeHtml(t('admin.remove'))}</button>\n    </li>`).join('') : `<li class=\"admin-empty\">${escapeHtml(t('admin.noTags'))}</li>`;\n  list.querySelectorAll('input[type=color]').forEach(input => input.addEventListener('change', () => {\n    const tag = tags.find(x => x.id === input.dataset.id);\n    run('saveTag', selected.code, { id: tag.id, name: tag.name, color: input.value }).then(next => { tags = next; renderTags(); }, failure);\n  }));\n  list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;\n    run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);\n  }));\n}\n\nfunction addTag(e) {\n  e.preventDefault();\n  const name = document.getElementById('newTagName').value.trim();\n  const color = document.getElementById('newTagColor').value;\n  if (!name) return;\n  run('saveTag', selected.code, { name, color }).then(next => { tags = next; e.target.reset(); renderTags(); }, failure);\n}\n\n// --- Utilisateurs ---------------------------------------------------------------\n\nfunction renderUsers() {\n  const body = document.getElementById('usersBody');\n  body.innerHTML = users.map(u => `<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td><select data-email=\"${escapeHtml(u.email)}\" data-field=\"role\"${isGlobalAdmin() ? '' : ' disabled'}>\n        ${['admin', 'member'].map(r => `<option value=\"${r}\"${r === u.role ? ' selected' : ''}>${escapeHtml(t('role.' + r))}</option>`).join('')}\n      </select></td>\n      <td><input type=\"checkbox\" data-email=\"${escapeHtml(u.email)}\" data-field=\"active\"${u.active ? ' checked' : ''}${isGlobalAdmin() ? '' : ' disabled'}></td>\n    </tr>`).join('');\n  body.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {\n    const u = users.find(x => x.email === el.dataset.email);\n    const input = { email: u.email, name: u.name, role: u.role, active: u.active };\n    input[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;\n    saveUser(input);\n  }));\n}\n\nfunction saveUser(input, form) {\n  return run('saveUser', input).then(list => {\n    users = list;\n    renderUsers();\n    renderMemberChoices();\n    if (form) form.reset();\n    showToast(t('admin.saved'));\n  }, err => { failure(err); renderUsers(); });\n}\n\nfunction addUser(e) {\n  e.preventDefault();\n  saveUser({\n    email: document.getElementById('newUserEmail').value.trim(),\n    name: document.getElementById('newUserName').value.trim(),\n    role: document.getElementById('newUserRole').value,\n    active: true\n  }, e.target);\n}\n\n/** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */\nlet searchTimer = null;\nconst directory = new Map();\nfunction searchDirectory(value) {\n  clearTimeout(searchTimer);\n  const known = directory.get(value);\n  if (known) { document.getElementById('newUserName').value = known; return; }\n  if (String(value).trim().length < 2 || value.indexOf('@') >= 0) return;\n  searchTimer = setTimeout(() => run('searchPeople', value).then(res => {\n    const list = document.getElementById('directoryList');\n    list.innerHTML = ((res && res.people) || []).map(p => {\n      directory.set(p.email, p.name);\n      return `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`;\n    }).join('');\n  }, () => undefined), 250);\n}\n\n// --- Classeurs ------------------------------------------------------------------\n\nfunction checkWorkbooks(apply) {\n  const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];\n  buttons.forEach(b => { b.disabled = true; });\n  run('checkWorkbooks', apply).then(res => {\n    buttons.forEach(b => { b.disabled = false; });\n    const body = document.getElementById('workbooksBody');\n    body.innerHTML = res.projects.map(p => {\n      let state;\n      if (p.error) state = `<span class=\"admin-bad\">${escapeHtml(p.error)}</span>`;\n      else if (p.upToDate) state = escapeHtml(t('admin.upToDate')) + (p.applied && p.applied.length ? ` \xB7 ${escapeHtml(t('admin.applied', { list: p.applied.join(' ; ') }))}` : '');\n      else {\n        const missing = Object.keys(p.missing || {}).map(tab => tab + ' (' + p.missing[tab].join(', ') + ')');\n        state = `<span class=\"admin-bad\">${escapeHtml(missing.length ? t('admin.missing', { list: missing.join(' ; ') }) : t('admin.behind', { version: p.version, target: res.schemaVersion }))}</span>`;\n      }\n      return `<tr><td>${escapeHtml(p.name)} <span class=\"admin-fixed\">${escapeHtml(p.code)}</span></td><td>${p.version === undefined ? '' : p.version + ' / ' + res.schemaVersion}</td><td>${state}</td></tr>`;\n    }).join('');\n    document.getElementById('workbooksTable').hidden = false;\n    document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);\n  }, err => { buttons.forEach(b => { b.disabled = false; }); failure(err); });\n}\n\nfunction wire() {\n  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {\n    currentLang = b.getAttribute('data-lang');\n    try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }\n    applyTranslations();\n    if (sessionInfo) { renderProjectList(); renderUsers(); }\n    if (selected) { renderMembers(); renderTags(); }\n  }));\n  document.getElementById('newProjectForm').addEventListener('submit', createProject);\n  document.getElementById('memberForm').addEventListener('submit', e => {\n    e.preventDefault();\n    const email = document.getElementById('newMemberEmail').value;\n    if (email) saveMember(email, document.getElementById('newMemberRole').value);\n  });\n  document.getElementById('tagForm').addEventListener('submit', addTag);\n  document.getElementById('userForm').addEventListener('submit', addUser);\n  document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));\n  document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));\n  document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));\n}\n\nboot();\n";
+
+  // ../core/src/errors/index.ts
+  var AppError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = this.constructor.name;
+    }
+  };
+  var SchemaError = class extends AppError {
+  };
+  var ExtractionError = class extends AppError {
+  };
+  var ValidationError = class extends AppError {
+  };
+
+  // ../core/src/drive/index.ts
+  var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
+  var DriveIndex = class _DriveIndex {
+    /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
+    static contentHash(extractedText) {
+      const normalized = extractedText.trim().replace(/\s+/g, " ");
+      const digestBytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, normalized);
+      return digestBytes.map((b) => (b & 255).toString(16).padStart(2, "0")).join("");
+    }
+    static hasChanged(previousHash, newText) {
+      return _DriveIndex.contentHash(newText) !== previousHash;
+    }
+    /** Écrase un fichier Markdown existant du même nom dans ce dossier, ou le crée s'il n'existe pas. Retourne son ID Drive (stable). */
+    static writeMarkdown(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Même mécanique que writeMarkdown, pour le contenu brut (ex: corps de mail nettoyé) plutôt qu'un Markdown destiné au GEM. */
+    static writeContent(folderId, filename, content) {
+      return _DriveIndex.writeOrOverwrite(folderId, filename, content);
+    }
+    /** Inventaire léger d'un dossier, sans lire le contenu des fichiers. */
+    static listFiles(folderId) {
+      const files = [];
+      const iterator = DriveApp.getFolderById(folderId).getFiles();
+      while (iterator.hasNext()) {
+        const file = iterator.next();
+        files.push({ id: file.getId(), name: file.getName() });
+      }
+      return files;
+    }
+    /** Premier dossier parent d'un fichier, '' s'il n'en a pas (fichier partagé hors de "Mon Drive"). */
+    static parentFolderId(fileId) {
+      const parents = DriveApp.getFileById(fileId).getParents();
+      return parents.hasNext() ? parents.next().getId() : "";
+    }
+    /** Écrase par ID afin de neutraliser un ancien corpus tout en gardant son URL stable. */
+    static overwriteFile(fileId, content) {
+      DriveApp.getFileById(fileId).setContent(content);
+    }
+    static writeOrOverwrite(folderId, filename, content) {
+      const folder = DriveApp.getFolderById(folderId);
+      const existing = folder.getFilesByName(filename);
+      if (existing.hasNext()) {
+        const file = existing.next();
+        file.setContent(content);
+        return file.getId();
+      }
+      const created = folder.createFile(filename, content, MimeType.PLAIN_TEXT);
+      return created.getId();
+    }
+    /** Lit un fichier par nom dans un dossier — null s'il n'existe pas. Repli du renderer quand un contentFileId enregistré est périmé (fichier supprimé puis recréé : nouvel ID, ligne pas réécrite tant que la source est "unchanged") — le nom, lui, est déterministe. */
+    static readFileByName(folderId, filename) {
+      const files = DriveApp.getFolderById(folderId).getFilesByName(filename);
+      return files.hasNext() ? files.next().getBlob().getDataAsString() : null;
+    }
+    /** Droits d'écriture constatés sur un fichier — utilisé par le fallback lecture-seule de backlog (§5.3, point 5). */
+    static isWritable(fileId) {
+      try {
+        const file = DriveApp.getFileById(fileId);
+        const email = Session.getActiveUser().getEmail();
+        const access = file.getAccess(email);
+        return access === DriveApp.Permission.EDIT || access === DriveApp.Permission.OWNER;
+      } catch (e) {
+        throw new ExtractionError(`Could not check write access for file ${fileId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    /**
+     * Résout un raccourci Drive vers son fichier cible (§5.1 — "un raccourci
+     * dans le dossier de notes" comme parade au balayage limité aux dossiers
+     * déclarés ; réutilisé par rag pour les "sources curées"). Ne lève
+     * jamais : appelée depuis la boucle d'énumération de rag
+     * (enumerateScanFolderFiles), qui n'est pas protégée par le try/catch
+     * par-item de JobRunner — un raccourci cassé ne doit jamais faire
+     * échouer tout le scan, seulement ce fichier-là (voir extractContent,
+     * qui lève sur un mimeType SHORTCUT encore non résolu à ce stade,
+     * remontant alors dans le chemin protégé de JobRunner). Boucle sur
+     * quelques sauts par prudence (chaîne de raccourcis).
+     */
+    static resolveShortcut(file) {
+      let current = file;
+      for (let hop = 0; hop < 3; hop++) {
+        if (current.getMimeType() !== MimeType.SHORTCUT) return current;
+        const targetId = current.getTargetId();
+        if (!targetId) return null;
+        try {
+          current = DriveApp.getFileById(targetId);
+        } catch {
+          return null;
+        }
+      }
+      return current.getMimeType() === MimeType.SHORTCUT ? null : current;
+    }
+    /** Crée un raccourci vers `targetId` dans `folderId` (widget "Sources curées", rag). */
+    static createShortcut(folderId, targetId) {
+      return DriveApp.getFolderById(folderId).createShortcut(targetId);
+    }
+    /** Raccourcis présents dans `folderId` — jamais ceux en corbeille, Drive ne les liste pas. */
+    static listShortcuts(folderId) {
+      const result = [];
+      const it = DriveApp.getFolderById(folderId).getFiles();
+      while (it.hasNext()) {
+        const file = it.next();
+        if (file.getMimeType() === MimeType.SHORTCUT) result.push(file);
+      }
+      return result;
+    }
+    /**
+     * Mêmes raccourcis que `listShortcuts`, mais en métadonnées plates et via
+     * le service avancé Drive : le filtre par mimeType est appliqué côté
+     * serveur (au lieu d'énumérer tout le dossier pour rejeter les non-
+     * raccourcis un par un), et `shortcutDetails` arrive dans la même réponse
+     * plutôt que par un `getTargetId()`/`getTargetMimeType()` par fichier.
+     *
+     * Renvoie des objets simples et non des `Drive.File` : l'appelant ne peut
+     * ainsi pas rappeler un getter et réintroduire un aller-retour par ligne.
+     */
+    static listShortcutInfos(folderId) {
+      if (!/^[A-Za-z0-9_-]+$/.test(folderId)) throw new Error(`Invalid Drive folder id: ${folderId}`);
+      const infos = [];
+      let pageToken;
+      do {
+        const response = Drive.Files.list({
+          q: `'${folderId}' in parents and mimeType = '${SHORTCUT_MIME_TYPE}' and trashed = false`,
+          fields: "nextPageToken,items(id,title,alternateLink,createdDate,shortcutDetails(targetId,targetMimeType))",
+          maxResults: 1e3,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+          pageToken
+        });
+        (response.items || []).forEach((item) => {
+          var _a, _b;
+          infos.push({
+            id: item.id || "",
+            name: item.title || "",
+            url: item.alternateLink || "",
+            targetId: ((_a = item.shortcutDetails) == null ? void 0 : _a.targetId) || "",
+            targetMimeType: ((_b = item.shortcutDetails) == null ? void 0 : _b.targetMimeType) || "",
+            createdAt: item.createdDate || ""
+          });
+        });
+        pageToken = response.nextPageToken;
+      } while (pageToken);
+      return infos;
+    }
+    /** Corbeille (réversible, ~30 jours) — jamais de suppression physique (règle d'or #13). */
+    static trashFile(fileId) {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    }
+    /**
+     * Cherche un dossier par nom ; le crée s'il n'existe pas. Sans
+     * `parentFolderId`, la recherche porte sur tout le Drive (pas seulement
+     * la racine "Mon Drive") — c'est justement l'emplacement qu'on ne veut
+     * pas avoir à connaître à l'avance, même règle que `writeSharedConfig`
+     * ci-dessous pour l'ID. Avec `parentFolderId`, la recherche est bornée à
+     * ce dossier précis, pour ne jamais confondre avec un homonyme ailleurs
+     * sur le Drive. Utilisé par l'installation "un clic" de chaque module
+     * (voir `rag`/`backlog`/`planner` `src/install/`, ARCHITECTURE.md §3.8).
+     */
+    static ensureFolder(name, parentFolderId) {
+      if (!parentFolderId) {
+        const existing2 = DriveApp.getFoldersByName(name);
+        if (existing2.hasNext()) return existing2.next().getId();
+        return DriveApp.createFolder(name).getId();
+      }
+      const parent = DriveApp.getFolderById(parentFolderId);
+      const existing = parent.getFoldersByName(name);
+      if (existing.hasNext()) return existing.next().getId();
+      return parent.createFolder(name).getId();
+    }
+    /**
+     * Écrit (en la fusionnant à l'existant) le fichier de découverte partagé
+     * entre les trois projets Apps Script — `ScriptProperties` étant
+     * cloisonnées par projet (§4.4), c'est le seul canal qui leur permet de
+     * se transmettre des IDs sans copier/coller manuel. Retrouvé par NOM
+     * plutôt que par ID : c'est justement l'ID qu'on cherche à ne plus avoir
+     * à connaître à l'avance.
+     *
+     * Fusion, jamais écrasement total : `rag`, `backlog` et `planner`
+     * publient chacun leur propre installation indépendamment (ARCHITECTURE.md
+     * §3.8) — un appel de l'un ne doit jamais effacer ce qu'un autre a déjà
+     * écrit ici.
+     */
+    static writeSharedConfig(values) {
+      const file = _DriveIndex.findSharedConfigFile_();
+      const existing = file ? _DriveIndex.parseSharedConfigFile_(file) : {};
+      const json = JSON.stringify({ ...existing, ...values }, null, 2);
+      if (file) {
+        file.setContent(json);
+      } else {
+        DriveApp.createFile(SHARED_CONFIG_FILENAME, json, MimeType.PLAIN_TEXT);
+      }
+    }
+    /**
+     * Retrouve et lit le fichier de découverte partagé. `null` s'il n'existe
+     * pas encore (aucun module n'a encore été installé) — jamais d'erreur
+     * pour une simple absence. Lève en revanche si le nom est ambigu
+     * (plusieurs fichiers), plutôt que de résoudre au hasard vers
+     * potentiellement le mauvais classeur.
+     */
+    static discoverSharedConfig() {
+      const file = _DriveIndex.findSharedConfigFile_();
+      return file ? _DriveIndex.parseSharedConfigFile_(file) : null;
+    }
+    static findSharedConfigFile_() {
+      const files = [];
+      const it = DriveApp.getFilesByName(SHARED_CONFIG_FILENAME);
+      while (it.hasNext()) {
+        const file = it.next();
+        if (!file.isTrashed()) files.push(file);
+      }
+      if (!files.length) return null;
+      if (files.length > 1) {
+        throw new ValidationError(`Multiple files named "${SHARED_CONFIG_FILENAME}" found on Drive (${files.map((f) => f.getId()).join(", ")}) \u2014 remove the duplicates before discovering config.`);
+      }
+      return files[0];
+    }
+    static parseSharedConfigFile_(file) {
+      try {
+        return JSON.parse(file.getBlob().getDataAsString());
+      } catch (e) {
+        throw new ValidationError(`Could not parse ${SHARED_CONFIG_FILENAME}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  };
+  var SHARED_CONFIG_FILENAME = "myassistant-config.json";
+
+  // ../core/src/config/index.ts
+  var cached = null;
+  function spreadsheetIdList_(raw) {
+    return raw.split(/[\s,;]+/).map((s3) => {
+      const m = /\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/.exec(s3);
+      return m ? m[1] : s3.trim();
+    }).filter(Boolean);
+  }
+  function readProperty_(props, bareKey) {
+    const value = props.getProperty(bareKey);
+    return value !== null ? value : props.getProperty(`DEV_${bareKey}`);
+  }
+  function getConfig(forceRefresh = false) {
+    if (cached && !forceRefresh) return cached;
+    const props = PropertiesService.getScriptProperties();
+    const get = (key) => readProperty_(props, key);
+    const dataSpreadsheetId = get("DATA_SPREADSHEET_ID") || "";
+    let referentielSpreadsheetId = get("REFERENTIEL_SPREADSHEET_ID") || "";
+    let indexSpreadsheetId = get("INDEX_SPREADSHEET_ID") || "";
+    if (!dataSpreadsheetId && (!referentielSpreadsheetId || !indexSpreadsheetId)) {
+      const shared = discoverSharedIds_();
+      referentielSpreadsheetId = referentielSpreadsheetId || shared.referentielSpreadsheetId || "";
+      indexSpreadsheetId = indexSpreadsheetId || shared.indexSpreadsheetId || "";
+    }
+    cached = {
+      dataSpreadsheetId,
+      referentielSpreadsheetId,
+      indexSpreadsheetId,
+      ragSpreadsheetId: get("RAG_SPREADSHEET_ID") || "",
+      backlogSpreadsheetId: get("BACKLOG_SPREADSHEET_ID") || "",
+      plannerSpreadsheetId: get("PLANNER_SPREADSHEET_ID") || "",
+      planningSpreadsheetIds: spreadsheetIdList_(get("PLANNING_SPREADSHEET_IDS") || ""),
+      markdownFolderId: get("MARKDOWN_FOLDER_ID") || "",
+      contentFolderId: get("CONTENT_FOLDER_ID") || "",
+      scanFolderIds: (get("SCAN_FOLDER_IDS") || "").split(",").map((s3) => s3.trim()).filter(Boolean),
+      meetingNotesFolderId: get("MEETING_NOTES_FOLDER_ID") || "",
+      curatedFolderId: get("CURATED_FOLDER_ID") || "",
+      mailWindowDays: Number(get("MAIL_WINDOW_DAYS")) || 120,
+      mailMessagesPerThread: Number(get("MAIL_MESSAGES_PER_THREAD")) || 3,
+      mailPermanentLabel: get("MAIL_PERMANENT_LABEL") || "PLM/Permanent",
+      mailLabelPrefix: get("MAIL_LABEL_PREFIX") || "PLM/",
+      // `?? 12000` et non `|| 12000` : 0 est une valeur significative ici
+      // (plafond désactivé), que `||` écraserait par le défaut.
+      gemTokenBudgetPerSource: numberOrDefault_(get("GEM_TOKEN_BUDGET_PER_SOURCE"), 0),
+      notifyEmail: get("NOTIFY_EMAIL") || ""
+    };
+    return cached;
+  }
+  var discoveryProblem = "";
+  function discoverSharedIds_() {
+    try {
+      const shared = DriveIndex.discoverSharedConfig();
+      discoveryProblem = shared ? "" : `${SHARED_CONFIG_FILENAME} not found on Drive (run rag's Installation first)`;
+      return shared || {};
+    } catch (e) {
+      discoveryProblem = e instanceof Error ? e.message : String(e);
+      return {};
+    }
+  }
+  function numberOrDefault_(raw, fallback) {
+    if (raw === null || raw.trim() === "") return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  }
+
+  // ../core/src/data/index.ts
+  function schemaColumns(schema) {
+    return Object.values(schema).filter((f) => !f.optional).map((f) => f.column);
+  }
+  function partitionSheetName(base, writer) {
+    return `${base}_${writer.toUpperCase()}`;
+  }
+  function serializeValue(value, type) {
+    if (value === void 0 || value === null) return "";
+    switch (type) {
+      case "stringArray":
+        return Array.isArray(value) ? value.join(", ") : String(value);
+      case "json":
+        return JSON.stringify(value);
+      case "boolean":
+        return !!value;
+      case "number":
+        return Number(value);
+      case "date":
+      case "string":
+      default:
+        return String(value);
+    }
+  }
+  function deserializeValue(raw, type) {
+    switch (type) {
+      case "stringArray":
+        return String(raw != null ? raw : "").split(",").map((s3) => s3.trim()).filter(Boolean);
+      case "json":
+        try {
+          return raw ? JSON.parse(String(raw)) : null;
+        } catch {
+          return null;
+        }
+      case "boolean":
+        return raw === true || String(raw).trim().toLowerCase() === "true";
+      case "number":
+        return raw === "" || raw === null || raw === void 0 ? null : Number(raw);
+      case "date":
+      case "string":
+      default:
+        return raw === null || raw === void 0 ? "" : String(raw);
+    }
+  }
+  var SheetRepository = class {
+    constructor(spreadsheetId, sheetName, schema, idGenerator) {
+      this.spreadsheetId = spreadsheetId;
+      this.sheetName = sheetName;
+      this.schema = schema;
+      this.idGenerator = idGenerator;
+      this.columnMapCache = null;
+    }
+    getSheet() {
+      if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" \u2014 check this module's Settings.`);
+      const ss = SpreadsheetApp.openById(this.spreadsheetId);
+      const sheet = ss.getSheetByName(this.sheetName);
+      if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
+      return sheet;
+    }
+    getColumnMap(sheet) {
+      if (this.columnMapCache) return this.columnMapCache;
+      const lastCol = sheet.getLastColumn();
+      if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
+      const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim());
+      const lowerHeaders = headers.map((h) => h.toLowerCase());
+      const claimed = /* @__PURE__ */ new Set();
+      const created = [];
+      const map = {};
+      Object.keys(this.schema).forEach((field) => {
+        const fieldSchema = this.schema[field];
+        let index = headers.indexOf(fieldSchema.column);
+        if (index === -1 && fieldSchema.aliases) {
+          index = lowerHeaders.findIndex((h, i) => !claimed.has(i) && fieldSchema.aliases.some((a) => a.toLowerCase() === h));
+        }
+        if (index === -1 && fieldSchema.autoCreate) {
+          index = lastCol + created.length;
+          created.push(fieldSchema.column);
+        }
+        if (index === -1 && fieldSchema.optional) return;
+        if (index === -1) {
+          throw new SchemaError(
+            `Column "${fieldSchema.column}" (field "${field}") not found in sheet "${this.sheetName}". Headers: ${headers.join(", ")}`
+          );
+        }
+        claimed.add(index);
+        map[field] = { column: fieldSchema.column, index, type: fieldSchema.type };
+      });
+      if (created.length) sheet.getRange(1, lastCol + 1, 1, created.length).setValues([created]);
+      this.columnMapCache = map;
+      return map;
+    }
+    rowToEntity(row, map) {
+      const entity = {};
+      for (const field in map) {
+        entity[field] = deserializeValue(row[map[field].index], map[field].type);
+      }
+      return entity;
+    }
+    entityToRow(entity, map, columnCount, existingRow) {
+      const row = existingRow ? existingRow.slice() : new Array(columnCount).fill("");
+      for (const field in map) {
+        if (Object.prototype.hasOwnProperty.call(entity, field)) {
+          row[map[field].index] = serializeValue(entity[field], map[field].type);
+        }
+      }
+      return row;
+    }
+    /** Un seul getValues(). Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
+    findAll(includeDeleted = false) {
+      var _a, _b;
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const lastRow = sheet.getLastRow();
+      if (lastRow < 2) return [];
+      const idIndex = (_b = (_a = map["id"]) == null ? void 0 : _a.index) != null ? _b : 0;
+      const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
+      const entities = values.filter((row) => row[idIndex] !== "" && row[idIndex] !== null).map((row) => this.rowToEntity(row, map));
+      if (includeDeleted) return entities;
+      return entities.filter((e) => e.status !== "deleted");
+    }
+    /**
+     * Attribue un id (et createdAt/updatedAt/status s'ils sont vides) aux lignes
+     * saisies à la main dans la feuille, qui comportent des données mais pas
+     * d'id — `findAll` les ignore sinon, silencieusement. Une seule écriture ;
+     * retourne le nombre de lignes complétées.
+     */
+    backfillMissingIds() {
+      if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const lastRow = sheet.getLastRow();
+      if (lastRow < 2) return 0;
+      const columnCount = sheet.getLastColumn();
+      const idIndex = map["id"].index;
+      const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      let filled = 0;
+      values.forEach((row) => {
+        var _a;
+        const hasId = row[idIndex] !== "" && row[idIndex] !== null;
+        const hasContent = row.some((cell) => String(cell != null ? cell : "").trim() !== "");
+        if (hasId || !hasContent) return;
+        const patch = { id: this.idGenerator() };
+        ["createdAt", "updatedAt"].forEach((f) => {
+          var _a2;
+          if (map[f] && String((_a2 = row[map[f].index]) != null ? _a2 : "") === "") patch[f] = now;
+        });
+        if (map["status"] && String((_a = row[map["status"].index]) != null ? _a : "") === "") patch["status"] = "active";
+        Object.keys(patch).forEach((f) => {
+          row[map[f].index] = serializeValue(patch[f], map[f].type);
+        });
+        filled++;
+      });
+      if (filled > 0) sheet.getRange(2, 1, values.length, columnCount).setValues(values);
+      return filled;
+    }
+    findById(id) {
+      return this.findAll(true).find((e) => e.id === id) || null;
+    }
+    findBy(predicate) {
+      return this.findAll().filter(predicate);
+    }
+    insert(entity) {
+      return this.insertMany([entity])[0];
+    }
+    /**
+     * Insertion à identifiant déjà connu (ex: `LNK-{hash}` dérivé du contenu,
+     * voir core/links) — n'appelle jamais l'idGenerator. Toujours mappé par
+     * en-tête comme le reste de la classe, jamais par ordre de colonnes.
+     */
+    insertWithId(entity) {
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntity = { ...entity, createdAt: now, updatedAt: now, status: "active" };
+      const row = this.entityToRow(fullEntity, map, columnCount);
+      sheet.getRange(sheet.getLastRow() + 1, 1, 1, columnCount).setValues([row]);
+      return fullEntity;
+    }
+    /** Une seule écriture (bloc de lignes en fin de feuille) même pour plusieurs entités. */
+    insertMany(entities) {
+      if (entities.length === 0) return [];
+      if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({
+          ...e,
+          id: this.idGenerator(),
+          createdAt: now,
+          updatedAt: now,
+          status: "active"
+        })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
+    /**
+     * Insertion en lot à identifiants déjà connus (ex: `CHK` alloués par
+     * `Ids.nextBatch` avant l'appel, `CRV` dérivés d'un hash) — n'appelle
+     * jamais l'idGenerator, une seule écriture pour tout le lot comme
+     * `insertMany`. Pendant `insertWithId` (une ligne à la fois) pour un lot :
+     * évite N allers-retours Sheets quand une seule source produit plusieurs
+     * nouvelles entités d'un coup (ex: un chunk par onglet d'un classeur).
+     */
+    insertManyWithId(entities) {
+      if (entities.length === 0) return [];
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const fullEntities = entities.map(
+        (e) => ({ ...e, createdAt: now, updatedAt: now, status: "active" })
+      );
+      const rows = fullEntities.map((e) => this.entityToRow(e, map, columnCount));
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, rows.length, columnCount).setValues(rows);
+      return fullEntities;
+    }
+    update(id, patch) {
+      this.updateMany([{ id, ...patch }]);
+      const updated = this.findById(id);
+      if (!updated) throw new SchemaError(`Entity "${id}" not found after update in sheet "${this.sheetName}".`);
+      return updated;
+    }
+    /** Calcule la plage minimale englobante des lignes touchées, une seule lecture + une seule écriture. */
+    updateMany(patches) {
+      var _a;
+      if (patches.length === 0) return;
+      const sheet = this.getSheet();
+      const map = this.getColumnMap(sheet);
+      const columnCount = sheet.getLastColumn();
+      const lastRow = sheet.getLastRow();
+      if (lastRow < 2) throw new SchemaError(`Sheet "${this.sheetName}" has no data rows to update.`);
+      const idIndex = (_a = map["id"]) == null ? void 0 : _a.index;
+      if (idIndex === void 0) throw new SchemaError(`Schema for "${this.sheetName}" has no "id" field mapped.`);
+      const allValues = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
+      const localIndexById = {};
+      allValues.forEach((row, i) => {
+        localIndexById[String(row[idIndex])] = i;
+      });
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      let minRow = Infinity;
+      let maxRow = -Infinity;
+      patches.forEach((patch) => {
+        const localIndex = localIndexById[patch.id];
+        if (localIndex === void 0) throw new SchemaError(`Entity "${patch.id}" not found in sheet "${this.sheetName}".`);
+        const patchWithTimestamp = { ...patch, updatedAt: now };
+        allValues[localIndex] = this.entityToRow(patchWithTimestamp, map, columnCount, allValues[localIndex]);
+        minRow = Math.min(minRow, localIndex);
+        maxRow = Math.max(maxRow, localIndex);
+      });
+      const slice = allValues.slice(minRow, maxRow + 1);
+      sheet.getRange(2 + minRow, 1, slice.length, columnCount).setValues(slice);
+    }
+    /** Suppression logique uniquement — jamais de suppression physique (règle d'or #13). */
+    softDelete(id) {
+      this.updateMany([{ id, status: "deleted" }]);
+    }
+    /** À appeler si le schéma de colonnes a pu changer sous nos pieds (réordonnancement manuel de la feuille). */
+    invalidateColumnMap() {
+      this.columnMapCache = null;
+    }
+  };
+
+  // ../core/src/labels/index.ts
+  var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
+  function entityLabelsSheetName(writer) {
+    return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
+  }
+  var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
+
+  // ../core/src/log/index.ts
+  var LOG_SHEET_NAME = "LOGS";
+  var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
+  var MAX_LOG_ROWS = 1e4;
+  var _Logger_ = class _Logger_ {
+    static info(module, message, detail = "") {
+      _Logger_.push("INFO", module, message, detail);
+    }
+    static warn(module, message, detail = "") {
+      _Logger_.push("WARN", module, message, detail);
+    }
+    static error(module, message, detail = "") {
+      _Logger_.push("ERROR", module, message, detail);
+    }
+    static push(level, module, message, detail) {
+      const entry = { timestamp: (/* @__PURE__ */ new Date()).toISOString(), level, module, message, detail };
+      _Logger_.buffer.push(entry);
+      Logger.log(`[${level}] ${module}: ${message}${detail ? " \u2014 " + detail : ""}`);
+    }
+    /** Vide le buffer en une seule écriture dans la feuille LOGS du classeur donné. À appeler en fin d'exécution. */
+    static flush(spreadsheetId) {
+      if (_Logger_.buffer.length === 0) return;
+      const entries = _Logger_.buffer;
+      _Logger_.buffer = [];
+      try {
+        const ss = SpreadsheetApp.openById(spreadsheetId);
+        let sheet = ss.getSheetByName(LOG_SHEET_NAME);
+        if (!sheet) {
+          sheet = ss.insertSheet(LOG_SHEET_NAME);
+          sheet.getRange(1, 1, 1, LOG_HEADERS.length).setValues([LOG_HEADERS]).setFontWeight("bold");
+          sheet.setFrozenRows(1);
+        }
+        const rows = entries.map((e) => [e.timestamp, e.level, e.module, e.message, e.detail]);
+        sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, LOG_HEADERS.length).setValues(rows);
+        const lastRow = sheet.getLastRow();
+        if (lastRow > MAX_LOG_ROWS + 1) {
+          sheet.deleteRows(2, lastRow - MAX_LOG_ROWS - 1);
+        }
+      } catch (e) {
+        Logger.log("LOG FLUSH FAILED: " + (e instanceof Error ? e.message : String(e)));
+      }
+    }
+    /**
+     * Enveloppe un déclencheur (trigger temporel) : capture toute exception
+     * non gérée, la journalise, envoie un mail récapitulatif à `notifyEmail`,
+     * puis vide le journal — pour ne jamais laisser un scan planifié échouer
+     * en silence pendant des semaines (ARCHITECTURE.md §4.8).
+     */
+    static runTrigger(spreadsheetId, module, notifyEmail, fn) {
+      try {
+        fn();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        const stack = e instanceof Error && e.stack ? e.stack : "";
+        _Logger_.error(module, "Exception non captur\xE9e dans un trigger", message);
+        try {
+          MailApp.sendEmail({
+            to: notifyEmail,
+            subject: `[plm-toolkit] \xC9chec du trigger "${module}"`,
+            body: `Le trigger "${module}" a lev\xE9 une exception non captur\xE9e :
+
+${message}
+
+${stack}`
+          });
+        } catch (mailError) {
+          Logger.log("\xC9chec envoi mail r\xE9capitulatif : " + (mailError instanceof Error ? mailError.message : String(mailError)));
+        }
+      } finally {
+        _Logger_.flush(spreadsheetId);
+      }
+    }
+  };
+  _Logger_.buffer = [];
+  var Logger_ = _Logger_;
+
+  // src/model/access.ts
+  var GLOBAL_ROLES = ["admin", "member"];
+  var PROJECT_ROLES = ["admin", "editor", "viewer"];
+  var blank = (v) => String(v === void 0 || v === null ? "" : v).trim() === "";
+  var isEmptyRow = (row) => row.every(blank);
+  function normalizeEmail(value) {
+    const email = String(value || "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Adresse email invalide.");
+    return email;
+  }
+  function oneOf(value, allowed, what) {
+    const v = String(value || "").trim().toLowerCase();
+    if (allowed.indexOf(v) === -1) throw new Error(`${what} inconnu : \xAB ${String(value || "")} \xBB.`);
+    return v;
+  }
+  function isActive(value) {
+    if (typeof value === "boolean") return value;
+    if (blank(value)) return true;
+    return !/^(false|faux|non|no|0|inactif|inactive)$/i.test(String(value).trim());
+  }
+  function normalizeCode(value) {
+    const code = String(value || "").trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(code)) {
+      throw new Error("Code projet invalide : lettres, chiffres, - ou _, 32 caract\xE8res au plus.");
+    }
+    return code;
+  }
+  function parseUsers(rows) {
+    const seen = {};
+    return rows.filter((r) => !isEmptyRow(r)).map((row, i) => {
+      let email;
+      try {
+        email = normalizeEmail(row[0]);
+      } catch {
+        throw new Error(`Users, ligne ${i + 2} : adresse invalide.`);
+      }
+      if (seen[email]) throw new Error(`Users : \xAB ${email} \xBB appara\xEEt deux fois.`);
+      seen[email] = true;
+      return {
+        email,
+        name: String(row[1] || "").trim(),
+        role: oneOf(row[2] || "member", GLOBAL_ROLES, "R\xF4le"),
+        active: isActive(row[3]),
+        updatedAt: String(row[4] || ""),
+        updatedBy: String(row[5] || "").trim().toLowerCase()
+      };
+    });
+  }
+  function parseMembers(rows) {
+    const seen = {};
+    return rows.filter((r) => !isEmptyRow(r)).map((row, i) => {
+      let email;
+      try {
+        email = normalizeEmail(row[0]);
+      } catch {
+        throw new Error(`Members, ligne ${i + 2} : adresse invalide.`);
+      }
+      if (seen[email]) throw new Error(`Members : \xAB ${email} \xBB appara\xEEt deux fois.`);
+      seen[email] = true;
+      return {
+        email,
+        role: oneOf(row[1], PROJECT_ROLES, "R\xF4le projet"),
+        updatedAt: String(row[2] || ""),
+        updatedBy: String(row[3] || "").trim().toLowerCase()
+      };
+    });
+  }
+  function parseRegistry(rows) {
+    const seen = {};
+    return rows.filter((r) => !isEmptyRow(r)).map((row, i) => {
+      let code;
+      try {
+        code = normalizeCode(row[0]);
+      } catch {
+        throw new Error(`ProjectRegistry, ligne ${i + 2} : code invalide.`);
+      }
+      if (seen[code]) throw new Error(`ProjectRegistry : le code \xAB ${code} \xBB appara\xEEt deux fois.`);
+      seen[code] = true;
+      const workbookId = String(row[4] || "").trim();
+      if (!workbookId) throw new Error(`ProjectRegistry, ligne ${i + 2} : classeur du projet manquant.`);
+      return {
+        code,
+        name: String(row[1] || "").trim() || code,
+        color: String(row[2] || "").trim(),
+        status: String(row[3] || "").trim().toLowerCase() === "archived" ? "archived" : "active",
+        workbookId,
+        gmailLabelId: String(row[5] || "").trim(),
+        createdAt: String(row[6] || ""),
+        createdBy: String(row[7] || "").trim().toLowerCase()
+      };
+    });
+  }
+  var userRow = (u) => [u.email, u.name, u.role, u.active, u.updatedAt, u.updatedBy];
+  var memberRow = (m) => [m.email, m.role, m.updatedAt, m.updatedBy];
+  var registryRow = (r) => [r.code, r.name, r.color, r.status, r.workbookId, r.gmailLabelId, r.createdAt, r.createdBy];
+  function globalRoleOf(email, users) {
+    const e = String(email || "").trim().toLowerCase();
+    const user = users.find((u) => u.email === e);
+    return user && user.active ? user.role : "none";
+  }
+  function projectRoleOf(email, users, members) {
+    const global = globalRoleOf(email, users);
+    if (global === "none") return "none";
+    if (global === "admin") return "admin";
+    const e = String(email || "").trim().toLowerCase();
+    const m = members.find((x) => x.email === e);
+    return m ? m.role : "none";
+  }
+  var canEdit = (role) => role === "admin" || role === "editor";
+  var canManage = (role) => role === "admin";
+  var driveRoleFor = (role) => role === "viewer" ? "viewer" : "editor";
+  function bootstrapUsers(users, email, now) {
+    if (users.length) return users;
+    const e = normalizeEmail(email);
+    return [{ email: e, name: "", role: "admin", active: true, updatedAt: now, updatedBy: e }];
+  }
+  function upsertUser(users, input, now, by) {
+    const email = normalizeEmail(input.email);
+    const value = {
+      email,
+      name: String(input.name || "").trim(),
+      role: oneOf(input.role, GLOBAL_ROLES, "R\xF4le"),
+      active: input.active === void 0 ? true : isActive(input.active),
+      updatedAt: now,
+      updatedBy: String(by || "").trim().toLowerCase()
+    };
+    const next = users.map((u) => ({ ...u }));
+    const i = next.findIndex((u) => u.email === email);
+    if (i >= 0) next[i] = { ...value, name: value.name || next[i].name };
+    else next.push(value);
+    if (!next.some((u) => u.role === "admin" && u.active)) throw new Error("L'application doit garder au moins un administrateur actif.");
+    return next;
+  }
+  function upsertMember(members, users, input, now, by) {
+    const email = normalizeEmail(input.email);
+    if (globalRoleOf(email, users) === "none") {
+      throw new Error(`\xAB ${email} \xBB n'est pas un utilisateur actif : un administrateur de l'application doit d'abord l'ajouter.`);
+    }
+    const value = { email, role: oneOf(input.role, PROJECT_ROLES, "R\xF4le projet"), updatedAt: now, updatedBy: String(by || "").trim().toLowerCase() };
+    const next = members.map((m) => ({ ...m }));
+    const i = next.findIndex((m) => m.email === email);
+    if (i >= 0) next[i] = value;
+    else next.push(value);
+    assertHasAdmin(next);
+    return next;
+  }
+  function removeMember(members, emailValue) {
+    const email = normalizeEmail(emailValue);
+    if (!members.some((m) => m.email === email)) throw new Error(`\xAB ${email} \xBB n'est pas membre de ce projet.`);
+    const next = members.filter((m) => m.email !== email);
+    assertHasAdmin(next);
+    return next;
+  }
+  function assertHasAdmin(members) {
+    if (!members.some((m) => m.role === "admin")) throw new Error("Le projet doit garder au moins un administrateur.");
+  }
+  function sharingChanges(before, after) {
+    const changes = [];
+    for (const m of after) {
+      const prev = before.find((b) => b.email === m.email);
+      if (!prev || driveRoleFor(prev.role) !== driveRoleFor(m.role)) changes.push({ email: m.email, to: driveRoleFor(m.role) });
+    }
+    for (const b of before) {
+      if (!after.some((m) => m.email === b.email)) changes.push({ email: b.email, to: null });
+    }
+    return changes;
+  }
+
+  // src/shared/links.ts
+  var SEPARATOR = " | ";
+  function isUrl(value) {
+    return /^https?:\/\/\S+$/i.test(value);
+  }
+  function parseLinks(cell) {
+    return String(cell != null ? cell : "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+      if (isUrl(line)) return { title: "", url: line };
+      const at = line.lastIndexOf(SEPARATOR.trim());
+      if (at > 0) {
+        const url = line.slice(at + 1).trim();
+        if (isUrl(url)) return { title: line.slice(0, at).trim(), url };
+      }
+      return { title: line, url: "" };
+    });
+  }
+  function formatLinks(links) {
+    const seen = {};
+    return (links || []).map((l) => ({ title: String(l.title || "").replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ").trim(), url: String(l.url || "").trim() })).filter((l) => {
+      if (l.url && !isUrl(l.url)) {
+        l.title = l.title || l.url;
+        l.url = "";
+      }
+      if (!l.title && !l.url) return false;
+      if (!l.url) return true;
+      if (seen[l.url]) return false;
+      seen[l.url] = true;
+      return true;
+    }).map((l) => !l.url ? l.title : l.title ? l.title + SEPARATOR + l.url : l.url).join("\n");
+  }
+
+  // src/shared/choices.ts
+  var CHOICE_VALUES = {
+    frequency: ["One-off", "Daily", "Weekly", "Monthly"],
+    type: ["Email", "Meeting", "Presentation", "Files update"],
+    priority: ["P0", "P1", "P2", "P3"]
+  };
+  var DEFAULT_PRIORITY = "P2";
+  var SYNONYMS = {
+    frequency: {
+      "One-off": ["one off", "once", "ponctuelle", "ponctuel", "unique"],
+      Daily: ["quotidienne", "quotidien", "journaliere", "journalier"],
+      Weekly: ["hebdo", "hebdomadaire"],
+      Monthly: ["mensuelle", "mensuel"]
+    },
+    type: {
+      Email: ["e-mail", "mail", "courriel"],
+      Meeting: ["reunion", "point"],
+      Presentation: ["pres", "slides"],
+      "Files update": ["file update", "files", "mise a jour fichiers", "mise a jour des fichiers"]
+    },
+    priority: {
+      P0: ["critical", "critique", "urgent", "urgente", "bloquant", "blocker"],
+      P1: ["high", "haute", "elevee", "eleve", "important"],
+      P2: ["medium", "moyenne", "moyen", "normal", "normale"],
+      P3: ["low", "basse", "bas", "faible"]
+    }
+  };
+  var NOT_A_TYPE = ["google tasks"];
+  var DROPPED_FREQUENCIES = ["recurring", "recurrente", "recurrent"];
+  var fold = (value) => value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  function normalizeOne(field, value) {
+    const text = value.trim();
+    if (!text) return "";
+    const key = fold(text);
+    for (const canonical of CHOICE_VALUES[field]) {
+      if (fold(canonical) === key || SYNONYMS[field][canonical].includes(key)) return canonical;
+    }
+    return text;
+  }
+  function normalizeChoice(field, value) {
+    const text = String(value || "");
+    if (field === "frequency" && DROPPED_FREQUENCIES.includes(fold(text))) return "";
+    if (field !== "type") return normalizeOne(field, text);
+    const seen = /* @__PURE__ */ new Set();
+    return text.split(",").map((v) => normalizeOne(field, v)).filter((v) => {
+      const key = v.toLowerCase();
+      if (!v || seen.has(key) || NOT_A_TYPE.includes(key)) return false;
+      seen.add(key);
+      return true;
+    }).join(", ");
+  }
+
+  // src/shared/dates.ts
+  var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  var pad = (n) => String(n).padStart(2, "0");
+  function isoDate(year, month, day) {
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return "";
+    return `${year}-${pad(month)}-${pad(day)}`;
+  }
+  function normalizeDueDate(value) {
+    const text = String(value != null ? value : "").trim();
+    if (!text) return "";
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+    if (m) return isoDate(+m[1], +m[2], +m[3]) || text;
+    m = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/.exec(text);
+    if (m) return isoDate(+m[3], +m[2], +m[1]) || text;
+    m = /^[A-Za-z]{3} ([A-Za-z]{3}) (\d{1,2}) (\d{4})/.exec(text);
+    if (m) {
+      const month = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+      if (month) return isoDate(+m[3], month, +m[2]) || text;
+    }
+    return text;
+  }
+
+  // src/shared/owners.ts
+  function cleanOwners(people) {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    (people || []).forEach((p) => {
+      const name = String(p && p.name || "").trim();
+      const email = String(p && p.email || "").trim();
+      const key = (email || name).toLowerCase();
+      if (!name && !email) return;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ name: name || email, email });
+    });
+    return out;
+  }
+  function ownersFromText(text) {
+    return String(text || "").split(/[,;]/).map((v) => v.trim()).filter(Boolean).map((name) => ({ name, email: "" }));
+  }
+  function ownerText(people) {
+    return people.map((p) => p.name).join(", ");
+  }
+
+  // src/model/task.ts
+  var TASK_STATES = ["Not started", "In progress", "Waiting", "Blocked", "Done"];
+  var DONE = "Done";
+  var s = (column) => ({ column, type: "string", autoCreate: true });
+  var TASKS_SCHEMA = {
+    id: s("id"),
+    parentId: s("parentId"),
+    title: s("title"),
+    description: s("description"),
+    state: s("state"),
+    priority: s("priority"),
+    owner: s("owner"),
+    ownerPeople: { column: "ownerPeople", type: "json", autoCreate: true },
+    tags: { column: "tags", type: "stringArray", autoCreate: true },
+    inPlanning: { column: "inPlanning", type: "boolean", autoCreate: true },
+    start: s("start"),
+    end: s("end"),
+    due: s("due"),
+    progress: { column: "progress", type: "number", autoCreate: true },
+    order: { column: "order", type: "number", autoCreate: true },
+    dependencies: { column: "dependencies", type: "stringArray", autoCreate: true },
+    milestone: { column: "milestone", type: "boolean", autoCreate: true },
+    type: s("type"),
+    frequency: s("frequency"),
+    source: s("source"),
+    sourceId: s("sourceId"),
+    sourceUrl: s("sourceUrl"),
+    tasksAccount: s("tasksAccount"),
+    links: s("links"),
+    createdBy: s("createdBy"),
+    updatedBy: s("updatedBy"),
+    createdAt: { column: "createdAt", type: "date", autoCreate: true },
+    updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
+    status: s("status")
+  };
+  function isDone(state) {
+    return String(state || "").trim().toLowerCase() === "done";
+  }
+  function normalizeState(value) {
+    const v = String(value || "").trim().toLowerCase();
+    const hit = TASK_STATES.find((st) => st.toLowerCase() === v);
+    return hit || "Not started";
+  }
+  function ownersOf(e) {
+    const people = cleanOwners(e.ownerPeople || []);
+    return people.length ? people : ownersFromText(e.owner);
+  }
+  var num = (v, fallback = 0) => v === null || v === void 0 || String(v) === "" || isNaN(Number(v)) ? fallback : Number(v);
+  function toPayload(e) {
+    return {
+      id: e.id,
+      parentId: e.parentId || "",
+      title: e.title || "",
+      description: e.description || "",
+      state: normalizeState(e.state),
+      priority: e.priority || DEFAULT_PRIORITY,
+      owners: ownersOf(e),
+      tags: e.tags || [],
+      inPlanning: !!e.inPlanning,
+      start: normalizeDueDate(e.start),
+      end: normalizeDueDate(e.end),
+      due: normalizeDueDate(e.due),
+      progress: num(e.progress),
+      order: num(e.order),
+      dependencies: e.dependencies || [],
+      milestone: !!e.milestone,
+      type: e.type || "",
+      frequency: e.frequency || "",
+      source: e.source || "",
+      sourceUrl: e.sourceUrl || "",
+      googleTaskLinked: /^GTASK:/.test(e.sourceId || ""),
+      tasksAccount: /^GTASK:/.test(e.sourceId || "") ? e.tasksAccount || "" : "",
+      links: parseLinks(e.links),
+      createdAt: e.createdAt || "",
+      createdBy: e.createdBy || "",
+      updatedAt: e.updatedAt || "",
+      updatedBy: e.updatedBy || ""
+    };
+  }
+  function toNode(p) {
+    return {
+      id: p.id,
+      parentId: p.parentId,
+      title: p.title,
+      done: isDone(p.state),
+      inPlanning: p.inPlanning,
+      start: p.start,
+      end: p.end,
+      progress: p.progress
+    };
+  }
+  function isoOrEmpty(value) {
+    const d = normalizeDueDate(value);
+    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "";
+  }
+  function inputToPatch(input) {
+    const patch = {};
+    const has = (k) => Object.prototype.hasOwnProperty.call(input, k);
+    if (has("title")) {
+      const title = String(input.title || "").trim();
+      if (!title) throw new Error("Le titre est obligatoire.");
+      patch.title = title;
+    }
+    if (has("description")) patch.description = String(input.description || "");
+    if (has("state")) patch.state = normalizeState(input.state);
+    if (has("priority")) patch.priority = normalizeChoice("priority", String(input.priority || "")) || DEFAULT_PRIORITY;
+    if (has("owners")) {
+      const people = cleanOwners(input.owners || []);
+      patch.ownerPeople = people;
+      patch.owner = ownerText(people);
+    }
+    if (has("tags")) patch.tags = (input.tags || []).map((t) => String(t).trim()).filter(Boolean);
+    if (has("start")) patch.start = isoOrEmpty(input.start);
+    if (has("end")) patch.end = isoOrEmpty(input.end);
+    if (has("due")) patch.due = isoOrEmpty(input.due);
+    if (has("progress")) patch.progress = Math.min(100, Math.max(0, Math.round(num(input.progress))));
+    if (has("order")) patch.order = num(input.order);
+    if (has("dependencies")) patch.dependencies = (input.dependencies || []).map((d) => String(d).trim()).filter(Boolean);
+    if (has("milestone")) patch.milestone = !!input.milestone;
+    if (has("type")) patch.type = normalizeChoice("type", String(input.type || ""));
+    if (has("frequency")) patch.frequency = normalizeChoice("frequency", String(input.frequency || ""));
+    if (has("links")) patch.links = formatLinks(input.links || []);
+    if (patch.start && patch.end && patch.end < patch.start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
+    return patch;
+  }
+  var TRACKED_FIELDS = ["title", "state", "priority", "owner", "due", "start", "end", "parentId", "inPlanning", "milestone"];
+  var show = (v) => v === void 0 || v === null ? "" : typeof v === "boolean" ? v ? "oui" : "non" : String(v);
+  function trackedChanges(before, patch) {
+    return TRACKED_FIELDS.filter((f) => Object.prototype.hasOwnProperty.call(patch, f)).map((f) => ({ field: String(f), before: show(before[f]), after: show(patch[f]) })).filter((c) => c.before !== c.after);
+  }
+
+  // src/model/activity.ts
+  var s2 = (column) => ({ column, type: "string", autoCreate: true });
+  var ACTIVITY_SCHEMA = {
+    id: s2("id"),
+    taskId: s2("taskId"),
+    at: s2("at"),
+    by: s2("by"),
+    kind: s2("kind"),
+    field: s2("field"),
+    before: s2("before"),
+    after: s2("after"),
+    text: s2("text"),
+    createdAt: { column: "createdAt", type: "date", autoCreate: true },
+    updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
+    status: s2("status")
+  };
+  function toItem(e) {
+    return {
+      id: e.id,
+      taskId: e.taskId,
+      at: String(e.at || e.createdAt || ""),
+      by: String(e.by || ""),
+      kind: e.kind === "change" ? "change" : "comment",
+      field: e.field || "",
+      before: e.before || "",
+      after: e.after || "",
+      text: e.text || "",
+      edited: !!e.updatedAt && !!e.createdAt && String(e.updatedAt) !== String(e.createdAt)
+    };
+  }
+  function sortActivity(items) {
+    return items.map((it, i) => ({ it, i })).sort((a, b) => a.it.at < b.it.at ? 1 : a.it.at > b.it.at ? -1 : b.i - a.i).map((x) => x.it);
+  }
+
+  // src/model/schema.ts
+  var USERS_SHEET = "Users";
+  var USERS_HEADERS = ["Email", "Name", "Role", "Active", "Updated At", "Updated By"];
+  var REGISTRY_SHEET = "ProjectRegistry";
+  var REGISTRY_HEADERS = ["Code", "Name", "Color", "Status", "Workbook ID", "Gmail Label ID", "Created At", "Created By"];
+  var MEMBERS_SHEET = "Members";
+  var MEMBERS_HEADERS = ["Email", "Role", "Updated At", "Updated By"];
+  var TASKS_SHEET = "Tasks";
+  var TASKS_HEADERS = schemaColumns(TASKS_SCHEMA);
+  var TAGS_SHEET = "Tags";
+  var TAGS_HEADERS = ["ID", "Name", "Color", "Gmail Label ID"];
+  var ACTIVITY_SHEET = "Activity";
+  var ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
+  var PROJECT_SHEETS = [
+    [TASKS_SHEET, TASKS_HEADERS],
+    [MEMBERS_SHEET, MEMBERS_HEADERS],
+    [TAGS_SHEET, TAGS_HEADERS],
+    [ACTIVITY_SHEET, ACTIVITY_HEADERS]
+  ];
+  var PROJECT_WORKBOOK_PREFIX = "MyAssistant_Project_";
+
+  // src/service/sheets.ts
+  function readRows(ss, name, headers) {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 2) return [];
+    const actual = readHeaders(ss, name) || [];
+    const idx = headers.map((h) => actual.indexOf(h));
+    const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, actual.length).getValues();
+    return values.map((r) => idx.map((i) => i >= 0 ? r[i] : ""));
+  }
+  function ensureSheet(ss, name, headers) {
+    const existing = ss.getSheetByName(name);
+    const sheet = existing || ss.insertSheet(name);
+    const width = sheet.getLastColumn();
+    const have = width ? sheet.getRange(1, 1, 1, width).getValues()[0].map((h) => String(h || "").trim()) : [];
+    const missing = headers.filter((h) => have.indexOf(h) === -1);
+    if (missing.length) sheet.getRange(1, have.length + 1, 1, missing.length).setValues([missing]).setFontWeight("bold");
+    if (!existing) sheet.setFrozenRows(1);
+    return sheet;
+  }
+  function readHeaders(ss, name) {
+    const sheet = ss.getSheetByName(name);
+    if (!sheet) return null;
+    const width = sheet.getLastColumn();
+    return width ? sheet.getRange(1, 1, 1, width).getValues()[0].map((h) => String(h || "").trim()) : [];
+  }
+  function writeRows(ss, name, headers, rows) {
+    const sheet = ensureSheet(ss, name, headers);
+    const actual = readHeaders(ss, name) || [];
+    const last = sheet.getLastRow();
+    headers.forEach((h, k) => {
+      const col = actual.indexOf(h) + 1;
+      if (last > 1) sheet.getRange(2, col, last - 1, 1).clearContent();
+      if (rows.length) sheet.getRange(2, col, rows.length, 1).setValues(rows.map((r) => [r[k]]));
+    });
+  }
+  var lockDepth = 0;
+  function withLock(fn) {
+    if (lockDepth > 0) return fn();
+    const lock = LockService.getScriptLock();
+    lock.waitLock(3e4);
+    lockDepth++;
+    try {
+      return fn();
+    } finally {
+      lockDepth--;
+      lock.releaseLock();
+    }
+  }
+
+  // src/model/upgrades.ts
+  var UPGRADES = [
+    {
+      version: 1,
+      summary: "Mod\xE8le initial : Tasks, Members, Tags, Activity.",
+      apply: (ops) => PROJECT_SHEETS.forEach(([sheet, headers]) => ops.ensureColumns(sheet, headers))
+    }
+  ];
+  var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
+  function pendingUpgrades(current) {
+    return UPGRADES.filter((u) => u.version > (Number(current) || 0));
+  }
+  function missingColumns(ops) {
+    const out = {};
+    PROJECT_SHEETS.forEach(([sheet, expected]) => {
+      const have = ops.headers(sheet);
+      const missing = have ? expected.filter((h) => have.indexOf(h) === -1) : expected.slice();
+      if (missing.length) out[sheet] = missing;
+    });
+    return out;
+  }
+
+  // src/service/upgrades.ts
+  var META_SHEET = "_Meta";
+  var META_HEADERS = ["Key", "Value"];
+  var VERSION_KEY = "schemaVersion";
+  function opsFor(ss) {
+    return {
+      headers: (sheet) => readHeaders(ss, sheet),
+      ensureColumns: (sheet, headers) => {
+        ensureSheet(ss, sheet, headers);
+      },
+      renameColumn: (sheet, from, to) => {
+        const have = readHeaders(ss, sheet);
+        if (!have || have.indexOf(to) >= 0) return;
+        const i = have.indexOf(from);
+        if (i >= 0) ss.getSheetByName(sheet).getRange(1, i + 1).setValues([[to]]);
+      }
+    };
+  }
+  function readSchemaVersion(ss) {
+    const row = readRows(ss, META_SHEET, META_HEADERS).find((r) => String(r[0]) === VERSION_KEY);
+    return row ? Number(row[1]) || 0 : 0;
+  }
+  function writeSchemaVersion(ss, version) {
+    const rows = readRows(ss, META_SHEET, META_HEADERS).filter((r) => String(r[0]) !== VERSION_KEY);
+    const existed = !!ss.getSheetByName(META_SHEET);
+    writeRows(ss, META_SHEET, META_HEADERS, rows.concat([[VERSION_KEY, version]]));
+    if (!existed) ss.getSheetByName(META_SHEET).hideSheet();
+  }
+  function upgradeWorkbook(ss) {
+    const current = readSchemaVersion(ss);
+    const steps = pendingUpgrades(current);
+    if (!steps.length) return [];
+    const ops = opsFor(ss);
+    steps.forEach((step) => step.apply(ops));
+    writeSchemaVersion(ss, SCHEMA_VERSION);
+    return steps.map((s3) => `v${s3.version} : ${s3.summary}`);
+  }
+  function checkWorkbook(ss) {
+    const version = readSchemaVersion(ss);
+    const missing = missingColumns(opsFor(ss));
+    return { version, upToDate: version >= SCHEMA_VERSION && !Object.keys(missing).length, missing };
+  }
+
+  // src/service/workspace.ts
+  function me() {
+    return String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+  }
+  function central() {
+    const id = getConfig().dataSpreadsheetId;
+    if (!id) throw new Error("Le classeur central n'est pas configur\xE9 : renseigne DATA_SPREADSHEET_ID dans les propri\xE9t\xE9s du script.");
+    try {
+      return SpreadsheetApp.openById(id);
+    } catch {
+      throw new Error("Tu n'as pas acc\xE8s au classeur central : demande \xE0 un administrateur de t'ajouter comme utilisateur.");
+    }
+  }
+  var readUsers = (ss) => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
+  var readRegistry = (ss) => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
+  var readMembers = (ss) => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
+  function assertGlobalAdmin(users) {
+    if (globalRoleOf(me(), users) !== "admin") throw new Error("R\xE9serv\xE9 aux administrateurs de l'application.");
+  }
+  function install() {
+    withLock(() => {
+      const ss = central();
+      const users = readUsers(ss);
+      if (users.length) assertGlobalAdmin(users);
+      ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
+      ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
+      const next = bootstrapUsers(users, me(), (/* @__PURE__ */ new Date()).toISOString());
+      if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+    });
+    forgetProjects();
+    return session();
+  }
+  function session() {
+    const email = me();
+    let users;
+    let registry;
+    try {
+      const ss = central();
+      users = readUsers(ss);
+      registry = readRegistry(ss);
+    } catch (e) {
+      return { email, globalRole: "none", setupError: e.message, projects: [] };
+    }
+    if (!users.length) return { email, globalRole: "none", setupError: "Application pas encore install\xE9e.", projects: [] };
+    const globalRole = globalRoleOf(email, users);
+    if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", projects: [] };
+    return { email, globalRole, setupError: "", projects: myProjects(users, registry) };
+  }
+  var CACHE_KEY = "projects:mine:v1";
+  function forgetProjects() {
+    CacheService.getUserCache().remove(CACHE_KEY);
+  }
+  function myProjects(users, registry) {
+    const cache = CacheService.getUserCache();
+    const hit = cache.get(CACHE_KEY);
+    if (hit) return JSON.parse(hit);
+    const email = me();
+    const out = [];
+    for (const entry of registry) {
+      if (entry.status !== "active") continue;
+      let members;
+      try {
+        members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+      } catch {
+        continue;
+      }
+      const role = projectRoleOf(email, users, members);
+      if (role !== "none") out.push({ code: entry.code, name: entry.name, color: entry.color, role });
+    }
+    out.sort((a, b) => a.name.localeCompare(b.name));
+    cache.put(CACHE_KEY, JSON.stringify(out), 300);
+    return out;
+  }
+  function openProject(codeValue) {
+    const code = normalizeCode(codeValue);
+    const c = central();
+    const users = readUsers(c);
+    const entry = readRegistry(c).find((r) => r.code === code);
+    if (!entry) throw new Error(`Projet \xAB ${code} \xBB inconnu.`);
+    let ss;
+    try {
+      ss = SpreadsheetApp.openById(entry.workbookId);
+    } catch {
+      throw new Error(`Tu n'as pas acc\xE8s au projet \xAB ${entry.name} \xBB.`);
+    }
+    const members = readMembers(ss);
+    const role = projectRoleOf(me(), users, members);
+    if (role === "none") throw new Error(`Tu n'es pas membre du projet \xAB ${entry.name} \xBB.`);
+    if (canEdit(role) && readSchemaVersion(ss) < SCHEMA_VERSION) withLock(() => upgradeWorkbook(ss));
+    return { entry, ss, users, members, role };
+  }
+  function info(p) {
+    return {
+      code: p.entry.code,
+      name: p.entry.name,
+      color: p.entry.color,
+      role: p.role,
+      workbookUrl: p.ss.getUrl(),
+      members: canManage(p.role) ? p.members : []
+    };
+  }
+  function getProject(code) {
+    return info(openProject(code));
+  }
+  function createProject(input) {
+    const code = normalizeCode(input.code);
+    const name = String(input.name || "").trim();
+    if (!name) throw new Error("Donne un nom au projet.");
+    const result = withLock(() => {
+      const c = central();
+      const users = readUsers(c);
+      assertGlobalAdmin(users);
+      const registry = readRegistry(c);
+      if (registry.some((r) => r.code === code)) throw new Error(`Le code \xAB ${code} \xBB est d\xE9j\xE0 pris.`);
+      const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
+      const parents = DriveApp.getFileById(c.getId()).getParents();
+      if (parents.hasNext()) DriveApp.getFileById(ss.getId()).moveTo(parents.next());
+      upgradeWorkbook(ss);
+      const blankFirst = ss.getSheets().find((s3) => s3.getName() !== "_Meta" && PROJECT_SHEETS.every(([n]) => n !== s3.getName()));
+      if (blankFirst) ss.deleteSheet(blankFirst);
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const by = me();
+      writeRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS, [memberRow({ email: by, role: "admin", updatedAt: now, updatedBy: by })]);
+      const entry = {
+        code,
+        name,
+        color: String(input.color || "").trim(),
+        status: "active",
+        workbookId: ss.getId(),
+        gmailLabelId: "",
+        createdAt: now,
+        createdBy: by
+      };
+      writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
+      const file = DriveApp.getFileById(ss.getId());
+      users.filter((u) => u.active && u.role === "admin" && u.email !== by).forEach((u) => file.addEditor(u.email));
+      return { entry, ss, users, members: readMembers(ss), role: "admin" };
+    });
+    forgetProjects();
+    return info(result);
+  }
+  function applySharing(fileId, changes) {
+    if (!changes.length) return;
+    const file = DriveApp.getFileById(fileId);
+    for (const ch of changes) {
+      if (ch.to === "editor") {
+        file.addEditor(ch.email);
+      } else {
+        try {
+          file.removeEditor(ch.email);
+        } catch {
+        }
+        if (ch.to === "viewer") file.addViewer(ch.email);
+        else {
+          try {
+            file.removeViewer(ch.email);
+          } catch {
+          }
+        }
+      }
+    }
+  }
+  function changeMembers(code, change) {
+    return withLock(() => {
+      const p = openProject(code);
+      if (!canManage(p.role)) throw new Error("R\xE9serv\xE9 aux administrateurs de ce projet.");
+      const next = change(p, (/* @__PURE__ */ new Date()).toISOString());
+      applySharing(p.entry.workbookId, sharingChanges(p.members, next));
+      writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
+      return next;
+    });
+  }
+  function saveMember(code, input) {
+    return changeMembers(code, (p, now) => upsertMember(p.members, p.users, input, now, me()));
+  }
+  function deleteMember(code, email) {
+    return changeMembers(code, (p) => removeMember(p.members, email));
+  }
+  function listUsers() {
+    const users = readUsers(central());
+    if (globalRoleOf(me(), users) === "none") throw new Error("R\xE9serv\xE9 aux utilisateurs de l'application.");
+    return users;
+  }
+  function saveUser(input) {
+    return withLock(() => {
+      const c = central();
+      const users = readUsers(c);
+      assertGlobalAdmin(users);
+      const next = upsertUser(users, input, (/* @__PURE__ */ new Date()).toISOString(), me());
+      const saved = next.find((u) => u.email === normalizeEmail(input.email));
+      const file = DriveApp.getFileById(c.getId());
+      if (saved.role === "admin") file.addEditor(saved.email);
+      else {
+        try {
+          file.removeEditor(saved.email);
+        } catch {
+        }
+        file.addViewer(saved.email);
+      }
+      writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+      const before = users.find((u) => u.email === saved.email);
+      const wasAdmin = !!(before && before.active && before.role === "admin");
+      const isAdmin = saved.active && saved.role === "admin";
+      if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
+      return next;
+    });
+  }
+  function syncAdminAccess(c, email, isAdmin) {
+    for (const entry of readRegistry(c)) {
+      try {
+        const member = readMembers(SpreadsheetApp.openById(entry.workbookId)).find((m) => m.email === email);
+        const to = isAdmin ? "editor" : member ? driveRoleFor(member.role) : null;
+        applySharing(entry.workbookId, [{ email, to }]);
+      } catch (e) {
+        Logger.log(`Partage de ${entry.code} pour ${email} non modifi\xE9 : ${e.message}`);
+      }
+    }
+  }
+  function checkWorkbooks(apply) {
+    const c = central();
+    assertGlobalAdmin(readUsers(c));
+    const projects = readRegistry(c).map((entry) => {
+      const base = { code: entry.code, name: entry.name };
+      let ss;
+      try {
+        ss = SpreadsheetApp.openById(entry.workbookId);
+      } catch {
+        return { ...base, error: "Classeur inaccessible avec ton compte." };
+      }
+      try {
+        const applied = apply ? withLock(() => upgradeWorkbook(ss)) : void 0;
+        return { ...base, error: "", ...checkWorkbook(ss), applied };
+      } catch (e) {
+        return { ...base, error: e.message };
+      }
+    });
+    return { schemaVersion: SCHEMA_VERSION, projects };
+  }
+
+  // src/shared/people.ts
+  var MAX_RESULTS = 10;
+  function primary(items) {
+    return (items || []).find((i) => i.metadata && i.metadata.primary) || (items || [])[0];
+  }
+  function toDirectoryPeople(raw) {
+    const seen = /* @__PURE__ */ new Set();
+    const people = [];
+    (raw || []).forEach((p) => {
+      var _a, _b;
+      const email = String(((_a = primary(p.emailAddresses)) == null ? void 0 : _a.value) || "").trim();
+      const name = String(((_b = primary(p.names)) == null ? void 0 : _b.displayName) || "").trim() || email;
+      const key = (email || name).toLowerCase();
+      if (!name || seen.has(key)) return;
+      seen.add(key);
+      people.push({ name, email });
+    });
+    return people.slice(0, MAX_RESULTS);
+  }
+  function directoryErrorHint(message) {
+    if (/permission|insufficient|scope|autoris/i.test(message)) {
+      return "L'autorisation de lire l'annuaire manque : recopie appsscript.json, puis lance une fonction depuis l'\xE9diteur pour accepter la nouvelle autorisation.";
+    }
+    if (/has not been used|is disabled|not enabled/i.test(message)) {
+      return "L'API People n'est pas activ\xE9e pour ce projet : ajoute le service People API dans l'\xE9diteur Apps Script. " + message;
+    }
+    return "Annuaire illisible : " + message;
+  }
+  function searchDirectory(query) {
+    const q = String(query || "").trim();
+    if (q.length < 2) return { people: [], error: "" };
+    try {
+      const response = People.People.searchDirectoryPeople({
+        query: q,
+        readMask: "names,emailAddresses",
+        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE", "DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT"],
+        pageSize: MAX_RESULTS
+      });
+      return { people: toDirectoryPeople(response.people), error: "" };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      Logger_.warn("backlog.people", "Annuaire illisible", message);
+      return { people: [], error: directoryErrorHint(message) };
+    }
+  }
+  function toCurrentUser(email, raw) {
+    var _a;
+    const wanted = String(email || "").trim().toLowerCase();
+    const person = (raw || []).find((p) => (p.emailAddresses || []).some((e) => String(e.value || "").trim().toLowerCase() === wanted));
+    const name = String(((_a = primary(person == null ? void 0 : person.names)) == null ? void 0 : _a.displayName) || "").trim() || wanted;
+    const photo = primary(person == null ? void 0 : person.photos);
+    return { email: wanted, name, photoUrl: photo && !photo.default ? String(photo.url || "") : "" };
+  }
+  var CURRENT_USER_CACHE_SECONDS = 6 * 60 * 60;
+  function currentUser() {
+    const email = String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
+    if (!email) return { email: "", name: "", photoUrl: "" };
+    const cache = CacheService.getUserCache();
+    const key = "currentUser:" + email;
+    const cached2 = cache ? cache.get(key) : null;
+    if (cached2) return JSON.parse(cached2);
+    let user = { email, name: email, photoUrl: "" };
+    try {
+      const response = People.People.searchDirectoryPeople({
+        query: email,
+        readMask: "names,emailAddresses,photos",
+        sources: ["DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE"],
+        pageSize: 5
+      });
+      user = toCurrentUser(email, response.people);
+    } catch (e) {
+      Logger_.warn("backlog.people", "Photo de l'utilisateur illisible", e instanceof Error ? e.message : String(e));
+    }
+    if (cache) cache.put(key, JSON.stringify(user), CURRENT_USER_CACHE_SECONDS);
+    return user;
+  }
+
+  // src/model/tree.ts
+  var MAX_DEPTH = 4;
+  function buildTree(tasks) {
+    const byId = /* @__PURE__ */ new Map();
+    for (const t of tasks) byId.set(t.id, t);
+    const parentOf = (t) => {
+      if (!t.parentId || !byId.has(t.parentId)) return "";
+      const seen = /* @__PURE__ */ new Set([t.id]);
+      let cur = t.parentId;
+      while (cur) {
+        if (seen.has(cur)) return "";
+        seen.add(cur);
+        const p = byId.get(cur);
+        cur = p && p.parentId && byId.has(p.parentId) ? p.parentId : "";
+      }
+      return t.parentId;
+    };
+    const parent = /* @__PURE__ */ new Map();
+    const children = /* @__PURE__ */ new Map();
+    const roots = [];
+    for (const t of tasks) {
+      const p = parentOf(t);
+      parent.set(t.id, p);
+      if (!p) roots.push(t);
+      else {
+        const list = children.get(p) || [];
+        list.push(t);
+        children.set(p, list);
+      }
+    }
+    return { byId, parent, children, roots };
+  }
+  function parentIn(tree, id) {
+    const p = tree.parent.get(id);
+    return p ? tree.byId.get(p) : void 0;
+  }
+  function ancestors(tree, id) {
+    const out = [];
+    let p = parentIn(tree, id);
+    while (p) {
+      out.push(p);
+      p = parentIn(tree, p.id);
+    }
+    return out;
+  }
+  function descendants(tree, id) {
+    const out = [];
+    const walk = (pid) => {
+      for (const c of tree.children.get(pid) || []) {
+        out.push(c);
+        walk(c.id);
+      }
+    };
+    walk(id);
+    return out;
+  }
+  function depthOf(tree, id) {
+    return ancestors(tree, id).length + 1;
+  }
+  function heightOf(tree, id) {
+    const kids = tree.children.get(id) || [];
+    return 1 + kids.reduce((m, c) => Math.max(m, heightOf(tree, c.id)), 0);
+  }
+  function canMove(tree, id, newParentId) {
+    if (!tree.byId.has(id)) return { ok: false, reason: "unknown" };
+    if (!newParentId) return heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
+    if (!tree.byId.has(newParentId)) return { ok: false, reason: "unknown" };
+    if (newParentId === id) return { ok: false, reason: "self" };
+    if (descendants(tree, id).some((d) => d.id === newParentId)) return { ok: false, reason: "descendant" };
+    return depthOf(tree, newParentId) + heightOf(tree, id) <= MAX_DEPTH ? { ok: true } : { ok: false, reason: "depth" };
+  }
+  function defaultInPlanning(origin, parent) {
+    if (parent) return parent.inPlanning;
+    return origin === "gantt";
+  }
+  function planningChanges(tree, id, value) {
+    const t = tree.byId.get(id);
+    if (!t) return [];
+    const related = value ? ancestors(tree, id) : descendants(tree, id);
+    return [t, ...related].filter((n) => n.inPlanning !== value).map((n) => ({ id: n.id, inPlanning: value }));
+  }
+  function days(from, to) {
+    const a = Date.parse(from + "T00:00:00Z");
+    const b = Date.parse(to + "T00:00:00Z");
+    return isNaN(a) || isNaN(b) ? 0 : Math.max(1, Math.round((b - a) / 864e5) + 1);
+  }
+  function rollup(tree, id, today2) {
+    const t = tree.byId.get(id);
+    if (!t) return { start: "", end: "", progress: 0, openOutside: 0, lateOutside: 0 };
+    let openOutside = 0;
+    let lateOutside = 0;
+    for (const d of descendants(tree, id)) {
+      if (d.inPlanning || d.done) continue;
+      openOutside++;
+      if (d.end && d.end < today2) lateOutside++;
+    }
+    const planned = (tree.children.get(id) || []).filter((c) => c.inPlanning);
+    if (!planned.length) {
+      return { start: t.start, end: t.end, progress: t.done ? 100 : clamp(t.progress), openOutside, lateOutside };
+    }
+    let start = "";
+    let end = "";
+    let weight = 0;
+    let weighted = 0;
+    for (const c of planned) {
+      const r = rollup(tree, c.id, today2);
+      if (r.start && (!start || r.start < start)) start = r.start;
+      if (r.end && (!end || r.end > end)) end = r.end;
+      const w = r.start && r.end ? days(r.start, r.end) : 1;
+      weight += w;
+      weighted += w * r.progress;
+    }
+    return { start, end, progress: weight ? Math.round(weighted / weight) : 0, openOutside, lateOutside };
+  }
+  function clamp(n) {
+    return Math.min(100, Math.max(0, Math.round(Number(n) || 0)));
+  }
+
+  // src/model/gtasks.ts
+  var GTASK_PREFIX = "GTASK:";
+  var GOOGLE_TASKS_SOURCE = "Google Tasks";
+  function gtaskSourceUrl(task) {
+    const email = (task.links || []).find((l) => l.type === "email" && l.link);
+    if (email) return email.link;
+    const assigned = task.assignmentInfo && task.assignmentInfo.linkToTask;
+    return assigned || task.webViewLink || "";
+  }
+  function gtaskSourceId(listId, taskId) {
+    return `${GTASK_PREFIX}${listId}:${taskId}`;
+  }
+  function parseGtaskSourceId(sourceId) {
+    const m = /^GTASK:([^:]+):(.+)$/.exec(String(sourceId || ""));
+    return m ? { listId: m[1], taskId: m[2] } : null;
+  }
+  function gtaskDueDate(due) {
+    return /^\d{4}-\d{2}-\d{2}/.test(due || "") ? due.slice(0, 10) : "";
+  }
+  function gtaskDue(date) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? `${date}T00:00:00.000Z` : void 0;
+  }
+  function ownsLinkedTask(tasksAccount2, currentAccount) {
+    const owner = String(tasksAccount2 || "").trim().toLowerCase();
+    return !owner || owner === String(currentAccount || "").trim().toLowerCase();
+  }
+  function matchKey(value) {
+    return String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+  function matchLists(lists, projects) {
+    const out = { byList: {}, matched: [], ignored: [], ambiguous: [] };
+    lists.forEach((list) => {
+      const key = matchKey(list.title);
+      const hits = key ? projects.filter((p) => matchKey(p.name) === key || matchKey(p.code) === key) : [];
+      const codes = hits.map((h) => h.code).filter((c, i, all) => all.indexOf(c) === i);
+      if (codes.length === 1) {
+        out.byList[list.id] = codes[0];
+        out.matched.push({ listId: list.id, listTitle: list.title, code: codes[0] });
+      } else if (codes.length > 1) out.ambiguous.push(list.title);
+      else out.ignored.push(list.title);
+    });
+    return out;
+  }
+  function timeOf(value) {
+    const time = value instanceof Date ? value.getTime() : new Date(value || 0).getTime();
+    return isNaN(time) ? 0 : time;
+  }
+  function planProjectSync(input) {
+    const mine = {};
+    const known = {};
+    input.rows.forEach((row) => {
+      if (!row.sourceId) return;
+      known[row.sourceId] = true;
+      if (row.deleted || row.sourceId.indexOf(GTASK_PREFIX) !== 0) return;
+      if (!ownsLinkedTask(row.tasksAccount, input.account)) return;
+      mine[row.sourceId] = row;
+    });
+    const plan = { toCreate: [], appUpdates: [], googleUpdates: [], urlUpdates: [], accountUpdates: [] };
+    input.tasks.forEach((task) => {
+      if (!task.title || !task.title.trim()) return;
+      const sourceId = gtaskSourceId(task.listId, task.id);
+      const row = mine[sourceId];
+      if (!row) {
+        if (task.completed || known[sourceId] || input.elsewhere.has(sourceId)) return;
+        if (input.byList[task.listId] === input.projectCode) plan.toCreate.push(task);
+        return;
+      }
+      if (!String(row.tasksAccount || "").trim()) plan.accountUpdates.push(row.id);
+      if (task.sourceUrl && task.sourceUrl !== row.sourceUrl) plan.urlUpdates.push({ id: row.id, sourceUrl: task.sourceUrl });
+      if (row.done === task.completed) return;
+      if (timeOf(task.updated) >= timeOf(row.updatedAt)) plan.appUpdates.push({ id: row.id, done: task.completed });
+      else plan.googleUpdates.push({ listId: task.listId, taskId: task.id, done: row.done });
+    });
+    return plan;
+  }
+  function importedTask(task, owner, order) {
+    return {
+      parentId: "",
+      title: task.title.trim(),
+      description: task.notes || "",
+      state: "Not started",
+      priority: DEFAULT_PRIORITY,
+      owner: owner.name,
+      ownerPeople: [owner],
+      tags: [],
+      inPlanning: false,
+      start: "",
+      end: "",
+      due: gtaskDueDate(task.due),
+      progress: null,
+      order,
+      dependencies: [],
+      milestone: false,
+      type: "",
+      frequency: "",
+      source: GOOGLE_TASKS_SOURCE,
+      sourceId: gtaskSourceId(task.listId, task.id),
+      sourceUrl: task.sourceUrl,
+      tasksAccount: String(owner.email || "").trim().toLowerCase(),
+      links: "",
+      createdBy: owner.email,
+      updatedBy: owner.email,
+      status: "active"
+    };
+  }
+  function nextSourceUrl(previous, newTaskUrl) {
+    const prev = String(previous || "");
+    if (prev && !/^https:\/\/tasks\.google\.com\//.test(prev)) return prev;
+    return newTaskUrl || prev;
+  }
+
+  // src/shared/recurrence.ts
+  var STEPS = ["Daily", "Weekly", "Monthly"];
+  var pad2 = (n) => String(n).padStart(2, "0");
+  function parse(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  }
+  function format(d) {
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+  }
+  function addDays(d, days2) {
+    return new Date(d.getTime() + days2 * 864e5);
+  }
+  function addMonths(base, k) {
+    const year = base.getUTCFullYear();
+    const month = base.getUTCMonth() + k;
+    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), last)));
+  }
+  function nextWorkingDay(d) {
+    let next = addDays(d, 1);
+    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays(next, 1);
+    return next;
+  }
+  function recurrenceStep(frequency) {
+    return STEPS.find((s3) => s3 === (frequency || "").trim()) || null;
+  }
+  function nextDueDate(frequency, dueDate, today2) {
+    const step = recurrenceStep(frequency);
+    const now = parse(today2);
+    if (!step || !now) return "";
+    const base = parse(normalizeDueDate(dueDate)) || now;
+    let next = base;
+    for (let k = 1; k === 1 || next.getTime() <= now.getTime(); k++) {
+      if (step === "Daily") next = nextWorkingDay(next);
+      else if (step === "Weekly") next = addDays(base, 7 * k);
+      else next = addMonths(base, k);
+    }
+    return format(next);
+  }
+  function planNextOccurrences(done, all, today2) {
+    const key = (a, due) => `${(a.projectCode || "").trim().toLowerCase()}|${(a.description || "").trim().toLowerCase()}|${due}`;
+    const open = new Set(all.filter((a) => !a.done).map((a) => key(a, normalizeDueDate(a.dueDate))));
+    const out = [];
+    done.forEach((a) => {
+      const dueDate = nextDueDate(a.frequency, a.dueDate, today2);
+      if (!dueDate) return;
+      const k = key(a, dueDate);
+      if (open.has(k)) return;
+      open.add(k);
+      out.push({ fromId: a.id, dueDate });
+    });
+    return out;
+  }
+
+  // src/model/occurrence.ts
+  function lite(t) {
+    return { id: t.id, projectCode: t.parentId || "", description: t.title, frequency: t.frequency, dueDate: normalizeDueDate(t.due), done: isDone(t.state) };
+  }
+  function planOccurrences(doneIds, all, today2) {
+    const live = all.filter((t) => t.status !== "deleted");
+    const done = doneIds.map((id) => live.find((t) => t.id === id)).filter((t) => !!t && !!recurrenceStep(t.frequency));
+    if (!done.length) return [];
+    return planNextOccurrences(done.map(lite), live.map(lite), today2);
+  }
+  function occurrenceOf(from, dueDate, by) {
+    return {
+      parentId: from.parentId || "",
+      title: from.title,
+      description: from.description || "",
+      state: "Not started",
+      priority: from.priority,
+      owner: from.owner,
+      ownerPeople: from.ownerPeople,
+      tags: (from.tags || []).slice(),
+      inPlanning: false,
+      start: "",
+      end: "",
+      due: dueDate,
+      progress: null,
+      order: from.order,
+      dependencies: [],
+      milestone: false,
+      type: from.type || "",
+      frequency: from.frequency,
+      source: "",
+      sourceId: "",
+      sourceUrl: "",
+      tasksAccount: "",
+      links: from.links || "",
+      createdBy: by,
+      updatedBy: by,
+      status: "active"
+    };
+  }
+
+  // src/service/google-tasks.ts
+  function tasksAccount() {
+    const user = Session.getEffectiveUser() || Session.getActiveUser();
+    return String(user.getEmail() || "").trim().toLowerCase();
+  }
+  function readTaskLists() {
+    const out = [];
+    let token;
+    do {
+      const page = Tasks.Tasklists.list({ maxResults: 100, pageToken: token });
+      (page.items || []).forEach((l) => out.push({ id: l.id, title: l.title || "" }));
+      token = page.nextPageToken;
+    } while (token);
+    return out;
+  }
+  function readListTasks(list) {
+    const out = [];
+    let token;
+    do {
+      const options = { maxResults: 100, pageToken: token, showCompleted: true, showHidden: true, showAssigned: true };
+      const page = Tasks.Tasks.list(list.id, options);
+      (page.items || []).forEach((item) => {
+        if (item.deleted) return;
+        out.push({
+          listId: list.id,
+          listTitle: list.title,
+          id: item.id,
+          title: item.title || "",
+          notes: item.notes || "",
+          due: item.due || "",
+          completed: item.status === "completed",
+          updated: item.updated || "",
+          // `webViewLink` et `assignmentInfo` ne sont pas encore dans les types Apps Script.
+          sourceUrl: gtaskSourceUrl(item)
+        });
+      });
+      token = page.nextPageToken;
+    } while (token);
+    return out;
+  }
+  function setGoogleDone(listId, taskId, done) {
+    const patch = done ? { status: "completed" } : { status: "needsAction", completed: null };
+    Tasks.Tasks.patch(patch, listId, taskId);
+  }
+  function insertGoogleTask(listId, input) {
+    const task = Tasks.Tasks.insert({ title: input.title, notes: input.notes, due: gtaskDue(input.due) }, listId);
+    return { id: task.id, sourceUrl: gtaskSourceUrl(task) };
+  }
+  function removeGoogleTask(listId, taskId) {
+    Tasks.Tasks.remove(listId, taskId);
+  }
+
+  // src/service/linked-tasks.ts
+  function pushLinkedDone(task, done) {
+    const link = parseGtaskSourceId(task.sourceId);
+    if (!link) return "not-linked";
+    if (!ownsLinkedTask(task.tasksAccount, tasksAccount())) return "other-account";
+    try {
+      setGoogleDone(link.listId, link.taskId, done);
+      return "pushed";
+    } catch (e) {
+      console.warn(`Google Task non mise \xE0 jour pour ${task.id} : ${e}`);
+      return "failed";
+    }
+  }
+  function removeLinkedTasks(tasks) {
+    const account = tasksAccount();
+    const out = { deleted: 0, left: [] };
+    tasks.forEach((t) => {
+      const link = parseGtaskSourceId(t.sourceId);
+      if (!link) return;
+      const left = (reason) => out.left.push({ id: t.id, title: t.title, tasksAccount: t.tasksAccount || "", reason });
+      if (!ownsLinkedTask(t.tasksAccount, account)) return left("other-account");
+      try {
+        removeGoogleTask(link.listId, link.taskId);
+        out.deleted++;
+      } catch (e) {
+        console.warn(`Google Task non supprim\xE9e pour ${t.id} : ${e}`);
+        left("failed");
+      }
+    });
+    return out;
+  }
+  function createNextOccurrences(repo, all, doneIds, by, today2) {
+    const plan = planOccurrences(doneIds, all, today2);
+    if (!plan.length) return [];
+    const account = tasksAccount();
+    return repo.insertMany(plan.map((p) => {
+      const from = all.find((t) => t.id === p.fromId);
+      const next = occurrenceOf(from, p.dueDate, by);
+      const link = parseGtaskSourceId(from.sourceId);
+      if (link && ownsLinkedTask(from.tasksAccount, account)) {
+        try {
+          const created = insertGoogleTask(link.listId, { title: from.title, notes: from.description || "", due: p.dueDate });
+          next.source = GOOGLE_TASKS_SOURCE;
+          next.sourceId = gtaskSourceId(link.listId, created.id);
+          next.sourceUrl = nextSourceUrl(from.sourceUrl, created.sourceUrl);
+          next.tasksAccount = account;
+        } catch (e) {
+          console.warn(`Google Task non cr\xE9\xE9e pour l'occurrence suivante de ${from.id} : ${e}`);
+        }
+      }
+      return next;
+    }));
+  }
+
+  // src/service/tasks.ts
+  var shortId = (prefix) => prefix + "-" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+  function tasksRepo(workbookId) {
+    return new SheetRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId("T"));
+  }
+  function activityRepo(workbookId) {
+    return new SheetRepository(workbookId, ACTIVITY_SHEET, ACTIVITY_SCHEMA, () => shortId("A"));
+  }
+  function editable(code) {
+    const p = openProject(code);
+    if (!canEdit(p.role)) throw new Error("Lecture seule : tu es lecteur de ce projet.");
+    return { workbookId: p.entry.workbookId, ss: p.ss };
+  }
+  function readTags(ss) {
+    return readRows(ss, TAGS_SHEET, TAGS_HEADERS).filter((r) => String(r[0] || "").trim()).map((r) => ({ id: String(r[0]).trim(), name: String(r[1] || "").trim(), color: String(r[2] || "").trim(), gmailLabelId: String(r[3] || "").trim() }));
+  }
+  function today() {
+    return Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  }
+  function getBoard(code) {
+    const p = openProject(code);
+    const project = info(p);
+    const repo = tasksRepo(p.entry.workbookId);
+    repo.backfillMissingIds();
+    const tasks = repo.findAll().map(toPayload);
+    const tree = buildTree(tasks.map(toNode));
+    const day = today();
+    const rollups = {};
+    tree.children.forEach((_kids, id) => {
+      rollups[id] = rollup(tree, id, day);
+    });
+    return { project, tasks, tags: readTags(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+  }
+  function loadTree(repo) {
+    const tasks = repo.findAll();
+    return { tasks, tree: buildTree(tasks.map((t) => toNode(toPayload(t)))) };
+  }
+  function logChanges(workbookId, entries) {
+    if (!entries.length) return;
+    const at = (/* @__PURE__ */ new Date()).toISOString();
+    const by = me();
+    activityRepo(workbookId).insertMany(entries.map((e) => ({
+      taskId: e.taskId,
+      at,
+      by,
+      kind: "change",
+      field: e.change.field,
+      before: e.change.before,
+      after: e.change.after,
+      text: "",
+      status: "active"
+    })));
+  }
+  function applyPlanning(repo, tasks, changes, by) {
+    if (!changes.length) return [];
+    repo.updateMany(changes.map((c) => ({ id: c.id, inPlanning: c.inPlanning, updatedBy: by })));
+    return changes.map((c) => {
+      const before = tasks.find((t) => t.id === c.id);
+      return { taskId: c.id, change: { field: "inPlanning", before: before && before.inPlanning ? "oui" : "non", after: c.inPlanning ? "oui" : "non" } };
+    });
+  }
+  function createTask(code, input) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = tasksRepo(workbookId);
+      const { tasks, tree } = loadTree(repo);
+      const parentId = String(input.parentId || "").trim();
+      const parent = parentId ? tree.byId.get(parentId) : void 0;
+      if (parentId && !parent) throw new Error("T\xE2che parente introuvable.");
+      if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plut\xF4t une liste de contr\xF4le \xE0 \xAB ${parent.title} \xBB.`);
+      const patch = inputToPatch({ state: "Not started", priority: "", ...input, title: input.title });
+      const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
+      const inPlanning = input.inPlanning !== void 0 ? !!input.inPlanning : defaultInPlanning(input.origin || "kanban", parent);
+      const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
+      const by = me();
+      const created = repo.insert({
+        ...patch,
+        parentId,
+        inPlanning,
+        tags: patch.tags || (parentEntity ? parentEntity.tags || [] : []),
+        order: patch.order !== void 0 ? patch.order : siblings.length,
+        createdBy: by,
+        updatedBy: by,
+        status: "active"
+      });
+      const log = [{ taskId: created.id, change: { field: "created", before: "", after: created.title } }];
+      if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
+      logChanges(workbookId, log);
+      return toPayload(created);
+    });
+  }
+  function updateTask(code, id, input) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = tasksRepo(workbookId);
+      const current = repo.findById(id);
+      if (!current || current.status === "deleted") throw new Error("T\xE2che introuvable.");
+      const { parentId: _p, inPlanning: _i, ...rest } = input;
+      const patch = inputToPatch(rest);
+      const start = patch.start !== void 0 ? patch.start : current.start;
+      const end = patch.end !== void 0 ? patch.end : current.end;
+      if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
+      const by = me();
+      const updated = repo.update(id, { ...patch, updatedBy: by });
+      const log = trackedChanges(current, patch).map((change) => ({ taskId: id, change }));
+      const done = isDone(updated.state);
+      let next;
+      if (done !== isDone(current.state)) {
+        pushLinkedDone(updated, done);
+        if (done) next = createNextOccurrences(repo, repo.findAll(), [id], by, today())[0];
+        if (next) log.push({ taskId: next.id, change: { field: "created", before: "", after: next.title } });
+      }
+      logChanges(workbookId, log);
+      return next ? { task: toPayload(updated), next: toPayload(next) } : { task: toPayload(updated) };
+    });
+  }
+  function moveTask(code, id, newParentId, order) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = tasksRepo(workbookId);
+      const { tasks, tree } = loadTree(repo);
+      const target = String(newParentId || "").trim();
+      const check = canMove(tree, id, target);
+      if (!check.ok) {
+        throw new Error({
+          self: "Une t\xE2che ne peut pas \xEAtre son propre parent.",
+          descendant: "Impossible de d\xE9placer une t\xE2che sous l'une de ses sous-t\xE2ches.",
+          depth: "Quatre niveaux au plus : ce d\xE9placement en ferait un cinqui\xE8me.",
+          unknown: "T\xE2che introuvable."
+        }[check.reason]);
+      }
+      const by = me();
+      const current = tasks.find((t) => t.id === id);
+      const patch = { parentId: target, updatedBy: by };
+      if (order !== void 0) patch.order = Number(order);
+      repo.update(id, patch);
+      const log = [{ taskId: id, change: { field: "parentId", before: current.parentId || "", after: target } }].filter((l) => l.change.before !== l.change.after);
+      if (target && current.inPlanning) {
+        const moved = buildTree(tasks.map((t) => toNode(toPayload(t.id === id ? { ...t, parentId: target } : t))));
+        log.push(...applyPlanning(repo, tasks, planningChanges(moved, target, true), by));
+      }
+      logChanges(workbookId, log);
+      return repo.findAll().map(toPayload);
+    });
+  }
+  function setInPlanning(code, id, value) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = tasksRepo(workbookId);
+      const { tasks, tree } = loadTree(repo);
+      const changes = planningChanges(tree, id, !!value);
+      logChanges(workbookId, applyPlanning(repo, tasks, changes, me()));
+      const ids = changes.map((c) => c.id);
+      return repo.findAll().filter((t) => ids.indexOf(t.id) >= 0).map(toPayload);
+    });
+  }
+  function deleteTask(code, id) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = tasksRepo(workbookId);
+      const { tasks, tree } = loadTree(repo);
+      if (!tree.byId.has(id)) throw new Error("T\xE2che introuvable.");
+      const ids = [id].concat(descendants(tree, id).map((d) => d.id));
+      const by = me();
+      repo.updateMany(ids.map((x) => ({ id: x, status: "deleted", updatedBy: by })));
+      logChanges(workbookId, [{ taskId: id, change: { field: "deleted", before: "", after: String(ids.length) } }]);
+      const google = removeLinkedTasks(tasks.filter((t) => ids.indexOf(t.id) >= 0));
+      return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
+    });
+  }
+  function listActivity(code, taskId) {
+    const p = openProject(code);
+    return sortActivity(activityRepo(p.entry.workbookId).findBy((a) => a.taskId === taskId).map(toItem));
+  }
+  function addComment(code, taskId, text) {
+    const body = String(text || "").trim();
+    if (!body) throw new Error("Le commentaire est vide.");
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      if (!tasksRepo(workbookId).findById(taskId)) throw new Error("T\xE2che introuvable.");
+      const entry = activityRepo(workbookId).insert({
+        taskId,
+        at: (/* @__PURE__ */ new Date()).toISOString(),
+        by: me(),
+        kind: "comment",
+        field: "",
+        before: "",
+        after: "",
+        text: body,
+        status: "active"
+      });
+      return toItem(entry);
+    });
+  }
+  function ownComment(repo, id) {
+    const entry = repo.findById(id);
+    if (!entry || entry.status === "deleted" || entry.kind !== "comment") throw new Error("Commentaire introuvable.");
+    if (String(entry.by || "").toLowerCase() !== me()) throw new Error("Seul l'auteur peut modifier ou supprimer ce commentaire.");
+    return entry;
+  }
+  function editComment(code, id, text) {
+    const body = String(text || "").trim();
+    if (!body) throw new Error("Le commentaire est vide.");
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = activityRepo(workbookId);
+      ownComment(repo, id);
+      return toItem(repo.update(id, { text: body }));
+    });
+  }
+  function deleteComment(code, id) {
+    return withLock(() => {
+      const { workbookId } = editable(code);
+      const repo = activityRepo(workbookId);
+      ownComment(repo, id);
+      repo.softDelete(id);
+      return id;
+    });
+  }
+  function listTags(code) {
+    return readTags(openProject(code).ss);
+  }
+  function saveTag(code, input) {
+    const name = String(input.name || "").trim();
+    if (!name) throw new Error("Donne un nom au tag.");
+    return withLock(() => {
+      const { ss } = editable(code);
+      const tags = readTags(ss);
+      if (tags.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== input.id)) throw new Error(`Le tag \xAB ${name} \xBB existe d\xE9j\xE0.`);
+      const i = input.id ? tags.findIndex((t) => t.id === input.id) : -1;
+      const value = { id: i >= 0 ? tags[i].id : shortId("G"), name, color: String(input.color || "").trim(), gmailLabelId: i >= 0 ? tags[i].gmailLabelId : "" };
+      if (i >= 0) tags[i] = value;
+      else tags.push(value);
+      writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map((t) => [t.id, t.name, t.color, t.gmailLabelId]));
+      return tags;
+    });
+  }
+  function deleteTag(code, id) {
+    return withLock(() => {
+      const { ss } = editable(code);
+      const tags = readTags(ss).filter((t) => t.id !== id);
+      writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map((t) => [t.id, t.name, t.color, t.gmailLabelId]));
+      return tags;
+    });
+  }
+
+  // src/service/gtasks-sync.ts
+  var TASKS_TRIGGER_HANDLER = "onGoogleTasksTimer";
+  var AUTO_SYNC_MINUTES = 15;
+  var lite2 = (t) => ({
+    id: t.id,
+    sourceId: t.sourceId || "",
+    done: isDone(t.state),
+    updatedAt: t.updatedAt,
+    sourceUrl: t.sourceUrl || "",
+    deleted: t.status === "deleted",
+    tasksAccount: t.tasksAccount || ""
+  });
+  var STATE_OPEN = "Not started";
+  function syncGoogleTasks() {
+    const account = tasksAccount();
+    const s3 = session();
+    if (s3.setupError) throw new Error(s3.setupError);
+    const errors = [];
+    const opened = [];
+    s3.projects.filter((p) => canEdit(p.role)).forEach((p) => {
+      try {
+        const project = openProject(p.code);
+        if (canEdit(project.role)) opened.push(project);
+      } catch (e) {
+        errors.push(`${p.name} : ${e.message}`);
+      }
+    });
+    const lists = readTaskLists();
+    const matches = matchLists(lists, opened.map((p) => ({ code: p.entry.code, name: p.entry.name })));
+    const rowsByCode = {};
+    const readLists = {};
+    Object.keys(matches.byList).forEach((id) => {
+      readLists[id] = true;
+    });
+    opened.forEach((p) => {
+      const rows = tasksRepo(p.entry.workbookId).findAll(true);
+      rowsByCode[p.entry.code] = rows;
+      rows.forEach((r) => {
+        const link = parseGtaskSourceId(r.sourceId);
+        if (link && r.status !== "deleted" && ownsLinkedTask(r.tasksAccount, account)) readLists[link.listId] = true;
+      });
+    });
+    const google = [];
+    lists.filter((l) => readLists[l.id]).forEach((l) => {
+      try {
+        google.push(...readListTasks(l));
+      } catch (e) {
+        errors.push(`Liste \xAB ${l.title} \xBB : ${e.message}`);
+      }
+    });
+    const taken = (except) => {
+      const out = /* @__PURE__ */ new Set();
+      Object.keys(rowsByCode).filter((c) => c !== except).forEach((c) => rowsByCode[c].forEach((r) => {
+        if (r.sourceId) out.add(r.sourceId);
+      }));
+      return out;
+    };
+    const results = [];
+    opened.forEach((p) => {
+      const code = p.entry.code;
+      const result = {
+        code,
+        name: p.entry.name,
+        lists: matches.matched.filter((m) => m.code === code).map((m) => m.listTitle),
+        created: 0,
+        closedInApp: 0,
+        reopenedInApp: 0,
+        closedInGoogle: 0,
+        reopenedInGoogle: 0,
+        nextOccurrences: 0
+      };
+      const user = p.users.find((u) => u.email === account);
+      const owner = { name: user && user.name || account, email: account };
+      let googleUpdates = [];
+      try {
+        withLock(() => {
+          const repo = tasksRepo(p.entry.workbookId);
+          const rows = repo.findAll(true);
+          const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite2), elsewhere: taken(code) });
+          const log = [];
+          const roots = rows.filter((r) => r.status !== "deleted" && !r.parentId).length;
+          const created = repo.insertMany(plan.toCreate.map((t, i) => importedTask(t, owner, roots + i)));
+          created.forEach((t) => log.push({ taskId: t.id, change: { field: "created", before: "", after: t.title } }));
+          const patches = {};
+          const patchOf = (id) => patches[id] = patches[id] || { id, updatedBy: account };
+          plan.appUpdates.forEach((u) => {
+            const before = rows.find((r) => r.id === u.id);
+            const state = u.done ? DONE : STATE_OPEN;
+            patchOf(u.id).state = state;
+            log.push({ taskId: u.id, change: { field: "state", before: before.state || "", after: state } });
+          });
+          plan.urlUpdates.forEach((u) => {
+            patchOf(u.id).sourceUrl = u.sourceUrl;
+          });
+          plan.accountUpdates.forEach((id) => {
+            patchOf(id).tasksAccount = account;
+          });
+          const list = Object.keys(patches).map((id) => patches[id]);
+          if (list.length) repo.updateMany(list);
+          const closed = plan.appUpdates.filter((u) => u.done).map((u) => u.id);
+          const next = closed.length ? createNextOccurrences(repo, repo.findAll(), closed, account, today()) : [];
+          next.forEach((t) => log.push({ taskId: t.id, change: { field: "created", before: "", after: t.title } }));
+          logChanges(p.entry.workbookId, log);
+          rowsByCode[code] = rows.concat(created, next);
+          googleUpdates = plan.googleUpdates;
+          result.created = created.length;
+          result.closedInApp = closed.length;
+          result.reopenedInApp = plan.appUpdates.length - closed.length;
+          result.nextOccurrences = next.length;
+        });
+      } catch (e) {
+        errors.push(`${p.entry.name} : ${e.message}`);
+      }
+      googleUpdates.forEach((u) => {
+        try {
+          setGoogleDone(u.listId, u.taskId, u.done);
+          if (u.done) result.closedInGoogle++;
+          else result.reopenedInGoogle++;
+        } catch (e) {
+          errors.push(`${p.entry.name} : t\xE2che Google non mise \xE0 jour (${e.message})`);
+        }
+      });
+      results.push(result);
+    });
+    const sum = (k) => results.reduce((n, r) => n + r[k], 0);
+    return {
+      account,
+      projects: results,
+      ignoredLists: matches.ignored,
+      ambiguousLists: matches.ambiguous,
+      created: sum("created"),
+      closedInApp: sum("closedInApp"),
+      reopenedInApp: sum("reopenedInApp"),
+      closedInGoogle: sum("closedInGoogle"),
+      reopenedInGoogle: sum("reopenedInGoogle"),
+      nextOccurrences: sum("nextOccurrences"),
+      errors
+    };
+  }
+  function syncGoogleTasksTrigger() {
+    try {
+      const r = syncGoogleTasks();
+      if (r.errors.length) console.warn(`Synchro Google Tasks de ${r.account} : ${r.errors.join(" ; ")}`);
+    } catch (e) {
+      console.error(`Synchro Google Tasks : ${e.message}`);
+      throw e;
+    }
+  }
+  function ownTriggers() {
+    return ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === TASKS_TRIGGER_HANDLER);
+  }
+  function getTasksAutoSync() {
+    return ownTriggers().length > 0;
+  }
+  function setTasksAutoSync(enabled) {
+    if (enabled) {
+      const s3 = session();
+      if (s3.setupError) throw new Error(s3.setupError);
+    }
+    ownTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+    if (enabled) ScriptApp.newTrigger(TASKS_TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
+    return getTasksAutoSync();
+  }
 
   // src/main.ts
-  function doGet() {
-    const page = String(ui_default).replace("__BUILD__", BUILD_INFO.sha);
+  function doGet(e) {
+    const params = e && e.parameter || {};
+    const boot = {
+      build: BUILD_INFO.sha,
+      appUrl: ScriptApp.getService().getUrl(),
+      project: String(params.projet || params.project || "")
+    };
+    const bootJs = () => "var BOOT = " + JSON.stringify(boot).replace(/</g, "\\u003c") + ";";
+    if (params.page === "admin") {
+      const admin = String(admin_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__ADMIN_CSS__*/", () => String(admin_default2)).replace("/*__ADMIN_JS__*/", () => String(admin_default3)).replace("/*__BOOT__*/", bootJs);
+      return HtmlService.createHtmlOutput(admin).setTitle("MyAssistant-Projects \xB7 Administration").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
+    const page = String(ui_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__GANTT_CSS__*/", () => String(gantt_default)).replace("/*__GANTT_JS__*/", () => String(gantt_default2)).replace("/*__JS__*/", () => String(client_default)).replace("/*__BOOT__*/", bootJs);
     return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Projects").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
+  var api = {
+    getSession() {
+      return session();
+    },
+    getCurrentUser() {
+      return currentUser();
+    },
+    searchPeople(query) {
+      return searchDirectory(query);
+    },
+    install() {
+      return install();
+    },
+    getProject(code) {
+      return getProject(code);
+    },
+    createProject(input) {
+      return createProject(input);
+    },
+    saveMember(code, input) {
+      return saveMember(code, input);
+    },
+    deleteMember(code, email) {
+      return deleteMember(code, email);
+    },
+    listUsers() {
+      return listUsers();
+    },
+    saveUser(input) {
+      return saveUser(input);
+    },
+    checkWorkbooks(apply) {
+      return checkWorkbooks(!!apply);
+    },
+    getBoard(code) {
+      return getBoard(code);
+    },
+    createTask(code, input) {
+      return createTask(code, input);
+    },
+    updateTask(code, id, input) {
+      return updateTask(code, id, input);
+    },
+    moveTask(code, id, parentId, order) {
+      return moveTask(code, id, parentId, order);
+    },
+    setInPlanning(code, id, value) {
+      return setInPlanning(code, id, value);
+    },
+    deleteTask(code, id) {
+      return deleteTask(code, id);
+    },
+    listActivity(code, taskId) {
+      return listActivity(code, taskId);
+    },
+    addComment(code, taskId, text) {
+      return addComment(code, taskId, text);
+    },
+    editComment(code, id, text) {
+      return editComment(code, id, text);
+    },
+    deleteComment(code, id) {
+      return deleteComment(code, id);
+    },
+    listTags(code) {
+      return listTags(code);
+    },
+    saveTag(code, input) {
+      return saveTag(code, input);
+    },
+    deleteTag(code, id) {
+      return deleteTag(code, id);
+    },
+    syncGoogleTasks() {
+      return syncGoogleTasks();
+    },
+    getTasksAutoSync() {
+      return getTasksAutoSync();
+    },
+    setTasksAutoSync(enabled) {
+      return setTasksAutoSync(!!enabled);
+    }
+  };
+  function onGoogleTasksTimer() {
+    syncGoogleTasksTrigger();
   }
   return __toCommonJS(main_exports);
 })();
 function doGet(e) { return App.doGet(e); }
+function api_getSession() { return App.api.getSession(); }
+function api_getCurrentUser() { return App.api.getCurrentUser(); }
+function api_searchPeople(q) { return App.api.searchPeople(q); }
+function api_install() { return App.api.install(); }
+function api_getProject(code) { return App.api.getProject(code); }
+function api_createProject(input) { return App.api.createProject(input); }
+function api_saveMember(code, input) { return App.api.saveMember(code, input); }
+function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }
+function api_listUsers() { return App.api.listUsers(); }
+function api_saveUser(input) { return App.api.saveUser(input); }
+function api_checkWorkbooks(apply) { return App.api.checkWorkbooks(apply); }
+function api_getBoard(code) { return App.api.getBoard(code); }
+function api_createTask(code, input) { return App.api.createTask(code, input); }
+function api_updateTask(code, id, input) { return App.api.updateTask(code, id, input); }
+function api_moveTask(code, id, parentId, order) { return App.api.moveTask(code, id, parentId, order); }
+function api_setInPlanning(code, id, value) { return App.api.setInPlanning(code, id, value); }
+function api_deleteTask(code, id) { return App.api.deleteTask(code, id); }
+function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }
+function api_addComment(code, taskId, text) { return App.api.addComment(code, taskId, text); }
+function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }
+function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }
+function api_listTags(code) { return App.api.listTags(code); }
+function api_saveTag(code, input) { return App.api.saveTag(code, input); }
+function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }
+function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }
+function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }
+function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }
+function onGoogleTasksTimer() { return App.onGoogleTasksTimer(); }
 function version() { return BUILD_INFO; }
