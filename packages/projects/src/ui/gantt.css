@@ -54,6 +54,7 @@
 }
 .pg-btn:hover { background: #f1f2f4; }
 .pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
+.pg-btn-toggle.active { background: #fff7d6; border-color: #f5a524; color: #7f5f01; }
 
 /* Comparaison à une version figée (comme planner). */
 .pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
@@ -180,6 +181,14 @@
 .pg-host .gantt_task_line.pg-locked { cursor: default; }
 .pg-lock { font-size: 11px; margin-right: 4px; }
 .pg-lock-conflict { color: #c9372c; font-weight: 700; }
+/* Chemin critique (comme planner) : halo orangé sur la barre et sur les liens
+   tendus. Déclaré avant le conflit, dont le rouge l'emporte. */
+.pg-host .gantt_task_line.pg-critical { box-shadow: 0 0 0 3px #f5a524, 0 0 8px 1px rgba(245, 165, 36, 0.8); }
+.pg-host .gantt_task_link.pg-critical-link .gantt_line_wrapper div { background-color: #f5a524; box-shadow: 0 0 4px 1px rgba(245, 165, 36, 0.8); }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_right { border-left-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_left { border-right-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_top { border-bottom-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_bottom { border-top-color: #f5a524; }
 /* Verrouillée en conflit avec une précédente (le report ne la bouge pas). */
 .pg-host .gantt_task_line.pg-conflict { box-shadow: 0 0 0 2px #c9372c; }
 

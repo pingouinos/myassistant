@@ -29,6 +29,7 @@ interface GanttMap {
     removed: Array<{ id: string }>;
     summary: { baselineEnd: string; currentEnd: string; endShift: number; slipped: number; advanced: number; added: number; removed: number };
   };
+  computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
 }
 
 const M = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
@@ -189,5 +190,71 @@ describe('counterText', () => {
     expect(M.counterText('fr', 1, 0)).toBe('1 ouverte');
     expect(M.counterText('en', 3, 1)).toBe('3 open · 1 late');
     expect(M.counterText('fr', 0, 0)).toBe('');
+  });
+});
+
+describe('computeCriticalPath', () => {
+  const plan = (tasks: ReturnType<typeof task>[], rollups: Record<string, unknown> = {}) =>
+    M.computeCriticalPath(M.mapBoard({ today: '2026-01-01', maxDepth: 4, rollups, tasks }));
+  const ids = (r: { tasks: Record<string, boolean> }) => Object.keys(r.tasks).sort();
+
+  it('returns nothing without dated tasks', () => {
+    expect(plan([task('A')])).toEqual({ tasks: {}, links: {}, projectEnd: '' });
+  });
+
+  it('flags the longer branch of a diamond, leaving slack on the shorter one', () => {
+    // A (1-4) → B (5-7) → D (8-9) ; A → C (5) → D : C a deux jours de marge.
+    const r = plan([
+      task('A', '', { start: '2026-01-01', end: '2026-01-04' }),
+      task('B', '', { start: '2026-01-05', end: '2026-01-07', dependencies: ['A'] }),
+      task('C', '', { start: '2026-01-05', end: '2026-01-05', dependencies: ['A'] }),
+      task('D', '', { start: '2026-01-08', end: '2026-01-09', dependencies: ['B', 'C'] })
+    ]);
+    expect(ids(r)).toEqual(['A', 'B', 'D']);
+    expect(r.projectEnd).toBe('2026-01-09');
+    expect(Object.keys(r.links).sort()).toEqual(['A__B', 'B__D']);
+  });
+
+  it('leaves out an isolated task that ends before the project end', () => {
+    const r = plan([
+      task('A', '', { start: '2026-01-01', end: '2026-01-10' }),
+      task('ISO', '', { start: '2026-01-01', end: '2026-01-03' })
+    ]);
+    expect(ids(r)).toEqual(['A']);
+  });
+
+  it('gives no slack for a gap left by hand between linked tasks (a weekend), like planner', () => {
+    const r = plan([
+      task('A', '', { start: '2026-01-01', end: '2026-01-02' }),
+      task('B', '', { start: '2026-01-05', end: '2026-01-07', dependencies: ['A'] }),
+      task('SHORT', '', { start: '2026-01-01', end: '2026-01-04' })
+    ]);
+    expect(ids(r)).toEqual(['A', 'B']);
+    expect(r.links).toEqual({ A__B: true });
+    // Fin au plus tôt, une fois l'écart du week-end retiré.
+    expect(r.projectEnd).toBe('2026-01-05');
+  });
+
+  it('marks a parent holding a critical leaf, and follows links into and out of a parent', () => {
+    // Lot P (X, Y) → M ; X finit le 5, Y le 3 : seule X est critique dans le lot.
+    const r = plan([
+      task('P'),
+      task('X', 'P', { start: '2026-01-01', end: '2026-01-05' }),
+      task('Y', 'P', { start: '2026-01-01', end: '2026-01-03' }),
+      task('M', '', { start: '2026-01-06', end: '2026-01-06', milestone: true, dependencies: ['P'] })
+    ], { P: { start: '2026-01-01', end: '2026-01-05', progress: 0 } });
+    expect(ids(r)).toEqual(['M', 'P', 'X']);
+    expect(Object.keys(r.links)).toEqual(['P__M']);
+  });
+
+  it('lines a locked task in conflict up after its predecessor', () => {
+    const r = plan([
+      task('A', '', { start: '2026-01-01', end: '2026-01-10' }),
+      task('M', '', { start: '2026-01-08', end: '2026-01-08', milestone: true, locked: true, dependencies: ['A'] }),
+      task('S', '', { start: '2026-01-01', end: '2026-01-05' })
+    ]);
+    expect(ids(r)).toEqual(['A', 'M']);
+    expect(r.links).toEqual({ A__M: true });
+    expect(r.projectEnd).toBe('2026-01-11');
   });
 });
