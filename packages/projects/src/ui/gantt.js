@@ -379,6 +379,118 @@
     };
   }
 
+  /**
+   * Chemin critique (méthode du chemin critique, repris de planner,
+   * scheduling.computeCriticalPath). Comme dans planner, chaque tâche sans
+   * précédente part de son début réel, et chaque suivante est recalée au
+   * lendemain de la fin de ses précédentes : un écart laissé à la main entre
+   * deux tâches liées (un week-end, par exemple) ne donne donc pas de marge.
+   * Une tâche est critique si sa marge (début au plus tard − début au plus
+   * tôt) est nulle : un jour de retard repousse la fin du projet.
+   *
+   * Le calcul porte sur les feuilles (un parent n'a pas de durée propre) :
+   * un lien qui part d'un parent part de chacune de ses feuilles, un lien qui
+   * arrive sur un parent arrive sur chacune. Un parent est critique s'il
+   * contient une feuille critique. Un lien est critique s'il relie deux
+   * feuilles critiques sans jeu. Dates inclusives, jours calendaires, comme
+   * le report automatique.
+   *
+   * mapped : sortie de mapBoard. Renvoie { tasks: {id: true}, links: {id: true},
+   * projectEnd } (fin au plus tôt, écarts laissés à la main retirés).
+   */
+  function computeCriticalPath(mapped) {
+    var rows = (mapped && mapped.rows) || [];
+    var links = (mapped && mapped.links) || [];
+    var byId = {};
+    var kids = {};
+    rows.forEach(function (r) {
+      byId[r.id] = r;
+      if (r.parent) (kids[r.parent] = kids[r.parent] || []).push(r.id);
+    });
+    var leavesOf = function (id) {
+      var out = [];
+      var stack = [id];
+      var seen = {};
+      while (stack.length) {
+        var cur = stack.pop();
+        if (seen[cur]) continue;
+        seen[cur] = true;
+        var k = kids[cur];
+        if (k && k.length) Array.prototype.push.apply(stack, k);
+        else if (byId[cur] && !byId[cur].unscheduled) out.push(cur);
+      }
+      return out;
+    };
+
+    var leaves = rows.filter(function (r) { return !(kids[r.id] && kids[r.id].length) && !r.unscheduled; });
+    if (!leaves.length) return { tasks: {}, links: {}, projectEnd: '' };
+
+    // Arêtes entre feuilles, liens vers / depuis un parent dépliés.
+    var preds = {};
+    var succs = {};
+    var edgesOf = {}; // id du lien -> [[feuille source, feuille cible], ...]
+    links.forEach(function (l) {
+      if (!byId[l.source] || !byId[l.target]) return;
+      var targets = leavesOf(l.target);
+      edgesOf[l.id] = [];
+      leavesOf(l.source).forEach(function (a) {
+        targets.forEach(function (b) {
+          if (a === b) return;
+          edgesOf[l.id].push([a, b]);
+          (preds[b] = preds[b] || {})[a] = true;
+          (succs[a] = succs[a] || {})[b] = true;
+        });
+      });
+    });
+
+    // Durée en jours (fin incluse ; un jalon compte un jour, comme dans le report).
+    var dur = {};
+    leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
+
+    // Dates au plus tôt (fin exclusive), en descendant les liens.
+    var es = {};
+    var ef = {};
+    var onStack = {};
+    var early = function (id) {
+      if (ef[id] !== undefined) return ef[id];
+      if (onStack[id]) return dayNum(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coupée
+      onStack[id] = true;
+      var p = Object.keys(preds[id] || {});
+      es[id] = p.length ? p.reduce(function (m, a) { return Math.max(m, early(a)); }, -Infinity) : dayNum(byId[id].start);
+      ef[id] = es[id] + dur[id];
+      delete onStack[id];
+      return ef[id];
+    };
+    leaves.forEach(function (r) { early(r.id); });
+    var endNum = leaves.reduce(function (m, r) { return Math.max(m, ef[r.id]); }, -Infinity);
+
+    // Dates au plus tard, en remontant depuis la fin du projet.
+    var ls = {};
+    var late = function (id) {
+      if (ls[id] !== undefined) return ls[id];
+      if (onStack[id]) return endNum - dur[id];
+      onStack[id] = true;
+      var lf = Object.keys(succs[id] || {}).reduce(function (m, b) { return Math.min(m, late(b)); }, endNum);
+      ls[id] = lf - dur[id];
+      delete onStack[id];
+      return ls[id];
+    };
+
+    var critical = {};
+    var tasks = {};
+    leaves.forEach(function (r) {
+      if (late(r.id) > es[r.id]) return;
+      critical[r.id] = true;
+      for (var p = r.id; p && byId[p]; p = byId[p].parent) tasks[p] = true;
+    });
+
+    var critLinks = {};
+    Object.keys(edgesOf).forEach(function (lid) {
+      if (edgesOf[lid].some(function (e) { return critical[e[0]] && critical[e[1]] && ef[e[0]] === es[e[1]]; })) critLinks[lid] = true;
+    });
+    return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
+  }
+
   var STRINGS = {
     fr: {
       colTask: 'Tâche',
@@ -407,6 +519,8 @@
       lockConflict: 'Conflit : verrouillée, elle commence avant la fin d\'une tâche dont elle dépend. Décale-la ou déverrouille-la.',
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer à une version figée',
+      critical: 'Chemin critique',
+      criticalTitle: 'Afficher ou masquer le chemin critique : les tâches dont le moindre retard repousse la fin du projet',
       colDrift: 'Écart',
       driftDays: '{n} j',
       driftNew: 'nouv.',
@@ -453,6 +567,8 @@
       lockConflict: 'Conflict: locked, it starts before a task it depends on ends. Move it or unlock it.',
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
+      critical: 'Critical path',
+      criticalTitle: 'Show or hide the critical path: the tasks whose slightest delay pushes back the project end',
       colDrift: 'Drift',
       driftDays: '{n} d',
       driftNew: 'new',
@@ -496,6 +612,7 @@
     orderBetween: orderBetween,
     counterText: counterText,
     computeDrift: computeDrift,
+    computeCriticalPath: computeCriticalPath,
     translate: translate,
     addDaysIso: addDaysIso,
     STRINGS: STRINGS
@@ -510,6 +627,7 @@
 
   var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
+  var CRITICAL_KEY = 'projects.gantt.critical';
   var GRID_WIDTH = 610;
   var DRIFT_WIDTH = 64;
 
@@ -526,6 +644,14 @@
 
   function rememberZoom(i) {
     try { window.localStorage.setItem(ZOOM_KEY, ZOOM_LEVELS[i]); } catch (e) { /* sans importance */ }
+  }
+
+  function storedCritical() {
+    try { return window.localStorage.getItem(CRITICAL_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function rememberCritical(on) {
+    try { window.localStorage.setItem(CRITICAL_KEY, on ? '1' : '0'); } catch (e) { /* sans importance */ }
   }
 
   function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
@@ -762,9 +888,13 @@
       if (row.kind === 'parent') c.push('pg-parent');
       if (row.locked) c.push('pg-locked');
       if (row.conflict) c.push('pg-conflict');
+      if (state.criticalPath && state.criticalPath.tasks[task.id]) c.push('pg-critical');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
       return c.join(' ');
+    };
+    gantt.templates.link_class = function (link) {
+      return state.criticalPath && state.criticalPath.links[link.id] ? 'pg-critical-link' : '';
     };
     gantt.templates.grid_row_class = function (start, end, task) {
       var row = rowOf(task.id);
@@ -933,6 +1063,7 @@
       else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
       else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
       else if (action === 'stop-compare') setBaseline(null);
+      else if (action === 'critical') toggleCritical();
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = défilement (comme planner).
@@ -1040,6 +1171,7 @@
     var mapped = mapBoard(board);
     state.mapped = mapped;
     state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
+    state.criticalPath = state.showCritical ? computeCriticalPath(mapped) : null;
     renderDriftBar();
     state.rowsById = {};
     mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
@@ -1076,6 +1208,7 @@
         '</div>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">🕓 ' + esc(t('versions')) + '</button>' +
+        '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pg-action="critical" aria-pressed="false" title="' + esc(t('criticalTitle')) + '">' + esc(t('critical')) + '</button>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
@@ -1128,7 +1261,9 @@
       rebuilding: false,
       pan: null,
       baseline: null,
-      drift: null
+      drift: null,
+      showCritical: storedCritical(),
+      criticalPath: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
     state.root = container.querySelector('.pg-root');
@@ -1137,6 +1272,8 @@
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
     state.driftBar = container.querySelector('.pg-drift-bar');
+    state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
+    syncCriticalButton();
 
     configure();
     wireEvents();
@@ -1215,6 +1352,22 @@
     }
     if (state.board) draw(state.board);
     if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
+  }
+
+  // ----------------------------------------------------------------------
+  // Chemin critique : recalculé à chaque rendu depuis le board chargé.
+  // ----------------------------------------------------------------------
+  function syncCriticalButton() {
+    if (!state.criticalBtn) return;
+    state.criticalBtn.classList.toggle('active', state.showCritical);
+    state.criticalBtn.setAttribute('aria-pressed', state.showCritical ? 'true' : 'false');
+  }
+
+  function toggleCritical() {
+    state.showCritical = !state.showCritical;
+    rememberCritical(state.showCritical);
+    syncCriticalButton();
+    if (state.board) draw(state.board);
   }
 
   root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
