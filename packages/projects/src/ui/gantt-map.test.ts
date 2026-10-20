@@ -30,6 +30,7 @@ interface GanttMap {
     summary: { baselineEnd: string; currentEnd: string; endShift: number; slipped: number; advanced: number; added: number; removed: number };
   };
   computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
+  levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
 }
 
 const M = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
@@ -256,5 +257,20 @@ describe('computeCriticalPath', () => {
     expect(ids(r)).toEqual(['A', 'M']);
     expect(r.links).toEqual({ A__M: true });
     expect(r.projectEnd).toBe('2026-01-11');
+  });
+});
+
+describe('levelView', () => {
+  // L › T › A, B ; R seule ; U hors planning (absente du Gantt).
+  const rows = M.mapBoard(board()).rows;
+
+  it('collapses every parent at or below the chosen level', () => {
+    expect(M.levelView(rows, 1)).toEqual({ collapsed: { L: true, T: true }, maxLevel: 3 });
+    expect(M.levelView(rows, 2).collapsed).toEqual({ T: true });
+  });
+
+  it('expands everything for 0 or a level as deep as the tree', () => {
+    expect(M.levelView(rows, 0).collapsed).toEqual({});
+    expect(M.levelView(rows, 3).collapsed).toEqual({});
   });
 });
