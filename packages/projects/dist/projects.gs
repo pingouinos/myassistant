@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : f3ebb32 — 2026-10-20T05:43:46.724Z
+ * Build   : 9d0d590 — 2026-10-20T05:50:30.926Z
  */
-var BUILD_INFO = { sha: 'f3ebb32', date: '2026-10-20T05:43:46.724Z' };
+var BUILD_INFO = { sha: '9d0d590', date: '2026-10-20T05:50:30.926Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4315,6 +4315,26 @@ boot();
 .pg-btn-primary { background: #0c66e4; border-color: #0c66e4; color: #fff; }
 .pg-btn-primary:hover { background: #0055cc; }
 
+/* Vue par niveaux : contr\xF4le segment\xE9 sous le bouton. */
+.pg-pop-wrap { position: relative; }
+.pg-pop {
+  position: absolute; top: 34px; left: 0; z-index: 20; width: 260px;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-pop[hidden] { display: none; }
+.pg-pop-label { font-weight: 600; color: #44546f; }
+.pg-pop-hint { margin: 0; color: #626f86; font-size: 12px; }
+.pg-level-choice { display: inline-flex; border: 1px solid #dcdfe4; border-radius: 6px; overflow: hidden; align-self: flex-start; }
+.pg-level { min-width: 34px; height: 28px; padding: 0 10px; border: 0; border-right: 1px solid #dcdfe4; background: #fff; color: #44546f; font: inherit; font-weight: 600; cursor: pointer; }
+.pg-level:last-child { border-right: 0; }
+.pg-level:hover { background: #f1f2f4; }
+.pg-level.active { background: #0c66e4; color: #fff; }
+.pg-levels-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
+.pg-levels-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; border-radius: 8px; background: #0c66e4; color: #fff; font-size: 11px; }
+.pg-levels-badge[hidden] { display: none; }
+
 /* Export PNG / PDF : petit panneau sous le bouton. */
 .pg-export-wrap { position: relative; }
 .pg-export {
@@ -4975,6 +4995,28 @@ boot();
     return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
   }
 
+  /**
+   * Vue par niveaux (reprise de planner) : quelles lignes replier pour ne
+   * montrer que \`level\` niveaux du Gantt (0 = tout d\xE9plier). Un parent est
+   * repli\xE9 s'il est au niveau \`level\` ou plus bas ; ses barres r\xE9sument
+   * alors toute sa descendance. Renvoie { collapsed: {id: true}, maxLevel }.
+   */
+  function levelView(rows, level) {
+    var depth = {};
+    var hasKids = {};
+    (rows || []).forEach(function (r) {
+      depth[r.id] = r.parent && depth[r.parent] ? depth[r.parent] + 1 : 1; // lignes dans l'ordre d'affichage : le parent d'abord
+      if (r.parent) hasKids[r.parent] = true;
+    });
+    var maxLevel = 0;
+    var collapsed = {};
+    Object.keys(depth).forEach(function (id) {
+      if (depth[id] > maxLevel) maxLevel = depth[id];
+      if (level > 0 && hasKids[id] && depth[id] >= level) collapsed[id] = true;
+    });
+    return { collapsed: collapsed, maxLevel: maxLevel };
+  }
+
   var STRINGS = {
     fr: {
       colTask: 'T\xE2che',
@@ -5004,6 +5046,14 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer \xE0 une version fig\xE9e',
       critical: 'Chemin critique',
+      levels: 'Niveaux',
+      levelsTitle: 'Choisir le nombre de niveaux affich\xE9s : une vue simplifi\xE9e, par exemple pour un export vers des slides',
+      levelsLabel: 'Niveaux affich\xE9s',
+      levelsAll: 'Tous',
+      levelsAllTitle: 'Tous les niveaux',
+      levelOne: '1 niveau',
+      levelMany: '{n} niveaux',
+      levelsHint: "Les t\xE2ches plus profondes sont repli\xE9es dans leur parent, dont la barre r\xE9sume toute la branche. L'export reprend ce qui est affich\xE9.",
       export: 'Exporter',
       exportTitle: 'Exporter le planning en image PNG ou en PDF',
       exportFrom: 'Du',
@@ -5067,6 +5117,14 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
       critical: 'Critical path',
+      levels: 'Levels',
+      levelsTitle: 'Choose how many levels are shown: a simplified view, for instance to export into slides',
+      levelsLabel: 'Levels shown',
+      levelsAll: 'All',
+      levelsAllTitle: 'All levels',
+      levelOne: '1 level',
+      levelMany: '{n} levels',
+      levelsHint: 'Deeper tasks are collapsed into their parent, whose bar sums up the whole branch. The export captures what is shown.',
       export: 'Export',
       exportTitle: 'Export the planning as a PNG image or a PDF',
       exportFrom: 'From',
@@ -5127,6 +5185,7 @@ boot();
     counterText: counterText,
     computeDrift: computeDrift,
     computeCriticalPath: computeCriticalPath,
+    levelView: levelView,
     translate: translate,
     addDaysIso: addDaysIso,
     STRINGS: STRINGS
@@ -5142,6 +5201,7 @@ boot();
   var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
   var CRITICAL_KEY = 'projects.gantt.critical';
+  var LEVEL_KEY = 'projects.gantt.level';
   var GRID_WIDTH = 610;
   var DRIFT_WIDTH = 64;
 
@@ -5166,6 +5226,17 @@ boot();
 
   function rememberCritical(on) {
     try { window.localStorage.setItem(CRITICAL_KEY, on ? '1' : '0'); } catch (e) { /* sans importance */ }
+  }
+
+  function storedLevel() {
+    try {
+      var v = window.localStorage.getItem(LEVEL_KEY);
+      return v === null || v === '' ? 0 : (v === 'custom' ? null : Math.max(0, parseInt(v, 10) || 0));
+    } catch (e) { return 0; }
+  }
+
+  function rememberLevel(level) {
+    try { window.localStorage.setItem(LEVEL_KEY, level === null ? 'custom' : String(level)); } catch (e) { /* sans importance */ }
   }
 
   function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
@@ -5463,8 +5534,9 @@ boot();
     });
     on('onBeforeTaskAdd', function () { return state.rebuilding; });
     on('onBeforeTaskDelete', function () { return state.rebuilding; });
-    on('onTaskOpened', function (id) { if (!state.rebuilding) delete state.collapsed[id]; });
-    on('onTaskClosed', function (id) { if (!state.rebuilding) state.collapsed[id] = true; });
+    // Une branche ouverte ou ferm\xE9e \xE0 la main : la vue n'est plus \xAB N niveaux \xBB.
+    on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; customLevel(); } });
+    on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; customLevel(); } });
 
     // --- D\xE9pendances (fin \u2192 d\xE9but) ---
     on('onBeforeLinkAdd', function (id, link) {
@@ -5579,6 +5651,8 @@ boot();
       else if (action === 'stop-compare') setBaseline(null);
       else if (action === 'critical') toggleCritical();
       else if (action === 'export') toggleExportForm();
+      else if (action === 'levels') toggleLevels();
+      else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
       else if (action === 'export-cancel') state.exportForm.hidden = true;
     }, true);
 
@@ -5595,6 +5669,7 @@ boot();
     });
     listen(document, 'mousedown', function (e) {
       if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
+      if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
 
     listen(state.chart, 'wheel', function (e) {
@@ -5699,6 +5774,8 @@ boot();
   function draw(board) {
     var mapped = mapBoard(board);
     state.mapped = mapped;
+    // Niveau choisi : appliqu\xE9 aussi aux lignes apparues depuis.
+    if (state.level !== null) state.collapsed = levelView(mapped.rows, state.level).collapsed;
     state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
     state.criticalPath = state.showCritical ? computeCriticalPath(mapped) : null;
     renderDriftBar();
@@ -5738,6 +5815,10 @@ boot();
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">\u{1F553} ' + esc(t('versions')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pg-action="critical" aria-pressed="false" title="' + esc(t('criticalTitle')) + '">' + esc(t('critical')) + '</button>' +
+        '<div class="pg-pop-wrap pg-levels-wrap">' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="levels" title="' + esc(t('levelsTitle')) + '">' + esc(t('levels')) + ' <span class="pg-levels-badge" hidden></span></button>' +
+          '<div class="pg-pop pg-levels" hidden></div>' +
+        '</div>' +
         '<div class="pg-export-wrap">' +
           '<button type="button" class="pg-btn pg-btn-text" data-pg-action="export" title="' + esc(t('exportTitle')) + '">\u2913 ' + esc(t('export')) + '</button>' +
           '<form class="pg-export" hidden>' +
@@ -5810,6 +5891,7 @@ boot();
       baseline: null,
       drift: null,
       showCritical: storedCritical(),
+      level: storedLevel(), // 0 = tous les niveaux, null = branches repli\xE9es \xE0 la main
       criticalPath: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
@@ -5821,6 +5903,9 @@ boot();
     state.driftBar = container.querySelector('.pg-drift-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
     state.exportForm = container.querySelector('.pg-export');
+    state.levelsPanel = container.querySelector('.pg-levels');
+    state.levelsBadge = container.querySelector('.pg-levels-badge');
+    syncLevelBadge();
     syncCriticalButton();
 
     configure();
@@ -5916,6 +6001,62 @@ boot();
     rememberCritical(state.showCritical);
     syncCriticalButton();
     if (state.board) draw(state.board);
+  }
+
+  // ----------------------------------------------------------------------
+  // Vue par niveaux (reprise de planner) : ne garder que les N premiers
+  // niveaux, le reste repli\xE9 dans son parent. Pens\xE9e pour un export vers des
+  // slides ; retenue d'une visite \xE0 l'autre dans ce navigateur.
+  // ----------------------------------------------------------------------
+  function levelLabel(n) {
+    return n === 1 ? t('levelOne') : t('levelMany', { n: n });
+  }
+
+  function renderLevelsPanel() {
+    var max = state.mapped ? levelView(state.mapped.rows, 0).maxLevel : 1;
+    // Le niveau le plus profond n'est pas propos\xE9 : c'est \xAB Tous \xBB.
+    var options = [{ value: 0, text: t('levelsAll'), title: t('levelsAllTitle') }];
+    for (var n = 1; n < max; n++) options.push({ value: n, text: String(n), title: levelLabel(n) });
+    state.levelsPanel.innerHTML =
+      '<div class="pg-pop-label">' + esc(t('levelsLabel')) + '</div>' +
+      '<div class="pg-level-choice" role="group" aria-label="' + esc(t('levelsLabel')) + '">' +
+        options.map(function (o) {
+          var on = o.value === state.level;
+          return '<button type="button" class="pg-level' + (on ? ' active' : '') + '" data-pg-action="level" data-level="' + o.value + '" aria-pressed="' + on + '" title="' + esc(o.title) + '">' + esc(o.text) + '</button>';
+        }).join('') +
+      '</div>' +
+      '<p class="pg-pop-hint">' + esc(t('levelsHint')) + '</p>';
+  }
+
+  function toggleLevels() {
+    if (!state.levelsPanel.hidden) { state.levelsPanel.hidden = true; return; }
+    renderLevelsPanel();
+    state.levelsPanel.hidden = false;
+  }
+
+  function syncLevelBadge() {
+    if (!state.levelsBadge) return;
+    var shown = state.level !== null && state.level > 0;
+    state.levelsBadge.hidden = !shown;
+    state.levelsBadge.textContent = shown ? String(state.level) : '';
+    state.levelsBadge.parentNode.classList.toggle('active', shown);
+  }
+
+  function setLevel(level) {
+    state.level = level;
+    rememberLevel(level);
+    syncLevelBadge();
+    // Le panneau reste ouvert pour encha\xEEner les essais avant un export.
+    if (state.board) draw(state.board);
+    renderLevelsPanel();
+  }
+
+  function customLevel() {
+    if (state.level === null) return;
+    state.level = null;
+    rememberLevel(null);
+    syncLevelBadge();
+    if (!state.levelsPanel.hidden) renderLevelsPanel();
   }
 
   // ----------------------------------------------------------------------
