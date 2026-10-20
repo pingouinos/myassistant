@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 9cd2470 — 2026-10-19T17:47:44.957Z
+ * Build   : f3ebb32 — 2026-10-20T05:43:46.724Z
  */
-var BUILD_INFO = { sha: '9cd2470', date: '2026-10-19T17:47:44.957Z' };
+var BUILD_INFO = { sha: 'f3ebb32', date: '2026-10-20T05:43:46.724Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -303,6 +303,20 @@ var App = (() => {
 <script>
   if (typeof window.gantt === 'undefined') {
     document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\\/script>');
+  }
+<\/script>
+<!-- Export PNG / PDF du Gantt, 100 % dans le navigateur (voir exportChart dans gantt.js) :
+     aucune donn\xE9e du planning n'est envoy\xE9e \xE0 un service tiers. -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"><\/script>
+<script>
+  if (typeof window.html2canvas === 'undefined') {
+    document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\\/script>');
+  }
+<\/script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"><\/script>
+<script>
+  if (typeof window.jspdf === 'undefined') {
+    document.write('<script src="https://unpkg.com/jspdf@2/dist/jspdf.umd.min.js"><\\/script>');
   }
 <\/script>
 <script>/*__BOOT__*/<\/script>
@@ -4298,6 +4312,27 @@ boot();
 .pg-btn:hover { background: #f1f2f4; }
 .pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
 .pg-btn-toggle.active { background: #fff7d6; border-color: #f5a524; color: #7f5f01; }
+.pg-btn-primary { background: #0c66e4; border-color: #0c66e4; color: #fff; }
+.pg-btn-primary:hover { background: #0055cc; }
+
+/* Export PNG / PDF : petit panneau sous le bouton. */
+.pg-export-wrap { position: relative; }
+.pg-export {
+  position: absolute; top: 34px; left: 0; z-index: 20; width: 300px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-export[hidden] { display: none; }
+.pg-export label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #44546f; flex: 1; }
+.pg-export input, .pg-export select { font: inherit; padding: 4px 6px; border: 1px solid #dcdfe4; border-radius: 6px; }
+.pg-export-row { display: flex; gap: 8px; }
+.pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
+.pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Pendant la capture : le Gantt sort de la page \xE0 sa taille r\xE9elle. */
+.pg-host.pg-exporting { position: fixed; left: 0; top: 0; z-index: 9999; overflow: visible; border-radius: 0; box-shadow: none; }
+.pg-exporting .pg-chart { flex: none; }
+.pg-exporting .pg-add { visibility: hidden; }
 
 /* Comparaison \xE0 une version fig\xE9e (comme planner). */
 .pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
@@ -4969,6 +5004,21 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer \xE0 une version fig\xE9e',
       critical: 'Chemin critique',
+      export: 'Exporter',
+      exportTitle: 'Exporter le planning en image PNG ou en PDF',
+      exportFrom: 'Du',
+      exportTo: 'Au',
+      exportFormat: 'Format',
+      exportPng: 'Image PNG',
+      exportPdf: 'Document PDF',
+      exportGo: 'Exporter',
+      exportCancel: 'Annuler',
+      exportHint: "Toute la plage de dates, en pleine largeur, quels que soient le zoom et le d\xE9filement. Ce qui est repli\xE9, compar\xE9 ou mis en \xE9vidence \xE0 l'\xE9cran l'est aussi dans l'export.",
+      exportBadRange: 'Plage de dates invalide.',
+      exportRunning: 'Export en cours\u2026',
+      exportDone: 'Planning export\xE9.',
+      exportFailed: "\xC9chec de l'export : ",
+      exportNoLib: "Export impossible : la biblioth\xE8que {lib} n'a pas pu se charger (r\xE9seau ou bloqueur ?).",
       criticalTitle: 'Afficher ou masquer le chemin critique : les t\xE2ches dont le moindre retard repousse la fin du projet',
       colDrift: '\xC9cart',
       driftDays: '{n} j',
@@ -5017,6 +5067,21 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
       critical: 'Critical path',
+      export: 'Export',
+      exportTitle: 'Export the planning as a PNG image or a PDF',
+      exportFrom: 'From',
+      exportTo: 'To',
+      exportFormat: 'Format',
+      exportPng: 'PNG image',
+      exportPdf: 'PDF document',
+      exportGo: 'Export',
+      exportCancel: 'Cancel',
+      exportHint: 'The whole date range at full width, whatever the zoom and scroll position. What is collapsed, compared or highlighted on screen is exported the same way.',
+      exportBadRange: 'Invalid date range.',
+      exportRunning: 'Exporting\u2026',
+      exportDone: 'Planning exported.',
+      exportFailed: 'Export failed: ',
+      exportNoLib: 'Cannot export: the {lib} library failed to load (network issue or blocker?).',
       criticalTitle: 'Show or hide the critical path: the tasks whose slightest delay pushes back the project end',
       colDrift: 'Drift',
       driftDays: '{n} d',
@@ -5513,10 +5578,25 @@ boot();
       else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
       else if (action === 'stop-compare') setBaseline(null);
       else if (action === 'critical') toggleCritical();
+      else if (action === 'export') toggleExportForm();
+      else if (action === 'export-cancel') state.exportForm.hidden = true;
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = d\xE9filement (comme planner).
     var lastWheel = 0;
+    listen(state.exportForm, 'submit', function (e) {
+      e.preventDefault();
+      var f = state.exportForm.elements;
+      var from = f.from.value;
+      var to = f.to.value;
+      if (!isIsoDate(from) || !isIsoDate(to) || to < from) { notify(t('exportBadRange')); return; }
+      state.exportForm.hidden = true;
+      exportChart(from, to, f.format.value);
+    });
+    listen(document, 'mousedown', function (e) {
+      if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
+    });
+
     listen(state.chart, 'wheel', function (e) {
       if (!e.target.closest('.gantt_task')) return;
       if (!e.ctrlKey && !e.metaKey) return;
@@ -5658,6 +5738,24 @@ boot();
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">\u{1F553} ' + esc(t('versions')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pg-action="critical" aria-pressed="false" title="' + esc(t('criticalTitle')) + '">' + esc(t('critical')) + '</button>' +
+        '<div class="pg-export-wrap">' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="export" title="' + esc(t('exportTitle')) + '">\u2913 ' + esc(t('export')) + '</button>' +
+          '<form class="pg-export" hidden>' +
+            '<div class="pg-export-row">' +
+              '<label>' + esc(t('exportFrom')) + '<input type="date" name="from" required></label>' +
+              '<label>' + esc(t('exportTo')) + '<input type="date" name="to" required></label>' +
+            '</div>' +
+            '<label>' + esc(t('exportFormat')) + '<select name="format">' +
+              '<option value="png">' + esc(t('exportPng')) + '</option>' +
+              '<option value="pdf">' + esc(t('exportPdf')) + '</option>' +
+            '</select></label>' +
+            '<p class="pg-export-hint">' + esc(t('exportHint')) + '</p>' +
+            '<div class="pg-export-actions">' +
+              '<button type="button" class="pg-btn pg-btn-text" data-pg-action="export-cancel">' + esc(t('exportCancel')) + '</button>' +
+              '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(t('exportGo')) + '</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
@@ -5722,6 +5820,7 @@ boot();
     state.zoomLabel = container.querySelector('.pg-zoom-label');
     state.driftBar = container.querySelector('.pg-drift-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
+    state.exportForm = container.querySelector('.pg-export');
     syncCriticalButton();
 
     configure();
@@ -5817,6 +5916,175 @@ boot();
     rememberCritical(state.showCritical);
     syncCriticalButton();
     if (state.board) draw(state.board);
+  }
+
+  // ----------------------------------------------------------------------
+  // Export PNG / PDF (repris de planner) : capture 100 % dans le navigateur
+  // (html2canvas, jsPDF), rien n'est envoy\xE9 \xE0 un service tiers. Le Gantt est
+  // redessin\xE9 le temps de la capture sur la plage demand\xE9e, en pleine
+  // largeur et hauteur, puis remis comme avant.
+  // ----------------------------------------------------------------------
+  var EXPORT_SCALE = 2; // capture \xE0 2x, nette \xE0 l'impression
+
+  function toggleExportForm() {
+    var form = state.exportForm;
+    if (!form.hidden) { form.hidden = true; return; }
+    var rows = state.mapped ? state.mapped.rows : [];
+    var from = '';
+    var to = '';
+    rows.forEach(function (r) {
+      if (r.unscheduled) return;
+      var end = r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1);
+      if (!from || r.start < from) from = r.start;
+      if (!to || end > to) to = end;
+    });
+    var today = state.mapped ? state.mapped.today : dateToIso(new Date());
+    // Un peu de marge : le nom affich\xE9 \xE0 droite d'un jalon ou d'une barre courte reste dans l'image.
+    form.elements.from.value = from ? addDaysIso(from, -2) : today;
+    form.elements.to.value = to ? addDaysIso(to, 7) : addDaysIso(today, 30);
+    form.hidden = false;
+  }
+
+  function jsPdfConstructor() {
+    return (window.jspdf && window.jspdf.jsPDF) || null;
+  }
+
+  /**
+   * Ce que html2canvas ne sait pas dessiner est retrac\xE9 sur le canvas : le
+   * losange d'un jalon et son nom (DHTMLX les met dans un parent
+   * \`visibility:hidden\`, que html2canvas saute), les halos (box-shadow).
+   * Voir planner (drawMilestoneDiamonds_, issue #83). html2canvas laisse sa propre mise \xE0
+   * l'\xE9chelle active sur le contexte : on repasse en identit\xE9 pour tracer.
+   */
+  function drawMissing(canvas, target, scale) {
+    var ctx = canvas.getContext('2d');
+    var origin = target.getBoundingClientRect();
+    var previous = ctx.getTransform();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    try {
+      var contents = target.querySelectorAll('.gantt_task_line.gantt_milestone .gantt_task_content');
+      for (var i = 0; i < contents.length; i++) {
+        var box = contents[i].getBoundingClientRect();
+        if (!box.width || !box.height) continue;
+        var cx = (box.left - origin.left + box.width / 2) * scale;
+        var cy = (box.top - origin.top + box.height / 2) * scale;
+        var half = Math.min(box.width, box.height) / 2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - half);
+        ctx.lineTo(cx + half, cy);
+        ctx.lineTo(cx, cy + half);
+        ctx.lineTo(cx - half, cy);
+        ctx.closePath();
+        ctx.fillStyle = window.getComputedStyle(contents[i]).backgroundColor;
+        ctx.fill();
+      }
+      // Ni box-shadow ni outline ne passent : halo du chemin critique et cadre
+      // du conflit retrac\xE9s autour des barres (le rouge du conflit par-dessus).
+      [['.gantt_task_line.pg-critical:not(.gantt_milestone)', '#f5a524', 3], ['.gantt_task_line.pg-conflict:not(.gantt_milestone)', '#c9372c', 2]].forEach(function (spec) {
+        var bars = target.querySelectorAll(spec[0]);
+        for (var k = 0; k < bars.length; k++) {
+          var bb = bars[k].getBoundingClientRect();
+          if (!bb.width) continue;
+          ctx.strokeStyle = spec[1];
+          ctx.lineWidth = spec[2] * scale;
+          var pad = (spec[2] / 2 + 1) * scale;
+          ctx.strokeRect((bb.left - origin.left) * scale - pad, (bb.top - origin.top) * scale - pad, bb.width * scale + 2 * pad, bb.height * scale + 2 * pad);
+        }
+      });
+      // Le nom \xE0 droite du jalon est dans le m\xEAme parent cach\xE9 : retrac\xE9 aussi.
+      var labels = target.querySelectorAll('.gantt_task_line.gantt_milestone .gantt_side_content.gantt_right');
+      for (var j = 0; j < labels.length; j++) {
+        var text = labels[j].textContent;
+        var lb = labels[j].getBoundingClientRect();
+        if (!text || !lb.width) continue;
+        var cs = window.getComputedStyle(labels[j]);
+        ctx.font = cs.fontWeight + ' ' + (parseFloat(cs.fontSize) * scale) + 'px ' + cs.fontFamily;
+        ctx.fillStyle = cs.color;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, (lb.left - origin.left + (parseFloat(cs.paddingLeft) || 0)) * scale, (lb.top - origin.top + lb.height / 2) * scale);
+      }
+    } finally {
+      ctx.setTransform(previous);
+    }
+  }
+
+  function renderToCanvas(fromIso, toIso) {
+    var chart = state.chart;
+    var prevStart = gantt.config.start_date;
+    var prevEnd = gantt.config.end_date;
+    var scroll = gantt.getScrollState();
+    gantt.config.start_date = isoToDate(fromIso);
+    gantt.config.end_date = isoToDate(addDaysIso(toIso, 1)); // fin exclusive pour DHTMLX
+    gantt.render();
+    var width = (gantt.config.grid_width || 0) + gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date) + 20;
+    var height = gantt.config.scale_height + gantt.getRowTop(gantt.getVisibleTaskCount()) + gantt.config.row_height;
+    // Le Gantt sort de la page le temps de la capture, \xE0 sa taille r\xE9elle :
+    // aucun parent ne le rogne et il n'a plus de barre de d\xE9filement.
+    state.container.classList.add('pg-exporting');
+    chart.style.width = width + 'px';
+    chart.style.height = height + 'px';
+    gantt.setSizes();
+    gantt.render();
+
+    var restore = function () {
+      state.container.classList.remove('pg-exporting');
+      chart.style.width = '';
+      chart.style.height = '';
+      gantt.config.start_date = prevStart;
+      gantt.config.end_date = prevEnd;
+      gantt.setSizes();
+      gantt.render();
+      gantt.scrollTo(scroll.x, scroll.y);
+    };
+    // Laisse DHTMLX finir de recalculer sa mise en page avant la capture.
+    return new Promise(function (resolve) { setTimeout(resolve, 80); })
+      .then(function () { return window.html2canvas(chart, { backgroundColor: '#ffffff', scale: EXPORT_SCALE, logging: false }); })
+      .then(function (canvas) {
+        drawMissing(canvas, chart, EXPORT_SCALE);
+        restore();
+        return canvas;
+      }, function (err) {
+        restore();
+        throw err;
+      });
+  }
+
+  function download(href, filename) {
+    var a = document.createElement('a');
+    a.href = href;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function exportChart(fromIso, toIso, format) {
+    if (typeof window.html2canvas !== 'function') { notify(t('exportNoLib', { lib: 'html2canvas' })); return; }
+    if (format === 'pdf' && !jsPdfConstructor()) { notify(t('exportNoLib', { lib: 'jsPDF' })); return; }
+    notify(t('exportRunning'));
+    var project = state.board && state.board.project;
+    var name = (project && project.code ? project.code + '_' : '') + 'planning_' + fromIso + '_' + toIso;
+    renderToCanvas(fromIso, toIso).then(function (canvas) {
+      if (format === 'pdf') {
+        // Une seule page aux proportions du planning, en points \xE0 la taille d'\xE9cran.
+        var w = canvas.width / EXPORT_SCALE;
+        var h = canvas.height / EXPORT_SCALE;
+        var JsPdf = jsPdfConstructor();
+        var pdf = new JsPdf({ orientation: w >= h ? 'landscape' : 'portrait', unit: 'pt', format: [w, h], compress: true });
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, w, h);
+        pdf.save(name + '.pdf');
+        if (state) notify(t('exportDone'));
+        return;
+      }
+      canvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        download(url, name + '.png');
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        if (state) notify(t('exportDone'));
+      }, 'image/png');
+    }).catch(function (err) {
+      if (state) notify(t('exportFailed') + (err && err.message || err));
+    });
   }
 
   root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
