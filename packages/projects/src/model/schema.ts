@@ -41,3 +41,5 @@ export const PROJECT_SHEETS: Array<[string, string[]]> = [
 ];
 
 export const PROJECT_WORKBOOK_PREFIX = 'MyAssistant_Project_';
+/** Nom du classeur central quand l'installation le crée (même nom que le modèle .xlsx). */
+export const CENTRAL_WORKBOOK_NAME = 'MyAssistant_Projects_Central';

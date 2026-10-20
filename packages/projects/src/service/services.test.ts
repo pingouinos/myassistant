@@ -44,6 +44,39 @@ describe('workspace', () => {
     expect(() => install()).toThrow(/administrateurs de l'application/);
   });
 
+  it('creates the central workbook on first launch and remembers its ID', () => {
+    delete gas.properties.DATA_SPREADSHEET_ID;
+    getConfig(true);
+    expect(session().setupStep).toBe('workbook');
+    expect(install().globalRole).toBe('admin');
+    const id = gas.properties.DATA_SPREADSHEET_ID;
+    const central = gas.book(id);
+    expect(central.name).toBe('MyAssistant_Projects_Central');
+    expect(central.getSheets().map(s => s.getName())).toEqual(['Users', 'ProjectRegistry']);
+    expect(session().setupError).toBe('');
+    // Déjà configuré : un second passage ne crée rien et reste réservé aux admins.
+    gas.as(PAUL);
+    expect(() => install()).toThrow(/pas accès au classeur central/);
+    expect(gas.properties.DATA_SPREADSHEET_ID).toBe(id);
+  });
+
+  it('can take over an existing workbook from its link', () => {
+    delete gas.properties.DATA_SPREADSHEET_ID;
+    getConfig(true);
+    const shared = gas.createBook('Central (shared drive)', ANN);
+    const longId = 'x'.repeat(30);
+    gas.books.set(longId, shared);
+    shared.id = longId;
+    expect(() => install('not a link')).toThrow(/Colle le lien/);
+    gas.as(PAUL);
+    expect(() => install(`https://docs.google.com/spreadsheets/d/${longId}/edit#gid=0`)).toThrow(/ne s'ouvre pas/);
+    expect(gas.properties.DATA_SPREADSHEET_ID).toBeUndefined();
+    gas.as(ANN);
+    install(`https://docs.google.com/spreadsheets/d/${longId}/edit#gid=0`);
+    expect(gas.properties.DATA_SPREADSHEET_ID).toBe(longId);
+    expect(shared.getSheets().map(s => s.getName())).toEqual(['Sheet1', 'Users', 'ProjectRegistry']);
+  });
+
   it('creates a project workbook next to the central one, shared through Drive', () => {
     setUpProject();
     const reg = gas.book(gas.properties.DATA_SPREADSHEET_ID).getSheetByName('ProjectRegistry');

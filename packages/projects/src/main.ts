@@ -87,8 +87,8 @@ export const api = {
   searchPeople(query: string): DirectorySearch {
     return searchDirectory(query);
   },
-  install(): SessionInfo {
-    return install();
+  install(source?: string): SessionInfo {
+    return install(source);
   },
   getProject(code: string): ProjectInfo {
     return getProject(code);

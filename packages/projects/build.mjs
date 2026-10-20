@@ -10,7 +10,7 @@ const footerFunctions = [
   'function api_getSession() { return App.api.getSession(); }',
   'function api_getCurrentUser() { return App.api.getCurrentUser(); }',
   'function api_searchPeople(q) { return App.api.searchPeople(q); }',
-  'function api_install() { return App.api.install(); }',
+  'function api_install(source) { return App.api.install(source); }',
   'function api_getProject(code) { return App.api.getProject(code); }',
   'function api_createProject(input) { return App.api.createProject(input); }',
   'function api_saveMember(code, input) { return App.api.saveMember(code, input); }',
