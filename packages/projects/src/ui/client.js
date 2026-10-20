@@ -18,13 +18,21 @@ const STRINGS = {
     'setup.install': 'Installer l\'application',
     'setup.installing': 'Installation…',
     'setup.done': 'Application installée : tu en es l\'administrateur.',
-    'setup.welcome': 'Bienvenue ! Première installation',
-    'setup.intro': 'L\'application range ses utilisateurs et la liste des projets dans un classeur central, et crée les classeurs des projets dans le même dossier que lui. Tu deviendras administrateur de l\'application.',
-    'setup.create': 'Créer le classeur central',
-    'setup.createHint': 'Il sera créé dans ton Drive : déplace-le dans le Drive partagé de l\'équipe avant de créer le premier projet si tu veux que les projets y soient.',
-    'setup.existingHint': 'Ou reprends un classeur existant (par exemple un Google Sheet vide déjà créé dans le Drive partagé) :',
-    'setup.existingPlaceholder': 'Lien du Google Sheet',
+    'setup.eyebrow': 'Première installation',
+    'setup.welcome': 'Bienvenue dans MyAssistant Projects',
+    'setup.intro': 'Avant de créer ton premier projet, l\'application a besoin d\'un classeur central : il contient la liste des utilisateurs et le registre des projets. Les classeurs des projets seront créés dans le même dossier que lui.',
+    'setup.step1': 'Classeur central',
+    'setup.step2': 'Utilisateurs',
+    'setup.step3': 'Premier projet',
+    'setup.recommended': 'Recommandé',
+    'setup.createTitle': 'Créer un nouveau classeur',
+    'setup.createText': 'Un classeur « MyAssistant_Projects_Central » est créé dans ton Drive. Pour travailler en équipe, déplace-le dans le Drive partagé avant de créer le premier projet.',
+    'setup.create': 'Créer le classeur',
+    'setup.existingTitle': 'Reprendre un classeur existant',
+    'setup.existingText': 'Colle le lien d\'un Google Sheet auquel tu as accès en écriture, par exemple un classeur vide déjà créé dans le Drive partagé.',
+    'setup.existingPlaceholder': 'https://docs.google.com/spreadsheets/d/…',
     'setup.useExisting': 'Utiliser ce classeur',
+    'setup.footer': 'Tu deviendras administrateur de l\'application. Les autres personnes y accèdent une fois ajoutées depuis l\'administration ; rien n\'est partagé avant.',
     'filter.searchPlaceholder': 'Rechercher une carte…',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -195,13 +203,21 @@ const STRINGS = {
     'setup.install': 'Install the app',
     'setup.installing': 'Installing…',
     'setup.done': 'App installed: you are its administrator.',
-    'setup.welcome': 'Welcome! First-time setup',
-    'setup.intro': 'The app keeps its users and the list of projects in a central workbook, and creates each project\'s workbook in the same folder. You will become the app\'s administrator.',
-    'setup.create': 'Create the central workbook',
-    'setup.createHint': 'It will be created in your Drive: move it to the team\'s shared drive before creating the first project if you want projects to live there.',
-    'setup.existingHint': 'Or reuse an existing workbook (for example an empty Google Sheet already created in the shared drive):',
-    'setup.existingPlaceholder': 'Google Sheet link',
+    'setup.eyebrow': 'First-time setup',
+    'setup.welcome': 'Welcome to MyAssistant Projects',
+    'setup.intro': 'Before your first project, the app needs a central workbook: it holds the list of users and the project registry. Project workbooks will be created in the same folder.',
+    'setup.step1': 'Central workbook',
+    'setup.step2': 'Users',
+    'setup.step3': 'First project',
+    'setup.recommended': 'Recommended',
+    'setup.createTitle': 'Create a new workbook',
+    'setup.createText': 'A "MyAssistant_Projects_Central" workbook is created in your Drive. For team use, move it to the shared drive before creating the first project.',
+    'setup.create': 'Create the workbook',
+    'setup.existingTitle': 'Use an existing workbook',
+    'setup.existingText': 'Paste the link of a Google Sheet you can edit, for example an empty workbook already created in the shared drive.',
+    'setup.existingPlaceholder': 'https://docs.google.com/spreadsheets/d/…',
     'setup.useExisting': 'Use this workbook',
+    'setup.footer': 'You will become the app\'s administrator. Other people get access once you add them from the admin page; nothing is shared before that.',
     'filter.searchPlaceholder': 'Search cards…',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -563,34 +579,53 @@ function handleInstall(btn, source) {
   run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = label; failure(err); });
 }
 
+const SETUP_ICONS = {
+  logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg>',
+  create: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M12 12v6"></path><path d="M9 15h6"></path></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>'
+};
+
 /** Premier lancement : aucun classeur central configuré. */
 function showSetup() {
-  showEmpty(t('setup.intro'), [{ label: t('setup.create'), onClick: btn => handleInstall(btn) }]);
+  showEmpty('');
   const box = document.getElementById('emptyState');
-  const title = document.createElement('h2');
-  title.className = 'setup-title';
-  title.textContent = t('setup.welcome');
-  box.insertBefore(title, box.firstChild);
-  const hint = document.createElement('p');
-  hint.className = 'setup-hint';
-  hint.textContent = t('setup.createHint');
-  box.appendChild(hint);
-  const existing = document.createElement('p');
-  existing.className = 'setup-hint';
-  existing.textContent = t('setup.existingHint');
-  box.appendChild(existing);
-  const row = document.createElement('div');
-  row.className = 'setup-existing';
-  const input = document.createElement('input');
-  input.type = 'url';
-  input.placeholder = t('setup.existingPlaceholder');
-  const use = document.createElement('button');
-  use.type = 'button';
-  use.className = 'btn-secondary';
-  use.textContent = t('setup.useExisting');
+  const steps = ['setup.step1', 'setup.step2', 'setup.step3']
+    .map((k, i) => `<li class="${i === 0 ? 'active' : ''}"><span class="setup-step-num">${i + 1}</span>${escapeHtml(t(k))}</li>`).join('');
+  box.innerHTML = `
+    <div class="setup-card">
+      <div class="setup-head">
+        <span class="setup-logo">${SETUP_ICONS.logo}</span>
+        <div>
+          <div class="setup-eyebrow">${escapeHtml(t('setup.eyebrow'))}</div>
+          <h2 class="setup-title">${escapeHtml(t('setup.welcome'))}</h2>
+        </div>
+      </div>
+      <p class="setup-intro">${escapeHtml(t('setup.intro'))}</p>
+      <ol class="setup-steps">${steps}</ol>
+      <div class="setup-options">
+        <section class="setup-option recommended">
+          <div class="setup-option-head"><span class="setup-option-icon">${SETUP_ICONS.create}</span><span class="setup-badge">${escapeHtml(t('setup.recommended'))}</span></div>
+          <h3>${escapeHtml(t('setup.createTitle'))}</h3>
+          <p>${escapeHtml(t('setup.createText'))}</p>
+          <button type="button" class="btn-primary" id="setupCreate">${escapeHtml(t('setup.create'))}</button>
+        </section>
+        <section class="setup-option">
+          <div class="setup-option-head"><span class="setup-option-icon">${SETUP_ICONS.link}</span></div>
+          <h3>${escapeHtml(t('setup.existingTitle'))}</h3>
+          <p>${escapeHtml(t('setup.existingText'))}</p>
+          <input type="url" id="setupLink" placeholder="${escapeHtml(t('setup.existingPlaceholder'))}">
+          <button type="button" class="btn-secondary" id="setupUse">${escapeHtml(t('setup.useExisting'))}</button>
+        </section>
+      </div>
+      <p class="setup-footer">${SETUP_ICONS.shield}<span>${escapeHtml(t('setup.footer'))}</span></p>
+    </div>`;
+  box.classList.add('setup');
+  const input = document.getElementById('setupLink');
+  const use = document.getElementById('setupUse');
+  document.getElementById('setupCreate').addEventListener('click', e => handleInstall(e.currentTarget));
   use.addEventListener('click', () => { if (input.value.trim()) handleInstall(use, input.value.trim()); else input.focus(); });
-  row.append(input, use);
-  box.appendChild(row);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') use.click(); });
 }
 
 function adminUrl() {
@@ -667,6 +702,7 @@ function showEmpty(message, buttons) {
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
   const box = document.getElementById('emptyState');
+  box.classList.remove('setup');
   box.innerHTML = `<p>${escapeHtml(message)}</p>`;
   (buttons || []).forEach(b => {
     const el = document.createElement(b.href ? 'a' : 'button');
