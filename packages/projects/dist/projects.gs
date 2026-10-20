@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : ca56fb1 — 2026-10-20T06:13:42.358Z
+ * Build   : e6d0e12 — 2026-10-20T09:08:53.407Z
  */
-var BUILD_INFO = { sha: 'ca56fb1', date: '2026-10-20T06:13:42.358Z' };
+var BUILD_INFO = { sha: 'e6d0e12', date: '2026-10-20T09:08:53.407Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -46,7 +46,7 @@ var App = (() => {
 <header>
   <div class="logo-area">
     <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
-    <select id="projectSelect" class="project-select" data-i18n-title="project.switch"></select>
+    <select id="projectSelect" class="project-select" data-i18n-title="project.switch" hidden></select>
     <span id="roleBadge" class="role-badge" hidden></span>
   </div>
 
@@ -1860,10 +1860,40 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
 /* Dans la bo\xEEte blanche, le bouton principal reprend le bleu (il est blanc dans l'en-t\xEAte). */
 .empty-state .btn-primary { background: var(--trello-blue); color: #fff; }
 .empty-state .btn-primary:hover { background: var(--primary-hover); }
-.empty-state .setup-title { margin: 0; font-size: 20px; }
-.empty-state .setup-hint { margin: 0; font-size: 13px; color: var(--trello-subtle); }
-.empty-state .setup-existing { display: flex; gap: 8px; width: 100%; }
-.empty-state .setup-existing input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #d0d4db; border-radius: 6px; font: inherit; }
+.empty-state.setup { max-width: 792px; margin: 40px auto; padding: 0 16px; box-sizing: border-box; background: none; box-shadow: none; text-align: left; display: block; }
+.setup-card { background: #fff; border-radius: 16px; box-shadow: 0 20px 48px rgba(9, 30, 66, .25); padding: 32px 36px 24px; color: var(--trello-text); }
+.setup-head { display: flex; align-items: center; gap: 14px; }
+.setup-logo { width: 48px; height: 48px; border-radius: 12px; background: linear-gradient(135deg, #0c66e4, #6e5dc6); color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.setup-logo svg { width: 26px; height: 26px; }
+.setup-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--trello-blue); }
+.setup-title { margin: 2px 0 0; font-size: 22px; line-height: 1.25; }
+.setup-intro { margin: 16px 0 0; font-size: 14px; line-height: 1.55; color: var(--trello-subtle); }
+.setup-steps { list-style: none; display: flex; gap: 8px; margin: 20px 0 0; padding: 0; counter-reset: none; }
+.setup-steps li { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--trello-subtle); padding-top: 10px; border-top: 3px solid #dcdfe4; }
+.setup-steps li.active { color: var(--trello-text); font-weight: 600; border-top-color: var(--trello-blue); }
+.setup-step-num { width: 22px; height: 22px; border-radius: 50%; background: #e9ebee; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; }
+.setup-steps li.active .setup-step-num { background: var(--trello-blue); color: #fff; }
+.setup-options { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
+.setup-option { display: flex; flex-direction: column; gap: 10px; border: 1px solid #dcdfe4; border-radius: 12px; padding: 18px; }
+.setup-option.recommended { border-color: var(--trello-blue); box-shadow: 0 0 0 1px var(--trello-blue) inset; background: #f5f9ff; }
+.setup-option-head { display: flex; align-items: center; justify-content: space-between; }
+.setup-option-icon { width: 36px; height: 36px; border-radius: 10px; background: #e9f2ff; color: var(--trello-blue); display: inline-flex; align-items: center; justify-content: center; }
+.setup-option-icon svg { width: 20px; height: 20px; }
+.setup-badge { font-size: 11px; font-weight: 600; color: #fff; background: var(--trello-blue); border-radius: 999px; padding: 3px 10px; }
+.setup-option h3 { margin: 0; font-size: 15px; }
+.setup-option p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--trello-subtle); flex: 1; }
+.setup-option input { width: 100%; box-sizing: border-box; height: 34px; padding: 0 10px; border: 1px solid #c7ccd4; border-radius: 6px; font: inherit; font-size: 13px; }
+.setup-option input:focus { outline: 2px solid var(--trello-blue); outline-offset: -1px; border-color: transparent; }
+.setup-option button { width: 100%; height: 36px; border-radius: 6px; justify-content: center; }
+.setup-option .btn-secondary { background: #fff; border: 1px solid #c7ccd4; color: var(--trello-text); font-weight: 600; cursor: pointer; }
+.setup-option .btn-secondary:hover { background: #f1f2f4; }
+.setup-footer { display: flex; align-items: flex-start; gap: 8px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #ebecf0; font-size: 12px; line-height: 1.5; color: var(--trello-subtle); }
+.setup-footer svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #22a06b; }
+@media (max-width: 680px) {
+  .setup-card { padding: 24px 20px 20px; border-radius: 12px; }
+  .setup-options { grid-template-columns: 1fr; }
+  .setup-steps li { font-size: 12px; }
+}
 
 /* Tableau : un bandeau facultatif (lot ouvert) au-dessus des colonnes. */
 .kanban-board { flex-direction: column; align-items: stretch; height: 100%; }
@@ -2008,13 +2038,21 @@ const STRINGS = {
     'setup.install': 'Installer l\\'application',
     'setup.installing': 'Installation\u2026',
     'setup.done': 'Application install\xE9e : tu en es l\\'administrateur.',
-    'setup.welcome': 'Bienvenue ! Premi\xE8re installation',
-    'setup.intro': 'L\\'application range ses utilisateurs et la liste des projets dans un classeur central, et cr\xE9e les classeurs des projets dans le m\xEAme dossier que lui. Tu deviendras administrateur de l\\'application.',
-    'setup.create': 'Cr\xE9er le classeur central',
-    'setup.createHint': 'Il sera cr\xE9\xE9 dans ton Drive : d\xE9place-le dans le Drive partag\xE9 de l\\'\xE9quipe avant de cr\xE9er le premier projet si tu veux que les projets y soient.',
-    'setup.existingHint': 'Ou reprends un classeur existant (par exemple un Google Sheet vide d\xE9j\xE0 cr\xE9\xE9 dans le Drive partag\xE9) :',
-    'setup.existingPlaceholder': 'Lien du Google Sheet',
+    'setup.eyebrow': 'Premi\xE8re installation',
+    'setup.welcome': 'Bienvenue dans MyAssistant Projects',
+    'setup.intro': 'Avant de cr\xE9er ton premier projet, l\\'application a besoin d\\'un classeur central : il contient la liste des utilisateurs et le registre des projets. Les classeurs des projets seront cr\xE9\xE9s dans le m\xEAme dossier que lui.',
+    'setup.step1': 'Classeur central',
+    'setup.step2': 'Utilisateurs',
+    'setup.step3': 'Premier projet',
+    'setup.recommended': 'Recommand\xE9',
+    'setup.createTitle': 'Cr\xE9er un nouveau classeur',
+    'setup.createText': 'Un classeur \xAB MyAssistant_Projects_Central \xBB est cr\xE9\xE9 dans ton Drive. Pour travailler en \xE9quipe, d\xE9place-le dans le Drive partag\xE9 avant de cr\xE9er le premier projet.',
+    'setup.create': 'Cr\xE9er le classeur',
+    'setup.existingTitle': 'Reprendre un classeur existant',
+    'setup.existingText': 'Colle le lien d\\'un Google Sheet auquel tu as acc\xE8s en \xE9criture, par exemple un classeur vide d\xE9j\xE0 cr\xE9\xE9 dans le Drive partag\xE9.',
+    'setup.existingPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
     'setup.useExisting': 'Utiliser ce classeur',
+    'setup.footer': 'Tu deviendras administrateur de l\\'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es depuis l\\'administration ; rien n\\'est partag\xE9 avant.',
     'filter.searchPlaceholder': 'Rechercher une carte\u2026',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -2185,13 +2223,21 @@ const STRINGS = {
     'setup.install': 'Install the app',
     'setup.installing': 'Installing\u2026',
     'setup.done': 'App installed: you are its administrator.',
-    'setup.welcome': 'Welcome! First-time setup',
-    'setup.intro': 'The app keeps its users and the list of projects in a central workbook, and creates each project\\'s workbook in the same folder. You will become the app\\'s administrator.',
-    'setup.create': 'Create the central workbook',
-    'setup.createHint': 'It will be created in your Drive: move it to the team\\'s shared drive before creating the first project if you want projects to live there.',
-    'setup.existingHint': 'Or reuse an existing workbook (for example an empty Google Sheet already created in the shared drive):',
-    'setup.existingPlaceholder': 'Google Sheet link',
+    'setup.eyebrow': 'First-time setup',
+    'setup.welcome': 'Welcome to MyAssistant Projects',
+    'setup.intro': 'Before your first project, the app needs a central workbook: it holds the list of users and the project registry. Project workbooks will be created in the same folder.',
+    'setup.step1': 'Central workbook',
+    'setup.step2': 'Users',
+    'setup.step3': 'First project',
+    'setup.recommended': 'Recommended',
+    'setup.createTitle': 'Create a new workbook',
+    'setup.createText': 'A "MyAssistant_Projects_Central" workbook is created in your Drive. For team use, move it to the shared drive before creating the first project.',
+    'setup.create': 'Create the workbook',
+    'setup.existingTitle': 'Use an existing workbook',
+    'setup.existingText': 'Paste the link of a Google Sheet you can edit, for example an empty workbook already created in the shared drive.',
+    'setup.existingPlaceholder': 'https://docs.google.com/spreadsheets/d/\u2026',
     'setup.useExisting': 'Use this workbook',
+    'setup.footer': 'You will become the app\\'s administrator. Other people get access once you add them from the admin page; nothing is shared before that.',
     'filter.searchPlaceholder': 'Search cards\u2026',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -2553,34 +2599,53 @@ function handleInstall(btn, source) {
   run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = label; failure(err); });
 }
 
+const SETUP_ICONS = {
+  logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg>',
+  create: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M12 12v6"></path><path d="M9 15h6"></path></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"></path><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"></path></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>'
+};
+
 /** Premier lancement : aucun classeur central configur\xE9. */
 function showSetup() {
-  showEmpty(t('setup.intro'), [{ label: t('setup.create'), onClick: btn => handleInstall(btn) }]);
+  showEmpty('');
   const box = document.getElementById('emptyState');
-  const title = document.createElement('h2');
-  title.className = 'setup-title';
-  title.textContent = t('setup.welcome');
-  box.insertBefore(title, box.firstChild);
-  const hint = document.createElement('p');
-  hint.className = 'setup-hint';
-  hint.textContent = t('setup.createHint');
-  box.appendChild(hint);
-  const existing = document.createElement('p');
-  existing.className = 'setup-hint';
-  existing.textContent = t('setup.existingHint');
-  box.appendChild(existing);
-  const row = document.createElement('div');
-  row.className = 'setup-existing';
-  const input = document.createElement('input');
-  input.type = 'url';
-  input.placeholder = t('setup.existingPlaceholder');
-  const use = document.createElement('button');
-  use.type = 'button';
-  use.className = 'btn-secondary';
-  use.textContent = t('setup.useExisting');
+  const steps = ['setup.step1', 'setup.step2', 'setup.step3']
+    .map((k, i) => \`<li class="\${i === 0 ? 'active' : ''}"><span class="setup-step-num">\${i + 1}</span>\${escapeHtml(t(k))}</li>\`).join('');
+  box.innerHTML = \`
+    <div class="setup-card">
+      <div class="setup-head">
+        <span class="setup-logo">\${SETUP_ICONS.logo}</span>
+        <div>
+          <div class="setup-eyebrow">\${escapeHtml(t('setup.eyebrow'))}</div>
+          <h2 class="setup-title">\${escapeHtml(t('setup.welcome'))}</h2>
+        </div>
+      </div>
+      <p class="setup-intro">\${escapeHtml(t('setup.intro'))}</p>
+      <ol class="setup-steps">\${steps}</ol>
+      <div class="setup-options">
+        <section class="setup-option recommended">
+          <div class="setup-option-head"><span class="setup-option-icon">\${SETUP_ICONS.create}</span><span class="setup-badge">\${escapeHtml(t('setup.recommended'))}</span></div>
+          <h3>\${escapeHtml(t('setup.createTitle'))}</h3>
+          <p>\${escapeHtml(t('setup.createText'))}</p>
+          <button type="button" class="btn-primary" id="setupCreate">\${escapeHtml(t('setup.create'))}</button>
+        </section>
+        <section class="setup-option">
+          <div class="setup-option-head"><span class="setup-option-icon">\${SETUP_ICONS.link}</span></div>
+          <h3>\${escapeHtml(t('setup.existingTitle'))}</h3>
+          <p>\${escapeHtml(t('setup.existingText'))}</p>
+          <input type="url" id="setupLink" placeholder="\${escapeHtml(t('setup.existingPlaceholder'))}">
+          <button type="button" class="btn-secondary" id="setupUse">\${escapeHtml(t('setup.useExisting'))}</button>
+        </section>
+      </div>
+      <p class="setup-footer">\${SETUP_ICONS.shield}<span>\${escapeHtml(t('setup.footer'))}</span></p>
+    </div>\`;
+  box.classList.add('setup');
+  const input = document.getElementById('setupLink');
+  const use = document.getElementById('setupUse');
+  document.getElementById('setupCreate').addEventListener('click', e => handleInstall(e.currentTarget));
   use.addEventListener('click', () => { if (input.value.trim()) handleInstall(use, input.value.trim()); else input.focus(); });
-  row.append(input, use);
-  box.appendChild(row);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') use.click(); });
 }
 
 function adminUrl() {
@@ -2657,6 +2722,7 @@ function showEmpty(message, buttons) {
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
   const box = document.getElementById('emptyState');
+  box.classList.remove('setup');
   box.innerHTML = \`<p>\${escapeHtml(message)}</p>\`;
   (buttons || []).forEach(b => {
     const el = document.createElement(b.href ? 'a' : 'button');
