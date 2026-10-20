@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 9d0d590 — 2026-10-20T05:50:30.926Z
+ * Build   : ca56fb1 — 2026-10-20T06:13:42.358Z
  */
-var BUILD_INFO = { sha: '9d0d590', date: '2026-10-20T05:50:30.926Z' };
+var BUILD_INFO = { sha: 'ca56fb1', date: '2026-10-20T06:13:42.358Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1857,6 +1857,13 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
 }
 .empty-state a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; padding: 8px 14px; }
+/* Dans la bo\xEEte blanche, le bouton principal reprend le bleu (il est blanc dans l'en-t\xEAte). */
+.empty-state .btn-primary { background: var(--trello-blue); color: #fff; }
+.empty-state .btn-primary:hover { background: var(--primary-hover); }
+.empty-state .setup-title { margin: 0; font-size: 20px; }
+.empty-state .setup-hint { margin: 0; font-size: 13px; color: var(--trello-subtle); }
+.empty-state .setup-existing { display: flex; gap: 8px; width: 100%; }
+.empty-state .setup-existing input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #d0d4db; border-radius: 6px; font: inherit; }
 
 /* Tableau : un bandeau facultatif (lot ouvert) au-dessus des colonnes. */
 .kanban-board { flex-direction: column; align-items: stretch; height: 100%; }
@@ -2001,6 +2008,13 @@ const STRINGS = {
     'setup.install': 'Installer l\\'application',
     'setup.installing': 'Installation\u2026',
     'setup.done': 'Application install\xE9e : tu en es l\\'administrateur.',
+    'setup.welcome': 'Bienvenue ! Premi\xE8re installation',
+    'setup.intro': 'L\\'application range ses utilisateurs et la liste des projets dans un classeur central, et cr\xE9e les classeurs des projets dans le m\xEAme dossier que lui. Tu deviendras administrateur de l\\'application.',
+    'setup.create': 'Cr\xE9er le classeur central',
+    'setup.createHint': 'Il sera cr\xE9\xE9 dans ton Drive : d\xE9place-le dans le Drive partag\xE9 de l\\'\xE9quipe avant de cr\xE9er le premier projet si tu veux que les projets y soient.',
+    'setup.existingHint': 'Ou reprends un classeur existant (par exemple un Google Sheet vide d\xE9j\xE0 cr\xE9\xE9 dans le Drive partag\xE9) :',
+    'setup.existingPlaceholder': 'Lien du Google Sheet',
+    'setup.useExisting': 'Utiliser ce classeur',
     'filter.searchPlaceholder': 'Rechercher une carte\u2026',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -2171,6 +2185,13 @@ const STRINGS = {
     'setup.install': 'Install the app',
     'setup.installing': 'Installing\u2026',
     'setup.done': 'App installed: you are its administrator.',
+    'setup.welcome': 'Welcome! First-time setup',
+    'setup.intro': 'The app keeps its users and the list of projects in a central workbook, and creates each project\\'s workbook in the same folder. You will become the app\\'s administrator.',
+    'setup.create': 'Create the central workbook',
+    'setup.createHint': 'It will be created in your Drive: move it to the team\\'s shared drive before creating the first project if you want projects to live there.',
+    'setup.existingHint': 'Or reuse an existing workbook (for example an empty Google Sheet already created in the shared drive):',
+    'setup.existingPlaceholder': 'Google Sheet link',
+    'setup.useExisting': 'Use this workbook',
     'filter.searchPlaceholder': 'Search cards\u2026',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -2504,9 +2525,9 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  if (s.setupStep === 'workbook') { showSetup(); return; }
   if (s.setupError) {
-    const installable = s.globalRole === 'none' && /pas encore install\xE9e/.test(s.setupError);
-    showEmpty(s.setupError, installable ? [{ label: t('setup.install'), onClick: handleInstall }] : []);
+    showEmpty(s.setupError, s.setupStep === 'users' ? [{ label: t('setup.install'), onClick: btn => handleInstall(btn) }] : []);
     return;
   }
   fillProjectSelect();
@@ -2524,10 +2545,42 @@ function onSession(s) {
   openProject(code).then(() => { if (editor) refreshInboxCount(); });
 }
 
-function handleInstall(btn) {
+/** \`source\` : lien d'un classeur existant ; vide, le classeur central est cr\xE9\xE9 (ou celui d\xE9j\xE0 configur\xE9 est pr\xE9par\xE9). */
+function handleInstall(btn, source) {
+  const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = t('setup.installing');
-  run('install').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = t('setup.install'); failure(err); });
+  run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = label; failure(err); });
+}
+
+/** Premier lancement : aucun classeur central configur\xE9. */
+function showSetup() {
+  showEmpty(t('setup.intro'), [{ label: t('setup.create'), onClick: btn => handleInstall(btn) }]);
+  const box = document.getElementById('emptyState');
+  const title = document.createElement('h2');
+  title.className = 'setup-title';
+  title.textContent = t('setup.welcome');
+  box.insertBefore(title, box.firstChild);
+  const hint = document.createElement('p');
+  hint.className = 'setup-hint';
+  hint.textContent = t('setup.createHint');
+  box.appendChild(hint);
+  const existing = document.createElement('p');
+  existing.className = 'setup-hint';
+  existing.textContent = t('setup.existingHint');
+  box.appendChild(existing);
+  const row = document.createElement('div');
+  row.className = 'setup-existing';
+  const input = document.createElement('input');
+  input.type = 'url';
+  input.placeholder = t('setup.existingPlaceholder');
+  const use = document.createElement('button');
+  use.type = 'button';
+  use.className = 'btn-secondary';
+  use.textContent = t('setup.useExisting');
+  use.addEventListener('click', () => { if (input.value.trim()) handleInstall(use, input.value.trim()); else input.focus(); });
+  row.append(input, use);
+  box.appendChild(row);
 }
 
 function adminUrl() {
@@ -6683,6 +6736,13 @@ boot();
     const parsed = Number(raw);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   }
+  function invalidateConfigCache() {
+    cached = null;
+  }
+  function setConfigValue(bareKey, value) {
+    PropertiesService.getScriptProperties().setProperty(bareKey, value);
+    invalidateConfigCache();
+  }
 
   // ../core/src/data/index.ts
   function schemaColumns(schema) {
@@ -7761,6 +7821,7 @@ ${stack}`
     [VERSIONS_SHEET, VERSIONS_HEADERS]
   ];
   var PROJECT_WORKBOOK_PREFIX = "MyAssistant_Project_";
+  var CENTRAL_WORKBOOK_NAME = "MyAssistant_Projects_Central";
 
   // src/service/sheets.ts
   function readRows(ss, name, headers) {
@@ -7890,9 +7951,10 @@ ${stack}`
   function me() {
     return String(Session.getActiveUser().getEmail() || "").trim().toLowerCase();
   }
+  var NO_CENTRAL = "Application pas encore install\xE9e : il lui faut un classeur central (utilisateurs et liste des projets).";
   function central() {
     const id = getConfig().dataSpreadsheetId;
-    if (!id) throw new Error("Le classeur central n'est pas configur\xE9 : renseigne DATA_SPREADSHEET_ID dans les propri\xE9t\xE9s du script.");
+    if (!id) throw new Error(NO_CENTRAL);
     try {
       return SpreadsheetApp.openById(id);
     } catch {
@@ -7954,15 +8016,35 @@ ${stack}`
   function assertGlobalAdmin(users) {
     if (globalRoleOf(me(), users) !== "admin") throw new Error("R\xE9serv\xE9 aux administrateurs de l'application.");
   }
-  function install() {
+  function spreadsheetIdFrom(value) {
+    const text = String(value || "").trim();
+    const m = text.match(/\/d\/([\w-]{20,})/) || text.match(/^([\w-]{20,})$/);
+    if (!m) throw new Error("Colle le lien d'un Google Sheet (https://docs.google.com/spreadsheets/d/\u2026).");
+    return m[1];
+  }
+  function centralForInstall(source) {
+    if (getConfig(true).dataSpreadsheetId) return { ss: central(), created: false };
+    if (String(source || "").trim()) {
+      const id = spreadsheetIdFrom(source);
+      try {
+        return { ss: SpreadsheetApp.openById(id), created: false };
+      } catch {
+        throw new Error("Ce classeur ne s'ouvre pas avec ton compte : v\xE9rifie le lien, ou qu'il t'est partag\xE9 en \xE9criture.");
+      }
+    }
+    return { ss: SpreadsheetApp.create(CENTRAL_WORKBOOK_NAME), created: true };
+  }
+  function install(source) {
     withLock(() => {
-      const ss = central();
+      const { ss, created } = centralForInstall(source);
       const users = readUsers(ss);
       if (users.length) assertGlobalAdmin(users);
       ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
       ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
+      if (created) ss.getSheets().filter((sh) => sh.getName() !== USERS_SHEET && sh.getName() !== REGISTRY_SHEET).forEach((sh) => ss.deleteSheet(sh));
       const next = bootstrapUsers(users, me(), (/* @__PURE__ */ new Date()).toISOString());
       if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+      if (getConfig().dataSpreadsheetId !== ss.getId()) setConfigValue("DATA_SPREADSHEET_ID", ss.getId());
     });
     forgetCentral();
     forgetProjects();
@@ -7972,18 +8054,19 @@ ${stack}`
     const email = me();
     let users;
     let registry;
+    if (!getConfig().dataSpreadsheetId) return { email, globalRole: "none", setupError: NO_CENTRAL, setupStep: "workbook", projects: [] };
     try {
       let data = centralData(false);
       if (globalRoleOf(email, data.users) === "none") data = centralData(true);
       users = data.users;
       registry = data.registry;
     } catch (e) {
-      return { email, globalRole: "none", setupError: e.message, projects: [] };
+      return { email, globalRole: "none", setupError: e.message, setupStep: "", projects: [] };
     }
-    if (!users.length) return { email, globalRole: "none", setupError: "Application pas encore install\xE9e.", projects: [] };
+    if (!users.length) return { email, globalRole: "none", setupError: "Application pas encore install\xE9e.", setupStep: "users", projects: [] };
     const globalRole = globalRoleOf(email, users);
-    if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", projects: [] };
-    return { email, globalRole, setupError: "", projects: myProjects(users, registry) };
+    if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", setupStep: "", projects: [] };
+    return { email, globalRole, setupError: "", setupStep: "", projects: myProjects(users, registry) };
   }
   var CACHE_KEY = "projects:mine:v1";
   function forgetProjects() {
@@ -9391,8 +9474,8 @@ ${stack}`
     searchPeople(query) {
       return searchDirectory(query);
     },
-    install() {
-      return install();
+    install(source) {
+      return install(source);
     },
     getProject(code) {
       return getProject(code);
@@ -9491,7 +9574,7 @@ function doGet(e) { return App.doGet(e); }
 function api_getSession() { return App.api.getSession(); }
 function api_getCurrentUser() { return App.api.getCurrentUser(); }
 function api_searchPeople(q) { return App.api.searchPeople(q); }
-function api_install() { return App.api.install(); }
+function api_install(source) { return App.api.install(source); }
 function api_getProject(code) { return App.api.getProject(code); }
 function api_createProject(input) { return App.api.createProject(input); }
 function api_saveMember(code, input) { return App.api.saveMember(code, input); }
