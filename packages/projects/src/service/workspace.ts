@@ -7,7 +7,7 @@
  * model/access.ts et vérifiées ici, côté serveur, à chaque appel.
  */
 
-import { getConfig } from '@myassistant/core';
+import { getConfig, setConfigValue } from '@myassistant/core';
 import {
   AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
   parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
@@ -16,7 +16,7 @@ import {
 } from '../model/access';
 import {
   USERS_SHEET, USERS_HEADERS, REGISTRY_SHEET, REGISTRY_HEADERS, MEMBERS_SHEET, MEMBERS_HEADERS,
-  PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX
+  PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX, CENTRAL_WORKBOOK_NAME
 } from '../model/schema';
 import { ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
@@ -35,6 +35,12 @@ export interface SessionInfo {
   globalRole: GlobalRole | 'none';
   /** Vide si l'app est prête ; sinon, ce qu'il manque. */
   setupError: string;
+  /**
+   * Ce que le bouton d'installation peut régler : `workbook`, aucun classeur
+   * central n'est configuré (l'installation le crée ou en reprend un) ;
+   * `users`, le classeur existe mais personne n'est encore administrateur.
+   */
+  setupStep: '' | 'workbook' | 'users';
   projects: ProjectSummary[];
 }
 
@@ -48,9 +54,11 @@ export function me(): string {
   return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
 }
 
+const NO_CENTRAL = 'Application pas encore installée : il lui faut un classeur central (utilisateurs et liste des projets).';
+
 function central(): Spreadsheet {
   const id = getConfig().dataSpreadsheetId;
-  if (!id) throw new Error('Le classeur central n\'est pas configuré : renseigne DATA_SPREADSHEET_ID dans les propriétés du script.');
+  if (!id) throw new Error(NO_CENTRAL);
   try {
     return SpreadsheetApp.openById(id);
   } catch {
@@ -137,19 +145,49 @@ function assertGlobalAdmin(users: AppUser[]): void {
   if (globalRoleOf(me(), users) !== 'admin') throw new Error('Réservé aux administrateurs de l\'application.');
 }
 
+/** ID Google d'un lien de classeur collé (…/d/<id>/edit…) ou d'un ID nu. */
+export function spreadsheetIdFrom(value: unknown): string {
+  const text = String(value || '').trim();
+  const m = text.match(/\/d\/([\w-]{20,})/) || text.match(/^([\w-]{20,})$/);
+  if (!m) throw new Error('Colle le lien d\'un Google Sheet (https://docs.google.com/spreadsheets/d/…).');
+  return m[1];
+}
+
 /**
- * Prépare le classeur central. La première personne qui l'installe devient
- * administrateur global ; ensuite, seul un administrateur global peut relancer.
+ * Le classeur central à installer : celui déjà configuré, sinon celui dont on
+ * colle le lien (par ex. créé vide dans le Drive partagé, puisque les classeurs
+ * projet seront créés dans le même dossier), sinon un nouveau dans « Mon Drive ».
  */
-export function install(): SessionInfo {
+function centralForInstall(source: unknown): { ss: Spreadsheet; created: boolean } {
+  if (getConfig(true).dataSpreadsheetId) return { ss: central(), created: false };
+  if (String(source || '').trim()) {
+    const id = spreadsheetIdFrom(source);
+    try {
+      return { ss: SpreadsheetApp.openById(id), created: false };
+    } catch {
+      throw new Error('Ce classeur ne s\'ouvre pas avec ton compte : vérifie le lien, ou qu\'il t\'est partagé en écriture.');
+    }
+  }
+  return { ss: SpreadsheetApp.create(CENTRAL_WORKBOOK_NAME), created: true };
+}
+
+/**
+ * Prépare le classeur central, en le créant s'il n'est pas encore configuré,
+ * et retient son ID dans les propriétés du script : plus rien à saisir à la
+ * main. La première personne qui l'installe devient administrateur global ;
+ * ensuite, seul un administrateur global peut relancer.
+ */
+export function install(source?: unknown): SessionInfo {
   withLock(() => {
-    const ss = central();
+    const { ss, created } = centralForInstall(source);
     const users = readUsers(ss);
     if (users.length) assertGlobalAdmin(users);
     ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
     ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
+    if (created) ss.getSheets().filter(sh => sh.getName() !== USERS_SHEET && sh.getName() !== REGISTRY_SHEET).forEach(sh => ss.deleteSheet(sh));
     const next = bootstrapUsers(users, me(), new Date().toISOString());
     if (next !== users) writeRows(ss, USERS_SHEET, USERS_HEADERS, next.map(userRow));
+    if (getConfig().dataSpreadsheetId !== ss.getId()) setConfigValue('DATA_SPREADSHEET_ID', ss.getId());
   });
   forgetCentral();
   forgetProjects();
@@ -161,6 +199,7 @@ export function session(): SessionInfo {
   const email = me();
   let users: AppUser[];
   let registry: RegistryEntry[];
+  if (!getConfig().dataSpreadsheetId) return { email, globalRole: 'none', setupError: NO_CENTRAL, setupStep: 'workbook', projects: [] };
   try {
     let data = centralData(false);
     // Un compte absent du cache (ajouté il y a moins de deux minutes) est relu avant d'être refusé.
@@ -168,12 +207,12 @@ export function session(): SessionInfo {
     users = data.users;
     registry = data.registry;
   } catch (e) {
-    return { email, globalRole: 'none', setupError: (e as Error).message, projects: [] };
+    return { email, globalRole: 'none', setupError: (e as Error).message, setupStep: '', projects: [] };
   }
-  if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', projects: [] };
+  if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', setupStep: 'users', projects: [] };
   const globalRole = globalRoleOf(email, users);
-  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', projects: [] };
-  return { email, globalRole, setupError: '', projects: myProjects(users, registry) };
+  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '', projects: [] };
+  return { email, globalRole, setupError: '', setupStep: '', projects: myProjects(users, registry) };
 }
 
 const CACHE_KEY = 'projects:mine:v1';

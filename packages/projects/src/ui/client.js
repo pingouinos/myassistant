@@ -18,6 +18,13 @@ const STRINGS = {
     'setup.install': 'Installer l\'application',
     'setup.installing': 'Installation…',
     'setup.done': 'Application installée : tu en es l\'administrateur.',
+    'setup.welcome': 'Bienvenue ! Première installation',
+    'setup.intro': 'L\'application range ses utilisateurs et la liste des projets dans un classeur central, et crée les classeurs des projets dans le même dossier que lui. Tu deviendras administrateur de l\'application.',
+    'setup.create': 'Créer le classeur central',
+    'setup.createHint': 'Il sera créé dans ton Drive : déplace-le dans le Drive partagé de l\'équipe avant de créer le premier projet si tu veux que les projets y soient.',
+    'setup.existingHint': 'Ou reprends un classeur existant (par exemple un Google Sheet vide déjà créé dans le Drive partagé) :',
+    'setup.existingPlaceholder': 'Lien du Google Sheet',
+    'setup.useExisting': 'Utiliser ce classeur',
     'filter.searchPlaceholder': 'Rechercher une carte…',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
@@ -188,6 +195,13 @@ const STRINGS = {
     'setup.install': 'Install the app',
     'setup.installing': 'Installing…',
     'setup.done': 'App installed: you are its administrator.',
+    'setup.welcome': 'Welcome! First-time setup',
+    'setup.intro': 'The app keeps its users and the list of projects in a central workbook, and creates each project\'s workbook in the same folder. You will become the app\'s administrator.',
+    'setup.create': 'Create the central workbook',
+    'setup.createHint': 'It will be created in your Drive: move it to the team\'s shared drive before creating the first project if you want projects to live there.',
+    'setup.existingHint': 'Or reuse an existing workbook (for example an empty Google Sheet already created in the shared drive):',
+    'setup.existingPlaceholder': 'Google Sheet link',
+    'setup.useExisting': 'Use this workbook',
     'filter.searchPlaceholder': 'Search cards…',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
@@ -521,9 +535,9 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  if (s.setupStep === 'workbook') { showSetup(); return; }
   if (s.setupError) {
-    const installable = s.globalRole === 'none' && /pas encore installée/.test(s.setupError);
-    showEmpty(s.setupError, installable ? [{ label: t('setup.install'), onClick: handleInstall }] : []);
+    showEmpty(s.setupError, s.setupStep === 'users' ? [{ label: t('setup.install'), onClick: btn => handleInstall(btn) }] : []);
     return;
   }
   fillProjectSelect();
@@ -541,10 +555,42 @@ function onSession(s) {
   openProject(code).then(() => { if (editor) refreshInboxCount(); });
 }
 
-function handleInstall(btn) {
+/** `source` : lien d'un classeur existant ; vide, le classeur central est créé (ou celui déjà configuré est préparé). */
+function handleInstall(btn, source) {
+  const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = t('setup.installing');
-  run('install').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = t('setup.install'); failure(err); });
+  run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = label; failure(err); });
+}
+
+/** Premier lancement : aucun classeur central configuré. */
+function showSetup() {
+  showEmpty(t('setup.intro'), [{ label: t('setup.create'), onClick: btn => handleInstall(btn) }]);
+  const box = document.getElementById('emptyState');
+  const title = document.createElement('h2');
+  title.className = 'setup-title';
+  title.textContent = t('setup.welcome');
+  box.insertBefore(title, box.firstChild);
+  const hint = document.createElement('p');
+  hint.className = 'setup-hint';
+  hint.textContent = t('setup.createHint');
+  box.appendChild(hint);
+  const existing = document.createElement('p');
+  existing.className = 'setup-hint';
+  existing.textContent = t('setup.existingHint');
+  box.appendChild(existing);
+  const row = document.createElement('div');
+  row.className = 'setup-existing';
+  const input = document.createElement('input');
+  input.type = 'url';
+  input.placeholder = t('setup.existingPlaceholder');
+  const use = document.createElement('button');
+  use.type = 'button';
+  use.className = 'btn-secondary';
+  use.textContent = t('setup.useExisting');
+  use.addEventListener('click', () => { if (input.value.trim()) handleInstall(use, input.value.trim()); else input.focus(); });
+  row.append(input, use);
+  box.appendChild(row);
 }
 
 function adminUrl() {

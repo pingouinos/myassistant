@@ -1528,6 +1528,13 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, .15);
 }
 .empty-state a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; padding: 8px 14px; }
+/* Dans la boîte blanche, le bouton principal reprend le bleu (il est blanc dans l'en-tête). */
+.empty-state .btn-primary { background: var(--trello-blue); color: #fff; }
+.empty-state .btn-primary:hover { background: var(--primary-hover); }
+.empty-state .setup-title { margin: 0; font-size: 20px; }
+.empty-state .setup-hint { margin: 0; font-size: 13px; color: var(--trello-subtle); }
+.empty-state .setup-existing { display: flex; gap: 8px; width: 100%; }
+.empty-state .setup-existing input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #d0d4db; border-radius: 6px; font: inherit; }
 
 /* Tableau : un bandeau facultatif (lot ouvert) au-dessus des colonnes. */
 .kanban-board { flex-direction: column; align-items: stretch; height: 100%; }
