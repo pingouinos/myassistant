@@ -41,6 +41,8 @@ export interface SessionInfo {
    * `users`, le classeur existe mais personne n'est encore administrateur.
    */
   setupStep: '' | 'workbook' | 'users';
+  /** Avec `setupStep` : la personne connectée peut-elle installer (modifie le script, voir `canInstall`) ? */
+  canInstall: boolean;
   projects: ProjectSummary[];
 }
 
@@ -145,6 +147,24 @@ function assertGlobalAdmin(users: AppUser[]): void {
   if (globalRoleOf(me(), users) !== 'admin') throw new Error('Réservé aux administrateurs de l\'application.');
 }
 
+const NOT_INSTALLER = 'Seul l\'administrateur qui a déployé l\'application peut l\'installer.';
+
+/**
+ * Avant qu'il y ait un administrateur global, seule une personne qui peut
+ * modifier le projet Apps Script (celle qui l'a déployé) peut installer :
+ * sinon le premier venu sur l'URL deviendrait administrateur. Échoue fermé :
+ * un script que Drive ne laisse pas ouvrir, c'est non.
+ */
+export function canInstall(): boolean {
+  try {
+    // Comparé par nom : FILE_ORGANIZER (Drive partagé) manque aux types @types/google-apps-script.
+    const access = String(DriveApp.getFileById(ScriptApp.getScriptId()).getAccess(me()));
+    return ['OWNER', 'ORGANIZER', 'FILE_ORGANIZER', 'EDIT'].indexOf(access) >= 0;
+  } catch {
+    return false;
+  }
+}
+
 /** ID Google d'un lien de classeur collé (…/d/<id>/edit…) ou d'un ID nu. */
 export function spreadsheetIdFrom(value: unknown): string {
   const text = String(value || '').trim();
@@ -160,6 +180,7 @@ export function spreadsheetIdFrom(value: unknown): string {
  */
 function centralForInstall(source: unknown): { ss: Spreadsheet; created: boolean } {
   if (getConfig(true).dataSpreadsheetId) return { ss: central(), created: false };
+  if (!canInstall()) throw new Error(NOT_INSTALLER);
   if (String(source || '').trim()) {
     const id = spreadsheetIdFrom(source);
     try {
@@ -182,6 +203,7 @@ export function install(source?: unknown): SessionInfo {
     const { ss, created } = centralForInstall(source);
     const users = readUsers(ss);
     if (users.length) assertGlobalAdmin(users);
+    else if (!canInstall()) throw new Error(NOT_INSTALLER);
     ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
     ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
     if (created) ss.getSheets().filter(sh => sh.getName() !== USERS_SHEET && sh.getName() !== REGISTRY_SHEET).forEach(sh => ss.deleteSheet(sh));
@@ -199,7 +221,7 @@ export function session(): SessionInfo {
   const email = me();
   let users: AppUser[];
   let registry: RegistryEntry[];
-  if (!getConfig().dataSpreadsheetId) return { email, globalRole: 'none', setupError: NO_CENTRAL, setupStep: 'workbook', projects: [] };
+  if (!getConfig().dataSpreadsheetId) return { email, globalRole: 'none', setupError: NO_CENTRAL, setupStep: 'workbook', canInstall: canInstall(), projects: [] };
   try {
     let data = centralData(false);
     // Un compte absent du cache (ajouté il y a moins de deux minutes) est relu avant d'être refusé.
@@ -207,12 +229,12 @@ export function session(): SessionInfo {
     users = data.users;
     registry = data.registry;
   } catch (e) {
-    return { email, globalRole: 'none', setupError: (e as Error).message, setupStep: '', projects: [] };
+    return { email, globalRole: 'none', setupError: (e as Error).message, setupStep: '', canInstall: false, projects: [] };
   }
-  if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', setupStep: 'users', projects: [] };
+  if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', setupStep: 'users', canInstall: canInstall(), projects: [] };
   const globalRole = globalRoleOf(email, users);
-  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '', projects: [] };
-  return { email, globalRole, setupError: '', setupStep: '', projects: myProjects(users, registry) };
+  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '', canInstall: false, projects: [] };
+  return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects: myProjects(users, registry) };
 }
 
 const CACHE_KEY = 'projects:mine:v1';
