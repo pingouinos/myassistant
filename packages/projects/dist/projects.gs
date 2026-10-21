@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : e6d0e12 — 2026-10-20T09:08:53.407Z
+ * Build   : b8ea346 — 2026-10-21T09:50:53.612Z
  */
-var BUILD_INFO = { sha: 'e6d0e12', date: '2026-10-20T09:08:53.407Z' };
+var BUILD_INFO = { sha: 'b8ea346', date: '2026-10-21T09:50:53.612Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2039,6 +2039,7 @@ const STRINGS = {
     'setup.installing': 'Installation\u2026',
     'setup.done': 'Application install\xE9e : tu en es l\\'administrateur.',
     'setup.eyebrow': 'Premi\xE8re installation',
+    'setup.notAllowed': 'L\\'application n\\'est pas encore install\xE9e. Seul l\\'administrateur qui l\\'a d\xE9ploy\xE9e peut l\\'installer : reviens une fois qu\\'il t\\'aura ajout\xE9 comme utilisateur.',
     'setup.welcome': 'Bienvenue dans MyAssistant Projects',
     'setup.intro': 'Avant de cr\xE9er ton premier projet, l\\'application a besoin d\\'un classeur central : il contient la liste des utilisateurs et le registre des projets. Les classeurs des projets seront cr\xE9\xE9s dans le m\xEAme dossier que lui.',
     'setup.step1': 'Classeur central',
@@ -2224,6 +2225,7 @@ const STRINGS = {
     'setup.installing': 'Installing\u2026',
     'setup.done': 'App installed: you are its administrator.',
     'setup.eyebrow': 'First-time setup',
+    'setup.notAllowed': 'The app is not installed yet. Only the administrator who deployed it can install it: come back once they have added you as a user.',
     'setup.welcome': 'Welcome to MyAssistant Projects',
     'setup.intro': 'Before your first project, the app needs a central workbook: it holds the list of users and the project registry. Project workbooks will be created in the same folder.',
     'setup.step1': 'Central workbook',
@@ -2571,6 +2573,8 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  // Installer fait de soi l'administrateur : seulement pour qui a d\xE9ploy\xE9 le script (rev\xE9rifi\xE9 c\xF4t\xE9 serveur).
+  if (s.setupStep && !s.canInstall) { showEmpty(t('setup.notAllowed')); return; }
   if (s.setupStep === 'workbook') { showSetup(); return; }
   if (s.setupError) {
     showEmpty(s.setupError, s.setupStep === 'users' ? [{ label: t('setup.install'), onClick: btn => handleInstall(btn) }] : []);
@@ -8082,6 +8086,15 @@ ${stack}`
   function assertGlobalAdmin(users) {
     if (globalRoleOf(me(), users) !== "admin") throw new Error("R\xE9serv\xE9 aux administrateurs de l'application.");
   }
+  var NOT_INSTALLER = "Seul l'administrateur qui a d\xE9ploy\xE9 l'application peut l'installer.";
+  function canInstall() {
+    try {
+      const access = String(DriveApp.getFileById(ScriptApp.getScriptId()).getAccess(me()));
+      return ["OWNER", "ORGANIZER", "FILE_ORGANIZER", "EDIT"].indexOf(access) >= 0;
+    } catch {
+      return false;
+    }
+  }
   function spreadsheetIdFrom(value) {
     const text = String(value || "").trim();
     const m = text.match(/\/d\/([\w-]{20,})/) || text.match(/^([\w-]{20,})$/);
@@ -8090,6 +8103,7 @@ ${stack}`
   }
   function centralForInstall(source) {
     if (getConfig(true).dataSpreadsheetId) return { ss: central(), created: false };
+    if (!canInstall()) throw new Error(NOT_INSTALLER);
     if (String(source || "").trim()) {
       const id = spreadsheetIdFrom(source);
       try {
@@ -8105,6 +8119,7 @@ ${stack}`
       const { ss, created } = centralForInstall(source);
       const users = readUsers(ss);
       if (users.length) assertGlobalAdmin(users);
+      else if (!canInstall()) throw new Error(NOT_INSTALLER);
       ensureSheet(ss, USERS_SHEET, USERS_HEADERS);
       ensureSheet(ss, REGISTRY_SHEET, REGISTRY_HEADERS);
       if (created) ss.getSheets().filter((sh) => sh.getName() !== USERS_SHEET && sh.getName() !== REGISTRY_SHEET).forEach((sh) => ss.deleteSheet(sh));
@@ -8120,19 +8135,19 @@ ${stack}`
     const email = me();
     let users;
     let registry;
-    if (!getConfig().dataSpreadsheetId) return { email, globalRole: "none", setupError: NO_CENTRAL, setupStep: "workbook", projects: [] };
+    if (!getConfig().dataSpreadsheetId) return { email, globalRole: "none", setupError: NO_CENTRAL, setupStep: "workbook", canInstall: canInstall(), projects: [] };
     try {
       let data = centralData(false);
       if (globalRoleOf(email, data.users) === "none") data = centralData(true);
       users = data.users;
       registry = data.registry;
     } catch (e) {
-      return { email, globalRole: "none", setupError: e.message, setupStep: "", projects: [] };
+      return { email, globalRole: "none", setupError: e.message, setupStep: "", canInstall: false, projects: [] };
     }
-    if (!users.length) return { email, globalRole: "none", setupError: "Application pas encore install\xE9e.", setupStep: "users", projects: [] };
+    if (!users.length) return { email, globalRole: "none", setupError: "Application pas encore install\xE9e.", setupStep: "users", canInstall: canInstall(), projects: [] };
     const globalRole = globalRoleOf(email, users);
-    if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", setupStep: "", projects: [] };
-    return { email, globalRole, setupError: "", setupStep: "", projects: myProjects(users, registry) };
+    if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", setupStep: "", canInstall: false, projects: [] };
+    return { email, globalRole, setupError: "", setupStep: "", canInstall: false, projects: myProjects(users, registry) };
   }
   var CACHE_KEY = "projects:mine:v1";
   function forgetProjects() {
