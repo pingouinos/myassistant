@@ -237,17 +237,41 @@ export function session(): SessionInfo {
   return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects: myProjects(users, registry) };
 }
 
-const CACHE_KEY = 'projects:mine:v1';
+const CACHE_KEY = 'projects:mine:v2';
+/**
+ * La liste « mes projets » est en cache par utilisateur, mais c'est un admin
+ * qui la change (projet créé, membre ajouté) : chaque changement pose un
+ * nouveau tampon dans le cache du script, et une liste d'un autre tampon est
+ * recalculée. Sinon la personne qu'on vient d'ajouter ne voit rien pendant cinq minutes.
+ */
+const GENERATION_KEY = 'projects:generation:v1';
+
+function generation(): string {
+  try {
+    return CacheService.getScriptCache().get(GENERATION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 function forgetProjects(): void {
+  try {
+    CacheService.getScriptCache().put(GENERATION_KEY, String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600);
+  } catch {
+    // Sans cache du script, on oublie au moins sa propre liste.
+  }
   CacheService.getUserCache().remove(CACHE_KEY);
 }
 
 /** Ouvre chaque classeur du registre : ceux que Drive refuse, ou où l'on n'a aucun rôle, sont ignorés. */
 function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary[] {
   const cache = CacheService.getUserCache();
+  const gen = generation();
   const hit = cache.get(CACHE_KEY);
-  if (hit) return JSON.parse(hit) as ProjectSummary[];
+  if (hit) {
+    const cached = JSON.parse(hit) as { gen: string; projects: ProjectSummary[] };
+    if (cached && cached.gen === gen && Array.isArray(cached.projects)) return cached.projects;
+  }
   const email = me();
   const out: ProjectSummary[] = [];
   for (const entry of registry) {
@@ -262,7 +286,7 @@ function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary
     if (role !== 'none') out.push({ code: entry.code, name: entry.name, color: entry.color, role });
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
-  cache.put(CACHE_KEY, JSON.stringify(out), 300);
+  cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
   return out;
 }
 
@@ -390,6 +414,7 @@ function changeMembers(code: unknown, change: (p: OpenedProject, now: string) =>
     applySharing(p.entry.workbookId, sharingChanges(p.members, next));
     writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
     forgetWorkbook(p.entry.workbookId);
+    forgetProjects();
     return next;
   });
 }
@@ -433,6 +458,7 @@ export function saveUser(input: UserInput): AppUser[] {
     const wasAdmin = !!(before && before.active && before.role === 'admin');
     const isAdmin = saved.active && saved.role === 'admin';
     if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
+    forgetProjects();
     return next;
   });
 }
