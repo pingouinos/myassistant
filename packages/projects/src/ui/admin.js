@@ -8,6 +8,8 @@ const STRINGS = {
     'admin.title': 'Administration',
     'admin.back': '← Retour aux projets',
     'admin.loading': 'Chargement…',
+    'busy.loading': 'Chargement…',
+    'busy.saving': 'Enregistrement…',
     'admin.projects': 'Projets',
     'admin.app': 'Application',
     'admin.pickSection': 'Choisis une entrée dans le menu.',
@@ -66,6 +68,8 @@ const STRINGS = {
     'admin.title': 'Administration',
     'admin.back': '← Back to projects',
     'admin.loading': 'Loading…',
+    'busy.loading': 'Loading…',
+    'busy.saving': 'Saving…',
     'admin.projects': 'Projects',
     'admin.app': 'Application',
     'admin.pickSection': 'Pick an entry in the menu.',
@@ -139,10 +143,45 @@ function applyTranslations() {
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
 }
 
+// Sheets répond souvent en plusieurs secondes : une pastille signale chaque appel en cours
+// (« Enregistrement… » dès qu'une écriture attend), et quitter la page pendant une écriture
+// demande confirmation (au mieux : le bac à sable Apps Script peut ne pas relayer l'alerte).
+const SILENT_CALLS = ['searchPeople', 'getCurrentUser'];
+const pendingCalls = { read: 0, write: 0 };
+let busyTimer = null;
+function trackCall(name, delta) {
+  if (SILENT_CALLS.indexOf(name) >= 0) return;
+  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;
+  clearTimeout(busyTimer);
+  const el = document.getElementById('busyIndicator');
+  const overlay = document.getElementById('loadingOverlay');
+  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;
+  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }
+  // Court délai avant d'apparaître : une réponse rapide ne fait pas clignoter la pastille.
+  busyTimer = setTimeout(() => {
+    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');
+    el.hidden = false;
+  }, el.hidden ? 300 : 0);
+}
+window.addEventListener('beforeunload', e => {
+  if (!pendingCalls.write) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+/** Bouton dont l'action attend le serveur : désactivé (pas de double envoi) et un spinner. */
+function setBusy(btn, on) {
+  btn.disabled = !!on;
+  btn.classList.toggle('is-busy', !!on);
+  btn.setAttribute('aria-busy', on ? 'true' : 'false');
+}
+
 function run(name) {
   const args = Array.prototype.slice.call(arguments, 1);
+  trackCall(name, 1);
   return new Promise((resolve, reject) => {
-    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    const settle = fn => value => { trackCall(name, -1); fn(value); };
+    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));
     runner['api_' + name].apply(runner, args);
   });
 }
@@ -256,13 +295,14 @@ function createProject(e) {
   const name = document.getElementById('newProjectName').value.trim();
   const color = document.getElementById('newProjectColor').value;
   const btn = e.target.querySelector('button');
-  btn.disabled = true;
+  if (btn.disabled) return;
+  setBusy(btn, true);
   run('createProject', { code, name, color }).then(project => {
-    btn.disabled = false;
+    setBusy(btn, false);
     e.target.reset();
     showToast(t('admin.projectCreated', { code: project.code }));
     return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });
-  }, err => { btn.disabled = false; failure(err); });
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 // --- Membres --------------------------------------------------------------------
@@ -300,7 +340,7 @@ function renderMemberChoices() {
 }
 
 function saveMember(email, role) {
-  run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
+  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
 }
 
 // --- Tags -----------------------------------------------------------------------
@@ -326,8 +366,10 @@ function addTag(e) {
   e.preventDefault();
   const name = document.getElementById('newTagName').value.trim();
   const color = document.getElementById('newTagColor').value;
-  if (!name) return;
-  run('saveTag', selected.code, { name, color }).then(next => { tags = next; e.target.reset(); renderTags(); }, failure);
+  const btn = e.target.querySelector('button');
+  if (!name || btn.disabled) return;
+  setBusy(btn, true);
+  run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });
 }
 
 // --- Utilisateurs ---------------------------------------------------------------
@@ -362,12 +404,15 @@ function saveUser(input, form) {
 
 function addUser(e) {
   e.preventDefault();
+  const btn = e.target.querySelector('button');
+  if (btn.disabled) return;
+  setBusy(btn, true);
   saveUser({
     email: document.getElementById('newUserEmail').value.trim(),
     name: document.getElementById('newUserName').value.trim(),
     role: document.getElementById('newUserRole').value,
     active: true
-  }, e.target);
+  }, e.target).then(() => setBusy(btn, false));
 }
 
 /** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */
@@ -392,8 +437,9 @@ function searchDirectory(value) {
 function checkWorkbooks(apply) {
   const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];
   buttons.forEach(b => { b.disabled = true; });
+  setBusy(buttons[apply ? 1 : 0], true);
   run('checkWorkbooks', apply).then(res => {
-    buttons.forEach(b => { b.disabled = false; });
+    buttons.forEach(b => setBusy(b, false));
     const body = document.getElementById('workbooksBody');
     body.innerHTML = res.projects.map(p => {
       let state;
@@ -407,7 +453,7 @@ function checkWorkbooks(apply) {
     }).join('');
     document.getElementById('workbooksTable').hidden = false;
     document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);
-  }, err => { buttons.forEach(b => { b.disabled = false; }); failure(err); });
+  }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });
 }
 
 function wire() {
@@ -424,7 +470,10 @@ function wire() {
   document.getElementById('memberForm').addEventListener('submit', e => {
     e.preventDefault();
     const email = document.getElementById('newMemberEmail').value;
-    if (email) saveMember(email, document.getElementById('newMemberRole').value);
+    const btn = e.target.querySelector('button');
+    if (!email || btn.disabled) return;
+    setBusy(btn, true);
+    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));
   });
   document.getElementById('tagForm').addEventListener('submit', addTag);
   document.getElementById('userForm').addEventListener('submit', addUser);

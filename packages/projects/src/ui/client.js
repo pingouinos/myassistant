@@ -162,6 +162,8 @@ const STRINGS = {
     'admin.tooltip': 'Administration',
     'readonly.banner': 'Lecture seule : tu es lecteur de ce projet.',
     'toast.loading': 'Chargement…',
+    'busy.loading': 'Chargement…',
+    'busy.saving': 'Enregistrement…',
     'toast.error': 'Erreur : {message}',
     'toast.nextOccurrence': 'Prochaine occurrence créée pour le {date}.',
     'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
@@ -348,6 +350,8 @@ const STRINGS = {
     'admin.tooltip': 'Administration',
     'readonly.banner': 'Read-only: you are a viewer of this project.',
     'toast.loading': 'Loading…',
+    'busy.loading': 'Loading…',
+    'busy.saving': 'Saving…',
     'toast.error': 'Error: {message}',
     'toast.nextOccurrence': 'Next occurrence created for {date}.',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
@@ -418,11 +422,46 @@ function setLang(lang) {
 
 // --- Appels serveur -------------------------------------------------------------
 
+// Sheets répond souvent en plusieurs secondes : une pastille signale chaque appel en cours
+// (« Enregistrement… » dès qu'une écriture attend), et quitter la page pendant une écriture
+// demande confirmation (au mieux : le bac à sable Apps Script peut ne pas relayer l'alerte).
+const SILENT_CALLS = ['searchPeople', 'getCurrentUser'];
+const pendingCalls = { read: 0, write: 0 };
+let busyTimer = null;
+function trackCall(name, delta) {
+  if (SILENT_CALLS.indexOf(name) >= 0) return;
+  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;
+  clearTimeout(busyTimer);
+  const el = document.getElementById('busyIndicator');
+  const overlay = document.getElementById('loadingOverlay');
+  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;
+  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }
+  // Court délai avant d'apparaître : une réponse rapide ne fait pas clignoter la pastille.
+  busyTimer = setTimeout(() => {
+    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');
+    el.hidden = false;
+  }, el.hidden ? 300 : 0);
+}
+window.addEventListener('beforeunload', e => {
+  if (!pendingCalls.write) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+/** Bouton dont l'action attend le serveur : désactivé (pas de double envoi) et un spinner. */
+function setBusy(btn, on) {
+  btn.disabled = !!on;
+  btn.classList.toggle('is-busy', !!on);
+  btn.setAttribute('aria-busy', on ? 'true' : 'false');
+}
+
 /** google.script.run en promesse : run('getBoard', code) appelle api_getBoard(code). */
 function run(name) {
   const args = Array.prototype.slice.call(arguments, 1);
+  trackCall(name, 1);
   return new Promise((resolve, reject) => {
-    const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    const settle = fn => value => { trackCall(name, -1); fn(value); };
+    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));
     runner['api_' + name].apply(runner, args);
   });
 }
@@ -578,9 +617,9 @@ function onSession(s) {
 /** `source` : lien d'un classeur existant ; vide, le classeur central est créé (ou celui déjà configuré est préparé). */
 function handleInstall(btn, source) {
   const label = btn.textContent;
-  btn.disabled = true;
+  setBusy(btn, true);
   btn.textContent = t('setup.installing');
-  run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { btn.disabled = false; btn.textContent = label; failure(err); });
+  run('install', source || '').then(s => { showToast(t('setup.done')); onSession(s); }, err => { setBusy(btn, false); btn.textContent = label; failure(err); });
 }
 
 const SETUP_ICONS = {
@@ -698,6 +737,7 @@ function setBoard(b) {
 
 function setLoading(on) {
   document.getElementById('loadingOverlay').classList.toggle('visible', !!on);
+  trackCall('', 0); // tant que le voile est là, il remplace la pastille
 }
 
 function showEmpty(message, buttons) {
@@ -1117,17 +1157,18 @@ function compareWithVersion(id) {
 function freezeVersion(e) {
   e.preventDefault();
   const btn = document.getElementById('btnFreeze');
-  btn.disabled = true;
+  if (btn.disabled) return;
+  setBusy(btn, true);
   const name = document.getElementById('freezeName');
   const note = document.getElementById('freezeNote');
   run('freezeVersion', currentCode, { name: name.value, note: note.value }).then(v => {
-    btn.disabled = false;
+    setBusy(btn, false);
     name.value = '';
     note.value = '';
     showToast(t('versions.frozen', { name: v.name, count: v.taskCount }));
     versionsList.push(v);
     renderVersions();
-  }, err => { btn.disabled = false; failure(err); });
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 function wireVersions() {
@@ -1439,7 +1480,8 @@ async function saveTask() {
 
 async function createFromForm(input, parentId, inPlanning) {
   const btn = document.getElementById('btnSaveTask');
-  btn.disabled = true;
+  if (btn.disabled) return;
+  setBusy(btn, true);
   try {
     await createMissingTags(input.tags);
     const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
@@ -1451,7 +1493,7 @@ async function createFromForm(input, parentId, inPlanning) {
   } catch (err) {
     failure(err);
   } finally {
-    btn.disabled = false;
+    setBusy(btn, false);
   }
 }
 
@@ -1566,13 +1608,14 @@ function addComment() {
   const text = box.value.trim();
   if (!text || !currentTask) return;
   const btn = document.getElementById('btnAddComment');
-  btn.disabled = true;
+  if (btn.disabled) return; // Ctrl+Entrée passe outre le bouton désactivé
+  setBusy(btn, true);
   run('addComment', currentCode, currentTask.id, text).then(item => {
     box.value = '';
-    btn.disabled = false;
+    setBusy(btn, false);
     activityItems.unshift(item);
     renderActivity();
-  }, err => { btn.disabled = false; failure(err); });
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 function startEditComment(li) {
@@ -1586,13 +1629,15 @@ function startEditComment(li) {
   const area = body.querySelector('textarea');
   area.focus();
   body.querySelector('[data-act=cancel]').addEventListener('click', renderActivity);
-  body.querySelector('[data-act=save]').addEventListener('click', () => {
+  body.querySelector('[data-act=save]').addEventListener('click', e => {
     const text = area.value.trim();
     if (!text) return;
+    const btn = e.currentTarget;
+    setBusy(btn, true);
     run('editComment', currentCode, item.id, text).then(updated => {
       Object.assign(item, updated);
       renderActivity();
-    }, failure);
+    }, err => { setBusy(btn, false); failure(err); });
   });
 }
 
@@ -1943,8 +1988,9 @@ function wireUserMenu() {
 function syncTasks() {
   const button = document.getElementById('btnSyncToolbar');
   const label = document.getElementById('syncToolbarLabel');
+  if (button.disabled) return;
   const busy = on => {
-    button.disabled = on;
+    setBusy(button, on);
     label.textContent = t(on ? 'gtasks.syncing' : 'gtasks.toolbar');
   };
   busy(true);
@@ -2026,12 +2072,13 @@ function renderImported() {
   body.querySelectorAll('.inbox-item').forEach(row => {
     const task = imported[Number(row.dataset.index)];
     row.querySelector('.imported-remove').addEventListener('click', e => {
-      e.target.disabled = true;
+      const btn = e.currentTarget;
+      setBusy(btn, true);
       run('deleteTask', task.code, task.id, true).then(() => {
         imported = imported.filter(x => x !== task);
         renderImported();
         if (task.code === currentCode) loadBoard(false);
-      }, err => { e.target.disabled = false; failure(err); });
+      }, err => { setBusy(btn, false); failure(err); });
     });
   });
 }
@@ -2076,16 +2123,20 @@ function renderInbox() {
     if (file) file.addEventListener('click', () => {
       const code = project.value;
       row.querySelectorAll('button, select').forEach(el => { el.disabled = true; });
+      file.classList.add('is-busy');
       run('fileInboxTask', task.listId, task.id, code, row.querySelector('.inbox-lot').value).then(() => {
         const p = inbox.projects.find(x => x.code === code);
         showToast(t('inbox.filed', { project: p ? p.name : code }));
         removeInboxTask(task);
         if (code === currentCode) loadBoard(false);
-      }, err => { row.querySelectorAll('button, select').forEach(el => { el.disabled = false; }); failure(err); });
+      }, err => { file.classList.remove('is-busy'); row.querySelectorAll('button, select').forEach(el => { el.disabled = false; }); failure(err); });
     });
-    row.querySelector('.inbox-dismiss').addEventListener('click', () => {
+    row.querySelector('.inbox-dismiss').addEventListener('click', e => {
+      const btn = e.currentTarget;
       row.querySelectorAll('button, select').forEach(el => { el.disabled = true; });
+      btn.classList.add('is-busy');
       run('dismissInboxTask', task.listId, task.id).then(() => removeInboxTask(task), err => {
+        btn.classList.remove('is-busy');
         row.querySelectorAll('button, select').forEach(el => { el.disabled = false; });
         failure(err);
       });
