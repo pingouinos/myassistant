@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : a2754f0 — 2026-10-21T17:51:16.623Z
+ * Build   : 826450f — 2026-10-21T18:10:25.670Z
  */
-var BUILD_INFO = { sha: 'a2754f0', date: '2026-10-21T17:51:16.623Z' };
+var BUILD_INFO = { sha: '826450f', date: '2026-10-21T18:10:25.670Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -8239,14 +8239,30 @@ ${stack}`
     if (globalRole === "none") return { email, globalRole, setupError: "Ton compte n'est pas (ou plus) un utilisateur actif de l'application.", setupStep: "", canInstall: false, projects: [] };
     return { email, globalRole, setupError: "", setupStep: "", canInstall: false, projects: myProjects(users, registry) };
   }
-  var CACHE_KEY = "projects:mine:v1";
+  var CACHE_KEY = "projects:mine:v2";
+  var GENERATION_KEY = "projects:generation:v1";
+  function generation() {
+    try {
+      return CacheService.getScriptCache().get(GENERATION_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
   function forgetProjects() {
+    try {
+      CacheService.getScriptCache().put(GENERATION_KEY, String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600);
+    } catch {
+    }
     CacheService.getUserCache().remove(CACHE_KEY);
   }
   function myProjects(users, registry) {
     const cache = CacheService.getUserCache();
+    const gen = generation();
     const hit = cache.get(CACHE_KEY);
-    if (hit) return JSON.parse(hit);
+    if (hit) {
+      const cached2 = JSON.parse(hit);
+      if (cached2 && cached2.gen === gen && Array.isArray(cached2.projects)) return cached2.projects;
+    }
     const email = me();
     const out = [];
     for (const entry of registry) {
@@ -8261,7 +8277,7 @@ ${stack}`
       if (role !== "none") out.push({ code: entry.code, name: entry.name, color: entry.color, role });
     }
     out.sort((a, b) => a.name.localeCompare(b.name));
-    cache.put(CACHE_KEY, JSON.stringify(out), 300);
+    cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
     return out;
   }
   function openProject(codeValue, fresh = false) {
@@ -8373,6 +8389,7 @@ ${stack}`
       applySharing(p.entry.workbookId, sharingChanges(p.members, next));
       writeRows(p.ss, MEMBERS_SHEET, MEMBERS_HEADERS, next.map(memberRow));
       forgetWorkbook(p.entry.workbookId);
+      forgetProjects();
       return next;
     });
   }
@@ -8409,6 +8426,7 @@ ${stack}`
       const wasAdmin = !!(before && before.active && before.role === "admin");
       const isAdmin = saved.active && saved.role === "admin";
       if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
+      forgetProjects();
       return next;
     });
   }
