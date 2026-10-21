@@ -19,6 +19,7 @@ const STRINGS = {
     'setup.installing': 'Installation…',
     'setup.done': 'Application installée : tu en es l\'administrateur.',
     'setup.eyebrow': 'Première installation',
+    'setup.notAllowed': 'L\'application n\'est pas encore installée. Seul l\'administrateur qui l\'a déployée peut l\'installer : reviens une fois qu\'il t\'aura ajouté comme utilisateur.',
     'setup.welcome': 'Bienvenue dans MyAssistant Projects',
     'setup.intro': 'Avant de créer ton premier projet, l\'application a besoin d\'un classeur central : il contient la liste des utilisateurs et le registre des projets. Les classeurs des projets seront créés dans le même dossier que lui.',
     'setup.step1': 'Classeur central',
@@ -204,6 +205,7 @@ const STRINGS = {
     'setup.installing': 'Installing…',
     'setup.done': 'App installed: you are its administrator.',
     'setup.eyebrow': 'First-time setup',
+    'setup.notAllowed': 'The app is not installed yet. Only the administrator who deployed it can install it: come back once they have added you as a user.',
     'setup.welcome': 'Welcome to MyAssistant Projects',
     'setup.intro': 'Before your first project, the app needs a central workbook: it holds the list of users and the project registry. Project workbooks will be created in the same folder.',
     'setup.step1': 'Central workbook',
@@ -551,6 +553,8 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  // Installer fait de soi l'administrateur : seulement pour qui a déployé le script (revérifié côté serveur).
+  if (s.setupStep && !s.canInstall) { showEmpty(t('setup.notAllowed')); return; }
   if (s.setupStep === 'workbook') { showSetup(); return; }
   if (s.setupError) {
     showEmpty(s.setupError, s.setupStep === 'users' ? [{ label: t('setup.install'), onClick: btn => handleInstall(btn) }] : []);

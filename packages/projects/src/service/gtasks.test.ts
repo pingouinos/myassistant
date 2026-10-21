@@ -23,6 +23,7 @@ beforeEach(() => {
   gas = new FakeGas();
   gas.install();
   gas.as(ANN);
+  gas.deployedBy(ANN);
   const central = gas.createBook('MyAssistant_Data', ANN);
   gas.properties.DATA_SPREADSHEET_ID = central.id;
   getConfig(true);

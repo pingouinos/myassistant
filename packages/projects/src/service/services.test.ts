@@ -19,6 +19,7 @@ beforeEach(() => {
   gas = new FakeGas();
   gas.install();
   gas.as(ANN);
+  gas.deployedBy(ANN);
   const central = gas.createBook('MyAssistant_Data', ANN);
   central.parent = 'shared-drive-folder';
   gas.properties.DATA_SPREADSHEET_ID = central.id;
@@ -42,6 +43,23 @@ describe('workspace', () => {
     saveUser({ email: PAUL, role: 'member' });
     gas.as(PAUL);
     expect(() => install()).toThrow(/administrateurs de l'application/);
+  });
+
+  it('lets only someone who can edit the script install the app', () => {
+    // Classeur central partagé mais sans utilisateur : il ne fait pas d'EVE l'admin.
+    gas.book(gas.properties.DATA_SPREADSHEET_ID).editors.add(EVE);
+    gas.as(EVE);
+    expect(session()).toMatchObject({ setupStep: 'users', canInstall: false });
+    expect(() => install()).toThrow(/déployé l'application/);
+    delete gas.properties.DATA_SPREADSHEET_ID;
+    getConfig(true);
+    expect(session()).toMatchObject({ setupStep: 'workbook', canInstall: false });
+    expect(() => install()).toThrow(/déployé l'application/);
+    expect(gas.books.size).toBe(2);
+    gas.book(gas.scriptId).editors.add(PAUL);
+    gas.as(PAUL);
+    expect(session().canInstall).toBe(true);
+    expect(install().globalRole).toBe('admin');
   });
 
   it('creates the central workbook on first launch and remembers its ID', () => {
@@ -68,6 +86,7 @@ describe('workspace', () => {
     gas.books.set(longId, shared);
     shared.id = longId;
     expect(() => install('not a link')).toThrow(/Colle le lien/);
+    gas.book(gas.scriptId).editors.add(PAUL);
     gas.as(PAUL);
     expect(() => install(`https://docs.google.com/spreadsheets/d/${longId}/edit#gid=0`)).toThrow(/ne s'ouvre pas/);
     expect(gas.properties.DATA_SPREADSHEET_ID).toBeUndefined();

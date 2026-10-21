@@ -122,6 +122,8 @@ export class FakeGas {
   /** Déclencheurs de chaque compte : getProjectTriggers ne voit que ceux du compte courant. */
   triggers = new Map<string, FakeTrigger[]>();
   private seq = 0;
+  /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
+  scriptId = '';
 
   addTaskList(owner: string, title: string): FakeTaskList {
     const list: FakeTaskList = { id: 'L' + ++this.seq, title, items: [] };
@@ -146,6 +148,13 @@ export class FakeGas {
 
   as(email: string): this { this.user = email; return this; }
 
+  /** Crée le fichier du projet Apps Script : son propriétaire est celui qui l'a déployé. */
+  deployedBy(owner: string): FakeBook {
+    const b = this.createBook('MyAssistant-Projects', owner);
+    this.scriptId = b.id;
+    return b;
+  }
+
   book(id: string): FakeBook {
     const b = this.books.get(id);
     if (!b) throw new Error('Unknown file ' + id);
@@ -169,7 +178,9 @@ export class FakeGas {
       return b;
     };
     g.SpreadsheetApp = { openById: open, create: (name: string) => gas.createBook(name) };
+    const Permission = { OWNER: 'OWNER', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', EDIT: 'EDIT', VIEW: 'VIEW', NONE: 'NONE' };
     g.DriveApp = {
+      Permission,
       getFileById: (id: string) => {
         const b = open(id);
         const share = (fn: () => void) => {
@@ -181,6 +192,7 @@ export class FakeGas {
             let done = false;
             return { hasNext: () => !done, next: () => { done = true; return { id: b.parent }; } };
           },
+          getAccess: (e: string) => e === b.owner ? Permission.OWNER : b.editors.has(e) ? Permission.EDIT : b.viewers.has(e) ? Permission.VIEW : Permission.NONE,
           moveTo: (folder: { id: string }) => { b.parent = folder.id; },
           addEditor: (e: string) => share(() => { b.viewers.delete(e); b.editors.add(e); }),
           addViewer: (e: string) => share(() => { if (!b.editors.has(e)) b.viewers.add(e); }),
@@ -235,6 +247,7 @@ export class FakeGas {
     };
     const view = (t: FakeTrigger) => ({ getHandlerFunction: () => t.handler, getUniqueId: () => t.id });
     g.ScriptApp = {
+      getScriptId: () => gas.scriptId,
       getProjectTriggers: () => own().map(view),
       deleteTrigger: (t: { getUniqueId: () => string }) => {
         gas.triggers.set(gas.user, own().filter(x => x.id !== t.getUniqueId()));
