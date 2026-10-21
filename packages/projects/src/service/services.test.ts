@@ -118,6 +118,22 @@ describe('workspace', () => {
     expect(session().setupError).toMatch(/pas accès au classeur central/);
   });
 
+  it('shows a project to a member as soon as they are added, despite the cache', () => {
+    setUpProject();
+    gas.as(EVE);
+    expect(session().projects).toEqual([]);
+    gas.as(ANN);
+    saveMember('MIGR', { email: EVE, role: 'editor' });
+    createProject({ code: 'next', name: 'Next' });
+    saveMember('NEXT', { email: EVE, role: 'viewer' });
+    gas.as(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR', 'NEXT']);
+    gas.as(ANN);
+    deleteMember('NEXT', EVE);
+    gas.as(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR']);
+  });
+
   it('lets only a project admin manage members, and keeps Drive in step', () => {
     setUpProject();
     gas.as(PAUL);
