@@ -1142,8 +1142,12 @@
       }
       var start = dateToIso(gt.start_date);
       var end;
-      if (row.kind === 'milestone') end = start;
-      else {
+      if (row.kind === 'milestone') {
+        // Losange posé en fin de journée (toGanttTask) : sa date est la veille de la position.
+        var day = new Date(gt.start_date.getTime());
+        day.setDate(day.getDate() - 1);
+        start = end = dateToIso(day);
+      } else {
         var last = new Date(gt.end_date.getTime());
         last.setDate(last.getDate() - 1); // fin exclusive DHTMLX -> fin inclusive
         end = dateToIso(last);
@@ -1445,7 +1449,9 @@
       task.start_date = state.mapped.today;
       task.end_date = addDaysIso(state.mapped.today, 1);
     } else if (row.kind === 'milestone') {
-      task.start_date = row.start;
+      // Comme dans MS Project, un jalon tombe en fin de journée : son losange
+      // s'aligne sur la fin de la barre qui le précède (fin → début, D-031).
+      task.start_date = addDaysIso(row.start, 1);
       task.duration = 0;
     } else {
       task.start_date = row.start;
