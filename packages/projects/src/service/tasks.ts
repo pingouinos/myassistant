@@ -15,7 +15,7 @@ import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
-import { cascade } from '../model/schedule';
+import { cascade, placeByDuration } from '../model/schedule';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
@@ -118,7 +118,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
 
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
-    const patch = withPlannedDeadline(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), inPlanning);
+    const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), input, undefined, tasks, inPlanning), inPlanning);
     const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
     const by = me();
@@ -160,7 +160,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
     const { parentId: _p, inPlanning: _i, ...rest } = input;
-    const patch = withPlannedDeadline(inputToPatch(rest), input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning);
+    const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
+    const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, repo.findAll(), planned), planned);
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
@@ -182,6 +183,24 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     if (pushed.count) res.rescheduled = pushed.count;
     return res;
   });
+}
+
+/**
+ * Tâche au planning dont seule la durée est saisie (pas de début) : elle
+ * commence le lendemain de ses prédécesseurs, ou aujourd'hui sans
+ * prédécesseur daté (elle a alors une barre, qu'on peut relier). Une tâche
+ * déjà datée, un jalon ou un parent (dates cumulées) ne sont pas touchés.
+ */
+function withDurationDates(
+  patch: Partial<TaskEntity>, input: TaskInput, current: TaskEntity | undefined, all: TaskEntity[], planned: boolean
+): Partial<TaskEntity> {
+  const days = Math.round(Number(input.duration));
+  if (!planned || !(days >= 1)) return patch;
+  const merged = { ...(current || {}), ...patch } as TaskEntity;
+  if (merged.start || merged.milestone) return patch;
+  if (current && all.some(t => t.parentId === current.id && t.inPlanning && t.status !== 'deleted')) return patch;
+  const others = all.filter(t => t.status !== 'deleted' && (!current || t.id !== current.id)).map(toPayload);
+  return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today()) };
 }
 
 /**

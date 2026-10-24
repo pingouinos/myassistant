@@ -1394,6 +1394,9 @@ function readTaskForm() {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;
     input.progress = Number(document.getElementById('inputProgress').value || 0);
+    // Durée seule, sans début : le serveur date la tâche (lendemain de ses prédécesseurs, sinon aujourd'hui).
+    const days = Math.round(Number(document.getElementById('inputDuration').value));
+    if (!input.start && days >= 1) { input.duration = days; input.end = ''; }
     // Au planning, la fin tient lieu d'échéance (le champ Échéance est masqué).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cascade } from './schedule';
+import { cascade, placeByDuration } from './schedule';
 
 function t(id: string, start: string, end: string, extra: Record<string, unknown> = {}) {
   return { id, parentId: '', inPlanning: true, start, end, milestone: false, dependencies: [] as string[], locked: false, ...extra };
@@ -44,5 +44,21 @@ describe('cascade', () => {
     const tasks = [t('A', '2026-10-01', '2026-10-05'), t('B', '2026-10-03', '2026-10-04', { dependencies: ['A'] })];
     expect(cascade(tasks, ['B'], false)).toEqual([]);
     expect(cascade(tasks, ['B'], true)).toEqual([{ id: 'B', start: '2026-10-06', end: '2026-10-07' }]);
+  });
+});
+
+describe('placeByDuration', () => {
+  it('starts the day after the latest predecessor, for the given calendar days', () => {
+    const tasks = [
+      t('A', '2026-10-05', '2026-10-12'),
+      t('L', '', ''),
+      t('L1', '2026-10-01', '2026-10-14', { parentId: 'L' })
+    ];
+    expect(placeByDuration(tasks, ['A'], 3, '2026-10-01')).toEqual({ start: '2026-10-13', end: '2026-10-15' });
+    expect(placeByDuration(tasks, ['A', 'L'], 1, '2026-10-01')).toEqual({ start: '2026-10-15', end: '2026-10-15' });
+  });
+
+  it('falls back to the given day without a dated predecessor', () => {
+    expect(placeByDuration([t('A', '', '')], ['A', 'X'], 2, '2026-10-24')).toEqual({ start: '2026-10-24', end: '2026-10-25' });
   });
 });

@@ -125,3 +125,16 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
   }
   return Array.from(moved.values());
 }
+
+/**
+ * Seule la durée est saisie, sans début : la tâche commence le lendemain de
+ * la fin la plus tardive de ses prédécesseurs datés (`dependencies`), sinon à
+ * `fallback`, et dure `days` jours calendaires, fin comprise.
+ */
+export function placeByDuration(tasks: Planned[], dependencies: string[], days: number, fallback: string): { start: string; end: string } {
+  const g = graph(tasks);
+  const maxEnd = dependencies.filter(d => g.byId.has(d))
+    .reduce((m, d) => { const e = effectiveEnd(g, d); return e > m ? e : m; }, '');
+  const start = maxEnd ? addDays(maxEnd, 1) : fallback;
+  return { start, end: addDays(start, Math.max(1, Math.round(days)) - 1) };
+}
