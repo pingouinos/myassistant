@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : d2ed699 — 2026-10-24T22:56:16.551Z
+ * Build   : 4431e4e — 2026-10-24T23:07:31.166Z
  */
-var BUILD_INFO = { sha: 'd2ed699', date: '2026-10-24T22:56:16.551Z' };
+var BUILD_INFO = { sha: '4431e4e', date: '2026-10-24T23:07:31.166Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2158,7 +2158,7 @@ const STRINGS = {
     'versions.frozen': 'Version \xAB {name} \xBB fig\xE9e ({count} t\xE2ches).',
     'form.end': 'Fin (\xE9ch\xE9ance)',
     'form.duration': 'Dur\xE9e (j)',
-    'form.durationTitle': 'Jours calendaires, d\xE9but et fin compris, comme la colonne \xAB Jours \xBB du Gantt. Changer la dur\xE9e recalcule la fin, et inversement.',
+    'form.durationTitle': 'Jours travaill\xE9s du projet, d\xE9but et fin compris, comme la colonne \xAB Jours \xBB du Gantt. Changer la dur\xE9e recalcule la fin, et inversement.',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
     'form.locked': '\u{1F512} Verrouill\xE9e dans le Gantt',
@@ -2346,7 +2346,7 @@ const STRINGS = {
     'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
-    'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
+    'form.durationTitle': 'The project\\'s working days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
     'form.locked': '\u{1F512} Locked in the Gantt',
@@ -3483,19 +3483,25 @@ function readTaskForm() {
   return input;
 }
 
-// --- D\xE9but + dur\xE9e ou d\xE9but + fin : les deux restent d'accord (jours calendaires, bornes comprises) ---
+// --- D\xE9but + dur\xE9e ou d\xE9but + fin : les deux restent d'accord (jours travaill\xE9s du projet, bornes comprises, D-032) ---
 
-function isoPlusDays(iso, days) {
-  const d = new Date(iso + 'T00:00:00Z');
-  if (isNaN(d.getTime())) return '';
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+function workCalendar() {
+  const G = window.ProjectsGanttMap;
+  return G.workCalendar(board && board.project && board.project.workingDays);
+}
+
+/** Fin d'une t\xE2che de \`days\` jours travaill\xE9s commen\xE7ant \xE0 \`iso\`. */
+function endAfterDays(iso, days) {
+  const cal = workCalendar();
+  const s = cal.startIdx(iso);
+  return s === null ? '' : cal.fromIdx(s + days - 1);
 }
 
 function daysBetween(start, end) {
-  const a = Date.parse(start + 'T00:00:00Z');
-  const b = Date.parse(end + 'T00:00:00Z');
-  return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
+  const cal = workCalendar();
+  const a = cal.startIdx(start);
+  const b = cal.endIdx(end);
+  return a === null || b === null || end < start ? 0 : Math.max(1, b - a + 1);
 }
 
 function isMilestoneForm() {
@@ -3520,7 +3526,7 @@ function syncDuration() {
 function syncEndFromDuration() {
   const start = document.getElementById('inputStart').value;
   const days = Math.round(Number(document.getElementById('inputDuration').value));
-  if (start && days >= 1) document.getElementById('inputEnd').value = isoPlusDays(start, days - 1);
+  if (start && days >= 1) document.getElementById('inputEnd').value = endAfterDays(start, days);
 }
 
 function wireDuration() {
@@ -4599,6 +4605,9 @@ boot();
 .pg-export-row { display: flex; gap: 8px; }
 .pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
 .pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Jours ch\xF4m\xE9s du projet, au zoom \xAB jour \xBB. */
+.pg-host .gantt_task_cell.pg-nonwork { background: #f1f2f4; }
+
 /* Type et d\xE9calage d'un lien (double clic sur la fl\xE8che). */
 .pg-linkform {
   position: fixed; z-index: 30; width: 280px;
@@ -4823,14 +4832,6 @@ boot();
     return new Date(t + n * 86400000).toISOString().slice(0, 10);
   }
 
-  /** Dur\xE9e inclusive en jours (3 \u2192 3 = 1 jour). */
-  function daysInclusive(start, end) {
-    var a = Date.parse(start + 'T00:00:00Z');
-    var b = Date.parse(end + 'T00:00:00Z');
-    if (isNaN(a) || isNaN(b)) return 0;
-    return Math.max(1, Math.round((b - a) / 86400000) + 1);
-  }
-
   function clampProgress(n) {
     n = Math.round(Number(n) || 0);
     return Math.min(100, Math.max(0, n));
@@ -4959,13 +4960,51 @@ boot();
    * donne { start, end } (ISO, fin incluse) de la pr\xE9c\xE9dente. M\xEAme r\xE8gle que
    * model/schedule.ts.
    */
-  function earliestDay(deps, len, span, milestone) {
+  /**
+   * Jours travaill\xE9s du projet (D-032), m\xEAme calcul que model/calendar.ts :
+   * les jours travaill\xE9s sont num\xE9rot\xE9s \xE0 la suite, un jour ch\xF4m\xE9 prend le
+   * num\xE9ro du suivant comme d\xE9but et du pr\xE9c\xE9dent comme fin. Sans liste, tous
+   * les jours comptent (jours calendaires).
+   */
+  var WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+  function workCalendar(workingDays) {
+    var days = WEEKDAYS.filter(function (d) { return (workingDays || WEEKDAYS).some(function (v) { return Number(v) === d; }); });
+    if (!days.length) days = [1, 2, 3, 4, 5];
+    var works = WEEKDAYS.map(function (d) { return days.indexOf(d) >= 0; }); // 0 = lundi
+    var prefix = [0];
+    works.forEach(function (w, r) { prefix.push(prefix[r] + (w ? 1 : 0)); });
+    var perWeek = days.length;
+    // Le jour 0 (1970-01-01) est un jeudi : le lundi pr\xE9c\xE9dent est le jour -3.
+    var before = function (n) {
+      var m = n + 3;
+      var weeks = Math.floor(m / 7);
+      return weeks * perWeek + prefix[m - weeks * 7];
+    };
+    return {
+      days: days,
+      startIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n); },
+      endIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n + 1) - 1; },
+      fromIdx: function (i) {
+        var weeks = Math.floor(i / perWeek);
+        var rem = i - weeks * perWeek;
+        var r = 0;
+        while (!(works[r] && prefix[r] === rem)) r++;
+        return new Date((weeks * 7 + r - 3) * 86400000).toISOString().slice(0, 10);
+      },
+      isWorking: function (iso) {
+        var n = dayNum(iso);
+        return n === null || works[(((n + 3) % 7) + 7) % 7];
+      }
+    };
+  }
+
+  function earliestDay(deps, len, span, milestone, cal) {
     var best = null;
     deps.forEach(function (d) {
       var s = span(d.id);
       if (!s || !s.start || !s.end) return;
-      var ps = dayNum(s.start);
-      var pe = dayNum(s.end);
+      var ps = cal.startIdx(s.start);
+      var pe = cal.endIdx(s.end);
       // Un jalon (0 jour, comme dans MS Project) tombe le jour m\xEAme de la fin de sa pr\xE9c\xE9dente.
       var day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (best === null || day > best) best = day;
@@ -5016,6 +5055,7 @@ boot();
     var rollups = (board && board.rollups) || {};
     var today = (board && isIsoDate(board.today)) ? board.today : new Date().toISOString().slice(0, 10);
     var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var cal = workCalendar(board && board.project && board.project.workingDays);
     var tree = fullTree(tasks);
     var index = {};
     tasks.forEach(function (t, i) { index[t.id] = i; });
@@ -5095,7 +5135,7 @@ boot();
         start: start,
         endExclusive: unscheduled ? '' : (milestone ? start : addDaysIso(end, 1)),
         unscheduled: unscheduled,
-        days: unscheduled || milestone ? 0 : daysInclusive(start, end),
+        days: unscheduled || milestone ? 0 : Math.max(1, cal.endIdx(end) - cal.startIdx(start) + 1),
         progress: progress,
         color: colorOfRoot[rootId],
         depth: depth,
@@ -5120,8 +5160,9 @@ boot();
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
       var span = spanOf[r.id];
-      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; }, r.kind === 'milestone');
-      if (e !== null && e > dayNum(r.start)) r.conflict = true;
+      var len = Math.max(0, cal.endIdx(span.end) - cal.startIdx(span.start));
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), len, function (id) { return spanOf[id]; }, r.kind === 'milestone', cal);
+      if (e !== null && e > cal.startIdx(r.start)) r.conflict = true;
     });
 
     var links = [];
@@ -5138,7 +5179,8 @@ boot();
       rows: rows,
       links: links,
       range: { start: addDaysIso(minDate, -RANGE_PADDING_DAYS), end: addDaysIso(maxDate, RANGE_PADDING_DAYS) },
-      today: today
+      today: today,
+      workingDays: cal.days
     };
   }
 
@@ -5214,6 +5256,7 @@ boot();
    * projectEnd } (fin au plus t\xF4t, \xE9carts laiss\xE9s \xE0 la main retir\xE9s).
    */
   function computeCriticalPath(mapped) {
+    var cal = workCalendar(mapped && mapped.workingDays);
     var rows = (mapped && mapped.rows) || [];
     var links = (mapped && mapped.links) || [];
     var byId = {};
@@ -5261,9 +5304,11 @@ boot();
       });
     });
 
-    // Dur\xE9e en jours (fin incluse ; un jalon compte un jour, comme dans le report).
+    // Dur\xE9e en jours travaill\xE9s (fin incluse ; un jalon compte un jour, comme dans le report).
     var dur = {};
-    leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
+    leaves.forEach(function (r) {
+      dur[r.id] = r.kind === 'milestone' ? 1 : Math.max(1, cal.endIdx(addDaysIso(r.endExclusive, -1)) - cal.startIdx(r.start) + 1);
+    });
 
     // Un jalon cible d'un lien fin \u2192 d\xE9but tombe le jour de la fin de sa pr\xE9c\xE9dente, pas le lendemain.
     var gap = function (e) { return e.type === 'FS' && byId[e.b].kind === 'milestone' ? -1 : 0; };
@@ -5280,11 +5325,11 @@ boot();
     var onStack = {};
     var early = function (id) {
       if (ef[id] !== undefined) return ef[id];
-      if (onStack[id]) return dayNum(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coup\xE9e
+      if (onStack[id]) return cal.startIdx(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coup\xE9e
       onStack[id] = true;
       var p = preds[id] || [];
       p.forEach(function (e) { early(e.a); });
-      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : dayNum(byId[id].start);
+      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : cal.startIdx(byId[id].start);
       ef[id] = es[id] + dur[id];
       delete onStack[id];
       return ef[id];
@@ -5322,7 +5367,7 @@ boot();
     Object.keys(edgesOf).forEach(function (lid) {
       if (edgesOf[lid].some(function (e) { return critical[e.a] && critical[e.b] && bound(e) === es[e.b]; })) critLinks[lid] = true;
     });
-    return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
+    return { tasks: tasks, links: critLinks, projectEnd: cal.fromIdx(endNum - 1) };
   }
 
   /**
@@ -5537,6 +5582,7 @@ boot();
     counterText: counterText,
     computeDrift: computeDrift,
     computeCriticalPath: computeCriticalPath,
+    workCalendar: workCalendar,
     parseDep: parseDep,
     formatDep: formatDep,
     LINK_TYPES: LINK_TYPES,
@@ -5848,6 +5894,10 @@ boot();
       return c.join(' ');
     };
     gantt.templates.tooltip_text = function () { return ''; };
+    // Jours ch\xF4m\xE9s du projet gris\xE9s au zoom \xAB jour \xBB (D-032).
+    gantt.templates.timeline_cell_class = function (task, date) {
+      return ZOOM_LEVELS[state.zoom] === 'day' && state.cal && !state.cal.isWorking(dateToIso(date)) ? 'pg-nonwork' : '';
+    };
     applyZoom();
   }
 
@@ -6186,6 +6236,7 @@ boot();
   function draw(board) {
     var mapped = mapBoard(board);
     state.mapped = mapped;
+    state.cal = workCalendar(mapped.workingDays);
     // Niveau choisi : appliqu\xE9 aussi aux lignes apparues depuis.
     if (state.level !== null) state.collapsed = levelView(mapped.rows, state.level).collapsed;
     state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
@@ -6750,6 +6801,12 @@ boot();
             <input id="newTagColor" type="color" value="#16a765">
             <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
           </form>
+          <h4 class="admin-subhead" data-i18n="admin.workingDays"></h4>
+          <p class="admin-hint" data-i18n="admin.workingDaysHint"></p>
+          <form id="workingDaysForm" class="admin-form admin-weekdays">
+            <span id="workingDaysBoxes" class="admin-weekday-list"></span>
+            <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
+          </form>
         </div>
       </div>
     </section>
@@ -6802,10 +6859,10 @@ boot();
 `;
 
   // src/ui/admin.css
-  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }\n.admin-columns h4 { font-size: 14px; margin: 0 0 4px; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags input[type=color], .admin-form input[type=color] { width: 34px; height: 30px; padding: 0 2px; border: 1px solid #c1c7d0; border-radius: 6px; background: #fff; }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n@media (max-width: 820px) { .admin-columns { grid-template-columns: 1fr; } }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n";
+  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 8px; }\n.admin-columns h4 { font-size: 14px; margin: 0 0 4px; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags input[type=color], .admin-form input[type=color] { width: 34px; height: 30px; padding: 0 2px; border: 1px solid #c1c7d0; border-radius: 6px; background: #fff; }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n@media (max-width: 820px) { .admin-columns { grid-template-columns: 1fr; } }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n\n/* Jours travaill\xE9s du projet (D-032). */\n.admin-subhead { margin-top: 20px !important; }\n.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }\n.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n";
 
   // src/ui/admin.js
-  var admin_default3 = "// Administration de `projects` (DECISIONS.md D-030) : projets et leurs membres\n// et tags, utilisateurs de l'application, mod\xE8le des classeurs. Chaque appel\n// est rev\xE9rifi\xE9 c\xF4t\xE9 serveur ; la page ne fait que masquer ce qui serait refus\xE9.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour aux projets',\n    'admin.loading': 'Chargement\u2026',\n    'busy.loading': 'Chargement\u2026',\n    'busy.saving': 'Enregistrement\u2026',\n    'admin.projects': 'Projets',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Choisis une entr\xE9e dans le menu.',\n    'admin.projectsHint': 'Un projet = un classeur partag\xE9 dans Drive. Choisis-en un pour g\xE9rer ses membres et ses tags.',\n    'admin.codePlaceholder': 'Code (ex. MIGR)',\n    'admin.projectNamePlaceholder': 'Nom du projet',\n    'admin.createProject': 'Cr\xE9er le projet',\n    'admin.projectCreated': 'Projet {code} cr\xE9\xE9.',\n    'admin.noProjects': 'Aucun projet que tu administres.',\n    'admin.openSheet': 'Ouvrir le classeur',\n    'admin.openBoard': 'Ouvrir le tableau',\n    'admin.members': 'Membres',\n    'admin.membersHint': 'Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur : \xE9diteur pour admin et \xE9diteur, lecteur sinon.',\n    'admin.notManager': 'Seuls les admins de ce projet voient et g\xE8rent ses membres.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.noUserLeft': 'Tous les utilisateurs actifs sont d\xE9j\xE0 membres.',\n    'admin.remove': 'Retirer',\n    'admin.confirmRemoveMember': 'Retirer {email} de ce projet (et du partage du classeur) ?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Propos\xE9s sur les cartes du projet. Un tag retir\xE9 reste sur les cartes qui l\\'ont d\xE9j\xE0.',\n    'admin.tagPlaceholder': 'Nouveau tag',\n    'admin.addTag': 'Ajouter',\n    'admin.noTags': 'Aucun tag.',\n    'admin.confirmRemoveTag': 'Retirer le tag \xAB {name} \xBB ?',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout et voit tous les projets ; un membre ne voit que ceux o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.workbooks': 'Mod\xE8le des classeurs',\n    'admin.workbooksHint': 'Apr\xE8s une mise \xE0 jour de l\\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\\'est jamais supprim\xE9.',\n    'admin.check': 'V\xE9rifier les classeurs',\n    'admin.upgrade': 'Tout mettre \xE0 jour',\n    'admin.project': 'Projet',\n    'admin.version': 'Version',\n    'admin.state': '\xC9tat',\n    'admin.upToDate': '\xC0 jour',\n    'admin.missing': 'Manque : {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Mis \xE0 jour : {list}',\n    'admin.saved': 'Enregistr\xE9.',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Admin du projet',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'error': 'Erreur : {message}'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to projects',\n    'admin.loading': 'Loading\u2026',\n    'busy.loading': 'Loading\u2026',\n    'busy.saving': 'Saving\u2026',\n    'admin.projects': 'Projects',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Pick an entry in the menu.',\n    'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',\n    'admin.codePlaceholder': 'Code (e.g. MIGR)',\n    'admin.projectNamePlaceholder': 'Project name',\n    'admin.createProject': 'Create project',\n    'admin.projectCreated': 'Project {code} created.',\n    'admin.noProjects': 'No project you administer.',\n    'admin.openSheet': 'Open the workbook',\n    'admin.openBoard': 'Open the board',\n    'admin.members': 'Members',\n    'admin.membersHint': 'The role is also applied to the workbook\\'s Drive sharing: editor for admins and editors, viewer otherwise.',\n    'admin.notManager': 'Only this project\\'s admins see and manage its members.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.noUserLeft': 'Every active user is already a member.',\n    'admin.remove': 'Remove',\n    'admin.confirmRemoveMember': 'Remove {email} from this project (and from the workbook\\'s sharing)?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Offered on the project\\'s cards. A removed tag stays on cards that already have it.',\n    'admin.tagPlaceholder': 'New tag',\n    'admin.addTag': 'Add',\n    'admin.noTags': 'No tags.',\n    'admin.confirmRemoveTag': 'Remove tag \"{name}\"?',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.workbooks': 'Workbook model',\n    'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',\n    'admin.check': 'Check workbooks',\n    'admin.upgrade': 'Update all',\n    'admin.project': 'Project',\n    'admin.version': 'Version',\n    'admin.state': 'State',\n    'admin.upToDate': 'Up to date',\n    'admin.missing': 'Missing: {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Updated: {list}',\n    'admin.saved': 'Saved.',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project admin',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'error': 'Error: {message}'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let s = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });\n  return s;\n}\n\nfunction applyTranslations() {\n  document.documentElement.lang = currentLang;\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });\n  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });\n  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));\n}\n\n// Sheets r\xE9pond souvent en plusieurs secondes : une pastille signale chaque appel en cours\n// (\xAB Enregistrement\u2026 \xBB d\xE8s qu'une \xE9criture attend), et quitter la page pendant une \xE9criture\n// demande confirmation (au mieux : le bac \xE0 sable Apps Script peut ne pas relayer l'alerte).\nconst SILENT_CALLS = ['searchPeople', 'getCurrentUser'];\nconst pendingCalls = { read: 0, write: 0 };\nlet busyTimer = null;\nfunction trackCall(name, delta) {\n  if (SILENT_CALLS.indexOf(name) >= 0) return;\n  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;\n  clearTimeout(busyTimer);\n  const el = document.getElementById('busyIndicator');\n  const overlay = document.getElementById('loadingOverlay');\n  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;\n  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }\n  // Court d\xE9lai avant d'appara\xEEtre : une r\xE9ponse rapide ne fait pas clignoter la pastille.\n  busyTimer = setTimeout(() => {\n    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');\n    el.hidden = false;\n  }, el.hidden ? 300 : 0);\n}\nwindow.addEventListener('beforeunload', e => {\n  if (!pendingCalls.write) return;\n  e.preventDefault();\n  e.returnValue = '';\n});\n\n/** Bouton dont l'action attend le serveur : d\xE9sactiv\xE9 (pas de double envoi) et un spinner. */\nfunction setBusy(btn, on) {\n  btn.disabled = !!on;\n  btn.classList.toggle('is-busy', !!on);\n  btn.setAttribute('aria-busy', on ? 'true' : 'false');\n}\n\nfunction run(name) {\n  const args = Array.prototype.slice.call(arguments, 1);\n  trackCall(name, 1);\n  return new Promise((resolve, reject) => {\n    const settle = fn => value => { trackCall(name, -1); fn(value); };\n    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));\n    runner['api_' + name].apply(runner, args);\n  });\n}\n\nfunction failure(err) {\n  showToast(t('error', { message: (err && err.message) || String(err) }), true);\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null || str === '') return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nlet toastTimer = null;\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  clearTimeout(toastTimer);\n  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);\n}\n\nfunction appUrl(params) {\n  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';\n  const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');\n  return base + (q ? (base.indexOf('?') >= 0 ? '&' : '?') + q : '');\n}\n\n// --- \xC9tat -----------------------------------------------------------------------\n\nlet sessionInfo = null;\nlet users = [];\nlet selected = null; // ProjectInfo du projet ouvert\nlet tags = [];\n\nconst isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');\n\nfunction boot() {\n  applyTranslations();\n  document.getElementById('backLink').href = appUrl();\n  wire();\n  run('getSession').then(s => {\n    sessionInfo = s;\n    document.getElementById('adminLoading').hidden = true;\n    if (s.setupError) { showError(s.setupError); return; }\n    const managed = s.projects.filter(p => p.role === 'admin');\n    if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }\n    document.getElementById('adminSidebar').hidden = false;\n    document.getElementById('navNewProject').hidden = !isGlobalAdmin();\n    document.getElementById('appGroup').hidden = !isGlobalAdmin();\n    renderProjectList();\n    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);\n    const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();\n    const first = managed.find(p => p.code === wanted) || managed[0];\n    if (first) openProject(first.code);\n    else showView(isGlobalAdmin() ? 'newProject' : 'empty');\n  }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });\n}\n\nfunction showError(message) {\n  const box = document.getElementById('adminError');\n  box.textContent = message;\n  box.hidden = false;\n}\n\n// --- Projets --------------------------------------------------------------------\n\n/** Une seule section visible \xE0 droite ; l'entr\xE9e du menu correspondante est surlign\xE9e. */\nlet currentView = '';\nfunction showView(name) {\n  currentView = name;\n  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {\n    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;\n  });\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));\n  document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');\n  if (name !== 'project') { selected = null; renderProjectList(); }\n}\n\nfunction renderProjectList() {\n  const box = document.getElementById('projectList');\n  const managed = sessionInfo.projects.filter(p => p.role === 'admin');\n  box.innerHTML = managed.length\n    ? managed.map(p => `<button type=\"button\" class=\"side-item${selected && selected.code === p.code ? ' active' : ''}\" data-code=\"${escapeHtml(p.code)}\">\n        <span class=\"side-dot\" style=\"background:${escapeHtml(p.color || '#8590a2')}\"></span><span class=\"side-label\">${escapeHtml(p.name)}</span><span class=\"side-code\">${escapeHtml(p.code)}</span>\n      </button>`).join('')\n    : `<span class=\"side-empty\">${escapeHtml(t('admin.noProjects'))}</span>`;\n  box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));\n}\n\nfunction openProject(code) {\n  Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {\n    showView('project');\n    selected = project;\n    tags = list;\n    renderProjectList();\n    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';\n    const sheet = document.getElementById('projectSheetLink');\n    sheet.href = project.workbookUrl || '#';\n    sheet.hidden = !project.workbookUrl;\n    document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });\n    renderMembers();\n    renderTags();\n  }, failure);\n}\n\nfunction createProject(e) {\n  e.preventDefault();\n  const code = document.getElementById('newProjectCode').value.trim();\n  const name = document.getElementById('newProjectName').value.trim();\n  const color = document.getElementById('newProjectColor').value;\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  run('createProject', { code, name, color }).then(project => {\n    setBusy(btn, false);\n    e.target.reset();\n    showToast(t('admin.projectCreated', { code: project.code }));\n    return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });\n  }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Membres --------------------------------------------------------------------\n\nfunction renderMembers() {\n  const body = document.getElementById('membersBody');\n  const members = selected.members || [];\n  body.innerHTML = members.length ? members.map(m => `<tr>\n      <td>${escapeHtml(m.email)}${userName(m.email) ? ` <span class=\"admin-fixed\">${escapeHtml(userName(m.email))}</span>` : ''}</td>\n      <td><select data-email=\"${escapeHtml(m.email)}\">${['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === m.role ? ' selected' : ''}>${escapeHtml(t('prole.' + r))}</option>`).join('')}</select></td>\n      <td><button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(m.email)}\">${escapeHtml(t('admin.remove'))}</button></td>\n    </tr>`).join('') : `<tr><td colspan=\"3\" class=\"admin-empty\">${escapeHtml(t('admin.noMembers'))}</td></tr>`;\n  body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));\n  body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;\n    run('deleteMember', selected.code, b.dataset.remove).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n  }));\n  renderMemberChoices();\n}\n\nfunction userName(email) {\n  const u = users.find(x => x.email === email);\n  return u && u.name && u.name !== email ? u.name : '';\n}\n\n/** On n'inscrit que des utilisateurs actifs de l'app qui ne sont pas d\xE9j\xE0 membres. */\nfunction renderMemberChoices() {\n  const select = document.getElementById('newMemberEmail');\n  if (!selected) return;\n  const taken = new Set((selected.members || []).map(m => m.email));\n  const free = users.filter(u => u.active && !taken.has(u.email));\n  select.innerHTML = free.length\n    ? `<option value=\"\">${escapeHtml(t('admin.pickUser'))}</option>` + free.map(u => `<option value=\"${escapeHtml(u.email)}\">${escapeHtml(u.name && u.name !== u.email ? u.name + ' \xB7 ' + u.email : u.email)}</option>`).join('')\n    : `<option value=\"\">${escapeHtml(t('admin.noUserLeft'))}</option>`;\n}\n\nfunction saveMember(email, role) {\n  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n}\n\n// --- Tags -----------------------------------------------------------------------\n\nfunction renderTags() {\n  const list = document.getElementById('tagsList');\n  list.innerHTML = tags.length ? tags.map(tag => `<li>\n      <input type=\"color\" value=\"${escapeHtml(tag.color || '#dfe1e6')}\" data-id=\"${escapeHtml(tag.id)}\">\n      <span class=\"chip\" style=\"background:${escapeHtml(tag.color || '#dfe1e6')}\">${escapeHtml(tag.name)}</span>\n      <button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(tag.id)}\" data-name=\"${escapeHtml(tag.name)}\">${escapeHtml(t('admin.remove'))}</button>\n    </li>`).join('') : `<li class=\"admin-empty\">${escapeHtml(t('admin.noTags'))}</li>`;\n  list.querySelectorAll('input[type=color]').forEach(input => input.addEventListener('change', () => {\n    const tag = tags.find(x => x.id === input.dataset.id);\n    run('saveTag', selected.code, { id: tag.id, name: tag.name, color: input.value }).then(next => { tags = next; renderTags(); }, failure);\n  }));\n  list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;\n    run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);\n  }));\n}\n\nfunction addTag(e) {\n  e.preventDefault();\n  const name = document.getElementById('newTagName').value.trim();\n  const color = document.getElementById('newTagColor').value;\n  const btn = e.target.querySelector('button');\n  if (!name || btn.disabled) return;\n  setBusy(btn, true);\n  run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Utilisateurs ---------------------------------------------------------------\n\nfunction renderUsers() {\n  const body = document.getElementById('usersBody');\n  body.innerHTML = users.map(u => `<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td><select data-email=\"${escapeHtml(u.email)}\" data-field=\"role\"${isGlobalAdmin() ? '' : ' disabled'}>\n        ${['admin', 'member'].map(r => `<option value=\"${r}\"${r === u.role ? ' selected' : ''}>${escapeHtml(t('role.' + r))}</option>`).join('')}\n      </select></td>\n      <td><input type=\"checkbox\" data-email=\"${escapeHtml(u.email)}\" data-field=\"active\"${u.active ? ' checked' : ''}${isGlobalAdmin() ? '' : ' disabled'}></td>\n    </tr>`).join('');\n  body.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {\n    const u = users.find(x => x.email === el.dataset.email);\n    const input = { email: u.email, name: u.name, role: u.role, active: u.active };\n    input[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;\n    saveUser(input);\n  }));\n}\n\nfunction saveUser(input, form) {\n  return run('saveUser', input).then(list => {\n    users = list;\n    renderUsers();\n    renderMemberChoices();\n    if (form) form.reset();\n    showToast(t('admin.saved'));\n  }, err => { failure(err); renderUsers(); });\n}\n\nfunction addUser(e) {\n  e.preventDefault();\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  saveUser({\n    email: document.getElementById('newUserEmail').value.trim(),\n    name: document.getElementById('newUserName').value.trim(),\n    role: document.getElementById('newUserRole').value,\n    active: true\n  }, e.target).then(() => setBusy(btn, false));\n}\n\n/** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */\nlet searchTimer = null;\nconst directory = new Map();\nfunction searchDirectory(value) {\n  clearTimeout(searchTimer);\n  const known = directory.get(value);\n  if (known) { document.getElementById('newUserName').value = known; return; }\n  if (String(value).trim().length < 2 || value.indexOf('@') >= 0) return;\n  searchTimer = setTimeout(() => run('searchPeople', value).then(res => {\n    const list = document.getElementById('directoryList');\n    list.innerHTML = ((res && res.people) || []).map(p => {\n      directory.set(p.email, p.name);\n      return `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`;\n    }).join('');\n  }, () => undefined), 250);\n}\n\n// --- Classeurs ------------------------------------------------------------------\n\nfunction checkWorkbooks(apply) {\n  const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];\n  buttons.forEach(b => { b.disabled = true; });\n  setBusy(buttons[apply ? 1 : 0], true);\n  run('checkWorkbooks', apply).then(res => {\n    buttons.forEach(b => setBusy(b, false));\n    const body = document.getElementById('workbooksBody');\n    body.innerHTML = res.projects.map(p => {\n      let state;\n      if (p.error) state = `<span class=\"admin-bad\">${escapeHtml(p.error)}</span>`;\n      else if (p.upToDate) state = escapeHtml(t('admin.upToDate')) + (p.applied && p.applied.length ? ` \xB7 ${escapeHtml(t('admin.applied', { list: p.applied.join(' ; ') }))}` : '');\n      else {\n        const missing = Object.keys(p.missing || {}).map(tab => tab + ' (' + p.missing[tab].join(', ') + ')');\n        state = `<span class=\"admin-bad\">${escapeHtml(missing.length ? t('admin.missing', { list: missing.join(' ; ') }) : t('admin.behind', { version: p.version, target: res.schemaVersion }))}</span>`;\n      }\n      return `<tr><td>${escapeHtml(p.name)} <span class=\"admin-fixed\">${escapeHtml(p.code)}</span></td><td>${p.version === undefined ? '' : p.version + ' / ' + res.schemaVersion}</td><td>${state}</td></tr>`;\n    }).join('');\n    document.getElementById('workbooksTable').hidden = false;\n    document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);\n  }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });\n}\n\nfunction wire() {\n  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {\n    currentLang = b.getAttribute('data-lang');\n    try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }\n    applyTranslations();\n    if (sessionInfo) { renderProjectList(); renderUsers(); }\n    if (selected) { renderMembers(); renderTags(); }\n  }));\n  document.getElementById('newProjectForm').addEventListener('submit', createProject);\n  document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));\n  document.getElementById('memberForm').addEventListener('submit', e => {\n    e.preventDefault();\n    const email = document.getElementById('newMemberEmail').value;\n    const btn = e.target.querySelector('button');\n    if (!email || btn.disabled) return;\n    setBusy(btn, true);\n    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));\n  });\n  document.getElementById('tagForm').addEventListener('submit', addTag);\n  document.getElementById('userForm').addEventListener('submit', addUser);\n  document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));\n  document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));\n  document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));\n}\n\nboot();\n";
+  var admin_default3 = "// Administration de `projects` (DECISIONS.md D-030) : projets et leurs membres\n// et tags, utilisateurs de l'application, mod\xE8le des classeurs. Chaque appel\n// est rev\xE9rifi\xE9 c\xF4t\xE9 serveur ; la page ne fait que masquer ce qui serait refus\xE9.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour aux projets',\n    'admin.loading': 'Chargement\u2026',\n    'busy.loading': 'Chargement\u2026',\n    'busy.saving': 'Enregistrement\u2026',\n    'admin.projects': 'Projets',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Choisis une entr\xE9e dans le menu.',\n    'admin.projectsHint': 'Un projet = un classeur partag\xE9 dans Drive. Choisis-en un pour g\xE9rer ses membres et ses tags.',\n    'admin.codePlaceholder': 'Code (ex. MIGR)',\n    'admin.projectNamePlaceholder': 'Nom du projet',\n    'admin.createProject': 'Cr\xE9er le projet',\n    'admin.projectCreated': 'Projet {code} cr\xE9\xE9.',\n    'admin.noProjects': 'Aucun projet que tu administres.',\n    'admin.openSheet': 'Ouvrir le classeur',\n    'admin.openBoard': 'Ouvrir le tableau',\n    'admin.members': 'Membres',\n    'admin.membersHint': 'Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur : \xE9diteur pour admin et \xE9diteur, lecteur sinon.',\n    'admin.notManager': 'Seuls les admins de ce projet voient et g\xE8rent ses membres.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.noUserLeft': 'Tous les utilisateurs actifs sont d\xE9j\xE0 membres.',\n    'admin.remove': 'Retirer',\n    'admin.confirmRemoveMember': 'Retirer {email} de ce projet (et du partage du classeur) ?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Propos\xE9s sur les cartes du projet. Un tag retir\xE9 reste sur les cartes qui l\\'ont d\xE9j\xE0.',\n    'admin.tagPlaceholder': 'Nouveau tag',\n    'admin.addTag': 'Ajouter',\n    'admin.noTags': 'Aucun tag.',\n    'admin.confirmRemoveTag': 'Retirer le tag \xAB {name} \xBB ?',\n    'admin.workingDays': 'Jours travaill\xE9s',\n    'admin.workingDaysHint': 'Dur\xE9es et d\xE9calages des liens du Gantt se comptent en jours travaill\xE9s. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.',\n    'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',\n    'admin.save': 'Enregistrer',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout et voit tous les projets ; un membre ne voit que ceux o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.workbooks': 'Mod\xE8le des classeurs',\n    'admin.workbooksHint': 'Apr\xE8s une mise \xE0 jour de l\\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\\'est jamais supprim\xE9.',\n    'admin.check': 'V\xE9rifier les classeurs',\n    'admin.upgrade': 'Tout mettre \xE0 jour',\n    'admin.project': 'Projet',\n    'admin.version': 'Version',\n    'admin.state': '\xC9tat',\n    'admin.upToDate': '\xC0 jour',\n    'admin.missing': 'Manque : {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Mis \xE0 jour : {list}',\n    'admin.saved': 'Enregistr\xE9.',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Admin du projet',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'error': 'Erreur : {message}'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to projects',\n    'admin.loading': 'Loading\u2026',\n    'busy.loading': 'Loading\u2026',\n    'busy.saving': 'Saving\u2026',\n    'admin.projects': 'Projects',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Pick an entry in the menu.',\n    'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',\n    'admin.codePlaceholder': 'Code (e.g. MIGR)',\n    'admin.projectNamePlaceholder': 'Project name',\n    'admin.createProject': 'Create project',\n    'admin.projectCreated': 'Project {code} created.',\n    'admin.noProjects': 'No project you administer.',\n    'admin.openSheet': 'Open the workbook',\n    'admin.openBoard': 'Open the board',\n    'admin.members': 'Members',\n    'admin.membersHint': 'The role is also applied to the workbook\\'s Drive sharing: editor for admins and editors, viewer otherwise.',\n    'admin.notManager': 'Only this project\\'s admins see and manage its members.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.noUserLeft': 'Every active user is already a member.',\n    'admin.remove': 'Remove',\n    'admin.confirmRemoveMember': 'Remove {email} from this project (and from the workbook\\'s sharing)?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Offered on the project\\'s cards. A removed tag stays on cards that already have it.',\n    'admin.tagPlaceholder': 'New tag',\n    'admin.addTag': 'Add',\n    'admin.noTags': 'No tags.',\n    'admin.confirmRemoveTag': 'Remove tag \"{name}\"?',\n    'admin.workingDays': 'Working days',\n    'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',\n    'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',\n    'admin.save': 'Save',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.workbooks': 'Workbook model',\n    'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',\n    'admin.check': 'Check workbooks',\n    'admin.upgrade': 'Update all',\n    'admin.project': 'Project',\n    'admin.version': 'Version',\n    'admin.state': 'State',\n    'admin.upToDate': 'Up to date',\n    'admin.missing': 'Missing: {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Updated: {list}',\n    'admin.saved': 'Saved.',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project admin',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'error': 'Error: {message}'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let s = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });\n  return s;\n}\n\nfunction applyTranslations() {\n  document.documentElement.lang = currentLang;\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });\n  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });\n  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));\n}\n\n// Sheets r\xE9pond souvent en plusieurs secondes : une pastille signale chaque appel en cours\n// (\xAB Enregistrement\u2026 \xBB d\xE8s qu'une \xE9criture attend), et quitter la page pendant une \xE9criture\n// demande confirmation (au mieux : le bac \xE0 sable Apps Script peut ne pas relayer l'alerte).\nconst SILENT_CALLS = ['searchPeople', 'getCurrentUser'];\nconst pendingCalls = { read: 0, write: 0 };\nlet busyTimer = null;\nfunction trackCall(name, delta) {\n  if (SILENT_CALLS.indexOf(name) >= 0) return;\n  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;\n  clearTimeout(busyTimer);\n  const el = document.getElementById('busyIndicator');\n  const overlay = document.getElementById('loadingOverlay');\n  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;\n  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }\n  // Court d\xE9lai avant d'appara\xEEtre : une r\xE9ponse rapide ne fait pas clignoter la pastille.\n  busyTimer = setTimeout(() => {\n    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');\n    el.hidden = false;\n  }, el.hidden ? 300 : 0);\n}\nwindow.addEventListener('beforeunload', e => {\n  if (!pendingCalls.write) return;\n  e.preventDefault();\n  e.returnValue = '';\n});\n\n/** Bouton dont l'action attend le serveur : d\xE9sactiv\xE9 (pas de double envoi) et un spinner. */\nfunction setBusy(btn, on) {\n  btn.disabled = !!on;\n  btn.classList.toggle('is-busy', !!on);\n  btn.setAttribute('aria-busy', on ? 'true' : 'false');\n}\n\nfunction run(name) {\n  const args = Array.prototype.slice.call(arguments, 1);\n  trackCall(name, 1);\n  return new Promise((resolve, reject) => {\n    const settle = fn => value => { trackCall(name, -1); fn(value); };\n    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));\n    runner['api_' + name].apply(runner, args);\n  });\n}\n\nfunction failure(err) {\n  showToast(t('error', { message: (err && err.message) || String(err) }), true);\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null || str === '') return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nlet toastTimer = null;\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  clearTimeout(toastTimer);\n  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);\n}\n\nfunction appUrl(params) {\n  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';\n  const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');\n  return base + (q ? (base.indexOf('?') >= 0 ? '&' : '?') + q : '');\n}\n\n// --- \xC9tat -----------------------------------------------------------------------\n\nlet sessionInfo = null;\nlet users = [];\nlet selected = null; // ProjectInfo du projet ouvert\nlet tags = [];\n\nconst isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');\n\nfunction boot() {\n  applyTranslations();\n  document.getElementById('backLink').href = appUrl();\n  wire();\n  run('getSession').then(s => {\n    sessionInfo = s;\n    document.getElementById('adminLoading').hidden = true;\n    if (s.setupError) { showError(s.setupError); return; }\n    const managed = s.projects.filter(p => p.role === 'admin');\n    if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }\n    document.getElementById('adminSidebar').hidden = false;\n    document.getElementById('navNewProject').hidden = !isGlobalAdmin();\n    document.getElementById('appGroup').hidden = !isGlobalAdmin();\n    renderProjectList();\n    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);\n    const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();\n    const first = managed.find(p => p.code === wanted) || managed[0];\n    if (first) openProject(first.code);\n    else showView(isGlobalAdmin() ? 'newProject' : 'empty');\n  }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });\n}\n\nfunction showError(message) {\n  const box = document.getElementById('adminError');\n  box.textContent = message;\n  box.hidden = false;\n}\n\n// --- Projets --------------------------------------------------------------------\n\n/** Une seule section visible \xE0 droite ; l'entr\xE9e du menu correspondante est surlign\xE9e. */\nlet currentView = '';\nfunction showView(name) {\n  currentView = name;\n  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {\n    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;\n  });\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));\n  document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');\n  if (name !== 'project') { selected = null; renderProjectList(); }\n}\n\nfunction renderProjectList() {\n  const box = document.getElementById('projectList');\n  const managed = sessionInfo.projects.filter(p => p.role === 'admin');\n  box.innerHTML = managed.length\n    ? managed.map(p => `<button type=\"button\" class=\"side-item${selected && selected.code === p.code ? ' active' : ''}\" data-code=\"${escapeHtml(p.code)}\">\n        <span class=\"side-dot\" style=\"background:${escapeHtml(p.color || '#8590a2')}\"></span><span class=\"side-label\">${escapeHtml(p.name)}</span><span class=\"side-code\">${escapeHtml(p.code)}</span>\n      </button>`).join('')\n    : `<span class=\"side-empty\">${escapeHtml(t('admin.noProjects'))}</span>`;\n  box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));\n}\n\nfunction openProject(code) {\n  Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {\n    showView('project');\n    selected = project;\n    tags = list;\n    renderProjectList();\n    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';\n    const sheet = document.getElementById('projectSheetLink');\n    sheet.href = project.workbookUrl || '#';\n    sheet.hidden = !project.workbookUrl;\n    document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });\n    renderMembers();\n    renderTags();\n    renderWorkingDays();\n  }, failure);\n}\n\n// --- Jours travaill\xE9s (D-032) --------------------------------------------------\n\nfunction renderWorkingDays() {\n  const days = selected.workingDays || [1, 2, 3, 4, 5];\n  const names = t('admin.weekdays').split(',');\n  document.getElementById('workingDaysBoxes').innerHTML = names.map((name, i) => `<label class=\"admin-weekday\">\n      <input type=\"checkbox\" value=\"${i + 1}\"${days.indexOf(i + 1) >= 0 ? ' checked' : ''}> ${escapeHtml(name)}\n    </label>`).join('');\n}\n\nfunction saveWorkingDays(e) {\n  e.preventDefault();\n  const days = Array.from(document.querySelectorAll('#workingDaysBoxes input:checked')).map(b => Number(b.value));\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  run('saveProjectSettings', selected.code, { workingDays: days }).then(project => {\n    setBusy(btn, false);\n    selected.workingDays = project.workingDays;\n    renderWorkingDays();\n    showToast(t('admin.saved'));\n  }, err => { setBusy(btn, false); failure(err); renderWorkingDays(); });\n}\n\nfunction createProject(e) {\n  e.preventDefault();\n  const code = document.getElementById('newProjectCode').value.trim();\n  const name = document.getElementById('newProjectName').value.trim();\n  const color = document.getElementById('newProjectColor').value;\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  run('createProject', { code, name, color }).then(project => {\n    setBusy(btn, false);\n    e.target.reset();\n    showToast(t('admin.projectCreated', { code: project.code }));\n    return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });\n  }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Membres --------------------------------------------------------------------\n\nfunction renderMembers() {\n  const body = document.getElementById('membersBody');\n  const members = selected.members || [];\n  body.innerHTML = members.length ? members.map(m => `<tr>\n      <td>${escapeHtml(m.email)}${userName(m.email) ? ` <span class=\"admin-fixed\">${escapeHtml(userName(m.email))}</span>` : ''}</td>\n      <td><select data-email=\"${escapeHtml(m.email)}\">${['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === m.role ? ' selected' : ''}>${escapeHtml(t('prole.' + r))}</option>`).join('')}</select></td>\n      <td><button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(m.email)}\">${escapeHtml(t('admin.remove'))}</button></td>\n    </tr>`).join('') : `<tr><td colspan=\"3\" class=\"admin-empty\">${escapeHtml(t('admin.noMembers'))}</td></tr>`;\n  body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));\n  body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;\n    run('deleteMember', selected.code, b.dataset.remove).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n  }));\n  renderMemberChoices();\n}\n\nfunction userName(email) {\n  const u = users.find(x => x.email === email);\n  return u && u.name && u.name !== email ? u.name : '';\n}\n\n/** On n'inscrit que des utilisateurs actifs de l'app qui ne sont pas d\xE9j\xE0 membres. */\nfunction renderMemberChoices() {\n  const select = document.getElementById('newMemberEmail');\n  if (!selected) return;\n  const taken = new Set((selected.members || []).map(m => m.email));\n  const free = users.filter(u => u.active && !taken.has(u.email));\n  select.innerHTML = free.length\n    ? `<option value=\"\">${escapeHtml(t('admin.pickUser'))}</option>` + free.map(u => `<option value=\"${escapeHtml(u.email)}\">${escapeHtml(u.name && u.name !== u.email ? u.name + ' \xB7 ' + u.email : u.email)}</option>`).join('')\n    : `<option value=\"\">${escapeHtml(t('admin.noUserLeft'))}</option>`;\n}\n\nfunction saveMember(email, role) {\n  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n}\n\n// --- Tags -----------------------------------------------------------------------\n\nfunction renderTags() {\n  const list = document.getElementById('tagsList');\n  list.innerHTML = tags.length ? tags.map(tag => `<li>\n      <input type=\"color\" value=\"${escapeHtml(tag.color || '#dfe1e6')}\" data-id=\"${escapeHtml(tag.id)}\">\n      <span class=\"chip\" style=\"background:${escapeHtml(tag.color || '#dfe1e6')}\">${escapeHtml(tag.name)}</span>\n      <button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(tag.id)}\" data-name=\"${escapeHtml(tag.name)}\">${escapeHtml(t('admin.remove'))}</button>\n    </li>`).join('') : `<li class=\"admin-empty\">${escapeHtml(t('admin.noTags'))}</li>`;\n  list.querySelectorAll('input[type=color]').forEach(input => input.addEventListener('change', () => {\n    const tag = tags.find(x => x.id === input.dataset.id);\n    run('saveTag', selected.code, { id: tag.id, name: tag.name, color: input.value }).then(next => { tags = next; renderTags(); }, failure);\n  }));\n  list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;\n    run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);\n  }));\n}\n\nfunction addTag(e) {\n  e.preventDefault();\n  const name = document.getElementById('newTagName').value.trim();\n  const color = document.getElementById('newTagColor').value;\n  const btn = e.target.querySelector('button');\n  if (!name || btn.disabled) return;\n  setBusy(btn, true);\n  run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Utilisateurs ---------------------------------------------------------------\n\nfunction renderUsers() {\n  const body = document.getElementById('usersBody');\n  body.innerHTML = users.map(u => `<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td><select data-email=\"${escapeHtml(u.email)}\" data-field=\"role\"${isGlobalAdmin() ? '' : ' disabled'}>\n        ${['admin', 'member'].map(r => `<option value=\"${r}\"${r === u.role ? ' selected' : ''}>${escapeHtml(t('role.' + r))}</option>`).join('')}\n      </select></td>\n      <td><input type=\"checkbox\" data-email=\"${escapeHtml(u.email)}\" data-field=\"active\"${u.active ? ' checked' : ''}${isGlobalAdmin() ? '' : ' disabled'}></td>\n    </tr>`).join('');\n  body.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {\n    const u = users.find(x => x.email === el.dataset.email);\n    const input = { email: u.email, name: u.name, role: u.role, active: u.active };\n    input[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;\n    saveUser(input);\n  }));\n}\n\nfunction saveUser(input, form) {\n  return run('saveUser', input).then(list => {\n    users = list;\n    renderUsers();\n    renderMemberChoices();\n    if (form) form.reset();\n    showToast(t('admin.saved'));\n  }, err => { failure(err); renderUsers(); });\n}\n\nfunction addUser(e) {\n  e.preventDefault();\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  saveUser({\n    email: document.getElementById('newUserEmail').value.trim(),\n    name: document.getElementById('newUserName').value.trim(),\n    role: document.getElementById('newUserRole').value,\n    active: true\n  }, e.target).then(() => setBusy(btn, false));\n}\n\n/** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */\nlet searchTimer = null;\nconst directory = new Map();\nfunction searchDirectory(value) {\n  clearTimeout(searchTimer);\n  const known = directory.get(value);\n  if (known) { document.getElementById('newUserName').value = known; return; }\n  if (String(value).trim().length < 2 || value.indexOf('@') >= 0) return;\n  searchTimer = setTimeout(() => run('searchPeople', value).then(res => {\n    const list = document.getElementById('directoryList');\n    list.innerHTML = ((res && res.people) || []).map(p => {\n      directory.set(p.email, p.name);\n      return `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`;\n    }).join('');\n  }, () => undefined), 250);\n}\n\n// --- Classeurs ------------------------------------------------------------------\n\nfunction checkWorkbooks(apply) {\n  const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];\n  buttons.forEach(b => { b.disabled = true; });\n  setBusy(buttons[apply ? 1 : 0], true);\n  run('checkWorkbooks', apply).then(res => {\n    buttons.forEach(b => setBusy(b, false));\n    const body = document.getElementById('workbooksBody');\n    body.innerHTML = res.projects.map(p => {\n      let state;\n      if (p.error) state = `<span class=\"admin-bad\">${escapeHtml(p.error)}</span>`;\n      else if (p.upToDate) state = escapeHtml(t('admin.upToDate')) + (p.applied && p.applied.length ? ` \xB7 ${escapeHtml(t('admin.applied', { list: p.applied.join(' ; ') }))}` : '');\n      else {\n        const missing = Object.keys(p.missing || {}).map(tab => tab + ' (' + p.missing[tab].join(', ') + ')');\n        state = `<span class=\"admin-bad\">${escapeHtml(missing.length ? t('admin.missing', { list: missing.join(' ; ') }) : t('admin.behind', { version: p.version, target: res.schemaVersion }))}</span>`;\n      }\n      return `<tr><td>${escapeHtml(p.name)} <span class=\"admin-fixed\">${escapeHtml(p.code)}</span></td><td>${p.version === undefined ? '' : p.version + ' / ' + res.schemaVersion}</td><td>${state}</td></tr>`;\n    }).join('');\n    document.getElementById('workbooksTable').hidden = false;\n    document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);\n  }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });\n}\n\nfunction wire() {\n  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {\n    currentLang = b.getAttribute('data-lang');\n    try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }\n    applyTranslations();\n    if (sessionInfo) { renderProjectList(); renderUsers(); }\n    if (selected) { renderMembers(); renderTags(); }\n  }));\n  document.getElementById('newProjectForm').addEventListener('submit', createProject);\n  document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));\n  document.getElementById('memberForm').addEventListener('submit', e => {\n    e.preventDefault();\n    const email = document.getElementById('newMemberEmail').value;\n    const btn = e.target.querySelector('button');\n    if (!email || btn.disabled) return;\n    setBusy(btn, true);\n    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));\n  });\n  document.getElementById('tagForm').addEventListener('submit', addTag);\n  document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);\n  document.getElementById('userForm').addEventListener('submit', addUser);\n  document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));\n  document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));\n  document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));\n}\n\nboot();\n";
 
   // ../core/src/errors/index.ts
   var AppError = class extends Error {
@@ -8215,15 +8272,63 @@ ${stack}`
   var ACTIVITY_SHEET = "Activity";
   var ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
   var VERSIONS_SHEET = "Versions";
+  var SETTINGS_SHEET = "Settings";
+  var SETTINGS_HEADERS = ["Key", "Value"];
   var PROJECT_SHEETS = [
     [TASKS_SHEET, TASKS_HEADERS],
     [MEMBERS_SHEET, MEMBERS_HEADERS],
     [TAGS_SHEET, TAGS_HEADERS],
     [ACTIVITY_SHEET, ACTIVITY_HEADERS],
-    [VERSIONS_SHEET, VERSIONS_HEADERS]
+    [VERSIONS_SHEET, VERSIONS_HEADERS],
+    [SETTINGS_SHEET, SETTINGS_HEADERS]
   ];
   var PROJECT_WORKBOOK_PREFIX = "MyAssistant_Project_";
   var CENTRAL_WORKBOOK_NAME = "MyAssistant_Projects_Central";
+
+  // src/model/calendar.ts
+  var WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+  var DEFAULT_WORKING_DAYS = [1, 2, 3, 4, 5];
+  function parseWorkingDays(value) {
+    const raw = Array.isArray(value) ? value : String(value === void 0 || value === null ? "" : value).split(/[,;\s]+/);
+    const days2 = WEEKDAYS.filter((d) => raw.some((v) => String(v).trim() !== "" && Number(v) === d));
+    return days2.length ? days2 : DEFAULT_WORKING_DAYS.slice();
+  }
+  var formatWorkingDays = (days2) => parseWorkingDays(days2).join(",");
+  var DAY_MS = 864e5;
+  function dayNum(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
+  }
+  function workCalendar(workingDays) {
+    const days2 = workingDays ? parseWorkingDays(workingDays) : WEEKDAYS.slice();
+    const works = WEEKDAYS.map((d) => days2.indexOf(d) >= 0);
+    const perWeek = days2.length;
+    const prefix = [0];
+    works.forEach((w, r) => prefix.push(prefix[r] + (w ? 1 : 0)));
+    const before = (n) => {
+      const m = n + 3;
+      const weeks = Math.floor(m / 7);
+      return weeks * perWeek + prefix[m - weeks * 7];
+    };
+    return {
+      startIdx(iso) {
+        const n = dayNum(iso);
+        return n === null ? null : before(n);
+      },
+      endIdx(iso) {
+        const n = dayNum(iso);
+        return n === null ? null : before(n + 1) - 1;
+      },
+      fromIdx(i) {
+        const weeks = Math.floor(i / perWeek);
+        const rem = i - weeks * perWeek;
+        let r = 0;
+        while (!(works[r] && prefix[r] === rem)) r++;
+        return new Date((weeks * 7 + r - 3) * DAY_MS).toISOString().slice(0, 10);
+      }
+    };
+  }
+  var ALL_DAYS = workCalendar();
 
   // src/service/sheets.ts
   function readRows(ss, name, headers) {
@@ -8290,6 +8395,11 @@ ${stack}`
       version: 3,
       summary: "Onglet \xAB Versions \xBB (versions fig\xE9es du planning).",
       apply: (ops) => ops.ensureColumns(VERSIONS_SHEET, VERSIONS_HEADERS)
+    },
+    {
+      version: 4,
+      summary: "Onglet \xAB Settings \xBB (r\xE9glages du projet : jours travaill\xE9s).",
+      apply: (ops) => ops.ensureColumns(SETTINGS_SHEET, SETTINGS_HEADERS)
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -8402,13 +8512,21 @@ ${stack}`
   function forgetCentral() {
     cacheRemove(centralKey());
   }
+  var WORKING_DAYS_KEY = "workingDays";
+  function readSettings(ss) {
+    return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter((r) => String(r[0] || "").trim());
+  }
+  function readWorkingDays(ss) {
+    const row = readSettings(ss).find((r) => String(r[0]).trim() === WORKING_DAYS_KEY);
+    return parseWorkingDays(row ? row[1] : "");
+  }
   function workbookData(ss, fresh) {
     const key = workbookKey(ss.getId());
     if (!fresh) {
       const hit = cacheGet(key);
       if (hit) return hit;
     }
-    const data = { members: readMembers(ss), version: readSchemaVersion(ss) };
+    const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss) };
     cachePut(key, data);
     return data;
   }
@@ -8522,6 +8640,7 @@ ${stack}`
     cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
     return out;
   }
+  var calendarOf = (p) => workCalendar(p.workingDays);
   function openProject(codeValue, fresh = false) {
     const code = normalizeCode(codeValue);
     let { users, registry } = centralData(fresh);
@@ -8549,7 +8668,7 @@ ${stack}`
       withLock(() => upgradeWorkbook(ss));
       forgetWorkbook(entry.workbookId);
     }
-    return { entry, ss, users, members: wb.members, role };
+    return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays) };
   }
   function info(p) {
     return {
@@ -8558,6 +8677,7 @@ ${stack}`
       color: p.entry.color,
       role: p.role,
       workbookUrl: p.ss.getUrl(),
+      workingDays: p.workingDays,
       members: canManage(p.role) ? p.members : []
     };
   }
@@ -8597,7 +8717,7 @@ ${stack}`
       forgetCentral();
       const file = DriveApp.getFileById(ss.getId());
       users.filter((u) => u.active && u.role === "admin" && u.email !== by).forEach((u) => file.addEditor(u.email));
-      return { entry, ss, users, members: readMembers(ss), role: "admin" };
+      return { entry, ss, users, members: readMembers(ss), role: "admin", workingDays: parseWorkingDays("") };
     });
     forgetProjects();
     return info(result);
@@ -8622,6 +8742,21 @@ ${stack}`
         }
       }
     }
+  }
+  function saveProjectSettings(code, input) {
+    return withLock(() => {
+      const p = openProject(code, true);
+      if (!canManage(p.role)) throw new Error("R\xE9serv\xE9 aux administrateurs de ce projet.");
+      const rows = readSettings(p.ss);
+      if (input.workingDays !== void 0) {
+        const days2 = (input.workingDays || []).map(Number).filter((d) => d >= 1 && d <= 7);
+        if (!days2.length) throw new Error("Choisis au moins un jour travaill\xE9.");
+        const kept = rows.filter((r) => String(r[0]).trim() !== WORKING_DAYS_KEY);
+        writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat([[WORKING_DAYS_KEY, formatWorkingDays(days2)]]));
+      }
+      forgetWorkbook(p.entry.workbookId);
+      return info(openProject(code, true));
+    });
   }
   function changeMembers(code, change) {
     return withLock(() => {
@@ -8783,15 +8918,7 @@ ${stack}`
   }
 
   // src/model/schedule.ts
-  var DAY_MS = 864e5;
-  function dayNum(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
-  }
-  function isoOf(n) {
-    return new Date(n * DAY_MS).toISOString().slice(0, 10);
-  }
-  function graph(tasks) {
+  function graph(tasks, cal) {
     const byId = /* @__PURE__ */ new Map();
     tasks.filter((t) => t.inPlanning).forEach((t) => {
       let start = t.start || "";
@@ -8809,7 +8936,7 @@ ${stack}`
         if (byId.has(d.id)) dependents.set(d.id, (dependents.get(d.id) || []).concat(task.id));
       });
     });
-    return { byId, kids, dependents };
+    return { cal, byId, kids, dependents };
   }
   function span(g, id, seen = /* @__PURE__ */ new Set()) {
     const none = { start: "", end: "" };
@@ -8831,21 +8958,21 @@ ${stack}`
     deps.forEach((d) => {
       if (d.id === selfId || !g.byId.has(d.id)) return;
       const s3 = span(g, d.id);
-      const ps = dayNum(s3.start);
-      const pe = dayNum(s3.end);
+      const ps = g.cal.startIdx(s3.start);
+      const pe = g.cal.endIdx(s3.end);
       if (ps === null || pe === null) return;
       const day = d.type === "FS" ? pe + (milestone ? 0 : 1) + d.lag : d.type === "SS" ? ps + d.lag : d.type === "FF" ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (!best || day > best.day) best = { day, by: d };
     });
     return best;
   }
-  function lengthOf(start, end) {
-    const s3 = dayNum(start);
-    const e = dayNum(end);
+  function lengthOf(cal, start, end) {
+    const s3 = cal.startIdx(start);
+    const e = cal.endIdx(end);
     return s3 === null || e === null ? 0 : Math.max(0, e - s3);
   }
-  function cascade(tasks, seedIds, includeSeed) {
-    const g = graph(tasks);
+  function cascade(tasks, seedIds, includeSeed, cal = ALL_DAYS) {
+    const g = graph(tasks, cal);
     const parentOf = (id) => {
       const n = g.byId.get(id);
       return n && n.task.parentId && g.byId.has(n.task.parentId) ? n.task.parentId : "";
@@ -8872,11 +8999,11 @@ ${stack}`
       affected.forEach((id) => {
         const node = g.byId.get(id);
         if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
-        const len = lengthOf(node.start, node.end);
+        const len = node.task.milestone ? 0 : lengthOf(cal, node.start, node.end);
         const e = earliest(g, node.deps, len, id, !!node.task.milestone);
-        if (!e || e.day === dayNum(node.start)) return;
-        node.start = isoOf(e.day);
-        node.end = isoOf(e.day + len);
+        if (!e || e.day === cal.startIdx(node.start)) return;
+        node.start = cal.fromIdx(e.day);
+        node.end = cal.fromIdx(e.day + len);
         moved.set(id, { id, start: node.start, end: node.end });
         changed = true;
       });
@@ -8884,20 +9011,19 @@ ${stack}`
     }
     return Array.from(moved.values());
   }
-  function placeByDuration(tasks, dependencies, days2, fallback, milestone = false) {
-    const g = graph(tasks);
+  function placeByDuration(tasks, dependencies, days2, fallback, milestone = false, cal = ALL_DAYS) {
+    const g = graph(tasks, cal);
     const len = milestone ? 0 : Math.max(1, Math.round(days2)) - 1;
     const e = earliest(g, parseDeps(dependencies), len, "", milestone);
-    const start = e ? isoOf(e.day) : fallback;
-    const s3 = dayNum(start);
-    return { start, end: s3 === null ? "" : isoOf(s3 + len) };
+    const s3 = e ? e.day : cal.startIdx(fallback);
+    return s3 === null ? { start: fallback, end: "" } : { start: cal.fromIdx(s3), end: cal.fromIdx(s3 + len) };
   }
-  function absorbMove(tasks, id, start, end, dependencies, milestone = false) {
-    const g = graph(tasks.filter((t) => t.id !== id));
+  function absorbMove(tasks, id, start, end, dependencies, milestone = false, cal = ALL_DAYS) {
+    const g = graph(tasks.filter((t) => t.id !== id), cal);
     const deps = parseDeps(dependencies, id);
-    const s3 = dayNum(start);
+    const s3 = cal.startIdx(start);
     if (s3 === null) return null;
-    const e = earliest(g, deps, milestone ? 0 : lengthOf(start, end), id, milestone);
+    const e = earliest(g, deps, milestone ? 0 : lengthOf(cal, start, end), id, milestone);
     if (!e || e.day === s3) return null;
     const delta = s3 - e.day;
     return deps.map((d) => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));
@@ -9294,7 +9420,7 @@ ${stack}`
   function editable(code) {
     const p = openProject(code);
     if (!canEdit(p.role)) throw new Error("Lecture seule : tu es lecteur de ce projet.");
-    return { workbookId: p.entry.workbookId, ss: p.ss };
+    return { workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };
   }
   function readTags(ss) {
     return readRows(ss, TAGS_SHEET, TAGS_HEADERS).filter((r) => String(r[0] || "").trim()).map((r) => ({ id: String(r[0]).trim(), name: String(r[1] || "").trim(), color: String(r[2] || "").trim(), gmailLabelId: String(r[3] || "").trim() }));
@@ -9344,7 +9470,7 @@ ${stack}`
     });
   }
   function createTask(code, input) {
-    const { workbookId } = editable(code);
+    const { workbookId, cal } = editable(code);
     return withLock(() => {
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
@@ -9353,7 +9479,7 @@ ${stack}`
       if (parentId && !parent) throw new Error("T\xE2che parente introuvable.");
       if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plut\xF4t une liste de contr\xF4le \xE0 \xAB ${parent.title} \xBB.`);
       const inPlanning = input.inPlanning !== void 0 ? !!input.inPlanning : defaultInPlanning(input.origin || "kanban", parent);
-      const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), input, void 0, tasks, inPlanning), inPlanning);
+      const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), input, void 0, tasks, inPlanning, cal), inPlanning);
       const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
       const by = me();
@@ -9369,14 +9495,14 @@ ${stack}`
       });
       const log = [{ taskId: created.id, change: { field: "created", before: "", after: created.title } }];
       if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
-      const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by) : { log: [], count: 0, self: void 0 };
+      const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by, cal) : { log: [], count: 0, self: void 0 };
       log.push(...placed.log);
       logChanges(workbookId, log);
       return toPayload(placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created);
     });
   }
   function updateTask(code, id, input) {
-    const { workbookId } = editable(code);
+    const { workbookId, cal } = editable(code);
     return withLock(() => {
       const repo = tasksRepo(workbookId);
       const current = repo.findById(id);
@@ -9384,7 +9510,7 @@ ${stack}`
       const { parentId: _p, inPlanning: _i, ...rest } = input;
       const planned = input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning;
       const all = repo.findAll();
-      const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned), planned);
+      const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
@@ -9398,7 +9524,7 @@ ${stack}`
       const deps = patch.dependencies || current.dependencies || [];
       const moved = patch.start !== void 0 && !!patch.start && patch.start !== current.start;
       if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some((t) => t.parentId === id && t.inPlanning)) {
-        const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== void 0 ? patch.milestone : current.milestone));
+        const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== void 0 ? patch.milestone : current.milestone), cal);
         if (kept) patch.dependencies = kept;
       }
       const by = me();
@@ -9407,7 +9533,7 @@ ${stack}`
       const datesChanged = updated.start !== current.start || updated.end !== current.end;
       const linksChanged = (updated.dependencies || []).join(",") !== linksBefore;
       const lockChanged = isLocked(current) !== isLocked(updated) || !!current.milestone !== !!updated.milestone;
-      const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by) : { log: [], count: 0, self: void 0 };
+      const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by, cal) : { log: [], count: 0, self: void 0 };
       log.push(...pushed.log);
       if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
       const done = isDone(updated.state);
@@ -9424,18 +9550,18 @@ ${stack}`
       return res;
     });
   }
-  function withDurationDates(patch, input, current, all, planned) {
+  function withDurationDates(patch, input, current, all, planned, cal) {
     const merged = { ...current || {}, ...patch };
     const days2 = merged.milestone ? 1 : Math.round(Number(input.duration));
     if (!planned || !(days2 >= 1) || merged.start) return patch;
     if (current && all.some((t) => t.parentId === current.id && t.inPlanning && t.status !== "deleted")) return patch;
     const others = all.filter((t) => t.status !== "deleted" && (!current || t.id !== current.id)).map(toPayload);
-    return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today(), !!merged.milestone) };
+    return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today(), !!merged.milestone, cal) };
   }
-  function reschedule(repo, task, includeSelf, by) {
+  function reschedule(repo, task, includeSelf, by, cal) {
     if (!task.inPlanning) return { log: [], count: 0 };
     const all = repo.findAll();
-    const moves = cascade(all.map(toPayload), [task.id], includeSelf);
+    const moves = cascade(all.map(toPayload), [task.id], includeSelf, cal);
     if (!moves.length) return { log: [], count: 0 };
     const byId = new Map(all.map((t) => [t.id, t]));
     repo.updateMany(moves.map((m) => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));
@@ -9994,6 +10120,9 @@ ${stack}`
     },
     createProject(input) {
       return createProject(input);
+    },
+    saveProjectSettings(code, input) {
+      return saveProjectSettings(code, input || {});
     },
     saveMember(code, input) {
       return saveMember(code, input);
