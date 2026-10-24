@@ -155,6 +155,9 @@
 /* Libellé dans la barre : blanc + liseré sombre ; à droite de la barre : texte normal en gras. */
 .pg-host .gantt_task_content { color: #fff; font-weight: 600; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
 .pg-host .gantt_task_line .gantt_side_content { color: #172b4d; font-weight: 600; }
+/* Libellé à droite d'une barre trop courte : décalé au-delà du rond de fin, sinon il le recouvre
+   et on attrape le texte au lieu du rond en tirant une dépendance. */
+.pg-host .gantt_task_line .gantt_side_content.gantt_right { padding-left: 24px; }
 
 /* Fond du planning : glisser pour se déplacer (voir wireDom). */
 .pg-host .gantt_task { cursor: grab; }
