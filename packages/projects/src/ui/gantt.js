@@ -189,14 +189,15 @@
    * donne { start, end } (ISO, fin incluse) de la précédente. Même règle que
    * model/schedule.ts.
    */
-  function earliestDay(deps, len, span) {
+  function earliestDay(deps, len, span, milestone) {
     var best = null;
     deps.forEach(function (d) {
       var s = span(d.id);
       if (!s || !s.start || !s.end) return;
       var ps = dayNum(s.start);
       var pe = dayNum(s.end);
-      var day = d.type === 'FS' ? pe + 1 + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
+      // Un jalon (0 jour, comme dans MS Project) tombe le jour même de la fin de sa précédente.
+      var day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (best === null || day > best) best = day;
     });
     return best;
@@ -349,7 +350,7 @@
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
       var span = spanOf[r.id];
-      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; });
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; }, r.kind === 'milestone');
       if (e !== null && e > dayNum(r.start)) r.conflict = true;
     });
 
@@ -494,9 +495,12 @@
     var dur = {};
     leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
 
+    // Un jalon cible d'un lien fin → début tombe le jour de la fin de sa précédente, pas le lendemain.
+    var gap = function (e) { return e.type === 'FS' && byId[e.b].kind === 'milestone' ? -1 : 0; };
+
     // Début au plus tôt qu'une arête impose à sa cible (fins exclusives).
     var bound = function (e) {
-      return e.type === 'FS' ? ef[e.a] + e.lag : e.type === 'SS' ? es[e.a] + e.lag
+      return e.type === 'FS' ? ef[e.a] + e.lag + gap(e) : e.type === 'SS' ? es[e.a] + e.lag
         : e.type === 'FF' ? ef[e.a] + e.lag - dur[e.b] : es[e.a] + e.lag - dur[e.b];
     };
 
@@ -527,7 +531,7 @@
       // Fin au plus tard que chaque suivante laisse à cette tâche.
       var lf = (succs[id] || []).reduce(function (m, e) {
         var lsb = late(e.b);
-        var limit = e.type === 'FS' ? lsb - e.lag : e.type === 'SS' ? lsb - e.lag + dur[id]
+        var limit = e.type === 'FS' ? lsb - e.lag - gap(e) : e.type === 'SS' ? lsb - e.lag + dur[id]
           : e.type === 'FF' ? lsb + dur[e.b] - e.lag : lsb + dur[e.b] - e.lag + dur[id];
         return Math.min(m, limit);
       }, endNum);

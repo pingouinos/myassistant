@@ -47,8 +47,8 @@ describe('sortActivity', () => {
 });
 
 describe('Gantt lock', () => {
-  it('locks milestones by default and follows an explicit choice', () => {
-    expect(isLocked({ locked: '', milestone: true })).toBe(true);
+  it('locks only on an explicit choice, milestones included (they follow their links, like MS Project)', () => {
+    expect(isLocked({ locked: '', milestone: true })).toBe(false);
     expect(isLocked({ locked: '', milestone: false })).toBe(false);
     expect(isLocked({ locked: 'no', milestone: true })).toBe(false);
     expect(isLocked({ locked: 'yes', milestone: false })).toBe(true);
@@ -58,7 +58,7 @@ describe('Gantt lock', () => {
 
   it('logs only a change of the effective lock', () => {
     expect(trackedChanges({ locked: '', milestone: false }, { locked: 'no' })).toEqual([]);
-    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'yes' })).toEqual([]);
-    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'no' })).toEqual([{ field: 'locked', before: 'oui', after: 'non' }]);
+    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'no' })).toEqual([]);
+    expect(trackedChanges({ locked: '', milestone: true }, { locked: 'yes' })).toEqual([{ field: 'locked', before: 'non', after: 'oui' }]);
   });
 });

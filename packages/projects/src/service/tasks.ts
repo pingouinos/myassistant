@@ -200,7 +200,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const moved = patch.start !== undefined && !!patch.start && patch.start !== current.start;
     // Déplacée à la main alors qu'elle est liée : le décalage du lien qui la tient absorbe le déplacement (D-031).
     if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some(t => t.parentId === id && t.inPlanning)) {
-      const kept = absorbMove(all.map(toPayload), id, start, end, deps);
+      const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== undefined ? patch.milestone : current.milestone));
       if (kept) patch.dependencies = kept;
     }
     const by = me();
@@ -238,12 +238,12 @@ function withDurationDates(
   patch: Partial<TaskEntity>, input: TaskInput, current: TaskEntity | undefined, all: TaskEntity[], planned: boolean
 ): Partial<TaskEntity> {
   const merged = { ...(current || {}), ...patch } as TaskEntity;
-  // Un jalon n'a pas de durée : il se date comme une tâche d'un jour, sans qu'on la saisisse.
+  // Un jalon n'a pas de durée (0 jour, comme dans MS Project) : il se date sans qu'on la saisisse.
   const days = merged.milestone ? 1 : Math.round(Number(input.duration));
   if (!planned || !(days >= 1) || merged.start) return patch;
   if (current && all.some(t => t.parentId === current.id && t.inPlanning && t.status !== 'deleted')) return patch;
   const others = all.filter(t => t.status !== 'deleted' && (!current || t.id !== current.id)).map(toPayload);
-  return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today()) };
+  return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today(), !!merged.milestone) };
 }
 
 /**

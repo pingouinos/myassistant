@@ -193,16 +193,18 @@ describe('Google Tasks sync', () => {
     gas.as(PAUL);
     const a = createTask('MIGR', { title: 'A', origin: 'gantt', start: '2026-10-05', end: '2026-10-09' });
     const b = createTask('MIGR', { title: 'B', origin: 'gantt', start: '2026-10-12', end: '2026-10-13', dependencies: [a.id] });
-    const m = createTask('MIGR', { title: 'Go', origin: 'gantt', start: '2026-10-14', end: '2026-10-14', milestone: true, dependencies: [b.id] });
+    const m = createTask('MIGR', { title: 'Go', origin: 'gantt', start: '2026-10-14', end: '2026-10-14', milestone: true, locked: true, dependencies: [b.id] });
     updateTask('MIGR', a.id, { start: '2026-10-05', end: '2026-10-12' });
     const board = getBoard('MIGR');
     const byId = (id: string) => board.tasks.find(x => x.id === id)!;
     expect(byId(b.id)).toMatchObject({ start: '2026-10-13', end: '2026-10-14', due: '2026-10-14' });
     expect(byId(m.id)).toMatchObject({ start: '2026-10-14', end: '2026-10-14', locked: true });
     expect(listActivity('MIGR', b.id).some(x => x.field === 'end')).toBe(true);
-    // Déverrouillé, le jalon se cale à son tour.
+    // Déverrouillé, le jalon suit à son tour : le jour de la fin de B (MS Project).
+    updateTask('MIGR', a.id, { start: '2026-10-05', end: '2026-10-14' });
+    expect(getBoard('MIGR').tasks.find(x => x.id === m.id)).toMatchObject({ start: '2026-10-14' });
     updateTask('MIGR', m.id, { locked: false });
-    expect(getBoard('MIGR').tasks.find(x => x.id === m.id)).toMatchObject({ start: '2026-10-15', end: '2026-10-15' });
+    expect(getBoard('MIGR').tasks.find(x => x.id === m.id)).toMatchObject({ start: '2026-10-16', end: '2026-10-16' });
   });
 
   it('deletes the Google tasks the user owns in a deleted branch, and reports the others', () => {

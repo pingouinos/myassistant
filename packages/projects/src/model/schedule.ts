@@ -6,6 +6,7 @@
  *
  * Quatre types de lien et un décalage en jours (model/deps.ts) :
  *   fin → début (FS)   début ≥ fin de la précédente + 1 + décalage
+ *                      (un jalon, sans durée, tombe le jour même de la fin)
  *   début → début (SS) début ≥ début de la précédente + décalage
  *   fin → fin (FF)     fin ≥ fin de la précédente + décalage
  *   début → fin (SF)   fin ≥ veille du début de la précédente + décalage
@@ -93,7 +94,7 @@ function span(g: Graph, id: string, seen = new Set<string>()): { start: string; 
  * tâche de `len` jours après son début (0 = un seul jour), et le lien qui le
  * fixe ; null sans précédente datée.
  */
-function earliest(g: Graph, deps: Dep[], len: number, selfId: string): { day: number; by: Dep } | null {
+function earliest(g: Graph, deps: Dep[], len: number, selfId: string, milestone = false): { day: number; by: Dep } | null {
   let best: { day: number; by: Dep } | null = null;
   deps.forEach(d => {
     if (d.id === selfId || !g.byId.has(d.id)) return;
@@ -101,7 +102,7 @@ function earliest(g: Graph, deps: Dep[], len: number, selfId: string): { day: nu
     const ps = dayNum(s.start);
     const pe = dayNum(s.end);
     if (ps === null || pe === null) return;
-    const day = d.type === 'FS' ? pe + 1 + d.lag
+    const day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag
       : d.type === 'SS' ? ps + d.lag
         : d.type === 'FF' ? pe + d.lag - len
           : ps - 1 + d.lag - len;
@@ -147,10 +148,9 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
     let changed = false;
     affected.forEach(id => {
       const node = g.byId.get(id);
-      // `locked` est le verrou effectif (toPayload) : un jalon l'est par défaut.
       if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
       const len = lengthOf(node.start, node.end);
-      const e = earliest(g, node.deps, len, id);
+      const e = earliest(g, node.deps, len, id, !!node.task.milestone);
       if (!e || e.day === dayNum(node.start)) return;
       node.start = isoOf(e.day);
       node.end = isoOf(e.day + len);
@@ -167,10 +167,12 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
  * permettent ses liens (`dependencies`), sinon à `fallback`, et dure `days`
  * jours calendaires, fin comprise.
  */
-export function placeByDuration(tasks: Planned[], dependencies: string[], days: number, fallback: string): { start: string; end: string } {
+export function placeByDuration(
+  tasks: Planned[], dependencies: string[], days: number, fallback: string, milestone = false
+): { start: string; end: string } {
   const g = graph(tasks);
-  const len = Math.max(1, Math.round(days)) - 1;
-  const e = earliest(g, parseDeps(dependencies), len, '');
+  const len = milestone ? 0 : Math.max(1, Math.round(days)) - 1;
+  const e = earliest(g, parseDeps(dependencies), len, '', milestone);
   const start = e ? isoOf(e.day) : fallback;
   const s = dayNum(start);
   return { start, end: s === null ? '' : isoOf(s + len) };
@@ -182,12 +184,14 @@ export function placeByDuration(tasks: Planned[], dependencies: string[], days: 
  * qu'elle reste où on l'a mise, et le décalage se voit sur le lien. Renvoie
  * les nouveaux jetons de `dependencies`, ou null s'il n'y a rien à ajuster.
  */
-export function absorbMove(tasks: Planned[], id: string, start: string, end: string, dependencies: string[]): string[] | null {
+export function absorbMove(
+  tasks: Planned[], id: string, start: string, end: string, dependencies: string[], milestone = false
+): string[] | null {
   const g = graph(tasks.filter(t => t.id !== id));
   const deps = parseDeps(dependencies, id);
   const s = dayNum(start);
   if (s === null) return null;
-  const e = earliest(g, deps, lengthOf(start, end), id);
+  const e = earliest(g, deps, milestone ? 0 : lengthOf(start, end), id, milestone);
   if (!e || e.day === s) return null;
   const delta = s - e.day;
   return deps.map(d => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));

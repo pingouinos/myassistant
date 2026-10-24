@@ -101,10 +101,11 @@ describe('mapBoard', () => {
     const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
       task('A', '', { start: '2026-10-01', end: '2026-10-10' }),
       task('M', '', { start: '2026-10-08', end: '2026-10-08', milestone: true, locked: true, dependencies: ['A'] }),
-      task('N', '', { start: '2026-10-11', end: '2026-10-11', locked: true, dependencies: ['A'] })
+      task('N', '', { start: '2026-10-11', end: '2026-10-11', locked: true, dependencies: ['A'] }),
+      task('J', '', { start: '2026-10-10', end: '2026-10-10', milestone: true, locked: true, dependencies: ['A'] })
     ] };
     const rows = M.mapBoard(b).rows as Array<Row & { conflict: boolean }>;
-    expect(rows.map(r => [r.id, r.conflict])).toEqual([['A', false], ['M', true], ['N', false]]);
+    expect(rows.map(r => [r.id, r.conflict])).toEqual([['A', false], ['M', true], ['N', false], ['J', false]]);
   });
 
   it('carries the Gantt lock on leaf rows only', () => {
@@ -297,7 +298,8 @@ describe('computeCriticalPath', () => {
     ]);
     expect(ids(r)).toEqual(['A', 'M']);
     expect(r.links).toEqual({ A__M: true });
-    expect(r.projectEnd).toBe('2026-01-11');
+    // Un jalon tombe le jour de la fin de sa précédente (MS Project).
+    expect(r.projectEnd).toBe('2026-01-10');
   });
 });
 
