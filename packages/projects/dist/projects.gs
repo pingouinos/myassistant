@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 3ce6f4c — 2026-10-24T18:15:10.092Z
+ * Build   : ab2359c — 2026-10-24T19:17:27.880Z
  */
-var BUILD_INFO = { sha: '3ce6f4c', date: '2026-10-24T18:15:10.092Z' };
+var BUILD_INFO = { sha: 'ab2359c', date: '2026-10-24T19:17:27.880Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2764,14 +2764,29 @@ function openProject(code) {
   return loadBoard(true);
 }
 
+// Chaque \xE9criture recharge le tableau en arri\xE8re-plan ; avec la lenteur d'Apps Script, une
+// r\xE9ponse plus ancienne peut arriver apr\xE8s une plus r\xE9cente. Seule la derni\xE8re demand\xE9e s'affiche,
+// sinon un lien tout juste tir\xE9 dans le Gantt dispara\xEEtrait de l'\xE9cran. Pour la m\xEAme raison, on
+// attend la fin des \xE9critures du Gantt en cours : chacune redemande le tableau en finissant.
+let boardRequest = 0;
+let ganttWrites = 0;
+
+/** \xC9criture lanc\xE9e depuis le Gantt ; l'appelant recharge le tableau apr\xE8s, ou ici en cas d'\xE9chec. */
+function ganttWrite(promise) {
+  ganttWrites++;
+  return promise.then(res => { ganttWrites--; return res; }, err => { ganttWrites--; loadBoard(false); throw err; });
+}
+
 function loadBoard(showSpinner) {
   if (showSpinner) setLoading(true);
   const code = currentCode;
+  const request = ++boardRequest;
   return run('getBoard', code).then(b => {
-    if (code !== currentCode) return;
+    if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
   }, err => {
+    if (request !== boardRequest) return;
     setLoading(false);
     showEmpty(err.message || String(err));
   });
@@ -3130,11 +3145,11 @@ function renderGantt() {
     G.mount(box, {
       lang: currentLang,
       canEdit: canEdit(),
-      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(res => {
+      onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch)).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => ganttWrite(run('moveTask', currentCode, id, parentId, order)).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
