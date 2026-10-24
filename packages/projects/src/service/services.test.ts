@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session } from './workspace';
 import {
   addComment, createTask, deleteComment, deleteTask, editComment, getBoard, listActivity, moveTask, saveTag, setInPlanning, updateTask
 } from './tasks';
@@ -34,6 +34,13 @@ function setUpProject(): string {
   saveMember('MIGR', { email: PAUL, role: 'editor' });
   saveMember('MIGR', { email: VERA, role: 'viewer' });
   return 'MIGR';
+}
+
+/** Tous les jours travaillés : les dates des tests restent en jours calendaires. */
+function everyDay(code: string): void {
+  gas.as(ANN);
+  saveProjectSettings(code, { workingDays: [1, 2, 3, 4, 5, 6, 7] });
+  gas.as(PAUL);
 }
 
 describe('workspace', () => {
@@ -102,7 +109,7 @@ describe('workspace', () => {
     expect(reg && reg.getLastRow()).toBe(2);
     const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
     expect(wb.parent).toBe('shared-drive-folder');
-    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', '_Meta']);
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
   });
@@ -204,7 +211,7 @@ describe('tasks', () => {
 
   it('dates a dependent task from its duration alone', () => {
     const code = setUpProject();
-    gas.as(PAUL);
+    everyDay(code);
     const a = createTask(code, { title: 'A', origin: 'gantt', start: '2099-03-01', end: '2099-03-10' });
     const b = createTask(code, { title: 'B', origin: 'gantt' });
     updateTask(code, b.id, { dependencies: [a.id] });
@@ -237,6 +244,33 @@ describe('tasks', () => {
     expect(updateTask(code, t.id, { milestone: true }).task.start).not.toBe('');
   });
 
+  it('counts durations and lags in the project\'s working days (D-032)', () => {
+    const code = setUpProject();
+    expect(getProject(code).workingDays).toEqual([1, 2, 3, 4, 5]);
+    gas.as(PAUL);
+    expect(() => saveProjectSettings(code, { workingDays: [1, 2, 3, 4] })).toThrow(/administrateurs/);
+    // A : du lundi 2 au vendredi 6 novembre 2026.
+    const a = createTask(code, { title: 'A', origin: 'gantt', start: '2026-11-02', end: '2026-11-06' });
+    const b = createTask(code, { title: 'B', origin: 'gantt', duration: 3, dependencies: [a.id] });
+    expect(b).toMatchObject({ start: '2026-11-09', end: '2026-11-11' });
+    const c = createTask(code, { title: 'C', origin: 'gantt', duration: 1, dependencies: [a.id + ':FS+2'] });
+    expect(c).toMatchObject({ start: '2026-11-11', end: '2026-11-11' });
+    const m = createTask(code, { title: 'M', origin: 'gantt', milestone: true, dependencies: [a.id] });
+    expect(m).toMatchObject({ start: '2026-11-06', end: '2026-11-06' });
+    // A finit un jour plus tard (le lundi) : B garde ses 3 jours travaillés.
+    updateTask(code, a.id, { start: '2026-11-02', end: '2026-11-09' });
+    const byId = new Map(getBoard(code).tasks.map(t => [t.id, t]));
+    expect(byId.get(b.id)).toMatchObject({ start: '2026-11-10', end: '2026-11-12' });
+    expect(byId.get(m.id)).toMatchObject({ start: '2026-11-09' });
+
+    // Le samedi devient travaillé : seules les modifications suivantes en tiennent compte.
+    gas.as(ANN);
+    expect(saveProjectSettings(code, { workingDays: [6, 1, 2, 3, 4, 5] }).workingDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(() => saveProjectSettings(code, { workingDays: [] })).toThrow(/au moins un jour/);
+    updateTask(code, a.id, { start: '2026-11-02', end: '2026-11-06' });
+    expect(getBoard(code).tasks.find(t => t.id === b.id)).toMatchObject({ start: '2026-11-07', end: '2026-11-10' });
+  });
+
   it('links tasks whose dates Sheets stores as real dates', () => {
     const code = setUpProject();
     gas.as(PAUL);
@@ -252,7 +286,7 @@ describe('tasks', () => {
 
   it('schedules linked tasks as soon as possible, with link types and lags (D-031)', () => {
     const code = setUpProject();
-    gas.as(PAUL);
+    everyDay(code);
     const a = createTask(code, { title: 'A', origin: 'gantt', start: '2099-03-01', end: '2099-03-10' });
     const b = createTask(code, { title: 'B', origin: 'gantt', start: '2099-04-01', end: '2099-04-03', dependencies: [a.id + ':FS+2'] });
     expect(b).toMatchObject({ start: '2099-03-13', end: '2099-03-15' });

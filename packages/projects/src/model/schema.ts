@@ -32,12 +32,17 @@ export const ACTIVITY_HEADERS = schemaColumns(ACTIVITY_SCHEMA);
 export const VERSIONS_SHEET = 'Versions';
 export { VERSIONS_HEADERS };
 
+/** Réglages du projet, une ligne par clé (jours travaillés : `workingDays`, D-032). */
+export const SETTINGS_SHEET = 'Settings';
+export const SETTINGS_HEADERS = ['Key', 'Value'];
+
 export const PROJECT_SHEETS: Array<[string, string[]]> = [
   [TASKS_SHEET, TASKS_HEADERS],
   [MEMBERS_SHEET, MEMBERS_HEADERS],
   [TAGS_SHEET, TAGS_HEADERS],
   [ACTIVITY_SHEET, ACTIVITY_HEADERS],
-  [VERSIONS_SHEET, VERSIONS_HEADERS]
+  [VERSIONS_SHEET, VERSIONS_HEADERS],
+  [SETTINGS_SHEET, SETTINGS_HEADERS]
 ];
 
 export const PROJECT_WORKBOOK_PREFIX = 'MyAssistant_Project_';

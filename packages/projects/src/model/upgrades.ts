@@ -19,7 +19,7 @@
  *     (scripts/lib/sheet-schemas.mjs, `npm run templates`).
  */
 
-import { PROJECT_SHEETS, TASKS_SHEET, VERSIONS_HEADERS, VERSIONS_SHEET } from './schema';
+import { PROJECT_SHEETS, SETTINGS_HEADERS, SETTINGS_SHEET, TASKS_SHEET, VERSIONS_HEADERS, VERSIONS_SHEET } from './schema';
 
 export interface WorkbookOps {
   /** En-têtes de la ligne 1, ou null si l'onglet n'existe pas. */
@@ -51,6 +51,11 @@ export const UPGRADES: Upgrade[] = [
     version: 3,
     summary: 'Onglet « Versions » (versions figées du planning).',
     apply: ops => ops.ensureColumns(VERSIONS_SHEET, VERSIONS_HEADERS)
+  },
+  {
+    version: 4,
+    summary: 'Onglet « Settings » (réglages du projet : jours travaillés).',
+    apply: ops => ops.ensureColumns(SETTINGS_SHEET, SETTINGS_HEADERS)
   }
 ];
 

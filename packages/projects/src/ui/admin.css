@@ -83,3 +83,8 @@ body.admin-page { overflow: hidden; }
   .admin-layout { flex-direction: column; }
   .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }
 }
+
+/* Jours travaillés du projet (D-032). */
+.admin-subhead { margin-top: 20px !important; }
+.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }

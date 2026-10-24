@@ -17,9 +17,10 @@ import {
 } from '../model/tree';
 import { DateChange, absorbMove, cascade, placeByDuration, wouldCycle } from '../model/schedule';
 import { normalizeDeps } from '../model/deps';
+import { WorkCalendar } from '../model/calendar';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
-import { ProjectInfo, info, me, openProject } from './workspace';
+import { ProjectInfo, calendarOf, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
 import { LeftGoogleTask, createNextOccurrences, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
 
@@ -53,10 +54,10 @@ function activityRepo(workbookId: string): SheetRepository<ActivityEntity> {
 }
 
 /** Ouvre le projet et exige le droit d'écrire. */
-function editable(code: unknown): { workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet } {
+function editable(code: unknown): { workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
   const p = openProject(code);
   if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
-  return { workbookId: p.entry.workbookId, ss: p.ss };
+  return { workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };
 }
 
 export interface Tag {
@@ -129,7 +130,7 @@ export interface NewTaskInput extends TaskInput {
 
 export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
-  const { workbookId } = editable(code);
+  const { workbookId, cal } = editable(code);
   return withLock(() => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
@@ -139,7 +140,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
 
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
-    const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), input, undefined, tasks, inPlanning), inPlanning);
+    const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), input, undefined, tasks, inPlanning, cal), inPlanning);
     const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
     const by = me();
@@ -156,7 +157,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
 
     const log = [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }];
     if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
-    const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by) : { log: [], count: 0, self: undefined };
+    const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by, cal) : { log: [], count: 0, self: undefined };
     log.push(...placed.log);
     logChanges(workbookId, log);
     return toPayload(placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created);
@@ -177,7 +178,7 @@ export interface TaskUpdate {
  * crée son occurrence suivante.
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
-  const { workbookId } = editable(code);
+  const { workbookId, cal } = editable(code);
   return withLock(() => {
     const repo = tasksRepo(workbookId);
     const current = repo.findById(id);
@@ -185,7 +186,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const { parentId: _p, inPlanning: _i, ...rest } = input;
     const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
     const all = repo.findAll();
-    const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned), planned);
+    const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
@@ -200,7 +201,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const moved = patch.start !== undefined && !!patch.start && patch.start !== current.start;
     // Déplacée à la main alors qu'elle est liée : le décalage du lien qui la tient absorbe le déplacement (D-031).
     if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some(t => t.parentId === id && t.inPlanning)) {
-      const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== undefined ? patch.milestone : current.milestone));
+      const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== undefined ? patch.milestone : current.milestone), cal);
       if (kept) patch.dependencies = kept;
     }
     const by = me();
@@ -210,7 +211,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const datesChanged = updated.start !== current.start || updated.end !== current.end;
     const linksChanged = (updated.dependencies || []).join(',') !== linksBefore;
     const lockChanged = isLocked(current) !== isLocked(updated) || !!current.milestone !== !!updated.milestone;
-    const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by) : { log: [], count: 0, self: undefined };
+    const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by, cal) : { log: [], count: 0, self: undefined };
     log.push(...pushed.log);
     if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
     const done = isDone(updated.state);
@@ -235,7 +236,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
  * déjà datée, un jalon ou un parent (dates cumulées) ne sont pas touchés.
  */
 function withDurationDates(
-  patch: Partial<TaskEntity>, input: TaskInput, current: TaskEntity | undefined, all: TaskEntity[], planned: boolean
+  patch: Partial<TaskEntity>, input: TaskInput, current: TaskEntity | undefined, all: TaskEntity[], planned: boolean, cal: WorkCalendar
 ): Partial<TaskEntity> {
   const merged = { ...(current || {}), ...patch } as TaskEntity;
   // Un jalon n'a pas de durée (0 jour, comme dans MS Project) : il se date sans qu'on la saisisse.
@@ -243,7 +244,7 @@ function withDurationDates(
   if (!planned || !(days >= 1) || merged.start) return patch;
   if (current && all.some(t => t.parentId === current.id && t.inPlanning && t.status !== 'deleted')) return patch;
   const others = all.filter(t => t.status !== 'deleted' && (!current || t.id !== current.id)).map(toPayload);
-  return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today(), !!merged.milestone) };
+  return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today(), !!merged.milestone, cal) };
 }
 
 /**
@@ -254,11 +255,11 @@ function withDurationDates(
  * tâche si elle a bougé.
  */
 function reschedule(
-  repo: SheetRepository<TaskEntity>, task: TaskEntity, includeSelf: boolean, by: string
+  repo: SheetRepository<TaskEntity>, task: TaskEntity, includeSelf: boolean, by: string, cal: WorkCalendar
 ): { log: Array<{ taskId: string; change: FieldChange }>; count: number; self?: DateChange } {
   if (!task.inPlanning) return { log: [], count: 0 };
   const all = repo.findAll();
-  const moves = cascade(all.map(toPayload), [task.id], includeSelf);
+  const moves = cascade(all.map(toPayload), [task.id], includeSelf, cal);
   if (!moves.length) return { log: [], count: 0 };
   const byId = new Map(all.map(t => [t.id, t]));
   repo.updateMany(moves.map(m => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));

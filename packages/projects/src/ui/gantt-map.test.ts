@@ -31,6 +31,8 @@ interface GanttMap {
   };
   computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
   levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
+  addDaysIso(iso: string, n: number): string;
+  workCalendar(days?: number[]): { startIdx(iso: string): number | null; endIdx(iso: string): number | null; fromIdx(i: number): string; isWorking(iso: string): boolean };
 }
 
 const M = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
@@ -300,6 +302,37 @@ describe('computeCriticalPath', () => {
     expect(r.links).toEqual({ A__M: true });
     // Un jalon tombe le jour de la fin de sa précédente (MS Project).
     expect(r.projectEnd).toBe('2026-01-10');
+  });
+});
+
+describe('working days (D-032)', () => {
+  const week = { workingDays: [1, 2, 3, 4, 5] };
+
+  it('numbers days like model/calendar.ts', async () => {
+    const { workCalendar } = await import('../model/calendar');
+    const ts = workCalendar([1, 2, 4, 6]);
+    const js = M.workCalendar([1, 2, 4, 6]);
+    for (let d = 0; d < 30; d++) {
+      const iso = M.addDaysIso('2026-10-20', d);
+      expect([js.startIdx(iso), js.endIdx(iso)]).toEqual([ts.startIdx(iso), ts.endIdx(iso)]);
+      expect(js.fromIdx(d + 100)).toBe(ts.fromIdx(d + 100));
+    }
+    expect(M.workCalendar([1, 2, 3, 4, 5]).isWorking('2026-10-24')).toBe(false);
+  });
+
+  it('counts the Days column, conflicts and the critical path in working days', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, project: week, tasks: [
+      task('A', '', { start: '2026-10-19', end: '2026-10-23' }),
+      task('B', '', { start: '2026-10-26', end: '2026-10-28', locked: true, dependencies: ['A'] }),
+      task('C', '', { start: '2026-10-22', end: '2026-10-26', locked: true, dependencies: ['A:FS-1'] })
+    ] };
+    const mapped = M.mapBoard(b);
+    const rows = mapped.rows as Array<Row & { conflict: boolean }>;
+    expect(rows.map(r => [r.id, r.days, r.conflict])).toEqual([['A', 5, false], ['B', 3, false], ['C', 3, true]]);
+    // A puis B (lundi) sans marge malgré le week-end ; fin du projet le mercredi 28.
+    const r = M.computeCriticalPath(mapped);
+    expect(Object.keys(r.tasks).sort()).toEqual(['A', 'B']);
+    expect(r.projectEnd).toBe('2026-10-28');
   });
 });
 

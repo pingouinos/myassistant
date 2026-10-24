@@ -16,8 +16,9 @@ import {
 } from '../model/access';
 import {
   USERS_SHEET, USERS_HEADERS, REGISTRY_SHEET, REGISTRY_HEADERS, MEMBERS_SHEET, MEMBERS_HEADERS,
-  PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX, CENTRAL_WORKBOOK_NAME
+  PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX, CENTRAL_WORKBOOK_NAME, SETTINGS_SHEET, SETTINGS_HEADERS
 } from '../model/schema';
+import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
 import { ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
 
@@ -48,6 +49,8 @@ export interface SessionInfo {
 
 export interface ProjectInfo extends ProjectSummary {
   workbookUrl: string;
+  /** Jours travaillés, 1 = lundi … 7 = dimanche (D-032). */
+  workingDays: number[];
   /** Liste des membres, seulement pour un admin du projet. */
   members: Member[];
 }
@@ -126,7 +129,18 @@ function forgetCentral(): void {
   cacheRemove(centralKey());
 }
 
-interface WorkbookData { members: Member[]; version: number }
+interface WorkbookData { members: Member[]; version: number; workingDays: number[] }
+
+const WORKING_DAYS_KEY = 'workingDays';
+
+function readSettings(ss: Spreadsheet): unknown[][] {
+  return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter(r => String(r[0] || '').trim());
+}
+
+function readWorkingDays(ss: Spreadsheet): number[] {
+  const row = readSettings(ss).find(r => String(r[0]).trim() === WORKING_DAYS_KEY);
+  return parseWorkingDays(row ? row[1] : '');
+}
 
 function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
   const key = workbookKey(ss.getId());
@@ -134,7 +148,7 @@ function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
     const hit = cacheGet<WorkbookData>(key);
     if (hit) return hit;
   }
-  const data = { members: readMembers(ss), version: readSchemaVersion(ss) };
+  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss) };
   cachePut(key, data);
   return data;
 }
@@ -296,7 +310,11 @@ export interface OpenedProject {
   users: AppUser[];
   members: Member[];
   role: ProjectRole;
+  workingDays: number[];
 }
+
+/** Calendrier du projet, pour compter durées et décalages (model/calendar.ts). */
+export const calendarOf = (p: OpenedProject): WorkCalendar => workCalendar(p.workingDays);
 
 /** Ouvre un projet pour la personne connectée ; échoue fermé si elle n'y a aucun rôle. */
 export function openProject(codeValue: unknown, fresh = false): OpenedProject {
@@ -328,7 +346,8 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
     withLock(() => upgradeWorkbook(ss));
     forgetWorkbook(entry.workbookId);
   }
-  return { entry, ss, users, members: wb.members, role };
+  // `workingDays` absent d'un cache écrit avant D-032 : lundi-vendredi.
+  return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays) };
 }
 
 export function info(p: OpenedProject): ProjectInfo {
@@ -338,6 +357,7 @@ export function info(p: OpenedProject): ProjectInfo {
     color: p.entry.color,
     role: p.role,
     workbookUrl: p.ss.getUrl(),
+    workingDays: p.workingDays,
     members: canManage(p.role) ? p.members : []
   };
 }
@@ -383,7 +403,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
     // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
     const file = DriveApp.getFileById(ss.getId());
     users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
-    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole };
+    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays('') };
   });
   forgetProjects();
   return info(result);
@@ -404,6 +424,27 @@ function applySharing(fileId: string, changes: SharingChange[]): void {
       }
     }
   }
+}
+
+export interface ProjectSettingsInput {
+  workingDays?: number[];
+}
+
+/** Réglages du projet (jours travaillés), réservés à ses administrateurs. */
+export function saveProjectSettings(code: unknown, input: ProjectSettingsInput): ProjectInfo {
+  return withLock(() => {
+    const p = openProject(code, true);
+    if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
+    const rows = readSettings(p.ss);
+    if (input.workingDays !== undefined) {
+      const days = (input.workingDays || []).map(Number).filter(d => d >= 1 && d <= 7);
+      if (!days.length) throw new Error('Choisis au moins un jour travaillé.');
+      const kept = rows.filter(r => String(r[0]).trim() !== WORKING_DAYS_KEY);
+      writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat([[WORKING_DAYS_KEY, formatWorkingDays(days)]]));
+    }
+    forgetWorkbook(p.entry.workbookId);
+    return info(openProject(code, true));
+  });
 }
 
 function changeMembers(code: unknown, change: (p: OpenedProject, now: string) => Member[]): Member[] {

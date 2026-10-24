@@ -100,7 +100,7 @@ const STRINGS = {
     'versions.frozen': 'Version « {name} » figée ({count} tâches).',
     'form.end': 'Fin (échéance)',
     'form.duration': 'Durée (j)',
-    'form.durationTitle': 'Jours calendaires, début et fin compris, comme la colonne « Jours » du Gantt. Changer la durée recalcule la fin, et inversement.',
+    'form.durationTitle': 'Jours travaillés du projet, début et fin compris, comme la colonne « Jours » du Gantt. Changer la durée recalcule la fin, et inversement.',
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
     'form.locked': '🔒 Verrouillée dans le Gantt',
@@ -288,7 +288,7 @@ const STRINGS = {
     'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
-    'form.durationTitle': 'Calendar days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
+    'form.durationTitle': 'The project\'s working days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
     'form.locked': '🔒 Locked in the Gantt',
@@ -1425,19 +1425,25 @@ function readTaskForm() {
   return input;
 }
 
-// --- Début + durée ou début + fin : les deux restent d'accord (jours calendaires, bornes comprises) ---
+// --- Début + durée ou début + fin : les deux restent d'accord (jours travaillés du projet, bornes comprises, D-032) ---
 
-function isoPlusDays(iso, days) {
-  const d = new Date(iso + 'T00:00:00Z');
-  if (isNaN(d.getTime())) return '';
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
+function workCalendar() {
+  const G = window.ProjectsGanttMap;
+  return G.workCalendar(board && board.project && board.project.workingDays);
+}
+
+/** Fin d'une tâche de `days` jours travaillés commençant à `iso`. */
+function endAfterDays(iso, days) {
+  const cal = workCalendar();
+  const s = cal.startIdx(iso);
+  return s === null ? '' : cal.fromIdx(s + days - 1);
 }
 
 function daysBetween(start, end) {
-  const a = Date.parse(start + 'T00:00:00Z');
-  const b = Date.parse(end + 'T00:00:00Z');
-  return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
+  const cal = workCalendar();
+  const a = cal.startIdx(start);
+  const b = cal.endIdx(end);
+  return a === null || b === null || end < start ? 0 : Math.max(1, b - a + 1);
 }
 
 function isMilestoneForm() {
@@ -1462,7 +1468,7 @@ function syncDuration() {
 function syncEndFromDuration() {
   const start = document.getElementById('inputStart').value;
   const days = Math.round(Number(document.getElementById('inputDuration').value));
-  if (start && days >= 1) document.getElementById('inputEnd').value = isoPlusDays(start, days - 1);
+  if (start && days >= 1) document.getElementById('inputEnd').value = endAfterDays(start, days);
 }
 
 function wireDuration() {

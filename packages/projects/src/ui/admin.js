@@ -36,6 +36,10 @@ const STRINGS = {
     'admin.addTag': 'Ajouter',
     'admin.noTags': 'Aucun tag.',
     'admin.confirmRemoveTag': 'Retirer le tag « {name} » ?',
+    'admin.workingDays': 'Jours travaillés',
+    'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
+    'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
+    'admin.save': 'Enregistrer',
     'admin.users': 'Utilisateurs',
     'admin.usersHint': 'Les personnes qui peuvent utiliser l\'application. Un administrateur gère tout et voit tous les projets ; un membre ne voit que ceux où il est inscrit.',
     'admin.email': 'Email',
@@ -96,6 +100,10 @@ const STRINGS = {
     'admin.addTag': 'Add',
     'admin.noTags': 'No tags.',
     'admin.confirmRemoveTag': 'Remove tag "{name}"?',
+    'admin.workingDays': 'Working days',
+    'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
+    'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
+    'admin.save': 'Save',
     'admin.users': 'Users',
     'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',
     'admin.email': 'Email',
@@ -286,7 +294,32 @@ function openProject(code) {
     document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });
     renderMembers();
     renderTags();
+    renderWorkingDays();
   }, failure);
+}
+
+// --- Jours travaillés (D-032) --------------------------------------------------
+
+function renderWorkingDays() {
+  const days = selected.workingDays || [1, 2, 3, 4, 5];
+  const names = t('admin.weekdays').split(',');
+  document.getElementById('workingDaysBoxes').innerHTML = names.map((name, i) => `<label class="admin-weekday">
+      <input type="checkbox" value="${i + 1}"${days.indexOf(i + 1) >= 0 ? ' checked' : ''}> ${escapeHtml(name)}
+    </label>`).join('');
+}
+
+function saveWorkingDays(e) {
+  e.preventDefault();
+  const days = Array.from(document.querySelectorAll('#workingDaysBoxes input:checked')).map(b => Number(b.value));
+  const btn = e.target.querySelector('button');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  run('saveProjectSettings', selected.code, { workingDays: days }).then(project => {
+    setBusy(btn, false);
+    selected.workingDays = project.workingDays;
+    renderWorkingDays();
+    showToast(t('admin.saved'));
+  }, err => { setBusy(btn, false); failure(err); renderWorkingDays(); });
 }
 
 function createProject(e) {
@@ -476,6 +509,7 @@ function wire() {
     saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));
   });
   document.getElementById('tagForm').addEventListener('submit', addTag);
+  document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
   document.getElementById('userForm').addEventListener('submit', addUser);
   document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));
   document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));
