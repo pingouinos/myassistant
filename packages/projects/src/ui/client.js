@@ -706,14 +706,29 @@ function openProject(code) {
   return loadBoard(true);
 }
 
+// Chaque écriture recharge le tableau en arrière-plan ; avec la lenteur d'Apps Script, une
+// réponse plus ancienne peut arriver après une plus récente. Seule la dernière demandée s'affiche,
+// sinon un lien tout juste tiré dans le Gantt disparaîtrait de l'écran. Pour la même raison, on
+// attend la fin des écritures du Gantt en cours : chacune redemande le tableau en finissant.
+let boardRequest = 0;
+let ganttWrites = 0;
+
+/** Écriture lancée depuis le Gantt ; l'appelant recharge le tableau après, ou ici en cas d'échec. */
+function ganttWrite(promise) {
+  ganttWrites++;
+  return promise.then(res => { ganttWrites--; return res; }, err => { ganttWrites--; loadBoard(false); throw err; });
+}
+
 function loadBoard(showSpinner) {
   if (showSpinner) setLoading(true);
   const code = currentCode;
+  const request = ++boardRequest;
   return run('getBoard', code).then(b => {
-    if (code !== currentCode) return;
+    if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
   }, err => {
+    if (request !== boardRequest) return;
     setLoading(false);
     showEmpty(err.message || String(err));
   });
@@ -1072,11 +1087,11 @@ function renderGantt() {
     G.mount(box, {
       lang: currentLang,
       canEdit: canEdit(),
-      onUpdate: (id, patch) => run('updateTask', currentCode, id, patch).then(res => {
+      onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch)).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId, order) => run('moveTask', currentCode, id, parentId, order).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => ganttWrite(run('moveTask', currentCode, id, parentId, order)).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
