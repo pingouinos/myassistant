@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 826450f — 2026-10-21T18:10:25.670Z
+ * Build   : 3ce6f4c — 2026-10-24T18:15:10.092Z
  */
-var BUILD_INFO = { sha: '826450f', date: '2026-10-21T18:10:25.670Z' };
+var BUILD_INFO = { sha: '3ce6f4c', date: '2026-10-24T18:15:10.092Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3452,6 +3452,9 @@ function readTaskForm() {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;
     input.progress = Number(document.getElementById('inputProgress').value || 0);
+    // Dur\xE9e seule, sans d\xE9but : le serveur date la t\xE2che (lendemain de ses pr\xE9d\xE9cesseurs, sinon aujourd'hui).
+    const days = Math.round(Number(document.getElementById('inputDuration').value));
+    if (!input.start && days >= 1) { input.duration = days; input.end = ''; }
     // Au planning, la fin tient lieu d'\xE9ch\xE9ance (le champ \xC9ch\xE9ance est masqu\xE9).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
@@ -8628,6 +8631,15 @@ ${stack}`
     }
     return Array.from(moved.values());
   }
+  function placeByDuration(tasks, dependencies, days2, fallback) {
+    const g = graph(tasks);
+    const maxEnd = dependencies.filter((d) => g.byId.has(d)).reduce((m, d) => {
+      const e = effectiveEnd(g, d);
+      return e > m ? e : m;
+    }, "");
+    const start = maxEnd ? addDays(maxEnd, 1) : fallback;
+    return { start, end: addDays(start, Math.max(1, Math.round(days2)) - 1) };
+  }
 
   // src/model/gtasks.ts
   var GTASK_PREFIX = "GTASK:";
@@ -9054,7 +9066,7 @@ ${stack}`
       if (parentId && !parent) throw new Error("T\xE2che parente introuvable.");
       if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plut\xF4t une liste de contr\xF4le \xE0 \xAB ${parent.title} \xBB.`);
       const inPlanning = input.inPlanning !== void 0 ? !!input.inPlanning : defaultInPlanning(input.origin || "kanban", parent);
-      const patch = withPlannedDeadline(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), inPlanning);
+      const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), input, void 0, tasks, inPlanning), inPlanning);
       const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
       const by = me();
@@ -9081,7 +9093,8 @@ ${stack}`
       const current = repo.findById(id);
       if (!current || current.status === "deleted") throw new Error("T\xE2che introuvable.");
       const { parentId: _p, inPlanning: _i, ...rest } = input;
-      const patch = withPlannedDeadline(inputToPatch(rest), input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning);
+      const planned = input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning;
+      const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, repo.findAll(), planned), planned);
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
@@ -9103,6 +9116,15 @@ ${stack}`
       if (pushed.count) res.rescheduled = pushed.count;
       return res;
     });
+  }
+  function withDurationDates(patch, input, current, all, planned) {
+    const days2 = Math.round(Number(input.duration));
+    if (!planned || !(days2 >= 1)) return patch;
+    const merged = { ...current || {}, ...patch };
+    if (merged.start || merged.milestone) return patch;
+    if (current && all.some((t) => t.parentId === current.id && t.inPlanning && t.status !== "deleted")) return patch;
+    const others = all.filter((t) => t.status !== "deleted" && (!current || t.id !== current.id)).map(toPayload);
+    return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today()) };
   }
   function reschedule(repo, updated, before, patch, by) {
     const none = { log: [], count: 0 };
