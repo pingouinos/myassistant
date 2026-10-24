@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 4431e4e — 2026-10-24T23:07:31.166Z
+ * Build   : cb8ab03 — 2026-10-24T23:13:39.795Z
  */
-var BUILD_INFO = { sha: '4431e4e', date: '2026-10-24T23:07:31.166Z' };
+var BUILD_INFO = { sha: 'cb8ab03', date: '2026-10-24T23:13:39.795Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5921,8 +5921,12 @@ boot();
       }
       var start = dateToIso(gt.start_date);
       var end;
-      if (row.kind === 'milestone') end = start;
-      else {
+      if (row.kind === 'milestone') {
+        // Losange pos\xE9 en fin de journ\xE9e (toGanttTask) : sa date est la veille de la position.
+        var day = new Date(gt.start_date.getTime());
+        day.setDate(day.getDate() - 1);
+        start = end = dateToIso(day);
+      } else {
         var last = new Date(gt.end_date.getTime());
         last.setDate(last.getDate() - 1); // fin exclusive DHTMLX -> fin inclusive
         end = dateToIso(last);
@@ -6224,7 +6228,9 @@ boot();
       task.start_date = state.mapped.today;
       task.end_date = addDaysIso(state.mapped.today, 1);
     } else if (row.kind === 'milestone') {
-      task.start_date = row.start;
+      // Comme dans MS Project, un jalon tombe en fin de journ\xE9e : son losange
+      // s'aligne sur la fin de la barre qui le pr\xE9c\xE8de (fin \u2192 d\xE9but, D-031).
+      task.start_date = addDaysIso(row.start, 1);
       task.duration = 0;
     } else {
       task.start_date = row.start;
