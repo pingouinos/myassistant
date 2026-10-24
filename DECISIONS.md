@@ -699,6 +699,30 @@ nouvelle idée s'ajoute à cette liste plutôt qu'au chantier en cours.
 
 ---
 
+## D-031 — Dépendances de `projects` à la manière de MS Project
+
+**Date** : 2026-10-24 · **Statut** : acceptée · **Réf.** : revient sur « rien n'est jamais avancé » (#191) ; `packages/projects/src/model/deps.ts`, `model/schedule.ts`
+
+**Décision.** Les liens entre tâches de `projects` suivent MS Project en mode
+automatique « dès que possible », sans calendrier :
+
+- quatre types de lien (fin → début, début → début, fin → fin, début → fin) et un
+  décalage en jours calendaires par lien, négatif pour une avance ;
+- une tâche liée et non verrouillée démarre au plus tôt que permettent ses liens :
+  si une précédente avance, elle avance aussi (avant, elle ne faisait que reculer) ;
+- une tâche liée déplacée à la main garde sa place : là où MS Project poserait une
+  contrainte de date, on ajuste le décalage du lien qui la tient, visible sur le lien ;
+- le verrou reste le mode manuel : la tâche ne bouge pas et passe en conflit.
+
+Stockage : la colonne `dependencies` garde un jeton par précédente, `T-1` (fin →
+début, la forme d'origine) ou `T-1:SS`, `T-1:FS+2`, `T-1:FF-1`. Les anciennes
+valeurs restent valides, sans changement de colonne ni de version de modèle.
+
+**Hors périmètre** : jours ouvrés et calendriers, contraintes de date (« au plus tôt
+le », « doit commencer le »). Choix de Sébastien sur une carte, le 2026-10-24.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

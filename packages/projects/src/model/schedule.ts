@@ -1,20 +1,27 @@
 /**
- * Report automatique des tâches dépendantes (repris du moteur de planner,
- * packages/planner/src/scheduling) : quand une tâche au planning finit plus
- * tard, celles qui en dépendent (fin → début, directement ou non) sont
- * reportées d'autant, à durée égale. Rien n'est jamais avancé tout seul.
+ * Planification des tâches liées, à la manière de MS Project en mode
+ * automatique « dès que possible » (D-031) : une tâche liée démarre au plus
+ * tôt que lui permettent ses liens. Quand une précédente bouge, dans un sens
+ * ou dans l'autre, les suivantes sont recalées d'autant, à durée égale.
+ *
+ * Quatre types de lien et un décalage en jours (model/deps.ts) :
+ *   fin → début (FS)   début ≥ fin de la précédente + 1 + décalage
+ *   début → début (SS) début ≥ début de la précédente + décalage
+ *   fin → fin (FF)     fin ≥ fin de la précédente + décalage
+ *   début → fin (SF)   fin ≥ veille du début de la précédente + décalage
  *
  * Ne bougent jamais : une tâche verrouillée (elle passe en conflit à la
  * place, voir lockConflict), un parent (ses dates viennent de ses enfants),
- * une tâche sans dates. Un parent sert en revanche de prédécesseur avec sa
- * fin cumulée : déplacer un enfant peut donc reporter les suivantes du lot.
+ * une tâche sans dates. Un parent sert en revanche de précédente avec ses
+ * dates cumulées : déplacer un enfant peut donc recaler les suivantes du lot.
+ * Une tâche sans précédente datée garde les dates qu'on lui a données.
  *
- * Dates inclusives (une tâche du 3 au 3 dure un jour) : une suivante peut
- * commencer le lendemain de la fin de sa précédente. Jours calendaires,
+ * Dates inclusives (une tâche du 3 au 3 dure un jour), jours calendaires,
  * comme la colonne « Jours » du Gantt.
  */
 
 import { TaskPayload } from './task';
+import { Dep, formatDep, parseDeps } from './deps';
 
 export interface DateChange {
   id: string;
@@ -29,68 +36,97 @@ function dayNum(iso: string): number | null {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
 }
 
-function addDays(iso: string, n: number): string {
-  const d = dayNum(iso);
-  return d === null ? '' : new Date((d + n) * DAY_MS).toISOString().slice(0, 10);
+function isoOf(n: number): string {
+  return new Date(n * DAY_MS).toISOString().slice(0, 10);
 }
 
 type Planned = Pick<TaskPayload, 'id' | 'parentId' | 'inPlanning' | 'start' | 'end' | 'milestone' | 'dependencies' | 'locked'>;
 
+interface Node { start: string; end: string; task: Planned; deps: Dep[] }
+
 interface Graph {
-  byId: Map<string, { start: string; end: string; task: Planned }>;
+  byId: Map<string, Node>;
   kids: Map<string, string[]>;
   dependents: Map<string, string[]>;
 }
 
 function graph(tasks: Planned[]): Graph {
-  const byId = new Map<string, { start: string; end: string; task: Planned }>();
+  const byId = new Map<string, Node>();
   tasks.filter(t => t.inPlanning).forEach(t => {
     let start = t.start || '';
     let end = t.end || '';
     if (start && !end) end = start;
     if (end && !start) start = end;
     if (t.milestone && end) start = end;
-    byId.set(t.id, { start, end, task: t });
+    byId.set(t.id, { start, end, task: t, deps: parseDeps(t.dependencies, t.id) });
   });
   const kids = new Map<string, string[]>();
   const dependents = new Map<string, string[]>();
-  byId.forEach(({ task }) => {
+  byId.forEach(({ task, deps }) => {
     if (task.parentId && byId.has(task.parentId)) kids.set(task.parentId, (kids.get(task.parentId) || []).concat(task.id));
-    (task.dependencies || []).forEach(dep => {
-      if (byId.has(dep) && dep !== task.id) dependents.set(dep, (dependents.get(dep) || []).concat(task.id));
+    deps.forEach(d => {
+      if (byId.has(d.id)) dependents.set(d.id, (dependents.get(d.id) || []).concat(task.id));
     });
   });
   return { byId, kids, dependents };
 }
 
-/** Fin effective : la sienne, ou la plus tardive de ses enfants au planning pour un parent. */
-function effectiveEnd(g: Graph, id: string, seen = new Set<string>()): string {
-  if (seen.has(id)) return '';
+/** Dates effectives : les siennes, ou l'étendue de ses enfants au planning pour un parent. */
+function span(g: Graph, id: string, seen = new Set<string>()): { start: string; end: string } {
+  const none = { start: '', end: '' };
+  if (seen.has(id)) return none;
   seen.add(id);
   const children = g.kids.get(id);
-  if (!children || !children.length) return (g.byId.get(id) || { end: '' }).end;
-  return children.reduce((m, c) => { const e = effectiveEnd(g, c, seen); return e > m ? e : m; }, '');
-}
-
-/** Fin la plus tardive des prédécesseurs, '' s'il n'y en a pas de daté. */
-function latestPredecessorEnd(g: Graph, id: string): string {
   const node = g.byId.get(id);
-  if (!node) return '';
-  return (node.task.dependencies || []).filter(d => g.byId.has(d) && d !== id)
-    .reduce((m, d) => { const e = effectiveEnd(g, d); return e > m ? e : m; }, '');
+  if (!children || !children.length) return node ? { start: node.start, end: node.end } : none;
+  return children.reduce((acc, c) => {
+    const s = span(g, c, seen);
+    return {
+      start: s.start && (!acc.start || s.start < acc.start) ? s.start : acc.start,
+      end: s.end > acc.end ? s.end : acc.end
+    };
+  }, none);
 }
 
 /**
- * Reporte ce qui dépend des tâches `seedIds` ; avec `includeSeed`, la tâche
- * elle-même aussi (un lien vient d'être ajouté, ou elle vient d'être
- * déverrouillée). Renvoie les nouvelles dates des tâches reportées.
+ * Début au plus tôt (numéro de jour) permis par les liens `deps` pour une
+ * tâche de `len` jours après son début (0 = un seul jour), et le lien qui le
+ * fixe ; null sans précédente datée.
+ */
+function earliest(g: Graph, deps: Dep[], len: number, selfId: string): { day: number; by: Dep } | null {
+  let best: { day: number; by: Dep } | null = null;
+  deps.forEach(d => {
+    if (d.id === selfId || !g.byId.has(d.id)) return;
+    const s = span(g, d.id);
+    const ps = dayNum(s.start);
+    const pe = dayNum(s.end);
+    if (ps === null || pe === null) return;
+    const day = d.type === 'FS' ? pe + 1 + d.lag
+      : d.type === 'SS' ? ps + d.lag
+        : d.type === 'FF' ? pe + d.lag - len
+          : ps - 1 + d.lag - len;
+    if (!best || day > best.day) best = { day, by: d };
+  });
+  return best;
+}
+
+function lengthOf(start: string, end: string): number {
+  const s = dayNum(start);
+  const e = dayNum(end);
+  return s === null || e === null ? 0 : Math.max(0, e - s);
+}
+
+/**
+ * Recale ce qui dépend des tâches `seedIds` ; avec `includeSeed`, la tâche
+ * elle-même aussi (ses liens viennent de changer, elle vient d'être
+ * déverrouillée ou déplacée). Renvoie les nouvelles dates des tâches recalées.
  */
 export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolean): DateChange[] {
   const g = graph(tasks);
   const parentOf = (id: string) => { const n = g.byId.get(id); return n && n.task.parentId && g.byId.has(n.task.parentId) ? n.task.parentId : ''; };
 
   // Tâches concernées : les suivantes, de proche en proche, y compris celles
-  // qui suivent un parent dont la fin peut changer.
+  // qui suivent un parent dont les dates peuvent changer.
   const affected = new Set<string>();
   const queue: string[] = [];
   const reach = (id: string) => {
@@ -113,11 +149,11 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
       const node = g.byId.get(id);
       // `locked` est le verrou effectif (toPayload) : un jalon l'est par défaut.
       if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
-      const maxEnd = latestPredecessorEnd(g, id);
-      if (!maxEnd || maxEnd < node.start) return;
-      const length = (dayNum(node.end) as number) - (dayNum(node.start) as number);
-      node.start = addDays(maxEnd, 1);
-      node.end = addDays(node.start, length);
+      const len = lengthOf(node.start, node.end);
+      const e = earliest(g, node.deps, len, id);
+      if (!e || e.day === dayNum(node.start)) return;
+      node.start = isoOf(e.day);
+      node.end = isoOf(e.day + len);
       moved.set(id, { id, start: node.start, end: node.end });
       changed = true;
     });
@@ -127,14 +163,48 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
 }
 
 /**
- * Seule la durée est saisie, sans début : la tâche commence le lendemain de
- * la fin la plus tardive de ses prédécesseurs datés (`dependencies`), sinon à
- * `fallback`, et dure `days` jours calendaires, fin comprise.
+ * Seule la durée est saisie, sans début : la tâche commence au plus tôt que
+ * permettent ses liens (`dependencies`), sinon à `fallback`, et dure `days`
+ * jours calendaires, fin comprise.
  */
 export function placeByDuration(tasks: Planned[], dependencies: string[], days: number, fallback: string): { start: string; end: string } {
   const g = graph(tasks);
-  const maxEnd = dependencies.filter(d => g.byId.has(d))
-    .reduce((m, d) => { const e = effectiveEnd(g, d); return e > m ? e : m; }, '');
-  const start = maxEnd ? addDays(maxEnd, 1) : fallback;
-  return { start, end: addDays(start, Math.max(1, Math.round(days)) - 1) };
+  const len = Math.max(1, Math.round(days)) - 1;
+  const e = earliest(g, parseDeps(dependencies), len, '');
+  const start = e ? isoOf(e.day) : fallback;
+  const s = dayNum(start);
+  return { start, end: s === null ? '' : isoOf(s + len) };
+}
+
+/**
+ * Une tâche liée déplacée à la main (Gantt ou fiche) : MS Project poserait une
+ * contrainte de date ; ici le décalage du lien qui la tient est ajusté pour
+ * qu'elle reste où on l'a mise, et le décalage se voit sur le lien. Renvoie
+ * les nouveaux jetons de `dependencies`, ou null s'il n'y a rien à ajuster.
+ */
+export function absorbMove(tasks: Planned[], id: string, start: string, end: string, dependencies: string[]): string[] | null {
+  const g = graph(tasks.filter(t => t.id !== id));
+  const deps = parseDeps(dependencies, id);
+  const s = dayNum(start);
+  if (s === null) return null;
+  const e = earliest(g, deps, lengthOf(start, end), id);
+  if (!e || e.day === s) return null;
+  const delta = s - e.day;
+  return deps.map(d => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));
+}
+
+/** Vrai si relier `target` à `source` (source précède target) ferait une boucle. */
+export function wouldCycle(tasks: Array<Pick<TaskPayload, 'id' | 'dependencies'>>, source: string, target: string): boolean {
+  if (source === target) return true;
+  const deps = new Map(tasks.map(t => [t.id, parseDeps(t.dependencies, t.id).map(d => d.id)]));
+  const seen = new Set<string>();
+  const stack = [source];
+  while (stack.length) {
+    const cur = stack.pop() as string;
+    if (cur === target) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    (deps.get(cur) || []).forEach(d => stack.push(d));
+  }
+  return false;
 }

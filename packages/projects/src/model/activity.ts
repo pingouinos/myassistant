@@ -4,6 +4,7 @@
  */
 
 import { Entity, Schema } from '@myassistant/core';
+import { normalizeDueDate } from '../shared/dates';
 
 export type ActivityKind = 'comment' | 'change';
 
@@ -50,7 +51,11 @@ export interface ActivityItem {
   edited: boolean;
 }
 
+/** Une date écrite dans la feuille y devient une vraie date (relue « Tue Dec 22 2026 … ») : remise en ISO. */
+const DATE_FIELDS = ['start', 'end', 'due'];
+
 export function toItem(e: ActivityEntity): ActivityItem {
+  const value = (v: string) => (DATE_FIELDS.indexOf(e.field || '') >= 0 ? normalizeDueDate(v) : v) || '';
   return {
     id: e.id,
     taskId: e.taskId,
@@ -58,8 +63,8 @@ export function toItem(e: ActivityEntity): ActivityItem {
     by: String(e.by || ''),
     kind: e.kind === 'change' ? 'change' : 'comment',
     field: e.field || '',
-    before: e.before || '',
-    after: e.after || '',
+    before: value(e.before || ''),
+    after: value(e.after || ''),
     text: e.text || '',
     edited: !!e.updatedAt && !!e.createdAt && String(e.updatedAt) !== String(e.createdAt)
   };
