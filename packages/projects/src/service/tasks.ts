@@ -16,6 +16,7 @@ import {
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
 import { cascade, placeByDuration } from '../model/schedule';
+import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
@@ -23,8 +24,27 @@ import { LeftGoogleTask, createNextOccurrences, pushLinkedDone, removeLinkedTask
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
+/**
+ * Une date ISO écrite dans la feuille y devient une vraie date, relue
+ * « Tue Dec 22 2026 00:00:00 GMT+0100 … » : les dates sont remises en ISO à la
+ * lecture, sinon les comparer (fin avant début, report, Activité) donne n'importe quoi.
+ */
+class TaskRepository extends SheetRepository<TaskEntity> {
+  findAll(includeDeleted = false): TaskEntity[] {
+    return super.findAll(includeDeleted).map(withIsoDates);
+  }
+
+  updateMany(patches: Array<{ id: string } & Partial<TaskEntity>>): TaskEntity[] {
+    return super.updateMany(patches).map(withIsoDates);
+  }
+}
+
+function withIsoDates(t: TaskEntity): TaskEntity {
+  return { ...t, start: normalizeDueDate(t.start), end: normalizeDueDate(t.end), due: normalizeDueDate(t.due) };
+}
+
 export function tasksRepo(workbookId: string): SheetRepository<TaskEntity> {
-  return new SheetRepository<TaskEntity>(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
+  return new TaskRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
 }
 
 function activityRepo(workbookId: string): SheetRepository<ActivityEntity> {

@@ -8,6 +8,12 @@
 
 type Cell = unknown;
 
+/** Comme Google Sheets : un texte « 2026-12-22 » écrit dans une cellule y devient une date. */
+function asSheetsStores(v: Cell): Cell {
+  const m = typeof v === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) : null;
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : v;
+}
+
 class FakeRange {
   constructor(private sheet: FakeSheet, private row: number, private col: number, private rows: number, private cols: number) {}
   getValues(): Cell[][] {
@@ -27,7 +33,7 @@ class FakeRange {
     if (values.length !== this.rows || values.some(v => v.length !== this.cols)) throw new Error('The number of rows or columns in the data does not match the range.');
     values.forEach((line, r) => {
       const target = (this.sheet.data[this.row - 1 + r] = this.sheet.data[this.row - 1 + r] || []);
-      line.forEach((v, c) => { target[this.col - 1 + c] = v; });
+      line.forEach((v, c) => { target[this.col - 1 + c] = asSheetsStores(v); });
     });
     return this;
   }

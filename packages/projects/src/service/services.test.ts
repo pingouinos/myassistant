@@ -219,6 +219,17 @@ describe('tasks', () => {
     expect(d.start).not.toBe('');
   });
 
+  it('links tasks whose dates Sheets stores as real dates', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    // Relue de la feuille, la fin (« Sun Jan 10 … ») précède le début (« Tue Dec 22 … ») dans l'ordre alphabétique.
+    const a = createTask(code, { title: 'Tests intégrations', origin: 'gantt', start: '2026-12-05', end: '2026-12-09' });
+    const b = createTask(code, { title: 'Tests fonctionnels', origin: 'gantt', start: '2026-12-22', end: '2027-01-10' });
+    const res = updateTask(code, b.id, { dependencies: [a.id] });
+    expect(res.task).toMatchObject({ start: '2026-12-22', end: '2027-01-10', dependencies: [a.id] });
+    expect(listActivity(code, b.id).filter(i => i.kind === 'change' && i.field !== 'created')).toEqual([]);
+  });
+
   it('logs changes and comments in the activity, newest first', () => {
     const code = setUpProject();
     gas.as(PAUL);
