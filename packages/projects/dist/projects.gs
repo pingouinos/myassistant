@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : ab2359c — 2026-10-24T19:17:27.880Z
+ * Build   : b9d25d0 — 2026-10-24T22:12:24.434Z
  */
-var BUILD_INFO = { sha: 'ab2359c', date: '2026-10-24T19:17:27.880Z' };
+var BUILD_INFO = { sha: 'b9d25d0', date: '2026-10-24T22:12:24.434Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4642,6 +4642,9 @@ boot();
 /* Libell\xE9 dans la barre : blanc + liser\xE9 sombre ; \xE0 droite de la barre : texte normal en gras. */
 .pg-host .gantt_task_content { color: #fff; font-weight: 600; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
 .pg-host .gantt_task_line .gantt_side_content { color: #172b4d; font-weight: 600; }
+/* Libell\xE9 \xE0 droite d'une barre trop courte : d\xE9cal\xE9 au-del\xE0 du rond de fin, sinon il le recouvre
+   et on attrape le texte au lieu du rond en tirant une d\xE9pendance. */
+.pg-host .gantt_task_line .gantt_side_content.gantt_right { padding-left: 24px; }
 
 /* Fond du planning : glisser pour se d\xE9placer (voir wireDom). */
 .pg-host .gantt_task { cursor: grab; }
