@@ -11,6 +11,7 @@ import { normalizeChoice, DEFAULT_PRIORITY } from '../shared/choices';
 import { normalizeDueDate } from '../shared/dates';
 import { OwnerPerson, cleanOwners, ownerText, ownersFromText } from '../shared/owners';
 import { TaskNode } from './tree';
+import { normalizeDeps } from './deps';
 
 export const TASK_STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'] as const;
 export type TaskState = (typeof TASK_STATES)[number];
@@ -227,7 +228,7 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   if (has('due')) patch.due = isoOrEmpty(input.due);
   if (has('progress')) patch.progress = Math.min(100, Math.max(0, Math.round(num(input.progress))));
   if (has('order')) patch.order = num(input.order);
-  if (has('dependencies')) patch.dependencies = (input.dependencies || []).map(d => String(d).trim()).filter(Boolean);
+  if (has('dependencies')) patch.dependencies = normalizeDeps(input.dependencies || []);
   if (has('milestone')) patch.milestone = !!input.milestone;
   if (has('locked')) patch.locked = input.locked ? 'yes' : 'no';
   if (has('type')) patch.type = normalizeChoice('type', String(input.type || ''));

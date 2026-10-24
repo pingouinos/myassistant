@@ -17,7 +17,7 @@ interface Row {
   openOutside: number;
   lateOutside: number;
 }
-interface Link { id: string; source: string; target: string; type: string }
+interface Link { id: string; source: string; target: string; type: string; lag?: number }
 interface GanttMap {
   mapBoard(board: unknown): { rows: Row[]; links: Link[]; range: { start: string; end: string }; today: string };
   checkMove(board: unknown, id: string, parentId: string): { ok: boolean; reason?: string };
@@ -132,6 +132,33 @@ describe('mapBoard', () => {
     expect(M.mapBoard(board()).links).toEqual([{ id: 'A__B', source: 'A', target: 'B', type: '0' }]);
   });
 
+  it('maps the four link types and their lag (D-031)', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
+      task('A', '', { start: '2026-10-01', end: '2026-10-05' }),
+      task('B', '', { start: '2026-10-08', end: '2026-10-09', dependencies: ['A:FS+2'] }),
+      task('C', '', { start: '2026-10-01', end: '2026-10-02', dependencies: ['A:SS'] }),
+      task('D', '', { start: '2026-10-04', end: '2026-10-05', dependencies: ['A:FF'] }),
+      task('E', '', { start: '2026-09-29', end: '2026-09-30', dependencies: ['A:SF'] })
+    ] };
+    expect(M.mapBoard(b).links).toEqual([
+      { id: 'A__B', source: 'A', target: 'B', type: '0', lag: 2 },
+      { id: 'A__C', source: 'A', target: 'C', type: '1' },
+      { id: 'A__D', source: 'A', target: 'D', type: '2' },
+      { id: 'A__E', source: 'A', target: 'E', type: '3' }
+    ]);
+  });
+
+  it('flags a locked task against its link type and lag', () => {
+    const b = { today: '2026-10-16', maxDepth: 4, rollups: {}, tasks: [
+      task('A', '', { start: '2026-10-05', end: '2026-10-09' }),
+      task('S', '', { start: '2026-10-06', end: '2026-10-06', locked: true, dependencies: ['A:SS+2'] }),
+      task('F', '', { start: '2026-10-08', end: '2026-10-09', locked: true, dependencies: ['A:FF'] }),
+      task('G', '', { start: '2026-10-11', end: '2026-10-11', locked: true, dependencies: ['A:FS+1'] })
+    ] };
+    const rows = M.mapBoard(b).rows as Array<Row & { conflict: boolean }>;
+    expect(rows.map(r => [r.id, r.conflict])).toEqual([['A', false], ['S', true], ['F', false], ['G', false]]);
+  });
+
   it('pads the date range around the tasks and today', () => {
     expect(M.mapBoard(board()).range).toEqual({ start: '2026-09-01', end: '2026-12-03' });
   });
@@ -169,7 +196,8 @@ describe('checkMove', () => {
 describe('checkLink', () => {
   it('accepts a finish-to-start link between planned tasks only', () => {
     expect(M.checkLink(board(), 'A', 'C', '0')).toBe('');
-    expect(M.checkLink(board(), 'A', 'C', '1')).toBe('type');
+    expect(M.checkLink(board(), 'A', 'C', '1')).toBe(''); // début → début (D-031)
+    expect(M.checkLink(board(), 'A', 'C', '7')).toBe('type');
     expect(M.checkLink(board(), 'A', 'Z', '0')).toBe('hidden');
     expect(M.checkLink(board(), 'A', 'B', '0')).toBe('duplicate');
     expect(M.checkLink(board(), 'B', 'A', '0')).toBe('cycle');
@@ -246,6 +274,19 @@ describe('computeCriticalPath', () => {
     ], { P: { start: '2026-01-01', end: '2026-01-05', progress: 0 } });
     expect(ids(r)).toEqual(['M', 'P', 'X']);
     expect(Object.keys(r.links)).toEqual(['P__M']);
+  });
+
+  it('follows start-to-start links and lags on the critical path', () => {
+    // A (1-4) ; B démarre avec A (SS) et dure 6 jours ; C suit B après 2 jours d'attente.
+    const r = plan([
+      task('A', '', { start: '2026-01-01', end: '2026-01-04' }),
+      task('B', '', { start: '2026-01-01', end: '2026-01-06', dependencies: ['A:SS'] }),
+      task('C', '', { start: '2026-01-09', end: '2026-01-09', dependencies: ['B:FS+2'] }),
+      task('SHORT', '', { start: '2026-01-01', end: '2026-01-08' })
+    ]);
+    expect(ids(r)).toEqual(['A', 'B', 'C']);
+    expect(Object.keys(r.links).sort()).toEqual(['A__B', 'B__C']);
+    expect(r.projectEnd).toBe('2026-01-09');
   });
 
   it('lines a locked task in conflict up after its predecessor', () => {

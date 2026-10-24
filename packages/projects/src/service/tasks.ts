@@ -15,7 +15,8 @@ import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
-import { cascade, placeByDuration } from '../model/schedule';
+import { DateChange, absorbMove, cascade, placeByDuration, wouldCycle } from '../model/schedule';
+import { normalizeDeps } from '../model/deps';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, info, me, openProject } from './workspace';
@@ -155,8 +156,10 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
 
     const log = [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }];
     if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
+    const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by) : { log: [], count: 0, self: undefined };
+    log.push(...placed.log);
     logChanges(workbookId, log);
-    return toPayload(created);
+    return toPayload(placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created);
   });
 }
 
@@ -181,15 +184,35 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
     const { parentId: _p, inPlanning: _i, ...rest } = input;
     const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
-    const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, repo.findAll(), planned), planned);
+    const all = repo.findAll();
+    const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned), planned);
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
+    if (patch.dependencies) {
+      patch.dependencies = normalizeDeps(patch.dependencies, id);
+      const payloads = all.map(toPayload);
+      const loop = patch.dependencies.map(t => t.split(':')[0]).find(d => wouldCycle(payloads, d, id));
+      if (loop) throw new Error('Ce lien créerait une boucle entre les tâches.');
+    }
+    const linksBefore = (current.dependencies || []).join(',');
+    const deps = patch.dependencies || current.dependencies || [];
+    const moved = patch.start !== undefined && !!patch.start && patch.start !== current.start;
+    // Déplacée à la main alors qu'elle est liée : le décalage du lien qui la tient absorbe le déplacement (D-031).
+    if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some(t => t.parentId === id && t.inPlanning)) {
+      const kept = absorbMove(all.map(toPayload), id, start, end, deps);
+      if (kept) patch.dependencies = kept;
+    }
     const by = me();
     const updated = repo.update(id, { ...patch, updatedBy: by });
     const log = trackedChanges(current, patch).map(change => ({ taskId: id, change }));
-    const pushed = reschedule(repo, updated, current, patch, by);
+    // Un enregistrement de fiche renvoie dates et liens inchangés : seul un vrai changement recale le planning.
+    const datesChanged = updated.start !== current.start || updated.end !== current.end;
+    const linksChanged = (updated.dependencies || []).join(',') !== linksBefore;
+    const lockChanged = isLocked(current) !== isLocked(updated) || !!current.milestone !== !!updated.milestone;
+    const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by) : { log: [], count: 0, self: undefined };
     log.push(...pushed.log);
+    if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
     const done = isDone(updated.state);
     let next: TaskEntity | undefined;
     if (done !== isDone(current.state)) {
@@ -225,22 +248,18 @@ function withDurationDates(
 
 /**
  * Après un changement de dates, de liens ou de verrou d'une tâche au
- * planning : reporte les tâches qui en dépendent (model/schedule.ts), et la
- * tâche elle-même si un lien vient d'être ajouté ou si elle vient d'être
- * déverrouillée. Renvoie les changements à inscrire dans l'Activité.
+ * planning : recale les tâches qui en dépendent (model/schedule.ts), et la
+ * tâche elle-même avec `includeSelf`. Renvoie les changements à inscrire dans
+ * l'Activité, le nombre de suivantes recalées et les nouvelles dates de la
+ * tâche si elle a bougé.
  */
 function reschedule(
-  repo: SheetRepository<TaskEntity>, updated: TaskEntity, before: TaskEntity, patch: Partial<TaskEntity>, by: string
-): { log: Array<{ taskId: string; change: FieldChange }>; count: number } {
-  const none = { log: [], count: 0 };
-  if (!updated.inPlanning) return none;
-  const touched = ['start', 'end', 'dependencies', 'locked', 'milestone'].some(k => Object.prototype.hasOwnProperty.call(patch, k));
-  if (!touched) return none;
-  const newLink = (patch.dependencies || []).some(d => (before.dependencies || []).indexOf(d) === -1);
-  const unlocked = isLocked(before) && !isLocked(updated);
+  repo: SheetRepository<TaskEntity>, task: TaskEntity, includeSelf: boolean, by: string
+): { log: Array<{ taskId: string; change: FieldChange }>; count: number; self?: DateChange } {
+  if (!task.inPlanning) return { log: [], count: 0 };
   const all = repo.findAll();
-  const moves = cascade(all.map(toPayload), [updated.id], newLink || unlocked);
-  if (!moves.length) return none;
+  const moves = cascade(all.map(toPayload), [task.id], includeSelf);
+  if (!moves.length) return { log: [], count: 0 };
   const byId = new Map(all.map(t => [t.id, t]));
   repo.updateMany(moves.map(m => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));
   const log: Array<{ taskId: string; change: FieldChange }> = [];
@@ -248,7 +267,7 @@ function reschedule(
     const old = byId.get(m.id) as TaskEntity;
     trackedChanges(old, { start: m.start, end: m.end }).forEach(change => log.push({ taskId: m.id, change }));
   });
-  return { log, count: moves.length };
+  return { log, count: moves.filter(m => m.id !== task.id).length, self: moves.find(m => m.id === task.id) };
 }
 
 /** Change le parent (`''` = racine) en respectant la profondeur ; une tâche au planning y fait entrer son nouveau parent. */

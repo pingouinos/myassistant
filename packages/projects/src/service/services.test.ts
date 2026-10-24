@@ -226,8 +226,34 @@ describe('tasks', () => {
     const a = createTask(code, { title: 'Tests intégrations', origin: 'gantt', start: '2026-12-05', end: '2026-12-09' });
     const b = createTask(code, { title: 'Tests fonctionnels', origin: 'gantt', start: '2026-12-22', end: '2027-01-10' });
     const res = updateTask(code, b.id, { dependencies: [a.id] });
-    expect(res.task).toMatchObject({ start: '2026-12-22', end: '2027-01-10', dependencies: [a.id] });
-    expect(listActivity(code, b.id).filter(i => i.kind === 'change' && i.field !== 'created')).toEqual([]);
+    // Dès que possible (D-031) : le lendemain de la fin de sa précédente, à durée égale.
+    expect(res.task).toMatchObject({ start: '2026-12-10', end: '2026-12-29', dependencies: [a.id] });
+    expect(listActivity(code, b.id).filter(i => i.kind === 'change').map(i => [i.field, i.before, i.after])).toEqual(
+      expect.arrayContaining([['start', '2026-12-22', '2026-12-10'], ['end', '2027-01-10', '2026-12-29']]));
+  });
+
+  it('schedules linked tasks as soon as possible, with link types and lags (D-031)', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'gantt', start: '2099-03-01', end: '2099-03-10' });
+    const b = createTask(code, { title: 'B', origin: 'gantt', start: '2099-04-01', end: '2099-04-03', dependencies: [a.id + ':FS+2'] });
+    expect(b).toMatchObject({ start: '2099-03-13', end: '2099-03-15' });
+    const c = createTask(code, { title: 'C', origin: 'gantt', duration: 4, dependencies: [a.id + ':SS'] });
+    expect(c).toMatchObject({ start: '2099-03-01', end: '2099-03-04' });
+
+    // La précédente avance : les suivantes avancent aussi.
+    expect(updateTask(code, a.id, { start: '2099-02-20', end: '2099-03-01' }).rescheduled).toBe(2);
+    const byId = () => new Map(getBoard(code).tasks.map(t => [t.id, t]));
+    expect(byId().get(b.id)).toMatchObject({ start: '2099-03-04', end: '2099-03-06' });
+    expect(byId().get(c.id)).toMatchObject({ start: '2099-02-20', end: '2099-02-23' });
+
+    // Déplacée à la main, une tâche liée garde sa place : le décalage du lien l'absorbe.
+    const moved = updateTask(code, b.id, { start: '2099-03-09', end: '2099-03-11' });
+    expect(moved.task).toMatchObject({ start: '2099-03-09', dependencies: [a.id + ':FS+7'] });
+    updateTask(code, a.id, { start: '2099-02-21', end: '2099-03-02' });
+    expect(byId().get(b.id)).toMatchObject({ start: '2099-03-10', end: '2099-03-12' });
+
+    expect(() => updateTask(code, a.id, { dependencies: [b.id] })).toThrow(/boucle/);
   });
 
   it('logs changes and comments in the activity, newest first', () => {

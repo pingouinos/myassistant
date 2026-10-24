@@ -159,6 +159,49 @@
     return next > prev ? (prev + next) / 2 : prev + 1;
   }
 
+  // Dépendances à la MS Project (D-031, model/deps.ts) : un jeton par précédente,
+  // « T-1 » (fin → début), « T-1:SS », « T-1:FS+2 », « T-1:FF-1 ».
+  var LINK_TYPES = ['FS', 'SS', 'FF', 'SF']; // index = type de lien DHTMLX ('0' fin → début … '3' début → fin)
+
+  function parseDep(token) {
+    var m = /^(.+?)(?::(FS|SS|FF|SF)([+-]\d+)?)?$/.exec(String(token == null ? '' : token).trim());
+    return m && m[1].trim() ? { id: m[1].trim(), type: m[2] || 'FS', lag: m[3] ? parseInt(m[3], 10) : 0 } : null;
+  }
+
+  function formatDep(d) {
+    var lag = Math.round(Number(d.lag) || 0);
+    if (d.type === 'FS' && !lag) return d.id;
+    return d.id + ':' + d.type + (lag ? (lag > 0 ? '+' : '') + lag : '');
+  }
+
+  function depsOfTask(t) {
+    var seen = {};
+    return ((t && t.dependencies) || []).map(parseDep).filter(function (d) {
+      if (!d || d.id === (t && t.id) || seen[d.id]) return false;
+      seen[d.id] = true;
+      return true;
+    });
+  }
+
+  /**
+   * Début au plus tôt (numéro de jour) qu'imposent les liens `deps` à une tâche
+   * de `len` jours après son début ; null sans précédente datée. `span(id)`
+   * donne { start, end } (ISO, fin incluse) de la précédente. Même règle que
+   * model/schedule.ts.
+   */
+  function earliestDay(deps, len, span) {
+    var best = null;
+    deps.forEach(function (d) {
+      var s = span(d.id);
+      if (!s || !s.start || !s.end) return;
+      var ps = dayNum(s.start);
+      var pe = dayNum(s.end);
+      var day = d.type === 'FS' ? pe + 1 + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
+      if (best === null || day > best) best = day;
+    });
+    return best;
+  }
+
   /** Vrai si `from` dépend déjà, directement ou non, de `to` (le lien to → from ferait une boucle). */
   function dependsOn(byId, from, to) {
     var seen = {};
@@ -168,25 +211,24 @@
       if (cur === to) return true;
       if (seen[cur]) continue;
       seen[cur] = true;
-      var t = byId[cur];
-      (t && t.dependencies || []).forEach(function (d) { stack.push(d); });
+      depsOfTask(byId[cur]).forEach(function (d) { stack.push(d.id); });
     }
     return false;
   }
 
   /**
-   * Un lien source → target (fin → début) dessiné dans le Gantt est-il
-   * acceptable ? Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
+   * Un lien source → target dessiné dans le Gantt est-il acceptable ?
+   * Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
    */
   function checkLink(board, source, target, type) {
-    if (String(type) !== '0') return 'type';
+    if (!LINK_TYPES[Number(type)]) return 'type';
     if (source === target) return 'self';
     var byId = {};
     (board && board.tasks || []).forEach(function (t) { byId[t.id] = t; });
     var s = byId[source];
     var t = byId[target];
     if (!s || !t || !s.inPlanning || !t.inPlanning) return 'hidden';
-    if ((t.dependencies || []).indexOf(source) >= 0) return 'duplicate';
+    if (depsOfTask(t).some(function (d) { return d.id === source; })) return 'duplicate';
     if (dependsOn(byId, source, target)) return 'cycle';
     return '';
   }
@@ -297,25 +339,27 @@
     };
     gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
 
-    // Verrouillée mais commençant avant la fin d'une précédente : le report
-    // automatique ne la bouge pas, c'est à régler à la main (comme planner).
-    var endOf = {};
-    rows.forEach(function (r) { endOf[r.id] = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1)); });
+    // Verrouillée mais commençant plus tôt que ses liens ne le permettent : le
+    // recalage automatique ne la bouge pas, c'est à régler à la main (comme planner).
+    var spanOf = {};
+    rows.forEach(function (r) {
+      spanOf[r.id] = r.unscheduled ? null : { start: r.start, end: r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1) };
+    });
     rows.forEach(function (r) {
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
-      (tree.byId[r.id].dependencies || []).forEach(function (dep) {
-        if (dep !== r.id && endOf[dep] && endOf[dep] >= r.start) r.conflict = true;
-      });
+      var span = spanOf[r.id];
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; });
+      if (e !== null && e > dayNum(r.start)) r.conflict = true;
     });
 
     var links = [];
     rows.forEach(function (row) {
-      var seen = {};
-      (tree.byId[row.id].dependencies || []).forEach(function (dep) {
-        if (!shown[dep] || dep === row.id || seen[dep]) return; // dépendance vers une tâche non montrée : ignorée
-        seen[dep] = true;
-        links.push({ id: dep + '__' + row.id, source: dep, target: row.id, type: '0' });
+      depsOfTask(tree.byId[row.id]).forEach(function (d) {
+        if (!shown[d.id]) return; // dépendance vers une tâche non montrée : ignorée
+        var link = { id: d.id + '__' + row.id, source: d.id, target: row.id, type: String(LINK_TYPES.indexOf(d.type)) };
+        if (d.lag) link.lag = d.lag;
+        links.push(link);
       });
     });
 
@@ -425,20 +469,23 @@
     var leaves = rows.filter(function (r) { return !(kids[r.id] && kids[r.id].length) && !r.unscheduled; });
     if (!leaves.length) return { tasks: {}, links: {}, projectEnd: '' };
 
-    // Arêtes entre feuilles, liens vers / depuis un parent dépliés.
-    var preds = {};
+    // Arêtes entre feuilles, liens vers / depuis un parent dépliés ; chacune
+    // garde le type et le décalage de son lien (D-031).
+    var preds = {}; // feuille -> [arête]
     var succs = {};
-    var edgesOf = {}; // id du lien -> [[feuille source, feuille cible], ...]
+    var edgesOf = {}; // id du lien -> [arête]
     links.forEach(function (l) {
       if (!byId[l.source] || !byId[l.target]) return;
       var targets = leavesOf(l.target);
+      var type = LINK_TYPES[Number(l.type)] || 'FS';
       edgesOf[l.id] = [];
       leavesOf(l.source).forEach(function (a) {
         targets.forEach(function (b) {
           if (a === b) return;
-          edgesOf[l.id].push([a, b]);
-          (preds[b] = preds[b] || {})[a] = true;
-          (succs[a] = succs[a] || {})[b] = true;
+          var edge = { a: a, b: b, type: type, lag: Number(l.lag) || 0 };
+          edgesOf[l.id].push(edge);
+          (preds[b] = preds[b] || []).push(edge);
+          (succs[a] = succs[a] || []).push(edge);
         });
       });
     });
@@ -446,6 +493,12 @@
     // Durée en jours (fin incluse ; un jalon compte un jour, comme dans le report).
     var dur = {};
     leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
+
+    // Début au plus tôt qu'une arête impose à sa cible (fins exclusives).
+    var bound = function (e) {
+      return e.type === 'FS' ? ef[e.a] + e.lag : e.type === 'SS' ? es[e.a] + e.lag
+        : e.type === 'FF' ? ef[e.a] + e.lag - dur[e.b] : es[e.a] + e.lag - dur[e.b];
+    };
 
     // Dates au plus tôt (fin exclusive), en descendant les liens.
     var es = {};
@@ -455,8 +508,9 @@
       if (ef[id] !== undefined) return ef[id];
       if (onStack[id]) return dayNum(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coupée
       onStack[id] = true;
-      var p = Object.keys(preds[id] || {});
-      es[id] = p.length ? p.reduce(function (m, a) { return Math.max(m, early(a)); }, -Infinity) : dayNum(byId[id].start);
+      var p = preds[id] || [];
+      p.forEach(function (e) { early(e.a); });
+      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : dayNum(byId[id].start);
       ef[id] = es[id] + dur[id];
       delete onStack[id];
       return ef[id];
@@ -470,7 +524,13 @@
       if (ls[id] !== undefined) return ls[id];
       if (onStack[id]) return endNum - dur[id];
       onStack[id] = true;
-      var lf = Object.keys(succs[id] || {}).reduce(function (m, b) { return Math.min(m, late(b)); }, endNum);
+      // Fin au plus tard que chaque suivante laisse à cette tâche.
+      var lf = (succs[id] || []).reduce(function (m, e) {
+        var lsb = late(e.b);
+        var limit = e.type === 'FS' ? lsb - e.lag : e.type === 'SS' ? lsb - e.lag + dur[id]
+          : e.type === 'FF' ? lsb + dur[e.b] - e.lag : lsb + dur[e.b] - e.lag + dur[id];
+        return Math.min(m, limit);
+      }, endNum);
       ls[id] = lf - dur[id];
       delete onStack[id];
       return ls[id];
@@ -486,7 +546,7 @@
 
     var critLinks = {};
     Object.keys(edgesOf).forEach(function (lid) {
-      if (edgesOf[lid].some(function (e) { return critical[e[0]] && critical[e[1]] && ef[e[0]] === es[e[1]]; })) critLinks[lid] = true;
+      if (edgesOf[lid].some(function (e) { return critical[e.a] && critical[e.b] && bound(e) === es[e.b]; })) critLinks[lid] = true;
     });
     return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
   }
@@ -581,8 +641,19 @@
       moveSelf: 'Une tâche ne peut pas être son propre parent.',
       moveDescendant: "Impossible de déplacer une tâche sous l'une de ses sous-tâches.",
       moveDepth: 'Quatre niveaux au plus : ce déplacement en ferait un de trop.',
-      linkType: 'Seules les dépendances « fin → début » sont gérées : tire le lien depuis la fin de la tâche.',
+      linkType: 'Type de lien inconnu.',
       linkCycle: 'Ce lien créerait une boucle de dépendances.',
+      linkTitle: '{from} → {to}',
+      linkTypeLabel: 'Type de lien',
+      linkFS: 'Fin → début (FD)',
+      linkSS: 'Début → début (DD)',
+      linkFF: 'Fin → fin (FF)',
+      linkSF: 'Début → fin (DF)',
+      linkLag: 'Décalage (jours)',
+      linkLagHint: 'Positif = attente, négatif = chevauchement. La tâche suivante démarre au plus tôt.',
+      linkDelete: 'Supprimer le lien',
+      linkCancel: 'Annuler',
+      linkSave: 'Enregistrer',
       noLibrary: "La bibliothèque Gantt n'a pas pu être chargée (réseau ou bloqueur ?)."
     },
     en: {
@@ -652,8 +723,19 @@
       moveSelf: 'A task cannot be its own parent.',
       moveDescendant: 'Cannot move a task under one of its own sub-tasks.',
       moveDepth: 'Four levels at most: this move would add one too many.',
-      linkType: 'Only finish-to-start dependencies are supported: drag the link from the end of the task.',
+      linkType: 'Unknown link type.',
       linkCycle: 'This link would create a dependency loop.',
+      linkTitle: '{from} → {to}',
+      linkTypeLabel: 'Link type',
+      linkFS: 'Finish → start (FS)',
+      linkSS: 'Start → start (SS)',
+      linkFF: 'Finish → finish (FF)',
+      linkSF: 'Start → finish (SF)',
+      linkLag: 'Lag (days)',
+      linkLagHint: 'Positive = wait, negative = overlap. The next task starts as soon as possible.',
+      linkDelete: 'Delete link',
+      linkCancel: 'Cancel',
+      linkSave: 'Save',
       noLibrary: 'The Gantt library failed to load (network issue or blocker?).'
     }
   };
@@ -681,6 +763,9 @@
     counterText: counterText,
     computeDrift: computeDrift,
     computeCriticalPath: computeCriticalPath,
+    parseDep: parseDep,
+    formatDep: formatDep,
+    LINK_TYPES: LINK_TYPES,
     levelView: levelView,
     translate: translate,
     addDaysIso: addDaysIso,
@@ -1036,7 +1121,7 @@
     on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; customLevel(); } });
     on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; customLevel(); } });
 
-    // --- Dépendances (fin → début) ---
+    // --- Dépendances (fin → début, début → début, fin → fin, début → fin ; D-031) ---
     on('onBeforeLinkAdd', function (id, link) {
       if (state.rebuilding) return true;
       if (!state.canEdit) return false;
@@ -1048,16 +1133,21 @@
     on('onAfterLinkAdd', function (id, link) {
       if (state.rebuilding) return;
       var target = String(link.target);
-      var deps = depsOf(target).concat([String(link.source)]);
+      var deps = depsOf(target).concat([formatDep({ id: String(link.source), type: LINK_TYPES[Number(link.type)] || 'FS', lag: 0 })]);
       state.pendingDeps[target] = deps;
       call(state.opts.onUpdate, [target, { dependencies: deps }]);
     });
     on('onBeforeLinkDelete', function () { return state.rebuilding || state.canEdit; });
+    // Double clic sur une flèche : type et décalage, comme la boîte « Dépendance » de MS Project.
+    on('onLinkDblClick', function (id, e) {
+      if (state.canEdit) openLinkForm(String(id), e);
+      return false;
+    });
     on('onAfterLinkDelete', function (id, link) {
       if (state.rebuilding) return;
       var target = String(link.target);
       var source = String(link.source);
-      var deps = depsOf(target).filter(function (d) { return d !== source; });
+      var deps = depsOf(target).filter(function (d) { var p = parseDep(d); return !p || p.id !== source; });
       state.pendingDeps[target] = deps;
       call(state.opts.onUpdate, [target, { dependencies: deps }]);
     });
@@ -1124,6 +1214,42 @@
   // ----------------------------------------------------------------------
   // Interactions DOM (clic sur le nom, « + », navigation façon carte).
   // ----------------------------------------------------------------------
+  function openLinkForm(linkId, e) {
+    if (!gantt.isLinkExists(linkId)) return;
+    var link = gantt.getLink(linkId);
+    var source = String(link.source);
+    var target = String(link.target);
+    var dep = null;
+    depsOf(target).forEach(function (d) { var p = parseDep(d); if (p && p.id === source) dep = p; });
+    if (!dep) return;
+    var form = state.linkForm;
+    var from = taskOf(source);
+    var to = taskOf(target);
+    form.querySelector('.pg-link-title').textContent = t('linkTitle', { from: from ? from.title : source, to: to ? to.title : target });
+    form.elements.type.value = dep.type;
+    form.elements.lag.value = String(dep.lag);
+    form.setAttribute('data-source', source);
+    form.setAttribute('data-target', target);
+    var x = e && e.clientX ? e.clientX : window.innerWidth / 2;
+    var y = e && e.clientY ? e.clientY : window.innerHeight / 3;
+    form.hidden = false;
+    form.style.left = Math.max(8, Math.min(x, window.innerWidth - form.offsetWidth - 8)) + 'px';
+    form.style.top = Math.max(8, Math.min(y + 8, window.innerHeight - form.offsetHeight - 8)) + 'px';
+    form.elements.lag.focus();
+  }
+
+  /** Remplace (ou retire, `next` nul) le lien source → cible et l'enregistre. */
+  function saveLink(source, target, next) {
+    var deps = [];
+    depsOf(target).forEach(function (d) {
+      var p = parseDep(d);
+      if (!p || p.id !== source) deps.push(d);
+      else if (next) deps.push(formatDep(next));
+    });
+    state.pendingDeps[target] = deps;
+    call(state.opts.onUpdate, [target, { dependencies: deps }]);
+  }
+
   function wireDom() {
     listen(state.root, 'click', function (e) {
       var add = e.target.closest('[data-pg-add]');
@@ -1152,6 +1278,11 @@
       else if (action === 'levels') toggleLevels();
       else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
       else if (action === 'export-cancel') state.exportForm.hidden = true;
+      else if (action === 'link-cancel') state.linkForm.hidden = true;
+      else if (action === 'link-delete') {
+        state.linkForm.hidden = true;
+        saveLink(state.linkForm.getAttribute('data-source'), state.linkForm.getAttribute('data-target'), null);
+      }
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = défilement (comme planner).
@@ -1165,7 +1296,16 @@
       state.exportForm.hidden = true;
       exportChart(from, to, f.format.value);
     });
+    listen(state.linkForm, 'submit', function (e) {
+      e.preventDefault();
+      var f = state.linkForm.elements;
+      var lag = Math.round(Number(f.lag.value) || 0);
+      state.linkForm.hidden = true;
+      saveLink(state.linkForm.getAttribute('data-source'), state.linkForm.getAttribute('data-target'),
+        { id: state.linkForm.getAttribute('data-source'), type: LINK_TYPES.indexOf(f.type.value) >= 0 ? f.type.value : 'FS', lag: lag });
+    });
     listen(document, 'mousedown', function (e) {
+      if (!state.linkForm.hidden && !e.target.closest('.pg-linkform')) state.linkForm.hidden = true;
       if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
@@ -1337,6 +1477,20 @@
         '</div>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
+      '<form class="pg-linkform" hidden>' +
+        '<div class="pg-link-title"></div>' +
+        '<label>' + esc(t('linkTypeLabel')) + '<select name="type">' +
+          LINK_TYPES.map(function (k) { return '<option value="' + k + '">' + esc(t('link' + k)) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label>' + esc(t('linkLag')) + '<input type="number" name="lag" step="1"></label>' +
+        '<p class="pg-export-hint">' + esc(t('linkLagHint')) + '</p>' +
+        '<div class="pg-export-actions">' +
+          '<button type="button" class="pg-btn pg-btn-text pg-link-delete" data-pg-action="link-delete">' + esc(t('linkDelete')) + '</button>' +
+          '<span class="pg-spacer"></span>' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="link-cancel">' + esc(t('linkCancel')) + '</button>' +
+          '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(t('linkSave')) + '</button>' +
+        '</div>' +
+      '</form>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
@@ -1401,6 +1555,7 @@
     state.driftBar = container.querySelector('.pg-drift-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
     state.exportForm = container.querySelector('.pg-export');
+    state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
     state.levelsBadge = container.querySelector('.pg-levels-badge');
     syncLevelBadge();

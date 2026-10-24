@@ -92,6 +92,19 @@
 .pg-export-row { display: flex; gap: 8px; }
 .pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
 .pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Type et décalage d'un lien (double clic sur la flèche). */
+.pg-linkform {
+  position: fixed; z-index: 30; width: 280px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-linkform[hidden] { display: none; }
+.pg-link-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-linkform label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #44546f; }
+.pg-linkform input, .pg-linkform select { font: inherit; padding: 4px 6px; border: 1px solid #dcdfe4; border-radius: 6px; }
+.pg-linkform .pg-spacer { flex: 1; }
+.pg-link-delete { color: #c9372c; }
 /* Pendant la capture : le Gantt sort de la page à sa taille réelle. */
 .pg-host.pg-exporting { position: fixed; left: 0; top: 0; z-index: 9999; overflow: visible; border-radius: 0; box-shadow: none; }
 .pg-exporting .pg-chart { flex: none; }
