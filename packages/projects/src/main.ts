@@ -22,8 +22,8 @@ import adminCss from './ui/admin.css';
 // @ts-ignore
 import adminJs from './ui/admin.js';
 import {
-  ProjectCheck, ProjectInfo, ProjectInput, SessionInfo,
-  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveUser, session
+  ProjectCheck, ProjectInfo, ProjectInput, ProjectSettingsInput, SessionInfo,
+  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session
 } from './service/workspace';
 import { AppUser, Member, MemberInput, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
@@ -95,6 +95,9 @@ export const api = {
   },
   createProject(input: ProjectInput): ProjectInfo {
     return createProject(input);
+  },
+  saveProjectSettings(code: string, input: ProjectSettingsInput): ProjectInfo {
+    return saveProjectSettings(code, input || {});
   },
   saveMember(code: string, input: MemberInput): Member[] {
     return saveMember(code, input);

@@ -53,14 +53,6 @@
     return new Date(t + n * 86400000).toISOString().slice(0, 10);
   }
 
-  /** Durée inclusive en jours (3 → 3 = 1 jour). */
-  function daysInclusive(start, end) {
-    var a = Date.parse(start + 'T00:00:00Z');
-    var b = Date.parse(end + 'T00:00:00Z');
-    if (isNaN(a) || isNaN(b)) return 0;
-    return Math.max(1, Math.round((b - a) / 86400000) + 1);
-  }
-
   function clampProgress(n) {
     n = Math.round(Number(n) || 0);
     return Math.min(100, Math.max(0, n));
@@ -189,13 +181,51 @@
    * donne { start, end } (ISO, fin incluse) de la précédente. Même règle que
    * model/schedule.ts.
    */
-  function earliestDay(deps, len, span, milestone) {
+  /**
+   * Jours travaillés du projet (D-032), même calcul que model/calendar.ts :
+   * les jours travaillés sont numérotés à la suite, un jour chômé prend le
+   * numéro du suivant comme début et du précédent comme fin. Sans liste, tous
+   * les jours comptent (jours calendaires).
+   */
+  var WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+  function workCalendar(workingDays) {
+    var days = WEEKDAYS.filter(function (d) { return (workingDays || WEEKDAYS).some(function (v) { return Number(v) === d; }); });
+    if (!days.length) days = [1, 2, 3, 4, 5];
+    var works = WEEKDAYS.map(function (d) { return days.indexOf(d) >= 0; }); // 0 = lundi
+    var prefix = [0];
+    works.forEach(function (w, r) { prefix.push(prefix[r] + (w ? 1 : 0)); });
+    var perWeek = days.length;
+    // Le jour 0 (1970-01-01) est un jeudi : le lundi précédent est le jour -3.
+    var before = function (n) {
+      var m = n + 3;
+      var weeks = Math.floor(m / 7);
+      return weeks * perWeek + prefix[m - weeks * 7];
+    };
+    return {
+      days: days,
+      startIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n); },
+      endIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n + 1) - 1; },
+      fromIdx: function (i) {
+        var weeks = Math.floor(i / perWeek);
+        var rem = i - weeks * perWeek;
+        var r = 0;
+        while (!(works[r] && prefix[r] === rem)) r++;
+        return new Date((weeks * 7 + r - 3) * 86400000).toISOString().slice(0, 10);
+      },
+      isWorking: function (iso) {
+        var n = dayNum(iso);
+        return n === null || works[(((n + 3) % 7) + 7) % 7];
+      }
+    };
+  }
+
+  function earliestDay(deps, len, span, milestone, cal) {
     var best = null;
     deps.forEach(function (d) {
       var s = span(d.id);
       if (!s || !s.start || !s.end) return;
-      var ps = dayNum(s.start);
-      var pe = dayNum(s.end);
+      var ps = cal.startIdx(s.start);
+      var pe = cal.endIdx(s.end);
       // Un jalon (0 jour, comme dans MS Project) tombe le jour même de la fin de sa précédente.
       var day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (best === null || day > best) best = day;
@@ -246,6 +276,7 @@
     var rollups = (board && board.rollups) || {};
     var today = (board && isIsoDate(board.today)) ? board.today : new Date().toISOString().slice(0, 10);
     var max = (board && board.maxDepth) || DEFAULT_MAX_DEPTH;
+    var cal = workCalendar(board && board.project && board.project.workingDays);
     var tree = fullTree(tasks);
     var index = {};
     tasks.forEach(function (t, i) { index[t.id] = i; });
@@ -325,7 +356,7 @@
         start: start,
         endExclusive: unscheduled ? '' : (milestone ? start : addDaysIso(end, 1)),
         unscheduled: unscheduled,
-        days: unscheduled || milestone ? 0 : daysInclusive(start, end),
+        days: unscheduled || milestone ? 0 : Math.max(1, cal.endIdx(end) - cal.startIdx(start) + 1),
         progress: progress,
         color: colorOfRoot[rootId],
         depth: depth,
@@ -350,8 +381,9 @@
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
       var span = spanOf[r.id];
-      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; }, r.kind === 'milestone');
-      if (e !== null && e > dayNum(r.start)) r.conflict = true;
+      var len = Math.max(0, cal.endIdx(span.end) - cal.startIdx(span.start));
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), len, function (id) { return spanOf[id]; }, r.kind === 'milestone', cal);
+      if (e !== null && e > cal.startIdx(r.start)) r.conflict = true;
     });
 
     var links = [];
@@ -368,7 +400,8 @@
       rows: rows,
       links: links,
       range: { start: addDaysIso(minDate, -RANGE_PADDING_DAYS), end: addDaysIso(maxDate, RANGE_PADDING_DAYS) },
-      today: today
+      today: today,
+      workingDays: cal.days
     };
   }
 
@@ -444,6 +477,7 @@
    * projectEnd } (fin au plus tôt, écarts laissés à la main retirés).
    */
   function computeCriticalPath(mapped) {
+    var cal = workCalendar(mapped && mapped.workingDays);
     var rows = (mapped && mapped.rows) || [];
     var links = (mapped && mapped.links) || [];
     var byId = {};
@@ -491,9 +525,11 @@
       });
     });
 
-    // Durée en jours (fin incluse ; un jalon compte un jour, comme dans le report).
+    // Durée en jours travaillés (fin incluse ; un jalon compte un jour, comme dans le report).
     var dur = {};
-    leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
+    leaves.forEach(function (r) {
+      dur[r.id] = r.kind === 'milestone' ? 1 : Math.max(1, cal.endIdx(addDaysIso(r.endExclusive, -1)) - cal.startIdx(r.start) + 1);
+    });
 
     // Un jalon cible d'un lien fin → début tombe le jour de la fin de sa précédente, pas le lendemain.
     var gap = function (e) { return e.type === 'FS' && byId[e.b].kind === 'milestone' ? -1 : 0; };
@@ -510,11 +546,11 @@
     var onStack = {};
     var early = function (id) {
       if (ef[id] !== undefined) return ef[id];
-      if (onStack[id]) return dayNum(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coupée
+      if (onStack[id]) return cal.startIdx(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coupée
       onStack[id] = true;
       var p = preds[id] || [];
       p.forEach(function (e) { early(e.a); });
-      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : dayNum(byId[id].start);
+      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : cal.startIdx(byId[id].start);
       ef[id] = es[id] + dur[id];
       delete onStack[id];
       return ef[id];
@@ -552,7 +588,7 @@
     Object.keys(edgesOf).forEach(function (lid) {
       if (edgesOf[lid].some(function (e) { return critical[e.a] && critical[e.b] && bound(e) === es[e.b]; })) critLinks[lid] = true;
     });
-    return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
+    return { tasks: tasks, links: critLinks, projectEnd: cal.fromIdx(endNum - 1) };
   }
 
   /**
@@ -767,6 +803,7 @@
     counterText: counterText,
     computeDrift: computeDrift,
     computeCriticalPath: computeCriticalPath,
+    workCalendar: workCalendar,
     parseDep: parseDep,
     formatDep: formatDep,
     LINK_TYPES: LINK_TYPES,
@@ -1078,6 +1115,10 @@
       return c.join(' ');
     };
     gantt.templates.tooltip_text = function () { return ''; };
+    // Jours chômés du projet grisés au zoom « jour » (D-032).
+    gantt.templates.timeline_cell_class = function (task, date) {
+      return ZOOM_LEVELS[state.zoom] === 'day' && state.cal && !state.cal.isWorking(dateToIso(date)) ? 'pg-nonwork' : '';
+    };
     applyZoom();
   }
 
@@ -1416,6 +1457,7 @@
   function draw(board) {
     var mapped = mapBoard(board);
     state.mapped = mapped;
+    state.cal = workCalendar(mapped.workingDays);
     // Niveau choisi : appliqué aussi aux lignes apparues depuis.
     if (state.level !== null) state.collapsed = levelView(mapped.rows, state.level).collapsed;
     state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;

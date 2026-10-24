@@ -724,6 +724,31 @@ valeurs restent valides, sans changement de colonne ni de version de modèle.
 
 **Hors périmètre** : jours ouvrés et calendriers, contraintes de date (« au plus tôt
 le », « doit commencer le »). Choix de Sébastien sur une carte, le 2026-10-24.
+Les jours ouvrés sont revenus le même jour avec D-032.
+
+---
+
+## D-032 — Jours travaillés par projet dans `projects`
+
+**Date** : 2026-10-24 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Maintenant, version simple »).
+
+Chaque projet a ses jours travaillés de la semaine, du lundi au vendredi par
+défaut, réglés par ses administrateurs dans l'Administration. Durées et décalages
+des liens (D-031) se comptent en jours travaillés : la colonne « Jours » du Gantt,
+la durée de la fiche, le calcul « dès que possible », le conflit d'une tâche
+verrouillée et le chemin critique. Le Gantt grise les jours chômés au zoom « jour ».
+
+- Stockage : onglet `Settings` (`Key`, `Value`) du classeur projet, clé
+  `workingDays` = `1,2,3,4,5` (1 = lundi). Étape 4 du modèle.
+- Les dates restent des dates : rien ne bouge quand on change le réglage ; la
+  modification suivante du planning en tient compte. Une tâche posée à la main sur
+  un jour chômé y reste ; recalée, elle part du jour travaillé suivant.
+- Calcul : les jours travaillés sont numérotés à la suite (model/calendar.ts, et
+  `workCalendar` dans ui/gantt.js) ; le moteur de D-031 calcule sur ces numéros.
+
+**Hors périmètre** : jours fériés et congés (une liste de dates chômées par projet
+s'ajouterait au même calendrier), calendrier par personne, heures.
 
 ---
 

@@ -17,12 +17,14 @@
  * dates cumulées : déplacer un enfant peut donc recaler les suivantes du lot.
  * Une tâche sans précédente datée garde les dates qu'on lui a données.
  *
- * Dates inclusives (une tâche du 3 au 3 dure un jour), jours calendaires,
- * comme la colonne « Jours » du Gantt.
+ * Dates inclusives (une tâche du 3 au 3 dure un jour). Durées et décalages
+ * se comptent en jours travaillés du projet (model/calendar.ts, D-032), comme
+ * la colonne « Jours » du Gantt ; sans calendrier, en jours calendaires.
  */
 
 import { TaskPayload } from './task';
 import { Dep, formatDep, parseDeps } from './deps';
+import { ALL_DAYS, WorkCalendar } from './calendar';
 
 export interface DateChange {
   id: string;
@@ -30,28 +32,18 @@ export interface DateChange {
   end: string;
 }
 
-const DAY_MS = 86400000;
-
-function dayNum(iso: string): number | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
-  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
-}
-
-function isoOf(n: number): string {
-  return new Date(n * DAY_MS).toISOString().slice(0, 10);
-}
-
 type Planned = Pick<TaskPayload, 'id' | 'parentId' | 'inPlanning' | 'start' | 'end' | 'milestone' | 'dependencies' | 'locked'>;
 
 interface Node { start: string; end: string; task: Planned; deps: Dep[] }
 
 interface Graph {
+  cal: WorkCalendar;
   byId: Map<string, Node>;
   kids: Map<string, string[]>;
   dependents: Map<string, string[]>;
 }
 
-function graph(tasks: Planned[]): Graph {
+function graph(tasks: Planned[], cal: WorkCalendar): Graph {
   const byId = new Map<string, Node>();
   tasks.filter(t => t.inPlanning).forEach(t => {
     let start = t.start || '';
@@ -69,7 +61,7 @@ function graph(tasks: Planned[]): Graph {
       if (byId.has(d.id)) dependents.set(d.id, (dependents.get(d.id) || []).concat(task.id));
     });
   });
-  return { byId, kids, dependents };
+  return { cal, byId, kids, dependents };
 }
 
 /** Dates effectives : les siennes, ou l'étendue de ses enfants au planning pour un parent. */
@@ -99,8 +91,8 @@ function earliest(g: Graph, deps: Dep[], len: number, selfId: string, milestone 
   deps.forEach(d => {
     if (d.id === selfId || !g.byId.has(d.id)) return;
     const s = span(g, d.id);
-    const ps = dayNum(s.start);
-    const pe = dayNum(s.end);
+    const ps = g.cal.startIdx(s.start);
+    const pe = g.cal.endIdx(s.end);
     if (ps === null || pe === null) return;
     const day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag
       : d.type === 'SS' ? ps + d.lag
@@ -111,9 +103,10 @@ function earliest(g: Graph, deps: Dep[], len: number, selfId: string, milestone 
   return best;
 }
 
-function lengthOf(start: string, end: string): number {
-  const s = dayNum(start);
-  const e = dayNum(end);
+/** Jours travaillés après le premier (0 = un seul jour). */
+function lengthOf(cal: WorkCalendar, start: string, end: string): number {
+  const s = cal.startIdx(start);
+  const e = cal.endIdx(end);
   return s === null || e === null ? 0 : Math.max(0, e - s);
 }
 
@@ -122,8 +115,8 @@ function lengthOf(start: string, end: string): number {
  * elle-même aussi (ses liens viennent de changer, elle vient d'être
  * déverrouillée ou déplacée). Renvoie les nouvelles dates des tâches recalées.
  */
-export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolean): DateChange[] {
-  const g = graph(tasks);
+export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolean, cal: WorkCalendar = ALL_DAYS): DateChange[] {
+  const g = graph(tasks, cal);
   const parentOf = (id: string) => { const n = g.byId.get(id); return n && n.task.parentId && g.byId.has(n.task.parentId) ? n.task.parentId : ''; };
 
   // Tâches concernées : les suivantes, de proche en proche, y compris celles
@@ -149,11 +142,11 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
     affected.forEach(id => {
       const node = g.byId.get(id);
       if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
-      const len = lengthOf(node.start, node.end);
+      const len = node.task.milestone ? 0 : lengthOf(cal, node.start, node.end);
       const e = earliest(g, node.deps, len, id, !!node.task.milestone);
-      if (!e || e.day === dayNum(node.start)) return;
-      node.start = isoOf(e.day);
-      node.end = isoOf(e.day + len);
+      if (!e || e.day === cal.startIdx(node.start)) return;
+      node.start = cal.fromIdx(e.day);
+      node.end = cal.fromIdx(e.day + len);
       moved.set(id, { id, start: node.start, end: node.end });
       changed = true;
     });
@@ -168,14 +161,14 @@ export function cascade(tasks: Planned[], seedIds: string[], includeSeed: boolea
  * jours calendaires, fin comprise.
  */
 export function placeByDuration(
-  tasks: Planned[], dependencies: string[], days: number, fallback: string, milestone = false
+  tasks: Planned[], dependencies: string[], days: number, fallback: string, milestone = false, cal: WorkCalendar = ALL_DAYS
 ): { start: string; end: string } {
-  const g = graph(tasks);
+  const g = graph(tasks, cal);
   const len = milestone ? 0 : Math.max(1, Math.round(days)) - 1;
   const e = earliest(g, parseDeps(dependencies), len, '', milestone);
-  const start = e ? isoOf(e.day) : fallback;
-  const s = dayNum(start);
-  return { start, end: s === null ? '' : isoOf(s + len) };
+  // Sans précédente datée : `fallback` (aujourd'hui), ou le jour travaillé suivant.
+  const s = e ? e.day : cal.startIdx(fallback);
+  return s === null ? { start: fallback, end: '' } : { start: cal.fromIdx(s), end: cal.fromIdx(s + len) };
 }
 
 /**
@@ -185,13 +178,13 @@ export function placeByDuration(
  * les nouveaux jetons de `dependencies`, ou null s'il n'y a rien à ajuster.
  */
 export function absorbMove(
-  tasks: Planned[], id: string, start: string, end: string, dependencies: string[], milestone = false
+  tasks: Planned[], id: string, start: string, end: string, dependencies: string[], milestone = false, cal: WorkCalendar = ALL_DAYS
 ): string[] | null {
-  const g = graph(tasks.filter(t => t.id !== id));
+  const g = graph(tasks.filter(t => t.id !== id), cal);
   const deps = parseDeps(dependencies, id);
-  const s = dayNum(start);
+  const s = cal.startIdx(start);
   if (s === null) return null;
-  const e = earliest(g, deps, milestone ? 0 : lengthOf(start, end), id, milestone);
+  const e = earliest(g, deps, milestone ? 0 : lengthOf(cal, start, end), id, milestone);
   if (!e || e.day === s) return null;
   const delta = s - e.day;
   return deps.map(d => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));
