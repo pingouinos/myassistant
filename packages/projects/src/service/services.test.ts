@@ -202,6 +202,23 @@ describe('tasks', () => {
     expect(getBoard(code).tasks.map(t => t.id)).toEqual([a.id]);
   });
 
+  it('dates a dependent task from its duration alone', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'gantt', start: '2099-03-01', end: '2099-03-10' });
+    const b = createTask(code, { title: 'B', origin: 'gantt' });
+    updateTask(code, b.id, { dependencies: [a.id] });
+    const res = updateTask(code, b.id, { start: '', end: '', duration: 5 });
+    expect(res.task).toMatchObject({ start: '2099-03-11', end: '2099-03-15', due: '2099-03-15' });
+
+    const c = createTask(code, { title: 'C', origin: 'gantt', dependencies: [b.id], duration: 2 });
+    expect(c).toMatchObject({ start: '2099-03-16', end: '2099-03-17' });
+    // Sans prédécesseur daté : à partir d'aujourd'hui, pour pouvoir la relier.
+    const d = createTask(code, { title: 'D', origin: 'gantt', duration: 1 });
+    expect(d.start).toBe(d.end);
+    expect(d.start).not.toBe('');
+  });
+
   it('logs changes and comments in the activity, newest first', () => {
     const code = setUpProject();
     gas.as(PAUL);

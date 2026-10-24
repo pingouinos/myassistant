@@ -125,7 +125,10 @@ export interface TaskPayload {
 }
 
 /** Ce que le client envoie ; un champ absent reste inchangé à la mise à jour. */
-export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>>;
+export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>> & {
+  /** Durée saisie sans début (jours calendaires) : le service date la tâche, voir placeByDuration. Pas une colonne. */
+  duration?: number;
+};
 
 export function isDone(state: string): boolean {
   return String(state || '').trim().toLowerCase() === 'done';
