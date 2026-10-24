@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : b9d25d0 — 2026-10-24T22:12:24.434Z
+ * Build   : 564d04a — 2026-10-24T22:19:04.734Z
  */
-var BUILD_INFO = { sha: 'b9d25d0', date: '2026-10-24T22:12:24.434Z' };
+var BUILD_INFO = { sha: '564d04a', date: '2026-10-24T22:19:04.734Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5516,26 +5516,28 @@ boot();
     return null;
   }
 
-  function notify(message) {
+  /** Bandeau du Gantt ; \`long\` le garde plus longtemps (message d'erreur du serveur \xE0 lire). */
+  function notify(message, long) {
     if (!state) return;
     var el = state.noticeEl;
     el.textContent = message;
     el.hidden = false;
     clearTimeout(state.noticeTimer);
-    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, 4000);
+    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, long ? 10000 : 4000);
   }
 
   /** Appelle un callback du client ; un rejet (ou une exception) remet l'affichage du dernier board. */
   function call(fn, args) {
-    var revert = function () {
-      notify(t('saveFailed'));
+    var revert = function (err) {
+      var detail = err && (err.message || (typeof err === 'string' ? err : ''));
+      notify(t('saveFailed') + (detail ? ' ' + detail : ''), !!detail);
       if (state && state.board) draw(state.board);
     };
     var res;
     try {
       res = typeof fn === 'function' ? fn.apply(null, args) : undefined;
     } catch (e) {
-      revert();
+      revert(e);
       return;
     }
     if (res && typeof res.then === 'function') res.then(null, revert);
@@ -9016,8 +9018,19 @@ ${stack}`
 
   // src/service/tasks.ts
   var shortId = (prefix) => prefix + "-" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+  var TaskRepository = class extends SheetRepository {
+    findAll(includeDeleted = false) {
+      return super.findAll(includeDeleted).map(withIsoDates);
+    }
+    updateMany(patches) {
+      return super.updateMany(patches).map(withIsoDates);
+    }
+  };
+  function withIsoDates(t) {
+    return { ...t, start: normalizeDueDate(t.start), end: normalizeDueDate(t.end), due: normalizeDueDate(t.due) };
+  }
   function tasksRepo(workbookId) {
-    return new SheetRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId("T"));
+    return new TaskRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId("T"));
   }
   function activityRepo(workbookId) {
     return new SheetRepository(workbookId, ACTIVITY_SHEET, ACTIVITY_SCHEMA, () => shortId("A"));
