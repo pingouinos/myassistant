@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 188532d — 2026-10-24T22:39:54.483Z
+ * Build   : d2ed699 — 2026-10-24T22:56:16.551Z
  */
-var BUILD_INFO = { sha: '188532d', date: '2026-10-24T22:39:54.483Z' };
+var BUILD_INFO = { sha: 'd2ed699', date: '2026-10-24T22:56:16.551Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2162,7 +2162,7 @@ const STRINGS = {
     'form.progress': 'Avancement %',
     'form.milestone': 'Jalon',
     'form.locked': '\u{1F512} Verrouill\xE9e dans le Gantt',
-    'form.lockedTitle': 'Une t\xE2che verrouill\xE9e ne peut plus \xEAtre gliss\xE9e ni \xE9tir\xE9e dans le Gantt. Un jalon est verrouill\xE9 par d\xE9faut.',
+    'form.lockedTitle': "Une t\xE2che verrouill\xE9e ne peut plus \xEAtre gliss\xE9e ni \xE9tir\xE9e dans le Gantt. Un jalon suit ses liens comme une t\xE2che, sauf s'il est verrouill\xE9.",
     'form.description': 'Description',
     'form.links': 'Liens',
     'form.subtasks': 'Sous-t\xE2ches',
@@ -2350,7 +2350,7 @@ const STRINGS = {
     'form.progress': 'Progress %',
     'form.milestone': 'Milestone',
     'form.locked': '\u{1F512} Locked in the Gantt',
-    'form.lockedTitle': 'A locked task can no longer be dragged or resized in the Gantt. Milestones are locked by default.',
+    'form.lockedTitle': 'A locked task can no longer be dragged or resized in the Gantt. A milestone follows its links like a task unless it is locked.',
     'form.description': 'Description',
     'form.links': 'Links',
     'form.subtasks': 'Subtasks',
@@ -3321,9 +3321,9 @@ function fillTaskForm(task) {
   document.getElementById('inputInPlanning').checked = !!task.inPlanning;
   document.getElementById('inputStart').value = task.start || '';
   document.getElementById('inputEnd').value = task.end || '';
+  document.getElementById('inputMilestone').checked = !!task.milestone;
   syncDuration();
   document.getElementById('inputProgress').value = task.progress || 0;
-  document.getElementById('inputMilestone').checked = !!task.milestone;
   document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
@@ -3392,6 +3392,11 @@ function renderPlanningBox() {
   const r = id && board.rollups[id];
   const fromChildren = on && planned.length > 0;
   ['inputStart', 'inputDuration', 'inputEnd', 'inputProgress'].forEach(x => { document.getElementById(x).disabled = fromChildren || !canEdit(); });
+  if (isMilestoneForm()) {
+    document.getElementById('inputDuration').disabled = true;
+    document.getElementById('inputEnd').disabled = true;
+    document.getElementById('inputDuration').value = '0';
+  }
   const lines = [];
   if (fromChildren && r) lines.push(t('planning.rollup', { start: formatDate(r.start) || '\u2026', end: formatDate(r.end) || '\u2026', progress: r.progress || 0 }));
   if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
@@ -3469,7 +3474,9 @@ function readTaskForm() {
     input.progress = Number(document.getElementById('inputProgress').value || 0);
     // Dur\xE9e seule, sans d\xE9but : le serveur date la t\xE2che (lendemain de ses pr\xE9d\xE9cesseurs, sinon aujourd'hui).
     const days = Math.round(Number(document.getElementById('inputDuration').value));
-    if (!input.start && days >= 1) { input.duration = days; input.end = ''; }
+    // Jalon : fin = d\xE9but ; sans d\xE9but, le serveur le date (fin de ses pr\xE9d\xE9cesseurs, sinon aujourd'hui).
+    if (input.milestone && document.getElementById('inputInPlanning').checked) input.end = input.start;
+    else if (!input.start && days >= 1) { input.duration = days; input.end = ''; }
     // Au planning, la fin tient lieu d'\xE9ch\xE9ance (le champ \xC9ch\xE9ance est masqu\xE9).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
@@ -3491,8 +3498,20 @@ function daysBetween(start, end) {
   return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 86400000) + 1;
 }
 
+function isMilestoneForm() {
+  return document.getElementById('inputInPlanning').checked && document.getElementById('inputMilestone').checked;
+}
+
+/** Jalon : la fin suit le d\xE9but, dur\xE9e 0. */
+function syncMilestone() {
+  if (!isMilestoneForm()) { syncDuration(); return; }
+  document.getElementById('inputEnd').value = document.getElementById('inputStart').value;
+  document.getElementById('inputDuration').value = '0';
+}
+
 /** Dur\xE9e affich\xE9e d'apr\xE8s D\xE9but / Fin. */
 function syncDuration() {
+  if (isMilestoneForm()) { syncMilestone(); return; }
   const days = daysBetween(document.getElementById('inputStart').value, document.getElementById('inputEnd').value);
   document.getElementById('inputDuration').value = days || '';
 }
@@ -3507,7 +3526,8 @@ function syncEndFromDuration() {
 function wireDuration() {
   // D\xE9but chang\xE9 : la dur\xE9e saisie est gard\xE9e, la fin suit ; sans dur\xE9e, on la d\xE9duit de la fin.
   document.getElementById('inputStart').addEventListener('change', () => {
-    if (Number(document.getElementById('inputDuration').value) >= 1) syncEndFromDuration();
+    if (isMilestoneForm()) syncMilestone();
+    else if (Number(document.getElementById('inputDuration').value) >= 1) syncEndFromDuration();
     else syncDuration();
   });
   document.getElementById('inputDuration').addEventListener('input', syncEndFromDuration);
@@ -4465,8 +4485,8 @@ function wireEvents() {
     }
     renderPlanningBox();
   });
-  // Un jalon se verrouille par d\xE9faut ; on peut le d\xE9verrouiller ensuite.
-  document.getElementById('inputMilestone').addEventListener('change', e => { if (e.target.checked) document.getElementById('inputLocked').checked = true; });
+  // Un jalon n'a pas de dur\xE9e (0 jour, comme dans MS Project) : sa fin est son d\xE9but.
+  document.getElementById('inputMilestone').addEventListener('change', () => { syncMilestone(); renderPlanningBox(); });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
@@ -4939,14 +4959,15 @@ boot();
    * donne { start, end } (ISO, fin incluse) de la pr\xE9c\xE9dente. M\xEAme r\xE8gle que
    * model/schedule.ts.
    */
-  function earliestDay(deps, len, span) {
+  function earliestDay(deps, len, span, milestone) {
     var best = null;
     deps.forEach(function (d) {
       var s = span(d.id);
       if (!s || !s.start || !s.end) return;
       var ps = dayNum(s.start);
       var pe = dayNum(s.end);
-      var day = d.type === 'FS' ? pe + 1 + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
+      // Un jalon (0 jour, comme dans MS Project) tombe le jour m\xEAme de la fin de sa pr\xE9c\xE9dente.
+      var day = d.type === 'FS' ? pe + (milestone ? 0 : 1) + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (best === null || day > best) best = day;
     });
     return best;
@@ -5099,7 +5120,7 @@ boot();
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
       var span = spanOf[r.id];
-      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; });
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; }, r.kind === 'milestone');
       if (e !== null && e > dayNum(r.start)) r.conflict = true;
     });
 
@@ -5244,9 +5265,12 @@ boot();
     var dur = {};
     leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
 
+    // Un jalon cible d'un lien fin \u2192 d\xE9but tombe le jour de la fin de sa pr\xE9c\xE9dente, pas le lendemain.
+    var gap = function (e) { return e.type === 'FS' && byId[e.b].kind === 'milestone' ? -1 : 0; };
+
     // D\xE9but au plus t\xF4t qu'une ar\xEAte impose \xE0 sa cible (fins exclusives).
     var bound = function (e) {
-      return e.type === 'FS' ? ef[e.a] + e.lag : e.type === 'SS' ? es[e.a] + e.lag
+      return e.type === 'FS' ? ef[e.a] + e.lag + gap(e) : e.type === 'SS' ? es[e.a] + e.lag
         : e.type === 'FF' ? ef[e.a] + e.lag - dur[e.b] : es[e.a] + e.lag - dur[e.b];
     };
 
@@ -5277,7 +5301,7 @@ boot();
       // Fin au plus tard que chaque suivante laisse \xE0 cette t\xE2che.
       var lf = (succs[id] || []).reduce(function (m, e) {
         var lsb = late(e.b);
-        var limit = e.type === 'FS' ? lsb - e.lag : e.type === 'SS' ? lsb - e.lag + dur[id]
+        var limit = e.type === 'FS' ? lsb - e.lag - gap(e) : e.type === 'SS' ? lsb - e.lag + dur[id]
           : e.type === 'FF' ? lsb + dur[e.b] - e.lag : lsb + dur[e.b] - e.lag + dur[id];
         return Math.min(m, limit);
       }, endNum);
@@ -7836,10 +7860,7 @@ ${stack}`
     return people.length ? people : ownersFromText(e.owner);
   }
   function isLocked(e) {
-    const v = String(e.locked || "").trim().toLowerCase();
-    if (v === "yes") return true;
-    if (v === "no") return false;
-    return !!e.milestone;
+    return String(e.locked || "").trim().toLowerCase() === "yes";
   }
   var num = (v, fallback = 0) => v === null || v === void 0 || String(v) === "" || isNaN(Number(v)) ? fallback : Number(v);
   function toPayload(e) {
@@ -8805,7 +8826,7 @@ ${stack}`
       };
     }, none);
   }
-  function earliest(g, deps, len, selfId) {
+  function earliest(g, deps, len, selfId, milestone = false) {
     let best = null;
     deps.forEach((d) => {
       if (d.id === selfId || !g.byId.has(d.id)) return;
@@ -8813,7 +8834,7 @@ ${stack}`
       const ps = dayNum(s3.start);
       const pe = dayNum(s3.end);
       if (ps === null || pe === null) return;
-      const day = d.type === "FS" ? pe + 1 + d.lag : d.type === "SS" ? ps + d.lag : d.type === "FF" ? pe + d.lag - len : ps - 1 + d.lag - len;
+      const day = d.type === "FS" ? pe + (milestone ? 0 : 1) + d.lag : d.type === "SS" ? ps + d.lag : d.type === "FF" ? pe + d.lag - len : ps - 1 + d.lag - len;
       if (!best || day > best.day) best = { day, by: d };
     });
     return best;
@@ -8852,7 +8873,7 @@ ${stack}`
         const node = g.byId.get(id);
         if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
         const len = lengthOf(node.start, node.end);
-        const e = earliest(g, node.deps, len, id);
+        const e = earliest(g, node.deps, len, id, !!node.task.milestone);
         if (!e || e.day === dayNum(node.start)) return;
         node.start = isoOf(e.day);
         node.end = isoOf(e.day + len);
@@ -8863,20 +8884,20 @@ ${stack}`
     }
     return Array.from(moved.values());
   }
-  function placeByDuration(tasks, dependencies, days2, fallback) {
+  function placeByDuration(tasks, dependencies, days2, fallback, milestone = false) {
     const g = graph(tasks);
-    const len = Math.max(1, Math.round(days2)) - 1;
-    const e = earliest(g, parseDeps(dependencies), len, "");
+    const len = milestone ? 0 : Math.max(1, Math.round(days2)) - 1;
+    const e = earliest(g, parseDeps(dependencies), len, "", milestone);
     const start = e ? isoOf(e.day) : fallback;
     const s3 = dayNum(start);
     return { start, end: s3 === null ? "" : isoOf(s3 + len) };
   }
-  function absorbMove(tasks, id, start, end, dependencies) {
+  function absorbMove(tasks, id, start, end, dependencies, milestone = false) {
     const g = graph(tasks.filter((t) => t.id !== id));
     const deps = parseDeps(dependencies, id);
     const s3 = dayNum(start);
     if (s3 === null) return null;
-    const e = earliest(g, deps, lengthOf(start, end), id);
+    const e = earliest(g, deps, milestone ? 0 : lengthOf(start, end), id, milestone);
     if (!e || e.day === s3) return null;
     const delta = s3 - e.day;
     return deps.map((d) => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));
@@ -9377,7 +9398,7 @@ ${stack}`
       const deps = patch.dependencies || current.dependencies || [];
       const moved = patch.start !== void 0 && !!patch.start && patch.start !== current.start;
       if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some((t) => t.parentId === id && t.inPlanning)) {
-        const kept = absorbMove(all.map(toPayload), id, start, end, deps);
+        const kept = absorbMove(all.map(toPayload), id, start, end, deps, !!(patch.milestone !== void 0 ? patch.milestone : current.milestone));
         if (kept) patch.dependencies = kept;
       }
       const by = me();
@@ -9404,13 +9425,12 @@ ${stack}`
     });
   }
   function withDurationDates(patch, input, current, all, planned) {
-    const days2 = Math.round(Number(input.duration));
-    if (!planned || !(days2 >= 1)) return patch;
     const merged = { ...current || {}, ...patch };
-    if (merged.start || merged.milestone) return patch;
+    const days2 = merged.milestone ? 1 : Math.round(Number(input.duration));
+    if (!planned || !(days2 >= 1) || merged.start) return patch;
     if (current && all.some((t) => t.parentId === current.id && t.inPlanning && t.status !== "deleted")) return patch;
     const others = all.filter((t) => t.status !== "deleted" && (!current || t.id !== current.id)).map(toPayload);
-    return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today()) };
+    return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today(), !!merged.milestone) };
   }
   function reschedule(repo, task, includeSelf, by) {
     if (!task.inPlanning) return { log: [], count: 0 };
