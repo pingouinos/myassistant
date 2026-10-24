@@ -237,10 +237,10 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
 function withDurationDates(
   patch: Partial<TaskEntity>, input: TaskInput, current: TaskEntity | undefined, all: TaskEntity[], planned: boolean
 ): Partial<TaskEntity> {
-  const days = Math.round(Number(input.duration));
-  if (!planned || !(days >= 1)) return patch;
   const merged = { ...(current || {}), ...patch } as TaskEntity;
-  if (merged.start || merged.milestone) return patch;
+  // Un jalon n'a pas de durée : il se date comme une tâche d'un jour, sans qu'on la saisisse.
+  const days = merged.milestone ? 1 : Math.round(Number(input.duration));
+  if (!planned || !(days >= 1) || merged.start) return patch;
   if (current && all.some(t => t.parentId === current.id && t.inPlanning && t.status !== 'deleted')) return patch;
   const others = all.filter(t => t.status !== 'deleted' && (!current || t.id !== current.id)).map(toPayload);
   return { ...patch, ...placeByDuration(others, merged.dependencies || [], days, today()) };

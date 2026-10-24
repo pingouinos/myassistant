@@ -219,6 +219,20 @@ describe('tasks', () => {
     expect(d.start).not.toBe('');
   });
 
+  it('dates a new milestone without asking for a duration', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'gantt', start: '2099-03-01', end: '2099-03-10' });
+    const m = createTask(code, { title: 'M', origin: 'gantt', milestone: true, locked: true, dependencies: [a.id] });
+    expect(m).toMatchObject({ start: '2099-03-11', end: '2099-03-11' });
+    const alone = createTask(code, { title: 'Go', origin: 'gantt', milestone: true });
+    expect(alone.start).not.toBe('');
+    expect(alone.end).toBe(alone.start);
+    // Coché « jalon » plus tard sur une tâche sans dates : elle se date aussi.
+    const t = createTask(code, { title: 'T', origin: 'gantt' });
+    expect(updateTask(code, t.id, { milestone: true }).task.start).not.toBe('');
+  });
+
   it('links tasks whose dates Sheets stores as real dates', () => {
     const code = setUpProject();
     gas.as(PAUL);
