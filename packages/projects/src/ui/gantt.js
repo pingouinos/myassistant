@@ -779,26 +779,28 @@
     return null;
   }
 
-  function notify(message) {
+  /** Bandeau du Gantt ; `long` le garde plus longtemps (message d'erreur du serveur à lire). */
+  function notify(message, long) {
     if (!state) return;
     var el = state.noticeEl;
     el.textContent = message;
     el.hidden = false;
     clearTimeout(state.noticeTimer);
-    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, 4000);
+    state.noticeTimer = setTimeout(function () { if (state) state.noticeEl.hidden = true; }, long ? 10000 : 4000);
   }
 
   /** Appelle un callback du client ; un rejet (ou une exception) remet l'affichage du dernier board. */
   function call(fn, args) {
-    var revert = function () {
-      notify(t('saveFailed'));
+    var revert = function (err) {
+      var detail = err && (err.message || (typeof err === 'string' ? err : ''));
+      notify(t('saveFailed') + (detail ? ' ' + detail : ''), !!detail);
       if (state && state.board) draw(state.board);
     };
     var res;
     try {
       res = typeof fn === 'function' ? fn.apply(null, args) : undefined;
     } catch (e) {
-      revert();
+      revert(e);
       return;
     }
     if (res && typeof res.then === 'function') res.then(null, revert);
