@@ -82,6 +82,28 @@ describe('cascade', () => {
   });
 });
 
+describe('milestones (0 day, like MS Project)', () => {
+  it('sits on the finish day of a finish-to-start predecessor, and its successors start the day after', () => {
+    const tasks = [
+      t('A', '2026-10-05', '2026-10-09'),
+      t('M', '2026-10-01', '2026-10-01', { dependencies: ['A'], milestone: true }),
+      t('N', '2026-10-01', '2026-10-01', { dependencies: ['A:FS+2'], milestone: true }),
+      t('B', '2026-10-01', '2026-10-02', { dependencies: ['M'] })
+    ];
+    expect(cascade(tasks, ['A'], false)).toEqual([
+      { id: 'M', start: '2026-10-09', end: '2026-10-09' },
+      { id: 'N', start: '2026-10-11', end: '2026-10-11' },
+      { id: 'B', start: '2026-10-10', end: '2026-10-11' }
+    ]);
+  });
+
+  it('is placed without a duration, and a manual move keeps it there through the lag', () => {
+    const tasks = [t('A', '2026-10-05', '2026-10-09')];
+    expect(placeByDuration(tasks, ['A'], 1, '2026-10-01', true)).toEqual({ start: '2026-10-09', end: '2026-10-09' });
+    expect(absorbMove(tasks, 'M', '2026-10-12', '2026-10-12', ['A'], true)).toEqual(['A:FS+3']);
+  });
+});
+
 describe('placeByDuration', () => {
   it('starts as soon as its links allow, for the given calendar days', () => {
     const tasks = [

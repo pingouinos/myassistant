@@ -146,12 +146,12 @@ export function ownersOf(e: TaskEntity): OwnerPerson[] {
   return people.length ? people : ownersFromText(e.owner);
 }
 
-/** Verrou effectif : le choix explicite, sinon verrouillé pour un jalon. */
+/**
+ * Verrou effectif : le choix explicite. Un jalon n'est plus verrouillé par
+ * défaut : comme dans MS Project, il suit ses liens (D-031).
+ */
 export function isLocked(e: Pick<TaskEntity, 'locked' | 'milestone'>): boolean {
-  const v = String(e.locked || '').trim().toLowerCase();
-  if (v === 'yes') return true;
-  if (v === 'no') return false;
-  return !!e.milestone;
+  return String(e.locked || '').trim().toLowerCase() === 'yes';
 }
 
 const num = (v: unknown, fallback = 0): number => (v === null || v === undefined || String(v) === '' || isNaN(Number(v)) ? fallback : Number(v));

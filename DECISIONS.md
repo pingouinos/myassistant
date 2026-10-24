@@ -712,7 +712,11 @@ automatique « dès que possible », sans calendrier :
   si une précédente avance, elle avance aussi (avant, elle ne faisait que reculer) ;
 - une tâche liée déplacée à la main garde sa place : là où MS Project poserait une
   contrainte de date, on ajuste le décalage du lien qui la tient, visible sur le lien ;
-- le verrou reste le mode manuel : la tâche ne bouge pas et passe en conflit.
+- le verrou reste le mode manuel : la tâche ne bouge pas et passe en conflit ;
+- un jalon dure 0 jour, comme dans MS Project : il se date sans durée saisie, tombe
+  le jour même de la fin de sa précédente (fin → début) et ses suivantes démarrent
+  le lendemain. Il n'est plus verrouillé par défaut : il suit ses liens comme une
+  tâche (ajout du 2026-10-24, à la demande de Sébastien).
 
 Stockage : la colonne `dependencies` garde un jeton par précédente, `T-1` (fin →
 début, la forme d'origine) ou `T-1:SS`, `T-1:FS+2`, `T-1:FF-1`. Les anciennes
