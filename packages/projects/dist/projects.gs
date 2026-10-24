@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 564d04a — 2026-10-24T22:19:04.734Z
+ * Build   : 188532d — 2026-10-24T22:39:54.483Z
  */
-var BUILD_INFO = { sha: '564d04a', date: '2026-10-24T22:19:04.734Z' };
+var BUILD_INFO = { sha: '188532d', date: '2026-10-24T22:39:54.483Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4579,6 +4579,19 @@ boot();
 .pg-export-row { display: flex; gap: 8px; }
 .pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
 .pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Type et d\xE9calage d'un lien (double clic sur la fl\xE8che). */
+.pg-linkform {
+  position: fixed; z-index: 30; width: 280px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-linkform[hidden] { display: none; }
+.pg-link-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-linkform label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #44546f; }
+.pg-linkform input, .pg-linkform select { font: inherit; padding: 4px 6px; border: 1px solid #dcdfe4; border-radius: 6px; }
+.pg-linkform .pg-spacer { flex: 1; }
+.pg-link-delete { color: #c9372c; }
 /* Pendant la capture : le Gantt sort de la page \xE0 sa taille r\xE9elle. */
 .pg-host.pg-exporting { position: fixed; left: 0; top: 0; z-index: 9999; overflow: visible; border-radius: 0; box-shadow: none; }
 .pg-exporting .pg-chart { flex: none; }
@@ -4896,6 +4909,49 @@ boot();
     return next > prev ? (prev + next) / 2 : prev + 1;
   }
 
+  // D\xE9pendances \xE0 la MS Project (D-031, model/deps.ts) : un jeton par pr\xE9c\xE9dente,
+  // \xAB T-1 \xBB (fin \u2192 d\xE9but), \xAB T-1:SS \xBB, \xAB T-1:FS+2 \xBB, \xAB T-1:FF-1 \xBB.
+  var LINK_TYPES = ['FS', 'SS', 'FF', 'SF']; // index = type de lien DHTMLX ('0' fin \u2192 d\xE9but \u2026 '3' d\xE9but \u2192 fin)
+
+  function parseDep(token) {
+    var m = /^(.+?)(?::(FS|SS|FF|SF)([+-]\\d+)?)?$/.exec(String(token == null ? '' : token).trim());
+    return m && m[1].trim() ? { id: m[1].trim(), type: m[2] || 'FS', lag: m[3] ? parseInt(m[3], 10) : 0 } : null;
+  }
+
+  function formatDep(d) {
+    var lag = Math.round(Number(d.lag) || 0);
+    if (d.type === 'FS' && !lag) return d.id;
+    return d.id + ':' + d.type + (lag ? (lag > 0 ? '+' : '') + lag : '');
+  }
+
+  function depsOfTask(t) {
+    var seen = {};
+    return ((t && t.dependencies) || []).map(parseDep).filter(function (d) {
+      if (!d || d.id === (t && t.id) || seen[d.id]) return false;
+      seen[d.id] = true;
+      return true;
+    });
+  }
+
+  /**
+   * D\xE9but au plus t\xF4t (num\xE9ro de jour) qu'imposent les liens \`deps\` \xE0 une t\xE2che
+   * de \`len\` jours apr\xE8s son d\xE9but ; null sans pr\xE9c\xE9dente dat\xE9e. \`span(id)\`
+   * donne { start, end } (ISO, fin incluse) de la pr\xE9c\xE9dente. M\xEAme r\xE8gle que
+   * model/schedule.ts.
+   */
+  function earliestDay(deps, len, span) {
+    var best = null;
+    deps.forEach(function (d) {
+      var s = span(d.id);
+      if (!s || !s.start || !s.end) return;
+      var ps = dayNum(s.start);
+      var pe = dayNum(s.end);
+      var day = d.type === 'FS' ? pe + 1 + d.lag : d.type === 'SS' ? ps + d.lag : d.type === 'FF' ? pe + d.lag - len : ps - 1 + d.lag - len;
+      if (best === null || day > best) best = day;
+    });
+    return best;
+  }
+
   /** Vrai si \`from\` d\xE9pend d\xE9j\xE0, directement ou non, de \`to\` (le lien to \u2192 from ferait une boucle). */
   function dependsOn(byId, from, to) {
     var seen = {};
@@ -4905,25 +4961,24 @@ boot();
       if (cur === to) return true;
       if (seen[cur]) continue;
       seen[cur] = true;
-      var t = byId[cur];
-      (t && t.dependencies || []).forEach(function (d) { stack.push(d); });
+      depsOfTask(byId[cur]).forEach(function (d) { stack.push(d.id); });
     }
     return false;
   }
 
   /**
-   * Un lien source \u2192 target (fin \u2192 d\xE9but) dessin\xE9 dans le Gantt est-il
-   * acceptable ? Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
+   * Un lien source \u2192 target dessin\xE9 dans le Gantt est-il acceptable ?
+   * Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
    */
   function checkLink(board, source, target, type) {
-    if (String(type) !== '0') return 'type';
+    if (!LINK_TYPES[Number(type)]) return 'type';
     if (source === target) return 'self';
     var byId = {};
     (board && board.tasks || []).forEach(function (t) { byId[t.id] = t; });
     var s = byId[source];
     var t = byId[target];
     if (!s || !t || !s.inPlanning || !t.inPlanning) return 'hidden';
-    if ((t.dependencies || []).indexOf(source) >= 0) return 'duplicate';
+    if (depsOfTask(t).some(function (d) { return d.id === source; })) return 'duplicate';
     if (dependsOn(byId, source, target)) return 'cycle';
     return '';
   }
@@ -5034,25 +5089,27 @@ boot();
     };
     gRoots.sort(bySiblingOrder).forEach(function (id) { visit(id, id); });
 
-    // Verrouill\xE9e mais commen\xE7ant avant la fin d'une pr\xE9c\xE9dente : le report
-    // automatique ne la bouge pas, c'est \xE0 r\xE9gler \xE0 la main (comme planner).
-    var endOf = {};
-    rows.forEach(function (r) { endOf[r.id] = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1)); });
+    // Verrouill\xE9e mais commen\xE7ant plus t\xF4t que ses liens ne le permettent : le
+    // recalage automatique ne la bouge pas, c'est \xE0 r\xE9gler \xE0 la main (comme planner).
+    var spanOf = {};
+    rows.forEach(function (r) {
+      spanOf[r.id] = r.unscheduled ? null : { start: r.start, end: r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1) };
+    });
     rows.forEach(function (r) {
       r.conflict = false;
       if (!r.locked || r.unscheduled) return;
-      (tree.byId[r.id].dependencies || []).forEach(function (dep) {
-        if (dep !== r.id && endOf[dep] && endOf[dep] >= r.start) r.conflict = true;
-      });
+      var span = spanOf[r.id];
+      var e = earliestDay(depsOfTask(tree.byId[r.id]), dayNum(span.end) - dayNum(span.start), function (id) { return spanOf[id]; });
+      if (e !== null && e > dayNum(r.start)) r.conflict = true;
     });
 
     var links = [];
     rows.forEach(function (row) {
-      var seen = {};
-      (tree.byId[row.id].dependencies || []).forEach(function (dep) {
-        if (!shown[dep] || dep === row.id || seen[dep]) return; // d\xE9pendance vers une t\xE2che non montr\xE9e : ignor\xE9e
-        seen[dep] = true;
-        links.push({ id: dep + '__' + row.id, source: dep, target: row.id, type: '0' });
+      depsOfTask(tree.byId[row.id]).forEach(function (d) {
+        if (!shown[d.id]) return; // d\xE9pendance vers une t\xE2che non montr\xE9e : ignor\xE9e
+        var link = { id: d.id + '__' + row.id, source: d.id, target: row.id, type: String(LINK_TYPES.indexOf(d.type)) };
+        if (d.lag) link.lag = d.lag;
+        links.push(link);
       });
     });
 
@@ -5162,20 +5219,23 @@ boot();
     var leaves = rows.filter(function (r) { return !(kids[r.id] && kids[r.id].length) && !r.unscheduled; });
     if (!leaves.length) return { tasks: {}, links: {}, projectEnd: '' };
 
-    // Ar\xEAtes entre feuilles, liens vers / depuis un parent d\xE9pli\xE9s.
-    var preds = {};
+    // Ar\xEAtes entre feuilles, liens vers / depuis un parent d\xE9pli\xE9s ; chacune
+    // garde le type et le d\xE9calage de son lien (D-031).
+    var preds = {}; // feuille -> [ar\xEAte]
     var succs = {};
-    var edgesOf = {}; // id du lien -> [[feuille source, feuille cible], ...]
+    var edgesOf = {}; // id du lien -> [ar\xEAte]
     links.forEach(function (l) {
       if (!byId[l.source] || !byId[l.target]) return;
       var targets = leavesOf(l.target);
+      var type = LINK_TYPES[Number(l.type)] || 'FS';
       edgesOf[l.id] = [];
       leavesOf(l.source).forEach(function (a) {
         targets.forEach(function (b) {
           if (a === b) return;
-          edgesOf[l.id].push([a, b]);
-          (preds[b] = preds[b] || {})[a] = true;
-          (succs[a] = succs[a] || {})[b] = true;
+          var edge = { a: a, b: b, type: type, lag: Number(l.lag) || 0 };
+          edgesOf[l.id].push(edge);
+          (preds[b] = preds[b] || []).push(edge);
+          (succs[a] = succs[a] || []).push(edge);
         });
       });
     });
@@ -5183,6 +5243,12 @@ boot();
     // Dur\xE9e en jours (fin incluse ; un jalon compte un jour, comme dans le report).
     var dur = {};
     leaves.forEach(function (r) { dur[r.id] = r.kind === 'milestone' ? 1 : dayNum(r.endExclusive) - dayNum(r.start); });
+
+    // D\xE9but au plus t\xF4t qu'une ar\xEAte impose \xE0 sa cible (fins exclusives).
+    var bound = function (e) {
+      return e.type === 'FS' ? ef[e.a] + e.lag : e.type === 'SS' ? es[e.a] + e.lag
+        : e.type === 'FF' ? ef[e.a] + e.lag - dur[e.b] : es[e.a] + e.lag - dur[e.b];
+    };
 
     // Dates au plus t\xF4t (fin exclusive), en descendant les liens.
     var es = {};
@@ -5192,8 +5258,9 @@ boot();
       if (ef[id] !== undefined) return ef[id];
       if (onStack[id]) return dayNum(byId[id].start) + dur[id]; // boucle (ne devrait pas arriver) : coup\xE9e
       onStack[id] = true;
-      var p = Object.keys(preds[id] || {});
-      es[id] = p.length ? p.reduce(function (m, a) { return Math.max(m, early(a)); }, -Infinity) : dayNum(byId[id].start);
+      var p = preds[id] || [];
+      p.forEach(function (e) { early(e.a); });
+      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : dayNum(byId[id].start);
       ef[id] = es[id] + dur[id];
       delete onStack[id];
       return ef[id];
@@ -5207,7 +5274,13 @@ boot();
       if (ls[id] !== undefined) return ls[id];
       if (onStack[id]) return endNum - dur[id];
       onStack[id] = true;
-      var lf = Object.keys(succs[id] || {}).reduce(function (m, b) { return Math.min(m, late(b)); }, endNum);
+      // Fin au plus tard que chaque suivante laisse \xE0 cette t\xE2che.
+      var lf = (succs[id] || []).reduce(function (m, e) {
+        var lsb = late(e.b);
+        var limit = e.type === 'FS' ? lsb - e.lag : e.type === 'SS' ? lsb - e.lag + dur[id]
+          : e.type === 'FF' ? lsb + dur[e.b] - e.lag : lsb + dur[e.b] - e.lag + dur[id];
+        return Math.min(m, limit);
+      }, endNum);
       ls[id] = lf - dur[id];
       delete onStack[id];
       return ls[id];
@@ -5223,7 +5296,7 @@ boot();
 
     var critLinks = {};
     Object.keys(edgesOf).forEach(function (lid) {
-      if (edgesOf[lid].some(function (e) { return critical[e[0]] && critical[e[1]] && ef[e[0]] === es[e[1]]; })) critLinks[lid] = true;
+      if (edgesOf[lid].some(function (e) { return critical[e.a] && critical[e.b] && bound(e) === es[e.b]; })) critLinks[lid] = true;
     });
     return { tasks: tasks, links: critLinks, projectEnd: addDaysIso(new Date(0).toISOString().slice(0, 10), endNum - 1) };
   }
@@ -5318,8 +5391,19 @@ boot();
       moveSelf: 'Une t\xE2che ne peut pas \xEAtre son propre parent.',
       moveDescendant: "Impossible de d\xE9placer une t\xE2che sous l'une de ses sous-t\xE2ches.",
       moveDepth: 'Quatre niveaux au plus : ce d\xE9placement en ferait un de trop.',
-      linkType: 'Seules les d\xE9pendances \xAB fin \u2192 d\xE9but \xBB sont g\xE9r\xE9es : tire le lien depuis la fin de la t\xE2che.',
+      linkType: 'Type de lien inconnu.',
       linkCycle: 'Ce lien cr\xE9erait une boucle de d\xE9pendances.',
+      linkTitle: '{from} \u2192 {to}',
+      linkTypeLabel: 'Type de lien',
+      linkFS: 'Fin \u2192 d\xE9but (FD)',
+      linkSS: 'D\xE9but \u2192 d\xE9but (DD)',
+      linkFF: 'Fin \u2192 fin (FF)',
+      linkSF: 'D\xE9but \u2192 fin (DF)',
+      linkLag: 'D\xE9calage (jours)',
+      linkLagHint: 'Positif = attente, n\xE9gatif = chevauchement. La t\xE2che suivante d\xE9marre au plus t\xF4t.',
+      linkDelete: 'Supprimer le lien',
+      linkCancel: 'Annuler',
+      linkSave: 'Enregistrer',
       noLibrary: "La biblioth\xE8que Gantt n'a pas pu \xEAtre charg\xE9e (r\xE9seau ou bloqueur ?)."
     },
     en: {
@@ -5389,8 +5473,19 @@ boot();
       moveSelf: 'A task cannot be its own parent.',
       moveDescendant: 'Cannot move a task under one of its own sub-tasks.',
       moveDepth: 'Four levels at most: this move would add one too many.',
-      linkType: 'Only finish-to-start dependencies are supported: drag the link from the end of the task.',
+      linkType: 'Unknown link type.',
       linkCycle: 'This link would create a dependency loop.',
+      linkTitle: '{from} \u2192 {to}',
+      linkTypeLabel: 'Link type',
+      linkFS: 'Finish \u2192 start (FS)',
+      linkSS: 'Start \u2192 start (SS)',
+      linkFF: 'Finish \u2192 finish (FF)',
+      linkSF: 'Start \u2192 finish (SF)',
+      linkLag: 'Lag (days)',
+      linkLagHint: 'Positive = wait, negative = overlap. The next task starts as soon as possible.',
+      linkDelete: 'Delete link',
+      linkCancel: 'Cancel',
+      linkSave: 'Save',
       noLibrary: 'The Gantt library failed to load (network issue or blocker?).'
     }
   };
@@ -5418,6 +5513,9 @@ boot();
     counterText: counterText,
     computeDrift: computeDrift,
     computeCriticalPath: computeCriticalPath,
+    parseDep: parseDep,
+    formatDep: formatDep,
+    LINK_TYPES: LINK_TYPES,
     levelView: levelView,
     translate: translate,
     addDaysIso: addDaysIso,
@@ -5773,7 +5871,7 @@ boot();
     on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; customLevel(); } });
     on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; customLevel(); } });
 
-    // --- D\xE9pendances (fin \u2192 d\xE9but) ---
+    // --- D\xE9pendances (fin \u2192 d\xE9but, d\xE9but \u2192 d\xE9but, fin \u2192 fin, d\xE9but \u2192 fin ; D-031) ---
     on('onBeforeLinkAdd', function (id, link) {
       if (state.rebuilding) return true;
       if (!state.canEdit) return false;
@@ -5785,16 +5883,21 @@ boot();
     on('onAfterLinkAdd', function (id, link) {
       if (state.rebuilding) return;
       var target = String(link.target);
-      var deps = depsOf(target).concat([String(link.source)]);
+      var deps = depsOf(target).concat([formatDep({ id: String(link.source), type: LINK_TYPES[Number(link.type)] || 'FS', lag: 0 })]);
       state.pendingDeps[target] = deps;
       call(state.opts.onUpdate, [target, { dependencies: deps }]);
     });
     on('onBeforeLinkDelete', function () { return state.rebuilding || state.canEdit; });
+    // Double clic sur une fl\xE8che : type et d\xE9calage, comme la bo\xEEte \xAB D\xE9pendance \xBB de MS Project.
+    on('onLinkDblClick', function (id, e) {
+      if (state.canEdit) openLinkForm(String(id), e);
+      return false;
+    });
     on('onAfterLinkDelete', function (id, link) {
       if (state.rebuilding) return;
       var target = String(link.target);
       var source = String(link.source);
-      var deps = depsOf(target).filter(function (d) { return d !== source; });
+      var deps = depsOf(target).filter(function (d) { var p = parseDep(d); return !p || p.id !== source; });
       state.pendingDeps[target] = deps;
       call(state.opts.onUpdate, [target, { dependencies: deps }]);
     });
@@ -5861,6 +5964,42 @@ boot();
   // ----------------------------------------------------------------------
   // Interactions DOM (clic sur le nom, \xAB + \xBB, navigation fa\xE7on carte).
   // ----------------------------------------------------------------------
+  function openLinkForm(linkId, e) {
+    if (!gantt.isLinkExists(linkId)) return;
+    var link = gantt.getLink(linkId);
+    var source = String(link.source);
+    var target = String(link.target);
+    var dep = null;
+    depsOf(target).forEach(function (d) { var p = parseDep(d); if (p && p.id === source) dep = p; });
+    if (!dep) return;
+    var form = state.linkForm;
+    var from = taskOf(source);
+    var to = taskOf(target);
+    form.querySelector('.pg-link-title').textContent = t('linkTitle', { from: from ? from.title : source, to: to ? to.title : target });
+    form.elements.type.value = dep.type;
+    form.elements.lag.value = String(dep.lag);
+    form.setAttribute('data-source', source);
+    form.setAttribute('data-target', target);
+    var x = e && e.clientX ? e.clientX : window.innerWidth / 2;
+    var y = e && e.clientY ? e.clientY : window.innerHeight / 3;
+    form.hidden = false;
+    form.style.left = Math.max(8, Math.min(x, window.innerWidth - form.offsetWidth - 8)) + 'px';
+    form.style.top = Math.max(8, Math.min(y + 8, window.innerHeight - form.offsetHeight - 8)) + 'px';
+    form.elements.lag.focus();
+  }
+
+  /** Remplace (ou retire, \`next\` nul) le lien source \u2192 cible et l'enregistre. */
+  function saveLink(source, target, next) {
+    var deps = [];
+    depsOf(target).forEach(function (d) {
+      var p = parseDep(d);
+      if (!p || p.id !== source) deps.push(d);
+      else if (next) deps.push(formatDep(next));
+    });
+    state.pendingDeps[target] = deps;
+    call(state.opts.onUpdate, [target, { dependencies: deps }]);
+  }
+
   function wireDom() {
     listen(state.root, 'click', function (e) {
       var add = e.target.closest('[data-pg-add]');
@@ -5889,6 +6028,11 @@ boot();
       else if (action === 'levels') toggleLevels();
       else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
       else if (action === 'export-cancel') state.exportForm.hidden = true;
+      else if (action === 'link-cancel') state.linkForm.hidden = true;
+      else if (action === 'link-delete') {
+        state.linkForm.hidden = true;
+        saveLink(state.linkForm.getAttribute('data-source'), state.linkForm.getAttribute('data-target'), null);
+      }
     }, true);
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = d\xE9filement (comme planner).
@@ -5902,7 +6046,16 @@ boot();
       state.exportForm.hidden = true;
       exportChart(from, to, f.format.value);
     });
+    listen(state.linkForm, 'submit', function (e) {
+      e.preventDefault();
+      var f = state.linkForm.elements;
+      var lag = Math.round(Number(f.lag.value) || 0);
+      state.linkForm.hidden = true;
+      saveLink(state.linkForm.getAttribute('data-source'), state.linkForm.getAttribute('data-target'),
+        { id: state.linkForm.getAttribute('data-source'), type: LINK_TYPES.indexOf(f.type.value) >= 0 ? f.type.value : 'FS', lag: lag });
+    });
     listen(document, 'mousedown', function (e) {
+      if (!state.linkForm.hidden && !e.target.closest('.pg-linkform')) state.linkForm.hidden = true;
       if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
@@ -6074,6 +6227,20 @@ boot();
         '</div>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
+      '<form class="pg-linkform" hidden>' +
+        '<div class="pg-link-title"></div>' +
+        '<label>' + esc(t('linkTypeLabel')) + '<select name="type">' +
+          LINK_TYPES.map(function (k) { return '<option value="' + k + '">' + esc(t('link' + k)) + '</option>'; }).join('') +
+        '</select></label>' +
+        '<label>' + esc(t('linkLag')) + '<input type="number" name="lag" step="1"></label>' +
+        '<p class="pg-export-hint">' + esc(t('linkLagHint')) + '</p>' +
+        '<div class="pg-export-actions">' +
+          '<button type="button" class="pg-btn pg-btn-text pg-link-delete" data-pg-action="link-delete">' + esc(t('linkDelete')) + '</button>' +
+          '<span class="pg-spacer"></span>' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="link-cancel">' + esc(t('linkCancel')) + '</button>' +
+          '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(t('linkSave')) + '</button>' +
+        '</div>' +
+      '</form>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
@@ -6138,6 +6305,7 @@ boot();
     state.driftBar = container.querySelector('.pg-drift-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
     state.exportForm = container.querySelector('.pg-export');
+    state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
     state.levelsBadge = container.querySelector('.pg-levels-badge');
     syncLevelBadge();
@@ -7591,6 +7759,34 @@ ${stack}`
     return people.map((p) => p.name).join(", ");
   }
 
+  // src/model/deps.ts
+  var TOKEN = /^(.+?)(?::(FS|SS|FF|SF)([+-]\d+)?)?$/;
+  function parseDep(token) {
+    const text = String(token != null ? token : "").trim();
+    const m = TOKEN.exec(text);
+    if (!m || !m[1].trim()) return null;
+    return { id: m[1].trim(), type: m[2] || "FS", lag: m[3] ? parseInt(m[3], 10) : 0 };
+  }
+  function formatDep(d) {
+    const lag = Math.round(Number(d.lag) || 0);
+    if (d.type === "FS" && !lag) return d.id;
+    return d.id + ":" + d.type + (lag ? (lag > 0 ? "+" : "") + lag : "");
+  }
+  function parseDeps(tokens, selfId = "") {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    (tokens || []).forEach((t) => {
+      const d = parseDep(t);
+      if (!d || d.id === selfId || seen.has(d.id)) return;
+      seen.add(d.id);
+      out.push(d);
+    });
+    return out;
+  }
+  function normalizeDeps(tokens, selfId = "") {
+    return parseDeps(tokens, selfId).map(formatDep);
+  }
+
   // src/model/task.ts
   var TASK_STATES = ["Not started", "In progress", "Waiting", "Blocked", "Done"];
   var DONE = "Done";
@@ -7716,7 +7912,7 @@ ${stack}`
     if (has("due")) patch.due = isoOrEmpty(input.due);
     if (has("progress")) patch.progress = Math.min(100, Math.max(0, Math.round(num(input.progress))));
     if (has("order")) patch.order = num(input.order);
-    if (has("dependencies")) patch.dependencies = (input.dependencies || []).map((d) => String(d).trim()).filter(Boolean);
+    if (has("dependencies")) patch.dependencies = normalizeDeps(input.dependencies || []);
     if (has("milestone")) patch.milestone = !!input.milestone;
     if (has("locked")) patch.locked = input.locked ? "yes" : "no";
     if (has("type")) patch.type = normalizeChoice("type", String(input.type || ""));
@@ -7752,7 +7948,9 @@ ${stack}`
     updatedAt: { column: "updatedAt", type: "date", autoCreate: true },
     status: s2("status")
   };
+  var DATE_FIELDS = ["start", "end", "due"];
   function toItem(e) {
+    const value = (v) => (DATE_FIELDS.indexOf(e.field || "") >= 0 ? normalizeDueDate(v) : v) || "";
     return {
       id: e.id,
       taskId: e.taskId,
@@ -7760,8 +7958,8 @@ ${stack}`
       by: String(e.by || ""),
       kind: e.kind === "change" ? "change" : "comment",
       field: e.field || "",
-      before: e.before || "",
-      after: e.after || "",
+      before: value(e.before || ""),
+      after: value(e.after || ""),
       text: e.text || "",
       edited: !!e.updatedAt && !!e.createdAt && String(e.updatedAt) !== String(e.createdAt)
     };
@@ -8569,9 +8767,8 @@ ${stack}`
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
     return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
   }
-  function addDays(iso, n) {
-    const d = dayNum(iso);
-    return d === null ? "" : new Date((d + n) * DAY_MS).toISOString().slice(0, 10);
+  function isoOf(n) {
+    return new Date(n * DAY_MS).toISOString().slice(0, 10);
   }
   function graph(tasks) {
     const byId = /* @__PURE__ */ new Map();
@@ -8581,35 +8778,50 @@ ${stack}`
       if (start && !end) end = start;
       if (end && !start) start = end;
       if (t.milestone && end) start = end;
-      byId.set(t.id, { start, end, task: t });
+      byId.set(t.id, { start, end, task: t, deps: parseDeps(t.dependencies, t.id) });
     });
     const kids = /* @__PURE__ */ new Map();
     const dependents = /* @__PURE__ */ new Map();
-    byId.forEach(({ task }) => {
+    byId.forEach(({ task, deps }) => {
       if (task.parentId && byId.has(task.parentId)) kids.set(task.parentId, (kids.get(task.parentId) || []).concat(task.id));
-      (task.dependencies || []).forEach((dep) => {
-        if (byId.has(dep) && dep !== task.id) dependents.set(dep, (dependents.get(dep) || []).concat(task.id));
+      deps.forEach((d) => {
+        if (byId.has(d.id)) dependents.set(d.id, (dependents.get(d.id) || []).concat(task.id));
       });
     });
     return { byId, kids, dependents };
   }
-  function effectiveEnd(g, id, seen = /* @__PURE__ */ new Set()) {
-    if (seen.has(id)) return "";
+  function span(g, id, seen = /* @__PURE__ */ new Set()) {
+    const none = { start: "", end: "" };
+    if (seen.has(id)) return none;
     seen.add(id);
     const children = g.kids.get(id);
-    if (!children || !children.length) return (g.byId.get(id) || { end: "" }).end;
-    return children.reduce((m, c) => {
-      const e = effectiveEnd(g, c, seen);
-      return e > m ? e : m;
-    }, "");
-  }
-  function latestPredecessorEnd(g, id) {
     const node = g.byId.get(id);
-    if (!node) return "";
-    return (node.task.dependencies || []).filter((d) => g.byId.has(d) && d !== id).reduce((m, d) => {
-      const e = effectiveEnd(g, d);
-      return e > m ? e : m;
-    }, "");
+    if (!children || !children.length) return node ? { start: node.start, end: node.end } : none;
+    return children.reduce((acc, c) => {
+      const s3 = span(g, c, seen);
+      return {
+        start: s3.start && (!acc.start || s3.start < acc.start) ? s3.start : acc.start,
+        end: s3.end > acc.end ? s3.end : acc.end
+      };
+    }, none);
+  }
+  function earliest(g, deps, len, selfId) {
+    let best = null;
+    deps.forEach((d) => {
+      if (d.id === selfId || !g.byId.has(d.id)) return;
+      const s3 = span(g, d.id);
+      const ps = dayNum(s3.start);
+      const pe = dayNum(s3.end);
+      if (ps === null || pe === null) return;
+      const day = d.type === "FS" ? pe + 1 + d.lag : d.type === "SS" ? ps + d.lag : d.type === "FF" ? pe + d.lag - len : ps - 1 + d.lag - len;
+      if (!best || day > best.day) best = { day, by: d };
+    });
+    return best;
+  }
+  function lengthOf(start, end) {
+    const s3 = dayNum(start);
+    const e = dayNum(end);
+    return s3 === null || e === null ? 0 : Math.max(0, e - s3);
   }
   function cascade(tasks, seedIds, includeSeed) {
     const g = graph(tasks);
@@ -8639,11 +8851,11 @@ ${stack}`
       affected.forEach((id) => {
         const node = g.byId.get(id);
         if (!node || !node.start || node.task.locked || (g.kids.get(id) || []).length) return;
-        const maxEnd = latestPredecessorEnd(g, id);
-        if (!maxEnd || maxEnd < node.start) return;
-        const length = dayNum(node.end) - dayNum(node.start);
-        node.start = addDays(maxEnd, 1);
-        node.end = addDays(node.start, length);
+        const len = lengthOf(node.start, node.end);
+        const e = earliest(g, node.deps, len, id);
+        if (!e || e.day === dayNum(node.start)) return;
+        node.start = isoOf(e.day);
+        node.end = isoOf(e.day + len);
         moved.set(id, { id, start: node.start, end: node.end });
         changed = true;
       });
@@ -8653,12 +8865,35 @@ ${stack}`
   }
   function placeByDuration(tasks, dependencies, days2, fallback) {
     const g = graph(tasks);
-    const maxEnd = dependencies.filter((d) => g.byId.has(d)).reduce((m, d) => {
-      const e = effectiveEnd(g, d);
-      return e > m ? e : m;
-    }, "");
-    const start = maxEnd ? addDays(maxEnd, 1) : fallback;
-    return { start, end: addDays(start, Math.max(1, Math.round(days2)) - 1) };
+    const len = Math.max(1, Math.round(days2)) - 1;
+    const e = earliest(g, parseDeps(dependencies), len, "");
+    const start = e ? isoOf(e.day) : fallback;
+    const s3 = dayNum(start);
+    return { start, end: s3 === null ? "" : isoOf(s3 + len) };
+  }
+  function absorbMove(tasks, id, start, end, dependencies) {
+    const g = graph(tasks.filter((t) => t.id !== id));
+    const deps = parseDeps(dependencies, id);
+    const s3 = dayNum(start);
+    if (s3 === null) return null;
+    const e = earliest(g, deps, lengthOf(start, end), id);
+    if (!e || e.day === s3) return null;
+    const delta = s3 - e.day;
+    return deps.map((d) => formatDep(d === e.by ? { ...d, lag: d.lag + delta } : d));
+  }
+  function wouldCycle(tasks, source, target) {
+    if (source === target) return true;
+    const deps = new Map(tasks.map((t) => [t.id, parseDeps(t.dependencies, t.id).map((d) => d.id)]));
+    const seen = /* @__PURE__ */ new Set();
+    const stack = [source];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (cur === target) return true;
+      if (seen.has(cur)) continue;
+      seen.add(cur);
+      (deps.get(cur) || []).forEach((d) => stack.push(d));
+    }
+    return false;
   }
 
   // src/model/gtasks.ts
@@ -8815,7 +9050,7 @@ ${stack}`
   function format(d) {
     return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
   }
-  function addDays2(d, days2) {
+  function addDays(d, days2) {
     return new Date(d.getTime() + days2 * 864e5);
   }
   function addMonths(base, k) {
@@ -8825,8 +9060,8 @@ ${stack}`
     return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), last)));
   }
   function nextWorkingDay(d) {
-    let next = addDays2(d, 1);
-    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays2(next, 1);
+    let next = addDays(d, 1);
+    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays(next, 1);
     return next;
   }
   function recurrenceStep(frequency) {
@@ -8840,7 +9075,7 @@ ${stack}`
     let next = base;
     for (let k = 1; k === 1 || next.getTime() <= now.getTime(); k++) {
       if (step === "Daily") next = nextWorkingDay(next);
-      else if (step === "Weekly") next = addDays2(base, 7 * k);
+      else if (step === "Weekly") next = addDays(base, 7 * k);
       else next = addMonths(base, k);
     }
     return format(next);
@@ -9113,8 +9348,10 @@ ${stack}`
       });
       const log = [{ taskId: created.id, change: { field: "created", before: "", after: created.title } }];
       if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
+      const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by) : { log: [], count: 0, self: void 0 };
+      log.push(...placed.log);
       logChanges(workbookId, log);
-      return toPayload(created);
+      return toPayload(placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created);
     });
   }
   function updateTask(code, id, input) {
@@ -9125,15 +9362,33 @@ ${stack}`
       if (!current || current.status === "deleted") throw new Error("T\xE2che introuvable.");
       const { parentId: _p, inPlanning: _i, ...rest } = input;
       const planned = input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning;
-      const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, repo.findAll(), planned), planned);
+      const all = repo.findAll();
+      const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned), planned);
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
+      if (patch.dependencies) {
+        patch.dependencies = normalizeDeps(patch.dependencies, id);
+        const payloads = all.map(toPayload);
+        const loop = patch.dependencies.map((t) => t.split(":")[0]).find((d) => wouldCycle(payloads, d, id));
+        if (loop) throw new Error("Ce lien cr\xE9erait une boucle entre les t\xE2ches.");
+      }
+      const linksBefore = (current.dependencies || []).join(",");
+      const deps = patch.dependencies || current.dependencies || [];
+      const moved = patch.start !== void 0 && !!patch.start && patch.start !== current.start;
+      if (planned && moved && !isLocked({ ...current, ...patch }) && !all.some((t) => t.parentId === id && t.inPlanning)) {
+        const kept = absorbMove(all.map(toPayload), id, start, end, deps);
+        if (kept) patch.dependencies = kept;
+      }
       const by = me();
       const updated = repo.update(id, { ...patch, updatedBy: by });
       const log = trackedChanges(current, patch).map((change) => ({ taskId: id, change }));
-      const pushed = reschedule(repo, updated, current, patch, by);
+      const datesChanged = updated.start !== current.start || updated.end !== current.end;
+      const linksChanged = (updated.dependencies || []).join(",") !== linksBefore;
+      const lockChanged = isLocked(current) !== isLocked(updated) || !!current.milestone !== !!updated.milestone;
+      const pushed = datesChanged || linksChanged || lockChanged ? reschedule(repo, updated, true, by) : { log: [], count: 0, self: void 0 };
       log.push(...pushed.log);
+      if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
       const done = isDone(updated.state);
       let next;
       if (done !== isDone(current.state)) {
@@ -9157,16 +9412,11 @@ ${stack}`
     const others = all.filter((t) => t.status !== "deleted" && (!current || t.id !== current.id)).map(toPayload);
     return { ...patch, ...placeByDuration(others, merged.dependencies || [], days2, today()) };
   }
-  function reschedule(repo, updated, before, patch, by) {
-    const none = { log: [], count: 0 };
-    if (!updated.inPlanning) return none;
-    const touched = ["start", "end", "dependencies", "locked", "milestone"].some((k) => Object.prototype.hasOwnProperty.call(patch, k));
-    if (!touched) return none;
-    const newLink = (patch.dependencies || []).some((d) => (before.dependencies || []).indexOf(d) === -1);
-    const unlocked = isLocked(before) && !isLocked(updated);
+  function reschedule(repo, task, includeSelf, by) {
+    if (!task.inPlanning) return { log: [], count: 0 };
     const all = repo.findAll();
-    const moves = cascade(all.map(toPayload), [updated.id], newLink || unlocked);
-    if (!moves.length) return none;
+    const moves = cascade(all.map(toPayload), [task.id], includeSelf);
+    if (!moves.length) return { log: [], count: 0 };
     const byId = new Map(all.map((t) => [t.id, t]));
     repo.updateMany(moves.map((m) => ({ id: m.id, start: m.start, end: m.end, due: m.end, updatedBy: by })));
     const log = [];
@@ -9174,7 +9424,7 @@ ${stack}`
       const old = byId.get(m.id);
       trackedChanges(old, { start: m.start, end: m.end }).forEach((change) => log.push({ taskId: m.id, change }));
     });
-    return { log, count: moves.length };
+    return { log, count: moves.filter((m) => m.id !== task.id).length, self: moves.find((m) => m.id === task.id) };
   }
   function moveTask(code, id, newParentId, order) {
     const { workbookId } = editable(code);
