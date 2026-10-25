@@ -1538,6 +1538,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 
 .filter-item { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 4px 6px; cursor: pointer; border-radius: 4px; }
 .filter-item:hover { background: #f1f2f4; }
+.filter-find { width: 100%; box-sizing: border-box; font-size: 13px; padding: 4px 8px; margin-bottom: 4px; border: 1px solid #dcdfe4; border-radius: 4px; }
+.filter-list-tall { max-height: 260px; }
 .filter-empty { font-size: 13px; color: var(--text-muted); padding: 4px 6px; }
 .btn-filter.has-filters { background: #fff; color: var(--trello-text); }
 
