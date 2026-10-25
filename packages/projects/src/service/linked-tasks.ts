@@ -1,16 +1,13 @@
 /**
- * Effets côté Google Tasks d'un changement fait dans l'app (D-023, D-025,
- * D-030) : terminer ou rouvrir, occurrence suivante d'une tâche récurrente,
- * suppression. Seule la session du compte noté dans `tasksAccount` touche la
- * tâche Google ; sinon, la synchro de ce compte rattrapera l'état (la ligne,
+ * Effets côté Google Tasks d'un changement fait dans l'app (D-023, D-030) :
+ * terminer ou rouvrir, suppression. Seule la session du compte noté dans
+ * `tasksAccount` touche la tâche Google ; sinon, la synchro de ce compte rattrapera l'état (la ligne,
  * modifiée en dernier, l'emporte).
  */
 
-import { SheetRepository } from '@myassistant/core';
 import { TaskEntity } from '../model/task';
-import { GOOGLE_TASKS_SOURCE, gtaskSourceId, nextSourceUrl, ownsLinkedTask, parseGtaskSourceId } from '../model/gtasks';
-import { occurrenceOf, planOccurrences } from '../model/occurrence';
-import { insertGoogleTask, removeGoogleTask, setGoogleDone, tasksAccount } from './google-tasks';
+import { ownsLinkedTask, parseGtaskSourceId } from '../model/gtasks';
+import { removeGoogleTask, setGoogleDone, tasksAccount } from './google-tasks';
 
 export type PushOutcome = 'pushed' | 'not-linked' | 'other-account' | 'failed';
 
@@ -54,33 +51,4 @@ export function removeLinkedTasks(tasks: TaskEntity[]): { deleted: number; left:
     }
   });
   return out;
-}
-
-/**
- * Tâches qui viennent de passer à Done → occurrence suivante pour celles qui
- * se répètent. Une tâche liée à une tâche Google du compte connecté reçoit une
- * nouvelle tâche dans la même liste ; si Google refuse, l'occurrence est quand
- * même créée, sans lien. Renvoie les tâches créées.
- */
-export function createNextOccurrences(repo: SheetRepository<TaskEntity>, all: TaskEntity[], doneIds: string[], by: string, today: string): TaskEntity[] {
-  const plan = planOccurrences(doneIds, all, today);
-  if (!plan.length) return [];
-  const account = tasksAccount();
-  return repo.insertMany(plan.map(p => {
-    const from = all.find(t => t.id === p.fromId) as TaskEntity;
-    const next = occurrenceOf(from, p.dueDate, by);
-    const link = parseGtaskSourceId(from.sourceId);
-    if (link && ownsLinkedTask(from.tasksAccount, account)) {
-      try {
-        const created = insertGoogleTask(link.listId, { title: from.title, notes: from.description || '', due: p.dueDate });
-        next.source = GOOGLE_TASKS_SOURCE;
-        next.sourceId = gtaskSourceId(link.listId, created.id);
-        next.sourceUrl = nextSourceUrl(from.sourceUrl, created.sourceUrl);
-        next.tasksAccount = account;
-      } catch (e) {
-        console.warn(`Google Task non créée pour l'occurrence suivante de ${from.id} : ${e}`);
-      }
-    }
-    return next;
-  }));
 }

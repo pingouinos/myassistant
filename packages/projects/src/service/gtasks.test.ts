@@ -137,46 +137,67 @@ describe('Google Tasks sync', () => {
     expect(gas.gtask(ANN, g.id)!.status).toBe('completed');
   });
 
-  it('creates the next occurrence of a recurring task, and its Google task', () => {
-    const { migr } = paulLists();
-    gas.addGTask(migr, { title: 'Weekly report', due: '2026-10-12T00:00:00.000Z' });
+  it('generates the occurrences of a recurring task, like MS Project, and regenerates the untouched ones', () => {
     gas.as(PAUL);
-    syncGoogleTasks();
-    const tag = 'G-1';
-    const [t] = tasksOf('MIGR').filter(x => x.googleTaskLinked);
-    tick();
-    updateTask('MIGR', t.id, { frequency: 'Weekly', tags: [tag] });
-    tick();
-    const res = updateTask('MIGR', t.id, { state: 'Done' });
-    expect(res.task.state).toBe('Done');
-    expect(res.next).toMatchObject({
-      title: 'Weekly report', due: '2026-10-19', state: 'Not started', frequency: 'Weekly', tags: [tag], inPlanning: false,
-      owners: [{ name: 'Paul', email: PAUL }], googleTaskLinked: true, tasksAccount: PAUL, source: 'Google Tasks'
+    const me = [{ name: 'Paul', email: PAUL }];
+    const lot = createTask('MIGR', { title: 'Lot 1', origin: 'gantt' });
+    const series = createTask('MIGR', {
+      title: 'Point hebdo', parentId: lot.id, origin: 'gantt', owners: me,
+      recurrence: { pattern: 'Weekly', every: 1, days: [1, 4], start: '2026-10-12', count: 4, duration: 1 }
     });
-    const created = migr.items.filter(i => i.title === 'Weekly report' && i.status === 'needsAction');
-    expect(created).toHaveLength(1);
-    expect(created[0].due).toBe('2026-10-19T00:00:00.000Z');
-    // L'occurrence est déjà liée : la synchro ne la réimporte pas.
-    expect(syncGoogleTasks().created).toBe(0);
+    expect(series).toMatchObject({ frequency: 'Weekly', start: '2026-10-12', end: '2026-10-22', series: { pattern: 'Weekly', count: 4 } });
+    const occ = () => tasksOf('MIGR').filter(t => t.parentId === series.id).sort((a, b) => a.start.localeCompare(b.start));
+    expect(occ().map(t => [t.title, t.start, t.end, t.inPlanning])).toEqual([
+      ['Point hebdo 1', '2026-10-12', '2026-10-12', true], ['Point hebdo 2', '2026-10-15', '2026-10-15', true],
+      ['Point hebdo 3', '2026-10-19', '2026-10-19', true], ['Point hebdo 4', '2026-10-22', '2026-10-22', true]
+    ]);
+    expect(occ()[0]).toMatchObject({ owners: me, occurrence: { series: series.id, n: 1 } });
+    // La série est un parent comme un autre : sa barre couvre ses occurrences.
+    expect(getBoard('MIGR').rollups[series.id]).toMatchObject({ start: '2026-10-12', end: '2026-10-22' });
 
-    // Une tâche récurrente terminée dans Google reçoit aussi son occurrence suivante.
-    tick();
-    const g2 = migr.items.find(i => i.id === created[0].id)!;
-    Object.assign(g2, { status: 'completed', updated: new Date().toISOString() });
-    tick();
-    expect(syncGoogleTasks()).toMatchObject({ closedInApp: 1, nextOccurrences: 1 });
-    expect(tasksOf('MIGR').filter(x => x.title === 'Weekly report').map(x => x.due).sort()).toEqual(['2026-10-12', '2026-10-19', '2026-10-26']);
+    // Une occurrence commencée reste ; les autres suivent le nouveau rythme.
+    updateTask('MIGR', occ()[0].id, { state: 'Done' });
+    const res = updateTask('MIGR', series.id, {
+      title: 'Revue', recurrence: { pattern: 'Weekly', every: 1, days: [1], start: '2026-10-12', count: 3, duration: 1 }
+    });
+    expect(res.occurrences).toBe(3);
+    expect(occ().map(t => [t.title, t.start, t.state])).toEqual([
+      ['Point hebdo 1', '2026-10-12', 'Done'], ['Revue 2', '2026-10-19', 'Not started'], ['Revue 3', '2026-10-26', 'Not started']
+    ]);
+
+    // Plus de récurrence : la tâche redevient ordinaire, ses sous-tâches restent.
+    const plain = updateTask('MIGR', series.id, { recurrence: null }).task;
+    expect(plain).toMatchObject({ series: null, frequency: '' });
+    expect(occ()).toHaveLength(3);
   });
 
-  it('keeps the parent of a recurring sub-task', () => {
+  it('refuses a recurrence that would not fit the tree or has no end', () => {
     gas.as(PAUL);
-    const lot = createTask('MIGR', { title: 'Lot 1', origin: 'gantt' });
-    const sub = createTask('MIGR', { title: 'Point hebdo', parentId: lot.id, frequency: 'Weekly', due: '2026-10-12' });
-    const res = updateTask('MIGR', sub.id, { state: 'Done' });
-    expect(res.next).toMatchObject({ parentId: lot.id, inPlanning: false, due: '2026-10-19', googleTaskLinked: false });
-    // Pas de doublon si on rouvre puis retermine.
-    updateTask('MIGR', sub.id, { state: 'In progress' });
-    expect(updateTask('MIGR', sub.id, { state: 'Done' }).next).toBeUndefined();
+    const weekly = { pattern: 'Weekly' as const, start: '2026-10-12', count: 2 };
+    const a = createTask('MIGR', { title: 'A' });
+    createTask('MIGR', { title: 'A1', parentId: a.id });
+    expect(() => updateTask('MIGR', a.id, { recurrence: weekly })).toThrow(/déjà des sous-tâches/);
+    expect(() => createTask('MIGR', { title: 'B', recurrence: { pattern: 'Weekly', start: '2026-10-12' } })).toThrow(/s'arrête/);
+    expect(() => createTask('MIGR', { title: 'C', recurrence: { ...weekly, count: 101 } })).toThrow(/100 occurrences/);
+    const l2 = createTask('MIGR', { title: 'L2', parentId: a.id });
+    const l3 = createTask('MIGR', { title: 'L3', parentId: l2.id });
+    expect(() => createTask('MIGR', { title: 'L4', parentId: l3.id, recurrence: weekly })).toThrow(/quatrième niveau/);
+  });
+
+  it('pushes only the occurrences due within a week to Google Tasks', () => {
+    gas.as(PAUL);
+    createTask('MIGR', {
+      title: 'Point', owners: [{ name: 'Paul', email: PAUL }],
+      recurrence: { pattern: 'Weekly', days: [1], start: '2026-10-12', count: 4 }
+    });
+    syncGoogleTasks();
+    const out = (gas.taskLists.get(PAUL) || []).find(l => l.title === OUT_LIST_TITLE)!;
+    expect(out.items.map(i => i.title).sort()).toEqual(['[MIGR] Point 1', '[MIGR] Point 2']);
+    // Une semaine plus tard, la suivante entre dans l'horizon.
+    clock = Date.parse('2026-10-19T08:00:00.000Z');
+    vi.setSystemTime(clock);
+    syncGoogleTasks();
+    expect(out.items.map(i => i.title).sort()).toEqual(['[MIGR] Point 1', '[MIGR] Point 2', '[MIGR] Point 3']);
   });
 
   it('makes the end of a planned task its due date, not an unplanned one', () => {

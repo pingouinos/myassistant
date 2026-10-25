@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GoogleTaskLite, LinkedTaskLite, PushRow, gtaskSourceId, gtaskSourceUrl, importedTask, inboxTasks, matchKey, matchLists, nextSourceUrl,
+  GoogleTaskLite, LinkedTaskLite, PushRow, gtaskSourceId, gtaskSourceUrl, importedTask, inboxTasks, matchKey, matchLists,
   ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
 } from './gtasks';
 
@@ -110,10 +110,6 @@ describe('helpers', () => {
     expect(ownsLinkedTask('ann@corp.com', ME)).toBe(false);
     expect(ownsLinkedTask('', ME)).toBe(true);
   });
-  it('keeps an e-mail origin for the next occurrence, replaces an old task link', () => {
-    expect(nextSourceUrl('https://mail.google.com/x', 'https://tasks.google.com/task/2')).toBe('https://mail.google.com/x');
-    expect(nextSourceUrl('https://tasks.google.com/task/1', 'https://tasks.google.com/task/2')).toBe('https://tasks.google.com/task/2');
-  });
   it('turns a Google task into an off-planning project task owned by the user', () => {
     const t = importedTask(gtask({ id: '1', notes: 'n', due: '2026-10-20T00:00:00.000Z', sourceUrl: 'u' }), { name: 'Paul', email: ME }, 3);
     expect(t).toMatchObject({
@@ -146,6 +142,7 @@ describe('inboxTasks / planPush', () => {
         row({ id: 'parent', hasChildren: true }),
         row({ id: 'other', mine: false }),
         row({ id: 'done', done: true }),
+        row({ id: 'far', later: true }),
         row({ id: 'renamed', title: 'B', sourceId: gtaskSourceId('OUT', 'g1'), tasksAccount: 'p@x' }),
         row({ id: 'same', title: 'C', sourceId: gtaskSourceId('OUT', 'g2'), tasksAccount: 'p@x' }),
         row({ id: 'assigned', title: 'D', sourceId: gtaskSourceId('L1', 'g3'), tasksAccount: 'p@x' }),

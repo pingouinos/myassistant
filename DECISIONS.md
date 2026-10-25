@@ -750,6 +750,42 @@ verrouillée et le chemin critique. Le Gantt grise les jours chômés au zoom «
 **Hors périmètre** : jours fériés et congés (une liste de dates chômées par projet
 s'ajouterait au même calendrier), calendrier par personne, heures.
 
+## D-033 — Tâches récurrentes de `projects` à la manière de MS Project
+
+**Date** : 2026-10-24 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Série MS Project »). **Remplace** D-025 dans `projects` (le backlog garde D-025).
+
+Une tâche récurrente est une **série** : un parent qui porte un rythme et une plage,
+et dont chaque occurrence est une sous-tâche ordinaire générée à l'enregistrement
+(« Point hebdo 1 », « Point hebdo 2 »…), datée et visible tout de suite dans le
+Kanban et le Gantt.
+
+- Rythme : quotidien (tous les N jours travaillés du projet, D-032), hebdomadaire
+  (toutes les N semaines, jours cochés), mensuel (même jour tous les N mois, ramené au
+  dernier jour des mois courts). Durée de chaque occurrence en jours travaillés.
+- Plage obligatoire : début, puis « fin après N occurrences » ou « fin le … » ;
+  100 occurrences au plus par série.
+- Modifier la série régénère les occurrences pas encore commencées (« Not started »,
+  0 %) ; celles commencées ou terminées restent, avec leur date. Retirer la récurrence
+  laisse les sous-tâches en place.
+- La série consomme un niveau de l'arbre : pas de série au 4ᵉ niveau, ni sur un
+  jalon, une occurrence ou une tâche qui a déjà ses propres sous-tâches.
+- Gantt : la série est un parent ordinaire (barre cumulée), affichée repliée tant
+  qu'on ne l'ouvre pas.
+- Google Tasks : une occurrence ne part dans la liste « MyAssistant » que lorsqu'elle
+  est en retard ou tombe dans les 7 jours ; le reste de la synchro est inchangé.
+- Stockage : colonne `recurrence` (JSON) de l'onglet Tasks, étape 5 du modèle :
+  la règle sur la série, `{ series, n }` sur chaque occurrence. `frequency` recopie le
+  rythme de la série (badge ↻). Une ancienne tâche avec seulement une fréquence ne crée
+  plus d'occurrence suivante en passant à Done ; sa fiche invite à choisir un rythme.
+
+**Pourquoi.** Sébastien prend MS Project comme référence : une tâche hebdomadaire doit
+donner tout de suite ses occurrences, planifiées. Limiter la poussée vers Google Tasks
+évite de noyer sa liste de dizaines d'occurrences lointaines.
+
+**Hors périmètre** : motifs « le premier lundi du mois », annuel, et décalage des
+occurrences sur les jours fériés.
+
 ---
 
 ## Points ouverts

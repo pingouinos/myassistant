@@ -3,7 +3,7 @@
  * Jeu de données de démonstration pour `projects` (DECISIONS.md D-030) :
  * deux projets fictifs qui font voir chaque fonctionnalité de l'app (arbre à
  * quatre niveaux, Kanban, Gantt avec dépendances, jalons, verrous et conflit,
- * versions figées et dérive, Activité, tags, liens, récurrence, porteurs,
+ * versions figées et dérive, Activité, tags, liens, séries récurrentes, porteurs,
  * tâche liée à Google Tasks, utilisateurs et rôles).
  *
  * Aucun appel réseau : écrit des .xlsx dont chaque onglet a exactement les
@@ -111,13 +111,16 @@ const DEMO_TASKS = [
   { id: 'L4-3', parent: 'L4', title: 'Bascule en production', plan: true, milestone: true, s: 60, e: 60, state: 'Not started', priority: 'P0', owners: [ME, P.bob], deps: ['L4-2'], tags: ['COPIL', 'SI'] },
 
   // Actions hors planning, à la racine (Kanban seulement)
-  { id: 'A1', title: 'COPIL mensuel', due: 9, state: 'Not started', priority: 'P1', frequency: 'Monthly', type: 'Meeting, Presentation', owners: [ME], tags: ['COPIL'],
-    description: 'Récurrente : passer à Done crée l\'occurrence du mois suivant.' },
-  { id: 'A2', title: 'Point hebdo équipe projet', due: 3, state: 'Not started', frequency: 'Weekly', type: 'Meeting', owners: [ME, P.alice, P.bob] },
-  { id: 'A3', title: 'Mettre à jour le tableau de bord projet', due: 1, state: 'In progress', priority: 'P2', frequency: 'Weekly', type: 'Files update', owners: [ME],
+  { id: 'A1', title: 'COPIL mensuel', state: 'Not started', priority: 'P1', type: 'Meeting, Presentation', owners: [ME], tags: ['COPIL'],
+    rec: { pattern: 'Monthly', start: -21, count: 4 }, occStates: ['Done'],
+    description: 'Série mensuelle hors planning : quatre occurrences en sous-tâches, la première terminée.' },
+  { id: 'A2', title: 'Point hebdo équipe projet', plan: true, state: 'Not started', type: 'Meeting', owners: [ME, P.alice, P.bob],
+    rec: { pattern: 'Weekly', start: 'monday-7', count: 6 }, occStates: ['Done', 'In progress'],
+    description: 'Série hebdomadaire au planning : repliée dans le Gantt, comme dans MS Project.' },
+  { id: 'A3', title: 'Mettre à jour le tableau de bord projet', due: 1, state: 'In progress', priority: 'P2', type: 'Files update', owners: [ME],
     links: ['Tableau de bord | https://docs.google.com/spreadsheets/d/1DEMOtableauDeBordXXXXXXXXXXXXXXXXXXX/edit'] },
   { id: 'A4', title: 'Relancer le fournisseur pour le contrat du connecteur', due: -5, state: 'Blocked', priority: 'P0', type: 'Email', owners: [ME], tags: ['Risque', 'SI'] },
-  { id: 'A5', title: 'Vérifier les sauvegardes de l\'environnement de recette', due: 0, state: 'Not started', priority: 'P3', frequency: 'Daily', owners: [P.david], tags: ['SI'] },
+  { id: 'A5', title: 'Vérifier les sauvegardes de l\'environnement de recette', due: 0, state: 'Not started', priority: 'P3', owners: [P.david], tags: ['SI'] },
   { id: 'A6', title: 'Préparer la convocation du comité utilisateurs', due: 12, state: 'Not started', priority: 'P2', type: 'Email', owners: [P.alice],
     source: 'Google Tasks', sourceId: 'GTASK:demoListAlice:demoTaskAlice01', tasksAccount: P.alice.email,
     description: 'Venue de la liste Google Tasks d\'Alice : seule sa session la modifie dans Google.' },
@@ -133,7 +136,7 @@ const DEMO2_TASKS = [
   { id: 'M1-2', parent: 'M1', title: 'Plan de communication', plan: true, s: -2, e: 6, progress: 50, state: 'In progress', owners: [P.emma], deps: ['M1-1'], type: 'Email', tags: ['Communication'] },
   { id: 'M2', title: 'Migration pilote', plan: true, s: 7, e: 14, state: 'Not started', owners: [P.bob], deps: ['M1-2'], tags: ['Pilote'] },
   { id: 'M3', title: 'Fin de migration', plan: true, milestone: true, s: 21, e: 21, state: 'Not started', priority: 'P1', owners: [P.bob], deps: ['M2'] },
-  { id: 'M4', title: 'Répondre aux questions du support', due: 4, state: 'Not started', frequency: 'Weekly', type: 'Email', owners: [ME] }
+  { id: 'M4', title: 'Répondre aux questions du support', due: 4, state: 'Not started', type: 'Email', owners: [ME] }
 ];
 
 const DEMO_TAGS = [
@@ -145,8 +148,9 @@ const DEMO_TAGS = [
 /** Ligne `Tasks` (objet colonne → valeur) à partir d'une entrée ci-dessus. */
 function taskRow(t, index, siblingsOrder, tagIds) {
   const planned = !!t.plan;
-  const start = planned ? d(t.s) : '';
-  const end = planned ? d(t.e) : '';
+  // Occurrence ou série : datée par sa règle, même hors planning.
+  const start = t.sIso !== undefined ? t.sIso : planned ? d(t.s) : '';
+  const end = t.eIso !== undefined ? t.eIso : planned ? d(t.e) : '';
   const owners = t.owners || [];
   const createdOffset = t.created ?? Math.min(planned && t.s !== undefined ? t.s - 5 : -10, -1);
   const by = (owners.find(o => o.email) || ME).email;
@@ -163,7 +167,7 @@ function taskRow(t, index, siblingsOrder, tagIds) {
     inPlanning: planned,
     start,
     end,
-    due: planned ? end : d(t.due),
+    due: planned || t.eIso !== undefined ? end : d(t.due),
     progress: t.state === 'Done' ? 100 : t.progress || 0,
     order: siblingsOrder,
     dependencies: (t.deps || []).join(', '),
@@ -171,6 +175,7 @@ function taskRow(t, index, siblingsOrder, tagIds) {
     locked: t.locked || '',
     type: t.type || '',
     frequency: t.frequency || '',
+    recurrence: t.recurrence ? JSON.stringify(t.recurrence) : '',
     source: t.source || '',
     sourceId: t.sourceId || '',
     sourceUrl: t.sourceId ? 'https://tasks.google.com/' : '',
@@ -184,9 +189,46 @@ function taskRow(t, index, siblingsOrder, tagIds) {
   };
 }
 
+/** Jour de la semaine, 1 = lundi … 7 = dimanche. */
+const weekday = iso => ((new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1;
+const plusDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+/** Jour d'une occurrence d'un jour : un week-end passe au lundi (calendrier par défaut, lundi-vendredi). */
+const workEnd = iso => (weekday(iso) === 6 ? plusDays(iso, 2) : weekday(iso) === 7 ? plusDays(iso, 1) : iso);
+
+/**
+ * Une série (`rec`) devient sa ligne, qui porte la règle (model/recurrence.ts),
+ * suivie d'une sous-tâche par occurrence, comme les génère l'app.
+ */
+function expandSeries(tasks) {
+  return tasks.flatMap(t => {
+    if (!t.rec) return [t];
+    const start = t.rec.start === 'monday-7' ? plusDays(d(0), 1 - weekday(d(0)) - 7) : d(t.rec.start);
+    const dates = [];
+    for (let k = 0; k < t.rec.count; k++) {
+      if (t.rec.pattern === 'Weekly') dates.push(plusDays(start, 7 * k));
+      else {
+        const [y, m, day] = start.split('-').map(Number);
+        const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+        dates.push(new Date(Date.UTC(y, m - 1 + k, Math.min(day, last))).toISOString().slice(0, 10));
+      }
+    }
+    const rule = { pattern: t.rec.pattern, every: 1, days: t.rec.pattern === 'Weekly' ? [weekday(start)] : [], start, count: t.rec.count, until: '', duration: 1 };
+    const { rec, occStates, ...series } = t;
+    const lastEnd = workEnd(dates[dates.length - 1]);
+    return [
+      { ...series, frequency: rule.pattern, recurrence: rule, sIso: workEnd(dates[0]), eIso: lastEnd },
+      ...dates.map((iso, i) => ({
+        id: `${t.id}-${i + 1}`, parent: t.id, title: `${t.title} ${i + 1}`, plan: t.plan, sIso: workEnd(iso), eIso: workEnd(iso),
+        state: (occStates || [])[i] || 'Not started', priority: t.priority, type: t.type, owners: t.owners, tags: t.tags,
+        recurrence: { series: t.id, n: i + 1 }, created: -30
+      }))
+    ];
+  });
+}
+
 function buildTaskRows(tasks, tagIds) {
   const counters = {};
-  return tasks.map((t, i) => {
+  return expandSeries(tasks).map((t, i) => {
     const key = t.parent || '';
     counters[key] = (counters[key] || 0);
     return taskRow(t, i, counters[key]++, tagIds);

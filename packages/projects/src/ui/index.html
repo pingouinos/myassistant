@@ -145,15 +145,41 @@
             <label for="inputParent" data-i18n="form.parent"></label>
             <select id="inputParent"></select>
           </div>
-          <div class="form-group">
-            <label for="inputFrequency" data-i18n="form.frequency"></label>
-            <select id="inputFrequency"></select>
+          <div class="form-group" id="recurrenceGroup">
+            <label for="inputRecurrence" data-i18n="form.recurrence"></label>
+            <select id="inputRecurrence"></select>
           </div>
           <div class="form-group">
             <label data-i18n="form.nature"></label>
             <div id="inputTypePicker" class="chip-picker"></div>
           </div>
         </div>
+
+        <div class="recurrence-box" id="recurrenceBox" hidden>
+          <div class="form-row form-row-3">
+            <div class="form-group">
+              <label for="inputRecurrenceEvery" id="recurrenceEveryLabel"></label>
+              <input type="number" id="inputRecurrenceEvery" min="1" step="1" value="1">
+            </div>
+            <div class="form-group">
+              <label for="inputRecurrenceStart" data-i18n="recurrence.start"></label>
+              <input type="date" id="inputRecurrenceStart">
+            </div>
+            <div class="form-group">
+              <label for="inputRecurrenceDuration" data-i18n="recurrence.duration"></label>
+              <input type="number" id="inputRecurrenceDuration" min="1" step="1" value="1">
+            </div>
+          </div>
+          <div class="weekday-row" id="recurrenceDays"></div>
+          <div class="recurrence-end">
+            <label class="check-row"><input type="radio" name="recurrenceEnd" value="count" id="recurrenceEndCount"> <span data-i18n="recurrence.endAfter"></span>
+              <input type="number" id="inputRecurrenceCount" min="1" max="100" step="1"> <span data-i18n="recurrence.occurrences"></span></label>
+            <label class="check-row"><input type="radio" name="recurrenceEnd" value="until" id="recurrenceEndUntil"> <span data-i18n="recurrence.endBy"></span>
+              <input type="date" id="inputRecurrenceUntil"></label>
+          </div>
+          <p class="hint" data-i18n="recurrence.hint"></p>
+        </div>
+        <p class="hint" id="recurrenceNote" hidden></p>
 
         <div class="planning-box">
           <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>

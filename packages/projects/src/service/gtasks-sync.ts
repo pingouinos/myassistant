@@ -15,10 +15,10 @@ import {
   ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
 } from '../model/gtasks';
 import { MAX_DEPTH, depthOf } from '../model/tree';
+import { beyondPushHorizon, isOccurrenceMark } from '../model/recurrence';
 import { OpenedProject, openProject, session } from './workspace';
 import { withLock } from './sheets';
 import { loadTree, logChanges, tasksRepo, today } from './tasks';
-import { createNextOccurrences } from './linked-tasks';
 import { createTaskList, insertGoogleTask, patchGoogleTask, readListTasks, readTaskLists, setGoogleDone, tasksAccount } from './google-tasks';
 
 export const TASKS_TRIGGER_HANDLER = 'onGoogleTasksTimer';
@@ -42,7 +42,6 @@ export interface ProjectSyncResult {
   reopenedInApp: number;
   closedInGoogle: number;
   reopenedInGoogle: number;
-  nextOccurrences: number;
   /** Tâches créées ou mises à jour dans la liste « MyAssistant ». */
   pushed: number;
   updatedInGoogle: number;
@@ -61,7 +60,6 @@ export interface TasksSyncResult {
   reopenedInApp: number;
   closedInGoogle: number;
   reopenedInGoogle: number;
-  nextOccurrences: number;
   pushed: number;
   updatedInGoogle: number;
   /** Tâches Google qui attendent un projet. */
@@ -173,7 +171,7 @@ function outList(lists: Array<{ id: string; title: string }>, create: boolean): 
   return list;
 }
 
-function pushRows(rows: TaskEntity[], account: string): PushRow[] {
+function pushRows(rows: TaskEntity[], account: string, day: string): PushRow[] {
   const parents = new Set<string>();
   rows.forEach(r => { if (r.status !== 'deleted' && r.parentId) parents.add(r.parentId); });
   return rows.map(r => ({
@@ -186,7 +184,8 @@ function pushRows(rows: TaskEntity[], account: string): PushRow[] {
     sourceId: r.sourceId || '',
     tasksAccount: r.tasksAccount || '',
     mine: ownersOf(r).some(o => String(o.email || '').trim().toLowerCase() === account),
-    hasChildren: parents.has(r.id)
+    hasChildren: parents.has(r.id),
+    later: isOccurrenceMark(r.recurrence) && beyondPushHorizon(toPayload(r).due, day)
   }));
 }
 
@@ -204,7 +203,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const code = p.entry.code;
     const result: ProjectSyncResult = {
       code, name: p.entry.name, lists: matches.matched.filter(m => m.code === code).map(m => m.listTitle),
-      created: 0, closedInApp: 0, reopenedInApp: 0, closedInGoogle: 0, reopenedInGoogle: 0, nextOccurrences: 0, pushed: 0, updatedInGoogle: 0
+      created: 0, closedInApp: 0, reopenedInApp: 0, closedInGoogle: 0, reopenedInGoogle: 0, pushed: 0, updatedInGoogle: 0
     };
     const user = p.users.find(u => u.email === account);
     const owner = { name: (user && user.name) || account, email: account };
@@ -233,20 +232,16 @@ export function syncGoogleTasks(): TasksSyncResult {
         const list = Object.keys(patches).map(id => patches[id]);
         if (list.length) repo.updateMany(list);
 
-        // Terminée dans Google : une tâche récurrente reçoit son occurrence suivante, comme depuis l'app.
         const closed = plan.appUpdates.filter(u => u.done).map(u => u.id);
-        const next = closed.length ? createNextOccurrences(repo, repo.findAll(), closed, account, today()) : [];
-        next.forEach(t => log.push({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
         logChanges(p.entry.workbookId, log);
 
         // Les sourceId pris ici ne peuvent plus être importés dans un autre projet.
-        rowsByCode[code] = rows.concat(created, next);
+        rowsByCode[code] = rows.concat(created);
         googleUpdates = plan.googleUpdates;
         result.created = created.length;
         created.forEach(t => imported.push({ code, projectName: p.entry.name, id: t.id, title: t.title }));
         result.closedInApp = closed.length;
         result.reopenedInApp = plan.appUpdates.length - closed.length;
-        result.nextOccurrences = next.length;
       });
     } catch (e) {
       errors.push(`${p.entry.name} : ${(e as Error).message}`);
@@ -268,7 +263,7 @@ export function syncGoogleTasks(): TasksSyncResult {
   function pushProject(p: OpenedProject, result: ProjectSyncResult): void {
     const code = p.entry.code;
     const rows = rowsByCode[code] || [];
-    const plan = planPush({ code, account, outListId: outListId(), rows: pushRows(rows, account), tasks: google });
+    const plan = planPush({ code, account, outListId: outListId(), rows: pushRows(rows, account, today()), tasks: google });
     if (!plan.toInsert.length && !plan.toPatch.length) return;
     if (!out && plan.toInsert.length) {
       try {
@@ -328,7 +323,6 @@ export function syncGoogleTasks(): TasksSyncResult {
     reopenedInApp: sum('reopenedInApp'),
     closedInGoogle: sum('closedInGoogle'),
     reopenedInGoogle: sum('reopenedInGoogle'),
-    nextOccurrences: sum('nextOccurrences'),
     pushed: sum('pushed'),
     updatedInGoogle: sum('updatedInGoogle'),
     inbox: inbox.tasks.length,

@@ -45,7 +45,7 @@ Les dates sont calculées à partir du jour de génération. Pour un jeu à jour
   - Des commentaires de plusieurs personnes.
   - Un commentaire modifié, sur « Dossier d'architecture ».
   - Le journal des changements : création, état, porteur, dates, verrou, « Au planning ».
-- **Récurrence.** COPIL mensuel, point hebdo, sauvegardes quotidiennes : passer une de ces cartes à Done crée l'occurrence suivante.
+- **Séries récurrentes.** « COPIL mensuel » (hors planning) et « Point hebdo équipe projet » (au planning, repliée dans le Gantt) portent leurs occurrences en sous-tâches, comme dans MS Project. Changer le rythme dans la fiche régénère celles pas encore commencées.
 - **Google Tasks.** « Préparer la convocation du comité utilisateurs » est liée à une tâche de la liste d'Alice. Pour vous, elle n'est modifiable que dans l'app.
 - **Suppression douce.** « Ancienne action supprimée » est dans le Sheet (`status` = deleted) mais pas dans l'app.
 - **Rôles**

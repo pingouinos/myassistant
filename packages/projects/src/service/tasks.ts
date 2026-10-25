@@ -22,7 +22,9 @@ import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
 import { ProjectInfo, calendarOf, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
-import { LeftGoogleTask, createNextOccurrences, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
+import { LeftGoogleTask, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
+import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDates, occurrenceEnd, planSeries } from '../model/recurrence';
+import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -140,7 +142,9 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
 
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
+    const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;
     const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), input, undefined, tasks, inPlanning, cal), inPlanning);
+    if (rule) Object.assign(patch, seriesPatch(rule, cal));
     const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
     const by = me();
@@ -157,6 +161,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
 
     const log = [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }];
     if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
+    if (rule) log.push(...applySeries(repo, created, by, cal));
     const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by, cal) : { log: [], count: 0, self: undefined };
     log.push(...placed.log);
     logChanges(workbookId, log);
@@ -166,16 +171,17 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
 
 export interface TaskUpdate {
   task: TaskPayload;
-  /** Occurrence suivante créée en passant à Done une tâche récurrente (D-025). */
-  next?: TaskPayload;
+  /** Série enregistrée : nombre d'occurrences qu'elle compte désormais (D-033). */
+  occurrences?: number;
   /** Tâches dépendantes reportées par ce changement (model/schedule.ts). */
   rescheduled?: number;
 }
 
 /**
  * Passer à Done ou en sortir pousse tout de suite l'état vers la tâche Google
- * liée, si elle est au compte connecté ; passer à Done une tâche récurrente
- * crée son occurrence suivante.
+ * liée, si elle est au compte connecté. Avec `recurrence`, la tâche devient
+ * (ou reste) une série et ses occurrences suivent sa règle ; `null` la rend
+ * ordinaire, ses sous-tâches restent.
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
   const { workbookId, cal } = editable(code);
@@ -186,7 +192,11 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const { parentId: _p, inPlanning: _i, ...rest } = input;
     const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
     const all = repo.findAll();
+    const hasRecurrence = Object.prototype.hasOwnProperty.call(input, 'recurrence');
+    const rule = hasRecurrence && input.recurrence ? seriesRule(input.recurrence, depthFor(all, id), false, cal, current, all) : null;
     const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
+    if (rule) Object.assign(patch, seriesPatch(rule, cal));
+    else if (hasRecurrence && isSeriesRule(current.recurrence)) Object.assign(patch, { recurrence: null, frequency: '' });
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
@@ -215,18 +225,74 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     log.push(...pushed.log);
     if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
     const done = isDone(updated.state);
-    let next: TaskEntity | undefined;
-    if (done !== isDone(current.state)) {
-      pushLinkedDone(updated, done);
-      if (done) next = createNextOccurrences(repo, repo.findAll(), [id], by, today())[0];
-      if (next) log.push({ taskId: next.id, change: { field: 'created', before: '', after: next.title } });
-    }
+    if (done !== isDone(current.state)) pushLinkedDone(updated, done);
+    if (rule) log.push(...applySeries(repo, updated, by, cal));
     logChanges(workbookId, log);
     const res: TaskUpdate = { task: toPayload(updated) };
-    if (next) res.next = toPayload(next);
+    if (rule) res.occurrences = repo.findAll().filter(t => isOccurrenceMark(t.recurrence) && t.recurrence.series === id).length;
     if (pushed.count) res.rescheduled = pushed.count;
     return res;
   });
+}
+
+// --- Séries (tâches récurrentes, D-033) ----------------------------------------
+
+function depthFor(all: TaskEntity[], id: string): number {
+  return depthOf(buildTree(all.map(t => toNode(toPayload(t)))), id);
+}
+
+/**
+ * Règle d'une série saisie, vérifiée : la série doit pouvoir porter des
+ * sous-tâches (pas au dernier niveau), ne pas être un jalon ni une
+ * occurrence, et une tâche qui a déjà des sous-tâches à elle ne devient pas
+ * une série.
+ */
+function seriesRule(
+  input: Partial<SeriesRule>, depth: number, milestone: boolean, cal: WorkCalendar, current?: TaskEntity, all: TaskEntity[] = []
+): SeriesRule {
+  if (depth >= MAX_DEPTH) throw new Error('Une tâche récurrente porte ses occurrences en sous-tâches : elle ne peut pas être au quatrième niveau.');
+  if (milestone || (current && current.milestone)) throw new Error('Un jalon ne peut pas être récurrent.');
+  if (current && isOccurrenceMark(current.recurrence)) throw new Error('Une occurrence ne peut pas porter elle-même une récurrence.');
+  if (current && !isSeriesRule(current.recurrence) && all.some(t => t.parentId === current.id && t.status !== 'deleted')) {
+    throw new Error('Cette tâche a déjà des sous-tâches : crée plutôt la tâche récurrente à côté.');
+  }
+  return normalizeRule(input, cal);
+}
+
+/** Colonnes de la série elle-même : sa règle, son rythme (badge ↻) et l'étendue de ses occurrences. */
+function seriesPatch(rule: SeriesRule, cal: WorkCalendar): Partial<TaskEntity> {
+  const dates = occurrenceDates(rule, cal);
+  const end = occurrenceEnd(dates[dates.length - 1], rule.duration, cal);
+  return { recurrence: rule, frequency: rule.pattern, milestone: false, start: dates[0], end, due: end };
+}
+
+/**
+ * Fait suivre aux occurrences la règle de la série : crée celles qui
+ * manquent, retire (avec leur tâche Google) celles pas commencées qui ne
+ * tombent plus sur le rythme, et recopie sur les autres pas commencées le
+ * titre numéroté, les porteurs, tags, priorité et nature de la série.
+ */
+function applySeries(repo: SheetRepository<TaskEntity>, series: TaskEntity, by: string, cal: WorkCalendar): Array<{ taskId: string; change: FieldChange }> {
+  const rule = series.recurrence as SeriesRule;
+  const kids = repo.findAll().filter(t => t.parentId === series.id);
+  const plan = planSeries(series.id, series.title, rule, kids.map(occurrenceLite), cal);
+  const log: Array<{ taskId: string; change: FieldChange }> = [];
+  if (plan.remove.length) {
+    repo.updateMany(plan.remove.map(id => ({ id, status: 'deleted' as const, updatedBy: by })));
+    removeLinkedTasks(kids.filter(k => plan.remove.indexOf(k.id) >= 0));
+    plan.remove.forEach(id => log.push({ taskId: id, change: { field: 'deleted', before: '', after: '1' } }));
+  }
+  if (plan.refresh.length) {
+    repo.updateMany(plan.refresh.map(r => ({
+      id: r.id, title: r.title, recurrence: { series: series.id, n: r.n }, owner: series.owner, ownerPeople: series.ownerPeople,
+      tags: (series.tags || []).slice(), priority: series.priority, type: series.type || '', inPlanning: !!series.inPlanning, updatedBy: by
+    })));
+  }
+  if (plan.create.length) {
+    repo.insertMany(plan.create.map(c => occurrenceOf(series, c, c.n - 1, by)))
+      .forEach(t => log.push({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+  }
+  return log;
 }
 
 /**
@@ -309,6 +375,11 @@ export function setInPlanning(code: unknown, id: string, value: boolean): TaskPa
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const changes = planningChanges(tree, id, !!value);
+    // Une série mise au planning y emmène ses occurrences : sa barre est faite des leurs.
+    const series = tasks.find(t => t.id === id);
+    if (value && series && isSeriesRule(series.recurrence)) {
+      tasks.filter(t => t.parentId === id && !t.inPlanning && isOccurrenceMark(t.recurrence)).forEach(t => changes.push({ id: t.id, inPlanning: true }));
+    }
     logChanges(workbookId, applyPlanning(repo, tasks, changes, me()));
     const ids = changes.map(c => c.id);
     return repo.findAll().filter(t => ids.indexOf(t.id) >= 0).map(toPayload);
