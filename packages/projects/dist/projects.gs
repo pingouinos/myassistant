@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : fdbaf36 — 2026-10-25T15:54:38.963Z
+ * Build   : fadcf5e — 2026-10-25T16:08:04.402Z
  */
-var BUILD_INFO = { sha: 'fdbaf36', date: '2026-10-25T15:54:38.963Z' };
+var BUILD_INFO = { sha: 'fadcf5e', date: '2026-10-25T16:08:04.402Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -1895,8 +1895,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 /* Recherche avanc\xE9e : lignes champ / op\xE9rateur / valeur reli\xE9es par ET / OU. */
 .btn-query { padding: 0 8px; }
 .btn-query .filter-count { margin-left: -2px; }
-.query-panel { margin: 0 12px; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px #091e4233; color: var(--trello-text); flex-shrink: 0; max-height: 45vh; overflow-y: auto; }
-.q-row { display: grid; grid-template-columns: 70px 160px 160px minmax(160px, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.query-panel { position: fixed; z-index: 1050; width: 720px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 8px 24px #091e4240, 0 0 1px #091e424f; color: var(--trello-text); max-height: 70vh; overflow-y: auto; }
+.q-row { display: grid; grid-template-columns: 64px 140px 140px minmax(0, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }
 .q-row select, .q-row input, .q-pick { height: 32px; box-sizing: border-box; border: 1px solid #c7ccd4; border-radius: 5px; padding: 0 8px; background: #fff; font-size: 13px; color: var(--trello-text); width: 100%; }
 .q-row .q-join { font-weight: 700; color: var(--trello-blue); }
 .q-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; text-align: left; cursor: pointer; height: auto; min-height: 32px; padding: 3px 8px; }
@@ -3243,8 +3243,12 @@ function toggleQueryPanel(open) {
   panel.hidden = open === undefined ? !panel.hidden : !open;
   document.getElementById('btnFilters').classList.toggle('active', !panel.hidden);
   closeValuePicker();
-  if (!panel.hidden) renderQueryRows();
-  window.dispatchEvent(new Event('resize')); // le Gantt reprend la hauteur libre
+  if (panel.hidden) return;
+  renderQueryRows();
+  // Fen\xEAtre flottante sous l'ic\xF4ne, sans d\xE9border de l'\xE9cran.
+  const r = document.getElementById('btnFilters').getBoundingClientRect();
+  panel.style.top = (r.bottom + 6) + 'px';
+  panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8)) + 'px';
 }
 
 function byOrder(a, b) {
@@ -4872,11 +4876,12 @@ function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; updateFilterCount(); render(); });
-  document.getElementById('btnFilters').addEventListener('click', () => toggleQueryPanel());
+  document.getElementById('btnFilters').addEventListener('click', e => { e.stopPropagation(); toggleQueryPanel(); });
   document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));
   document.getElementById('btnAddCondition').addEventListener('click', () => { filters.rows.push(newQueryRow()); renderQueryRows(); });
   document.getElementById('queryPicker').addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', closeValuePicker);
+  document.getElementById('queryPanel').addEventListener('click', e => { e.stopPropagation(); closeValuePicker(); });
+  document.addEventListener('click', () => { closeValuePicker(); toggleQueryPanel(false); });
   document.getElementById('btnClearFilters').addEventListener('click', () => {
     const search = filters.search;
     clearFilters();
