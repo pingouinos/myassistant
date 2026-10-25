@@ -54,48 +54,48 @@
       </form>
     </section>
 
-    <!-- Un projet : membres et tags. -->
+    <!-- Un projet : membres, tags et jours travaillés, en sections repliables. -->
     <section id="viewProject" class="admin-panel admin-view" hidden>
       <div class="admin-panel-head">
         <h2 id="projectTitle"></h2>
         <a id="projectSheetLink" class="admin-hint admin-link-out" target="_blank" rel="noopener" data-i18n="admin.openSheet"></a>
         <a id="projectOpenLink" class="admin-hint admin-link-out" target="_top" data-i18n="admin.openBoard"></a>
       </div>
-      <div class="admin-columns">
-        <div>
-          <h4 data-i18n="admin.members"></h4>
-          <p class="admin-hint" data-i18n="admin.membersHint"></p>
-          <table class="admin-table">
-            <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.role"></th><th></th></tr></thead>
-            <tbody id="membersBody"></tbody>
-          </table>
-          <form id="memberForm" class="admin-form">
-            <select id="newMemberEmail" required></select>
-            <select id="newMemberRole">
-              <option value="editor" data-i18n="prole.editor"></option>
-              <option value="viewer" data-i18n="prole.viewer"></option>
-              <option value="admin" data-i18n="prole.admin"></option>
-            </select>
-            <button type="submit" class="btn-primary" data-i18n="admin.addMember"></button>
-          </form>
-        </div>
-        <div>
-          <h4 data-i18n="admin.tags"></h4>
-          <p class="admin-hint" data-i18n="admin.tagsHint"></p>
-          <ul id="tagsList" class="admin-tags"></ul>
-          <form id="tagForm" class="admin-form">
-            <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
-            <input id="newTagColor" type="color" value="#16a765">
-            <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
-          </form>
-          <h4 class="admin-subhead" data-i18n="admin.workingDays"></h4>
-          <p class="admin-hint" data-i18n="admin.workingDaysHint"></p>
-          <form id="workingDaysForm" class="admin-form admin-weekdays">
-            <span id="workingDaysBoxes" class="admin-weekday-list"></span>
-            <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
-          </form>
-        </div>
-      </div>
+      <details class="admin-section" data-section="members" open>
+        <summary><span data-i18n="admin.members"></span> <span id="membersCount" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.membersHint"></p>
+        <table class="admin-table">
+          <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.role"></th><th></th></tr></thead>
+          <tbody id="membersBody"></tbody>
+        </table>
+        <form id="memberForm" class="admin-form">
+          <select id="newMemberEmail" required></select>
+          <select id="newMemberRole">
+            <option value="editor" data-i18n="prole.editor"></option>
+            <option value="viewer" data-i18n="prole.viewer"></option>
+            <option value="admin" data-i18n="prole.admin"></option>
+          </select>
+          <button type="submit" class="btn-primary" data-i18n="admin.addMember"></button>
+        </form>
+      </details>
+      <details class="admin-section" data-section="tags" open>
+        <summary><span data-i18n="admin.tags"></span> <span id="tagsCount" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.tagsHint"></p>
+        <ul id="tagsList" class="admin-tags"></ul>
+        <form id="tagForm" class="admin-form">
+          <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
+          <input id="newTagColor" type="color" value="#16a765">
+          <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
+        </form>
+      </details>
+      <details class="admin-section" data-section="workingDays">
+        <summary><span data-i18n="admin.workingDays"></span> <span id="workingDaysSummary" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.workingDaysHint"></p>
+        <form id="workingDaysForm" class="admin-form admin-weekdays">
+          <span id="workingDaysBoxes" class="admin-weekday-list"></span>
+          <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
+        </form>
+      </details>
     </section>
 
     <!-- Utilisateurs de l'application : admin global seulement. -->
