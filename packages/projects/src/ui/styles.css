@@ -1544,8 +1544,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 /* Recherche avancée : lignes champ / opérateur / valeur reliées par ET / OU. */
 .btn-query { padding: 0 8px; }
 .btn-query .filter-count { margin-left: -2px; }
-.query-panel { margin: 0 12px; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px #091e4233; color: var(--trello-text); flex-shrink: 0; max-height: 45vh; overflow-y: auto; }
-.q-row { display: grid; grid-template-columns: 70px 160px 160px minmax(160px, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.query-panel { position: fixed; z-index: 1050; width: 720px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 8px 24px #091e4240, 0 0 1px #091e424f; color: var(--trello-text); max-height: 70vh; overflow-y: auto; }
+.q-row { display: grid; grid-template-columns: 64px 140px 140px minmax(0, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }
 .q-row select, .q-row input, .q-pick { height: 32px; box-sizing: border-box; border: 1px solid #c7ccd4; border-radius: 5px; padding: 0 8px; background: #fff; font-size: 13px; color: var(--trello-text); width: 100%; }
 .q-row .q-join { font-weight: 700; color: var(--trello-blue); }
 .q-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; text-align: left; cursor: pointer; height: auto; min-height: 32px; padding: 3px 8px; }
