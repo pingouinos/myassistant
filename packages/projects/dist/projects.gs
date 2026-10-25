@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 276f9b3 — 2026-10-25T09:56:51.285Z
+ * Build   : b0fa8e5 — 2026-10-25T10:12:42.035Z
  */
-var BUILD_INFO = { sha: '276f9b3', date: '2026-10-25T09:56:51.285Z' };
+var BUILD_INFO = { sha: 'b0fa8e5', date: '2026-10-25T10:12:42.035Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -65,8 +65,9 @@ var App = (() => {
           <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
         </div>
         <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.lot"></span></div>
-          <div class="filter-list" id="lotMenu"></div>
+          <div class="filter-section-title"><span data-i18n="filter.parent"></span> <span class="filter-summary" data-i18n="filter.parentHint"></span></div>
+          <input type="text" id="parentSearch" class="filter-find" data-i18n-placeholder="filter.parentSearch">
+          <div class="filter-list filter-list-tall" id="parentMenu"></div>
         </div>
         <div class="filter-section">
           <div class="filter-section-title"><span data-i18n="filter.tags"></span></div>
@@ -1894,6 +1895,8 @@ a.mini-link:hover { border-color: var(--primary-color); }
 
 .filter-item { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 4px 6px; cursor: pointer; border-radius: 4px; }
 .filter-item:hover { background: #f1f2f4; }
+.filter-find { width: 100%; box-sizing: border-box; font-size: 13px; padding: 4px 8px; margin-bottom: 4px; border: 1px solid #dcdfe4; border-radius: 4px; }
+.filter-list-tall { max-height: 260px; }
 .filter-empty { font-size: 13px; color: var(--text-muted); padding: 4px 6px; }
 .btn-filter.has-filters { background: #fff; color: var(--trello-text); }
 
@@ -2129,7 +2132,9 @@ const STRINGS = {
     'filter.searchPlaceholder': 'Rechercher une carte\u2026',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
-    'filter.lot': 'Lot',
+    'filter.parent': 'T\xE2che parente',
+    'filter.parentSearch': 'Chercher une t\xE2che parente\u2026',
+    'filter.parentHint': 'Montre la t\xE2che et toute sa descendance.',
     'filter.tags': 'Tags',
     'filter.priority': 'Priorit\xE9',
     'filter.owner': 'Porteur',
@@ -2156,7 +2161,7 @@ const STRINGS = {
     'task.moved': '\xAB {title} \xBB \u2192 {state}',
     'task.root': '\u2014 Aucune (niveau 1) \u2014',
     'task.empty': 'Aucune carte',
-    'task.drillHint': 'Lot \xAB {title} \xBB : ses sous-t\xE2ches en cartes.',
+    'task.drillHint': '\xAB {title} \xBB : ses sous-t\xE2ches en cartes.',
     'task.subtaskCount': '{done}/{total} sous-t\xE2ches termin\xE9es',
     'task.lateOutside': '{n} sous-t\xE2che(s) hors planning en retard',
     'task.inPlanning': 'Au planning',
@@ -2333,7 +2338,9 @@ const STRINGS = {
     'filter.searchPlaceholder': 'Search cards\u2026',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
-    'filter.lot': 'Lot',
+    'filter.parent': 'Parent task',
+    'filter.parentSearch': 'Find a parent task\u2026',
+    'filter.parentHint': 'Shows the task and everything below it.',
     'filter.tags': 'Tags',
     'filter.priority': 'Priority',
     'filter.owner': 'Owner',
@@ -2360,7 +2367,7 @@ const STRINGS = {
     'task.moved': '"{title}" \u2192 {state}',
     'task.root': '\u2014 None (level 1) \u2014',
     'task.empty': 'No cards',
-    'task.drillHint': 'Lot "{title}": its subtasks as cards.',
+    'task.drillHint': '"{title}": its subtasks as cards.',
     'task.subtaskCount': '{done}/{total} subtasks done',
     'task.lateOutside': '{n} late subtask(s) outside the plan',
     'task.inPlanning': 'In the plan',
@@ -2616,7 +2623,7 @@ let draggedId = null;
 const openedCards = new Set();
 
 const prefs = loadPrefs();
-const filters = { search: '', lots: [], tags: [], priorities: [], owners: [] };
+const filters = { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
 
 function loadPrefs() {
   try {
@@ -2687,11 +2694,6 @@ function depthOf(task) {
 function heightOf(id) {
   const k = kids(id);
   return k.length ? 1 + Math.max.apply(null, k.map(c => heightOf(c.id))) : 1;
-}
-
-function rootOf(task) {
-  const a = ancestorsOf(task);
-  return a.length ? a[0] : task;
 }
 
 function isDone(task) {
@@ -2904,14 +2906,13 @@ function tagByName(name) {
 }
 
 function renderFilters() {
-  const lots = tree.roots.slice().sort(byOrder);
   const owners = new Map();
   board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
   const tagNames = new Map();
   board.tags.forEach(x => tagNames.set(x.name.toLowerCase(), x.name));
   board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!tagNames.has(n.toLowerCase())) tagNames.set(n.toLowerCase(), n); }));
 
-  renderFilterList('lotMenu', 'lots', lots.map(l => ({ value: l.id, html: escapeHtml(l.title) })));
+  renderParentFilter();
   renderFilterList('tagMenu', 'tags', [...tagNames.values()].sort().map(n => ({ value: n, html: tagChip(n, 'chip-sm') })));
   renderFilterList('priorityMenu', 'priorities', PRIORITIES.map(p => ({ value: p, html: escapeHtml(t('priority.' + p)) })));
   renderFilterList('ownerMenu', 'owners', [{ value: '', html: \`<em>\${escapeHtml(t('filter.noOwner'))}</em>\` }]
@@ -2919,22 +2920,62 @@ function renderFilters() {
   updateFilterCount();
 }
 
-function renderFilterList(id, key, items) {
+/** T\xE2ches qui ont des sous-t\xE2ches, dans l'ordre de l'arbre, avec leur niveau (0 = lot). */
+function parentTasks() {
+  const out = [];
+  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
+    if (!kids(x.id).length) return;
+    out.push({ task: x, depth });
+    walk(kids(x.id), depth + 1);
+  });
+  walk(tree.roots, 0);
+  return out;
+}
+
+/**
+ * Filtre \xAB T\xE2che parente \xBB : n'importe quel parent, \xE0 tout niveau, indent\xE9
+ * comme l'arbre. La recherche garde les anc\xEAtres des r\xE9sultats pour situer
+ * une sous-t\xE2che au nom ambigu ; une case coch\xE9e reste toujours visible.
+ */
+function renderParentFilter() {
+  const all = parentTasks();
+  const q = filters.parentSearch.trim().toLowerCase();
+  let shown = all;
+  if (q) {
+    const keep = new Set();
+    all.forEach(p => {
+      if (p.task.title.toLowerCase().indexOf(q) < 0 && filters.parents.indexOf(p.task.id) < 0) return;
+      keep.add(p.task.id);
+      ancestorsOf(p.task).forEach(a => keep.add(a.id));
+    });
+    shown = all.filter(p => keep.has(p.task.id));
+  }
+  renderFilterList('parentMenu', 'parents', shown.map(p => ({
+    value: p.task.id,
+    depth: p.depth,
+    html: escapeHtml(p.task.title)
+  })), all.map(p => p.task.id));
+}
+
+function renderFilterList(id, key, items, known) {
   const box = document.getElementById(id);
-  // Un filtre sur une valeur disparue (lot supprim\xE9) est oubli\xE9.
-  filters[key] = filters[key].filter(v => items.some(i => i.value === v));
+  // Un filtre sur une valeur disparue (t\xE2che supprim\xE9e) est oubli\xE9.
+  const valid = known || items.map(i => i.value);
+  filters[key] = filters[key].filter(v => valid.indexOf(v) >= 0);
   box.innerHTML = items.length
-    ? items.map(i => \`<label class="filter-item"><input type="checkbox" value="\${escapeHtml(i.value)}"\${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> \${i.html}</label>\`).join('')
+    ? items.map(i => \`<label class="filter-item"\${i.depth ? \` style="padding-left:\${6 + i.depth * 16}px"\` : ''}><input type="checkbox" value="\${escapeHtml(i.value)}"\${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> \${i.html}</label>\`).join('')
     : \`<div class="filter-empty">\${escapeHtml(t('filter.empty'))}</div>\`;
   box.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
-    filters[key] = [...box.querySelectorAll('input:checked')].map(c => c.value);
+    const here = [...box.querySelectorAll('input')].map(c => c.value);
+    // Les cases masqu\xE9es par la recherche gardent leur \xE9tat.
+    filters[key] = filters[key].filter(v => here.indexOf(v) < 0).concat([...box.querySelectorAll('input:checked')].map(c => c.value));
     updateFilterCount();
     render();
   }));
 }
 
 function updateFilterCount() {
-  const n = filters.lots.length + filters.tags.length + filters.priorities.length + filters.owners.length;
+  const n = filters.parents.length + filters.tags.length + filters.priorities.length + filters.owners.length;
   document.getElementById('filterCount').textContent = n ? String(n) : '';
   document.getElementById('btnFilters').classList.toggle('has-filters', n > 0);
 }
@@ -2953,8 +2994,14 @@ function matchesSelf(task) {
   return true;
 }
 
-function inLots(task) {
-  return !filters.lots.length || filters.lots.indexOf(rootOf(task).id) >= 0;
+/** La t\xE2che est une t\xE2che parente filtr\xE9e ou l'une de ses descendantes. */
+function inScope(task) {
+  return !filters.parents.length || [task].concat(ancestorsOf(task)).some(a => filters.parents.indexOf(a.id) >= 0);
+}
+
+/** T\xE2ches parentes filtr\xE9es qui ne sont pas d\xE9j\xE0 sous une autre t\xE2che filtr\xE9e. */
+function scopeTops() {
+  return filters.parents.map(id => tree.byId.get(id)).filter(x => x && !ancestorsOf(x).some(a => filters.parents.indexOf(a.id) >= 0));
 }
 
 /** Une carte reste visible si elle ou l'une de ses sous-t\xE2ches correspond. */
@@ -2980,18 +3027,20 @@ function compareCards(a, b) {
 
 /**
  * Cartes du tableau selon l'affichage des sous-t\xE2ches :
- * - repli\xE9/d\xE9pli\xE9 : les t\xE2ches de premier niveau, ou les enfants directs du lot
- *   quand un seul lot est filtr\xE9 (on \xAB entre \xBB dans le lot, comme une liste ClickUp) ;
+ * - repli\xE9/d\xE9pli\xE9 : les t\xE2ches de premier niveau, ou les enfants directs de la t\xE2che
+ *   quand une seule t\xE2che parente est filtr\xE9e (on \xAB entre \xBB dedans, comme une liste ClickUp) ;
  * - en cartes : chaque t\xE2che, avec son fil d'Ariane.
  */
 function boardCards() {
-  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inLots(x) && matchesSelf(x));
-  const top = drillLot() ? kids(drillLot().id) : tree.roots.filter(inLots);
+  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inScope(x) && matchesSelf(x));
+  const top = drillParent() ? kids(drillParent().id) : filters.parents.length ? scopeTops() : tree.roots;
   return top.filter(matchesBranch);
 }
 
-function drillLot() {
-  return prefs.subtaskMode !== 'separate' && filters.lots.length === 1 ? tree.byId.get(filters.lots[0]) : null;
+function drillParent() {
+  if (prefs.subtaskMode === 'separate') return null;
+  const tops = scopeTops();
+  return tops.length === 1 ? tops[0] : null;
 }
 
 // --- Rendu ----------------------------------------------------------------------
@@ -3022,7 +3071,7 @@ function switchView(view, force) {
 function renderKanban() {
   const view = document.getElementById('kanbanView');
   const cards = boardCards();
-  const lot = drillLot();
+  const lot = drillParent();
   view.innerHTML = '';
   view.classList.toggle('readonly', !canEdit());
   if (lot) {
@@ -3078,7 +3127,7 @@ function cardElement(task) {
   card.className = \`card prio-\${task.priority}\${isDone(task) ? ' card-done' : ''}\`;
   card.dataset.id = task.id;
   card.setAttribute('draggable', canEdit() ? 'true' : 'false');
-  const crumbs = prefs.subtaskMode === 'separate' || drillLot() ? ancestorsOf(task).filter(a => a !== drillLot()) : [];
+  const crumbs = prefs.subtaskMode === 'separate' || drillParent() ? ancestorsOf(task).filter(a => a !== drillParent()) : [];
   card.innerHTML = \`
     \${crumbs.length ? \`<div class="card-crumbs">\${crumbs.map(a => escapeHtml(a.title)).join(' \u203A ')}</div>\` : ''}
     \${(task.tags || []).length ? \`<div class="card-labels">\${task.tags.map(n => tagChip(n, 'chip-sm')).join('')}</div>\` : ''}
@@ -3222,7 +3271,11 @@ function renderGantt() {
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
   }
-  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
+  // Les anc\xEAtres des t\xE2ches filtr\xE9es restent affich\xE9s : ils situent la branche
+  // et gardent la couleur de son lot.
+  const context = new Set();
+  scopeTops().forEach(x => ancestorsOf(x).forEach(a => context.add(a.id)));
+  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inScope(x) || context.has(x.id)) });
   G.render(visible);
 }
 
@@ -4580,6 +4633,7 @@ function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
+  document.getElementById('parentSearch').addEventListener('input', e => { filters.parentSearch = e.target.value; renderParentFilter(); });
   document.getElementById('btnFilters').addEventListener('click', e => {
     e.stopPropagation();
     document.getElementById('filterPanel').classList.toggle('show');
@@ -4587,7 +4641,7 @@ function wireEvents() {
   document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
   document.getElementById('btnClearFilters').addEventListener('click', () => {
-    filters.lots = []; filters.tags = []; filters.priorities = []; filters.owners = [];
+    filters.parents = []; filters.parentSearch = ''; document.getElementById('parentSearch').value = ''; filters.tags = []; filters.priorities = []; filters.owners = [];
     renderFilters();
     render();
   });
@@ -4595,7 +4649,7 @@ function wireEvents() {
   document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
-  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillLot() ? drillLot().id : '' }));
+  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
