@@ -114,6 +114,12 @@
 .pg-exporting .pg-add { visibility: hidden; }
 
 /* Comparaison à une version figée (comme planner). */
+.pg-color-by { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #44546f; }
+.pg-color-by select { height: 28px; padding: 0 6px; border: 1px solid #dcdfe4; border-radius: 6px; background: #fff; color: #172b4d; font: inherit; font-weight: 500; }
+.pg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid #ebecf0; font-size: 12px; color: #44546f; }
+.pg-legend[hidden] { display: none; }
+.pg-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.pg-legend-swatch { width: 12px; height: 12px; border-radius: 3px; }
 .pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
 .pg-drift-bar[hidden] { display: none; }
 .pg-drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }

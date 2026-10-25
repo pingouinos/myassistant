@@ -33,6 +33,7 @@ interface GanttMap {
   levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
   addDaysIso(iso: string, n: number): string;
   workCalendar(days?: number[]): { startIdx(iso: string): number | null; endIdx(iso: string): number | null; fromIdx(i: number): string; isWorking(iso: string): boolean };
+  colorRows(rows: Row[], board: unknown, mode: string, lang: string): { colors: Record<string, string>; legend: Array<{ label: string; color: string }> };
 }
 
 const M = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
@@ -348,5 +349,56 @@ describe('levelView', () => {
   it('expands everything for 0 or a level as deep as the tree', () => {
     expect(M.levelView(rows, 0).collapsed).toEqual({});
     expect(M.levelView(rows, 3).collapsed).toEqual({});
+  });
+});
+
+describe('colorRows', () => {
+  function colouredBoard() {
+    const base = board();
+    const tags = [{ id: 'G1', name: 'Infra', color: '#123456' }, { id: 'G2', name: 'Doc', color: '' }];
+    const tasks: Array<Record<string, unknown>> = base.tasks.map(x =>
+      x.id === 'A' ? { ...x, state: 'Blocked', priority: 'P0', tags: ['G2', 'G1'], owners: [{ name: 'Ana' }] } :
+      x.id === 'B' ? { ...x, state: 'Done', priority: 'P3', tags: ['G1'], owners: [{ name: 'Bob' }, { name: 'Ana' }] } : x);
+    return { ...base, tasks, tags };
+  }
+
+  it('keeps the colour of each lot by default', () => {
+    const rows = M.mapBoard(board()).rows;
+    const out = M.colorRows(rows, board(), 'lot', 'fr');
+    rows.forEach(r => expect(out.colors[r.id]).toBe(r.color));
+    expect(out.legend).toEqual([]);
+  });
+
+  it('colours leaves by criticality, parents in neutral grey, without a legend', () => {
+    const b = colouredBoard();
+    const out = M.colorRows(M.mapBoard(b).rows, b, 'priority', 'fr');
+    expect(out.colors.A).toBe('#e34948');
+    expect(out.colors.B).not.toBe(out.colors.A);
+    expect(out.colors.C).toBe('#2a78d6'); // sans priorité = P2
+    expect(out.colors.L).toBe(out.colors.T);
+    expect(out.legend).toEqual([]);
+  });
+
+  it('colours by status', () => {
+    const b = colouredBoard();
+    const out = M.colorRows(M.mapBoard(b).rows, b, 'state', 'en');
+    expect(out.colors.A).toBe('#e34948');
+    expect(out.colors.B).toBe('#1baf7a');
+    expect(out.legend[0].label).toBe('To do');
+  });
+
+  it('colours by the first known tag, using the tag colour when it has one', () => {
+    const b = colouredBoard();
+    const out = M.colorRows(M.mapBoard(b).rows, b, 'tag', 'fr');
+    expect(out.colors.B).toBe('#123456');
+    expect(out.colors.A).not.toBe('#123456'); // premier tag : Doc, couleur de la palette
+    expect(out.legend.map(l => l.label)).toEqual(['Infra', 'Doc', 'Aucun', 'Tâches parentes']);
+  });
+
+  it('colours by first owner, one colour per person', () => {
+    const b = colouredBoard();
+    const out = M.colorRows(M.mapBoard(b).rows, b, 'owner', 'fr');
+    expect(out.colors.A).not.toBe(out.colors.B);
+    expect(out.colors.C).toBe('#a5adba');
   });
 });
