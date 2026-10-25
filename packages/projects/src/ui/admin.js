@@ -306,6 +306,7 @@ function renderWorkingDays() {
   document.getElementById('workingDaysBoxes').innerHTML = names.map((name, i) => `<label class="admin-weekday">
       <input type="checkbox" value="${i + 1}"${days.indexOf(i + 1) >= 0 ? ' checked' : ''}> ${escapeHtml(name)}
     </label>`).join('');
+  document.getElementById('workingDaysSummary').textContent = days.length === 7 ? '' : '(' + names.filter((n, i) => days.indexOf(i + 1) >= 0).join(', ') + ')';
 }
 
 function saveWorkingDays(e) {
@@ -348,6 +349,7 @@ function renderMembers() {
       <td><select data-email="${escapeHtml(m.email)}">${['admin', 'editor', 'viewer'].map(r => `<option value="${r}"${r === m.role ? ' selected' : ''}>${escapeHtml(t('prole.' + r))}</option>`).join('')}</select></td>
       <td><button type="button" class="link-danger" data-remove="${escapeHtml(m.email)}">${escapeHtml(t('admin.remove'))}</button></td>
     </tr>`).join('') : `<tr><td colspan="3" class="admin-empty">${escapeHtml(t('admin.noMembers'))}</td></tr>`;
+  document.getElementById('membersCount').textContent = '(' + members.length + ')';
   body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));
   body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
     if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;
@@ -385,6 +387,7 @@ function renderTags() {
       <span class="chip" style="background:${escapeHtml(tag.color || '#dfe1e6')}">${escapeHtml(tag.name)}</span>
       <button type="button" class="link-danger" data-remove="${escapeHtml(tag.id)}" data-name="${escapeHtml(tag.name)}">${escapeHtml(t('admin.remove'))}</button>
     </li>`).join('') : `<li class="admin-empty">${escapeHtml(t('admin.noTags'))}</li>`;
+  document.getElementById('tagsCount').textContent = '(' + tags.length + ')';
   list.querySelectorAll('input[type=color]').forEach(input => input.addEventListener('change', () => {
     const tag = tags.find(x => x.id === input.dataset.id);
     run('saveTag', selected.code, { id: tag.id, name: tag.name, color: input.value }).then(next => { tags = next; renderTags(); }, failure);
@@ -489,13 +492,33 @@ function checkWorkbooks(apply) {
   }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });
 }
 
+// --- Sections repliables ------------------------------------------------------
+
+// L'état ouvert/fermé de chaque section de la fiche projet est retenu par navigateur,
+// commun à tous les projets ; sans stockage disponible, on garde l'état par défaut du HTML.
+const SECTIONS_STORAGE_KEY = 'myassistant_admin_sections';
+
+function wireSections() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SECTIONS_STORAGE_KEY) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
+  document.querySelectorAll('.admin-section').forEach(section => {
+    const key = section.dataset.section;
+    if (typeof saved[key] === 'boolean') section.open = saved[key];
+    section.addEventListener('toggle', () => {
+      saved[key] = section.open;
+      try { localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify(saved)); } catch (e) { /* stockage indisponible */ }
+    });
+  });
+}
+
 function wire() {
+  wireSections();
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {
     currentLang = b.getAttribute('data-lang');
     try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }
     applyTranslations();
     if (sessionInfo) { renderProjectList(); renderUsers(); }
-    if (selected) { renderMembers(); renderTags(); }
+    if (selected) { renderMembers(); renderTags(); renderWorkingDays(); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
   document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));
