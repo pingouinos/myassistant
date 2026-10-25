@@ -26,7 +26,7 @@ export interface TaskEntity extends Entity {
   priority: string;
   owner: string;
   ownerPeople: OwnerPerson[] | null;
-  /** IDs de l'onglet Tags du projet. */
+  /** Noms des tags (onglet Tags du projet), comparés sans tenir compte de la casse. */
   tags: string[];
   inPlanning: boolean;
   start: string;
