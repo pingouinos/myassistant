@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 41e9e6b — 2026-10-25T09:31:02.088Z
+ * Build   : 20d6d83 — 2026-10-25T09:50:04.088Z
  */
-var BUILD_INFO = { sha: '41e9e6b', date: '2026-10-25T09:31:02.088Z' };
+var BUILD_INFO = { sha: '20d6d83', date: '2026-10-25T09:50:04.088Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5759,10 +5759,19 @@ boot();
     var byId = {};
     (board.tasks || []).forEach(function (task) { byId[task.id] = task; });
     var tagList = board.tags || [];
-    var tagById = {};
+    // Une t\xE2che porte les noms de ses tags (casse libre), pas leurs ID.
+    var tagByKey = {};
     tagList.forEach(function (tag, i) {
-      tagById[tag.id] = { name: tag.name, color: hexColor(tag.color) || COLOR_PRESETS[i % COLOR_PRESETS.length] };
+      tagByKey[String(tag.name || '').toLowerCase()] = { key: String(tag.name || '').toLowerCase(), name: tag.name, color: hexColor(tag.color) || COLOR_PRESETS[i % COLOR_PRESETS.length], rank: i };
     });
+    var extraTags = 0;
+    var tagOf = function (name) {
+      var key = String(name || '').trim().toLowerCase();
+      if (!key) return null;
+      // Tag saisi sur la t\xE2che mais absent de l'onglet Tags : couleur de la palette, \xE0 la suite.
+      if (!tagByKey[key]) tagByKey[key] = { key: key, name: String(name).trim(), color: COLOR_PRESETS[(tagList.length + extraTags++) % COLOR_PRESETS.length], rank: tagList.length + extraTags };
+      return tagByKey[key];
+    };
     var ownerColor = {};
     var nextOwner = 0;
     var used = {};
@@ -5783,8 +5792,8 @@ boot();
         var p = PRIORITY_COLORS[task.priority] ? task.priority : 'P2';
         colors[r.id] = PRIORITY_COLORS[p];
       } else if (mode === 'tag') {
-        var tagId = (task.tags || []).filter(function (id) { return tagById[id]; })[0];
-        colors[r.id] = tagId ? note('t:' + tagId, tagById[tagId].name, tagById[tagId].color) : none();
+        var tag = (task.tags || []).map(tagOf).filter(Boolean)[0];
+        colors[r.id] = tag ? note('t:' + tag.key, tag.name, tag.color) : none();
       } else {
         var owner = (r.owners || [])[0];
         if (!owner) { colors[r.id] = none(); return; }
@@ -5796,7 +5805,7 @@ boot();
     var rank = function (key) {
       if (key === '~none') return 1e6;
       if (key.indexOf('s:') === 0) return Object.keys(STATE_COLORS).indexOf(key.slice(2));
-      if (key.indexOf('t:') === 0) return tagList.map(function (tag) { return tag.id; }).indexOf(key.slice(2));
+      if (key.indexOf('t:') === 0) return tagByKey[key.slice(2)].rank;
       return order.indexOf(key);
     };
     var legend = order.slice().sort(function (a, b) { return rank(a) - rank(b); }).map(function (k) { return used[k]; });
