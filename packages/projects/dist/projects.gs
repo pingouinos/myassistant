@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 1eccabb — 2026-10-25T10:33:18.352Z
+ * Build   : fdbaf36 — 2026-10-25T15:54:38.963Z
  */
-var BUILD_INFO = { sha: '1eccabb', date: '2026-10-25T10:33:18.352Z' };
+var BUILD_INFO = { sha: 'fdbaf36', date: '2026-10-25T15:54:38.963Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -55,34 +55,11 @@ var App = (() => {
       <span class="search-icon">\u2315</span>
       <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder">
     </div>
-    <div class="filter-anchor">
-      <button type="button" class="btn-filter" id="btnFilters">
-        <span class="filter-icon">\u2630</span><span data-i18n="filter.button"></span><span class="filter-count" id="filterCount"></span>
-      </button>
-      <div class="filter-panel" id="filterPanel">
-        <div class="filter-panel-head">
-          <span data-i18n="filter.button"></span>
-          <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.parent"></span> <span class="filter-summary" data-i18n="filter.parentHint"></span></div>
-          <input type="text" id="parentSearch" class="filter-find" data-i18n-placeholder="filter.parentSearch">
-          <div class="filter-list filter-list-tall" id="parentMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.tags"></span></div>
-          <div class="filter-list" id="tagMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.priority"></span></div>
-          <div class="filter-list" id="priorityMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.owner"></span></div>
-          <div class="filter-list" id="ownerMenu"></div>
-        </div>
-      </div>
-    </div>
+    <button type="button" class="btn-filter btn-query" id="btnFilters" data-i18n-title="filter.button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="M15.2 15.2L21 21"/><path d="M7 8.5h6M7 11.5h4"/>
+      </svg><span class="filter-count" id="filterCount"></span>
+    </button>
 
     <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
       <option value="collapsed" data-i18n="subtasks.collapsed"></option>
@@ -124,6 +101,23 @@ var App = (() => {
     </div>
   </div>
 </header>
+
+<div class="query-panel" id="queryPanel" hidden>
+  <div class="filter-panel-head">
+    <span data-i18n="filter.button"></span>
+    <span>
+      <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
+      <button type="button" class="link-btn" id="btnCloseQuery" data-i18n="query.close"></button>
+    </span>
+  </div>
+  <div id="queryRows"></div>
+  <div class="q-foot">
+    <button type="button" class="link-btn" id="btnAddCondition" data-i18n="query.add"></button>
+    <span class="q-found" id="queryFound"></span>
+  </div>
+  <div class="q-hint" data-i18n="query.hint"></div>
+</div>
+<div class="query-picker" id="queryPicker"></div>
 
 <main>
   <div id="loadingOverlay" class="loading-overlay visible" role="status">
@@ -1897,6 +1891,26 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .filter-item:hover { background: #f1f2f4; }
 .filter-find { width: 100%; box-sizing: border-box; font-size: 13px; padding: 4px 8px; margin-bottom: 4px; border: 1px solid #dcdfe4; border-radius: 4px; }
 .filter-list-tall { max-height: 260px; }
+
+/* Recherche avanc\xE9e : lignes champ / op\xE9rateur / valeur reli\xE9es par ET / OU. */
+.btn-query { padding: 0 8px; }
+.btn-query .filter-count { margin-left: -2px; }
+.query-panel { margin: 0 12px; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px #091e4233; color: var(--trello-text); flex-shrink: 0; max-height: 45vh; overflow-y: auto; }
+.q-row { display: grid; grid-template-columns: 70px 160px 160px minmax(160px, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.q-row select, .q-row input, .q-pick { height: 32px; box-sizing: border-box; border: 1px solid #c7ccd4; border-radius: 5px; padding: 0 8px; background: #fff; font-size: 13px; color: var(--trello-text); width: 100%; }
+.q-row .q-join { font-weight: 700; color: var(--trello-blue); }
+.q-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; text-align: left; cursor: pointer; height: auto; min-height: 32px; padding: 3px 8px; }
+.q-chip { background: #e9f2ff; border-radius: 10px; padding: 1px 8px; font-size: 12px; }
+.q-placeholder { color: var(--text-muted); }
+.q-dates { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.q-remove { background: none; border: none; color: var(--trello-subtle); cursor: pointer; font-size: 14px; }
+.q-foot { display: flex; align-items: center; gap: 12px; }
+.q-foot .link-btn { font-size: 13px; }
+.q-found { font-size: 13px; color: var(--trello-subtle); }
+.q-hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.query-picker { display: none; position: fixed; z-index: 1100; width: 320px; padding: 8px; background: #fff; border-radius: 8px; box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f; color: var(--trello-text); }
+.query-picker.show { display: block; }
+@media (max-width: 760px) { .q-row { grid-template-columns: 1fr 1fr; } }
 .filter-empty { font-size: 13px; color: var(--text-muted); padding: 4px 6px; }
 .btn-filter.has-filters { background: #fff; color: var(--trello-text); }
 
@@ -2130,14 +2144,26 @@ const STRINGS = {
     'setup.useExisting': 'Utiliser ce classeur',
     'setup.footer': 'Tu deviendras administrateur de l\\'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es depuis l\\'administration ; rien n\\'est partag\xE9 avant.',
     'filter.searchPlaceholder': 'Rechercher une carte\u2026',
-    'filter.button': 'Filtres',
+    'filter.button': 'Recherche avanc\xE9e',
     'filter.clear': 'Tout effacer',
-    'filter.parent': 'T\xE2che parente',
-    'filter.parentSearch': 'Chercher une t\xE2che parente\u2026',
-    'filter.parentHint': 'Montre la t\xE2che et toute sa descendance.',
-    'filter.tags': 'Tags',
-    'filter.priority': 'Priorit\xE9',
-    'filter.owner': 'Porteur',
+    'query.field.title': 'Titre', 'query.field.description': 'Description', 'query.field.parent': 'T\xE2che parente',
+    'query.field.tags': 'Tag', 'query.field.priority': 'Priorit\xE9', 'query.field.owners': 'Porteur', 'query.field.state': 'Statut',
+    'query.field.start': 'D\xE9but', 'query.field.due': '\xC9ch\xE9ance', 'query.field.end': 'Fin',
+    'query.field.inPlanning': 'Au planning', 'query.field.milestone': 'Jalon',
+    'query.op.contains': 'contient', 'query.op.notContains': 'ne contient pas', 'query.op.is': 'est', 'query.op.startsWith': 'commence par',
+    'query.op.under': 'est sous', 'query.op.notUnder': "n'est pas sous", 'query.op.in': 'est parmi', 'query.op.notIn': "n'est pas parmi",
+    'query.op.before': 'avant le', 'query.op.after': 'apr\xE8s le', 'query.op.between': 'entre le', 'query.op.empty': 'est vide', 'query.op.notEmpty': "n'est pas vide",
+    'query.op.yes': 'oui', 'query.op.no': 'non',
+    'query.join.and': 'ET', 'query.join.or': 'OU',
+    'query.and': 'et le',
+    'query.add': '+ Ajouter une condition',
+    'query.remove': 'Retirer cette condition',
+    'query.pick': 'Choisir\u2026',
+    'query.find': 'Chercher\u2026',
+    'query.typeText': 'Texte \xE0 chercher',
+    'query.found': '{n} t\xE2che(s) trouv\xE9e(s)',
+    'query.close': 'Fermer',
+    'query.hint': 'Le ET passe avant le OU : A ET B OU C se lit (A ET B) OU C. Une sous-t\xE2che trouv\xE9e garde sa carte parente visible.',
     'filter.empty': 'Aucun',
     'filter.noOwner': 'Sans porteur',
     'subtasks.title': 'Affichage des sous-t\xE2ches',
@@ -2336,14 +2362,26 @@ const STRINGS = {
     'setup.useExisting': 'Use this workbook',
     'setup.footer': 'You will become the app\\'s administrator. Other people get access once you add them from the admin page; nothing is shared before that.',
     'filter.searchPlaceholder': 'Search cards\u2026',
-    'filter.button': 'Filters',
+    'filter.button': 'Advanced search',
     'filter.clear': 'Clear all',
-    'filter.parent': 'Parent task',
-    'filter.parentSearch': 'Find a parent task\u2026',
-    'filter.parentHint': 'Shows the task and everything below it.',
-    'filter.tags': 'Tags',
-    'filter.priority': 'Priority',
-    'filter.owner': 'Owner',
+    'query.field.title': 'Title', 'query.field.description': 'Description', 'query.field.parent': 'Parent task',
+    'query.field.tags': 'Tag', 'query.field.priority': 'Priority', 'query.field.owners': 'Owner', 'query.field.state': 'Status',
+    'query.field.start': 'Start', 'query.field.due': 'Due', 'query.field.end': 'End',
+    'query.field.inPlanning': 'In planning', 'query.field.milestone': 'Milestone',
+    'query.op.contains': 'contains', 'query.op.notContains': 'does not contain', 'query.op.is': 'is', 'query.op.startsWith': 'starts with',
+    'query.op.under': 'is under', 'query.op.notUnder': 'is not under', 'query.op.in': 'is any of', 'query.op.notIn': 'is none of',
+    'query.op.before': 'before', 'query.op.after': 'after', 'query.op.between': 'between', 'query.op.empty': 'is empty', 'query.op.notEmpty': 'is not empty',
+    'query.op.yes': 'yes', 'query.op.no': 'no',
+    'query.join.and': 'AND', 'query.join.or': 'OR',
+    'query.and': 'and',
+    'query.add': '+ Add a condition',
+    'query.remove': 'Remove this condition',
+    'query.pick': 'Pick\u2026',
+    'query.find': 'Search\u2026',
+    'query.typeText': 'Text to find',
+    'query.found': '{n} task(s) found',
+    'query.close': 'Close',
+    'query.hint': 'AND binds before OR: A AND B OR C reads (A AND B) OR C. A matching subtask keeps its parent card visible.',
     'filter.empty': 'None',
     'filter.noOwner': 'No owner',
     'subtasks.title': 'Subtask display',
@@ -2627,13 +2665,12 @@ const filters = emptyFilters();
 
 /** Filtres vides ; seule source de leur forme (un champ texte remis \xE0 [] cassait le chargement). */
 function emptyFilters() {
-  return { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
+  return { search: '', rows: [] };
 }
 
 function clearFilters() {
   Object.assign(filters, emptyFilters());
   document.getElementById('filterSearch').value = '';
-  document.getElementById('parentSearch').value = '';
 }
 
 function loadPrefs() {
@@ -2916,19 +2953,134 @@ function tagByName(name) {
   return board ? board.tags.find(x => x.name.toLowerCase() === String(name).toLowerCase()) : null;
 }
 
-function renderFilters() {
-  const owners = new Map();
-  board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
-  const tagNames = new Map();
-  board.tags.forEach(x => tagNames.set(x.name.toLowerCase(), x.name));
-  board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!tagNames.has(n.toLowerCase())) tagNames.set(n.toLowerCase(), n); }));
+// Recherche avanc\xE9e, \xE0 la mani\xE8re d'Arena : des lignes \xAB champ + op\xE9rateur +
+// valeur \xBB reli\xE9es par ET / OU. Le ET passe avant le OU, comme en SQL :
+// A ET B OU C ET D se lit (A ET B) OU (C ET D).
 
-  renderParentFilter();
-  renderFilterList('tagMenu', 'tags', [...tagNames.values()].sort().map(n => ({ value: n, html: tagChip(n, 'chip-sm') })));
-  renderFilterList('priorityMenu', 'priorities', PRIORITIES.map(p => ({ value: p, html: escapeHtml(t('priority.' + p)) })));
-  renderFilterList('ownerMenu', 'owners', [{ value: '', html: \`<em>\${escapeHtml(t('filter.noOwner'))}</em>\` }]
-    .concat([...owners.values()].sort().map(n => ({ value: n, html: escapeHtml(n) }))));
-  updateFilterCount();
+const QUERY_FIELDS = {
+  title: 'text',
+  description: 'text',
+  parent: 'parent',
+  tags: 'list',
+  priority: 'list',
+  owners: 'list',
+  state: 'list',
+  start: 'date',
+  due: 'date',
+  end: 'date',
+  inPlanning: 'bool',
+  milestone: 'bool'
+};
+
+const QUERY_OPS = {
+  text: ['contains', 'notContains', 'is', 'startsWith'],
+  parent: ['under', 'notUnder'],
+  list: ['in', 'notIn'],
+  date: ['before', 'after', 'between', 'empty', 'notEmpty'],
+  bool: ['yes', 'no']
+};
+
+function newQueryRow(join) {
+  return { join: join || 'and', field: 'title', op: 'contains', value: '', value2: '' };
+}
+
+function fieldType(row) {
+  return QUERY_FIELDS[row.field] || 'text';
+}
+
+/** Ligne prise en compte : sa valeur est saisie quand l'op\xE9rateur en demande une. */
+function rowComplete(row) {
+  const type = fieldType(row);
+  if (type === 'bool' || row.op === 'empty' || row.op === 'notEmpty') return true;
+  if (type === 'parent' || type === 'list') return Array.isArray(row.value) && row.value.length > 0;
+  if (row.op === 'between') return !!(row.value || row.value2);
+  return String(row.value || '').trim() !== '';
+}
+
+function activeRows() {
+  return filters.rows.filter(rowComplete);
+}
+
+/** Valeurs de la t\xE2che pour un champ de liste, en minuscules pour comparer sans la casse. */
+function listValues(task, field) {
+  if (field === 'tags') return (task.tags || []).map(n => n.toLowerCase());
+  if (field === 'owners') {
+    const names = (task.owners || []).map(p => p.name.toLowerCase());
+    return names.length ? names : ['']; // '' = sans porteur
+  }
+  if (field === 'state') return [task.state || 'Not started'].map(s => s.toLowerCase());
+  return [String(task[field] || '').toLowerCase()];
+}
+
+function rowMatches(task, row) {
+  const type = fieldType(row);
+  if (type === 'bool') return !!task[row.field] === (row.op === 'yes');
+  if (type === 'parent') {
+    const ids = [task.id].concat(ancestorsOf(task).map(a => a.id));
+    const under = row.value.some(id => ids.indexOf(id) >= 0);
+    return row.op === 'notUnder' ? !under : under;
+  }
+  if (type === 'list') {
+    const have = listValues(task, row.field);
+    const hit = row.value.some(v => have.indexOf(String(v).toLowerCase()) >= 0);
+    return row.op === 'notIn' ? !hit : hit;
+  }
+  if (type === 'date') {
+    const d = task[row.field] || '';
+    if (row.op === 'empty') return !d;
+    if (row.op === 'notEmpty') return !!d;
+    if (!d) return false;
+    if (row.op === 'before') return d < row.value;
+    if (row.op === 'after') return d > row.value;
+    return (!row.value || d >= row.value) && (!row.value2 || d <= row.value2);
+  }
+  const text = String(task[row.field] || '').toLowerCase();
+  const q = String(row.value).trim().toLowerCase();
+  if (row.op === 'is') return text === q;
+  if (row.op === 'startsWith') return text.indexOf(q) === 0;
+  if (row.op === 'notContains') return text.indexOf(q) < 0;
+  return text.indexOf(q) >= 0;
+}
+
+/** Groupes de lignes reli\xE9es par ET ; un OU ouvre un nouveau groupe. */
+function queryGroups() {
+  const groups = [];
+  activeRows().forEach((row, i) => {
+    if (i === 0 || row.join === 'or') groups.push([]);
+    groups[groups.length - 1].push(row);
+  });
+  return groups;
+}
+
+function hasActiveFilters() {
+  return !!(filters.search.trim() || activeRows().length);
+}
+
+/** La t\xE2che elle-m\xEAme correspond aux filtres (sans regarder ses sous-t\xE2ches). */
+function matchesSelf(task) {
+  const q = filters.search.trim().toLowerCase();
+  if (q && (task.title + ' ' + (task.description || '')).toLowerCase().indexOf(q) < 0) return false;
+  const groups = queryGroups();
+  return !groups.length || groups.some(g => g.every(row => rowMatches(task, row)));
+}
+
+/** Une carte reste visible si elle ou l'une de ses sous-t\xE2ches correspond. */
+function matchesBranch(task) {
+  return matchesSelf(task) || descendantsOf(task.id).some(matchesSelf);
+}
+
+/**
+ * T\xE2ches parentes d'o\xF9 partir dans le Kanban : celles d'une ligne \xAB T\xE2che
+ * parente est sous \xBB quand la requ\xEAte n'a que des ET (avec un OU, une branche
+ * peut venir d'ailleurs). Celles d\xE9j\xE0 sous une autre de la liste sont \xE9cart\xE9es.
+ */
+function scopeTops() {
+  const rows = activeRows();
+  if (rows.some((r, i) => i > 0 && r.join === 'or')) return [];
+  const under = rows.filter(r => r.field === 'parent' && r.op === 'under');
+  if (under.length !== 1) return [];
+  const ids = under[0].value;
+  return ids.map(id => tree.byId.get(id)).filter(x => x && !ancestorsOf(x).some(a => ids.indexOf(a.id) >= 0));
 }
 
 /** T\xE2ches qui ont des sous-t\xE2ches, dans l'ordre de l'arbre, avec leur niveau (0 = lot). */
@@ -2943,85 +3095,156 @@ function parentTasks() {
   return out;
 }
 
-/**
- * Filtre \xAB T\xE2che parente \xBB : n'importe quel parent, \xE0 tout niveau, indent\xE9
- * comme l'arbre. La recherche garde les anc\xEAtres des r\xE9sultats pour situer
- * une sous-t\xE2che au nom ambigu ; une case coch\xE9e reste toujours visible.
- */
-function renderParentFilter() {
-  const all = parentTasks();
-  const q = filters.parentSearch.trim().toLowerCase();
-  let shown = all;
-  if (q) {
-    const keep = new Set();
-    all.forEach(p => {
-      if (p.task.title.toLowerCase().indexOf(q) < 0 && filters.parents.indexOf(p.task.id) < 0) return;
-      keep.add(p.task.id);
-      ancestorsOf(p.task).forEach(a => keep.add(a.id));
-    });
-    shown = all.filter(p => keep.has(p.task.id));
+/** Valeurs propos\xE9es pour un champ de liste : { value, label, html, depth }. */
+function fieldChoices(field) {
+  if (field === 'parent') return parentTasks().map(p => ({ value: p.task.id, label: p.task.title, html: escapeHtml(p.task.title), depth: p.depth, task: p.task }));
+  if (field === 'priority') return PRIORITIES.map(p => ({ value: p, label: t('priority.' + p), html: escapeHtml(t('priority.' + p)) }));
+  if (field === 'state') return STATES.map(s => ({ value: s, label: t('state.' + s), html: escapeHtml(t('state.' + s)) }));
+  if (field === 'tags') {
+    const names = new Map();
+    board.tags.forEach(x => names.set(x.name.toLowerCase(), x.name));
+    board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!names.has(n.toLowerCase())) names.set(n.toLowerCase(), n); }));
+    return [...names.values()].sort().map(n => ({ value: n, label: n, html: tagChip(n, 'chip-sm') }));
   }
-  renderFilterList('parentMenu', 'parents', shown.map(p => ({
-    value: p.task.id,
-    depth: p.depth,
-    html: escapeHtml(p.task.title)
-  })), all.map(p => p.task.id));
+  const owners = new Map();
+  board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
+  return [{ value: '', label: t('filter.noOwner'), html: \`<em>\${escapeHtml(t('filter.noOwner'))}</em>\` }]
+    .concat([...owners.values()].sort().map(n => ({ value: n, label: n, html: escapeHtml(n) })));
 }
 
-function renderFilterList(id, key, items, known) {
-  const box = document.getElementById(id);
-  // Un filtre sur une valeur disparue (t\xE2che supprim\xE9e) est oubli\xE9.
-  const valid = known || items.map(i => i.value);
-  filters[key] = filters[key].filter(v => valid.indexOf(v) >= 0);
-  box.innerHTML = items.length
-    ? items.map(i => \`<label class="filter-item"\${i.depth ? \` style="padding-left:\${6 + i.depth * 16}px"\` : ''}><input type="checkbox" value="\${escapeHtml(i.value)}"\${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> \${i.html}</label>\`).join('')
-    : \`<div class="filter-empty">\${escapeHtml(t('filter.empty'))}</div>\`;
-  box.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
-    const here = [...box.querySelectorAll('input')].map(c => c.value);
-    // Les cases masqu\xE9es par la recherche gardent leur \xE9tat.
-    filters[key] = filters[key].filter(v => here.indexOf(v) < 0).concat([...box.querySelectorAll('input:checked')].map(c => c.value));
-    updateFilterCount();
-    render();
-  }));
+function renderFilters() {
+  // Une valeur disparue (t\xE2che supprim\xE9e, autre projet) est oubli\xE9e.
+  filters.rows.forEach(row => {
+    if (fieldType(row) !== 'parent' || !Array.isArray(row.value)) return;
+    row.value = row.value.filter(id => tree.byId.has(id));
+  });
+  renderQueryRows();
+  updateFilterCount();
+}
+
+function selectHtml(cls, options, value) {
+  return \`<select class="\${cls}">\${options.map(o => \`<option value="\${escapeHtml(o)}"\${o === value ? ' selected' : ''}>\${escapeHtml(t(cls.replace('q-', 'query.') + '.' + o))}</option>\`).join('')}</select>\`;
+}
+
+function valueHtml(row) {
+  const type = fieldType(row);
+  if (type === 'bool' || row.op === 'empty' || row.op === 'notEmpty') return '<span></span>';
+  if (type === 'parent' || type === 'list') {
+    const choices = fieldChoices(row.field);
+    const picked = row.value.map(v => choices.find(c => c.value === v) || { value: v, label: v });
+    return \`<button type="button" class="q-pick">\${picked.length
+      ? picked.map(c => \`<span class="q-chip">\${escapeHtml(c.label)}</span>\`).join('')
+      : \`<span class="q-placeholder">\${escapeHtml(t('query.pick'))}</span>\`}</button>\`;
+  }
+  if (type === 'date') {
+    return row.op === 'between'
+      ? \`<span class="q-dates"><input type="date" class="q-value" value="\${escapeHtml(row.value)}"><span>\${escapeHtml(t('query.and'))}</span><input type="date" class="q-value2" value="\${escapeHtml(row.value2)}"></span>\`
+      : \`<input type="date" class="q-value" value="\${escapeHtml(row.value)}">\`;
+  }
+  return \`<input type="text" class="q-value" value="\${escapeHtml(row.value)}" placeholder="\${escapeHtml(t('query.typeText'))}">\`;
+}
+
+function renderQueryRows() {
+  const box = document.getElementById('queryRows');
+  if (!filters.rows.length) filters.rows.push(newQueryRow());
+  box.innerHTML = filters.rows.map((row, i) => \`
+    <div class="q-row" data-i="\${i}">
+      \${i ? selectHtml('q-join', ['and', 'or'], row.join) : '<span></span>'}
+      \${selectHtml('q-field', Object.keys(QUERY_FIELDS), row.field)}
+      \${selectHtml('q-op', QUERY_OPS[fieldType(row)], row.op)}
+      \${valueHtml(row)}
+      <button type="button" class="q-remove" title="\${escapeHtml(t('query.remove'))}">\u2715</button>
+    </div>\`).join('');
+  box.querySelectorAll('.q-row').forEach(el => {
+    const row = filters.rows[Number(el.dataset.i)];
+    const on = (sel, ev, fn) => { const x = el.querySelector(sel); if (x) x.addEventListener(ev, fn); };
+    on('.q-join', 'change', e => { row.join = e.target.value; queryChanged(); });
+    on('.q-field', 'change', e => {
+      row.field = e.target.value;
+      row.op = QUERY_OPS[fieldType(row)][0];
+      row.value = fieldType(row) === 'parent' || fieldType(row) === 'list' ? [] : '';
+      row.value2 = '';
+      queryChanged(true);
+    });
+    on('.q-op', 'change', e => { row.op = e.target.value; queryChanged(true); });
+    on('.q-value', 'input', e => { row.value = e.target.value; queryChanged(); });
+    on('.q-value2', 'input', e => { row.value2 = e.target.value; queryChanged(); });
+    on('.q-pick', 'click', e => { e.stopPropagation(); openValuePicker(row, e.currentTarget); });
+    on('.q-remove', 'click', () => {
+      filters.rows.splice(Number(el.dataset.i), 1);
+      queryChanged(true);
+    });
+  });
+}
+
+/** Apr\xE8s un changement de la requ\xEAte ; \`redraw\` refait les lignes (champ, op\xE9rateur\u2026). */
+function queryChanged(redraw) {
+  if (redraw) renderQueryRows();
+  updateFilterCount();
+  render();
 }
 
 function updateFilterCount() {
-  const n = filters.parents.length + filters.tags.length + filters.priorities.length + filters.owners.length;
+  const n = activeRows().length;
   document.getElementById('filterCount').textContent = n ? String(n) : '';
   document.getElementById('btnFilters').classList.toggle('has-filters', n > 0);
+  const found = document.getElementById('queryFound');
+  found.textContent = board && n ? t('query.found', { n: board.tasks.filter(matchesSelf).length }) : '';
 }
 
-/** La t\xE2che elle-m\xEAme correspond aux filtres (sans regarder ses sous-t\xE2ches). */
-function matchesSelf(task) {
-  const q = filters.search.trim().toLowerCase();
-  if (q && (task.title + ' ' + (task.description || '')).toLowerCase().indexOf(q) < 0) return false;
-  if (filters.tags.length && !(task.tags || []).some(n => filters.tags.some(f => f.toLowerCase() === n.toLowerCase()))) return false;
-  if (filters.priorities.length && filters.priorities.indexOf(task.priority) < 0) return false;
-  if (filters.owners.length) {
-    const names = (task.owners || []).map(p => p.name);
-    const ok = filters.owners.some(f => (f === '' ? !names.length : names.indexOf(f) >= 0));
-    if (!ok) return false;
-  }
-  return true;
+/**
+ * Liste de valeurs \xE0 cocher, avec recherche, sous le bouton de la ligne. Pour
+ * les t\xE2ches parentes, l'arbre est indent\xE9 et la recherche garde les anc\xEAtres
+ * des r\xE9sultats pour situer une sous-t\xE2che au nom ambigu.
+ */
+function openValuePicker(row, anchor) {
+  const pop = document.getElementById('queryPicker');
+  const choices = fieldChoices(row.field);
+  pop.innerHTML = \`<input type="text" class="filter-find" placeholder="\${escapeHtml(t('query.find'))}"><div class="filter-list filter-list-tall"></div>\`;
+  const list = pop.querySelector('.filter-list');
+  const draw = q => {
+    let shown = choices;
+    if (q) {
+      const keep = new Set();
+      choices.forEach(c => {
+        if (c.label.toLowerCase().indexOf(q) < 0 && row.value.indexOf(c.value) < 0) return;
+        keep.add(c.value);
+        if (c.task) ancestorsOf(c.task).forEach(a => keep.add(a.id));
+      });
+      shown = choices.filter(c => keep.has(c.value));
+    }
+    list.innerHTML = shown.length
+      ? shown.map(c => \`<label class="filter-item"\${c.depth ? \` style="padding-left:\${6 + c.depth * 16}px"\` : ''}><input type="checkbox" value="\${escapeHtml(c.value)}"\${row.value.indexOf(c.value) >= 0 ? ' checked' : ''}> \${c.html}</label>\`).join('')
+      : \`<div class="filter-empty">\${escapeHtml(t('filter.empty'))}</div>\`;
+    list.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
+      row.value = input.checked ? row.value.concat(input.value) : row.value.filter(v => v !== input.value);
+      queryChanged();
+      const btn = document.querySelector(\`.q-row[data-i="\${filters.rows.indexOf(row)}"] .q-pick\`);
+      if (btn) btn.outerHTML = valueHtml(row);
+      const fresh = document.querySelector(\`.q-row[data-i="\${filters.rows.indexOf(row)}"] .q-pick\`);
+      if (fresh) fresh.addEventListener('click', e => { e.stopPropagation(); openValuePicker(row, fresh); });
+    }));
+  };
+  draw('');
+  pop.querySelector('.filter-find').addEventListener('input', e => draw(e.target.value.trim().toLowerCase()));
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.min(r.left, window.innerWidth - 340) + 'px';
+  pop.style.top = (r.bottom + 4) + 'px';
+  pop.classList.add('show');
+  pop.querySelector('.filter-find').focus();
 }
 
-/** La t\xE2che est une t\xE2che parente filtr\xE9e ou l'une de ses descendantes. */
-function inScope(task) {
-  return !filters.parents.length || [task].concat(ancestorsOf(task)).some(a => filters.parents.indexOf(a.id) >= 0);
+function closeValuePicker() {
+  document.getElementById('queryPicker').classList.remove('show');
 }
 
-/** T\xE2ches parentes filtr\xE9es qui ne sont pas d\xE9j\xE0 sous une autre t\xE2che filtr\xE9e. */
-function scopeTops() {
-  return filters.parents.map(id => tree.byId.get(id)).filter(x => x && !ancestorsOf(x).some(a => filters.parents.indexOf(a.id) >= 0));
-}
-
-/** Une carte reste visible si elle ou l'une de ses sous-t\xE2ches correspond. */
-function matchesBranch(task) {
-  return matchesSelf(task) || descendantsOf(task.id).some(matchesSelf);
-}
-
-function hasActiveFilters() {
-  return !!(filters.search.trim() || filters.tags.length || filters.priorities.length || filters.owners.length);
+function toggleQueryPanel(open) {
+  const panel = document.getElementById('queryPanel');
+  panel.hidden = open === undefined ? !panel.hidden : !open;
+  document.getElementById('btnFilters').classList.toggle('active', !panel.hidden);
+  closeValuePicker();
+  if (!panel.hidden) renderQueryRows();
+  window.dispatchEvent(new Event('resize')); // le Gantt reprend la hauteur libre
 }
 
 function byOrder(a, b) {
@@ -3043,8 +3266,9 @@ function compareCards(a, b) {
  * - en cartes : chaque t\xE2che, avec son fil d'Ariane.
  */
 function boardCards() {
-  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inScope(x) && matchesSelf(x));
-  const top = drillParent() ? kids(drillParent().id) : filters.parents.length ? scopeTops() : tree.roots;
+  if (prefs.subtaskMode === 'separate') return board.tasks.filter(matchesSelf);
+  const tops = scopeTops();
+  const top = drillParent() ? kids(drillParent().id) : tops.length ? tops : tree.roots;
   return top.filter(matchesBranch);
 }
 
@@ -3282,11 +3506,15 @@ function renderGantt() {
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
   }
-  // Les anc\xEAtres des t\xE2ches filtr\xE9es restent affich\xE9s : ils situent la branche
+  // Les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s : ils situent la branche
   // et gardent la couleur de son lot.
-  const context = new Set();
-  scopeTops().forEach(x => ancestorsOf(x).forEach(a => context.add(a.id)));
-  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inScope(x) || context.has(x.id)) });
+  let tasks = board.tasks;
+  if (hasActiveFilters()) {
+    const keep = new Set();
+    board.tasks.filter(matchesSelf).forEach(x => [x].concat(ancestorsOf(x)).forEach(a => keep.add(a.id)));
+    tasks = board.tasks.filter(x => keep.has(x.id));
+  }
+  const visible = Object.assign({}, board, { tasks });
   G.render(visible);
 }
 
@@ -4643,14 +4871,12 @@ function escapeHtml(str) {
 function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
-  document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
-  document.getElementById('parentSearch').addEventListener('input', e => { filters.parentSearch = e.target.value; renderParentFilter(); });
-  document.getElementById('btnFilters').addEventListener('click', e => {
-    e.stopPropagation();
-    document.getElementById('filterPanel').classList.toggle('show');
-  });
-  document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
+  document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; updateFilterCount(); render(); });
+  document.getElementById('btnFilters').addEventListener('click', () => toggleQueryPanel());
+  document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));
+  document.getElementById('btnAddCondition').addEventListener('click', () => { filters.rows.push(newQueryRow()); renderQueryRows(); });
+  document.getElementById('queryPicker').addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', closeValuePicker);
   document.getElementById('btnClearFilters').addEventListener('click', () => {
     const search = filters.search;
     clearFilters();
