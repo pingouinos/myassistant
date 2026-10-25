@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : cb8ab03 — 2026-10-24T23:13:39.795Z
+ * Build   : 22ea2f0 — 2026-10-25T00:04:32.635Z
  */
-var BUILD_INFO = { sha: 'cb8ab03', date: '2026-10-24T23:13:39.795Z' };
+var BUILD_INFO = { sha: '22ea2f0', date: '2026-10-25T00:04:32.635Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -180,15 +180,41 @@ var App = (() => {
             <label for="inputParent" data-i18n="form.parent"></label>
             <select id="inputParent"></select>
           </div>
-          <div class="form-group">
-            <label for="inputFrequency" data-i18n="form.frequency"></label>
-            <select id="inputFrequency"></select>
+          <div class="form-group" id="recurrenceGroup">
+            <label for="inputRecurrence" data-i18n="form.recurrence"></label>
+            <select id="inputRecurrence"></select>
           </div>
           <div class="form-group">
             <label data-i18n="form.nature"></label>
             <div id="inputTypePicker" class="chip-picker"></div>
           </div>
         </div>
+
+        <div class="recurrence-box" id="recurrenceBox" hidden>
+          <div class="form-row form-row-3">
+            <div class="form-group">
+              <label for="inputRecurrenceEvery" id="recurrenceEveryLabel"></label>
+              <input type="number" id="inputRecurrenceEvery" min="1" step="1" value="1">
+            </div>
+            <div class="form-group">
+              <label for="inputRecurrenceStart" data-i18n="recurrence.start"></label>
+              <input type="date" id="inputRecurrenceStart">
+            </div>
+            <div class="form-group">
+              <label for="inputRecurrenceDuration" data-i18n="recurrence.duration"></label>
+              <input type="number" id="inputRecurrenceDuration" min="1" step="1" value="1">
+            </div>
+          </div>
+          <div class="weekday-row" id="recurrenceDays"></div>
+          <div class="recurrence-end">
+            <label class="check-row"><input type="radio" name="recurrenceEnd" value="count" id="recurrenceEndCount"> <span data-i18n="recurrence.endAfter"></span>
+              <input type="number" id="inputRecurrenceCount" min="1" max="100" step="1"> <span data-i18n="recurrence.occurrences"></span></label>
+            <label class="check-row"><input type="radio" name="recurrenceEnd" value="until" id="recurrenceEndUntil"> <span data-i18n="recurrence.endBy"></span>
+              <input type="date" id="inputRecurrenceUntil"></label>
+          </div>
+          <p class="hint" data-i18n="recurrence.hint"></p>
+        </div>
+        <p class="hint" id="recurrenceNote" hidden></p>
 
         <div class="planning-box">
           <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
@@ -1976,6 +2002,14 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .planning-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
 .check-row input { width: auto; }
+.recurrence-box { border: 1px solid #e9d5ff; background: #faf5ff; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.recurrence-box .form-group { margin-bottom: 0; }
+.weekday-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.weekday-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 3px 8px; border: 1px solid #d8b4fe; border-radius: 999px; background: #fff; cursor: pointer; }
+.weekday-row input { width: auto; }
+.recurrence-end { display: flex; flex-direction: column; gap: 6px; }
+.recurrence-end input[type=number] { width: 70px; }
+.recurrence-end input[type=date] { width: auto; }
 .hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 
 .subtask-list { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
@@ -2139,8 +2173,25 @@ const STRINGS = {
     'form.owner': 'Porteurs',
     'form.tags': 'Tags',
     'form.parent': 'Carte parente',
-    'form.frequency': 'Fr\xE9quence',
     'form.nature': 'Nature',
+    'form.recurrence': 'R\xE9currence',
+    'recurrence.none': 'Aucune',
+    'recurrence.Daily': 'Quotidienne',
+    'recurrence.Weekly': 'Hebdomadaire',
+    'recurrence.Monthly': 'Mensuelle',
+    'recurrence.everyDaily': 'Tous les \u2026 jours travaill\xE9s',
+    'recurrence.everyWeekly': 'Toutes les \u2026 semaines',
+    'recurrence.everyMonthly': 'Tous les \u2026 mois',
+    'recurrence.start': '\xC0 partir du',
+    'recurrence.duration': 'Dur\xE9e de chaque occurrence (j)',
+    'recurrence.endAfter': 'Fin apr\xE8s',
+    'recurrence.occurrences': 'occurrences',
+    'recurrence.endBy': 'Fin le',
+    'recurrence.days': 'L,M,M,J,V,S,D',
+    'recurrence.hint': 'Comme dans MS Project : chaque occurrence devient une sous-t\xE2che dat\xE9e (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026), 100 au plus. Modifier la s\xE9rie r\xE9g\xE9n\xE8re celles pas encore commenc\xE9es. Google Tasks ne re\xE7oit que celles des 7 prochains jours.',
+    'recurrence.occurrenceOf': 'Occurrence {n} de la s\xE9rie \xAB {title} \xBB.',
+    'recurrence.legacy': 'Ancienne r\xE9currence \xAB {frequency} \xBB : choisis un rythme pour g\xE9n\xE9rer les occurrences.',
+    'recurrence.saved': '{n} occurrence(s) dans la s\xE9rie.',
     'form.inPlanning': 'Au planning (visible dans le Gantt)',
     'form.start': 'D\xE9but',
     'menu.language': 'Langue',
@@ -2223,7 +2274,6 @@ const STRINGS = {
     'busy.loading': 'Chargement\u2026',
     'busy.saving': 'Enregistrement\u2026',
     'toast.error': 'Erreur : {message}',
-    'toast.nextOccurrence': 'Prochaine occurrence cr\xE9\xE9e pour le {date}.',
     'gantt.unavailable': 'Le Gantt n\\'a pas pu se charger (biblioth\xE8que bloqu\xE9e ?).',
     'gtasks.pushed': '{count} envoy\xE9e(s) dans Google Tasks.',
     'gtasks.inbox': '{count} t\xE2che(s) \xE0 trier.',
@@ -2327,8 +2377,25 @@ const STRINGS = {
     'form.owner': 'Owners',
     'form.tags': 'Tags',
     'form.parent': 'Parent card',
-    'form.frequency': 'Frequency',
     'form.nature': 'Type',
+    'form.recurrence': 'Recurrence',
+    'recurrence.none': 'None',
+    'recurrence.Daily': 'Daily',
+    'recurrence.Weekly': 'Weekly',
+    'recurrence.Monthly': 'Monthly',
+    'recurrence.everyDaily': 'Every \u2026 working days',
+    'recurrence.everyWeekly': 'Every \u2026 weeks',
+    'recurrence.everyMonthly': 'Every \u2026 months',
+    'recurrence.start': 'Starting on',
+    'recurrence.duration': 'Duration of each occurrence (d)',
+    'recurrence.endAfter': 'End after',
+    'recurrence.occurrences': 'occurrences',
+    'recurrence.endBy': 'End by',
+    'recurrence.days': 'Mo,Tu,We,Th,Fr,Sa,Su',
+    'recurrence.hint': 'Like MS Project: each occurrence becomes a dated sub-task ("Title 1", "Title 2"\u2026), 100 at most. Editing the series regenerates the ones not started yet. Google Tasks only gets the ones due in the next 7 days.',
+    'recurrence.occurrenceOf': 'Occurrence {n} of the series "{title}".',
+    'recurrence.legacy': 'Old recurrence "{frequency}": pick a pattern to generate the occurrences.',
+    'recurrence.saved': '{n} occurrence(s) in the series.',
     'form.inPlanning': 'In the plan (shown in the Gantt)',
     'form.start': 'Start',
     'menu.language': 'Language',
@@ -2411,7 +2478,6 @@ const STRINGS = {
     'busy.loading': 'Loading\u2026',
     'busy.saving': 'Saving\u2026',
     'toast.error': 'Error: {message}',
-    'toast.nextOccurrence': 'Next occurrence created for {date}.',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
     'gtasks.pushed': '{count} sent to Google Tasks.',
     'gtasks.inbox': '{count} task(s) to sort.',
@@ -2533,8 +2599,8 @@ function failure(err) {
 const STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'];
 const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 const PRIORITY_RANK = { P0: 0, P1: 1, P2: 2, P3: 3 };
+const RECURRENCE_PATTERNS = ['Daily', 'Weekly', 'Monthly'];
 const CHOICE_DEFAULTS = {
-  frequency: ['One-off', 'Daily', 'Weekly', 'Monthly'],
   type: ['Email', 'Meeting', 'Presentation', 'Files update']
 };
 
@@ -3024,7 +3090,7 @@ function cardElement(task) {
         \${subs.length ? \`<button type="button" class="badge-item subtask-count\${done === subs.length ? ' all-done' : ''}" data-act="toggle" title="\${escapeHtml(t('task.subtaskCount', { done, total: subs.length }))}">\u2610 \${done}/\${subs.length}</button>\` : ''}
         \${task.inPlanning ? \`<span class="badge-item planning" title="\${escapeHtml(t('task.inPlanning'))}">\u25A4\${task.milestone ? ' \u25C6' : ''}</span>\` : ''}
         \${rollup && rollup.lateOutside ? \`<span class="badge-item due-late" title="\${escapeHtml(t('task.lateOutside', { n: rollup.lateOutside }))}">\u26A0 \${rollup.lateOutside}</span>\` : ''}
-        \${task.frequency && task.frequency !== 'One-off' ? \`<span class="badge-item" title="\${escapeHtml(t('form.frequency'))}">\u21BB \${escapeHtml(task.frequency)}</span>\` : ''}
+        \${task.frequency && task.frequency !== 'One-off' ? \`<span class="badge-item" title="\${escapeHtml(t('form.recurrence'))}">\u21BB \${escapeHtml(RECURRENCE_PATTERNS.indexOf(task.frequency) >= 0 ? t('recurrence.' + task.frequency) : task.frequency)}</span>\` : ''}
         \${task.description ? \`<span class="badge-item" title="\${escapeHtml(t('task.hasDescription'))}">\u2261</span>\` : ''}
         \${sourceLink(task)}
       </div>
@@ -3092,7 +3158,7 @@ function patchLocal(task) {
 
 /** La r\xE9ponse de updateTask est la t\xE2che, ou { task, next } pour une r\xE9currence termin\xE9e. */
 function unwrapUpdate(res) {
-  return res && res.task ? res : { task: res, next: null };
+  return res && res.task ? res : { task: res };
 }
 
 function changeState(id, state) {
@@ -3105,10 +3171,6 @@ function changeState(id, state) {
   run('updateTask', currentCode, id, { state }).then(res => {
     const out = unwrapUpdate(res);
     patchLocal(out.task);
-    if (out.next) {
-      patchLocal(out.next);
-      showToast(t('toast.nextOccurrence', { date: out.next.due || '' }));
-    }
     refreshRollups();
     render();
     if (state === 'Done') offerCloseParent(out.task);
@@ -3286,7 +3348,7 @@ function openTaskForCreate(ctx) {
   fillTaskForm({
     id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
     tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
-    type: '', frequency: '', links: []
+    type: '', frequency: '', series: null, occurrence: null, links: []
   });
   document.getElementById('btnSaveTask').textContent = t('action.create');
   document.getElementById('taskModal').classList.add('active');
@@ -3317,7 +3379,7 @@ function fillTaskForm(task) {
   setPicker('inputTags', task.tags || []);
   setPicker('inputType', splitTypes(task.type));
   fillParentSelect(task);
-  fillChoiceSelect('inputFrequency', 'frequency', task.frequency);
+  fillRecurrence(task);
   document.getElementById('inputInPlanning').checked = !!task.inPlanning;
   document.getElementById('inputStart').value = task.start || '';
   document.getElementById('inputEnd').value = task.end || '';
@@ -3462,7 +3524,6 @@ function readTaskForm() {
     owners: selectedOwners(),
     tags: pickers.inputTags.selected.slice(),
     type: pickers.inputType.selected.join(', '),
-    frequency: document.getElementById('inputFrequency').value,
     description: document.getElementById('inputDescription').value,
     links: formLinks.slice(),
     milestone: document.getElementById('inputMilestone').checked,
@@ -3480,7 +3541,83 @@ function readTaskForm() {
     // Au planning, la fin tient lieu d'\xE9ch\xE9ance (le champ \xC9ch\xE9ance est masqu\xE9).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
+  const rule = readRecurrence();
+  if (rule) input.recurrence = rule;
+  else if (currentTask && currentTask.series) input.recurrence = null;
   return input;
+}
+
+// --- R\xE9currence : une s\xE9rie et ses occurrences en sous-t\xE2ches, comme dans MS Project (D-033) ---
+
+function fillRecurrence(task) {
+  const select = document.getElementById('inputRecurrence');
+  select.innerHTML = \`<option value="">\${escapeHtml(t('recurrence.none'))}</option>\` +
+    RECURRENCE_PATTERNS.map(p => \`<option value="\${p}">\${escapeHtml(t('recurrence.' + p))}</option>\`).join('');
+  const rule = task.series || null;
+  select.value = rule ? rule.pattern : '';
+  const today = (board && board.today) || '';
+  const start = (rule && rule.start) || task.due || task.start || today;
+  document.getElementById('inputRecurrenceEvery').value = rule ? rule.every : 1;
+  document.getElementById('inputRecurrenceStart').value = start;
+  document.getElementById('inputRecurrenceDuration').value = rule ? rule.duration : 1;
+  document.getElementById('inputRecurrenceCount').value = rule && rule.count ? rule.count : 10;
+  document.getElementById('inputRecurrenceUntil').value = rule ? rule.until : '';
+  document.getElementById(rule && rule.until ? 'recurrenceEndUntil' : 'recurrenceEndCount').checked = true;
+  const names = t('recurrence.days').split(',');
+  const ticked = rule && rule.days && rule.days.length ? rule.days : [weekdayOf(start)];
+  document.getElementById('recurrenceDays').innerHTML = names.map((n, i) =>
+    \`<label><input type="checkbox" value="\${i + 1}"\${ticked.indexOf(i + 1) >= 0 ? ' checked' : ''}> \${escapeHtml(n)}</label>\`).join('');
+  // Une occurrence ne se r\xE9p\xE8te pas elle-m\xEAme ; une t\xE2che au dernier niveau ne peut pas porter d'occurrences.
+  const parent = task.parentId ? tree.byId.get(task.parentId) : null;
+  const depth = task.id ? depthOf(task) : (parent ? depthOf(parent) + 1 : 1);
+  document.getElementById('recurrenceGroup').hidden = !!task.occurrence || (!rule && depth >= board.maxDepth);
+  const note = document.getElementById('recurrenceNote');
+  const series = task.occurrence ? tree.byId.get(task.occurrence.series) : null;
+  note.textContent = task.occurrence
+    ? t('recurrence.occurrenceOf', { n: task.occurrence.n, title: series ? series.title : '' })
+    : !rule && task.frequency && task.frequency !== 'One-off' ? t('recurrence.legacy', { frequency: task.frequency }) : '';
+  note.hidden = !note.textContent;
+  renderRecurrenceBox();
+}
+
+function weekdayOf(iso) {
+  const d = /^\\d{4}-\\d{2}-\\d{2}$/.test(iso || '') ? new Date(iso + 'T00:00:00Z') : new Date();
+  return ((d.getUTCDay() + 6) % 7) + 1;
+}
+
+function renderRecurrenceBox() {
+  const pattern = document.getElementById('inputRecurrence').value;
+  const shown = !!pattern && !document.getElementById('recurrenceGroup').hidden;
+  document.getElementById('recurrenceBox').hidden = !shown;
+  if (!shown) return;
+  document.getElementById('recurrenceEveryLabel').textContent = t('recurrence.every' + pattern);
+  document.getElementById('recurrenceDays').hidden = pattern !== 'Weekly';
+  const byCount = document.getElementById('recurrenceEndCount').checked;
+  document.getElementById('inputRecurrenceCount').disabled = !byCount || !canEdit();
+  document.getElementById('inputRecurrenceUntil').disabled = byCount || !canEdit();
+}
+
+/** La r\xE8gle saisie, ou null sans r\xE9currence ; le serveur la v\xE9rifie (fin obligatoire, 100 occurrences au plus). */
+function readRecurrence() {
+  const pattern = document.getElementById('inputRecurrence').value;
+  if (!pattern || document.getElementById('recurrenceGroup').hidden) return null;
+  const byCount = document.getElementById('recurrenceEndCount').checked;
+  return {
+    pattern,
+    every: Math.max(1, Math.round(Number(document.getElementById('inputRecurrenceEvery').value)) || 1),
+    days: pattern === 'Weekly'
+      ? [...document.querySelectorAll('#recurrenceDays input:checked')].map(cb => Number(cb.value))
+      : [],
+    start: document.getElementById('inputRecurrenceStart').value,
+    count: byCount ? Math.round(Number(document.getElementById('inputRecurrenceCount').value)) || 0 : 0,
+    until: byCount ? '' : document.getElementById('inputRecurrenceUntil').value,
+    duration: Math.max(1, Math.round(Number(document.getElementById('inputRecurrenceDuration').value)) || 1)
+  };
+}
+
+function wireRecurrence() {
+  ['inputRecurrence', 'recurrenceEndCount', 'recurrenceEndUntil'].forEach(id =>
+    document.getElementById(id).addEventListener('change', renderRecurrenceBox));
 }
 
 // --- D\xE9but + dur\xE9e ou d\xE9but + fin : les deux restent d'accord (jours travaill\xE9s du projet, bornes comprises, D-032) ---
@@ -3572,7 +3709,7 @@ async function saveTask() {
     const res = unwrapUpdate(await run('updateTask', code, id, input));
     if (parentChanged) await run('moveTask', code, id, parentId);
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
-    showToast(res.next ? t('toast.nextOccurrence', { date: res.next.due || '' }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
+    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }
@@ -3901,17 +4038,6 @@ function setSelectValue(id, value, fallback) {
   extra.textContent = wanted;
   select.appendChild(extra);
   select.value = wanted;
-}
-
-function fillChoiceSelect(id, field, value) {
-  const seen = new Map();
-  CHOICE_DEFAULTS[field].concat(board.tasks.map(x => x[field])).forEach(v => {
-    const text = String(v || '').trim();
-    if (text && !seen.has(text.toLowerCase())) seen.set(text.toLowerCase(), text);
-  });
-  document.getElementById(id).innerHTML = '<option value="">\u2014</option>' + [...seen.values()]
-    .map(v => \`<option value="\${escapeHtml(v)}">\${escapeHtml(v)}</option>\`).join('');
-  setSelectValue(id, value, '');
 }
 
 function splitTypes(value) {
@@ -4474,6 +4600,7 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   wireDuration();
+  wireRecurrence();
   wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
@@ -5144,6 +5271,7 @@ boot();
         lateOutside: r ? Number(r.lateOutside) || 0 : 0,
         done: done,
         locked: !isParent && t.locked === true,
+        series: isParent && !!t.series,
         owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
       });
       kids.forEach(function (k) { visit(k, rootId); });
@@ -5946,8 +6074,8 @@ boot();
     on('onBeforeTaskAdd', function () { return state.rebuilding; });
     on('onBeforeTaskDelete', function () { return state.rebuilding; });
     // Une branche ouverte ou ferm\xE9e \xE0 la main : la vue n'est plus \xAB N niveaux \xBB.
-    on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; customLevel(); } });
-    on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; customLevel(); } });
+    on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; state.opened[id] = true; customLevel(); } });
+    on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; delete state.opened[id]; customLevel(); } });
 
     // --- D\xE9pendances (fin \u2192 d\xE9but, d\xE9but \u2192 d\xE9but, fin \u2192 fin, d\xE9but \u2192 fin ; D-031) ---
     on('onBeforeLinkAdd', function (id, link) {
@@ -6220,7 +6348,9 @@ boot();
       type: row.kind === 'parent' ? types.project : row.kind === 'milestone' ? types.milestone : types.task,
       progress: row.progress / 100,
       color: row.color,
-      open: !state.collapsed[row.id]
+      // Une s\xE9rie (t\xE2che r\xE9currente) s'affiche repli\xE9e, comme dans MS Project, tant qu'on ne l'a pas
+      // ouverte ou qu'un nombre de niveaux n'a pas \xE9t\xE9 choisi.
+      open: !state.collapsed[row.id] && !(row.series && !state.levelPicked && !state.opened[row.id])
     };
     if (row.unscheduled) {
       task.unscheduled = true;
@@ -6364,6 +6494,8 @@ boot();
       events: [],
       listeners: [],
       collapsed: {},
+      opened: {},
+      levelPicked: false,
       pendingDeps: {},
       rowsById: {},
       board: null,
@@ -6528,6 +6660,7 @@ boot();
 
   function setLevel(level) {
     state.level = level;
+    state.levelPicked = true;
     rememberLevel(level);
     syncLevelBadge();
     // Le panneau reste ouvert pour encha\xEEner les essais avant un export.
@@ -7874,6 +8007,134 @@ ${stack}`
     return parseDeps(tokens, selfId).map(formatDep);
   }
 
+  // src/model/recurrence.ts
+  var PATTERNS = ["Daily", "Weekly", "Monthly"];
+  var MAX_OCCURRENCES = 100;
+  var PUSH_HORIZON_DAYS = 7;
+  var DAY_MS = 864e5;
+  var ISO = /^\d{4}-\d{2}-\d{2}$/;
+  function parse(iso) {
+    return new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)));
+  }
+  function format(d) {
+    return d.toISOString().slice(0, 10);
+  }
+  function addDaysIso(iso, days2) {
+    return format(new Date(parse(iso).getTime() + days2 * DAY_MS));
+  }
+  function weekday(iso) {
+    return (parse(iso).getUTCDay() + 6) % 7 + 1;
+  }
+  function isSeriesRule(r) {
+    return !!r && typeof r === "object" && PATTERNS.indexOf(r.pattern) >= 0;
+  }
+  function isOccurrenceMark(r) {
+    return !!r && typeof r === "object" && !!String(r.series || "").trim();
+  }
+  var int = (v) => {
+    const n = Math.round(Number(v));
+    return isFinite(n) ? n : 0;
+  };
+  function normalizeRule(input, cal) {
+    const value = input || {};
+    const pattern = PATTERNS.find((p) => p === value.pattern);
+    if (!pattern) throw new Error("Choisis un rythme : quotidien, hebdomadaire ou mensuel.");
+    const start = String(value.start || "").trim();
+    if (!ISO.test(start)) throw new Error("Donne une date de d\xE9but \xE0 la r\xE9currence.");
+    const every = Math.max(1, int(value.every) || 1);
+    const days2 = pattern === "Weekly" ? (value.days || []).map(int).filter((d, i, all) => d >= 1 && d <= 7 && all.indexOf(d) === i).sort() : [];
+    if (pattern === "Weekly" && !days2.length) days2.push(weekday(start));
+    const until = String(value.until || "").trim();
+    const count = int(value.count);
+    const rule = { pattern, every, days: days2, start, count: 0, until: "", duration: Math.max(1, int(value.duration) || 1) };
+    if (ISO.test(until) && !(count > 0)) {
+      if (until < start) throw new Error("La fin de la r\xE9currence pr\xE9c\xE8de son d\xE9but.");
+      rule.until = until;
+    } else {
+      if (!(count >= 1)) throw new Error("Indique quand la r\xE9currence s'arr\xEAte : un nombre d'occurrences ou une date.");
+      if (count > MAX_OCCURRENCES) throw new Error(`${MAX_OCCURRENCES} occurrences au plus par s\xE9rie.`);
+      rule.count = count;
+    }
+    const dates = occurrenceDates(rule, cal);
+    if (!dates.length) throw new Error("Ce rythme ne donne aucune occurrence entre le d\xE9but et la fin.");
+    if (rule.until && dates.length > MAX_OCCURRENCES) {
+      throw new Error(`Cette plage donne plus de ${MAX_OCCURRENCES} occurrences : rapproche la date de fin.`);
+    }
+    return rule;
+  }
+  function occurrenceDates(rule, cal) {
+    const limit = rule.count > 0 ? Math.min(rule.count, MAX_OCCURRENCES) : MAX_OCCURRENCES + 1;
+    const inRange = (iso) => !rule.until || iso <= rule.until;
+    const out = [];
+    const push = (iso) => {
+      const i = cal.startIdx(iso);
+      const day = i === null ? iso : cal.fromIdx(i);
+      if (out[out.length - 1] !== day) out.push(day);
+    };
+    if (rule.pattern === "Daily") {
+      const first = cal.startIdx(rule.start);
+      for (let i = first === null ? 0 : first; out.length < limit; i += rule.every) {
+        const iso = cal.fromIdx(i);
+        if (!inRange(iso)) break;
+        push(iso);
+      }
+    } else if (rule.pattern === "Weekly") {
+      const monday = addDaysIso(rule.start, 1 - weekday(rule.start));
+      for (let w = 0; out.length < limit; w += rule.every) {
+        const base = addDaysIso(monday, 7 * w);
+        if (!inRange(base)) break;
+        for (const d of rule.days) {
+          const iso = addDaysIso(base, d - 1);
+          if (iso < rule.start) continue;
+          if (!inRange(iso) || out.length >= limit) break;
+          push(iso);
+        }
+      }
+    } else {
+      const s3 = parse(rule.start);
+      for (let k = 0; out.length < limit; k += rule.every) {
+        const month = s3.getUTCMonth() + k;
+        const last = new Date(Date.UTC(s3.getUTCFullYear(), month + 1, 0)).getUTCDate();
+        const iso = format(new Date(Date.UTC(s3.getUTCFullYear(), month, Math.min(s3.getUTCDate(), last))));
+        if (!inRange(iso)) break;
+        push(iso);
+      }
+    }
+    return out;
+  }
+  function occurrenceEnd(start, duration, cal) {
+    const s3 = cal.startIdx(start);
+    return s3 === null ? start : cal.fromIdx(s3 + Math.max(1, duration) - 1);
+  }
+  function occurrenceTitle(seriesTitle, n) {
+    return `${String(seriesTitle || "").trim()} ${n}`;
+  }
+  function planSeries(seriesId, title, rule, children, cal) {
+    const mine = children.filter((c) => c.mark && c.mark.series === seriesId);
+    const started = mine.filter((c) => !c.untouched);
+    const free = mine.filter((c) => c.untouched);
+    const plan = { create: [], remove: [], refresh: [] };
+    const kept = /* @__PURE__ */ new Set();
+    occurrenceDates(rule, cal).slice(0, MAX_OCCURRENCES).forEach((start, i) => {
+      const n = i + 1;
+      const end = occurrenceEnd(start, rule.duration, cal);
+      const name = occurrenceTitle(title, n);
+      const done = started.find((c) => c.start === start);
+      const same = done || free.find((c) => !kept.has(c.id) && c.start === start && c.end === end);
+      if (same) {
+        kept.add(same.id);
+        if (!done) plan.refresh.push({ id: same.id, title: name, n });
+        return;
+      }
+      plan.create.push({ n, title: name, start, end });
+    });
+    plan.remove = free.filter((c) => !kept.has(c.id)).map((c) => c.id);
+    return plan;
+  }
+  function beyondPushHorizon(due, today2) {
+    return ISO.test(due || "") && ISO.test(today2 || "") && due > addDaysIso(today2, PUSH_HORIZON_DAYS);
+  }
+
   // src/model/task.ts
   var TASK_STATES = ["Not started", "In progress", "Waiting", "Blocked", "Done"];
   var DONE = "Done";
@@ -7899,6 +8160,7 @@ ${stack}`
     locked: s("locked"),
     type: s("type"),
     frequency: s("frequency"),
+    recurrence: { column: "recurrence", type: "json", autoCreate: true },
     source: s("source"),
     sourceId: s("sourceId"),
     sourceUrl: s("sourceUrl"),
@@ -7947,6 +8209,8 @@ ${stack}`
       locked: isLocked(e),
       type: e.type || "",
       frequency: e.frequency || "",
+      series: isSeriesRule(e.recurrence) ? e.recurrence : null,
+      occurrence: isOccurrenceMark(e.recurrence) ? e.recurrence : null,
       source: e.source || "",
       sourceUrl: e.sourceUrl || "",
       googleTaskLinked: /^GTASK:/.test(e.sourceId || ""),
@@ -8000,7 +8264,6 @@ ${stack}`
     if (has("milestone")) patch.milestone = !!input.milestone;
     if (has("locked")) patch.locked = input.locked ? "yes" : "no";
     if (has("type")) patch.type = normalizeChoice("type", String(input.type || ""));
-    if (has("frequency")) patch.frequency = normalizeChoice("frequency", String(input.frequency || ""));
     if (has("links")) patch.links = formatLinks(input.links || []);
     if (patch.start && patch.end && patch.end < patch.start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
     return patch;
@@ -8300,10 +8563,10 @@ ${stack}`
     return days2.length ? days2 : DEFAULT_WORKING_DAYS.slice();
   }
   var formatWorkingDays = (days2) => parseWorkingDays(days2).join(",");
-  var DAY_MS = 864e5;
+  var DAY_MS2 = 864e5;
   function dayNum(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS : null;
+    return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS2 : null;
   }
   function workCalendar(workingDays) {
     const days2 = workingDays ? parseWorkingDays(workingDays) : WEEKDAYS.slice();
@@ -8330,7 +8593,7 @@ ${stack}`
         const rem = i - weeks * perWeek;
         let r = 0;
         while (!(works[r] && prefix[r] === rem)) r++;
-        return new Date((weeks * 7 + r - 3) * DAY_MS).toISOString().slice(0, 10);
+        return new Date((weeks * 7 + r - 3) * DAY_MS2).toISOString().slice(0, 10);
       }
     };
   }
@@ -8406,6 +8669,11 @@ ${stack}`
       version: 4,
       summary: "Onglet \xAB Settings \xBB (r\xE9glages du projet : jours travaill\xE9s).",
       apply: (ops) => ops.ensureColumns(SETTINGS_SHEET, SETTINGS_HEADERS)
+    },
+    {
+      version: 5,
+      summary: "Tasks : colonne \xAB recurrence \xBB (s\xE9ries de t\xE2ches r\xE9currentes).",
+      apply: (ops) => ops.ensureColumns(TASKS_SHEET, ["recurrence"])
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -9145,6 +9413,7 @@ ${stack}`
       locked: "",
       type: "",
       frequency: "",
+      recurrence: null,
       source: GOOGLE_TASKS_SOURCE,
       sourceId: gtaskSourceId(task.listId, task.id),
       sourceUrl: task.sourceUrl,
@@ -9154,11 +9423,6 @@ ${stack}`
       updatedBy: owner.email,
       status: "active"
     };
-  }
-  function nextSourceUrl(previous, newTaskUrl) {
-    const prev = String(previous || "");
-    if (prev && !/^https:\/\/tasks\.google\.com\//.test(prev)) return prev;
-    return newTaskUrl || prev;
   }
   function inboxTasks(tasks, byList, known, dismissed) {
     return tasks.filter((t) => {
@@ -9180,7 +9444,7 @@ ${stack}`
       if (row.deleted || row.done || !row.title.trim()) return;
       const title = pushTitle(input.code, row.title);
       if (!row.sourceId) {
-        if (row.mine && !row.hasChildren) plan.toInsert.push({ id: row.id, title, notes: row.description || "", due: row.due || "" });
+        if (row.mine && !row.hasChildren && !row.later) plan.toInsert.push({ id: row.id, title, notes: row.description || "", due: row.due || "" });
         return;
       }
       const link = parseGtaskSourceId(row.sourceId);
@@ -9191,103 +9455,6 @@ ${stack}`
       }
     });
     return plan;
-  }
-
-  // src/shared/recurrence.ts
-  var STEPS = ["Daily", "Weekly", "Monthly"];
-  var pad2 = (n) => String(n).padStart(2, "0");
-  function parse(iso) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
-  }
-  function format(d) {
-    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
-  }
-  function addDays(d, days2) {
-    return new Date(d.getTime() + days2 * 864e5);
-  }
-  function addMonths(base, k) {
-    const year = base.getUTCFullYear();
-    const month = base.getUTCMonth() + k;
-    const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-    return new Date(Date.UTC(year, month, Math.min(base.getUTCDate(), last)));
-  }
-  function nextWorkingDay(d) {
-    let next = addDays(d, 1);
-    while (next.getUTCDay() === 0 || next.getUTCDay() === 6) next = addDays(next, 1);
-    return next;
-  }
-  function recurrenceStep(frequency) {
-    return STEPS.find((s3) => s3 === (frequency || "").trim()) || null;
-  }
-  function nextDueDate(frequency, dueDate, today2) {
-    const step = recurrenceStep(frequency);
-    const now = parse(today2);
-    if (!step || !now) return "";
-    const base = parse(normalizeDueDate(dueDate)) || now;
-    let next = base;
-    for (let k = 1; k === 1 || next.getTime() <= now.getTime(); k++) {
-      if (step === "Daily") next = nextWorkingDay(next);
-      else if (step === "Weekly") next = addDays(base, 7 * k);
-      else next = addMonths(base, k);
-    }
-    return format(next);
-  }
-  function planNextOccurrences(done, all, today2) {
-    const key = (a, due) => `${(a.projectCode || "").trim().toLowerCase()}|${(a.description || "").trim().toLowerCase()}|${due}`;
-    const open = new Set(all.filter((a) => !a.done).map((a) => key(a, normalizeDueDate(a.dueDate))));
-    const out = [];
-    done.forEach((a) => {
-      const dueDate = nextDueDate(a.frequency, a.dueDate, today2);
-      if (!dueDate) return;
-      const k = key(a, dueDate);
-      if (open.has(k)) return;
-      open.add(k);
-      out.push({ fromId: a.id, dueDate });
-    });
-    return out;
-  }
-
-  // src/model/occurrence.ts
-  function lite(t) {
-    return { id: t.id, projectCode: t.parentId || "", description: t.title, frequency: t.frequency, dueDate: normalizeDueDate(t.due), done: isDone(t.state) };
-  }
-  function planOccurrences(doneIds, all, today2) {
-    const live = all.filter((t) => t.status !== "deleted");
-    const done = doneIds.map((id) => live.find((t) => t.id === id)).filter((t) => !!t && !!recurrenceStep(t.frequency));
-    if (!done.length) return [];
-    return planNextOccurrences(done.map(lite), live.map(lite), today2);
-  }
-  function occurrenceOf(from, dueDate, by) {
-    return {
-      parentId: from.parentId || "",
-      title: from.title,
-      description: from.description || "",
-      state: "Not started",
-      priority: from.priority,
-      owner: from.owner,
-      ownerPeople: from.ownerPeople,
-      tags: (from.tags || []).slice(),
-      inPlanning: false,
-      start: "",
-      end: "",
-      due: dueDate,
-      progress: null,
-      order: from.order,
-      dependencies: [],
-      milestone: false,
-      locked: "",
-      type: from.type || "",
-      frequency: from.frequency,
-      source: "",
-      sourceId: "",
-      sourceUrl: "",
-      tasksAccount: "",
-      links: from.links || "",
-      createdBy: by,
-      updatedBy: by,
-      status: "active"
-    };
   }
 
   // src/service/google-tasks.ts
@@ -9381,27 +9548,43 @@ ${stack}`
     });
     return out;
   }
-  function createNextOccurrences(repo, all, doneIds, by, today2) {
-    const plan = planOccurrences(doneIds, all, today2);
-    if (!plan.length) return [];
-    const account = tasksAccount();
-    return repo.insertMany(plan.map((p) => {
-      const from = all.find((t) => t.id === p.fromId);
-      const next = occurrenceOf(from, p.dueDate, by);
-      const link = parseGtaskSourceId(from.sourceId);
-      if (link && ownsLinkedTask(from.tasksAccount, account)) {
-        try {
-          const created = insertGoogleTask(link.listId, { title: from.title, notes: from.description || "", due: p.dueDate });
-          next.source = GOOGLE_TASKS_SOURCE;
-          next.sourceId = gtaskSourceId(link.listId, created.id);
-          next.sourceUrl = nextSourceUrl(from.sourceUrl, created.sourceUrl);
-          next.tasksAccount = account;
-        } catch (e) {
-          console.warn(`Google Task non cr\xE9\xE9e pour l'occurrence suivante de ${from.id} : ${e}`);
-        }
-      }
-      return next;
-    }));
+
+  // src/model/occurrence.ts
+  function occurrenceLite(t) {
+    const untouched = String(t.state || "").trim().toLowerCase() === "not started" && !(Number(t.progress) > 0);
+    return { id: t.id, title: t.title, start: t.start || "", end: t.end || "", untouched, mark: isOccurrenceMark(t.recurrence) ? t.recurrence : null };
+  }
+  function occurrenceOf(series, occ, order, by) {
+    return {
+      parentId: series.id,
+      title: occ.title,
+      description: series.description || "",
+      state: "Not started",
+      priority: series.priority,
+      owner: series.owner,
+      ownerPeople: series.ownerPeople,
+      tags: (series.tags || []).slice(),
+      inPlanning: !!series.inPlanning,
+      start: occ.start,
+      end: occ.end,
+      due: occ.end,
+      progress: null,
+      order,
+      dependencies: [],
+      milestone: false,
+      locked: "",
+      type: series.type || "",
+      frequency: "",
+      recurrence: { series: series.id, n: occ.n },
+      source: "",
+      sourceId: "",
+      sourceUrl: "",
+      tasksAccount: "",
+      links: series.links || "",
+      createdBy: by,
+      updatedBy: by,
+      status: "active"
+    };
   }
 
   // src/service/tasks.ts
@@ -9485,7 +9668,9 @@ ${stack}`
       if (parentId && !parent) throw new Error("T\xE2che parente introuvable.");
       if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plut\xF4t une liste de contr\xF4le \xE0 \xAB ${parent.title} \xBB.`);
       const inPlanning = input.inPlanning !== void 0 ? !!input.inPlanning : defaultInPlanning(input.origin || "kanban", parent);
+      const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;
       const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), input, void 0, tasks, inPlanning, cal), inPlanning);
+      if (rule) Object.assign(patch, seriesPatch(rule, cal));
       const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
       const by = me();
@@ -9501,6 +9686,7 @@ ${stack}`
       });
       const log = [{ taskId: created.id, change: { field: "created", before: "", after: created.title } }];
       if (parent && inPlanning) log.push(...applyPlanning(repo, tasks, planningChanges(tree, parent.id, true), by));
+      if (rule) log.push(...applySeries(repo, created, by, cal));
       const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by, cal) : { log: [], count: 0, self: void 0 };
       log.push(...placed.log);
       logChanges(workbookId, log);
@@ -9516,7 +9702,11 @@ ${stack}`
       const { parentId: _p, inPlanning: _i, ...rest } = input;
       const planned = input.inPlanning !== void 0 ? !!input.inPlanning : !!current.inPlanning;
       const all = repo.findAll();
+      const hasRecurrence = Object.prototype.hasOwnProperty.call(input, "recurrence");
+      const rule = hasRecurrence && input.recurrence ? seriesRule(input.recurrence, depthFor(all, id), false, cal, current, all) : null;
       const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
+      if (rule) Object.assign(patch, seriesPatch(rule, cal));
+      else if (hasRecurrence && isSeriesRule(current.recurrence)) Object.assign(patch, { recurrence: null, frequency: "" });
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
@@ -9543,18 +9733,60 @@ ${stack}`
       log.push(...pushed.log);
       if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
       const done = isDone(updated.state);
-      let next;
-      if (done !== isDone(current.state)) {
-        pushLinkedDone(updated, done);
-        if (done) next = createNextOccurrences(repo, repo.findAll(), [id], by, today())[0];
-        if (next) log.push({ taskId: next.id, change: { field: "created", before: "", after: next.title } });
-      }
+      if (done !== isDone(current.state)) pushLinkedDone(updated, done);
+      if (rule) log.push(...applySeries(repo, updated, by, cal));
       logChanges(workbookId, log);
       const res = { task: toPayload(updated) };
-      if (next) res.next = toPayload(next);
+      if (rule) res.occurrences = repo.findAll().filter((t) => isOccurrenceMark(t.recurrence) && t.recurrence.series === id).length;
       if (pushed.count) res.rescheduled = pushed.count;
       return res;
     });
+  }
+  function depthFor(all, id) {
+    return depthOf(buildTree(all.map((t) => toNode(toPayload(t)))), id);
+  }
+  function seriesRule(input, depth, milestone, cal, current, all = []) {
+    if (depth >= MAX_DEPTH) throw new Error("Une t\xE2che r\xE9currente porte ses occurrences en sous-t\xE2ches : elle ne peut pas \xEAtre au quatri\xE8me niveau.");
+    if (milestone || current && current.milestone) throw new Error("Un jalon ne peut pas \xEAtre r\xE9current.");
+    if (current && isOccurrenceMark(current.recurrence)) throw new Error("Une occurrence ne peut pas porter elle-m\xEAme une r\xE9currence.");
+    if (current && !isSeriesRule(current.recurrence) && all.some((t) => t.parentId === current.id && t.status !== "deleted")) {
+      throw new Error("Cette t\xE2che a d\xE9j\xE0 des sous-t\xE2ches : cr\xE9e plut\xF4t la t\xE2che r\xE9currente \xE0 c\xF4t\xE9.");
+    }
+    return normalizeRule(input, cal);
+  }
+  function seriesPatch(rule, cal) {
+    const dates = occurrenceDates(rule, cal);
+    const end = occurrenceEnd(dates[dates.length - 1], rule.duration, cal);
+    return { recurrence: rule, frequency: rule.pattern, milestone: false, start: dates[0], end, due: end };
+  }
+  function applySeries(repo, series, by, cal) {
+    const rule = series.recurrence;
+    const kids = repo.findAll().filter((t) => t.parentId === series.id);
+    const plan = planSeries(series.id, series.title, rule, kids.map(occurrenceLite), cal);
+    const log = [];
+    if (plan.remove.length) {
+      repo.updateMany(plan.remove.map((id) => ({ id, status: "deleted", updatedBy: by })));
+      removeLinkedTasks(kids.filter((k) => plan.remove.indexOf(k.id) >= 0));
+      plan.remove.forEach((id) => log.push({ taskId: id, change: { field: "deleted", before: "", after: "1" } }));
+    }
+    if (plan.refresh.length) {
+      repo.updateMany(plan.refresh.map((r) => ({
+        id: r.id,
+        title: r.title,
+        recurrence: { series: series.id, n: r.n },
+        owner: series.owner,
+        ownerPeople: series.ownerPeople,
+        tags: (series.tags || []).slice(),
+        priority: series.priority,
+        type: series.type || "",
+        inPlanning: !!series.inPlanning,
+        updatedBy: by
+      })));
+    }
+    if (plan.create.length) {
+      repo.insertMany(plan.create.map((c) => occurrenceOf(series, c, c.n - 1, by))).forEach((t) => log.push({ taskId: t.id, change: { field: "created", before: "", after: t.title } }));
+    }
+    return log;
   }
   function withDurationDates(patch, input, current, all, planned, cal) {
     const merged = { ...current || {}, ...patch };
@@ -9613,6 +9845,10 @@ ${stack}`
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
       const changes = planningChanges(tree, id, !!value);
+      const series = tasks.find((t) => t.id === id);
+      if (value && series && isSeriesRule(series.recurrence)) {
+        tasks.filter((t) => t.parentId === id && !t.inPlanning && isOccurrenceMark(t.recurrence)).forEach((t) => changes.push({ id: t.id, inPlanning: true }));
+      }
       logChanges(workbookId, applyPlanning(repo, tasks, changes, me()));
       const ids = changes.map((c) => c.id);
       return repo.findAll().filter((t) => ids.indexOf(t.id) >= 0).map(toPayload);
@@ -9772,7 +10008,7 @@ ${stack}`
   var DISMISSED_KEY = "GTASKS_DISMISSED";
   var MAX_DISMISSED = 500;
   var MAX_PUSH_PER_RUN = 100;
-  var lite2 = (t) => ({
+  var lite = (t) => ({
     id: t.id,
     sourceId: t.sourceId || "",
     done: isDone(t.state),
@@ -9848,7 +10084,7 @@ ${stack}`
     if (list && list.id !== saved) userProps().setProperty(OUT_LIST_KEY, list.id);
     return list;
   }
-  function pushRows(rows, account) {
+  function pushRows(rows, account, day) {
     const parents = /* @__PURE__ */ new Set();
     rows.forEach((r) => {
       if (r.status !== "deleted" && r.parentId) parents.add(r.parentId);
@@ -9863,7 +10099,8 @@ ${stack}`
       sourceId: r.sourceId || "",
       tasksAccount: r.tasksAccount || "",
       mine: ownersOf(r).some((o) => String(o.email || "").trim().toLowerCase() === account),
-      hasChildren: parents.has(r.id)
+      hasChildren: parents.has(r.id),
+      later: isOccurrenceMark(r.recurrence) && beyondPushHorizon(toPayload(r).due, day)
     }));
   }
   function syncGoogleTasks() {
@@ -9885,7 +10122,6 @@ ${stack}`
         reopenedInApp: 0,
         closedInGoogle: 0,
         reopenedInGoogle: 0,
-        nextOccurrences: 0,
         pushed: 0,
         updatedInGoogle: 0
       };
@@ -9896,7 +10132,7 @@ ${stack}`
         withLock(() => {
           const repo = tasksRepo(p.entry.workbookId);
           const rows = repo.findAll(true);
-          const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite2), elsewhere: taken(code), outListId: outListId() });
+          const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code), outListId: outListId() });
           const log = [];
           const roots = rows.filter((r) => r.status !== "deleted" && !r.parentId).length;
           const created = repo.insertMany(plan.toCreate.map((t, i) => importedTask(t, owner, roots + i)));
@@ -9918,16 +10154,13 @@ ${stack}`
           const list = Object.keys(patches).map((id) => patches[id]);
           if (list.length) repo.updateMany(list);
           const closed = plan.appUpdates.filter((u) => u.done).map((u) => u.id);
-          const next = closed.length ? createNextOccurrences(repo, repo.findAll(), closed, account, today()) : [];
-          next.forEach((t) => log.push({ taskId: t.id, change: { field: "created", before: "", after: t.title } }));
           logChanges(p.entry.workbookId, log);
-          rowsByCode[code] = rows.concat(created, next);
+          rowsByCode[code] = rows.concat(created);
           googleUpdates = plan.googleUpdates;
           result.created = created.length;
           created.forEach((t) => imported.push({ code, projectName: p.entry.name, id: t.id, title: t.title }));
           result.closedInApp = closed.length;
           result.reopenedInApp = plan.appUpdates.length - closed.length;
-          result.nextOccurrences = next.length;
         });
       } catch (e) {
         errors.push(`${p.entry.name} : ${e.message}`);
@@ -9947,7 +10180,7 @@ ${stack}`
     function pushProject(p, result) {
       const code = p.entry.code;
       const rows = rowsByCode[code] || [];
-      const plan = planPush({ code, account, outListId: outListId(), rows: pushRows(rows, account), tasks: google });
+      const plan = planPush({ code, account, outListId: outListId(), rows: pushRows(rows, account, today()), tasks: google });
       if (!plan.toInsert.length && !plan.toPatch.length) return;
       if (!out && plan.toInsert.length) {
         try {
@@ -10005,7 +10238,6 @@ ${stack}`
       reopenedInApp: sum("reopenedInApp"),
       closedInGoogle: sum("closedInGoogle"),
       reopenedInGoogle: sum("reopenedInGoogle"),
-      nextOccurrences: sum("nextOccurrences"),
       pushed: sum("pushed"),
       updatedInGoogle: sum("updatedInGoogle"),
       inbox: inbox.tasks.length,
