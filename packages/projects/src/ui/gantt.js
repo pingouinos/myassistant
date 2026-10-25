@@ -869,8 +869,15 @@
       if (!used[key]) { used[key] = { label: label, color: color }; order.push(key); }
       return color;
     };
+    // Tag : celui de la tâche, sinon celui de son plus proche parent tagué
+    // (les lignes arrivent parents d'abord). Une barre parente taguée prend sa couleur.
+    var tagOfRow = {};
     rows.forEach(function (r) {
-      if (r.kind === 'parent') { hasParent = true; colors[r.id] = PARENT_COLOR; return; }
+      if (mode !== 'tag') return;
+      tagOfRow[r.id] = ((byId[r.id] || {}).tags || []).map(tagOf).filter(Boolean)[0] || tagOfRow[r.parent] || null;
+    });
+    rows.forEach(function (r) {
+      if (r.kind === 'parent' && !tagOfRow[r.id]) { hasParent = true; colors[r.id] = PARENT_COLOR; return; }
       var task = byId[r.id] || {};
       var none = function () { return note('~none', translate(lang, 'colorNone'), NONE_COLOR); };
       if (mode === 'state') {
@@ -880,7 +887,7 @@
         var p = PRIORITY_COLORS[task.priority] ? task.priority : 'P2';
         colors[r.id] = PRIORITY_COLORS[p];
       } else if (mode === 'tag') {
-        var tag = (task.tags || []).map(tagOf).filter(Boolean)[0];
+        var tag = tagOfRow[r.id];
         colors[r.id] = tag ? note('t:' + tag.key, tag.name, tag.color) : none();
       } else {
         var owner = (r.owners || [])[0];
