@@ -37,7 +37,9 @@ const STRINGS = {
     'filter.searchPlaceholder': 'Rechercher une carte…',
     'filter.button': 'Filtres',
     'filter.clear': 'Tout effacer',
-    'filter.lot': 'Lot',
+    'filter.parent': 'Tâche parente',
+    'filter.parentSearch': 'Chercher une tâche parente…',
+    'filter.parentHint': 'Montre la tâche et toute sa descendance.',
     'filter.tags': 'Tags',
     'filter.priority': 'Priorité',
     'filter.owner': 'Porteur',
@@ -64,7 +66,7 @@ const STRINGS = {
     'task.moved': '« {title} » → {state}',
     'task.root': '— Aucune (niveau 1) —',
     'task.empty': 'Aucune carte',
-    'task.drillHint': 'Lot « {title} » : ses sous-tâches en cartes.',
+    'task.drillHint': '« {title} » : ses sous-tâches en cartes.',
     'task.subtaskCount': '{done}/{total} sous-tâches terminées',
     'task.lateOutside': '{n} sous-tâche(s) hors planning en retard',
     'task.inPlanning': 'Au planning',
@@ -241,7 +243,9 @@ const STRINGS = {
     'filter.searchPlaceholder': 'Search cards…',
     'filter.button': 'Filters',
     'filter.clear': 'Clear all',
-    'filter.lot': 'Lot',
+    'filter.parent': 'Parent task',
+    'filter.parentSearch': 'Find a parent task…',
+    'filter.parentHint': 'Shows the task and everything below it.',
     'filter.tags': 'Tags',
     'filter.priority': 'Priority',
     'filter.owner': 'Owner',
@@ -268,7 +272,7 @@ const STRINGS = {
     'task.moved': '"{title}" → {state}',
     'task.root': '— None (level 1) —',
     'task.empty': 'No cards',
-    'task.drillHint': 'Lot "{title}": its subtasks as cards.',
+    'task.drillHint': '"{title}": its subtasks as cards.',
     'task.subtaskCount': '{done}/{total} subtasks done',
     'task.lateOutside': '{n} late subtask(s) outside the plan',
     'task.inPlanning': 'In the plan',
@@ -524,7 +528,7 @@ let draggedId = null;
 const openedCards = new Set();
 
 const prefs = loadPrefs();
-const filters = { search: '', lots: [], tags: [], priorities: [], owners: [] };
+const filters = { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
 
 function loadPrefs() {
   try {
@@ -595,11 +599,6 @@ function depthOf(task) {
 function heightOf(id) {
   const k = kids(id);
   return k.length ? 1 + Math.max.apply(null, k.map(c => heightOf(c.id))) : 1;
-}
-
-function rootOf(task) {
-  const a = ancestorsOf(task);
-  return a.length ? a[0] : task;
 }
 
 function isDone(task) {
@@ -812,14 +811,13 @@ function tagByName(name) {
 }
 
 function renderFilters() {
-  const lots = tree.roots.slice().sort(byOrder);
   const owners = new Map();
   board.tasks.forEach(task => (task.owners || []).forEach(p => owners.set(p.name.toLowerCase(), p.name)));
   const tagNames = new Map();
   board.tags.forEach(x => tagNames.set(x.name.toLowerCase(), x.name));
   board.tasks.forEach(task => (task.tags || []).forEach(n => { if (!tagNames.has(n.toLowerCase())) tagNames.set(n.toLowerCase(), n); }));
 
-  renderFilterList('lotMenu', 'lots', lots.map(l => ({ value: l.id, html: escapeHtml(l.title) })));
+  renderParentFilter();
   renderFilterList('tagMenu', 'tags', [...tagNames.values()].sort().map(n => ({ value: n, html: tagChip(n, 'chip-sm') })));
   renderFilterList('priorityMenu', 'priorities', PRIORITIES.map(p => ({ value: p, html: escapeHtml(t('priority.' + p)) })));
   renderFilterList('ownerMenu', 'owners', [{ value: '', html: `<em>${escapeHtml(t('filter.noOwner'))}</em>` }]
@@ -827,22 +825,62 @@ function renderFilters() {
   updateFilterCount();
 }
 
-function renderFilterList(id, key, items) {
+/** Tâches qui ont des sous-tâches, dans l'ordre de l'arbre, avec leur niveau (0 = lot). */
+function parentTasks() {
+  const out = [];
+  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
+    if (!kids(x.id).length) return;
+    out.push({ task: x, depth });
+    walk(kids(x.id), depth + 1);
+  });
+  walk(tree.roots, 0);
+  return out;
+}
+
+/**
+ * Filtre « Tâche parente » : n'importe quel parent, à tout niveau, indenté
+ * comme l'arbre. La recherche garde les ancêtres des résultats pour situer
+ * une sous-tâche au nom ambigu ; une case cochée reste toujours visible.
+ */
+function renderParentFilter() {
+  const all = parentTasks();
+  const q = filters.parentSearch.trim().toLowerCase();
+  let shown = all;
+  if (q) {
+    const keep = new Set();
+    all.forEach(p => {
+      if (p.task.title.toLowerCase().indexOf(q) < 0 && filters.parents.indexOf(p.task.id) < 0) return;
+      keep.add(p.task.id);
+      ancestorsOf(p.task).forEach(a => keep.add(a.id));
+    });
+    shown = all.filter(p => keep.has(p.task.id));
+  }
+  renderFilterList('parentMenu', 'parents', shown.map(p => ({
+    value: p.task.id,
+    depth: p.depth,
+    html: escapeHtml(p.task.title)
+  })), all.map(p => p.task.id));
+}
+
+function renderFilterList(id, key, items, known) {
   const box = document.getElementById(id);
-  // Un filtre sur une valeur disparue (lot supprimé) est oublié.
-  filters[key] = filters[key].filter(v => items.some(i => i.value === v));
+  // Un filtre sur une valeur disparue (tâche supprimée) est oublié.
+  const valid = known || items.map(i => i.value);
+  filters[key] = filters[key].filter(v => valid.indexOf(v) >= 0);
   box.innerHTML = items.length
-    ? items.map(i => `<label class="filter-item"><input type="checkbox" value="${escapeHtml(i.value)}"${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> ${i.html}</label>`).join('')
+    ? items.map(i => `<label class="filter-item"${i.depth ? ` style="padding-left:${6 + i.depth * 16}px"` : ''}><input type="checkbox" value="${escapeHtml(i.value)}"${filters[key].indexOf(i.value) >= 0 ? ' checked' : ''}> ${i.html}</label>`).join('')
     : `<div class="filter-empty">${escapeHtml(t('filter.empty'))}</div>`;
   box.querySelectorAll('input').forEach(input => input.addEventListener('change', () => {
-    filters[key] = [...box.querySelectorAll('input:checked')].map(c => c.value);
+    const here = [...box.querySelectorAll('input')].map(c => c.value);
+    // Les cases masquées par la recherche gardent leur état.
+    filters[key] = filters[key].filter(v => here.indexOf(v) < 0).concat([...box.querySelectorAll('input:checked')].map(c => c.value));
     updateFilterCount();
     render();
   }));
 }
 
 function updateFilterCount() {
-  const n = filters.lots.length + filters.tags.length + filters.priorities.length + filters.owners.length;
+  const n = filters.parents.length + filters.tags.length + filters.priorities.length + filters.owners.length;
   document.getElementById('filterCount').textContent = n ? String(n) : '';
   document.getElementById('btnFilters').classList.toggle('has-filters', n > 0);
 }
@@ -861,8 +899,14 @@ function matchesSelf(task) {
   return true;
 }
 
-function inLots(task) {
-  return !filters.lots.length || filters.lots.indexOf(rootOf(task).id) >= 0;
+/** La tâche est une tâche parente filtrée ou l'une de ses descendantes. */
+function inScope(task) {
+  return !filters.parents.length || [task].concat(ancestorsOf(task)).some(a => filters.parents.indexOf(a.id) >= 0);
+}
+
+/** Tâches parentes filtrées qui ne sont pas déjà sous une autre tâche filtrée. */
+function scopeTops() {
+  return filters.parents.map(id => tree.byId.get(id)).filter(x => x && !ancestorsOf(x).some(a => filters.parents.indexOf(a.id) >= 0));
 }
 
 /** Une carte reste visible si elle ou l'une de ses sous-tâches correspond. */
@@ -888,18 +932,20 @@ function compareCards(a, b) {
 
 /**
  * Cartes du tableau selon l'affichage des sous-tâches :
- * - replié/déplié : les tâches de premier niveau, ou les enfants directs du lot
- *   quand un seul lot est filtré (on « entre » dans le lot, comme une liste ClickUp) ;
+ * - replié/déplié : les tâches de premier niveau, ou les enfants directs de la tâche
+ *   quand une seule tâche parente est filtrée (on « entre » dedans, comme une liste ClickUp) ;
  * - en cartes : chaque tâche, avec son fil d'Ariane.
  */
 function boardCards() {
-  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inLots(x) && matchesSelf(x));
-  const top = drillLot() ? kids(drillLot().id) : tree.roots.filter(inLots);
+  if (prefs.subtaskMode === 'separate') return board.tasks.filter(x => inScope(x) && matchesSelf(x));
+  const top = drillParent() ? kids(drillParent().id) : filters.parents.length ? scopeTops() : tree.roots;
   return top.filter(matchesBranch);
 }
 
-function drillLot() {
-  return prefs.subtaskMode !== 'separate' && filters.lots.length === 1 ? tree.byId.get(filters.lots[0]) : null;
+function drillParent() {
+  if (prefs.subtaskMode === 'separate') return null;
+  const tops = scopeTops();
+  return tops.length === 1 ? tops[0] : null;
 }
 
 // --- Rendu ----------------------------------------------------------------------
@@ -930,7 +976,7 @@ function switchView(view, force) {
 function renderKanban() {
   const view = document.getElementById('kanbanView');
   const cards = boardCards();
-  const lot = drillLot();
+  const lot = drillParent();
   view.innerHTML = '';
   view.classList.toggle('readonly', !canEdit());
   if (lot) {
@@ -986,7 +1032,7 @@ function cardElement(task) {
   card.className = `card prio-${task.priority}${isDone(task) ? ' card-done' : ''}`;
   card.dataset.id = task.id;
   card.setAttribute('draggable', canEdit() ? 'true' : 'false');
-  const crumbs = prefs.subtaskMode === 'separate' || drillLot() ? ancestorsOf(task).filter(a => a !== drillLot()) : [];
+  const crumbs = prefs.subtaskMode === 'separate' || drillParent() ? ancestorsOf(task).filter(a => a !== drillParent()) : [];
   card.innerHTML = `
     ${crumbs.length ? `<div class="card-crumbs">${crumbs.map(a => escapeHtml(a.title)).join(' › ')}</div>` : ''}
     ${(task.tags || []).length ? `<div class="card-labels">${task.tags.map(n => tagChip(n, 'chip-sm')).join('')}</div>` : ''}
@@ -1130,7 +1176,11 @@ function renderGantt() {
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
   }
-  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inLots(x)) });
+  // Les ancêtres des tâches filtrées restent affichés : ils situent la branche
+  // et gardent la couleur de son lot.
+  const context = new Set();
+  scopeTops().forEach(x => ancestorsOf(x).forEach(a => context.add(a.id)));
+  const visible = Object.assign({}, board, { tasks: board.tasks.filter(x => inScope(x) || context.has(x.id)) });
   G.render(visible);
 }
 
@@ -2488,6 +2538,7 @@ function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; render(); });
+  document.getElementById('parentSearch').addEventListener('input', e => { filters.parentSearch = e.target.value; renderParentFilter(); });
   document.getElementById('btnFilters').addEventListener('click', e => {
     e.stopPropagation();
     document.getElementById('filterPanel').classList.toggle('show');
@@ -2495,7 +2546,7 @@ function wireEvents() {
   document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
   document.getElementById('btnClearFilters').addEventListener('click', () => {
-    filters.lots = []; filters.tags = []; filters.priorities = []; filters.owners = [];
+    filters.parents = []; filters.parentSearch = ''; document.getElementById('parentSearch').value = ''; filters.tags = []; filters.priorities = []; filters.owners = [];
     renderFilters();
     render();
   });
@@ -2503,7 +2554,7 @@ function wireEvents() {
   document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
-  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillLot() ? drillLot().id : '' }));
+  document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
