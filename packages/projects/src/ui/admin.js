@@ -36,6 +36,8 @@ const STRINGS = {
     'admin.addTag': 'Ajouter',
     'admin.noTags': 'Aucun tag.',
     'admin.confirmRemoveTag': 'Retirer le tag « {name} » ?',
+    'admin.changeColor': 'Changer la couleur',
+    'admin.customColor': 'Couleur personnalisée',
     'admin.workingDays': 'Jours travaillés',
     'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
     'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
@@ -100,6 +102,8 @@ const STRINGS = {
     'admin.addTag': 'Add',
     'admin.noTags': 'No tags.',
     'admin.confirmRemoveTag': 'Remove tag "{name}"?',
+    'admin.changeColor': 'Change colour',
+    'admin.customColor': 'Custom colour',
     'admin.workingDays': 'Working days',
     'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
     'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
@@ -234,6 +238,7 @@ function boot() {
   wire();
   run('getSession').then(s => {
     sessionInfo = s;
+    resetNewProjectColor();
     document.getElementById('adminLoading').hidden = true;
     if (s.setupError) { showError(s.setupError); return; }
     const managed = s.projects.filter(p => p.role === 'admin');
@@ -323,17 +328,22 @@ function saveWorkingDays(e) {
   }, err => { setBusy(btn, false); failure(err); renderWorkingDays(); });
 }
 
+function resetNewProjectColor() {
+  mountColorPicker(document.getElementById('newProjectColor'), nextFreeColor(((sessionInfo && sessionInfo.projects) || []).map(p => p.color)));
+}
+
 function createProject(e) {
   e.preventDefault();
   const code = document.getElementById('newProjectCode').value.trim();
   const name = document.getElementById('newProjectName').value.trim();
-  const color = document.getElementById('newProjectColor').value;
-  const btn = e.target.querySelector('button');
+  const color = document.getElementById('newProjectColor').dataset.value;
+  const btn = e.target.querySelector('button[type=submit]');
   if (btn.disabled) return;
   setBusy(btn, true);
   run('createProject', { code, name, color }).then(project => {
     setBusy(btn, false);
     e.target.reset();
+    resetNewProjectColor();
     showToast(t('admin.projectCreated', { code: project.code }));
     return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });
   }, err => { setBusy(btn, false); failure(err); });
@@ -378,31 +388,103 @@ function saveMember(email, role) {
   return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
 }
 
+// --- Couleurs -------------------------------------------------------------------
+
+// Les 8 premières sont celles du Gantt (gantt.js), puis des teintes plus
+// claires pour varier les tags ; « + » ouvre le sélecteur libre du navigateur.
+const COLOR_PALETTE = [
+  '#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948',
+  '#00a3bf', '#8f7ee7', '#a54800', '#8590a2',
+  '#9fc5f8', '#ffc8a8', '#a7e3c4', '#fbe08a', '#f5c6dc', '#d3d6dc',
+];
+
+/** Texte noir ou blanc selon la couleur de fond (même règle que client.js). */
+function contrastText(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#1f2937';
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#1f2937' : '#ffffff';
+}
+
+/** Première couleur de la palette pas encore prise, pour proposer un tag distinct. */
+function nextFreeColor(used) {
+  const taken = new Set(used.map(c => String(c || '').toLowerCase()));
+  return COLOR_PALETTE.find(c => !taken.has(c)) || COLOR_PALETTE[0];
+}
+
+/**
+ * Pastilles de la palette + « + » pour une couleur libre, dans `host`.
+ * La valeur courante est dans host.dataset.value ; onPick est appelé à chaque choix.
+ */
+function mountColorPicker(host, value, onPick) {
+  const current = String(value || '').toLowerCase();
+  const custom = current && !COLOR_PALETTE.includes(current);
+  host.dataset.value = current;
+  host.innerHTML = COLOR_PALETTE.map(c => `<button type="button" class="color-swatch${c === current ? ' selected' : ''}" data-color="${c}" style="background:${c}" title="${c}"></button>`).join('')
+    + `<label class="color-swatch color-swatch-custom${custom ? ' selected' : ''}" title="${escapeHtml(t('admin.customColor'))}"${custom ? ` style="background:${escapeHtml(current)}"` : ''}><span${custom ? ' hidden' : ''}>+</span>`
+    + `<input type="color" value="${escapeHtml(custom ? current : '#4f8cff')}"></label>`;
+  const pick = color => {
+    host.dataset.value = color;
+    host.querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('selected', b.dataset.color === color));
+    const customBtn = host.querySelector('.color-swatch-custom');
+    const isCustom = !COLOR_PALETTE.includes(color);
+    customBtn.classList.toggle('selected', isCustom);
+    customBtn.style.background = isCustom ? color : '';
+    customBtn.querySelector('span').hidden = isCustom;
+    if (onPick) onPick(color);
+  };
+  host.querySelectorAll('button.color-swatch').forEach(b => b.addEventListener('click', () => pick(b.dataset.color)));
+  // `change` et non `input` : le sélecteur natif envoie un `input` par mouvement de souris.
+  host.querySelector('input[type=color]').addEventListener('change', e => pick(e.target.value.toLowerCase()));
+}
+
+function closeColorPopovers() {
+  document.querySelectorAll('.color-popover').forEach(p => p.remove());
+}
+
 // --- Tags -----------------------------------------------------------------------
 
 function renderTags() {
   const list = document.getElementById('tagsList');
   list.innerHTML = tags.length ? tags.map(tag => `<li>
-      <input type="color" value="${escapeHtml(tag.color || '#dfe1e6')}" data-id="${escapeHtml(tag.id)}">
-      <span class="chip" style="background:${escapeHtml(tag.color || '#dfe1e6')}">${escapeHtml(tag.name)}</span>
+      <button type="button" class="tag-color-btn" data-id="${escapeHtml(tag.id)}" title="${escapeHtml(t('admin.changeColor'))}" style="background:${escapeHtml(tag.color || '#dfe1e6')}"></button>
+      <span class="chip" style="background:${escapeHtml(tag.color || '#dfe1e6')};color:${contrastText(tag.color)}">${escapeHtml(tag.name)}</span>
       <button type="button" class="link-danger" data-remove="${escapeHtml(tag.id)}" data-name="${escapeHtml(tag.name)}">${escapeHtml(t('admin.remove'))}</button>
     </li>`).join('') : `<li class="admin-empty">${escapeHtml(t('admin.noTags'))}</li>`;
   document.getElementById('tagsCount').textContent = '(' + tags.length + ')';
-  list.querySelectorAll('input[type=color]').forEach(input => input.addEventListener('change', () => {
-    const tag = tags.find(x => x.id === input.dataset.id);
-    run('saveTag', selected.code, { id: tag.id, name: tag.name, color: input.value }).then(next => { tags = next; renderTags(); }, failure);
+  list.querySelectorAll('.tag-color-btn').forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const wasOpen = btn.parentElement.querySelector('.color-popover');
+    closeColorPopovers();
+    if (wasOpen) return;
+    const tag = tags.find(x => x.id === btn.dataset.id);
+    const pop = document.createElement('div');
+    pop.className = 'color-popover color-picker';
+    pop.addEventListener('click', ev => ev.stopPropagation());
+    btn.parentElement.appendChild(pop);
+    mountColorPicker(pop, tag.color, color => {
+      closeColorPopovers();
+      if (color === String(tag.color || '').toLowerCase()) return;
+      run('saveTag', selected.code, { id: tag.id, name: tag.name, color }).then(next => { tags = next; renderTags(); }, failure);
+    });
   }));
   list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
     if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;
     run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);
   }));
+  resetNewTagColor();
+}
+
+function resetNewTagColor() {
+  mountColorPicker(document.getElementById('newTagColor'), nextFreeColor(tags.map(x => x.color)));
 }
 
 function addTag(e) {
   e.preventDefault();
   const name = document.getElementById('newTagName').value.trim();
-  const color = document.getElementById('newTagColor').value;
-  const btn = e.target.querySelector('button');
+  const color = document.getElementById('newTagColor').dataset.value;
+  const btn = e.target.querySelector('button[type=submit]');
   if (!name || btn.disabled) return;
   setBusy(btn, true);
   run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });
@@ -521,6 +603,8 @@ function wire() {
     if (selected) { renderMembers(); renderTags(); renderWorkingDays(); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
+  document.addEventListener('click', closeColorPopovers);
+  resetNewProjectColor();
   document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));
   document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
   document.getElementById('memberForm').addEventListener('submit', e => {

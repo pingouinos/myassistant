@@ -49,7 +49,7 @@
       <form id="newProjectForm" class="admin-form">
         <input id="newProjectCode" type="text" required maxlength="32" data-i18n-placeholder="admin.codePlaceholder">
         <input id="newProjectName" type="text" required data-i18n-placeholder="admin.projectNamePlaceholder">
-        <input id="newProjectColor" type="color" value="#0c66e4">
+        <span id="newProjectColor" class="color-picker"></span>
         <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
       </form>
     </section>
@@ -84,7 +84,7 @@
         <ul id="tagsList" class="admin-tags"></ul>
         <form id="tagForm" class="admin-form">
           <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
-          <input id="newTagColor" type="color" value="#16a765">
+          <span id="newTagColor" class="color-picker"></span>
           <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
         </form>
       </details>
