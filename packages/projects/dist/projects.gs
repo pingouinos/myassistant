@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 008af08 — 2026-10-25T08:39:34.015Z
+ * Build   : 41e9e6b — 2026-10-25T09:31:02.088Z
  */
-var BUILD_INFO = { sha: '008af08', date: '2026-10-25T08:39:34.015Z' };
+var BUILD_INFO = { sha: '41e9e6b', date: '2026-10-25T09:31:02.088Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -4754,6 +4754,12 @@ boot();
 .pg-exporting .pg-add { visibility: hidden; }
 
 /* Comparaison \xE0 une version fig\xE9e (comme planner). */
+.pg-color-by { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #44546f; }
+.pg-color-by select { height: 28px; padding: 0 6px; border: 1px solid #dcdfe4; border-radius: 6px; background: #fff; color: #172b4d; font: inherit; font-weight: 500; }
+.pg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid #ebecf0; font-size: 12px; color: #44546f; }
+.pg-legend[hidden] { display: none; }
+.pg-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.pg-legend-swatch { width: 12px; height: 12px; border-radius: 3px; }
 .pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
 .pg-drift-bar[hidden] { display: none; }
 .pg-drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }
@@ -5601,7 +5607,17 @@ boot();
       linkDelete: 'Supprimer le lien',
       linkCancel: 'Annuler',
       linkSave: 'Enregistrer',
-      noLibrary: "La biblioth\xE8que Gantt n'a pas pu \xEAtre charg\xE9e (r\xE9seau ou bloqueur ?)."
+      noLibrary: "La biblioth\xE8que Gantt n'a pas pu \xEAtre charg\xE9e (r\xE9seau ou bloqueur ?).",
+      colorBy: 'Couleur',
+      colorByTitle: 'Colorer les barres selon un crit\xE8re (retenu dans ce navigateur)',
+      'colorMode.lot': 'Par lot',
+      'colorMode.tag': 'Par tag',
+      'colorMode.owner': 'Par responsable',
+      'colorMode.state': 'Par statut',
+      'colorMode.priority': 'Par criticit\xE9',
+      colorNone: 'Aucun',
+      colorParents: 'T\xE2ches parentes',
+      'state.Not started': '\xC0 faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqu\xE9', 'state.Done': 'Termin\xE9'
     },
     en: {
       colTask: 'Task',
@@ -5683,7 +5699,17 @@ boot();
       linkDelete: 'Delete link',
       linkCancel: 'Cancel',
       linkSave: 'Save',
-      noLibrary: 'The Gantt library failed to load (network issue or blocker?).'
+      noLibrary: 'The Gantt library failed to load (network issue or blocker?).',
+      colorBy: 'Colour',
+      colorByTitle: 'Colour the bars by a criterion (remembered in this browser)',
+      'colorMode.lot': 'By group',
+      'colorMode.tag': 'By tag',
+      'colorMode.owner': 'By owner',
+      'colorMode.state': 'By status',
+      'colorMode.priority': 'By criticality',
+      colorNone: 'None',
+      colorParents: 'Parent tasks',
+      'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done'
     }
   };
 
@@ -5702,8 +5728,87 @@ boot();
     return s;
   }
 
+  // ----------------------------------------------------------------------
+  // Couleur des barres selon un crit\xE8re (comme les styles de barre de MS
+  // Project) : lot (par d\xE9faut, palette par lot racine), tag, responsable,
+  // statut ou criticit\xE9 (priorit\xE9 P0 \xE0 P3). Hors mode \xAB lot \xBB, les t\xE2ches
+  // parentes passent en gris fonc\xE9 pour laisser parler les t\xE2ches feuilles.
+  // ----------------------------------------------------------------------
+  var COLOR_MODES = ['lot', 'tag', 'owner', 'state', 'priority'];
+  var PARENT_COLOR = '#44546f';
+  var NONE_COLOR = '#a5adba';
+  var STATE_COLORS = { 'Not started': '#8590a2', 'In progress': '#2a78d6', 'Waiting': '#eda100', 'Blocked': '#e34948', 'Done': '#1baf7a' };
+  var PRIORITY_COLORS = { P0: '#e34948', P1: '#eb6834', P2: '#2a78d6', P3: '#8590a2' };
+
+  function hexColor(c) {
+    var v = String(c || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(v) ? v : '';
+  }
+
+  /**
+   * Couleur de chaque ligne (mapBoard) pour un crit\xE8re, et la l\xE9gende des
+   * valeurs pr\xE9sentes. Une t\xE2che \xE0 plusieurs tags ou responsables prend le
+   * premier.
+   */
+  function colorRows(rows, board, mode, lang) {
+    var colors = {};
+    if (COLOR_MODES.indexOf(mode) < 0 || mode === 'lot') {
+      rows.forEach(function (r) { colors[r.id] = r.color; });
+      return { colors: colors, legend: [] };
+    }
+    var byId = {};
+    (board.tasks || []).forEach(function (task) { byId[task.id] = task; });
+    var tagList = board.tags || [];
+    var tagById = {};
+    tagList.forEach(function (tag, i) {
+      tagById[tag.id] = { name: tag.name, color: hexColor(tag.color) || COLOR_PRESETS[i % COLOR_PRESETS.length] };
+    });
+    var ownerColor = {};
+    var nextOwner = 0;
+    var used = {};
+    var order = [];
+    var hasParent = false;
+    var note = function (key, label, color) {
+      if (!used[key]) { used[key] = { label: label, color: color }; order.push(key); }
+      return color;
+    };
+    rows.forEach(function (r) {
+      if (r.kind === 'parent') { hasParent = true; colors[r.id] = PARENT_COLOR; return; }
+      var task = byId[r.id] || {};
+      var none = function () { return note('~none', translate(lang, 'colorNone'), NONE_COLOR); };
+      if (mode === 'state') {
+        var st = STATE_COLORS[task.state] ? task.state : 'Not started';
+        colors[r.id] = note('s:' + st, translate(lang, 'state.' + st), STATE_COLORS[st]);
+      } else if (mode === 'priority') {
+        var p = PRIORITY_COLORS[task.priority] ? task.priority : 'P2';
+        colors[r.id] = PRIORITY_COLORS[p];
+      } else if (mode === 'tag') {
+        var tagId = (task.tags || []).filter(function (id) { return tagById[id]; })[0];
+        colors[r.id] = tagId ? note('t:' + tagId, tagById[tagId].name, tagById[tagId].color) : none();
+      } else {
+        var owner = (r.owners || [])[0];
+        if (!owner) { colors[r.id] = none(); return; }
+        if (!ownerColor[owner]) ownerColor[owner] = COLOR_PRESETS[nextOwner++ % COLOR_PRESETS.length];
+        colors[r.id] = note('o:' + owner, owner, ownerColor[owner]);
+      }
+    });
+    // L\xE9gende dans un ordre lisible : celui des valeurs (statut, tags), \xAB aucun \xBB en dernier.
+    var rank = function (key) {
+      if (key === '~none') return 1e6;
+      if (key.indexOf('s:') === 0) return Object.keys(STATE_COLORS).indexOf(key.slice(2));
+      if (key.indexOf('t:') === 0) return tagList.map(function (tag) { return tag.id; }).indexOf(key.slice(2));
+      return order.indexOf(key);
+    };
+    var legend = order.slice().sort(function (a, b) { return rank(a) - rank(b); }).map(function (k) { return used[k]; });
+    if (hasParent) legend.push({ label: translate(lang, 'colorParents'), color: PARENT_COLOR });
+    // Criticit\xE9 : rouge \u2192 gris parle de lui-m\xEAme, pas de l\xE9gende (choix de S\xE9bastien).
+    return { colors: colors, legend: mode === 'priority' ? [] : legend };
+  }
+
   var Map_ = {
     mapBoard: mapBoard,
+    colorRows: colorRows,
+    COLOR_MODES: COLOR_MODES,
     checkMove: checkMove,
     checkLink: checkLink,
     orderBetween: orderBetween,
@@ -5731,6 +5836,7 @@ boot();
   var ZOOM_KEY = 'projects.gantt.zoom';
   var CRITICAL_KEY = 'projects.gantt.critical';
   var LEVEL_KEY = 'projects.gantt.level';
+  var COLOR_KEY = 'projects.gantt.colorBy';
   var GRID_WIDTH = 610;
   var DRIFT_WIDTH = 64;
 
@@ -5766,6 +5872,18 @@ boot();
 
   function rememberLevel(level) {
     try { window.localStorage.setItem(LEVEL_KEY, level === null ? 'custom' : String(level)); } catch (e) { /* sans importance */ }
+  }
+
+  function storedColorMode() {
+    try {
+      var v = window.localStorage.getItem(COLOR_KEY);
+      if (COLOR_MODES.indexOf(v) >= 0) return v;
+    } catch (e) { /* stockage indisponible : par lot */ }
+    return 'lot';
+  }
+
+  function rememberColorMode(mode) {
+    try { window.localStorage.setItem(COLOR_KEY, mode); } catch (e) { /* sans importance */ }
   }
 
   function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
@@ -6241,6 +6359,8 @@ boot();
       }
     }, true);
 
+    listen(state.colorSelect, 'change', function () { setColorMode(state.colorSelect.value); });
+
     // Ctrl/Cmd + molette = zoom, glisser le fond = d\xE9filement (comme planner).
     var lastWheel = 0;
     listen(state.exportForm, 'submit', function (e) {
@@ -6377,6 +6497,9 @@ boot();
     if (state.level !== null) state.collapsed = levelView(mapped.rows, state.level).collapsed;
     state.drift = state.baseline ? computeDrift(mapped.rows, state.baseline.tasks) : null;
     state.criticalPath = state.showCritical ? computeCriticalPath(mapped) : null;
+    var coloring = colorRows(mapped.rows, board, state.colorMode, state.lang);
+    mapped.rows.forEach(function (r) { r.color = coloring.colors[r.id] || r.color; });
+    renderLegend(coloring.legend);
     renderDriftBar();
     state.rowsById = {};
     mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
@@ -6418,6 +6541,11 @@ boot();
           '<button type="button" class="pg-btn pg-btn-text" data-pg-action="levels" title="' + esc(t('levelsTitle')) + '">' + esc(t('levels')) + ' <span class="pg-levels-badge" hidden></span></button>' +
           '<div class="pg-pop pg-levels" hidden></div>' +
         '</div>' +
+        '<label class="pg-color-by" title="' + esc(t('colorByTitle')) + '">' + esc(t('colorBy')) +
+          '<select data-pg-color-by>' +
+            COLOR_MODES.map(function (m) { return '<option value="' + m + '">' + esc(t('colorMode.' + m)) + '</option>'; }).join('') +
+          '</select>' +
+        '</label>' +
         '<div class="pg-export-wrap">' +
           '<button type="button" class="pg-btn pg-btn-text" data-pg-action="export" title="' + esc(t('exportTitle')) + '">\u2913 ' + esc(t('export')) + '</button>' +
           '<form class="pg-export" hidden>' +
@@ -6452,6 +6580,7 @@ boot();
           '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(t('linkSave')) + '</button>' +
         '</div>' +
       '</form>' +
+      '<div class="pg-legend" hidden></div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
@@ -6507,6 +6636,7 @@ boot();
       drift: null,
       showCritical: storedCritical(),
       level: storedLevel(), // 0 = tous les niveaux, null = branches repli\xE9es \xE0 la main
+      colorMode: storedColorMode(),
       criticalPath: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
@@ -6521,6 +6651,9 @@ boot();
     state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
     state.levelsBadge = container.querySelector('.pg-levels-badge');
+    state.legendEl = container.querySelector('.pg-legend');
+    state.colorSelect = container.querySelector('[data-pg-color-by]');
+    state.colorSelect.value = state.colorMode;
     syncLevelBadge();
     syncCriticalButton();
 
@@ -6617,6 +6750,25 @@ boot();
     rememberCritical(state.showCritical);
     syncCriticalButton();
     if (state.board) draw(state.board);
+  }
+
+  // ----------------------------------------------------------------------
+  // Couleur des barres selon un crit\xE8re (colorRows), l\xE9gende sous la barre d'outils.
+  // ----------------------------------------------------------------------
+  function setColorMode(mode) {
+    state.colorMode = COLOR_MODES.indexOf(mode) >= 0 ? mode : 'lot';
+    rememberColorMode(state.colorMode);
+    if (state.board) draw(state.board);
+  }
+
+  function renderLegend(items) {
+    state.legendItems = items;
+    var el = state.legendEl;
+    if (!el) return;
+    el.hidden = !items.length;
+    el.innerHTML = items.map(function (it) {
+      return '<span class="pg-legend-item"><span class="pg-legend-swatch" style="background:' + esc(it.color) + '"></span>' + esc(it.label) + '</span>';
+    }).join('');
   }
 
   // ----------------------------------------------------------------------
@@ -6800,11 +6952,49 @@ boot();
       .then(function (canvas) {
         drawMissing(canvas, chart, EXPORT_SCALE);
         restore();
-        return canvas;
+        return withLegend(canvas, state.legendItems || [], EXPORT_SCALE);
       }, function (err) {
         restore();
         throw err;
       });
+  }
+
+  /** L\xE9gende des couleurs (hors mode \xAB lot \xBB) ajout\xE9e sous la capture, pour qu'une slide se lise seule. */
+  function withLegend(canvas, items, scale) {
+    if (!items.length) return canvas;
+    var font = '600 ' + 12 * scale + 'px sans-serif';
+    var pad = 10 * scale;
+    var swatch = 12 * scale;
+    var lineH = 22 * scale;
+    var measure = document.createElement('canvas').getContext('2d');
+    measure.font = font;
+    // \xC9l\xE9ments pos\xE9s de gauche \xE0 droite, \xE0 la ligne quand la largeur est atteinte.
+    var x = pad;
+    var lines = 1;
+    var placed = items.map(function (it) {
+      var w = swatch + 6 * scale + measure.measureText(it.label).width + 16 * scale;
+      if (x + w > canvas.width - pad && x > pad) { x = pad; lines++; }
+      var at = { item: it, x: x, line: lines - 1 };
+      x += w;
+      return at;
+    });
+    var out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height + lines * lineH + pad;
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(canvas, 0, 0);
+    ctx.font = font;
+    ctx.textBaseline = 'middle';
+    placed.forEach(function (p) {
+      var y = canvas.height + pad / 2 + p.line * lineH + lineH / 2;
+      ctx.fillStyle = p.item.color;
+      ctx.fillRect(p.x, y - swatch / 2, swatch, swatch);
+      ctx.fillStyle = '#44546f';
+      ctx.fillText(p.item.label, p.x + swatch + 6 * scale, y);
+    });
+    return out;
   }
 
   function download(href, filename) {
