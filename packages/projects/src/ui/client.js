@@ -1134,8 +1134,12 @@ function toggleQueryPanel(open) {
   panel.hidden = open === undefined ? !panel.hidden : !open;
   document.getElementById('btnFilters').classList.toggle('active', !panel.hidden);
   closeValuePicker();
-  if (!panel.hidden) renderQueryRows();
-  window.dispatchEvent(new Event('resize')); // le Gantt reprend la hauteur libre
+  if (panel.hidden) return;
+  renderQueryRows();
+  // Fenêtre flottante sous l'icône, sans déborder de l'écran.
+  const r = document.getElementById('btnFilters').getBoundingClientRect();
+  panel.style.top = (r.bottom + 6) + 'px';
+  panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - panel.offsetWidth - 8)) + 'px';
 }
 
 function byOrder(a, b) {
@@ -2763,11 +2767,12 @@ function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; updateFilterCount(); render(); });
-  document.getElementById('btnFilters').addEventListener('click', () => toggleQueryPanel());
+  document.getElementById('btnFilters').addEventListener('click', e => { e.stopPropagation(); toggleQueryPanel(); });
   document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));
   document.getElementById('btnAddCondition').addEventListener('click', () => { filters.rows.push(newQueryRow()); renderQueryRows(); });
   document.getElementById('queryPicker').addEventListener('click', e => e.stopPropagation());
-  document.addEventListener('click', closeValuePicker);
+  document.getElementById('queryPanel').addEventListener('click', e => { e.stopPropagation(); closeValuePicker(); });
+  document.addEventListener('click', () => { closeValuePicker(); toggleQueryPanel(false); });
   document.getElementById('btnClearFilters').addEventListener('click', () => {
     const search = filters.search;
     clearFilters();
