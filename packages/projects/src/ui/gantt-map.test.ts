@@ -357,8 +357,9 @@ describe('colorRows', () => {
     const base = board();
     const tags = [{ id: 'G1', name: 'Infra', color: '#123456' }, { id: 'G2', name: 'Doc', color: '' }];
     const tasks: Array<Record<string, unknown>> = base.tasks.map(x =>
-      x.id === 'A' ? { ...x, state: 'Blocked', priority: 'P0', tags: ['G2', 'G1'], owners: [{ name: 'Ana' }] } :
-      x.id === 'B' ? { ...x, state: 'Done', priority: 'P3', tags: ['G1'], owners: [{ name: 'Bob' }, { name: 'Ana' }] } : x);
+      x.id === 'A' ? { ...x, state: 'Blocked', priority: 'P0', tags: ['doc', 'Infra'], owners: [{ name: 'Ana' }] } :
+      x.id === 'B' ? { ...x, state: 'Done', priority: 'P3', tags: ['Infra'], owners: [{ name: 'Bob' }, { name: 'Ana' }] } :
+      x.id === 'C' ? { ...x, tags: ['Hors liste'] } : x);
     return { ...base, tasks, tags };
   }
 
@@ -387,12 +388,13 @@ describe('colorRows', () => {
     expect(out.legend[0].label).toBe('To do');
   });
 
-  it('colours by the first known tag, using the tag colour when it has one', () => {
+  it('colours by the first tag, matched by name, using the tag colour when it has one', () => {
     const b = colouredBoard();
     const out = M.colorRows(M.mapBoard(b).rows, b, 'tag', 'fr');
     expect(out.colors.B).toBe('#123456');
-    expect(out.colors.A).not.toBe('#123456'); // premier tag : Doc, couleur de la palette
-    expect(out.legend.map(l => l.label)).toEqual(['Infra', 'Doc', 'Aucun', 'Tâches parentes']);
+    expect(out.colors.A).not.toBe('#123456'); // premier tag : Doc (casse libre), couleur de la palette
+    expect(out.colors.C).not.toBe('#a5adba'); // tag absent de l'onglet Tags : coloré quand même
+    expect(out.legend.map(l => l.label)).toEqual(['Infra', 'Doc', 'Hors liste', 'Aucun', 'Tâches parentes']);
   });
 
   it('colours by first owner, one colour per person', () => {
