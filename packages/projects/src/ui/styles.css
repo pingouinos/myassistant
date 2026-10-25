@@ -1646,6 +1646,14 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .planning-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
 .check-row input { width: auto; }
+.recurrence-box { border: 1px solid #e9d5ff; background: #faf5ff; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.recurrence-box .form-group { margin-bottom: 0; }
+.weekday-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.weekday-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 3px 8px; border: 1px solid #d8b4fe; border-radius: 999px; background: #fff; cursor: pointer; }
+.weekday-row input { width: auto; }
+.recurrence-end { display: flex; flex-direction: column; gap: 6px; }
+.recurrence-end input[type=number] { width: 70px; }
+.recurrence-end input[type=date] { width: auto; }
 .hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
 
 .subtask-list { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }

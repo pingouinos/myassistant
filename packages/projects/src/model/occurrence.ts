@@ -1,57 +1,48 @@
 /**
- * Tâches récurrentes (DECISIONS.md D-025, adaptée à l'arbre de D-030) — cœur
- * pur. Passer à « Done » une tâche Daily, Weekly ou Monthly crée l'occurrence
- * suivante : même parent, tags, porteurs, fréquence, libellé ; échéance
- * suivante (shared/recurrence.ts) ; hors planning, « Not started ».
+ * Occurrences d'une série (DECISIONS.md D-033) — cœur pur. Une occurrence
+ * reprend de sa série le libellé numéroté, la description, les porteurs, les
+ * tags, la priorité, la nature et la case « Au planning » ; elle est datée
+ * par la règle (model/recurrence.ts) et commence « Not started ».
  */
 
-import { RecurringActionLite, planNextOccurrences, recurrenceStep } from '../shared/recurrence';
-import { normalizeDueDate } from '../shared/dates';
-import { TaskEntity, isDone } from './task';
+import { OccurrenceLite, isOccurrenceMark } from './recurrence';
+import { TaskEntity } from './task';
 
-/** Une tâche vue par la récurrence : un parent joue le rôle du projet de backlog pour le dédoublonnage. */
-function lite(t: TaskEntity): RecurringActionLite {
-  return { id: t.id, projectCode: t.parentId || '', description: t.title, frequency: t.frequency, dueDate: normalizeDueDate(t.due), done: isDone(t.state) };
+/** Une sous-tâche vue par la régénération de sa série. */
+export function occurrenceLite(t: TaskEntity): OccurrenceLite {
+  const untouched = String(t.state || '').trim().toLowerCase() === 'not started' && !(Number(t.progress) > 0);
+  return { id: t.id, title: t.title, start: t.start || '', end: t.end || '', untouched, mark: isOccurrenceMark(t.recurrence) ? t.recurrence : null };
 }
 
-/**
- * Tâches qui viennent de passer à Done → occurrences à créer `{ fromId, dueDate }`.
- * Une occurrence déjà ouverte (même parent, libellé, échéance) n'est pas recréée.
- */
-export function planOccurrences(doneIds: string[], all: TaskEntity[], today: string): Array<{ fromId: string; dueDate: string }> {
-  const live = all.filter(t => t.status !== 'deleted');
-  const done = doneIds.map(id => live.find(t => t.id === id)).filter((t): t is TaskEntity => !!t && !!recurrenceStep(t.frequency));
-  if (!done.length) return [];
-  return planNextOccurrences(done.map(lite), live.map(lite), today);
-}
-
-/** L'occurrence suivante de `from`, sans lien Google Tasks (posé par l'appelant s'il crée la tâche). */
-export function occurrenceOf(from: TaskEntity, dueDate: string, by: string): Omit<TaskEntity, 'id' | 'createdAt' | 'updatedAt'> {
+export function occurrenceOf(
+  series: TaskEntity, occ: { n: number; title: string; start: string; end: string }, order: number, by: string
+): Omit<TaskEntity, 'id' | 'createdAt' | 'updatedAt'> {
   return {
-    parentId: from.parentId || '',
-    title: from.title,
-    description: from.description || '',
+    parentId: series.id,
+    title: occ.title,
+    description: series.description || '',
     state: 'Not started',
-    priority: from.priority,
-    owner: from.owner,
-    ownerPeople: from.ownerPeople,
-    tags: (from.tags || []).slice(),
-    inPlanning: false,
-    start: '',
-    end: '',
-    due: dueDate,
+    priority: series.priority,
+    owner: series.owner,
+    ownerPeople: series.ownerPeople,
+    tags: (series.tags || []).slice(),
+    inPlanning: !!series.inPlanning,
+    start: occ.start,
+    end: occ.end,
+    due: occ.end,
     progress: null,
-    order: from.order,
+    order,
     dependencies: [],
     milestone: false,
     locked: '',
-    type: from.type || '',
-    frequency: from.frequency,
+    type: series.type || '',
+    frequency: '',
+    recurrence: { series: series.id, n: occ.n },
     source: '',
     sourceId: '',
     sourceUrl: '',
     tasksAccount: '',
-    links: from.links || '',
+    links: series.links || '',
     createdBy: by,
     updatedBy: by,
     status: 'active'

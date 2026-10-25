@@ -56,6 +56,11 @@ export const UPGRADES: Upgrade[] = [
     version: 4,
     summary: 'Onglet « Settings » (réglages du projet : jours travaillés).',
     apply: ops => ops.ensureColumns(SETTINGS_SHEET, SETTINGS_HEADERS)
+  },
+  {
+    version: 5,
+    summary: 'Tasks : colonne « recurrence » (séries de tâches récurrentes).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['recurrence'])
   }
 ];
 

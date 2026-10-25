@@ -365,6 +365,7 @@
         lateOutside: r ? Number(r.lateOutside) || 0 : 0,
         done: done,
         locked: !isParent && t.locked === true,
+        series: isParent && !!t.series,
         owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
       });
       kids.forEach(function (k) { visit(k, rootId); });
@@ -1167,8 +1168,8 @@
     on('onBeforeTaskAdd', function () { return state.rebuilding; });
     on('onBeforeTaskDelete', function () { return state.rebuilding; });
     // Une branche ouverte ou fermée à la main : la vue n'est plus « N niveaux ».
-    on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; customLevel(); } });
-    on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; customLevel(); } });
+    on('onTaskOpened', function (id) { if (!state.rebuilding) { delete state.collapsed[id]; state.opened[id] = true; customLevel(); } });
+    on('onTaskClosed', function (id) { if (!state.rebuilding) { state.collapsed[id] = true; delete state.opened[id]; customLevel(); } });
 
     // --- Dépendances (fin → début, début → début, fin → fin, début → fin ; D-031) ---
     on('onBeforeLinkAdd', function (id, link) {
@@ -1441,7 +1442,9 @@
       type: row.kind === 'parent' ? types.project : row.kind === 'milestone' ? types.milestone : types.task,
       progress: row.progress / 100,
       color: row.color,
-      open: !state.collapsed[row.id]
+      // Une série (tâche récurrente) s'affiche repliée, comme dans MS Project, tant qu'on ne l'a pas
+      // ouverte ou qu'un nombre de niveaux n'a pas été choisi.
+      open: !state.collapsed[row.id] && !(row.series && !state.levelPicked && !state.opened[row.id])
     };
     if (row.unscheduled) {
       task.unscheduled = true;
@@ -1585,6 +1588,8 @@
       events: [],
       listeners: [],
       collapsed: {},
+      opened: {},
+      levelPicked: false,
       pendingDeps: {},
       rowsById: {},
       board: null,
@@ -1749,6 +1754,7 @@
 
   function setLevel(level) {
     state.level = level;
+    state.levelPicked = true;
     rememberLevel(level);
     syncLevelBadge();
     // Le panneau reste ouvert pour enchaîner les essais avant un export.

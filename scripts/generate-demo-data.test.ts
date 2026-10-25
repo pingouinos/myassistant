@@ -8,6 +8,9 @@ import { parseMembers, parseUsers } from '../packages/projects/src/model/access'
 import { parseVersions } from '../packages/projects/src/model/versions';
 import { normalizeChoice } from '../packages/projects/src/shared/choices';
 import { parseGtaskSourceId } from '../packages/projects/src/model/gtasks';
+import { isSeriesRule, planSeries } from '../packages/projects/src/model/recurrence';
+import { occurrenceLite } from '../packages/projects/src/model/occurrence';
+import { DEFAULT_WORKING_DAYS, workCalendar } from '../packages/projects/src/model/calendar';
 
 type Sheet = [string, string[], Array<Record<string, unknown>>];
 const books: Record<string, Sheet[]> = buildDemo();
@@ -77,7 +80,12 @@ describe('DEMO project', () => {
     expect(Math.max(...live.map(t => depthOf(tree, t.id)))).toBe(MAX_DEPTH);
     expect(live.some(t => t.milestone && t.locked === 'no')).toBe(true);
     expect(live.some(t => !t.inPlanning && t.parentId)).toBe(true);
-    expect(new Set(live.map(t => t.frequency).filter(Boolean))).toEqual(new Set(['Daily', 'Weekly', 'Monthly']));
+    expect(new Set(live.filter(t => isSeriesRule(t.recurrence)).map(t => t.frequency))).toEqual(new Set(['Weekly', 'Monthly']));
+    // Les occurrences sont celles que l'app générerait : rien à créer ni à retirer en enregistrant la série.
+    live.filter(t => isSeriesRule(t.recurrence)).forEach(series => {
+      const plan = planSeries(series.id, series.title, series.recurrence as never, live.filter(t => t.parentId === series.id).map(occurrenceLite), workCalendar(DEFAULT_WORKING_DAYS));
+      expect([plan.create, plan.remove], series.id).toEqual([[], []]);
+    });
     expect(live.some(t => parseGtaskSourceId(t.sourceId))).toBe(true);
     expect(live.some(t => toPayload(t).links.length > 1)).toBe(true);
     expect(live.some(t => t.due && t.due < today && t.state !== 'Done')).toBe(true);

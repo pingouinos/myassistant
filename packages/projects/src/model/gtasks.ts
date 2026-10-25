@@ -228,6 +228,7 @@ export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: nu
     locked: '',
     type: '',
     frequency: '',
+    recurrence: null,
     source: GOOGLE_TASKS_SOURCE,
     sourceId: gtaskSourceId(task.listId, task.id),
     sourceUrl: task.sourceUrl,
@@ -237,16 +238,6 @@ export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: nu
     updatedBy: owner.email,
     status: 'active'
   };
-}
-
-/**
- * Lien d'origine de l'occurrence suivante : le mail ou document d'origine est
- * gardé ; un lien vers l'ancienne tâche Google est remplacé par la nouvelle.
- */
-export function nextSourceUrl(previous: string, newTaskUrl: string): string {
-  const prev = String(previous || '');
-  if (prev && !/^https:\/\/tasks\.google\.com\//.test(prev)) return prev;
-  return newTaskUrl || prev;
 }
 
 /**
@@ -281,6 +272,8 @@ export interface PushRow {
   mine: boolean;
   /** A au moins une sous-tâche non supprimée. */
   hasChildren: boolean;
+  /** Occurrence d'une série qui tombe trop loin (model/recurrence.ts) : poussée plus tard. */
+  later?: boolean;
 }
 
 export interface PushPlan {
@@ -292,7 +285,8 @@ export interface PushPlan {
 
 /**
  * Ce que l'app pousse vers la liste « MyAssistant » de la personne : ses
- * tâches ouvertes sans sous-tâche et pas encore liées, puis le titre et
+ * tâches ouvertes sans sous-tâche et pas encore liées (les occurrences d'une
+ * série seulement à l'approche de leur date), puis le titre et
  * l'échéance de celles déjà poussées. Les tâches venues d'une autre liste ne
  * sont pas touchées : celles qu'on lui a assignées ne se renomment pas.
  */
@@ -304,7 +298,7 @@ export function planPush(input: { code: string; account: string; outListId: stri
     if (row.deleted || row.done || !row.title.trim()) return;
     const title = pushTitle(input.code, row.title);
     if (!row.sourceId) {
-      if (row.mine && !row.hasChildren) plan.toInsert.push({ id: row.id, title, notes: row.description || '', due: row.due || '' });
+      if (row.mine && !row.hasChildren && !row.later) plan.toInsert.push({ id: row.id, title, notes: row.description || '', due: row.due || '' });
       return;
     }
     const link = parseGtaskSourceId(row.sourceId);

@@ -12,6 +12,7 @@ import { normalizeDueDate } from '../shared/dates';
 import { OwnerPerson, cleanOwners, ownerText, ownersFromText } from '../shared/owners';
 import { TaskNode } from './tree';
 import { normalizeDeps } from './deps';
+import { OccurrenceMark, Recurrence, SeriesRule, isOccurrenceMark, isSeriesRule } from './recurrence';
 
 export const TASK_STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'] as const;
 export type TaskState = (typeof TASK_STATES)[number];
@@ -44,8 +45,10 @@ export interface TaskEntity extends Entity {
   locked: string;
   /** Nature : ce qu'il y a à faire (Email, Meeting…), plusieurs valeurs. */
   type: string;
-  /** Récurrence : Daily, Weekly, Monthly, ou vide. */
+  /** Rythme d'une série (Daily, Weekly, Monthly), recopié de `recurrence` ; vide sinon. */
   frequency: string;
+  /** Série : son rythme et sa plage ; occurrence : sa série et son rang (model/recurrence.ts). */
+  recurrence: Recurrence | null;
   /** Provenance (« Google Tasks »), vide pour une tâche saisie ici. */
   source: string;
   sourceId: string;
@@ -81,6 +84,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   locked: s('locked'),
   type: s('type'),
   frequency: s('frequency'),
+  recurrence: { column: 'recurrence', type: 'json', autoCreate: true },
   source: s('source'),
   sourceId: s('sourceId'),
   sourceUrl: s('sourceUrl'),
@@ -114,6 +118,10 @@ export interface TaskPayload {
   locked: boolean;
   type: string;
   frequency: string;
+  /** Rythme de la série si c'en est une. */
+  series: SeriesRule | null;
+  /** Série et rang si c'est une occurrence. */
+  occurrence: OccurrenceMark | null;
   source: string;
   sourceUrl: string;
   googleTaskLinked: boolean;
@@ -126,9 +134,11 @@ export interface TaskPayload {
 }
 
 /** Ce que le client envoie ; un champ absent reste inchangé à la mise à jour. */
-export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>> & {
+export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'series' | 'occurrence' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>> & {
   /** Durée saisie sans début (jours calendaires) : le service date la tâche, voir placeByDuration. Pas une colonne. */
   duration?: number;
+  /** Rythme de la série (null : plus de récurrence) ; absent : inchangé. Traité par le service. */
+  recurrence?: Partial<SeriesRule> | null;
 };
 
 export function isDone(state: string): boolean {
@@ -177,6 +187,8 @@ export function toPayload(e: TaskEntity): TaskPayload {
     locked: isLocked(e),
     type: e.type || '',
     frequency: e.frequency || '',
+    series: isSeriesRule(e.recurrence) ? e.recurrence : null,
+    occurrence: isOccurrenceMark(e.recurrence) ? e.recurrence : null,
     source: e.source || '',
     sourceUrl: e.sourceUrl || '',
     googleTaskLinked: /^GTASK:/.test(e.sourceId || ''),
@@ -232,7 +244,6 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   if (has('milestone')) patch.milestone = !!input.milestone;
   if (has('locked')) patch.locked = input.locked ? 'yes' : 'no';
   if (has('type')) patch.type = normalizeChoice('type', String(input.type || ''));
-  if (has('frequency')) patch.frequency = normalizeChoice('frequency', String(input.frequency || ''));
   if (has('links')) patch.links = formatLinks(input.links || []);
   if (patch.start && patch.end && patch.end < patch.start) throw new Error('La fin ne peut pas précéder le début.');
   return patch;

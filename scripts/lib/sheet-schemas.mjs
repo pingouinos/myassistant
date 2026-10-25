@@ -177,7 +177,7 @@ export const PROJECTS_CENTRAL_SHEETS_SPEC = [
 export const PROJECT_SHEETS_SPEC = [
   ['Tasks', [
     'id', 'parentId', 'title', 'description', 'state', 'priority', 'owner', 'ownerPeople', 'tags', 'inPlanning', 'start', 'end', 'due',
-    'progress', 'order', 'dependencies', 'milestone', 'locked', 'type', 'frequency', 'source', 'sourceId', 'sourceUrl', 'tasksAccount', 'links',
+    'progress', 'order', 'dependencies', 'milestone', 'locked', 'type', 'frequency', 'recurrence', 'source', 'sourceId', 'sourceUrl', 'tasksAccount', 'links',
     'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'status'
   ]],
   ['Members', ['Email', 'Role', 'Updated At', 'Updated By']],
