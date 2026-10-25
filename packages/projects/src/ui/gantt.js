@@ -705,8 +705,7 @@
       'colorMode.priority': 'Par criticité',
       colorNone: 'Aucun',
       colorParents: 'Tâches parentes',
-      'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé',
-      'priority.P0': 'P0 · critique', 'priority.P1': 'P1 · haute', 'priority.P2': 'P2 · normale', 'priority.P3': 'P3 · basse'
+      'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé'
     },
     en: {
       colTask: 'Task',
@@ -798,8 +797,7 @@
       'colorMode.priority': 'By criticality',
       colorNone: 'None',
       colorParents: 'Parent tasks',
-      'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
-      'priority.P0': 'P0 · critical', 'priority.P1': 'P1 · high', 'priority.P2': 'P2 · normal', 'priority.P3': 'P3 · low'
+      'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done'
     }
   };
 
@@ -871,7 +869,7 @@
         colors[r.id] = note('s:' + st, translate(lang, 'state.' + st), STATE_COLORS[st]);
       } else if (mode === 'priority') {
         var p = PRIORITY_COLORS[task.priority] ? task.priority : 'P2';
-        colors[r.id] = note('p:' + p, translate(lang, 'priority.' + p), PRIORITY_COLORS[p]);
+        colors[r.id] = PRIORITY_COLORS[p];
       } else if (mode === 'tag') {
         var tagId = (task.tags || []).filter(function (id) { return tagById[id]; })[0];
         colors[r.id] = tagId ? note('t:' + tagId, tagById[tagId].name, tagById[tagId].color) : none();
@@ -882,17 +880,17 @@
         colors[r.id] = note('o:' + owner, owner, ownerColor[owner]);
       }
     });
-    // Légende dans un ordre lisible : celui des valeurs (statut, priorité, tags), « aucun » en dernier.
+    // Légende dans un ordre lisible : celui des valeurs (statut, tags), « aucun » en dernier.
     var rank = function (key) {
       if (key === '~none') return 1e6;
       if (key.indexOf('s:') === 0) return Object.keys(STATE_COLORS).indexOf(key.slice(2));
-      if (key.indexOf('p:') === 0) return Object.keys(PRIORITY_COLORS).indexOf(key.slice(2));
       if (key.indexOf('t:') === 0) return tagList.map(function (tag) { return tag.id; }).indexOf(key.slice(2));
       return order.indexOf(key);
     };
     var legend = order.slice().sort(function (a, b) { return rank(a) - rank(b); }).map(function (k) { return used[k]; });
     if (hasParent) legend.push({ label: translate(lang, 'colorParents'), color: PARENT_COLOR });
-    return { colors: colors, legend: legend };
+    // Criticité : rouge → gris parle de lui-même, pas de légende (choix de Sébastien).
+    return { colors: colors, legend: mode === 'priority' ? [] : legend };
   }
 
   var Map_ = {

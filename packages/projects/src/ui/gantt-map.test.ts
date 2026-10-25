@@ -369,14 +369,14 @@ describe('colorRows', () => {
     expect(out.legend).toEqual([]);
   });
 
-  it('colours leaves by criticality, parents in neutral grey, with a legend in priority order', () => {
+  it('colours leaves by criticality, parents in neutral grey, without a legend', () => {
     const b = colouredBoard();
     const out = M.colorRows(M.mapBoard(b).rows, b, 'priority', 'fr');
     expect(out.colors.A).toBe('#e34948');
     expect(out.colors.B).not.toBe(out.colors.A);
     expect(out.colors.C).toBe('#2a78d6'); // sans priorité = P2
     expect(out.colors.L).toBe(out.colors.T);
-    expect(out.legend.map(l => l.label)).toEqual(['P0 · critique', 'P2 · normale', 'P3 · basse', 'Tâches parentes']);
+    expect(out.legend).toEqual([]);
   });
 
   it('colours by status', () => {
