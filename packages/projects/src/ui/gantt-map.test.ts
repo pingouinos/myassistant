@@ -397,6 +397,18 @@ describe('colorRows', () => {
     expect(out.legend.map(l => l.label)).toEqual(['Infra', 'Doc', 'Hors liste', 'Aucun', 'Tâches parentes']);
   });
 
+  it('passes a parent\'s tag down to untagged subtasks, and colours the tagged parent', () => {
+    const base = board();
+    const tags = [{ id: 'G1', name: 'Infra', color: '#123456' }];
+    const tasks = base.tasks.map(x => (x.id === 'T' ? { ...x, tags: ['infra'] } : x));
+    const out = M.colorRows(M.mapBoard({ ...base, tasks, tags }).rows, { ...base, tasks, tags }, 'tag', 'fr');
+    expect(out.colors.T).toBe('#123456');
+    expect(out.colors.A).toBe('#123456');
+    expect(out.colors.C).toBe('#123456');
+    expect(out.colors.L).toBe('#44546f'); // lot sans tag : gris foncé des parents
+    expect(out.colors.R).toBe('#a5adba');
+  });
+
   it('colours by first owner, one colour per person', () => {
     const b = colouredBoard();
     const out = M.colorRows(M.mapBoard(b).rows, b, 'owner', 'fr');
