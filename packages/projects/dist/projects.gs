@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 035b5c3 — 2026-10-25T10:14:20.939Z
+ * Build   : 1eccabb — 2026-10-25T10:33:18.352Z
  */
-var BUILD_INFO = { sha: '035b5c3', date: '2026-10-25T10:14:20.939Z' };
+var BUILD_INFO = { sha: '1eccabb', date: '2026-10-25T10:33:18.352Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2623,7 +2623,18 @@ let draggedId = null;
 const openedCards = new Set();
 
 const prefs = loadPrefs();
-const filters = { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
+const filters = emptyFilters();
+
+/** Filtres vides ; seule source de leur forme (un champ texte remis \xE0 [] cassait le chargement). */
+function emptyFilters() {
+  return { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
+}
+
+function clearFilters() {
+  Object.assign(filters, emptyFilters());
+  document.getElementById('filterSearch').value = '';
+  document.getElementById('parentSearch').value = '';
+}
 
 function loadPrefs() {
   try {
@@ -2826,8 +2837,7 @@ function openProject(code) {
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet \xE0 l'autre
-  Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
-  document.getElementById('filterSearch').value = '';
+  clearFilters();
   openedCards.clear();
   return loadBoard(true);
 }
@@ -2853,7 +2863,8 @@ function loadBoard(showSpinner) {
     if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
-  }, err => {
+  }).catch(err => {
+    // Une erreur du serveur comme une erreur d'affichage : jamais de \xAB Chargement\u2026 \xBB sans fin.
     if (request !== boardRequest) return;
     setLoading(false);
     showEmpty(err.message || String(err));
@@ -4641,7 +4652,10 @@ function wireEvents() {
   document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
   document.getElementById('btnClearFilters').addEventListener('click', () => {
-    filters.parents = []; filters.parentSearch = ''; document.getElementById('parentSearch').value = ''; filters.tags = []; filters.priorities = []; filters.owners = [];
+    const search = filters.search;
+    clearFilters();
+    filters.search = search; // \xAB Tout effacer \xBB vide le panneau, pas la recherche de cartes
+    document.getElementById('filterSearch').value = search;
     renderFilters();
     render();
   });
