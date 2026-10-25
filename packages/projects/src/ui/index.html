@@ -20,34 +20,11 @@
       <span class="search-icon">⌕</span>
       <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder">
     </div>
-    <div class="filter-anchor">
-      <button type="button" class="btn-filter" id="btnFilters">
-        <span class="filter-icon">☰</span><span data-i18n="filter.button"></span><span class="filter-count" id="filterCount"></span>
-      </button>
-      <div class="filter-panel" id="filterPanel">
-        <div class="filter-panel-head">
-          <span data-i18n="filter.button"></span>
-          <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.parent"></span> <span class="filter-summary" data-i18n="filter.parentHint"></span></div>
-          <input type="text" id="parentSearch" class="filter-find" data-i18n-placeholder="filter.parentSearch">
-          <div class="filter-list filter-list-tall" id="parentMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.tags"></span></div>
-          <div class="filter-list" id="tagMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.priority"></span></div>
-          <div class="filter-list" id="priorityMenu"></div>
-        </div>
-        <div class="filter-section">
-          <div class="filter-section-title"><span data-i18n="filter.owner"></span></div>
-          <div class="filter-list" id="ownerMenu"></div>
-        </div>
-      </div>
-    </div>
+    <button type="button" class="btn-filter btn-query" id="btnFilters" data-i18n-title="filter.button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="M15.2 15.2L21 21"/><path d="M7 8.5h6M7 11.5h4"/>
+      </svg><span class="filter-count" id="filterCount"></span>
+    </button>
 
     <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
       <option value="collapsed" data-i18n="subtasks.collapsed"></option>
@@ -89,6 +66,23 @@
     </div>
   </div>
 </header>
+
+<div class="query-panel" id="queryPanel" hidden>
+  <div class="filter-panel-head">
+    <span data-i18n="filter.button"></span>
+    <span>
+      <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
+      <button type="button" class="link-btn" id="btnCloseQuery" data-i18n="query.close"></button>
+    </span>
+  </div>
+  <div id="queryRows"></div>
+  <div class="q-foot">
+    <button type="button" class="link-btn" id="btnAddCondition" data-i18n="query.add"></button>
+    <span class="q-found" id="queryFound"></span>
+  </div>
+  <div class="q-hint" data-i18n="query.hint"></div>
+</div>
+<div class="query-picker" id="queryPicker"></div>
 
 <main>
   <div id="loadingOverlay" class="loading-overlay visible" role="status">

@@ -4,7 +4,7 @@ import clientSource from './client.js?raw';
 
 // client.js n'est pas un module et touche au DOM dès son chargement : on lit
 // sa source pour en tester la partie qui a cassé le chargement des projets
-// (filters.parentSearch remis à [] à l'ouverture d'un projet → .trim() plante,
+// (filters.parentSearch, champ d'une version précédente, remis à [] à l'ouverture d'un projet → .trim() plante,
 // « Chargement… » sans fin).
 const source = String(clientSource);
 
@@ -18,8 +18,7 @@ describe('client filters', () => {
   it('keeps text filters as strings and list filters as arrays', () => {
     const f = emptyFilters();
     expect(f.search).toBe('');
-    expect(f.parentSearch).toBe('');
-    ['parents', 'tags', 'priorities', 'owners'].forEach(k => expect(f[k]).toEqual([]));
+    expect(f.rows).toEqual([]);
   });
 
   it('resets filters only through emptyFilters(), never key by key', () => {
@@ -30,5 +29,70 @@ describe('client filters', () => {
   it('never leaves the board loading when displaying it throws', () => {
     const load = source.match(/function loadBoard[\s\S]*?\n\}/);
     expect(load && load[0]).toMatch(/\.catch\(/);
+  });
+});
+
+// Évaluation de la recherche avancée, extraite de la source avec un arbre minimal.
+function queryEngine(rows: unknown[], search = '') {
+  const pick = (re: RegExp) => {
+    const m = source.match(re);
+    if (!m) throw new Error('introuvable : ' + re);
+    return m[0];
+  };
+  const fn = (name: string) => pick(new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}'));
+  const code = [
+    pick(/const QUERY_FIELDS = \{[\s\S]*?\n\};/),
+    pick(/const QUERY_OPS = \{[\s\S]*?\n\};/),
+    ...['fieldType', 'rowComplete', 'activeRows', 'listValues', 'rowMatches', 'queryGroups', 'matchesSelf'].map(fn)
+  ].join('\n');
+  const tasks = [
+    { id: 'L', title: 'Lot A', parentId: '' },
+    { id: 'T', title: 'Harness definition', parentId: 'L', tags: ['Capital'], priority: 'P0', due: '2026-11-10', owners: [{ name: 'Ann' }] },
+    { id: 'U', title: 'Labels', parentId: 'L', tags: ['BAT'], priority: 'P2', due: '', owners: [], inPlanning: true },
+    { id: 'V', title: 'Other', parentId: '', priority: 'P1', state: 'Done' }
+  ];
+  const byId = new Map(tasks.map(x => [x.id, x]));
+  const ancestorsOf = (x: { parentId: string }) => {
+    const out = [];
+    for (let p = byId.get(x.parentId); p; p = byId.get(p.parentId)) out.unshift(p);
+    return out;
+  };
+  const filters = { search, rows };
+  const match = new Function('filters', 'ancestorsOf', code + '; return matchesSelf;')(filters, ancestorsOf);
+  return tasks.filter(x => match(x)).map(x => x.id).join(',');
+}
+
+describe('advanced search', () => {
+  const row = (o: object) => Object.assign({ join: 'and', field: 'title', op: 'contains', value: '', value2: '' }, o);
+
+  it('ignores incomplete rows', () => {
+    expect(queryEngine([row({})])).toBe('L,T,U,V');
+  });
+
+  it('matches text, lists (case-insensitive), parents, dates and flags', () => {
+    expect(queryEngine([row({ value: 'harness' })])).toBe('T');
+    expect(queryEngine([row({ op: 'notContains', value: 'a' })])).toBe('V');
+    expect(queryEngine([row({ field: 'tags', op: 'in', value: ['capital', 'bat'] })])).toBe('T,U');
+    expect(queryEngine([row({ field: 'parent', op: 'under', value: ['L'] })])).toBe('L,T,U');
+    expect(queryEngine([row({ field: 'parent', op: 'notUnder', value: ['L'] })])).toBe('V');
+    expect(queryEngine([row({ field: 'owners', op: 'in', value: [''] })])).toBe('L,U,V');
+    expect(queryEngine([row({ field: 'state', op: 'in', value: ['Not started'] })])).toBe('L,T,U');
+    expect(queryEngine([row({ field: 'due', op: 'before', value: '2026-11-15' })])).toBe('T');
+    expect(queryEngine([row({ field: 'due', op: 'empty' })])).toBe('L,U,V');
+    expect(queryEngine([row({ field: 'inPlanning', op: 'yes' })])).toBe('U');
+  });
+
+  it('binds AND before OR', () => {
+    // (sous L ET P0) OU P1
+    const rows = [
+      row({ field: 'parent', op: 'under', value: ['L'] }),
+      row({ field: 'priority', op: 'in', value: ['P0'] }),
+      row({ join: 'or', field: 'priority', op: 'in', value: ['P1'] })
+    ];
+    expect(queryEngine(rows)).toBe('T,V');
+  });
+
+  it('combines with the quick text search', () => {
+    expect(queryEngine([row({ field: 'parent', op: 'under', value: ['L'] })], 'labels')).toBe('U');
   });
 });
