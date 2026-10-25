@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 20d6d83 — 2026-10-25T09:50:04.088Z
+ * Build   : 276f9b3 — 2026-10-25T09:56:51.285Z
  */
-var BUILD_INFO = { sha: '20d6d83', date: '2026-10-25T09:50:04.088Z' };
+var BUILD_INFO = { sha: '276f9b3', date: '2026-10-25T09:56:51.285Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5781,8 +5781,15 @@ boot();
       if (!used[key]) { used[key] = { label: label, color: color }; order.push(key); }
       return color;
     };
+    // Tag : celui de la t\xE2che, sinon celui de son plus proche parent tagu\xE9
+    // (les lignes arrivent parents d'abord). Une barre parente tagu\xE9e prend sa couleur.
+    var tagOfRow = {};
     rows.forEach(function (r) {
-      if (r.kind === 'parent') { hasParent = true; colors[r.id] = PARENT_COLOR; return; }
+      if (mode !== 'tag') return;
+      tagOfRow[r.id] = ((byId[r.id] || {}).tags || []).map(tagOf).filter(Boolean)[0] || tagOfRow[r.parent] || null;
+    });
+    rows.forEach(function (r) {
+      if (r.kind === 'parent' && !tagOfRow[r.id]) { hasParent = true; colors[r.id] = PARENT_COLOR; return; }
       var task = byId[r.id] || {};
       var none = function () { return note('~none', translate(lang, 'colorNone'), NONE_COLOR); };
       if (mode === 'state') {
@@ -5792,7 +5799,7 @@ boot();
         var p = PRIORITY_COLORS[task.priority] ? task.priority : 'P2';
         colors[r.id] = PRIORITY_COLORS[p];
       } else if (mode === 'tag') {
-        var tag = (task.tags || []).map(tagOf).filter(Boolean)[0];
+        var tag = tagOfRow[r.id];
         colors[r.id] = tag ? note('t:' + tag.key, tag.name, tag.color) : none();
       } else {
         var owner = (r.owners || [])[0];
