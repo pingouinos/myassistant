@@ -528,7 +528,18 @@ let draggedId = null;
 const openedCards = new Set();
 
 const prefs = loadPrefs();
-const filters = { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
+const filters = emptyFilters();
+
+/** Filtres vides ; seule source de leur forme (un champ texte remis à [] cassait le chargement). */
+function emptyFilters() {
+  return { search: '', parents: [], parentSearch: '', tags: [], priorities: [], owners: [] };
+}
+
+function clearFilters() {
+  Object.assign(filters, emptyFilters());
+  document.getElementById('filterSearch').value = '';
+  document.getElementById('parentSearch').value = '';
+}
 
 function loadPrefs() {
   try {
@@ -731,8 +742,7 @@ function openProject(code) {
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
-  Object.keys(filters).forEach(k => { filters[k] = k === 'search' ? '' : []; });
-  document.getElementById('filterSearch').value = '';
+  clearFilters();
   openedCards.clear();
   return loadBoard(true);
 }
@@ -758,7 +768,8 @@ function loadBoard(showSpinner) {
     if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
-  }, err => {
+  }).catch(err => {
+    // Une erreur du serveur comme une erreur d'affichage : jamais de « Chargement… » sans fin.
     if (request !== boardRequest) return;
     setLoading(false);
     showEmpty(err.message || String(err));
@@ -2546,7 +2557,10 @@ function wireEvents() {
   document.getElementById('filterPanel').addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => document.getElementById('filterPanel').classList.remove('show'));
   document.getElementById('btnClearFilters').addEventListener('click', () => {
-    filters.parents = []; filters.parentSearch = ''; document.getElementById('parentSearch').value = ''; filters.tags = []; filters.priorities = []; filters.owners = [];
+    const search = filters.search;
+    clearFilters();
+    filters.search = search; // « Tout effacer » vide le panneau, pas la recherche de cartes
+    document.getElementById('filterSearch').value = search;
     renderFilters();
     render();
   });
