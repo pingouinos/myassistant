@@ -815,8 +815,12 @@ du projet ; des colonnes créées et renommées à la volée feraient dériver l
 (voir `upgrades.ts`), alors que le JSON garde le modèle fixe. Le prix : les valeurs
 sont moins lisibles directement dans le Sheet.
 
-**Hors périmètre de cette tranche** : colonnes du Gantt, multi-choix, personne, URL,
-champs propres à un type de tâche (#187), tâches modèles.
+- Gantt (tranche 2) : bouton « Champs » qui ajoute des champs en colonnes de la grille,
+  au choix de chacun, retenu par projet dans le navigateur (comme le zoom ou les niveaux).
+  Une tâche parente montre sa propre valeur, sans cumul de ses enfants.
+
+**Hors périmètre** : multi-choix, personne, URL, cumul des nombres sur les parents,
+champs propres à un type de tâche (#187), tâches modèles (tranche suivante).
 
 ---
 
