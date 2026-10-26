@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 5d1de84 — 2026-10-26T08:53:23.106Z
+ * Build   : 1bee216 — 2026-10-26T09:02:53.131Z
  */
-var BUILD_INFO = { sha: '5d1de84', date: '2026-10-26T08:53:23.106Z' };
+var BUILD_INFO = { sha: '1bee216', date: '2026-10-26T09:02:53.131Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5071,6 +5071,8 @@ boot();
 .pg-btn:hover { background: #f1f2f4; }
 .pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
 .pg-btn-toggle.active { background: #fff7d6; border-color: #f5a524; color: #7f5f01; }
+/* Colonnes de gauche masqu\xE9es : le bouton le signale, pour qu'on sache o\xF9 les retrouver. */
+.pg-btn-grid.off { background: #e9f2ff; border-color: #0c66e4; color: #0c66e4; }
 .pg-btn-primary { background: #0c66e4; border-color: #0c66e4; color: #fff; }
 .pg-btn-primary:hover { background: #0055cc; }
 
@@ -5931,6 +5933,7 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Figer le planning, ou le comparer \xE0 une version fig\xE9e',
       critical: 'Chemin critique',
+      gridTitle: 'Afficher ou masquer les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but\u2026) pour donner toute la largeur au planning',
       levels: 'Niveaux',
       levelsTitle: 'Choisir le nombre de niveaux affich\xE9s : une vue simplifi\xE9e, par exemple pour un export vers des slides',
       levelsLabel: 'Niveaux affich\xE9s',
@@ -6023,6 +6026,7 @@ boot();
       versions: 'Versions',
       versionsTitle: 'Freeze the planning, or compare it with a frozen version',
       critical: 'Critical path',
+      gridTitle: 'Show or hide the left-hand columns (Task, Days, Owner, Start\u2026) to give the whole width to the chart',
       levels: 'Levels',
       levelsTitle: 'Choose how many levels are shown: a simplified view, for instance to export into slides',
       levelsLabel: 'Levels shown',
@@ -6227,6 +6231,7 @@ boot();
   var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
   var CRITICAL_KEY = 'projects.gantt.critical';
+  var GRID_KEY = 'projects.gantt.grid';
   var LEVEL_KEY = 'projects.gantt.level';
   var COLOR_KEY = 'projects.gantt.colorBy';
   var GRID_WIDTH = 610;
@@ -6253,6 +6258,14 @@ boot();
 
   function rememberCritical(on) {
     try { window.localStorage.setItem(CRITICAL_KEY, on ? '1' : '0'); } catch (e) { /* sans importance */ }
+  }
+
+  function storedGrid() {
+    try { return window.localStorage.getItem(GRID_KEY) !== '0'; } catch (e) { return true; }
+  }
+
+  function rememberGrid(on) {
+    try { window.localStorage.setItem(GRID_KEY, on ? '1' : '0'); } catch (e) { /* sans importance */ }
   }
 
   function storedLevel() {
@@ -6466,6 +6479,7 @@ boot();
     cfg.bar_height = 20;
     cfg.scale_height = 50;
     cfg.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
+    cfg.show_grid = state.showGrid;
     cfg.auto_types = false;
     cfg.show_unscheduled = true;
     cfg.show_progress = true;
@@ -6740,6 +6754,7 @@ boot();
       else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
       else if (action === 'stop-compare') setBaseline(null);
       else if (action === 'critical') toggleCritical();
+      else if (action === 'grid') toggleGrid();
       else if (action === 'export') toggleExportForm();
       else if (action === 'levels') toggleLevels();
       else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
@@ -6925,6 +6940,7 @@ boot();
   function shellHtml() {
     return '' +
       '<div class="pg-toolbar">' +
+        '<button type="button" class="pg-btn pg-btn-grid" data-pg-action="grid" aria-pressed="true" title="' + esc(t('gridTitle')) + '" aria-label="' + esc(t('gridTitle')) + '">\u25E7</button>' +
         '<div class="pg-zoom">' +
           '<button type="button" class="pg-btn" data-pg-action="zoom-out" title="' + esc(t('zoomOut')) + '" aria-label="' + esc(t('zoomOut')) + '">\u2212</button>' +
           '<span class="pg-zoom-label"></span>' +
@@ -7031,6 +7047,7 @@ boot();
       baseline: null,
       drift: null,
       showCritical: storedCritical(),
+      showGrid: storedGrid(),
       level: storedLevel(), // 0 = tous les niveaux, null = branches repli\xE9es \xE0 la main
       colorMode: storedColorMode(),
       criticalPath: null
@@ -7043,6 +7060,7 @@ boot();
     state.zoomLabel = container.querySelector('.pg-zoom-label');
     state.driftBar = container.querySelector('.pg-drift-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
+    state.gridBtn = container.querySelector('[data-pg-action="grid"]');
     state.exportForm = container.querySelector('.pg-export');
     state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
@@ -7052,6 +7070,7 @@ boot();
     state.colorSelect.value = state.colorMode;
     syncLevelBadge();
     syncCriticalButton();
+    syncGridButton();
 
     configure();
     wireEvents();
@@ -7130,6 +7149,23 @@ boot();
     }
     if (state.board) draw(state.board);
     if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
+  }
+
+  // ----------------------------------------------------------------------
+  // Colonnes de gauche (grille DHTMLX) masquables d'un clic, comme dans planner :
+  // option native show_grid, m\xE9moris\xE9e dans ce navigateur.
+  // ----------------------------------------------------------------------
+  function syncGridButton() {
+    state.gridBtn.classList.toggle('off', !state.showGrid);
+    state.gridBtn.setAttribute('aria-pressed', state.showGrid ? 'true' : 'false');
+  }
+
+  function toggleGrid() {
+    state.showGrid = !state.showGrid;
+    rememberGrid(state.showGrid);
+    syncGridButton();
+    gantt.config.show_grid = state.showGrid;
+    gantt.render();
   }
 
   // ----------------------------------------------------------------------
@@ -7322,7 +7358,7 @@ boot();
     gantt.config.start_date = isoToDate(fromIso);
     gantt.config.end_date = isoToDate(addDaysIso(toIso, 1)); // fin exclusive pour DHTMLX
     gantt.render();
-    var width = (gantt.config.grid_width || 0) + gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date) + 20;
+    var width = (gantt.config.show_grid ? gantt.config.grid_width || 0 : 0) + gantt.posFromDate(gantt.config.end_date) - gantt.posFromDate(gantt.config.start_date) + 20;
     var height = gantt.config.scale_height + gantt.getRowTop(gantt.getVisibleTaskCount()) + gantt.config.row_height;
     // Le Gantt sort de la page le temps de la capture, \xE0 sa taille r\xE9elle :
     // aucun parent ne le rogne et il n'a plus de barre de d\xE9filement.
