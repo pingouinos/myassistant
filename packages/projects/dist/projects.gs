@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : a8d33fd — 2026-10-26T14:35:21.747Z
+ * Build   : 972ce7b — 2026-10-26T14:40:20.308Z
  */
-var BUILD_INFO = { sha: 'a8d33fd', date: '2026-10-26T14:35:21.747Z' };
+var BUILD_INFO = { sha: '972ce7b', date: '2026-10-26T14:40:20.308Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -5197,7 +5197,7 @@ boot();
 .pg-level:last-child { border-right: 0; }
 .pg-level:hover { background: #f1f2f4; }
 .pg-level.active { background: #0c66e4; color: #fff; }
-.pg-levels-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
+.pg-levels-wrap .pg-btn.active, .pg-fields-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
 .pg-levels-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; border-radius: 8px; background: #0c66e4; color: #fff; font-size: 11px; }
 .pg-levels-badge[hidden] { display: none; }
 
@@ -5390,6 +5390,8 @@ boot();
 .pg-row-late .pg-name { color: #ae2e24; }
 
 .pg-host .gantt_task_line.pg-done { opacity: 0.6; }
+.pg-fields-wrap[hidden] { display: none; }
+.pg-field-choice { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
 `;
 
   // src/ui/gantt.js
@@ -5761,6 +5763,7 @@ boot();
         done: done,
         locked: !isParent && t.locked === true,
         series: isParent && !!t.series,
+        fields: t.fields || {},
         owners: (t.owners || []).map(function (o) { return o && (o.name || o.email) || ''; }).filter(Boolean)
       });
       kids.forEach(function (k) { visit(k, rootId); });
@@ -6040,6 +6043,10 @@ boot();
       critical: 'Chemin critique',
       gridTitle: 'Afficher ou masquer les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but\u2026) pour donner toute la largeur au planning',
       levels: 'Niveaux',
+      fields: 'Champs',
+      fieldsTitle: 'Afficher des champs personnalis\xE9s du projet en colonnes (retenu dans ce navigateur)',
+      fieldsLabel: 'Colonnes de champs',
+      fieldsHint: 'Les champs se cr\xE9ent dans l\\'Administration du projet.',
       levelsTitle: 'Choisir le nombre de niveaux affich\xE9s : une vue simplifi\xE9e, par exemple pour un export vers des slides',
       levelsLabel: 'Niveaux affich\xE9s',
       levelsAll: 'Tous',
@@ -6133,6 +6140,10 @@ boot();
       critical: 'Critical path',
       gridTitle: 'Show or hide the left-hand columns (Task, Days, Owner, Start\u2026) to give the whole width to the chart',
       levels: 'Levels',
+      fields: 'Fields',
+      fieldsTitle: 'Show custom fields of the project as columns (remembered in this browser)',
+      fieldsLabel: 'Field columns',
+      fieldsHint: 'Fields are created in the project Administration.',
       levelsTitle: 'Choose how many levels are shown: a simplified view, for instance to export into slides',
       levelsLabel: 'Levels shown',
       levelsAll: 'All',
@@ -6339,8 +6350,10 @@ boot();
   var GRID_KEY = 'projects.gantt.grid';
   var LEVEL_KEY = 'projects.gantt.level';
   var COLOR_KEY = 'projects.gantt.colorBy';
+  var FIELDS_KEY = 'projects.gantt.fields.'; // + code du projet : les champs sont propres \xE0 chaque projet
   var GRID_WIDTH = 610;
   var DRIFT_WIDTH = 64;
+  var FIELD_WIDTH = 96;
 
   var state = null; // null tant que rien n'est mont\xE9
 
@@ -6382,6 +6395,18 @@ boot();
 
   function rememberLevel(level) {
     try { window.localStorage.setItem(LEVEL_KEY, level === null ? 'custom' : String(level)); } catch (e) { /* sans importance */ }
+  }
+
+  /** Champs personnalis\xE9s montr\xE9s en colonnes pour ce projet : leurs IDs, dans l'ordre du projet. */
+  function storedFieldCols(code) {
+    try {
+      var v = JSON.parse(window.localStorage.getItem(FIELDS_KEY + code) || '[]');
+      return Array.isArray(v) ? v.map(String) : [];
+    } catch (e) { return []; }
+  }
+
+  function rememberFieldCols(code, ids) {
+    try { window.localStorage.setItem(FIELDS_KEY + code, JSON.stringify(ids)); } catch (e) { /* sans importance */ }
   }
 
   function storedColorMode() {
@@ -6519,6 +6544,16 @@ boot();
           return row.kind === 'milestone' ? '\u25C6' : String(row.days);
         } }
     );
+    fieldColumns().forEach(function (f) {
+      cols.push({ name: 'pgField_' + f.id, label: '<span title="' + esc(f.name) + '">' + esc(f.name) + '</span>', width: FIELD_WIDTH,
+        align: f.type === 'number' ? 'right' : 'center', resize: true, template: function (task) {
+          var row = rowOf(task.id);
+          var v = row && row.fields[f.id];
+          if (v === undefined || v === null || v === '' || v === false) return '';
+          var text = f.type === 'checkbox' ? '\u2713' : f.type === 'date' ? shortDate(v) : String(v);
+          return '<span title="' + esc(f.name + ' : ' + text) + '">' + esc(text) + '</span>';
+        } });
+    });
     if (state.baseline) {
       cols.push({ name: 'pgDrift', label: t('colDrift'), width: DRIFT_WIDTH, align: 'center', template: function (task) {
           var d = state.drift && state.drift.byTask[task.id];
@@ -6530,6 +6565,17 @@ boot();
         } });
     }
     return cols;
+  }
+
+  /** Champs du projet coch\xE9s dans \xAB Champs \xBB, dans l'ordre de l'Administration. */
+  function fieldColumns() {
+    var defs = (state.board && state.board.fields) || [];
+    var picked = state.fieldCols || [];
+    return defs.filter(function (f) { return picked.indexOf(f.id) >= 0; });
+  }
+
+  function gridWidth() {
+    return GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0) + fieldColumns().length * FIELD_WIDTH;
   }
 
   function applyZoom() {
@@ -6583,7 +6629,7 @@ boot();
     cfg.row_height = 32;
     cfg.bar_height = 20;
     cfg.scale_height = 50;
-    cfg.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
+    cfg.grid_width = gridWidth();
     cfg.show_grid = state.showGrid;
     cfg.auto_types = false;
     cfg.show_unscheduled = true;
@@ -6862,6 +6908,7 @@ boot();
       else if (action === 'grid') toggleGrid();
       else if (action === 'export') toggleExportForm();
       else if (action === 'levels') toggleLevels();
+      else if (action === 'fields') toggleFieldsPanel();
       else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
       else if (action === 'export-cancel') state.exportForm.hidden = true;
       else if (action === 'link-cancel') state.linkForm.hidden = true;
@@ -6884,6 +6931,10 @@ boot();
       state.exportForm.hidden = true;
       exportChart(from, to, f.format.value);
     });
+    listen(state.fieldsPanel, 'change', function (e) {
+      var box = e.target.closest('[data-pg-field]');
+      if (box) setFieldCol(box.getAttribute('data-pg-field'), box.checked);
+    });
     listen(state.linkForm, 'submit', function (e) {
       e.preventDefault();
       var f = state.linkForm.elements;
@@ -6896,6 +6947,7 @@ boot();
       if (!state.linkForm.hidden && !e.target.closest('.pg-linkform')) state.linkForm.hidden = true;
       if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
+      if (!state.fieldsPanel.hidden && !e.target.closest('.pg-fields-wrap')) state.fieldsPanel.hidden = true;
     });
 
     // En capture : DHTMLX fait d\xE9filer la frise sur la molette (Ctrl compris) et
@@ -7006,6 +7058,9 @@ boot();
   }
 
   function draw(board) {
+    var code = (board && board.project && board.project.code) || '';
+    if (state.fieldColsCode !== code) { state.fieldColsCode = code; state.fieldCols = storedFieldCols(code); }
+    syncFieldColumns();
     var mapped = mapBoard(board);
     state.mapped = mapped;
     state.cal = workCalendar(mapped.workingDays);
@@ -7033,6 +7088,7 @@ boot();
       state.rebuilding = false;
     }
     state.drawn = true;
+    if (state.columnsChanged) { state.columnsChanged = false; gantt.render(); }
 
     state.emptyEl.hidden = mapped.rows.length > 0;
     state.emptyEl.querySelector('.pg-empty-create').hidden = !state.canEdit;
@@ -7057,6 +7113,10 @@ boot();
         '<div class="pg-pop-wrap pg-levels-wrap">' +
           '<button type="button" class="pg-btn pg-btn-text" data-pg-action="levels" title="' + esc(t('levelsTitle')) + '">' + esc(t('levels')) + ' <span class="pg-levels-badge" hidden></span></button>' +
           '<div class="pg-pop pg-levels" hidden></div>' +
+        '</div>' +
+        '<div class="pg-pop-wrap pg-fields-wrap" hidden>' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="fields" title="' + esc(t('fieldsTitle')) + '">' + esc(t('fields')) + ' <span class="pg-levels-badge pg-fields-badge" hidden></span></button>' +
+          '<div class="pg-pop pg-fields" hidden></div>' +
         '</div>' +
         '<label class="pg-color-by" title="' + esc(t('colorByTitle')) + '">' + esc(t('colorBy')) +
           '<select data-pg-color-by>' +
@@ -7155,6 +7215,8 @@ boot();
       showGrid: storedGrid(),
       level: storedLevel(), // 0 = tous les niveaux, null = branches repli\xE9es \xE0 la main
       colorMode: storedColorMode(),
+      fieldCols: [],
+      fieldColsCode: null,
       criticalPath: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
@@ -7170,6 +7232,9 @@ boot();
     state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
     state.levelsBadge = container.querySelector('.pg-levels-badge');
+    state.fieldsWrap = container.querySelector('.pg-fields-wrap');
+    state.fieldsPanel = container.querySelector('.pg-fields');
+    state.fieldsBadge = container.querySelector('.pg-fields-badge');
     state.legendEl = container.querySelector('.pg-legend');
     state.colorSelect = container.querySelector('[data-pg-color-by]');
     state.colorSelect.value = state.colorMode;
@@ -7250,7 +7315,7 @@ boot();
     state.baseline = detail && detail.version ? detail : null;
     if (had !== !!state.baseline) {
       gantt.config.columns = buildColumns();
-      gantt.config.grid_width = GRID_WIDTH + (state.baseline ? DRIFT_WIDTH : 0);
+      gantt.config.grid_width = gridWidth();
     }
     if (state.board) draw(state.board);
     if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
@@ -7337,6 +7402,53 @@ boot();
     if (!state.levelsPanel.hidden) { state.levelsPanel.hidden = true; return; }
     renderLevelsPanel();
     state.levelsPanel.hidden = false;
+  }
+
+  // ----------------------------------------------------------------------
+  // Champs personnalis\xE9s en colonnes (D-034) : choisis par chacun, par projet.
+  // ----------------------------------------------------------------------
+  function renderFieldsPanel() {
+    var defs = (state.board && state.board.fields) || [];
+    state.fieldsPanel.innerHTML =
+      '<div class="pg-pop-label">' + esc(t('fieldsLabel')) + '</div>' +
+      defs.map(function (f) {
+        return '<label class="pg-field-choice"><input type="checkbox" data-pg-field="' + esc(f.id) + '"' +
+          (state.fieldCols.indexOf(f.id) >= 0 ? ' checked' : '') + '> ' + esc(f.name) + '</label>';
+      }).join('') +
+      '<p class="pg-pop-hint">' + esc(t('fieldsHint')) + '</p>';
+  }
+
+  function toggleFieldsPanel() {
+    if (!state.fieldsPanel.hidden) { state.fieldsPanel.hidden = true; return; }
+    renderFieldsPanel();
+    state.fieldsPanel.hidden = false;
+  }
+
+  function setFieldCol(id, on) {
+    var ids = state.fieldCols.filter(function (x) { return x !== id; });
+    if (on) ids.push(id);
+    state.fieldCols = ids;
+    rememberFieldCols(state.fieldColsCode || '', ids);
+    if (state.board) draw(state.board);
+  }
+
+  /** Bouton \xAB Champs \xBB (masqu\xE9 sans champ) et colonnes de la grille, refaites quand la s\xE9lection change. */
+  function syncFieldColumns() {
+    var defs = (state.board && state.board.fields) || [];
+    var shown = fieldColumns();
+    state.fieldsWrap.hidden = !defs.length;
+    if (!defs.length) state.fieldsPanel.hidden = true;
+    state.fieldsBadge.hidden = !shown.length;
+    state.fieldsBadge.textContent = shown.length ? String(shown.length) : '';
+    state.fieldsBadge.parentNode.classList.toggle('active', shown.length > 0);
+    var key = shown.map(function (f) { return f.id + ':' + f.name + ':' + f.type; }).join('|');
+    if (key === state.fieldColsKey) return;
+    var first = state.fieldColsKey === undefined;
+    state.fieldColsKey = key;
+    if (first && !shown.length) return;
+    gantt.config.columns = buildColumns();
+    gantt.config.grid_width = gridWidth();
+    state.columnsChanged = true;
   }
 
   function syncLevelBadge() {
