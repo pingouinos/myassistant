@@ -178,11 +178,12 @@ export const PROJECT_SHEETS_SPEC = [
   ['Tasks', [
     'id', 'parentId', 'title', 'description', 'state', 'priority', 'owner', 'ownerPeople', 'tags', 'inPlanning', 'start', 'end', 'due',
     'progress', 'order', 'dependencies', 'milestone', 'locked', 'type', 'frequency', 'recurrence', 'source', 'sourceId', 'sourceUrl', 'tasksAccount', 'links',
-    'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'status'
+    'customFields', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'status'
   ]],
   ['Members', ['Email', 'Role', 'Updated At', 'Updated By']],
   ['Tags', ['ID', 'Name', 'Color', 'Gmail Label ID']],
   ['Activity', ['id', 'taskId', 'at', 'by', 'kind', 'field', 'before', 'after', 'text', 'createdAt', 'updatedAt', 'status']],
   ['Versions', ['versionId', 'versionName', 'parentId', 'frozenAt', 'frozenBy', 'note', 'taskId', 'taskTitle', 'taskParent', 'start', 'end', 'progress', 'milestone']],
-  ['Settings', ['Key', 'Value']]
+  ['Settings', ['Key', 'Value']],
+  ['Fields', ['ID', 'Name', 'Type', 'Options', 'On Card']]
 ];

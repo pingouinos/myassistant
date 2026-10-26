@@ -105,3 +105,10 @@ body.admin-page { overflow: hidden; }
 .admin-section summary:hover { color: #0c66e4; }
 .admin-section > p.admin-hint { margin: 6px 0 8px; }
 .admin-count { color: #626f86; font-weight: 400; font-size: 13px; }
+/* Champs personnalisés : nom et valeurs se modifient sur place. */
+.admin-fields input[type=text] { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; font: inherit; background: transparent; }
+.admin-fields input[type=text]:hover, .admin-fields input[type=text]:focus { border-color: #dfe1e6; background: #fff; }
+.admin-row-acts { white-space: nowrap; text-align: right; }
+.admin-row-acts .link-btn:disabled { opacity: .3; cursor: default; text-decoration: none; }
+.admin-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.admin-form #newFieldOptions { flex: 2 1 220px; }

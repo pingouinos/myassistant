@@ -38,6 +38,20 @@ const STRINGS = {
     'admin.confirmRemoveTag': 'Retirer le tag « {name} » ?',
     'admin.changeColor': 'Changer la couleur',
     'admin.customColor': 'Couleur personnalisée',
+    'admin.fields': 'Champs personnalisés',
+    'admin.fieldsHint': 'Proposés dans la fiche de chaque tâche du projet, et dans la recherche avancée. Un champ retiré garde ses valeurs dans le classeur, mais n\'est plus affiché. Le type ne change plus une fois le champ créé.',
+    'admin.fieldName': 'Nom',
+    'admin.fieldType': 'Type',
+    'admin.fieldOptions': 'Valeurs de la liste',
+    'admin.fieldOnCard': 'Sur la carte',
+    'admin.fieldPlaceholder': 'Nouveau champ',
+    'admin.optionsPlaceholder': 'Valeurs, séparées par des virgules',
+    'admin.addField': 'Ajouter',
+    'admin.noFields': 'Aucun champ.',
+    'admin.moveUp': 'Monter',
+    'admin.moveDown': 'Descendre',
+    'admin.confirmRemoveField': 'Retirer le champ « {name} » ? Ses valeurs restent dans le classeur mais ne sont plus affichées.',
+    'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case à cocher',
     'admin.workingDays': 'Jours travaillés',
     'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
     'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
@@ -102,6 +116,20 @@ const STRINGS = {
     'admin.addTag': 'Add',
     'admin.noTags': 'No tags.',
     'admin.confirmRemoveTag': 'Remove tag "{name}"?',
+    'admin.fields': 'Custom fields',
+    'admin.fieldsHint': 'Shown on every task form of the project, and in the advanced search. A removed field keeps its values in the workbook but is no longer shown. The type cannot change once the field is created.',
+    'admin.fieldName': 'Name',
+    'admin.fieldType': 'Type',
+    'admin.fieldOptions': 'List values',
+    'admin.fieldOnCard': 'On the card',
+    'admin.fieldPlaceholder': 'New field',
+    'admin.optionsPlaceholder': 'Values, separated by commas',
+    'admin.addField': 'Add',
+    'admin.noFields': 'No fields.',
+    'admin.moveUp': 'Move up',
+    'admin.moveDown': 'Move down',
+    'admin.confirmRemoveField': 'Remove field "{name}"? Its values stay in the workbook but are no longer shown.',
+    'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'admin.changeColor': 'Change colour',
     'admin.customColor': 'Custom colour',
     'admin.workingDays': 'Working days',
@@ -229,6 +257,8 @@ let sessionInfo = null;
 let users = [];
 let selected = null; // ProjectInfo du projet ouvert
 let tags = [];
+let fields = [];
+const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'];
 
 const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');
 
@@ -287,10 +317,11 @@ function renderProjectList() {
 }
 
 function openProject(code) {
-  Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {
+  Promise.all([run('getProject', code), run('listTags', code), run('listFields', code)]).then(([project, list, fieldList]) => {
     showView('project');
     selected = project;
     tags = list;
+    fields = fieldList;
     renderProjectList();
     document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';
     const sheet = document.getElementById('projectSheetLink');
@@ -299,6 +330,7 @@ function openProject(code) {
     document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });
     renderMembers();
     renderTags();
+    renderFields();
     renderWorkingDays();
   }, failure);
 }
@@ -490,6 +522,68 @@ function addTag(e) {
   run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });
 }
 
+// --- Champs personnalisés --------------------------------------------------------
+
+function renderFields() {
+  const body = document.getElementById('fieldsBody');
+  body.innerHTML = fields.length ? fields.map((f, i) => `<tr data-id="${escapeHtml(f.id)}">
+      <td><input type="text" data-field="name" value="${escapeHtml(f.name)}"></td>
+      <td>${escapeHtml(t('ftype.' + f.type))}</td>
+      <td>${f.type === 'select' ? `<input type="text" data-field="options" value="${escapeHtml(f.options.join(', '))}">` : ''}</td>
+      <td><input type="checkbox" data-field="onCard"${f.onCard ? ' checked' : ''}></td>
+      <td class="admin-row-acts">
+        <button type="button" class="link-btn" data-move="-1" title="${escapeHtml(t('admin.moveUp'))}"${i ? '' : ' disabled'}>↑</button>
+        <button type="button" class="link-btn" data-move="1" title="${escapeHtml(t('admin.moveDown'))}"${i < fields.length - 1 ? '' : ' disabled'}>↓</button>
+        <button type="button" class="link-danger" data-remove>${escapeHtml(t('admin.remove'))}</button>
+      </td>
+    </tr>`).join('') : `<tr><td colspan="5" class="admin-empty">${escapeHtml(t('admin.noFields'))}</td></tr>`;
+  document.getElementById('fieldsCount').textContent = '(' + fields.length + ')';
+  const done = next => { fields = next; renderFields(); };
+  // Une erreur (nom en double, liste vide) remet la ligne comme avant.
+  const undo = err => { failure(err); renderFields(); };
+  body.querySelectorAll('tr[data-id]').forEach(tr => {
+    const f = fields.find(x => x.id === tr.dataset.id);
+    tr.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {
+      const input = { id: f.id, name: f.name };
+      if (el.dataset.field === 'name') input.name = el.value.trim();
+      if (el.dataset.field === 'options') input.options = el.value;
+      if (el.dataset.field === 'onCard') input.onCard = el.checked;
+      run('saveField', selected.code, input).then(done, undo);
+    }));
+    tr.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => run('moveField', selected.code, f.id, Number(b.dataset.move)).then(done, failure)));
+    tr.querySelector('[data-remove]').addEventListener('click', () => {
+      if (!confirm(t('admin.confirmRemoveField', { name: f.name }))) return;
+      run('deleteField', selected.code, f.id).then(done, failure);
+    });
+  });
+}
+
+function fillFieldTypes() {
+  const select = document.getElementById('newFieldType');
+  const value = select.value || 'text';
+  select.innerHTML = FIELD_TYPES.map(x => `<option value="${x}">${escapeHtml(t('ftype.' + x))}</option>`).join('');
+  select.value = value;
+  document.getElementById('newFieldOptions').hidden = select.value !== 'select';
+}
+
+function addField(e) {
+  e.preventDefault();
+  const name = document.getElementById('newFieldName').value.trim();
+  const type = document.getElementById('newFieldType').value;
+  const btn = e.target.querySelector('button[type=submit]');
+  if (!name || btn.disabled) return;
+  setBusy(btn, true);
+  const input = { name, type, onCard: document.getElementById('newFieldOnCard').checked };
+  if (type === 'select') input.options = document.getElementById('newFieldOptions').value;
+  run('saveField', selected.code, input).then(next => {
+    setBusy(btn, false);
+    fields = next;
+    e.target.reset();
+    fillFieldTypes();
+    renderFields();
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
 // --- Utilisateurs ---------------------------------------------------------------
 
 function renderUsers() {
@@ -600,7 +694,8 @@ function wire() {
     try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }
     applyTranslations();
     if (sessionInfo) { renderProjectList(); renderUsers(); }
-    if (selected) { renderMembers(); renderTags(); renderWorkingDays(); }
+    fillFieldTypes();
+    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
   document.addEventListener('click', closeColorPopovers);
@@ -616,6 +711,9 @@ function wire() {
     saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));
   });
   document.getElementById('tagForm').addEventListener('submit', addTag);
+  document.getElementById('fieldForm').addEventListener('submit', addField);
+  document.getElementById('newFieldType').addEventListener('change', fillFieldTypes);
+  fillFieldTypes();
   document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
   document.getElementById('userForm').addEventListener('submit', addUser);
   document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));

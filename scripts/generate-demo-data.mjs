@@ -85,16 +85,19 @@ const DEMO_TASKS = [
   { id: 'L2-1-2-2', parent: 'L2-1-2', title: 'Récupérer le plan de comptes actuel', due: -1, state: 'Waiting', priority: 'P1', owners: [P.chloe], type: 'Files update', tags: ['Finance', 'Data'],
     description: 'En attente du service comptable (relancé deux fois).' },
   { id: 'L2-2', parent: 'L2', title: 'Dossier d\'architecture', plan: true, s: -20, e: 8, progress: 30, state: 'Waiting', priority: 'P1', owners: [P.bob], deps: ['L1-2'], tags: ['SI'],
+    cf: { Fournisseur: 'Intégrateur', 'Budget (k€)': 45, 'Contrat signé': true },
     description: 'En attente de la validation du schéma d\'interfaces par la DSI.',
     links: ['Dossier d\'architecture | https://docs.google.com/document/d/1DEMOarchiDossierXXXXXXXXXXXXXXXXXXX/edit', 'Schéma interfaces | https://docs.google.com/drawings/d/1DEMOschemaInterfacesXXXXXXXXXXXXXXX/edit'] },
   { id: 'L2-3', parent: 'L2', title: 'Validation de la conception', plan: true, milestone: true, s: 10, e: 10, state: 'Not started', priority: 'P0', owners: [ME], deps: ['L2-1', 'L2-2'], tags: ['COPIL'] },
 
   // Lot 3 — à venir, avec un conflit de verrou
   { id: 'L3', title: 'Lot 3 · Réalisation', plan: true, state: 'Not started', owners: [P.bob], tags: ['SI'], created: -44 },
-  { id: 'L3-1', parent: 'L3', title: 'Paramétrage', plan: true, s: 11, e: 35, state: 'Not started', owners: [P.bob, P.david], deps: ['L2-3'], tags: ['SI'] },
+  { id: 'L3-1', parent: 'L3', title: 'Paramétrage', plan: true, s: 11, e: 35, state: 'Not started', owners: [P.bob, P.david], deps: ['L2-3'], tags: ['SI'],
+    cf: { Fournisseur: 'Éditeur ERP', 'Budget (k€)': 120, 'Contrat signé': true, 'Recette prévue': d(38) } },
   { id: 'L3-2', parent: 'L3', title: 'Interfaces', plan: true, state: 'Blocked', priority: 'P1', owners: [P.bob], tags: ['SI'],
     description: 'Bloqué : contrat du connecteur comptable pas encore signé (voir « Relancer le fournisseur »).' },
   { id: 'L3-2-1', parent: 'L3-2', title: 'Interface comptable', plan: true, s: 8, e: 25, state: 'Not started', owners: [P.david], deps: ['L2-3'], locked: 'yes', tags: ['SI', 'Finance'],
+    cf: { Fournisseur: 'Intégrateur', 'Budget (k€)': 60 },
     description: 'Verrouillée sur la date de disponibilité du prestataire : commence avant la fin de sa dépendance, d\'où le ⚠ dans le Gantt.' },
   { id: 'L3-2-2', parent: 'L3-2', title: 'Interface paie', plan: true, s: 26, e: 40, state: 'Not started', owners: [P.david], deps: ['L3-2-1'], tags: ['SI'] },
   { id: 'L3-3', parent: 'L3', title: 'Reprise de données', plan: true, state: 'Not started', owners: [P.chloe], tags: ['Data'] },
@@ -139,6 +142,15 @@ const DEMO2_TASKS = [
   { id: 'M4', title: 'Répondre aux questions du support', due: 4, state: 'Not started', type: 'Email', owners: [ME] }
 ];
 
+/** Champs personnalisés de DEMO : [nom, type, valeurs d'une liste, sur la carte]. Les tâches les remplissent par nom (`cf`). */
+const DEMO_FIELDS = [
+  ['Fournisseur', 'select', ['Éditeur ERP', 'Intégrateur', 'Interne'], true],
+  ['Budget (k€)', 'number', [], false],
+  ['Contrat signé', 'checkbox', [], true],
+  ['Recette prévue', 'date', [], false]
+];
+const fieldId = name => 'F-demo' + pad(DEMO_FIELDS.findIndex(([n]) => n === name) + 1);
+
 const DEMO_TAGS = [
   ['COPIL', '#8e24aa'], ['SI', '#4285f4'], ['Finance', '#e67c73'], ['Achats', '#f6bf26'], ['Data', '#33b679'], ['Risque', '#d50000']
 ];
@@ -181,6 +193,7 @@ function taskRow(t, index, siblingsOrder, tagIds) {
     sourceUrl: t.sourceId ? 'https://tasks.google.com/' : '',
     tasksAccount: t.tasksAccount || '',
     links: (t.links || []).join('\n'),
+    customFields: t.cf ? JSON.stringify(Object.fromEntries(Object.entries(t.cf).map(([name, v]) => [fieldId(name), v]))) : '',
     createdBy: ME.email,
     updatedBy: by,
     createdAt: at(createdOffset, 9, index % 60),
@@ -353,7 +366,7 @@ function writeWorkbook(file, sheets) {
 
 const spec = (all, name) => all.find(([n]) => n === name)[1];
 
-function projectSheets(tasks, members, tags, versions, activityOf) {
+function projectSheets(tasks, members, tags, versions, activityOf, fields = []) {
   const tagIds = Object.fromEntries(tags.map(([name], i) => [name, `G-demo${pad(i + 1)}`]));
   const rows = buildTaskRows(tasks, tagIds);
   const memberRows = members.map(([who, role]) => ({ Email: who.email, Role: role, 'Updated At': at(-30), 'Updated By': ME.email }));
@@ -363,7 +376,10 @@ function projectSheets(tasks, members, tags, versions, activityOf) {
     ['Members', spec(PROJECT_SHEETS_SPEC, 'Members'), memberRows],
     ['Tags', spec(PROJECT_SHEETS_SPEC, 'Tags'), tagRows],
     ['Activity', spec(PROJECT_SHEETS_SPEC, 'Activity'), activityOf(rows)],
-    ['Versions', spec(PROJECT_SHEETS_SPEC, 'Versions'), versions(rows)]
+    ['Versions', spec(PROJECT_SHEETS_SPEC, 'Versions'), versions(rows)],
+    ['Fields', spec(PROJECT_SHEETS_SPEC, 'Fields'), fields.map(([name, type, options, onCard]) => (
+      { ID: fieldId(name), Name: name, Type: type, Options: options.join(', '), 'On Card': onCard }
+    ))]
   ];
 }
 
@@ -384,7 +400,8 @@ export function buildDemo() {
         ...versionRows(rows, { id: 'V1', name: 'Planning initial (COPIL de lancement)', parentId: '', frozenAt: at(-30, 18), frozenBy: ME.email, note: 'Validé au COPIL de lancement.' }, -12, 0.3),
         ...versionRows(rows, { id: 'V2', name: 'Re-planification après ateliers', parentId: 'V1', frozenAt: at(-9, 18), frozenBy: ME.email, note: 'Ateliers Finance décalés, architecture en attente DSI.' }, -4, 0.8)
       ],
-      demoActivity
+      demoActivity,
+      DEMO_FIELDS
     ),
     'Demo_Project_DEMO2.xlsx': projectSheets(
       DEMO2_TASKS,

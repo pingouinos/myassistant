@@ -13,6 +13,7 @@ import { OwnerPerson, cleanOwners, ownerText, ownersFromText } from '../shared/o
 import { TaskNode } from './tree';
 import { normalizeDeps } from './deps';
 import { OccurrenceMark, Recurrence, SeriesRule, isOccurrenceMark, isSeriesRule } from './recurrence';
+import { FieldValues, readValues } from './fields';
 
 export const TASK_STATES = ['Not started', 'In progress', 'Waiting', 'Blocked', 'Done'] as const;
 export type TaskState = (typeof TASK_STATES)[number];
@@ -57,6 +58,8 @@ export interface TaskEntity extends Entity {
   tasksAccount: string;
   /** Liens de la carte, un par ligne (« Titre | URL »). */
   links: string;
+  /** Valeurs des champs personnalisés du projet, { id du champ: valeur } (model/fields.ts). */
+  customFields: FieldValues | null;
   createdBy: string;
   updatedBy: string;
 }
@@ -90,6 +93,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   sourceUrl: s('sourceUrl'),
   tasksAccount: s('tasksAccount'),
   links: s('links'),
+  customFields: { column: 'customFields', type: 'json', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
@@ -127,6 +131,8 @@ export interface TaskPayload {
   googleTaskLinked: boolean;
   tasksAccount: string;
   links: CardLink[];
+  /** Champs personnalisés renseignés, { id du champ: valeur }. */
+  fields: FieldValues;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -134,11 +140,13 @@ export interface TaskPayload {
 }
 
 /** Ce que le client envoie ; un champ absent reste inchangé à la mise à jour. */
-export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'series' | 'occurrence' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>> & {
+export type TaskInput = Partial<Omit<TaskPayload, 'id' | 'fields' | 'series' | 'occurrence' | 'googleTaskLinked' | 'tasksAccount' | 'source' | 'sourceUrl' | 'createdAt' | 'createdBy' | 'updatedAt' | 'updatedBy'>> & {
   /** Durée saisie sans début (jours calendaires) : le service date la tâche, voir placeByDuration. Pas une colonne. */
   duration?: number;
   /** Rythme de la série (null : plus de récurrence) ; absent : inchangé. Traité par le service. */
   recurrence?: Partial<SeriesRule> | null;
+  /** Champs personnalisés saisis, { id du champ: valeur } ; vide efface. Vérifiés par le service (model/fields.ts). */
+  fields?: Record<string, unknown>;
 };
 
 export function isDone(state: string): boolean {
@@ -194,6 +202,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     googleTaskLinked: /^GTASK:/.test(e.sourceId || ''),
     tasksAccount: /^GTASK:/.test(e.sourceId || '') ? e.tasksAccount || '' : '',
     links: parseLinks(e.links),
+    fields: readValues(e.customFields),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
     updatedAt: e.updatedAt || '',

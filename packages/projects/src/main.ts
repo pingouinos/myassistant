@@ -35,6 +35,8 @@ import {
   moveTask, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
+import { deleteField, listFields, moveField, saveField } from './service/fields';
+import { FieldDef, FieldInput } from './model/fields';
 import { VersionDetail, VersionInfo } from './model/versions';
 import {
   AttachResult, Inbox, TasksSyncResult, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
@@ -152,6 +154,18 @@ export const api = {
   },
   deleteTag(code: string, id: string): Tag[] {
     return deleteTag(code, id);
+  },
+  listFields(code: string): FieldDef[] {
+    return listFields(code);
+  },
+  saveField(code: string, input: FieldInput): FieldDef[] {
+    return saveField(code, input);
+  },
+  moveField(code: string, id: string, delta: number): FieldDef[] {
+    return moveField(code, id, delta);
+  },
+  deleteField(code: string, id: string): FieldDef[] {
+    return deleteField(code, id);
   },
   listVersions(code: string): VersionInfo[] {
     return listVersions(code);

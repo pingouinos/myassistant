@@ -43,12 +43,13 @@ function queryEngine(rows: unknown[], search = '') {
   const code = [
     pick(/const QUERY_FIELDS = \{[\s\S]*?\n\};/),
     pick(/const QUERY_OPS = \{[\s\S]*?\n\};/),
-    ...['fieldType', 'rowComplete', 'activeRows', 'listValues', 'rowMatches', 'queryGroups', 'matchesSelf'].map(fn)
+    ...['customField', 'fieldType', 'taskValue', 'rowComplete', 'activeRows', 'listValues', 'rowMatches', 'queryGroups', 'matchesSelf'].map(fn)
   ].join('\n');
   const tasks = [
     { id: 'L', title: 'Lot A', parentId: '' },
-    { id: 'T', title: 'Harness definition', parentId: 'L', tags: ['Capital'], priority: 'P0', due: '2026-11-10', owners: [{ name: 'Ann' }] },
-    { id: 'U', title: 'Labels', parentId: 'L', tags: ['BAT'], priority: 'P2', due: '', owners: [], inPlanning: true },
+    { id: 'T', title: 'Harness definition', parentId: 'L', tags: ['Capital'], priority: 'P0', due: '2026-11-10', owners: [{ name: 'Ann' }],
+      fields: { 'F-sup': 'Acme', 'F-cost': 1200, 'F-ok': true, 'F-when': '2026-12-01' } },
+    { id: 'U', title: 'Labels', parentId: 'L', tags: ['BAT'], priority: 'P2', due: '', owners: [], inPlanning: true, fields: { 'F-cost': 80 } },
     { id: 'V', title: 'Other', parentId: '', priority: 'P1', state: 'Done' }
   ];
   const byId = new Map(tasks.map(x => [x.id, x]));
@@ -58,7 +59,13 @@ function queryEngine(rows: unknown[], search = '') {
     return out;
   };
   const filters = { search, rows };
-  const match = new Function('filters', 'ancestorsOf', code + '; return matchesSelf;')(filters, ancestorsOf);
+  const board = { fields: [
+    { id: 'F-sup', name: 'Supplier', type: 'select', options: ['Acme', 'Globex'] },
+    { id: 'F-cost', name: 'Cost', type: 'number', options: [] },
+    { id: 'F-ok', name: 'Approved', type: 'checkbox', options: [] },
+    { id: 'F-when', name: 'Signed', type: 'date', options: [] }
+  ] };
+  const match = new Function('filters', 'ancestorsOf', 'board', code + '; return matchesSelf;')(filters, ancestorsOf, board);
   return tasks.filter(x => match(x)).map(x => x.id).join(',');
 }
 
@@ -80,6 +87,16 @@ describe('advanced search', () => {
     expect(queryEngine([row({ field: 'due', op: 'before', value: '2026-11-15' })])).toBe('T');
     expect(queryEngine([row({ field: 'due', op: 'empty' })])).toBe('L,U,V');
     expect(queryEngine([row({ field: 'inPlanning', op: 'yes' })])).toBe('U');
+  });
+
+  it('matches custom fields by their type', () => {
+    expect(queryEngine([row({ field: 'cf:F-sup', op: 'in', value: ['acme'] })])).toBe('T');
+    expect(queryEngine([row({ field: 'cf:F-sup', op: 'notIn', value: ['Acme'] })])).toBe('L,U,V');
+    expect(queryEngine([row({ field: 'cf:F-cost', op: 'gt', value: '100' })])).toBe('T');
+    expect(queryEngine([row({ field: 'cf:F-cost', op: 'lt', value: '100' })])).toBe('U');
+    expect(queryEngine([row({ field: 'cf:F-cost', op: 'empty' })])).toBe('L,V');
+    expect(queryEngine([row({ field: 'cf:F-ok', op: 'yes' })])).toBe('T');
+    expect(queryEngine([row({ field: 'cf:F-when', op: 'after', value: '2026-11-15' })])).toBe('T');
   });
 
   it('binds AND before OR', () => {

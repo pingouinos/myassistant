@@ -45,6 +45,9 @@ const STRINGS = {
     'query.op.under': 'est sous', 'query.op.notUnder': "n'est pas sous", 'query.op.in': 'est parmi', 'query.op.notIn': "n'est pas parmi",
     'query.op.before': 'avant le', 'query.op.after': 'après le', 'query.op.between': 'entre le', 'query.op.empty': 'est vide', 'query.op.notEmpty': "n'est pas vide",
     'query.op.yes': 'oui', 'query.op.no': 'non',
+    'query.op.eq': 'est égal à', 'query.op.gt': 'est supérieur à', 'query.op.lt': 'est inférieur à',
+    'query.customFields': 'Champs personnalisés',
+    'card.fieldValue': '{name} : {value}', 'field.custom': '« {name} »',
     'query.join.and': 'ET', 'query.join.or': 'OU',
     'query.and': 'et le',
     'query.add': '+ Ajouter une condition',
@@ -270,6 +273,9 @@ const STRINGS = {
     'query.op.under': 'is under', 'query.op.notUnder': 'is not under', 'query.op.in': 'is any of', 'query.op.notIn': 'is none of',
     'query.op.before': 'before', 'query.op.after': 'after', 'query.op.between': 'between', 'query.op.empty': 'is empty', 'query.op.notEmpty': 'is not empty',
     'query.op.yes': 'yes', 'query.op.no': 'no',
+    'query.op.eq': 'equals', 'query.op.gt': 'is greater than', 'query.op.lt': 'is less than',
+    'query.customFields': 'Custom fields',
+    'card.fieldValue': '{name}: {value}', 'field.custom': '"{name}"',
     'query.join.and': 'AND', 'query.join.or': 'OR',
     'query.and': 'and',
     'query.add': '+ Add a condition',
@@ -882,15 +888,36 @@ const QUERY_OPS = {
   parent: ['under', 'notUnder'],
   list: ['in', 'notIn'],
   date: ['before', 'after', 'between', 'empty', 'notEmpty'],
-  bool: ['yes', 'no']
+  bool: ['yes', 'no'],
+  number: ['eq', 'gt', 'lt', 'empty', 'notEmpty']
 };
 
 function newQueryRow(join) {
   return { join: join || 'and', field: 'title', op: 'contains', value: '', value2: '' };
 }
 
+/** Champ personnalisé désigné par une clé « cf:<id> » (ligne de requête, Activité), ou null. */
+function customField(key) {
+  const k = String(key || '');
+  if (k.indexOf('cf:') !== 0 || !board) return null;
+  return (board.fields || []).find(f => f.id === k.slice(3)) || null;
+}
+
 function fieldType(row) {
+  if (String(row.field).indexOf('cf:') === 0) {
+    const f = customField(row.field);
+    return f ? { text: 'text', number: 'number', date: 'date', select: 'list', checkbox: 'bool' }[f.type] || 'text' : 'text';
+  }
   return QUERY_FIELDS[row.field] || 'text';
+}
+
+/** Valeur d'un champ de la tâche, champs personnalisés compris (clé « cf:<id> »). */
+function taskValue(task, field) {
+  if (String(field).indexOf('cf:') === 0) {
+    const v = (task.fields || {})[field.slice(3)];
+    return v === undefined || v === null ? '' : v;
+  }
+  return task[field];
 }
 
 /** Ligne prise en compte : sa valeur est saisie quand l'opérateur en demande une. */
@@ -914,12 +941,12 @@ function listValues(task, field) {
     return names.length ? names : ['']; // '' = sans porteur
   }
   if (field === 'state') return [task.state || 'Not started'].map(s => s.toLowerCase());
-  return [String(task[field] || '').toLowerCase()];
+  return [String(taskValue(task, field) || '').toLowerCase()];
 }
 
 function rowMatches(task, row) {
   const type = fieldType(row);
-  if (type === 'bool') return !!task[row.field] === (row.op === 'yes');
+  if (type === 'bool') return !!taskValue(task, row.field) === (row.op === 'yes');
   if (type === 'parent') {
     const ids = [task.id].concat(ancestorsOf(task).map(a => a.id));
     const under = row.value.some(id => ids.indexOf(id) >= 0);
@@ -930,8 +957,19 @@ function rowMatches(task, row) {
     const hit = row.value.some(v => have.indexOf(String(v).toLowerCase()) >= 0);
     return row.op === 'notIn' ? !hit : hit;
   }
+  if (type === 'number') {
+    const v = taskValue(task, row.field);
+    const has = v !== '' && v !== null && v !== undefined && !isNaN(Number(v));
+    if (row.op === 'empty') return !has;
+    if (row.op === 'notEmpty') return has;
+    const q = Number(String(row.value).replace(',', '.'));
+    if (!has || isNaN(q)) return false;
+    if (row.op === 'gt') return Number(v) > q;
+    if (row.op === 'lt') return Number(v) < q;
+    return Number(v) === q;
+  }
   if (type === 'date') {
-    const d = task[row.field] || '';
+    const d = taskValue(task, row.field) || '';
     if (row.op === 'empty') return !d;
     if (row.op === 'notEmpty') return !!d;
     if (!d) return false;
@@ -939,7 +977,7 @@ function rowMatches(task, row) {
     if (row.op === 'after') return d > row.value;
     return (!row.value || d >= row.value) && (!row.value2 || d <= row.value2);
   }
-  const text = String(task[row.field] || '').toLowerCase();
+  const text = String(taskValue(task, row.field) || '').toLowerCase();
   const q = String(row.value).trim().toLowerCase();
   if (row.op === 'is') return text === q;
   if (row.op === 'startsWith') return text.indexOf(q) === 0;
@@ -1002,6 +1040,8 @@ function parentTasks() {
 
 /** Valeurs proposées pour un champ de liste : { value, label, html, depth }. */
 function fieldChoices(field) {
+  const custom = customField(field);
+  if (custom) return custom.options.map(o => ({ value: o, label: o, html: escapeHtml(o) }));
   if (field === 'parent') return parentTasks().map(p => ({ value: p.task.id, label: p.task.title, html: escapeHtml(p.task.title), depth: p.depth, task: p.task }));
   if (field === 'priority') return PRIORITIES.map(p => ({ value: p, label: t('priority.' + p), html: escapeHtml(t('priority.' + p)) }));
   if (field === 'state') return STATES.map(s => ({ value: s, label: t('state.' + s), html: escapeHtml(t('state.' + s)) }));
@@ -1018,6 +1058,8 @@ function fieldChoices(field) {
 }
 
 function renderFilters() {
+  // Un champ personnalisé retiré, ou d'un autre projet, sort de la requête.
+  filters.rows = filters.rows.filter(row => String(row.field).indexOf('cf:') !== 0 || customField(row.field));
   // Une valeur disparue (tâche supprimée, autre projet) est oubliée.
   filters.rows.forEach(row => {
     if (fieldType(row) !== 'parent' || !Array.isArray(row.value)) return;
@@ -1029,6 +1071,14 @@ function renderFilters() {
 
 function selectHtml(cls, options, value) {
   return `<select class="${cls}">${options.map(o => `<option value="${escapeHtml(o)}"${o === value ? ' selected' : ''}>${escapeHtml(t(cls.replace('q-', 'query.') + '.' + o))}</option>`).join('')}</select>`;
+}
+
+/** Liste des champs d'une ligne : ceux de toute tâche, puis les champs personnalisés du projet. */
+function fieldSelectHtml(value) {
+  const opt = (v, label) => `<option value="${escapeHtml(v)}"${v === value ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+  const custom = (board && board.fields) || [];
+  return `<select class="q-field">${Object.keys(QUERY_FIELDS).map(k => opt(k, t('query.field.' + k))).join('')}${custom.length
+    ? `<optgroup label="${escapeHtml(t('query.customFields'))}">${custom.map(f => opt('cf:' + f.id, f.name)).join('')}</optgroup>` : ''}</select>`;
 }
 
 function valueHtml(row) {
@@ -1046,6 +1096,7 @@ function valueHtml(row) {
       ? `<span class="q-dates"><input type="date" class="q-value" value="${escapeHtml(row.value)}"><span>${escapeHtml(t('query.and'))}</span><input type="date" class="q-value2" value="${escapeHtml(row.value2)}"></span>`
       : `<input type="date" class="q-value" value="${escapeHtml(row.value)}">`;
   }
+  if (type === 'number') return `<input type="number" step="any" class="q-value" value="${escapeHtml(row.value)}">`;
   return `<input type="text" class="q-value" value="${escapeHtml(row.value)}" placeholder="${escapeHtml(t('query.typeText'))}">`;
 }
 
@@ -1055,7 +1106,7 @@ function renderQueryRows() {
   box.innerHTML = filters.rows.map((row, i) => `
     <div class="q-row" data-i="${i}">
       ${i ? selectHtml('q-join', ['and', 'or'], row.join) : '<span></span>'}
-      ${selectHtml('q-field', Object.keys(QUERY_FIELDS), row.field)}
+      ${fieldSelectHtml(row.field)}
       ${selectHtml('q-op', QUERY_OPS[fieldType(row)], row.op)}
       ${valueHtml(row)}
       <button type="button" class="q-remove" title="${escapeHtml(t('query.remove'))}">✕</button>
@@ -1245,6 +1296,16 @@ function renderKanban() {
   view.appendChild(columns);
 }
 
+/** Pastilles des champs personnalisés « sur la carte » qui ont une valeur. */
+function customBadges(task) {
+  return (board.fields || []).filter(f => f.onCard).map(f => {
+    const v = (task.fields || {})[f.id];
+    if (v === undefined || v === null || v === '' || v === false) return '';
+    const text = f.type === 'checkbox' ? '✓ ' + f.name : t('card.fieldValue', { name: f.name, value: f.type === 'date' ? formatDate(v) : String(v) });
+    return `<span class="badge-item cf-badge" title="${escapeHtml(f.name)}">${escapeHtml(text)}</span>`;
+  }).join('');
+}
+
 function wireDrop(col, state) {
   col.addEventListener('dragover', e => {
     if (!draggedId) return;
@@ -1280,6 +1341,7 @@ function cardElement(task) {
       <div class="card-badges">
         ${dueBadge(task)}
         ${priorityBadge(task)}
+        ${customBadges(task)}
         ${subs.length ? `<button type="button" class="badge-item subtask-count${done === subs.length ? ' all-done' : ''}" data-act="toggle" title="${escapeHtml(t('task.subtaskCount', { done, total: subs.length }))}">☐ ${done}/${subs.length}</button>` : ''}
         ${task.inPlanning ? `<span class="badge-item planning" title="${escapeHtml(t('task.inPlanning'))}">▤${task.milestone ? ' ◆' : ''}</span>` : ''}
         ${rollup && rollup.lateOutside ? `<span class="badge-item due-late" title="${escapeHtml(t('task.lateOutside', { n: rollup.lateOutside }))}">⚠ ${rollup.lateOutside}</span>` : ''}
@@ -1590,6 +1652,7 @@ function fillTaskForm(task) {
   document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
+  renderCustomFields(task);
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
@@ -1606,6 +1669,37 @@ function fillTaskForm(task) {
   document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
     .forEach(el => { el.disabled = ro; });
   ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+}
+
+/** Champs personnalisés du projet dans la fiche, un contrôle par type (model/fields.ts). */
+function renderCustomFields(task) {
+  const defs = (board && board.fields) || [];
+  const values = task.fields || {};
+  document.getElementById('customFieldsBox').hidden = !defs.length;
+  document.getElementById('customFieldsGrid').innerHTML = defs.map(f => {
+    const v = values[f.id] === undefined || values[f.id] === null ? '' : values[f.id];
+    const attrs = `id="cf-${escapeHtml(f.id)}" data-cf="${escapeHtml(f.id)}"`;
+    if (f.type === 'checkbox') {
+      return `<div class="form-group cf-check"><label class="check-row"><input type="checkbox" ${attrs}${v ? ' checked' : ''}> ${escapeHtml(f.name)}</label></div>`;
+    }
+    let control;
+    if (f.type === 'select') {
+      // Une valeur retirée de la liste depuis reste affichée, pour ne pas la perdre à l'enregistrement.
+      const options = v && f.options.indexOf(v) < 0 ? f.options.concat([v]) : f.options;
+      control = `<select ${attrs}><option value=""></option>${options.map(o => `<option value="${escapeHtml(o)}"${o === v ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+    } else {
+      const type = f.type === 'number' ? 'number" step="any' : f.type === 'date' ? 'date' : 'text';
+      control = `<input type="${type}" ${attrs} value="${escapeHtml(String(v))}">`;
+    }
+    return `<div class="form-group"><label for="cf-${escapeHtml(f.id)}">${escapeHtml(f.name)}</label>${control}</div>`;
+  }).join('');
+}
+
+/** Valeurs saisies des champs personnalisés, ou null si le projet n'en a pas. */
+function readCustomFields() {
+  const out = {};
+  document.querySelectorAll('#customFieldsGrid [data-cf]').forEach(el => { out[el.dataset.cf] = el.type === 'checkbox' ? el.checked : el.value; });
+  return Object.keys(out).length ? out : null;
 }
 
 function renderBreadcrumb(task) {
@@ -1742,6 +1836,8 @@ function readTaskForm() {
     // Au planning, la fin tient lieu d'échéance (le champ Échéance est masqué).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
+  const fields = readCustomFields();
+  if (fields) input.fields = fields;
   const rule = readRecurrence();
   if (rule) input.recurrence = rule;
   else if (currentTask && currentTask.series) input.recurrence = null;
@@ -2010,7 +2106,7 @@ function changeText(item) {
   if (item.field === 'created') return t('activity.created');
   if (item.field === 'deleted') return t('activity.deleted');
   if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
-  const field = t('field.' + item.field);
+  const field = String(item.field).indexOf('cf:') === 0 ? t('field.custom', { name: item.field.slice(3) }) : t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
   if (!item.after) return t('activity.cleared', { field });
   return t('activity.changed', { field, before: changeValue(item.field, item.before), after: changeValue(item.field, item.after) });

@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+// @ts-ignore -- import « ?raw » de Vite : la source telle quelle
+import buildSource from '../build.mjs?raw';
+// @ts-ignore
+import clientSource from './ui/client.js?raw';
+// @ts-ignore
+import adminSource from './ui/admin.js?raw';
+// @ts-ignore -- main.ts importe les pages HTML : on lit sa source
+import mainSource from './main.ts?raw';
+
+// google.script.run n'appelle que des fonctions globales : chaque méthode de
+// `api` a besoin de sa ligne `api_<nom>` dans le pied du bundle (build.mjs),
+// sinon l'appel échoue en production seulement.
+describe('api footer', () => {
+  const exposed = new Set((String(buildSource).match(/function api_(\w+)\(/g) || []).map(m => m.slice('function api_'.length, -1)));
+
+  it('exposes every api method to google.script.run', () => {
+    const block = String(mainSource).match(/export const api = \{[\s\S]*?\n\};/);
+    const methods = ((block && block[0]) || '').match(/^  (\w+)\(/gm) || [];
+    expect(methods.length).toBeGreaterThan(30);
+    methods.map(m => m.trim().slice(0, -1)).forEach(name => expect(exposed.has(name), name).toBe(true));
+  });
+
+  it('only calls exposed functions from the pages', () => {
+    const called = (src: string) => (String(src).match(/\brun\('(\w+)'/g) || []).map(m => m.slice(5, -1));
+    [...called(clientSource), ...called(adminSource)].forEach(name => expect(exposed.has(name), name).toBe(true));
+  });
+});

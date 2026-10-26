@@ -11,6 +11,7 @@ import { parseGtaskSourceId } from '../packages/projects/src/model/gtasks';
 import { isSeriesRule, planSeries } from '../packages/projects/src/model/recurrence';
 import { occurrenceLite } from '../packages/projects/src/model/occurrence';
 import { DEFAULT_WORKING_DAYS, workCalendar } from '../packages/projects/src/model/calendar';
+import { normalizeFieldValue, parseFields } from '../packages/projects/src/model/fields';
 
 type Sheet = [string, string[], Array<Record<string, unknown>>];
 const books: Record<string, Sheet[]> = buildDemo();
@@ -62,6 +63,17 @@ describe.each(['Demo_Project_DEMO.xlsx', 'Demo_Project_DEMO2.xlsx'])('%s', book 
     const conflicts = payloads.filter(t => t.inPlanning && t.start && t.dependencies.some(dep => end(dep) && end(dep) >= t.start));
     conflicts.forEach(t => expect(isLocked(live.find(e => e.id === t.id)!), t.id).toBe(true));
     expect(conflicts.map(t => t.id)).toEqual(book === 'Demo_Project_DEMO.xlsx' ? ['L3-2-1'] : []);
+  });
+
+  it('fills custom fields with values their definition accepts', () => {
+    const fields = parseFields(cells(sheet(book, 'Fields')));
+    expect(fields.length).toBe(sheet(book, 'Fields')[2].length);
+    live.forEach(t => Object.entries(toPayload(t).fields).forEach(([id, v]) => {
+      const f = fields.find(x => x.id === id);
+      expect(f, `${t.id} ${id}`).toBeTruthy();
+      expect(normalizeFieldValue(f!, v), `${t.id} ${f!.name}`).toBe(v);
+    }));
+    if (book === 'Demo_Project_DEMO.xlsx') expect(live.filter(t => Object.keys(toPayload(t).fields).length).length).toBeGreaterThan(0);
   });
 
   it('has members and activity the app can read', () => {
