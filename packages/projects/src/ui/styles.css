@@ -1726,7 +1726,9 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #dcdfe4; border-radius: 16px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; color: #172b4d; }
 .inbox-button:hover { background: #f1f2f4; }
 .inbox-count { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #0c66e4; color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
-.modal-inbox { max-width: 760px; width: 100%; }
+.modal.modal-inbox { max-width: 900px; width: 96vw; max-height: 90vh; display: flex; flex-direction: column; }
+/* Seul le contenu défile : l'en-tête et sa croix restent visibles. */
+.modal-inbox .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 0 0; }
 .modal-versions { max-width: 640px; width: 100%; }
 .freeze-form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #dcdfe4; }
 .freeze-row { display: flex; gap: 8px; }
@@ -1741,13 +1743,15 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .version-note { font-size: 12px; color: #44546f; margin-top: 2px; }
 .version-empty { font-size: 13px; color: #626f86; font-style: italic; }
 .inbox-list { display: flex; flex-direction: column; gap: 8px; }
-.inbox-item { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
+/* Titre sur toute la largeur, actions en dessous : un long titre n'est plus écrasé en colonne. */
+.inbox-item { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px 12px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
 .inbox-title { font-weight: 600; font-size: 14px; word-break: break-word; }
 .inbox-title a { margin-left: 6px; text-decoration: none; font-weight: 400; }
 .inbox-meta { font-size: 12px; color: #626f86; margin-top: 2px; }
-.inbox-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
-.inbox-actions select { height: 32px; padding: 0 8px; font-size: 13px; line-height: 30px; width: 160px; max-width: 160px; margin: 0; }
+.inbox-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.inbox-actions select { height: 32px; padding: 0 8px; font-size: 13px; line-height: 30px; width: 220px; max-width: 100%; margin: 0; }
 .inbox-actions button { height: 32px; }
+.inbox-actions .inbox-dismiss { margin-left: auto; }
 .inbox-empty { padding: 24px; text-align: center; color: #626f86; }
 .inbox-attach-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
 .inbox-attach-panel[hidden] { display: none; }
@@ -1756,7 +1760,7 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-attach-hit { text-align: left; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: #f7f8f9; font-size: 13px; cursor: pointer; color: #172b4d; }
 .inbox-attach-hit:hover { background: #e9f2ff; border-color: #cce0ff; }
 .inbox-attach-hit .inbox-meta { display: inline; margin: 0; }
-@media (max-width: 640px) { .inbox-item { grid-template-columns: 1fr; } .inbox-actions { justify-content: flex-start; } }
+@media (max-width: 640px) { .inbox-actions select { width: 100%; } }
 .inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 .inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
 #importedSection .inbox-heading { margin-top: 8px; }
