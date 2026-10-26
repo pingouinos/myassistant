@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 972ce7b — 2026-10-26T14:40:20.308Z
+ * Build   : 85b391c — 2026-10-26T14:47:20.882Z
  */
-var BUILD_INFO = { sha: '972ce7b', date: '2026-10-26T14:40:20.308Z' };
+var BUILD_INFO = { sha: '85b391c', date: '2026-10-26T14:47:20.882Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -80,6 +80,7 @@ var App = (() => {
 
     <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">\u27F3</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
+    <button type="button" class="btn-filter" id="btnFromTemplate" data-i18n="template.new" data-i18n-title="template.newTitle" hidden></button>
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
@@ -274,6 +275,7 @@ var App = (() => {
     <div class="modal-footer">
       <button type="button" class="btn-secondary" id="btnRemoveTask" data-i18n="action.removeFromProject" data-i18n-title="action.removeFromProjectTitle" hidden></button>
       <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
+      <button type="button" class="btn-secondary" id="btnSaveTemplate" data-i18n="template.save" data-i18n-title="template.saveTitle" hidden></button>
       <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
     </div>
@@ -297,6 +299,35 @@ var App = (() => {
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- T\xE2ches mod\xE8les (D-034) : cr\xE9er une branche depuis un mod\xE8le, ou retirer un mod\xE8le. -->
+<div class="modal-overlay" id="templateModal">
+  <div class="modal modal-templates">
+    <div class="modal-header">
+      <h2 data-i18n="template.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseTemplates">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" data-i18n="template.hint"></p>
+      <ul id="templateList" class="template-list"></ul>
+      <form id="templateForm" class="template-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="templateParent" data-i18n="template.parent"></label>
+            <select id="templateParent"></select>
+          </div>
+          <div class="form-group">
+            <label for="templateStart" data-i18n="template.start"></label>
+            <input type="date" id="templateStart">
+          </div>
+        </div>
+        <div class="template-actions">
+          <button type="submit" class="btn-primary" id="btnUseTemplate" data-i18n="template.use"></button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -2124,6 +2155,16 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .custom-fields .cf-check { display: flex; align-items: flex-end; padding-bottom: 6px; }
 .custom-fields .cf-check label { text-transform: none; letter-spacing: normal; font-size: 14px; font-weight: normal; color: inherit; }
 .badge-item.cf-badge { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f1f2f4; border-radius: 3px; padding: 0 4px; }
+
+/* T\xE2ches mod\xE8les (D-034). */
+.modal-templates { max-width: 560px; width: 100%; }
+.template-list { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.template-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid #dfe1e6; border-radius: 6px; }
+.template-list label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; flex: 1; min-width: 0; }
+.template-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.template-meta { color: #626f86; font-size: 12px; white-space: nowrap; }
+.template-list .template-empty { border-style: dashed; color: #626f86; }
+.template-actions { display: flex; justify-content: flex-end; }
 `;
 
   // src/ui/client.js
@@ -2201,6 +2242,23 @@ const STRINGS = {
     'sort.due': 'Tri : \xE9ch\xE9ance',
     'sort.order': 'Tri : ordre manuel',
     'task.new': '+ Nouvelle carte',
+    'template.new': 'Depuis un mod\xE8le',
+    'template.newTitle': 'Cr\xE9er une t\xE2che et ses sous-t\xE2ches \xE0 partir d\\'un mod\xE8le du projet',
+    'template.save': 'Enregistrer comme mod\xE8le',
+    'template.saveTitle': 'Copier cette carte et ses sous-t\xE2ches en mod\xE8le, r\xE9utilisable dans ce projet',
+    'template.saved': 'Mod\xE8le \xAB {title} \xBB enregistr\xE9 ({n} t\xE2che(s)).',
+    'template.title': 'Cr\xE9er depuis un mod\xE8le',
+    'template.hint': 'La copie reprend les sous-t\xE2ches, porteurs, tags, champs et liens entre t\xE2ches, remise \xE0 \xAB \xC0 faire \xBB. Ses dates sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer le jour choisi. Pour changer un mod\xE8le : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme mod\xE8le et retire l\\'ancien.',
+    'template.parent': 'Sous',
+    'template.start': 'D\xE9but',
+    'template.use': 'Cr\xE9er',
+    'template.count': '{n} t\xE2che(s)',
+    'template.from': '\xE0 partir du {date}',
+    'template.undated': 'sans date',
+    'template.remove': 'Retirer',
+    'template.confirmRemove': 'Retirer le mod\xE8le \xAB {title} \xBB ? Les cartes d\xE9j\xE0 cr\xE9\xE9es depuis lui ne changent pas.',
+    'template.created': '\xAB {title} \xBB cr\xE9\xE9 depuis le mod\xE8le ({n} t\xE2che(s)).',
+    'template.none': 'Aucun mod\xE8le : ouvre une carte et clique sur \xAB Enregistrer comme mod\xE8le \xBB.',
     'task.newTitle': 'Nouvelle carte',
     'task.created': 'Carte cr\xE9\xE9e.',
     'task.saved': 'Carte enregistr\xE9e.',
@@ -2429,6 +2487,23 @@ const STRINGS = {
     'sort.due': 'Sort: due date',
     'sort.order': 'Sort: manual order',
     'task.new': '+ New card',
+    'template.new': 'From a template',
+    'template.newTitle': 'Create a task and its subtasks from one of the project templates',
+    'template.save': 'Save as template',
+    'template.saveTitle': 'Copy this card and its subtasks as a template, reusable in this project',
+    'template.saved': 'Template "{title}" saved ({n} task(s)).',
+    'template.title': 'Create from a template',
+    'template.hint': 'The copy keeps subtasks, owners, tags, fields and links between tasks, reset to "To do". Its dates are shifted in working days to start on the chosen day. To change a template: create a card from it, edit it, save it as a template and remove the old one.',
+    'template.parent': 'Under',
+    'template.start': 'Start',
+    'template.use': 'Create',
+    'template.count': '{n} task(s)',
+    'template.from': 'from {date}',
+    'template.undated': 'undated',
+    'template.remove': 'Remove',
+    'template.confirmRemove': 'Remove template "{title}"? Cards already created from it do not change.',
+    'template.created': '"{title}" created from the template ({n} task(s)).',
+    'template.none': 'No template yet: open a card and click "Save as template".',
     'task.newTitle': 'New card',
     'task.created': 'Card created.',
     'task.saved': 'Card saved.',
@@ -2955,6 +3030,7 @@ function setBoard(b) {
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;
   document.getElementById('btnNewTask').hidden = !canEdit();
+  syncTemplateButton();
   const badge = document.getElementById('roleBadge');
   badge.textContent = t('role.' + board.project.role);
   badge.className = 'role-badge role-' + board.project.role;
@@ -3785,6 +3861,7 @@ function fillTaskForm(task) {
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
+  document.getElementById('btnSaveTemplate').hidden = !editing || ro;
   // Une t\xE2che venue de Google Tasks qui n'a rien \xE0 faire dans ce projet : on la retire sans la supprimer dans Google.
   document.getElementById('btnRemoveTask').hidden = !editing || ro || !task.googleTaskLinked || descendantsOf(task.id).length > 0;
   document.getElementById('btnSaveTask').hidden = ro;
@@ -4740,6 +4817,93 @@ function renderImported() {
   });
 }
 
+// --- Mod\xE8les (D-034) ---------------------------------------------------------------
+
+function syncTemplateButton() {
+  document.getElementById('btnFromTemplate').hidden = !canEdit() || !(board.templates || []).length;
+}
+
+async function saveCurrentAsTemplate() {
+  if (!currentTask || !canEdit()) return;
+  const btn = document.getElementById('btnSaveTemplate');
+  const n = 1 + descendantsOf(currentTask.id).length;
+  btn.disabled = true;
+  try {
+    board.templates = await run('saveAsTemplate', currentCode, currentTask.id);
+    syncTemplateButton();
+    showToast(t('template.saved', { title: currentTask.title, n }));
+  } catch (err) {
+    failure(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function openTemplates() {
+  if (!canEdit()) return;
+  renderTemplateList();
+  // Parents possibles : la racine, puis toute t\xE2che qui n'est pas au dernier niveau.
+  const options = [\`<option value="">\${escapeHtml(t('task.root'))}</option>\`];
+  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
+    if (depth < board.maxDepth) options.push(\`<option value="\${escapeHtml(x.id)}">\${'\\u00a0\\u00a0'.repeat(depth - 1)}\${depth > 1 ? '\u2514 ' : ''}\${escapeHtml(x.title)}</option>\`);
+    walk(kids(x.id), depth + 1);
+  });
+  walk(tree.roots, 1);
+  const parent = document.getElementById('templateParent');
+  parent.innerHTML = options.join('');
+  parent.value = drillParent() ? drillParent().id : '';
+  document.getElementById('templateStart').value = board.today || '';
+  document.getElementById('templateModal').classList.add('active');
+}
+
+function closeTemplates() {
+  document.getElementById('templateModal').classList.remove('active');
+}
+
+function renderTemplateList() {
+  const list = document.getElementById('templateList');
+  const items = board.templates || [];
+  const picked = (list.querySelector('input:checked') || {}).value || (items[0] && items[0].id);
+  list.innerHTML = items.length ? items.map(x => \`<li>
+      <label><input type="radio" name="templatePick" value="\${escapeHtml(x.id)}"\${x.id === picked ? ' checked' : ''}>
+        <span class="template-name">\${escapeHtml(x.title)}</span>
+        <span class="template-meta">\${escapeHtml(t('template.count', { n: x.count }))} \xB7 \${escapeHtml(x.start ? t('template.from', { date: formatDate(x.start) }) : t('template.undated'))}</span></label>
+      <button type="button" class="link-btn template-remove" data-id="\${escapeHtml(x.id)}">\${escapeHtml(t('template.remove'))}</button>
+    </li>\`).join('') : \`<li class="template-empty">\${escapeHtml(t('template.none'))}</li>\`;
+  document.getElementById('btnUseTemplate').disabled = !items.length;
+  list.querySelectorAll('.template-remove').forEach(b => b.addEventListener('click', async () => {
+    const x = items.find(i => i.id === b.dataset.id);
+    if (!x || !confirm(t('template.confirmRemove', { title: x.title }))) return;
+    try {
+      board.templates = await run('deleteTemplate', currentCode, x.id);
+      syncTemplateButton();
+      renderTemplateList();
+    } catch (err) { failure(err); }
+  }));
+}
+
+async function useTemplate(e) {
+  e.preventDefault();
+  const pick = document.querySelector('#templateList input:checked');
+  const btn = document.getElementById('btnUseTemplate');
+  if (!pick || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const created = await run('createFromTemplate', currentCode, pick.value, {
+      parentId: document.getElementById('templateParent').value,
+      start: document.getElementById('templateStart').value
+    });
+    closeTemplates();
+    const root = (board.templates || []).find(x => x.id === pick.value);
+    showToast(t('template.created', { title: root ? root.title : '', n: (created || []).length }));
+    loadBoard(false);
+  } catch (err) {
+    failure(err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function closeInbox() {
   document.getElementById('inboxModal').classList.remove('active');
 }
@@ -5077,6 +5241,11 @@ function wireEvents() {
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
+  document.getElementById('btnFromTemplate').addEventListener('click', openTemplates);
+  document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
+  document.getElementById('btnCloseTemplates').addEventListener('click', closeTemplates);
+  document.getElementById('templateModal').addEventListener('mousedown', e => { if (e.target.id === 'templateModal') closeTemplates(); });
+  document.getElementById('templateForm').addEventListener('submit', useTemplate);
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
@@ -9844,6 +10013,7 @@ ${stack}`
     tasksAccount: s("tasksAccount"),
     links: s("links"),
     customFields: { column: "customFields", type: "json", autoCreate: true },
+    template: { column: "template", type: "boolean", autoCreate: true },
     createdBy: s("createdBy"),
     updatedBy: s("updatedBy"),
     createdAt: { column: "createdAt", type: "date", autoCreate: true },
@@ -10364,6 +10534,11 @@ ${stack}`
         ops.ensureColumns(FIELDS_SHEET, FIELDS_HEADERS);
         ops.ensureColumns(TASKS_SHEET, ["customFields"]);
       }
+    },
+    {
+      version: 7,
+      summary: "Tasks : colonne \xAB template \xBB (t\xE2ches mod\xE8les).",
+      apply: (ops) => ops.ensureColumns(TASKS_SHEET, ["template"])
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -11110,6 +11285,7 @@ ${stack}`
       tasksAccount: String(owner.email || "").trim().toLowerCase(),
       links: "",
       customFields: null,
+      template: false,
       createdBy: owner.email,
       updatedBy: owner.email,
       status: "active"
@@ -11279,6 +11455,7 @@ ${stack}`
       tasksAccount: "",
       links: series.links || "",
       customFields: series.customFields ? { ...series.customFields } : null,
+      template: false,
       createdBy: by,
       updatedBy: by,
       status: "active"
@@ -11312,11 +11489,93 @@ ${stack}`
     return changeFields(code, (fields) => fields.filter((f) => f.id !== id));
   }
 
+  // src/model/templates.ts
+  function branchOf(rows, rootId) {
+    const live = rows.filter((r) => r.status !== "deleted");
+    const root = live.find((r) => r.id === rootId);
+    if (!root) return [];
+    const out = [];
+    const walk = (t) => {
+      out.push(t);
+      live.filter((k) => k.parentId === t.id && !isOccurrenceMark(k.recurrence)).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).forEach(walk);
+    };
+    walk(root);
+    return out;
+  }
+  function branchHeight(branch) {
+    if (!branch.length) return 0;
+    const depth = { [branch[0].id]: 1 };
+    branch.slice(1).forEach((t) => {
+      depth[t.id] = (depth[t.parentId] || 1) + 1;
+    });
+    return Math.max(...branch.map((t) => depth[t.id]));
+  }
+  function branchStart(branch) {
+    const days2 = branch.map((t) => t.start || t.due || "").filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+    return days2[0] || "";
+  }
+  function fitsUnder(branch, parentDepth) {
+    return parentDepth + branchHeight(branch) <= MAX_DEPTH;
+  }
+  function copyBranch(branch, opts) {
+    if (!branch.length) return [];
+    const ids = {};
+    branch.forEach((t) => {
+      ids[t.id] = opts.newId();
+    });
+    const anchor = branchStart(branch);
+    const cal = opts.cal;
+    const delta = opts.start && anchor ? cal.startIdx(opts.start) - cal.startIdx(anchor) : 0;
+    const asStart = (d) => d && delta ? cal.fromIdx(cal.startIdx(d) + delta) : d || "";
+    const asEnd = (d) => d && delta ? cal.fromIdx(cal.endIdx(d) + delta) : d || "";
+    return branch.map((t, i) => ({
+      id: ids[t.id],
+      parentId: i === 0 ? opts.parentId : ids[t.parentId],
+      title: t.title,
+      description: t.description || "",
+      state: "Not started",
+      priority: t.priority,
+      owner: t.owner,
+      ownerPeople: t.ownerPeople,
+      tags: (t.tags || []).slice(),
+      inPlanning: !!t.inPlanning,
+      start: asStart(t.start),
+      end: asEnd(t.end),
+      due: asEnd(t.due),
+      progress: null,
+      order: i === 0 ? opts.order : t.order,
+      dependencies: parseDeps(t.dependencies).filter((d) => ids[d.id]).map((d) => formatDep({ ...d, id: ids[d.id] })),
+      milestone: !!t.milestone,
+      locked: t.locked || "",
+      type: t.type || "",
+      frequency: "",
+      recurrence: null,
+      source: "",
+      sourceId: "",
+      sourceUrl: "",
+      tasksAccount: "",
+      links: t.links || "",
+      customFields: t.customFields ? { ...t.customFields } : null,
+      template: opts.template,
+      createdBy: opts.by,
+      updatedBy: opts.by,
+      status: "active"
+    }));
+  }
+
   // src/service/tasks.ts
   var shortId = (prefix) => prefix + "-" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
   var TaskRepository = class extends SheetRepository {
+    /** Tâches du projet, sans les modèles : aucune vue, synchro ni calcul ne les voit (model/templates.ts). */
     findAll(includeDeleted = false) {
-      return super.findAll(includeDeleted).map(withIsoDates);
+      return super.findAll(includeDeleted).filter((t) => !t.template).map(withIsoDates);
+    }
+    findAllBackfilled(includeDeleted = false) {
+      return super.findAllBackfilled(includeDeleted).filter((t) => !t.template);
+    }
+    /** Lignes des modèles seulement. */
+    findTemplates() {
+      return super.findAll(false).filter((t) => !!t.template).map(withIsoDates);
     }
     updateMany(patches) {
       return super.updateMany(patches).map(withIsoDates);
@@ -11358,7 +11617,7 @@ ${stack}`
     tree.children.forEach((_kids, id) => {
       rollups[id] = rollup(tree, id, day);
     });
-    return { project, tasks, tags: readTags(p.ss), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+    return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
   }
   function loadTree(repo) {
     const tasks = repo.findAll();
@@ -11678,6 +11937,76 @@ ${stack}`
       const tags = readTags(ss).filter((t) => t.id !== id);
       writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map((t) => [t.id, t.name, t.color, t.gmailLabelId]));
       return tags;
+    });
+  }
+  function templateInfos(rows) {
+    return rows.filter((t) => !t.parentId).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((t) => {
+      const branch = branchOf(rows, t.id);
+      return { id: t.id, title: t.title, count: branch.length, start: branchStart(branch) };
+    });
+  }
+  function listTemplates(code) {
+    return templateInfos(tasksRepo(openProject(code).entry.workbookId).findTemplates());
+  }
+  function saveAsTemplate(code, taskId) {
+    const { workbookId, cal } = editable(code);
+    return withLock(() => {
+      const repo = tasksRepo(workbookId);
+      const branch = branchOf(repo.findAll(), String(taskId || ""));
+      if (!branch.length) throw new Error("T\xE2che introuvable.");
+      const templates = repo.findTemplates();
+      const by = me();
+      repo.insertManyWithId(copyBranch(branch, {
+        parentId: "",
+        template: true,
+        order: templates.filter((t) => !t.parentId).length,
+        by,
+        newId: () => shortId("T"),
+        cal
+      }));
+      return templateInfos(repo.findTemplates());
+    });
+  }
+  function createFromTemplate(code, templateId, input) {
+    const { workbookId, cal } = editable(code);
+    return withLock(() => {
+      const repo = tasksRepo(workbookId);
+      const branch = branchOf(repo.findTemplates(), String(templateId || ""));
+      if (!branch.length || branch[0].parentId) throw new Error("Mod\xE8le introuvable.");
+      const { tasks, tree } = loadTree(repo);
+      const parentId = String(input && input.parentId || "").trim();
+      if (parentId && !tree.byId.get(parentId)) throw new Error("T\xE2che parente introuvable.");
+      if (!fitsUnder(branch, parentId ? depthOf(tree, parentId) : 0)) throw new Error("Quatre niveaux au plus : ce mod\xE8le ne tient pas sous cette t\xE2che.");
+      const start = normalizeDueDate(input && input.start || "");
+      const by = me();
+      const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
+      const created = repo.insertManyWithId(copyBranch(branch, {
+        parentId,
+        template: false,
+        order: siblings.length,
+        by,
+        newId: () => shortId("T"),
+        cal,
+        start: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : ""
+      }));
+      const log = created.map((t) => ({ taskId: t.id, change: { field: "created", before: "", after: t.title } }));
+      if (parentId && created[0].inPlanning) {
+        const after = buildTree(tasks.concat(created).map((t) => toNode(toPayload(t))));
+        log.push(...applyPlanning(repo, tasks, planningChanges(after, parentId, true), by));
+      }
+      logChanges(workbookId, log);
+      const ids = new Set(created.map((t) => t.id).concat(log.filter((l) => l.change.field === "inPlanning").map((l) => l.taskId)));
+      return repo.findAll().filter((t) => ids.has(t.id)).map(toPayload);
+    });
+  }
+  function deleteTemplate(code, templateId) {
+    const { workbookId } = editable(code);
+    return withLock(() => {
+      const repo = tasksRepo(workbookId);
+      const branch = branchOf(repo.findTemplates(), String(templateId || ""));
+      if (!branch.length) throw new Error("Mod\xE8le introuvable.");
+      repo.updateMany(branch.map((t) => ({ id: t.id, status: "deleted", updatedBy: me() })));
+      return templateInfos(repo.findTemplates());
     });
   }
 
@@ -12225,6 +12554,18 @@ ${stack}`
     deleteTag(code, id) {
       return deleteTag(code, id);
     },
+    listTemplates(code) {
+      return listTemplates(code);
+    },
+    saveAsTemplate(code, taskId) {
+      return saveAsTemplate(code, taskId);
+    },
+    createFromTemplate(code, templateId, input) {
+      return createFromTemplate(code, templateId, input || {});
+    },
+    deleteTemplate(code, templateId) {
+      return deleteTemplate(code, templateId);
+    },
     listFields(code) {
       return listFields(code);
     },
@@ -12299,6 +12640,10 @@ function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }
 function api_listTags(code) { return App.api.listTags(code); }
 function api_saveTag(code, input) { return App.api.saveTag(code, input); }
 function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }
+function api_listTemplates(code) { return App.api.listTemplates(code); }
+function api_saveAsTemplate(code, taskId) { return App.api.saveAsTemplate(code, taskId); }
+function api_createFromTemplate(code, templateId, input) { return App.api.createFromTemplate(code, templateId, input); }
+function api_deleteTemplate(code, templateId) { return App.api.deleteTemplate(code, templateId); }
 function api_listFields(code) { return App.api.listFields(code); }
 function api_saveField(code, input) { return App.api.saveField(code, input); }
 function api_moveField(code, id, delta) { return App.api.moveField(code, id, delta); }
