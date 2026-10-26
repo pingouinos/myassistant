@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 3075a20 — 2026-10-26T15:50:56.101Z
+ * Build   : 72ee7bc — 2026-10-26T16:24:04.070Z
  */
-var BUILD_INFO = { sha: '3075a20', date: '2026-10-26T15:50:56.101Z' };
+var BUILD_INFO = { sha: '72ee7bc', date: '2026-10-26T16:24:04.070Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -7787,7 +7787,7 @@ boot();
 `;
 
   // src/ui/network.css
-  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font: 12px/1.4 inherit;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
+  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-legend > span[hidden] { display: none; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font: 12px/1.4 inherit;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
 
   // src/ui/network.js
   var network_default2 = `// Vue \xAB Graphe \xBB de projects : les d\xE9pendances entre t\xE2ches, \xE0 la mani\xE8re du
@@ -8175,8 +8175,38 @@ boot();
     return out.join('\\n');
   }
 
+  /**
+   * Chemin critique calcul\xE9 comme le Gantt l'affiche : avec un filtre, sur les
+   * seules t\xE2ches trouv\xE9es et leurs anc\xEAtres (ce que montre le Gantt filtr\xE9),
+   * plus les descendantes d'une t\xE2che parente trouv\xE9e, que le graphe montre.
+   * Calcul\xE9 sur tout le projet, une t\xE2che masqu\xE9e qui finit plus tard prenait le
+   * chemin critique pour elle, et le graphe filtr\xE9 n'en montrait aucun.
+   */
+  function criticalFor(board, keep) {
+    var G = root.ProjectsGanttMap;
+    var tasks = (board && board.tasks) || [];
+    if (keep) {
+      var byId = {};
+      tasks.forEach(function (t) { byId[t.id] = t; });
+      var shown = {};
+      var under = function (id) { // la t\xE2che ou l'un de ses anc\xEAtres est trouv\xE9
+        var seen = {};
+        for (var p = id; p && byId[p] && !seen[p]; p = byId[p].parentId) { if (keep[p]) return true; seen[p] = true; }
+        return false;
+      };
+      tasks.forEach(function (t) {
+        if (!under(t.id)) return;
+        var seen = {};
+        for (var p = t.id; p && byId[p] && !seen[p]; p = byId[p].parentId) { seen[p] = true; shown[p] = true; }
+      });
+      board = Object.assign({}, board, { tasks: tasks.filter(function (t) { return shown[t.id]; }) });
+    }
+    return G.computeCriticalPath(G.mapBoard(board));
+  }
+
   root.ProjectsNetworkMap = {
     buildNetwork: buildNetwork,
+    criticalFor: criticalFor,
     nodeLabel: nodeLabel,
     nodeTip: nodeTip,
     linkLabel: linkLabel,
@@ -8340,7 +8370,7 @@ boot();
   function visData() {
     var G = root.ProjectsGanttMap;
     var mapped = G.mapBoard(state.board);
-    var critical = G.computeCriticalPath(mapped);
+    var critical = criticalFor(state.board, state.keep);
     var net = buildNetwork(mapped, critical, state.keep);
     var lang = state.lang;
     var nodes = net.nodes.map(function (n) {
