@@ -27,6 +27,7 @@ import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDa
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
 import { readFields } from './fields';
+import { branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -36,8 +37,18 @@ const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().r
  * lecture, sinon les comparer (fin avant début, report, Activité) donne n'importe quoi.
  */
 class TaskRepository extends SheetRepository<TaskEntity> {
+  /** Tâches du projet, sans les modèles : aucune vue, synchro ni calcul ne les voit (model/templates.ts). */
   findAll(includeDeleted = false): TaskEntity[] {
-    return super.findAll(includeDeleted).map(withIsoDates);
+    return super.findAll(includeDeleted).filter(t => !t.template).map(withIsoDates);
+  }
+
+  findAllBackfilled(includeDeleted = false): TaskEntity[] {
+    return super.findAllBackfilled(includeDeleted).filter(t => !t.template);
+  }
+
+  /** Lignes des modèles seulement. */
+  findTemplates(): TaskEntity[] {
+    return super.findAll(false).filter(t => !!t.template).map(withIsoDates);
   }
 
   updateMany(patches: Array<{ id: string } & Partial<TaskEntity>>): TaskEntity[] {
@@ -49,7 +60,7 @@ function withIsoDates(t: TaskEntity): TaskEntity {
   return { ...t, start: normalizeDueDate(t.start), end: normalizeDueDate(t.end), due: normalizeDueDate(t.due) };
 }
 
-export function tasksRepo(workbookId: string): SheetRepository<TaskEntity> {
+export function tasksRepo(workbookId: string): TaskRepository {
   return new TaskRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
 }
 
@@ -91,6 +102,8 @@ export interface Board {
   project: ProjectInfo;
   tasks: TaskPayload[];
   tags: Tag[];
+  /** Modèles du projet, proposés par « Depuis un modèle ». */
+  templates: TemplateInfo[];
   /** Champs personnalisés du projet, dans l'ordre d'affichage. */
   fields: FieldDef[];
   /** Dates, avancement et compteurs hors planning de chaque tâche qui a des enfants. */
@@ -112,7 +125,7 @@ export function getBoard(code: unknown): Board {
   const day = today();
   const rollups: Record<string, Rollup> = {};
   tree.children.forEach((_kids, id) => { rollups[id] = rollup(tree, id, day); });
-  return { project, tasks, tags: readTags(p.ss), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+  return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
 }
 
 export function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {
@@ -519,5 +532,93 @@ export function deleteTag(code: unknown, id: string): Tag[] {
     const tags = readTags(ss).filter(t => t.id !== id);
     writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
     return tags;
+  });
+}
+
+// --- Modèles (D-034, tranche 3) ---------------------------------------------------
+
+export interface TemplateInfo {
+  id: string;
+  title: string;
+  /** Tâches de la branche, racine comprise. */
+  count: number;
+  /** Premier jour daté du modèle, '' sans date : sert d'ancre au décalage. */
+  start: string;
+}
+
+function templateInfos(rows: TaskEntity[]): TemplateInfo[] {
+  return rows.filter(t => !t.parentId)
+    .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+    .map(t => {
+      const branch = branchOf(rows, t.id);
+      return { id: t.id, title: t.title, count: branch.length, start: branchStart(branch) };
+    });
+}
+
+export function listTemplates(code: unknown): TemplateInfo[] {
+  return templateInfos(tasksRepo(openProject(code).entry.workbookId).findTemplates());
+}
+
+/** Copie une tâche et sa branche en modèle ; la tâche reste où elle est. */
+export function saveAsTemplate(code: unknown, taskId: string): TemplateInfo[] {
+  const { workbookId, cal } = editable(code);
+  return withLock(() => {
+    const repo = tasksRepo(workbookId);
+    const branch = branchOf(repo.findAll(), String(taskId || ''));
+    if (!branch.length) throw new Error('Tâche introuvable.');
+    const templates = repo.findTemplates();
+    const by = me();
+    repo.insertManyWithId(copyBranch(branch, {
+      parentId: '', template: true, order: templates.filter(t => !t.parentId).length, by, newId: () => shortId('T'), cal
+    }));
+    return templateInfos(repo.findTemplates());
+  });
+}
+
+export interface FromTemplateInput {
+  /** Parent de la nouvelle branche ('' = racine). */
+  parentId?: string;
+  /** Premier jour de la nouvelle branche ; vide = dates du modèle. */
+  start?: string;
+}
+
+/** Crée dans le projet une copie du modèle, sous le parent choisi ; renvoie les tâches créées et celles mises au planning. */
+export function createFromTemplate(code: unknown, templateId: string, input: FromTemplateInput): TaskPayload[] {
+  const { workbookId, cal } = editable(code);
+  return withLock(() => {
+    const repo = tasksRepo(workbookId);
+    const branch = branchOf(repo.findTemplates(), String(templateId || ''));
+    if (!branch.length || branch[0].parentId) throw new Error('Modèle introuvable.');
+    const { tasks, tree } = loadTree(repo);
+    const parentId = String((input && input.parentId) || '').trim();
+    if (parentId && !tree.byId.get(parentId)) throw new Error('Tâche parente introuvable.');
+    if (!fitsUnder(branch, parentId ? depthOf(tree, parentId) : 0)) throw new Error('Quatre niveaux au plus : ce modèle ne tient pas sous cette tâche.');
+    const start = normalizeDueDate((input && input.start) || '');
+    const by = me();
+    const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
+    const created = repo.insertManyWithId(copyBranch(branch, {
+      parentId, template: false, order: siblings.length, by, newId: () => shortId('T'), cal,
+      start: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : ''
+    }));
+    const log = created.map(t => ({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+    if (parentId && created[0].inPlanning) {
+      const after = buildTree(tasks.concat(created).map(t => toNode(toPayload(t))));
+      log.push(...applyPlanning(repo, tasks, planningChanges(after, parentId, true), by));
+    }
+    logChanges(workbookId, log);
+    const ids = new Set(created.map(t => t.id).concat(log.filter(l => l.change.field === 'inPlanning').map(l => l.taskId)));
+    return repo.findAll().filter(t => ids.has(t.id)).map(toPayload);
+  });
+}
+
+/** Retire un modèle et sa branche (suppression logique, comme une tâche). */
+export function deleteTemplate(code: unknown, templateId: string): TemplateInfo[] {
+  const { workbookId } = editable(code);
+  return withLock(() => {
+    const repo = tasksRepo(workbookId);
+    const branch = branchOf(repo.findTemplates(), String(templateId || ''));
+    if (!branch.length) throw new Error('Modèle introuvable.');
+    repo.updateMany(branch.map(t => ({ id: t.id, status: 'deleted' as const, updatedBy: me() })));
+    return templateInfos(repo.findTemplates());
   });
 }

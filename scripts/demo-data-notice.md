@@ -34,6 +34,7 @@ Les dates sont calculées à partir du jour de génération. Pour un jeu à jour
   - Des porteurs : plusieurs personnes, un porteur en texte libre (« Prestataire intégrateur »), une carte sans porteur ni échéance.
   - Les tags en couleur, les liens en vignettes (plusieurs par carte), le fil d'Ariane des sous-tâches.
 - **Champs personnalisés.** DEMO a quatre champs (Administration › projet › Champs personnalisés) : Fournisseur (liste) et Contrat signé (case) en pastilles sur les cartes « Dossier d'architecture », « Paramétrage » et « Interface comptable », Budget (k€) et Recette prévue dans leur fiche. La recherche avancée les propose sous « Champs personnalisés » (ex. Budget (k€) est supérieur à 50).
+- **Modèles.** « Depuis un modèle » (à côté de « + Nouvelle carte ») propose « Atelier métier » : support, atelier (jalon lié) et compte rendu, recréés sous la tâche choisie et décalés au jour choisi. Une carte ouverte s'enregistre en modèle avec « Enregistrer comme modèle ».
 - **Arbre à 4 niveaux.** Lot 1 › Note de cadrage › Recueil des besoins › Envoyer le questionnaire. Lot 2 › Ateliers processus › Atelier Achats / Finance › actions.
 - **Gantt**
   - Les lots prennent les dates et l'avancement cumulés de leurs enfants au planning.
