@@ -850,6 +850,9 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
   la colonne par barycentre des voisines ; les tâches sans aucun lien sont rangées à
   part, sous le graphe. Disposition calculée par `network.js` (partie pure, testée),
   pas par la bibliothèque : stable d'un rendu à l'autre.
+- Réglage « Disposition » (retenu par navigateur) : Rangs par défaut, ou Libre (graphe
+  « network » de vis.js : physique activée en partant des rangs, nœuds déplaçables à la
+  souris, places gardées d'un rendu à l'autre tant que la vue reste ouverte).
 - Chemin critique en rouge, même calcul que le Gantt. Compteurs et bouton
   « Extrémités ouvertes » pour les tâches sans précédente ou sans suivante.
 - Filtres appliqués : les tâches trouvées, plus leurs voisines directes en grisé.
@@ -857,8 +860,8 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
   secours) à la première ouverture de la vue seulement, comme DHTMLX : rien de plus
   dans le bundle.
 
-**Hors périmètre** : édition des liens dans le graphe, nœuds déplaçables à la main,
-tâches parentes en nœuds de synthèse, export PDF.
+**Hors périmètre** : édition des liens dans le graphe, places des nœuds retenues
+d'une session à l'autre, tâches parentes en nœuds de synthèse, export PDF.
 
 ---
 

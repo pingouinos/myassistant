@@ -19,6 +19,8 @@
 // - colonnes de gauche à droite par rang de dépendance (le plus long chemin
 //   depuis une tâche sans précédente). Disposition calculée ici, pas par
 //   vis-network : elle est stable d'un rendu à l'autre et testée ;
+//   un réglage « Disposition : Libre » laisse la physique de vis-network placer
+//   les nœuds (en partant des rangs) et permet de les déplacer à la souris ;
 // - chemin critique en rouge, calculé par le Gantt (ProjectsGanttMap.computeCriticalPath) ;
 // - avec un filtre, les tâches trouvées sont montrées, plus leurs précédentes
 //   et suivantes directes en grisé, pour que les chaînes ne paraissent pas cassées ;
@@ -50,6 +52,10 @@
       fitTitle: 'Voir tout le graphe',
       openEnds: 'Extrémités ouvertes',
       openEndsTitle: 'Entourer les tâches sans précédente ou sans suivante',
+      layout: 'Disposition',
+      layoutTitle: 'Rangs : colonnes dans l\'ordre des dépendances. Libre : les nœuds se placent d\'eux-mêmes et se déplacent à la souris',
+      layoutRanks: 'Rangs',
+      layoutFree: 'Libre',
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affiché en image PNG',
       stats: '{tasks} tâche(s) · {links} lien(s)',
@@ -75,6 +81,10 @@
       fitTitle: 'Show the whole graph',
       openEnds: 'Open ends',
       openEndsTitle: 'Circle tasks with no predecessor or no successor',
+      layout: 'Layout',
+      layoutTitle: 'Ranks: columns in dependency order. Free: nodes settle by themselves and can be dragged',
+      layoutRanks: 'Ranks',
+      layoutFree: 'Free',
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
       stats: '{tasks} task(s) · {links} link(s)',
@@ -390,6 +400,7 @@
     'https://unpkg.com/vis-network@' + VIS_VERSION + '/standalone/umd/vis-network.min.js'
   ];
   var OPEN_ENDS_KEY = 'projects.network.openEnds';
+  var FREE_KEY = 'projects.network.free';
   var CRITICAL = '#e34948';
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
@@ -439,6 +450,12 @@
         '<div class="pg-toolbar pn-toolbar">' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="fit" title="' + esc(translate(opts.lang, 'fitTitle')) + '">⤢ ' + esc(translate(opts.lang, 'fit')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="open-ends" aria-pressed="false" title="' + esc(translate(opts.lang, 'openEndsTitle')) + '">' + esc(translate(opts.lang, 'openEnds')) + '</button>' +
+          '<label class="pg-color-by" title="' + esc(translate(opts.lang, 'layoutTitle')) + '">' + esc(translate(opts.lang, 'layout')) +
+            '<select data-pn-layout>' +
+              '<option value="ranks">' + esc(translate(opts.lang, 'layoutRanks')) + '</option>' +
+              '<option value="free">' + esc(translate(opts.lang, 'layoutFree')) + '</option>' +
+            '</select>' +
+          '</label>' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">⤓ ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
           '<span class="pn-stats"></span>' +
           '<span class="pn-legend">' +
@@ -461,11 +478,23 @@
       keep: null,
       keepKey: '',
       openEnds: readFlag(OPEN_ENDS_KEY),
+      free: readFlag(FREE_KEY),
       fitted: false,
       projectCode: ''
     };
     syncOpenEndsButton();
     container.querySelector('.pn-toolbar').addEventListener('click', onToolbar);
+    var layout = container.querySelector('[data-pn-layout]');
+    layout.value = state.free ? 'free' : 'ranks';
+    layout.addEventListener('change', function () {
+      if (!state) return;
+      state.free = layout.value === 'free';
+      writeFlag(FREE_KEY, state.free);
+      // Physique ou non : options de construction, on repart d'un graphe neuf.
+      if (state.network) { state.network.destroy(); state.network = null; }
+      state.fitted = false;
+      draw();
+    });
   }
 
   function onToolbar(e) {
@@ -577,15 +606,26 @@
     showMessage('');
 
     var vis = root.vis;
+    var free = state.free;
+    if (free) {
+      // Libre : les rangs servent de point de départ, la physique de vis-network fait le reste ;
+      // un nœud déjà placé (à la main ou par la physique) garde sa place d'un rendu à l'autre.
+      var placed = state.network ? state.network.getPositions() : {};
+      data.edges.forEach(function (e) { e.smooth = { enabled: true, type: 'continuous', roundness: 0.4 }; });
+      data.nodes.forEach(function (n) { if (placed[n.id]) { n.x = placed[n.id].x; n.y = placed[n.id].y; } });
+    }
     if (!state.network) {
       state.network = new vis.Network(state.canvasEl, { nodes: data.nodes, edges: data.edges }, {
         autoResize: true,
-        physics: false,
+        physics: free
+          ? { enabled: true, solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -80, springLength: 180, avoidOverlap: 1 }, stabilization: { iterations: 300 } }
+          : false,
         layout: { hierarchical: false, randomSeed: 1 },
-        interaction: { dragNodes: false, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
-        nodes: { fixed: true },
+        interaction: { dragNodes: free, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
+        nodes: { fixed: !free },
         edges: { selectionWidth: 1 }
       });
+      if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) state.network.fit({ animation: false }); });
       state.network.on('click', function (p) {
         if (p.nodes && p.nodes.length && state) state.onOpen(p.nodes[0]);
       });
