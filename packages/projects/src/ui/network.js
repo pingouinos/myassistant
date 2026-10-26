@@ -383,8 +383,38 @@
     return out.join('\n');
   }
 
+  /**
+   * Chemin critique calculé comme le Gantt l'affiche : avec un filtre, sur les
+   * seules tâches trouvées et leurs ancêtres (ce que montre le Gantt filtré),
+   * plus les descendantes d'une tâche parente trouvée, que le graphe montre.
+   * Calculé sur tout le projet, une tâche masquée qui finit plus tard prenait le
+   * chemin critique pour elle, et le graphe filtré n'en montrait aucun.
+   */
+  function criticalFor(board, keep) {
+    var G = root.ProjectsGanttMap;
+    var tasks = (board && board.tasks) || [];
+    if (keep) {
+      var byId = {};
+      tasks.forEach(function (t) { byId[t.id] = t; });
+      var shown = {};
+      var under = function (id) { // la tâche ou l'un de ses ancêtres est trouvé
+        var seen = {};
+        for (var p = id; p && byId[p] && !seen[p]; p = byId[p].parentId) { if (keep[p]) return true; seen[p] = true; }
+        return false;
+      };
+      tasks.forEach(function (t) {
+        if (!under(t.id)) return;
+        var seen = {};
+        for (var p = t.id; p && byId[p] && !seen[p]; p = byId[p].parentId) { seen[p] = true; shown[p] = true; }
+      });
+      board = Object.assign({}, board, { tasks: tasks.filter(function (t) { return shown[t.id]; }) });
+    }
+    return G.computeCriticalPath(G.mapBoard(board));
+  }
+
   root.ProjectsNetworkMap = {
     buildNetwork: buildNetwork,
+    criticalFor: criticalFor,
     nodeLabel: nodeLabel,
     nodeTip: nodeTip,
     linkLabel: linkLabel,
@@ -548,7 +578,7 @@
   function visData() {
     var G = root.ProjectsGanttMap;
     var mapped = G.mapBoard(state.board);
-    var critical = G.computeCriticalPath(mapped);
+    var critical = criticalFor(state.board, state.keep);
     var net = buildNetwork(mapped, critical, state.keep);
     var lang = state.lang;
     var nodes = net.nodes.map(function (n) {
