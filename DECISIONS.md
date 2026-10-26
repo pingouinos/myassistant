@@ -815,9 +815,9 @@ du projet ; des colonnes créées et renommées à la volée feraient dériver l
 (voir `upgrades.ts`), alors que le JSON garde le modèle fixe. Le prix : les valeurs
 sont moins lisibles directement dans le Sheet.
 
-- Gantt (tranche 2) : bouton « Champs » qui ajoute des champs en colonnes de la grille,
-  au choix de chacun, retenu par projet dans le navigateur (comme le zoom ou les niveaux).
-  Une tâche parente montre sa propre valeur, sans cumul de ses enfants.
+- Gantt (tranche 2) : des colonnes de champs au choix dans la grille ont été livrées (#224)
+  puis retirées le 2026-10-26 à la demande de Sébastien, qui ne les jugeait pas utiles.
+  Les champs restent dans la fiche, sur les cartes et dans la recherche avancée.
 
 - Tâches modèles (tranche 3) : un modèle est une branche de Tasks marquée `template`
   (étape 7 du modèle), que `TaskRepository.findAll` ne renvoie jamais : ni Kanban, ni Gantt,
@@ -828,7 +828,7 @@ sont moins lisibles directement dans le Sheet.
   pour commencer le jour choisi. Éditeurs et admins. Un modèle ne se modifie pas en place :
   on le recrée depuis une carte et on retire l'ancien.
 
-**Hors périmètre** : multi-choix, personne, URL, cumul des nombres sur les parents,
+**Hors périmètre** : colonnes du Gantt, multi-choix, personne, URL, cumul des nombres sur les parents,
 champs propres à un type de tâche (#187), édition d'un modèle en place.
 
 ---
