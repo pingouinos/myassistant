@@ -76,7 +76,7 @@
 .pg-level:last-child { border-right: 0; }
 .pg-level:hover { background: #f1f2f4; }
 .pg-level.active { background: #0c66e4; color: #fff; }
-.pg-levels-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
+.pg-levels-wrap .pg-btn.active, .pg-fields-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
 .pg-levels-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; border-radius: 8px; background: #0c66e4; color: #fff; font-size: 11px; }
 .pg-levels-badge[hidden] { display: none; }
 
@@ -269,3 +269,5 @@
 .pg-row-late .pg-name { color: #ae2e24; }
 
 .pg-host .gantt_task_line.pg-done { opacity: 0.6; }
+.pg-fields-wrap[hidden] { display: none; }
+.pg-field-choice { display: flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
