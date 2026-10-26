@@ -819,8 +819,17 @@ sont moins lisibles directement dans le Sheet.
   au choix de chacun, retenu par projet dans le navigateur (comme le zoom ou les niveaux).
   Une tâche parente montre sa propre valeur, sans cumul de ses enfants.
 
+- Tâches modèles (tranche 3) : un modèle est une branche de Tasks marquée `template`
+  (étape 7 du modèle), que `TaskRepository.findAll` ne renvoie jamais : ni Kanban, ni Gantt,
+  ni versions, ni Google Tasks, ni recalage ne la voient. « Enregistrer comme modèle » (fiche)
+  copie une carte et ses sous-tâches ; « Depuis un modèle » (en-tête) recrée la branche sous
+  la tâche choisie, état « À faire », sans lien Google ni récurrence (les occurrences d'une
+  série ne sont pas copiées), liens internes remappés, dates décalées en jours travaillés
+  pour commencer le jour choisi. Éditeurs et admins. Un modèle ne se modifie pas en place :
+  on le recrée depuis une carte et on retire l'ancien.
+
 **Hors périmètre** : multi-choix, personne, URL, cumul des nombres sur les parents,
-champs propres à un type de tâche (#187), tâches modèles (tranche suivante).
+champs propres à un type de tâche (#187), édition d'un modèle en place.
 
 ---
 

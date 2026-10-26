@@ -44,6 +44,7 @@ export function occurrenceOf(
     tasksAccount: '',
     links: series.links || '',
     customFields: series.customFields ? { ...series.customFields } : null,
+    template: false,
     createdBy: by,
     updatedBy: by,
     status: 'active'

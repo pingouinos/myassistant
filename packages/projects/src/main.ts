@@ -30,9 +30,9 @@ import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate,
-  addComment, createTask, deleteComment, deleteTag, deleteTask, editComment, getBoard, listActivity, listTags,
-  moveTask, saveTag, setInPlanning, updateTask
+  Board, FromTemplateInput, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
+  addComment, createFromTemplate, createTask, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
+  listTemplates, moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
@@ -154,6 +154,18 @@ export const api = {
   },
   deleteTag(code: string, id: string): Tag[] {
     return deleteTag(code, id);
+  },
+  listTemplates(code: string): TemplateInfo[] {
+    return listTemplates(code);
+  },
+  saveAsTemplate(code: string, taskId: string): TemplateInfo[] {
+    return saveAsTemplate(code, taskId);
+  },
+  createFromTemplate(code: string, templateId: string, input: FromTemplateInput): TaskPayload[] {
+    return createFromTemplate(code, templateId, input || {});
+  },
+  deleteTemplate(code: string, templateId: string): TemplateInfo[] {
+    return deleteTemplate(code, templateId);
   },
   listFields(code: string): FieldDef[] {
     return listFields(code);

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session } from './workspace';
 import {
-  addComment, createTask, deleteComment, deleteTask, editComment, getBoard, listActivity, moveTask, saveTag, setInPlanning, updateTask
+  addComment, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
+  moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -344,6 +345,43 @@ describe('tasks', () => {
     expect(tags).toMatchObject([{ name: 'Infra', color: '#16a765' }]);
     expect(() => saveTag(code, { name: 'infra' })).toThrow(/existe déjà/);
     expect(getBoard(code).tags).toHaveLength(1);
+  });
+
+  it('saves a branch as a template, hidden everywhere, and creates copies from it', () => {
+    const code = setUpProject();
+    everyDay(code);
+    const lot = createTask(code, { title: 'Recette', inPlanning: true });
+    const a = createTask(code, { title: 'Préparer', parentId: lot.id, inPlanning: true, start: '2026-11-02', end: '2026-11-06' });
+    createTask(code, { title: 'Exécuter', parentId: lot.id, inPlanning: true, start: '2026-11-09', end: '2026-11-10', dependencies: [a.id] });
+    gas.as(VERA);
+    expect(() => saveAsTemplate(code, lot.id)).toThrow(/Lecture seule/);
+    gas.as(PAUL);
+    const [tpl] = saveAsTemplate(code, lot.id);
+    expect(tpl).toMatchObject({ title: 'Recette', count: 3, start: '2026-11-02' });
+    // Le modèle n'est ni dans le tableau, ni modifiable comme une tâche.
+    expect(getBoard(code).tasks).toHaveLength(3);
+    expect(getBoard(code).templates).toEqual([tpl]);
+    expect(() => updateTask(code, tpl.id, { title: 'x' })).toThrow(/introuvable/);
+
+    const host = createTask(code, { title: 'Phase 2' });
+    const created = createFromTemplate(code, tpl.id, { parentId: host.id, start: '2026-12-07' });
+    expect(created.filter(t => t.title !== 'Phase 2').map(t => [t.title, t.start, t.end])).toEqual([
+      ['Recette', '', ''], ['Préparer', '2026-12-07', '2026-12-11'], ['Exécuter', '2026-12-12', '2026-12-13']
+    ]);
+    const copyA = created.find(t => t.title === 'Préparer')!;
+    expect(created.find(t => t.title === 'Exécuter')!.dependencies).toEqual([copyA.id]);
+    // « Exécuter » suivait « Préparer » au plus tôt (tous les jours travaillés) : l'écart est gardé.
+    // Une branche au planning y fait entrer son nouveau parent.
+    expect(getBoard(code).tasks.find(t => t.id === host.id)!.inPlanning).toBe(true);
+    expect(getBoard(code).tasks).toHaveLength(7);
+
+    // Deux niveaux de modèle : sous un niveau 2, oui ; sous un niveau 3, ce serait un cinquième.
+    expect(() => createFromTemplate(code, tpl.id, { parentId: copyA.parentId })).not.toThrow();
+    expect(() => createFromTemplate(code, tpl.id, { parentId: copyA.id })).toThrow(/Quatre niveaux/);
+
+    expect(deleteTemplate(code, tpl.id)).toEqual([]);
+    expect(listTemplates(code)).toEqual([]);
+    expect(getBoard(code).tasks).toHaveLength(10);
   });
 
   it('lets project admins define custom fields and editors fill them in', () => {

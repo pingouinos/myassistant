@@ -69,6 +69,11 @@ export const UPGRADES: Upgrade[] = [
       ops.ensureColumns(FIELDS_SHEET, FIELDS_HEADERS);
       ops.ensureColumns(TASKS_SHEET, ['customFields']);
     }
+  },
+  {
+    version: 7,
+    summary: 'Tasks : colonne « template » (tâches modèles).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['template'])
   }
 ];
 

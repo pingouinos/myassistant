@@ -60,6 +60,8 @@ export interface TaskEntity extends Entity {
   links: string;
   /** Valeurs des champs personnalisés du projet, { id du champ: valeur } (model/fields.ts). */
   customFields: FieldValues | null;
+  /** Ligne d'un modèle (model/templates.ts) : cachée de toutes les vues. */
+  template: boolean;
   createdBy: string;
   updatedBy: string;
 }
@@ -94,6 +96,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   tasksAccount: s('tasksAccount'),
   links: s('links'),
   customFields: { column: 'customFields', type: 'json', autoCreate: true },
+  template: { column: 'template', type: 'boolean', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },

@@ -130,7 +130,14 @@ const DEMO_TASKS = [
   { id: 'A7', title: 'Identifier les risques de bascule', state: 'Not started', priority: 'P2', owners: [], tags: ['Risque'],
     description: 'Sans porteur ni échéance.' },
   { id: 'A8', title: 'Ancienne action supprimée', due: -20, state: 'Not started', owners: [ME], status: 'deleted',
-    description: 'Suppression douce : la ligne reste dans le Sheet, l\'app ne la montre plus.' }
+    description: 'Suppression douce : la ligne reste dans le Sheet, l\'app ne la montre plus.' },
+
+  // Modèle (D-034) : caché des vues, proposé par « Depuis un modèle ».
+  { id: 'TPL1', title: 'Atelier métier', plan: true, state: 'Not started', owners: [P.alice], tags: ['COPIL'], template: true, created: -20,
+    description: 'Modèle : un atelier par domaine, du support au compte rendu.', cf: { Fournisseur: 'Interne' } },
+  { id: 'TPL1-1', parent: 'TPL1', title: 'Préparer le support', plan: true, s: 30, e: 32, state: 'Not started', owners: [P.alice], type: 'Presentation', template: true, created: -20 },
+  { id: 'TPL1-2', parent: 'TPL1', title: 'Animer l\'atelier', plan: true, s: 35, e: 35, milestone: true, state: 'Not started', owners: [P.alice], type: 'Meeting', deps: ['TPL1-1'], template: true, created: -20 },
+  { id: 'TPL1-3', parent: 'TPL1', title: 'Envoyer le compte rendu', due: 37, state: 'Not started', owners: [P.alice], type: 'Email', template: true, created: -20 }
 ];
 
 const DEMO2_TASKS = [
@@ -198,6 +205,7 @@ function taskRow(t, index, siblingsOrder, tagIds) {
     updatedBy: by,
     createdAt: at(createdOffset, 9, index % 60),
     updatedAt: at(Math.min(createdOffset + 3, 0), 17, index % 60),
+    template: !!t.template,
     status: t.status || 'active'
   };
 }
