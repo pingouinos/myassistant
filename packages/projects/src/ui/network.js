@@ -59,6 +59,8 @@
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affiché en image PNG',
       stats: '{tasks} tâche(s) · {links} lien(s)',
+      critical: '{count} sur le chemin critique',
+      noCritical: 'aucune tâche critique montrée',
       noPred: '{count} sans précédente',
       noSucc: '{count} sans suivante',
       loose: '{count} sans lien',
@@ -88,6 +90,8 @@
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
       stats: '{tasks} task(s) · {links} link(s)',
+      critical: '{count} on the critical path',
+      noCritical: 'no critical task shown',
       noPred: '{count} with no predecessor',
       noSucc: '{count} with no successor',
       loose: '{count} with no link',
@@ -323,7 +327,8 @@
         links: shownEdges.length,
         noPred: mine.filter(function (n) { return n.noPred && !n.loose; }).length,
         noSucc: mine.filter(function (n) { return n.noSucc && !n.loose; }).length,
-        loose: mine.filter(function (n) { return n.loose; }).length
+        loose: mine.filter(function (n) { return n.loose; }).length,
+        critical: mine.filter(function (n) { return n.critical; }).length
       }
     };
   }
@@ -405,6 +410,7 @@
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
   var CONTEXT = '#c1c7d0';
+  var CRITICAL_BG = '#ffeceb';
   var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // celle de la page : un canvas ne connaît pas « inherit »
 
   var state = null;
@@ -548,8 +554,12 @@
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
       var openEnd = state.openEnds && (n.noPred || n.noSucc);
-      // Hors filtre : grisé, mais opaque (un nœud transparent laisse voir les liens qui passent dessous).
-      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : (r.color || EDGE);
+      // Bordure neutre : la couleur du lot (celle du Gantt) se confondait avec le rouge du
+      // chemin critique, un seul lot orange suffisait à tout teinter. Le rouge est réservé
+      // au chemin critique, l'orange aux extrémités ouvertes. Hors filtre : grisé, mais
+      // opaque (un nœud transparent laisse voir les liens qui passent dessous).
+      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : EDGE;
+      var background = n.context ? '#f7f8f9' : n.critical ? CRITICAL_BG : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff');
       return {
         id: n.id,
         x: n.x,
@@ -559,10 +569,10 @@
         shape: r.kind === 'milestone' ? 'ellipse' : 'box',
         margin: 10,
         widthConstraint: { minimum: 150, maximum: 190 },
-        borderWidth: n.critical || openEnd ? 3 : 2,
+        borderWidth: n.critical || openEnd ? 3 : 1,
         shapeProperties: { borderRadius: 6, borderDashes: openEnd && !n.critical ? [6, 4] : false },
         color: {
-          background: n.context ? '#f7f8f9' : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff'),
+          background: background,
           border: border,
           highlight: { background: '#e9f2ff', border: border },
           hover: { background: '#f7f8f9', border: border }
@@ -593,6 +603,7 @@
     var data = visData();
     var stats = data.net.stats;
     var parts = [t('stats', { tasks: stats.tasks, links: stats.links })];
+    parts.push(stats.critical ? t('critical', { count: stats.critical }) : t('noCritical'));
     if (stats.noPred) parts.push(t('noPred', { count: stats.noPred }));
     if (stats.noSucc) parts.push(t('noSucc', { count: stats.noSucc }));
     if (stats.loose) parts.push(t('loose', { count: stats.loose }));
