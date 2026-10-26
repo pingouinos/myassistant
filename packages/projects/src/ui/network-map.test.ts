@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+// Comme gantt.js, network.js n'est pas un module : il expose sa partie pure sur
+// l'objet global. Il s'appuie sur la sortie de mapBoard / computeCriticalPath.
+import './gantt.js';
+import './network.js';
+
+interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
+interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean }
+interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number } }
+interface NetworkMap {
+  buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
+  nodeLabel(node: Node, lang: string): string;
+  linkLabel(type: string, lag?: number): string;
+  COL_WIDTH: number;
+  ROW_HEIGHT: number;
+}
+interface GanttMap {
+  mapBoard(board: unknown): unknown;
+  computeCriticalPath(mapped: unknown): unknown;
+}
+
+const N = (globalThis as unknown as { ProjectsNetworkMap: NetworkMap }).ProjectsNetworkMap;
+const G = (globalThis as unknown as { ProjectsGanttMap: GanttMap }).ProjectsGanttMap;
+
+function task(id: string, parentId = '', extra: Record<string, unknown> = {}) {
+  return { id, parentId, title: id, state: 'Not started', inPlanning: true, start: '', end: '', progress: 0, order: 0, dependencies: [] as string[], milestone: false, owners: [], ...extra };
+}
+
+function net(tasks: unknown[], keep: Record<string, boolean> | null = null): Net {
+  const mapped = G.mapBoard({ today: '2026-10-26', maxDepth: 4, tasks, rollups: {} });
+  return N.buildNetwork(mapped, G.computeCriticalPath(mapped), keep);
+}
+
+const byId = (n: Net) => Object.fromEntries(n.nodes.map(x => [x.id, x]));
+
+describe('buildNetwork', () => {
+  // A → B → D (critique) ; A → C → D avec du jeu ; Z sans lien ; L parent de A et B.
+  const tasks = () => [
+    task('L', '', { order: 0 }),
+    task('A', 'L', { order: 0, start: '2026-11-02', end: '2026-11-04' }),
+    task('B', 'L', { order: 1, start: '2026-11-05', end: '2026-11-10', dependencies: ['A'] }),
+    task('C', '', { order: 1, start: '2026-11-05', end: '2026-11-05', dependencies: ['A'] }),
+    task('D', '', { order: 2, start: '2026-11-11', end: '2026-11-11', milestone: true, dependencies: ['B', 'C:SS+2'] }),
+    task('Z', '', { order: 3, start: '2026-11-02', end: '2026-11-03' })
+  ];
+
+  it('one node per leaf, ranked left to right by longest path', () => {
+    const n = net(tasks());
+    const nodes = byId(n);
+    expect(Object.keys(nodes).sort()).toEqual(['A', 'B', 'C', 'D', 'Z']); // pas le parent L
+    expect([nodes.A.rank, nodes.B.rank, nodes.C.rank, nodes.D.rank]).toEqual([0, 1, 1, 2]);
+    expect(nodes.D.x).toBe(2 * N.COL_WIDTH);
+    expect(nodes.D.row.kind).toBe('milestone');
+  });
+
+  it('keeps a simple chain on one row and does not stack two nodes', () => {
+    const nodes = byId(net(tasks()));
+    expect(nodes.B.y).toBe(nodes.A.y);
+    expect(nodes.C.y).not.toBe(nodes.B.y);
+    const seen = new Set(Object.values(nodes).map(x => x.x + ':' + x.y));
+    expect(seen.size).toBe(5);
+  });
+
+  it('labels only links that are not plain FS+0, and marks the critical path', () => {
+    const n = net(tasks());
+    const edge = (a: string, b: string) => n.edges.find(e => e.from === a && e.to === b)!;
+    expect(edge('A', 'B').label).toBe('');
+    expect(edge('C', 'D').label).toBe('SS+2');
+    expect(edge('A', 'B').critical).toBe(true);
+    expect(edge('B', 'D').critical).toBe(true);
+    expect(edge('A', 'C').critical).toBe(false);
+    const nodes = byId(n);
+    expect(nodes.B.critical).toBe(true);
+    expect(nodes.C.critical).toBe(false);
+  });
+
+  it('counts open ends and puts unlinked tasks apart, below the graph', () => {
+    const n = net(tasks());
+    const nodes = byId(n);
+    expect(nodes.A.noPred).toBe(true);
+    expect(nodes.D.noSucc).toBe(true);
+    expect(nodes.Z.loose).toBe(true);
+    expect(n.stats).toEqual({ tasks: 5, links: 4, noPred: 1, noSucc: 1, loose: 1 });
+    const bottom = Math.max(...['A', 'B', 'C', 'D'].map(id => nodes[id].y));
+    expect(nodes.Z.y).toBeGreaterThan(bottom);
+  });
+
+  it('a link set on a parent leaves from its last leaves and lands on its first ones, dashed', () => {
+    const n = net([
+      task('L', '', { order: 0 }),
+      task('A', 'L', { order: 0, start: '2026-11-02', end: '2026-11-03' }),
+      task('B', 'L', { order: 1, start: '2026-11-04', end: '2026-11-05', dependencies: ['A'] }),
+      task('M', '', { order: 1 }),
+      task('X', 'M', { order: 0, start: '2026-11-06', end: '2026-11-06' }),
+      task('Y', 'M', { order: 1, start: '2026-11-09', end: '2026-11-09', dependencies: ['X'] }),
+      task('Q', '', { order: 2, start: '2026-11-06', end: '2026-11-06', dependencies: ['L'] })
+    ].map(t => (t.id === 'M' ? { ...t, dependencies: ['L'] } : t)));
+    const pairs = n.edges.map(e => e.from + '>' + e.to + (e.viaParent ? '*' : '')).sort();
+    expect(pairs).toEqual(['A>B', 'B>Q*', 'B>X*', 'X>Y']);
+  });
+
+  it('with a filter, shows the matches plus their direct neighbours greyed', () => {
+    const n = net(tasks(), { C: true });
+    const nodes = byId(n);
+    expect(Object.keys(nodes).sort()).toEqual(['A', 'C', 'D']);
+    expect(nodes.C.context).toBe(false);
+    expect(nodes.A.context).toBe(true);
+    expect(nodes.D.context).toBe(true);
+    expect(n.stats.tasks).toBe(1);
+    // A → B → D ne passe pas par C : pas de lien A → D inventé.
+    expect(n.edges.map(e => e.id).sort()).toEqual(['A__C', 'C__D']);
+  });
+
+  it('a filter on a parent shows all its leaves', () => {
+    const nodes = byId(net(tasks(), { L: true }));
+    expect(nodes.A.context).toBe(false);
+    expect(nodes.B.context).toBe(false);
+    expect(nodes.C.context).toBe(true);
+  });
+
+  it('ignores tasks outside the planning and survives an empty board', () => {
+    const n = net([task('A', '', { start: '2026-11-02', end: '2026-11-02' }), task('K', '', { inPlanning: false, dependencies: ['A'] })]);
+    expect(n.nodes.map(x => x.id)).toEqual(['A']);
+    expect(net([]).nodes).toEqual([]);
+  });
+});
+
+describe('labels', () => {
+  it('escapes what the html label mode would read as markup', () => {
+    const n = net([task('A', '', { title: 'R&D <b>x</b> <urgent>', start: '2026-11-02', end: '2026-11-04', progress: 40, owners: [{ name: 'Ana', email: 'a@x' }] })]);
+    const label = N.nodeLabel(n.nodes[0], 'fr');
+    expect(label).toBe('<b>R&D <\u200bb>x<\u200b/b> <urgent></b>\n02/11 → 04/11 · 3 j\nAna · 40 %');
+  });
+
+  it('formats link types and lags', () => {
+    expect(N.linkLabel('0')).toBe('');
+    expect(N.linkLabel('0', -1)).toBe('FS-1');
+    expect(N.linkLabel('3', 0)).toBe('SF');
+  });
+});

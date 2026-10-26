@@ -217,6 +217,8 @@ const STRINGS = {
     'busy.saving': 'Enregistrement…',
     'toast.error': 'Erreur : {message}',
     'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
+    'view.network': 'Graphe',
+    'view.networkTitle': 'Dépendances entre les tâches au planning, chemin critique en rouge',
     'gtasks.pushed': '{count} envoyée(s) dans Google Tasks.',
     'gtasks.inbox': '{count} tâche(s) à trier.',
     'inbox.title': 'À trier',
@@ -462,6 +464,8 @@ const STRINGS = {
     'busy.saving': 'Saving…',
     'toast.error': 'Error: {message}',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
+    'view.network': 'Graph',
+    'view.networkTitle': 'Dependencies between planned tasks, critical path in red',
     'gtasks.pushed': '{count} sent to Google Tasks.',
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
@@ -530,6 +534,7 @@ function setLang(lang) {
   applyTranslations();
   fillStateSelect();
   if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
+  if (networkMounted) unmountNetwork(); // le graphe aussi
   if (board) { renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }
@@ -601,6 +606,7 @@ let board = null;
 let tree = { byId: new Map(), children: new Map(), roots: [] };
 let currentView = 'kanban';
 let ganttMounted = false;
+let networkMounted = false;
 let draggedId = null;
 /** Cartes dépliées une à une en mode replié (clic sur le compteur). */
 const openedCards = new Set();
@@ -819,6 +825,7 @@ function openProject(code) {
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
+  if (networkMounted) unmountNetwork();
   clearFilters();
   openedCards.clear();
   return loadBoard(true);
@@ -880,6 +887,7 @@ function showEmpty(message, buttons) {
   document.getElementById('boardTools').hidden = true;
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
+  document.getElementById('networkView').hidden = true;
   const box = document.getElementById('emptyState');
   box.classList.remove('setup');
   box.innerHTML = `<p>${escapeHtml(message)}</p>`;
@@ -1278,23 +1286,27 @@ function drillParent() {
 function render() {
   if (!board) return;
   if (currentView === 'gantt') renderGantt();
+  else if (currentView === 'network') renderNetwork();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (view !== 'gantt') view = 'kanban';
+  if (view !== 'gantt' && view !== 'network') view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   prefs.view = view;
   savePrefs();
   document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
+  document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
   document.getElementById('ganttView').hidden = view !== 'gantt';
-  // Les réglages propres au Kanban n'ont pas de sens dans le Gantt.
+  document.getElementById('networkView').hidden = view !== 'network';
+  // Les réglages propres au Kanban n'ont pas de sens dans le Gantt ni le graphe.
   document.getElementById('subtaskMode').hidden = view !== 'kanban';
   document.getElementById('sortSelect').hidden = view !== 'kanban';
   if (view !== 'gantt' && ganttMounted) unmountGantt();
+  if (view !== 'network' && networkMounted) unmountNetwork();
   render();
 }
 
@@ -1522,6 +1534,30 @@ function renderGantt() {
   }
   const visible = Object.assign({}, board, { tasks });
   G.render(visible);
+}
+
+// --- Graphe des dépendances ------------------------------------------------------
+
+/** Lecture seule : un clic ouvre la carte, les liens se règlent dans le Gantt. */
+function renderNetwork() {
+  const N = window.ProjectsNetwork;
+  const box = document.getElementById('networkView');
+  if (!N || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
+  if (!networkMounted) {
+    N.mount(box, { lang: currentLang, onOpen: id => openTask(id) });
+    networkMounted = true;
+  }
+  let keep = null;
+  if (hasActiveFilters()) {
+    keep = {};
+    board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
+  }
+  N.render(board, keep);
+}
+
+function unmountNetwork() {
+  if (window.ProjectsNetwork) window.ProjectsNetwork.unmount();
+  networkMounted = false;
 }
 
 // --- Versions figées du planning (D-027) ------------------------------------------
@@ -3070,6 +3106,7 @@ function wireEvents() {
   document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
+  document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
   document.getElementById('btnFromTemplate').addEventListener('click', openTemplates);
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
