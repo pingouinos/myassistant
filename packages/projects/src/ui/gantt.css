@@ -55,6 +55,8 @@
 .pg-btn:hover { background: #f1f2f4; }
 .pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
 .pg-btn-toggle.active { background: #fff7d6; border-color: #f5a524; color: #7f5f01; }
+/* Colonnes de gauche masquées : le bouton le signale, pour qu'on sache où les retrouver. */
+.pg-btn-grid.off { background: #e9f2ff; border-color: #0c66e4; color: #0c66e4; }
 .pg-btn-primary { background: #0c66e4; border-color: #0c66e4; color: #fff; }
 .pg-btn-primary:hover { background: #0055cc; }
 
