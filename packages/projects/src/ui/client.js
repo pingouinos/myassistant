@@ -201,7 +201,7 @@ const STRINGS = {
     'gtasks.inbox': '{count} tâche(s) à trier.',
     'inbox.title': 'À trier',
     'inbox.tooltip': 'Tâches Google Tasks à ranger dans un projet',
-    'inbox.hint': 'Tâches de tes listes Google Tasks qu\'aucun projet ne connaît encore. Choisis un projet (et un lot) : elles restent liées à Google Tasks.',
+    'inbox.hint': 'Tâches de tes listes Google Tasks qu\'aucun projet ne connaît encore. Range-les dans un projet (et un lot), ou rattache-les à une tâche qui existe déjà : elles restent liées à Google Tasks.',
     'inbox.loading': 'Lecture de tes listes Google Tasks…',
     'inbox.empty': 'Rien à trier.',
     'inbox.noLot': '— sans lot —',
@@ -209,12 +209,19 @@ const STRINGS = {
     'inbox.dismiss': 'Ignorer',
     'inbox.dismissTitle': 'Ne plus la proposer ici (elle reste dans Google Tasks)',
     'inbox.filed': 'Rangée dans {project}.',
+    'inbox.attach': 'Rattacher…',
+    'inbox.attachTitle': 'La lier à une tâche qui existe déjà dans le projet choisi, au lieu d\'en créer une',
+    'inbox.attachSearch': 'Chercher la tâche existante…',
+    'inbox.attachNone': 'Aucune tâche ouverte libre dans ce projet.',
+    'inbox.attached': 'Rattachée à « {title} ».',
+    'inbox.attachedCopy': 'Rattachée à « {title} » ; sa copie dans la liste MyAssistant a été supprimée.',
+    'activity.gtaskLinked': 'a rattaché la tâche Google « {title} »',
     'inbox.noProject': 'Tu n\'es éditeur d\'aucun projet : rien ne peut être rangé.',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
     'inbox.importedTitle': 'Importées dans un projet',
-    'inbox.importedHint': 'Tâches de listes au nom d\'un projet, rangées d\'office par cette synchro. « Ignorer » les retire du projet sans les toucher dans Google.',
+    'inbox.importedHint': 'Tâches de listes au nom d\'un projet, rangées d\'office par cette synchro. « Ignorer » les retire du projet sans les toucher dans Google ; elles passent alors dans « À trier », pour les ranger dans un autre projet.',
     'gtasks.syncing': 'Synchronisation…',
     'gtasks.auto': 'Synchro Google Tasks automatique (toutes les 15 min)',
     'gtasks.autoOn': 'Synchro automatique activée.',
@@ -419,7 +426,7 @@ const STRINGS = {
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
     'inbox.tooltip': 'Google Tasks to file into a project',
-    'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. Pick a project (and a lot): they stay linked to Google Tasks.',
+    'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. File them into a project (and a lot), or attach them to a task that already exists: they stay linked to Google Tasks.',
     'inbox.loading': 'Reading your Google Tasks lists…',
     'inbox.empty': 'Nothing to sort.',
     'inbox.noLot': '— no lot —',
@@ -427,12 +434,19 @@ const STRINGS = {
     'inbox.dismiss': 'Ignore',
     'inbox.dismissTitle': 'Stop offering it here (it stays in Google Tasks)',
     'inbox.filed': 'Filed in {project}.',
+    'inbox.attach': 'Attach…',
+    'inbox.attachTitle': 'Link it to a task that already exists in the chosen project, instead of creating one',
+    'inbox.attachSearch': 'Search the existing task…',
+    'inbox.attachNone': 'No free open task in this project.',
+    'inbox.attached': 'Attached to « {title} ».',
+    'inbox.attachedCopy': 'Attached to « {title} »; its copy in the MyAssistant list was deleted.',
+    'activity.gtaskLinked': 'attached the Google task « {title} »',
     'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
     'inbox.importedTitle': 'Imported into a project',
-    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google.',
+    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google; they then move to « To sort », to file them into another project.',
     'gtasks.syncing': 'Syncing…',
     'gtasks.auto': 'Automatic Google Tasks sync (every 15 min)',
     'gtasks.autoOn': 'Automatic sync on.',
@@ -1995,6 +2009,7 @@ function changeValue(field, value) {
 function changeText(item) {
   if (item.field === 'created') return t('activity.created');
   if (item.field === 'deleted') return t('activity.deleted');
+  if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
   const field = t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
   if (!item.after) return t('activity.cleared', { field });
@@ -2493,6 +2508,8 @@ function renderImported() {
         imported = imported.filter(x => x !== task);
         renderImported();
         if (task.code === currentCode) loadBoard(false);
+        // Retirée de ce projet, elle revient dans « À trier » pour être rangée ailleurs.
+        run('listInbox').then(res => { inbox = res; setInboxCount(res.tasks.length); renderInbox(); }, () => undefined);
       }, err => { setBusy(btn, false); failure(err); });
     });
   });
@@ -2525,15 +2542,34 @@ function renderInbox() {
       <div><div class="inbox-title">${escapeHtml(task.title)}${link}</div><div class="inbox-meta">${escapeHtml(meta)}</div></div>
       <div class="inbox-actions">
         ${projects.length ? `<select class="inbox-project">${options}</select><select class="inbox-lot">${inboxLots(first)}</select>
-        <button type="button" class="btn-primary inbox-file">${escapeHtml(t('inbox.file'))}</button>` : ''}
+        <button type="button" class="btn-primary inbox-file">${escapeHtml(t('inbox.file'))}</button>
+        <button type="button" class="btn-secondary inbox-attach" title="${escapeHtml(t('inbox.attachTitle'))}">${escapeHtml(t('inbox.attach'))}</button>` : ''}
         <button type="button" class="btn-secondary inbox-dismiss" title="${escapeHtml(t('inbox.dismissTitle'))}">${escapeHtml(t('inbox.dismiss'))}</button>
+      </div>
+      <div class="inbox-attach-panel" hidden>
+        <input type="text" class="inbox-attach-search" autocomplete="off" placeholder="${escapeHtml(t('inbox.attachSearch'))}">
+        <div class="inbox-attach-results"></div>
       </div>
     </div>`;
   }).join('');
   body.querySelectorAll('.inbox-item').forEach(row => {
     const task = inbox.tasks[Number(row.dataset.index)];
     const project = row.querySelector('.inbox-project');
-    if (project) project.addEventListener('change', () => { row.querySelector('.inbox-lot').innerHTML = inboxLots(project.value); });
+    const panel = row.querySelector('.inbox-attach-panel');
+    const search = row.querySelector('.inbox-attach-search');
+    if (project) project.addEventListener('change', () => {
+      row.querySelector('.inbox-lot').innerHTML = inboxLots(project.value);
+      if (!panel.hidden) renderAttachResults(row, task, project.value);
+    });
+    const attach = row.querySelector('.inbox-attach');
+    if (attach) attach.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      if (panel.hidden) return;
+      search.value = '';
+      renderAttachResults(row, task, project.value);
+      search.focus();
+    });
+    search.addEventListener('input', () => renderAttachResults(row, task, project.value));
     const file = row.querySelector('.inbox-file');
     if (file) file.addEventListener('click', () => {
       const code = project.value;
@@ -2557,6 +2593,36 @@ function renderInbox() {
       });
     });
   });
+}
+
+/** Tâches existantes du projet choisi qui correspondent à la recherche, cliquables pour y rattacher la tâche Google. */
+function renderAttachResults(row, task, code) {
+  const box = row.querySelector('.inbox-attach-results');
+  const p = inbox.projects.find(x => x.code === code);
+  const q = row.querySelector('.inbox-attach-search').value.trim().toLowerCase();
+  const all = (p && p.targets) || [];
+  const hits = all.filter(x => !q || (x.path + ' ' + x.title).toLowerCase().indexOf(q) >= 0).slice(0, 8);
+  if (!hits.length) {
+    box.innerHTML = `<div class="inbox-meta">${escapeHtml(t(all.length ? 'picker.noMatch' : 'inbox.attachNone'))}</div>`;
+    return;
+  }
+  box.innerHTML = hits.map((x, i) => `<button type="button" class="inbox-attach-hit" data-index="${i}">
+      ${x.path ? `<span class="inbox-meta">${escapeHtml(x.path)} › </span>` : ''}${escapeHtml(x.title)}</button>`).join('');
+  box.querySelectorAll('.inbox-attach-hit').forEach(btn => btn.addEventListener('click', () => {
+    const target = hits[Number(btn.dataset.index)];
+    row.querySelectorAll('button, select, input').forEach(el => { el.disabled = true; });
+    btn.classList.add('is-busy');
+    run('attachInboxTask', task.listId, task.id, code, target.id).then(res => {
+      showToast([t(res.replacedCopy ? 'inbox.attachedCopy' : 'inbox.attached', { title: target.title })].concat(res.warnings).join(' '), res.warnings.length > 0);
+      p.targets = p.targets.filter(x => x.id !== target.id);
+      removeInboxTask(task);
+      if (code === currentCode) loadBoard(false);
+    }, err => {
+      btn.classList.remove('is-busy');
+      row.querySelectorAll('button, select, input').forEach(el => { el.disabled = false; });
+      failure(err);
+    });
+  }));
 }
 
 function removeInboxTask(task) {

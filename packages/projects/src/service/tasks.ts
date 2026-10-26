@@ -399,8 +399,9 @@ export interface TaskDeletion {
  * Retire une tâche et toute sa branche (suppression logique) ; supprime aussi
  * les tâches Google liées du compte connecté, sauf avec `keepGoogle` (« Retirer
  * du projet » : une tâche importée qui n'a rien à faire là reste dans Google).
- * La synchro ne réimporte jamais une tâche Google dont la ligne est supprimée,
- * et « À trier » ne la propose plus.
+ * La synchro ne réimporte jamais une tâche Google dans le projet d'où elle a
+ * été retirée ; si elle existe encore, elle revient dans « À trier », d'où on
+ * peut la ranger dans un autre projet.
  */
 export function deleteTask(code: unknown, id: string, keepGoogle = false): TaskDeletion {
   const { workbookId } = editable(code);
