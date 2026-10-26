@@ -37,7 +37,7 @@ import {
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { VersionDetail, VersionInfo } from './model/versions';
 import {
-  Inbox, TasksSyncResult, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
+  AttachResult, Inbox, TasksSyncResult, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
 } from './service/gtasks-sync';
 
 declare const BUILD_INFO: { sha: string; date: string };
@@ -176,6 +176,9 @@ export const api = {
   },
   fileInboxTask(listId: string, taskId: string, code: string, parentId: string): TaskPayload {
     return fileInboxTask(listId, taskId, code, parentId);
+  },
+  attachInboxTask(listId: string, taskId: string, code: string, targetId: string): AttachResult {
+    return attachInboxTask(listId, taskId, code, targetId);
   },
   dismissInboxTask(listId: string, taskId: string): void {
     dismissInboxTask(listId, taskId);

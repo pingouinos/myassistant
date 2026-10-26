@@ -11,15 +11,17 @@
 import { canEdit } from '../model/access';
 import { DONE, TaskEntity, TaskPayload, isDone, ownersOf, toPayload } from '../model/task';
 import {
-  GoogleTaskLite, LinkedTaskLite, ListMatches, PushRow, gtaskDueDate, gtaskSourceId, importedTask, inboxTasks, matchLists,
+  GoogleTaskLite, LinkedTaskLite, ListMatches, PushRow, attachableLink, gtaskDueDate, gtaskSourceId, importedTask, inboxTasks, matchLists,
   ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
 } from '../model/gtasks';
-import { MAX_DEPTH, depthOf } from '../model/tree';
+import { MAX_DEPTH, TaskNode, buildTree, depthOf } from '../model/tree';
 import { beyondPushHorizon, isOccurrenceMark } from '../model/recurrence';
 import { OpenedProject, openProject, session } from './workspace';
 import { withLock } from './sheets';
-import { loadTree, logChanges, tasksRepo, today } from './tasks';
-import { createTaskList, insertGoogleTask, patchGoogleTask, readListTasks, readTaskLists, setGoogleDone, tasksAccount } from './google-tasks';
+import { addComment, loadTree, logChanges, tasksRepo, today } from './tasks';
+import {
+  createTaskList, insertGoogleTask, patchGoogleTask, readListTasks, readTaskLists, removeGoogleTask, setGoogleDone, tasksAccount
+} from './google-tasks';
 
 export const TASKS_TRIGGER_HANDLER = 'onGoogleTasksTimer';
 const AUTO_SYNC_MINUTES = 15;
@@ -141,9 +143,15 @@ function loadContext(openOnly = false): SyncContext {
   return { account, opened, lists, matches, google, rowsByCode, errors };
 }
 
-function knownSourceIds(rowsByCode: Record<string, TaskEntity[]>, except = ''): Set<string> {
+/** `sourceId` des lignes des projets (sauf `except`) ; `which` : toutes, seulement les actives ou seulement les supprimées. */
+function knownSourceIds(rowsByCode: Record<string, TaskEntity[]>, except = '', which: 'all' | 'active' | 'deleted' = 'all'): Set<string> {
   const out = new Set<string>();
-  Object.keys(rowsByCode).filter(c => c !== except).forEach(c => rowsByCode[c].forEach(r => { if (r.sourceId) out.add(r.sourceId); }));
+  Object.keys(rowsByCode).filter(c => c !== except).forEach(c => rowsByCode[c].forEach(r => {
+    if (!r.sourceId) return;
+    if (which === 'active' && r.status === 'deleted') return;
+    if (which === 'deleted' && r.status !== 'deleted') return;
+    out.add(r.sourceId);
+  }));
   return out;
 }
 
@@ -351,6 +359,8 @@ export interface InboxProject {
   color: string;
   /** Tâches de premier niveau (lots), où ranger la tâche. */
   lots: Array<{ id: string; title: string }>;
+  /** Tâches ouvertes auxquelles rattacher la tâche Google, dans l'ordre de l'arbre ; `path` = « Lot › Tâche ». */
+  targets: Array<{ id: string; title: string; path: string }>;
 }
 
 export interface Inbox {
@@ -366,7 +376,12 @@ export function listInbox(): Inbox {
 }
 
 function buildInbox(opened: OpenedProject[], google: GoogleTaskLite[], matches: ListMatches, rowsByCode: Record<string, TaskEntity[]>, errors: string[]): Inbox {
-  const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map(t => ({
+  const account = tasksAccount();
+  const outListId = userProps().getProperty(OUT_LIST_KEY) || '';
+  // Une tâche retirée d'un projet (« Ignorer » après une synchro) revient ici, pour la ranger ailleurs.
+  const active = knownSourceIds(rowsByCode, '', 'active');
+  const removed = knownSourceIds(rowsByCode, '', 'deleted');
+  const tasks = inboxTasks(google, matches.byList, active, dismissedIds(), removed).map(t => ({
     listId: t.listId, id: t.id, listTitle: t.listTitle, title: t.title, notes: t.notes, due: gtaskDueDate(t.due), sourceUrl: t.sourceUrl
   }));
   const projects = opened.map(p => ({
@@ -376,26 +391,51 @@ function buildInbox(opened: OpenedProject[], google: GoogleTaskLite[], matches: 
     lots: (rowsByCode[p.entry.code] || [])
       .filter(r => r.status !== 'deleted' && !r.parentId && !isDone(r.state))
       .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
-      .map(r => ({ id: r.id, title: r.title }))
+      .map(r => ({ id: r.id, title: r.title })),
+    targets: attachTargets(rowsByCode[p.entry.code] || [], account, outListId)
   }));
   return { tasks, projects, errors };
 }
 
-/** Range une tâche Google dans un projet (sous `parentId`, ou à la racine) ; elle reste liée à sa tâche Google. */
-export function fileInboxTask(listId: string, taskId: string, code: unknown, parentId?: string): TaskPayload {
-  const account = tasksAccount();
+/** Tâches ouvertes qui peuvent recevoir une tâche Google, parcourues comme l'arbre (parent puis enfants, dans l'ordre). */
+function attachTargets(rows: TaskEntity[], account: string, outListId: string): InboxProject['targets'] {
+  const live = rows.filter(r => r.status !== 'deleted').sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+  const byId: Record<string, TaskEntity> = {};
+  live.forEach(r => { byId[r.id] = r; });
+  const tree = buildTree(live.map(r => ({ id: r.id, parentId: r.parentId || '', title: r.title, done: isDone(r.state) } as TaskNode)));
+  const out: InboxProject['targets'] = [];
+  const walk = (nodes: TaskNode[], path: string[]) => nodes.forEach(n => {
+    const row = byId[n.id];
+    // Une tâche terminée n'est pas proposée, ni ce qui est dessous.
+    if (n.done) return;
+    if (attachableLink(row, account, outListId) !== 'taken') out.push({ id: n.id, title: n.title, path: path.join(' › ') });
+    walk(tree.children.get(n.id) || [], path.concat(n.title));
+  });
+  walk(tree.roots, []);
+  return out;
+}
+
+/** La tâche Google de « À trier » à ranger, relue chez Google, et le projet où la ranger. */
+function inboxSource(listId: string, taskId: string, code: unknown): { p: OpenedProject; task: GoogleTaskLite } {
   const p = openProject(code);
   if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
   const list = readTaskLists().find(l => l.id === listId);
   const task = list ? readListTasks(list).find(t => t.id === taskId) : undefined;
   if (!task) throw new Error('Tâche Google introuvable : elle a peut-être été supprimée.');
   if (task.completed) throw new Error('Cette tâche est déjà terminée dans Google Tasks.');
+  return { p, task };
+}
+
+/** Range une tâche Google dans un projet (sous `parentId`, ou à la racine) ; elle reste liée à sa tâche Google. */
+export function fileInboxTask(listId: string, taskId: string, code: unknown, parentId?: string): TaskPayload {
+  const account = tasksAccount();
+  const { p, task } = inboxSource(listId, taskId, code);
   const user = p.users.find(u => u.email === account);
   const owner = { name: (user && user.name) || account, email: account };
   return withLock(() => {
     const repo = tasksRepo(p.entry.workbookId);
     const sourceId = gtaskSourceId(listId, taskId);
-    if (repo.findAll(true).some(r => r.sourceId === sourceId)) throw new Error('Cette tâche est déjà rangée dans ce projet.');
+    if (repo.findAll(true).some(r => r.sourceId === sourceId && r.status !== 'deleted')) throw new Error('Cette tâche est déjà rangée dans ce projet.');
     const { tree } = loadTree(repo);
     const parent = String(parentId || '').trim();
     if (parent && !tree.byId.get(parent)) throw new Error('Tâche parente introuvable.');
@@ -405,6 +445,70 @@ export function fileInboxTask(listId: string, taskId: string, code: unknown, par
     logChanges(p.entry.workbookId, [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }]);
     return toPayload(created);
   });
+}
+
+export interface AttachResult {
+  task: TaskPayload;
+  /** La copie poussée dans « MyAssistant » qu'elle remplace a été supprimée de Google Tasks. */
+  replacedCopy: boolean;
+  /** Ce qui n'a pas pu être fait, sans annuler le rattachement. */
+  warnings: string[];
+}
+
+/**
+ * Rattache une tâche Google de « À trier » à une tâche existante du projet, au
+ * lieu d'en créer une nouvelle (doublon après une synchro, tâche assignée
+ * depuis un document ou un espace Chat). La tâche de l'app reste maître du
+ * titre et de l'échéance ; elle prend l'échéance Google si elle n'en a pas
+ * (hors planning) et le lien d'origine. Les notes Google, absentes de la
+ * description, vont dans l'Activité en commentaire. Une tâche déjà liée à une
+ * autre tâche Google est refusée ; si elle n'était liée qu'à sa copie dans
+ * « MyAssistant », la copie est supprimée de Google Tasks.
+ */
+export function attachInboxTask(listId: string, taskId: string, code: unknown, targetId: string): AttachResult {
+  const account = tasksAccount();
+  const { p, task } = inboxSource(listId, taskId, code);
+  const outListId = userProps().getProperty(OUT_LIST_KEY) || '';
+  const sourceId = gtaskSourceId(listId, taskId);
+  let replaced: { listId: string; taskId: string } | null = null;
+  const result = withLock(() => {
+    const repo = tasksRepo(p.entry.workbookId);
+    const rows = repo.findAll(true);
+    if (rows.some(r => r.sourceId === sourceId && r.status !== 'deleted')) throw new Error('Cette tâche est déjà rangée dans ce projet.');
+    const target = rows.find(r => r.id === targetId && r.status !== 'deleted');
+    if (!target) throw new Error('Tâche introuvable : elle a peut-être été supprimée.');
+    if (isDone(target.state)) throw new Error('Cette tâche est terminée : rouvre-la d\'abord, ou range la tâche Google comme nouvelle tâche.');
+    const how = attachableLink(target, account, outListId);
+    if (how === 'taken') throw new Error('Cette tâche est déjà liée à une autre tâche Google : range plutôt celle-ci comme sous-tâche.');
+    if (how === 'replace') replaced = parseGtaskSourceId(target.sourceId);
+
+    const patch: { id: string } & Partial<TaskEntity> = { id: target.id, sourceId, tasksAccount: account, updatedBy: account };
+    const log: Array<{ taskId: string; change: { field: string; before: string; after: string } }> = [
+      { taskId: target.id, change: { field: 'gtaskLinked', before: '', after: task.title.trim() } }
+    ];
+    if (task.sourceUrl) patch.sourceUrl = task.sourceUrl;
+    const due = gtaskDueDate(task.due);
+    if (due && !target.inPlanning && !target.due) {
+      patch.due = due;
+      log.push({ taskId: target.id, change: { field: 'due', before: '', after: due } });
+    }
+    const [updated] = repo.updateMany([patch]);
+    logChanges(p.entry.workbookId, log);
+    const notes = String(task.notes || '').trim();
+    if (notes && String(target.description || '').indexOf(notes) < 0) addComment(p.entry.code, target.id, notes);
+    return toPayload(updated || { ...target, ...patch });
+  });
+  const out: AttachResult = { task: result, replacedCopy: false, warnings: [] };
+  const copy = replaced as { listId: string; taskId: string } | null;
+  if (copy) {
+    try {
+      removeGoogleTask(copy.listId, copy.taskId);
+      out.replacedCopy = true;
+    } catch (e) {
+      out.warnings.push(`Copie dans « ${OUT_LIST_TITLE} » non supprimée (${(e as Error).message}) : supprime-la à la main.`);
+    }
+  }
+  return out;
 }
 
 /** Écarte une tâche Google de « À trier » pour la personne (elle reste dans Google Tasks). */

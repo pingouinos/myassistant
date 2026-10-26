@@ -241,14 +241,19 @@ export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: nu
 }
 
 /**
- * « À trier » : tâches Google ouvertes que l'app ne connaît dans aucun projet,
- * hors des listes déjà rangées d'office dans un projet et hors de celles que
- * la personne a écartées.
+ * « À trier » : tâches Google ouvertes qu'aucun projet n'a (lignes non
+ * supprimées dans `known`), hors de celles que la personne a écartées. Les
+ * listes au nom d'un projet y sont rangées d'office ; une de leurs tâches n'y
+ * revient que si elle a été retirée d'un projet (`removed`), pour pouvoir la
+ * ranger ailleurs.
  */
-export function inboxTasks(tasks: GoogleTaskLite[], byList: Record<string, string>, known: Set<string>, dismissed: Set<string>): GoogleTaskLite[] {
+export function inboxTasks(
+  tasks: GoogleTaskLite[], byList: Record<string, string>, known: Set<string>, dismissed: Set<string>, removed: Set<string> = new Set()
+): GoogleTaskLite[] {
   return tasks.filter(t => {
-    if (t.completed || !t.title || !t.title.trim() || byList[t.listId]) return false;
+    if (t.completed || !t.title || !t.title.trim()) return false;
     const sourceId = gtaskSourceId(t.listId, t.id);
+    if (byList[t.listId] && !removed.has(sourceId)) return false;
     return !known.has(sourceId) && !dismissed.has(sourceId);
   });
 }
@@ -309,4 +314,18 @@ export function planPush(input: { code: string; account: string; outListId: stri
     }
   });
   return plan;
+}
+
+/**
+ * Une tâche de projet peut-elle recevoir une tâche Google de « À trier » ?
+ * `free` : sans lien ; `replace` : liée seulement à la copie que l'app a
+ * poussée dans la liste « MyAssistant » de la personne, que la tâche Google
+ * rattachée remplace ; `taken` : déjà liée à une autre tâche Google (d'une
+ * autre liste, ou d'un autre compte) ou à une autre source : un seul lien
+ * par tâche.
+ */
+export function attachableLink(row: { sourceId?: string; tasksAccount?: string }, account: string, outListId: string): 'free' | 'replace' | 'taken' {
+  if (!row.sourceId) return 'free';
+  const link = parseGtaskSourceId(row.sourceId);
+  return link && outListId && link.listId === outListId && ownsLinkedTask(row.tasksAccount, account) ? 'replace' : 'taken';
 }

@@ -128,6 +128,8 @@ describe('inboxTasks / planPush', () => {
     const tasks = [g({ id: 'a' }), g({ id: 'b', completed: true }), g({ id: 'c' }), g({ id: 'd' }), g({ id: 'e', listId: 'L2' }), g({ id: 'f', title: ' ' })];
     const out = inboxTasks(tasks, { L2: 'MIGR' }, new Set([gtaskSourceId('L1', 'c')]), new Set([gtaskSourceId('L1', 'd')]));
     expect(out.map(t => t.id)).toEqual(['a']);
+    // Retirée d'un projet : de retour, même depuis une liste au nom d'un projet.
+    expect(inboxTasks(tasks, { L2: 'MIGR' }, new Set(), new Set(), new Set([gtaskSourceId('L2', 'e')])).map(t => t.id)).toEqual(['a', 'c', 'd', 'e']);
   });
 
   const row = (over: Partial<PushRow>): PushRow => ({

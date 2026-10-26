@@ -1749,6 +1749,13 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-actions select { height: 32px; padding: 0 8px; font-size: 13px; line-height: 30px; width: 160px; max-width: 160px; margin: 0; }
 .inbox-actions button { height: 32px; }
 .inbox-empty { padding: 24px; text-align: center; color: #626f86; }
+.inbox-attach-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
+.inbox-attach-panel[hidden] { display: none; }
+.inbox-attach-search { height: 32px; padding: 0 8px; font-size: 13px; margin: 0; }
+.inbox-attach-results { display: flex; flex-direction: column; gap: 2px; }
+.inbox-attach-hit { text-align: left; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: #f7f8f9; font-size: 13px; cursor: pointer; color: #172b4d; }
+.inbox-attach-hit:hover { background: #e9f2ff; border-color: #cce0ff; }
+.inbox-attach-hit .inbox-meta { display: inline; margin: 0; }
 @media (max-width: 640px) { .inbox-item { grid-template-columns: 1fr; } .inbox-actions { justify-content: flex-start; } }
 .inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 .inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
