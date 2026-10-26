@@ -853,7 +853,9 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
 - Réglage « Disposition » (retenu par navigateur) : Rangs par défaut, ou Libre (graphe
   « network » de vis.js : physique activée en partant des rangs, nœuds déplaçables à la
   souris, places gardées d'un rendu à l'autre tant que la vue reste ouverte).
-- Chemin critique en rouge, même calcul que le Gantt. Compteurs et bouton
+- Chemin critique en rouge (bordure et fond), même calcul que le Gantt ; les autres
+  nœuds ont une bordure neutre, pas la couleur de leur lot (un lot orange noyait le rouge).
+  Le compteur dit combien de tâches montrées sont critiques. Compteurs et bouton
   « Extrémités ouvertes » pour les tâches sans précédente ou sans suivante.
 - Filtres appliqués : les tâches trouvées, plus leurs voisines directes en grisé.
 - Dessin par vis-network, version figée (10.1.2), chargée depuis jsDelivr (unpkg en

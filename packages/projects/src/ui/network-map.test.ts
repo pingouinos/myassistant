@@ -6,7 +6,7 @@ import './network.js';
 
 interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
 interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean }
-interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number } }
+interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
   buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
   nodeLabel(node: Node, lang: string): string;
@@ -80,9 +80,17 @@ describe('buildNetwork', () => {
     expect(nodes.A.noPred).toBe(true);
     expect(nodes.D.noSucc).toBe(true);
     expect(nodes.Z.loose).toBe(true);
-    expect(n.stats).toEqual({ tasks: 5, links: 4, noPred: 1, noSucc: 1, loose: 1 });
+    expect(n.stats).toEqual({ tasks: 5, links: 4, noPred: 1, noSucc: 1, loose: 1, critical: 3 });
     const bottom = Math.max(...['A', 'B', 'C', 'D'].map(id => nodes[id].y));
     expect(nodes.Z.y).toBeGreaterThan(bottom);
+  });
+
+  it('a task ending after the whole chain takes the critical path alone, as in MS Project', () => {
+    // Z (sans lien) finit après D : la fin du projet est Z, la chaîne A → B → D a du jeu.
+    const late = tasks().map(t => (t.id === 'Z' ? { ...t, end: '2026-12-31' } : t));
+    const nodes = byId(net(late));
+    expect(nodes.Z.critical).toBe(true);
+    expect(['A', 'B', 'C', 'D'].filter(id => nodes[id].critical)).toEqual([]);
   });
 
   it('a link set on a parent leaves from its last leaves and lands on its first ones, dashed', () => {
