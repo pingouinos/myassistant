@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : b1c5b45 — 2026-10-26T15:06:43.529Z
+ * Build   : 56099af — 2026-10-26T15:34:59.051Z
  */
-var BUILD_INFO = { sha: 'b1c5b45', date: '2026-10-26T15:06:43.529Z' };
+var BUILD_INFO = { sha: '56099af', date: '2026-10-26T15:34:59.051Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -7963,6 +7963,8 @@ boot();
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affich\xE9 en image PNG',
       stats: '{tasks} t\xE2che(s) \xB7 {links} lien(s)',
+      critical: '{count} sur le chemin critique',
+      noCritical: 'aucune t\xE2che critique montr\xE9e',
       noPred: '{count} sans pr\xE9c\xE9dente',
       noSucc: '{count} sans suivante',
       loose: '{count} sans lien',
@@ -7992,6 +7994,8 @@ boot();
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
       stats: '{tasks} task(s) \xB7 {links} link(s)',
+      critical: '{count} on the critical path',
+      noCritical: 'no critical task shown',
       noPred: '{count} with no predecessor',
       noSucc: '{count} with no successor',
       loose: '{count} with no link',
@@ -8227,7 +8231,8 @@ boot();
         links: shownEdges.length,
         noPred: mine.filter(function (n) { return n.noPred && !n.loose; }).length,
         noSucc: mine.filter(function (n) { return n.noSucc && !n.loose; }).length,
-        loose: mine.filter(function (n) { return n.loose; }).length
+        loose: mine.filter(function (n) { return n.loose; }).length,
+        critical: mine.filter(function (n) { return n.critical; }).length
       }
     };
   }
@@ -8309,6 +8314,7 @@ boot();
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
   var CONTEXT = '#c1c7d0';
+  var CRITICAL_BG = '#ffeceb';
   var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // celle de la page : un canvas ne conna\xEEt pas \xAB inherit \xBB
 
   var state = null;
@@ -8452,8 +8458,12 @@ boot();
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
       var openEnd = state.openEnds && (n.noPred || n.noSucc);
-      // Hors filtre : gris\xE9, mais opaque (un n\u0153ud transparent laisse voir les liens qui passent dessous).
-      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : (r.color || EDGE);
+      // Bordure neutre : la couleur du lot (celle du Gantt) se confondait avec le rouge du
+      // chemin critique, un seul lot orange suffisait \xE0 tout teinter. Le rouge est r\xE9serv\xE9
+      // au chemin critique, l'orange aux extr\xE9mit\xE9s ouvertes. Hors filtre : gris\xE9, mais
+      // opaque (un n\u0153ud transparent laisse voir les liens qui passent dessous).
+      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : EDGE;
+      var background = n.context ? '#f7f8f9' : n.critical ? CRITICAL_BG : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff');
       return {
         id: n.id,
         x: n.x,
@@ -8463,10 +8473,10 @@ boot();
         shape: r.kind === 'milestone' ? 'ellipse' : 'box',
         margin: 10,
         widthConstraint: { minimum: 150, maximum: 190 },
-        borderWidth: n.critical || openEnd ? 3 : 2,
+        borderWidth: n.critical || openEnd ? 3 : 1,
         shapeProperties: { borderRadius: 6, borderDashes: openEnd && !n.critical ? [6, 4] : false },
         color: {
-          background: n.context ? '#f7f8f9' : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff'),
+          background: background,
           border: border,
           highlight: { background: '#e9f2ff', border: border },
           hover: { background: '#f7f8f9', border: border }
@@ -8497,6 +8507,7 @@ boot();
     var data = visData();
     var stats = data.net.stats;
     var parts = [t('stats', { tasks: stats.tasks, links: stats.links })];
+    parts.push(stats.critical ? t('critical', { count: stats.critical }) : t('noCritical'));
     if (stats.noPred) parts.push(t('noPred', { count: stats.noPred }));
     if (stats.noSucc) parts.push(t('noSucc', { count: stats.noSucc }));
     if (stats.loose) parts.push(t('loose', { count: stats.loose }));
