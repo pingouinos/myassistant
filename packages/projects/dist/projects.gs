@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : fadcf5e — 2026-10-25T16:08:04.402Z
+ * Build   : 8bdc59b — 2026-10-26T08:22:45.211Z
  */
-var BUILD_INFO = { sha: 'fadcf5e', date: '2026-10-25T16:08:04.402Z' };
+var BUILD_INFO = { sha: '8bdc59b', date: '2026-10-26T08:22:45.211Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2100,6 +2100,13 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-actions select { height: 32px; padding: 0 8px; font-size: 13px; line-height: 30px; width: 160px; max-width: 160px; margin: 0; }
 .inbox-actions button { height: 32px; }
 .inbox-empty { padding: 24px; text-align: center; color: #626f86; }
+.inbox-attach-panel { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
+.inbox-attach-panel[hidden] { display: none; }
+.inbox-attach-search { height: 32px; padding: 0 8px; font-size: 13px; margin: 0; }
+.inbox-attach-results { display: flex; flex-direction: column; gap: 2px; }
+.inbox-attach-hit { text-align: left; padding: 6px 8px; border: 1px solid transparent; border-radius: 6px; background: #f7f8f9; font-size: 13px; cursor: pointer; color: #172b4d; }
+.inbox-attach-hit:hover { background: #e9f2ff; border-color: #cce0ff; }
+.inbox-attach-hit .inbox-meta { display: inline; margin: 0; }
 @media (max-width: 640px) { .inbox-item { grid-template-columns: 1fr; } .inbox-actions { justify-content: flex-start; } }
 .inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 .inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
@@ -2310,7 +2317,7 @@ const STRINGS = {
     'gtasks.inbox': '{count} t\xE2che(s) \xE0 trier.',
     'inbox.title': '\xC0 trier',
     'inbox.tooltip': 'T\xE2ches Google Tasks \xE0 ranger dans un projet',
-    'inbox.hint': 'T\xE2ches de tes listes Google Tasks qu\\'aucun projet ne conna\xEEt encore. Choisis un projet (et un lot) : elles restent li\xE9es \xE0 Google Tasks.',
+    'inbox.hint': 'T\xE2ches de tes listes Google Tasks qu\\'aucun projet ne conna\xEEt encore. Range-les dans un projet (et un lot), ou rattache-les \xE0 une t\xE2che qui existe d\xE9j\xE0 : elles restent li\xE9es \xE0 Google Tasks.',
     'inbox.loading': 'Lecture de tes listes Google Tasks\u2026',
     'inbox.empty': 'Rien \xE0 trier.',
     'inbox.noLot': '\u2014 sans lot \u2014',
@@ -2318,12 +2325,19 @@ const STRINGS = {
     'inbox.dismiss': 'Ignorer',
     'inbox.dismissTitle': 'Ne plus la proposer ici (elle reste dans Google Tasks)',
     'inbox.filed': 'Rang\xE9e dans {project}.',
+    'inbox.attach': 'Rattacher\u2026',
+    'inbox.attachTitle': 'La lier \xE0 une t\xE2che qui existe d\xE9j\xE0 dans le projet choisi, au lieu d\\'en cr\xE9er une',
+    'inbox.attachSearch': 'Chercher la t\xE2che existante\u2026',
+    'inbox.attachNone': 'Aucune t\xE2che ouverte libre dans ce projet.',
+    'inbox.attached': 'Rattach\xE9e \xE0 \xAB {title} \xBB.',
+    'inbox.attachedCopy': 'Rattach\xE9e \xE0 \xAB {title} \xBB ; sa copie dans la liste MyAssistant a \xE9t\xE9 supprim\xE9e.',
+    'activity.gtaskLinked': 'a rattach\xE9 la t\xE2che Google \xAB {title} \xBB',
     'inbox.noProject': 'Tu n\\'es \xE9diteur d\\'aucun projet : rien ne peut \xEAtre rang\xE9.',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
     'inbox.importedTitle': 'Import\xE9es dans un projet',
-    'inbox.importedHint': 'T\xE2ches de listes au nom d\\'un projet, rang\xE9es d\\'office par cette synchro. \xAB Ignorer \xBB les retire du projet sans les toucher dans Google.',
+    'inbox.importedHint': 'T\xE2ches de listes au nom d\\'un projet, rang\xE9es d\\'office par cette synchro. \xAB Ignorer \xBB les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB, pour les ranger dans un autre projet.',
     'gtasks.syncing': 'Synchronisation\u2026',
     'gtasks.auto': 'Synchro Google Tasks automatique (toutes les 15 min)',
     'gtasks.autoOn': 'Synchro automatique activ\xE9e.',
@@ -2528,7 +2542,7 @@ const STRINGS = {
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
     'inbox.tooltip': 'Google Tasks to file into a project',
-    'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. Pick a project (and a lot): they stay linked to Google Tasks.',
+    'inbox.hint': 'Tasks from your Google Tasks lists that no project knows yet. File them into a project (and a lot), or attach them to a task that already exists: they stay linked to Google Tasks.',
     'inbox.loading': 'Reading your Google Tasks lists\u2026',
     'inbox.empty': 'Nothing to sort.',
     'inbox.noLot': '\u2014 no lot \u2014',
@@ -2536,12 +2550,19 @@ const STRINGS = {
     'inbox.dismiss': 'Ignore',
     'inbox.dismissTitle': 'Stop offering it here (it stays in Google Tasks)',
     'inbox.filed': 'Filed in {project}.',
+    'inbox.attach': 'Attach\u2026',
+    'inbox.attachTitle': 'Link it to a task that already exists in the chosen project, instead of creating one',
+    'inbox.attachSearch': 'Search the existing task\u2026',
+    'inbox.attachNone': 'No free open task in this project.',
+    'inbox.attached': 'Attached to \xAB {title} \xBB.',
+    'inbox.attachedCopy': 'Attached to \xAB {title} \xBB; its copy in the MyAssistant list was deleted.',
+    'activity.gtaskLinked': 'attached the Google task \xAB {title} \xBB',
     'inbox.noProject': 'You are not an editor of any project: nothing can be filed.',
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
     'inbox.importedTitle': 'Imported into a project',
-    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. \xAB Ignore \xBB removes them from the project without touching them in Google.',
+    'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. \xAB Ignore \xBB removes them from the project without touching them in Google; they then move to \xAB To sort \xBB, to file them into another project.',
     'gtasks.syncing': 'Syncing\u2026',
     'gtasks.auto': 'Automatic Google Tasks sync (every 15 min)',
     'gtasks.autoOn': 'Automatic sync on.',
@@ -4104,6 +4125,7 @@ function changeValue(field, value) {
 function changeText(item) {
   if (item.field === 'created') return t('activity.created');
   if (item.field === 'deleted') return t('activity.deleted');
+  if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
   const field = t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
   if (!item.after) return t('activity.cleared', { field });
@@ -4602,6 +4624,8 @@ function renderImported() {
         imported = imported.filter(x => x !== task);
         renderImported();
         if (task.code === currentCode) loadBoard(false);
+        // Retir\xE9e de ce projet, elle revient dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9e ailleurs.
+        run('listInbox').then(res => { inbox = res; setInboxCount(res.tasks.length); renderInbox(); }, () => undefined);
       }, err => { setBusy(btn, false); failure(err); });
     });
   });
@@ -4634,15 +4658,34 @@ function renderInbox() {
       <div><div class="inbox-title">\${escapeHtml(task.title)}\${link}</div><div class="inbox-meta">\${escapeHtml(meta)}</div></div>
       <div class="inbox-actions">
         \${projects.length ? \`<select class="inbox-project">\${options}</select><select class="inbox-lot">\${inboxLots(first)}</select>
-        <button type="button" class="btn-primary inbox-file">\${escapeHtml(t('inbox.file'))}</button>\` : ''}
+        <button type="button" class="btn-primary inbox-file">\${escapeHtml(t('inbox.file'))}</button>
+        <button type="button" class="btn-secondary inbox-attach" title="\${escapeHtml(t('inbox.attachTitle'))}">\${escapeHtml(t('inbox.attach'))}</button>\` : ''}
         <button type="button" class="btn-secondary inbox-dismiss" title="\${escapeHtml(t('inbox.dismissTitle'))}">\${escapeHtml(t('inbox.dismiss'))}</button>
+      </div>
+      <div class="inbox-attach-panel" hidden>
+        <input type="text" class="inbox-attach-search" autocomplete="off" placeholder="\${escapeHtml(t('inbox.attachSearch'))}">
+        <div class="inbox-attach-results"></div>
       </div>
     </div>\`;
   }).join('');
   body.querySelectorAll('.inbox-item').forEach(row => {
     const task = inbox.tasks[Number(row.dataset.index)];
     const project = row.querySelector('.inbox-project');
-    if (project) project.addEventListener('change', () => { row.querySelector('.inbox-lot').innerHTML = inboxLots(project.value); });
+    const panel = row.querySelector('.inbox-attach-panel');
+    const search = row.querySelector('.inbox-attach-search');
+    if (project) project.addEventListener('change', () => {
+      row.querySelector('.inbox-lot').innerHTML = inboxLots(project.value);
+      if (!panel.hidden) renderAttachResults(row, task, project.value);
+    });
+    const attach = row.querySelector('.inbox-attach');
+    if (attach) attach.addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      if (panel.hidden) return;
+      search.value = '';
+      renderAttachResults(row, task, project.value);
+      search.focus();
+    });
+    search.addEventListener('input', () => renderAttachResults(row, task, project.value));
     const file = row.querySelector('.inbox-file');
     if (file) file.addEventListener('click', () => {
       const code = project.value;
@@ -4666,6 +4709,36 @@ function renderInbox() {
       });
     });
   });
+}
+
+/** T\xE2ches existantes du projet choisi qui correspondent \xE0 la recherche, cliquables pour y rattacher la t\xE2che Google. */
+function renderAttachResults(row, task, code) {
+  const box = row.querySelector('.inbox-attach-results');
+  const p = inbox.projects.find(x => x.code === code);
+  const q = row.querySelector('.inbox-attach-search').value.trim().toLowerCase();
+  const all = (p && p.targets) || [];
+  const hits = all.filter(x => !q || (x.path + ' ' + x.title).toLowerCase().indexOf(q) >= 0).slice(0, 8);
+  if (!hits.length) {
+    box.innerHTML = \`<div class="inbox-meta">\${escapeHtml(t(all.length ? 'picker.noMatch' : 'inbox.attachNone'))}</div>\`;
+    return;
+  }
+  box.innerHTML = hits.map((x, i) => \`<button type="button" class="inbox-attach-hit" data-index="\${i}">
+      \${x.path ? \`<span class="inbox-meta">\${escapeHtml(x.path)} \u203A </span>\` : ''}\${escapeHtml(x.title)}</button>\`).join('');
+  box.querySelectorAll('.inbox-attach-hit').forEach(btn => btn.addEventListener('click', () => {
+    const target = hits[Number(btn.dataset.index)];
+    row.querySelectorAll('button, select, input').forEach(el => { el.disabled = true; });
+    btn.classList.add('is-busy');
+    run('attachInboxTask', task.listId, task.id, code, target.id).then(res => {
+      showToast([t(res.replacedCopy ? 'inbox.attachedCopy' : 'inbox.attached', { title: target.title })].concat(res.warnings).join(' '), res.warnings.length > 0);
+      p.targets = p.targets.filter(x => x.id !== target.id);
+      removeInboxTask(task);
+      if (code === currentCode) loadBoard(false);
+    }, err => {
+      btn.classList.remove('is-busy');
+      row.querySelectorAll('button, select, input').forEach(el => { el.disabled = false; });
+      failure(err);
+    });
+  }));
 }
 
 function removeInboxTask(task) {
@@ -9929,10 +10002,11 @@ ${stack}`
       status: "active"
     };
   }
-  function inboxTasks(tasks, byList, known, dismissed) {
+  function inboxTasks(tasks, byList, known, dismissed, removed = /* @__PURE__ */ new Set()) {
     return tasks.filter((t) => {
-      if (t.completed || !t.title || !t.title.trim() || byList[t.listId]) return false;
+      if (t.completed || !t.title || !t.title.trim()) return false;
       const sourceId = gtaskSourceId(t.listId, t.id);
+      if (byList[t.listId] && !removed.has(sourceId)) return false;
       return !known.has(sourceId) && !dismissed.has(sourceId);
     });
   }
@@ -9960,6 +10034,11 @@ ${stack}`
       }
     });
     return plan;
+  }
+  function attachableLink(row, account, outListId) {
+    if (!row.sourceId) return "free";
+    const link = parseGtaskSourceId(row.sourceId);
+    return link && outListId && link.listId === outListId && ownsLinkedTask(row.tasksAccount, account) ? "replace" : "taken";
   }
 
   // src/service/google-tasks.ts
@@ -10562,10 +10641,13 @@ ${stack}`
     });
     return { account, opened, lists, matches, google, rowsByCode, errors };
   }
-  function knownSourceIds(rowsByCode, except = "") {
+  function knownSourceIds(rowsByCode, except = "", which = "all") {
     const out = /* @__PURE__ */ new Set();
     Object.keys(rowsByCode).filter((c) => c !== except).forEach((c) => rowsByCode[c].forEach((r) => {
-      if (r.sourceId) out.add(r.sourceId);
+      if (!r.sourceId) return;
+      if (which === "active" && r.status === "deleted") return;
+      if (which === "deleted" && r.status !== "deleted") return;
+      out.add(r.sourceId);
     }));
     return out;
   }
@@ -10756,7 +10838,11 @@ ${stack}`
     return buildInbox(opened, google, matches, rowsByCode, errors);
   }
   function buildInbox(opened, google, matches, rowsByCode, errors) {
-    const tasks = inboxTasks(google, matches.byList, knownSourceIds(rowsByCode), dismissedIds()).map((t) => ({
+    const account = tasksAccount();
+    const outListId = userProps().getProperty(OUT_LIST_KEY) || "";
+    const active = knownSourceIds(rowsByCode, "", "active");
+    const removed = knownSourceIds(rowsByCode, "", "deleted");
+    const tasks = inboxTasks(google, matches.byList, active, dismissedIds(), removed).map((t) => ({
       listId: t.listId,
       id: t.id,
       listTitle: t.listTitle,
@@ -10769,24 +10855,46 @@ ${stack}`
       code: p.entry.code,
       name: p.entry.name,
       color: p.entry.color,
-      lots: (rowsByCode[p.entry.code] || []).filter((r) => r.status !== "deleted" && !r.parentId && !isDone(r.state)).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((r) => ({ id: r.id, title: r.title }))
+      lots: (rowsByCode[p.entry.code] || []).filter((r) => r.status !== "deleted" && !r.parentId && !isDone(r.state)).sort((a, b) => Number(a.order || 0) - Number(b.order || 0)).map((r) => ({ id: r.id, title: r.title })),
+      targets: attachTargets(rowsByCode[p.entry.code] || [], account, outListId)
     }));
     return { tasks, projects, errors };
   }
-  function fileInboxTask(listId, taskId, code, parentId) {
-    const account = tasksAccount();
+  function attachTargets(rows, account, outListId) {
+    const live = rows.filter((r) => r.status !== "deleted").sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+    const byId = {};
+    live.forEach((r) => {
+      byId[r.id] = r;
+    });
+    const tree = buildTree(live.map((r) => ({ id: r.id, parentId: r.parentId || "", title: r.title, done: isDone(r.state) })));
+    const out = [];
+    const walk = (nodes, path) => nodes.forEach((n) => {
+      const row = byId[n.id];
+      if (n.done) return;
+      if (attachableLink(row, account, outListId) !== "taken") out.push({ id: n.id, title: n.title, path: path.join(" \u203A ") });
+      walk(tree.children.get(n.id) || [], path.concat(n.title));
+    });
+    walk(tree.roots, []);
+    return out;
+  }
+  function inboxSource(listId, taskId, code) {
     const p = openProject(code);
     if (!canEdit(p.role)) throw new Error("Lecture seule : tu es lecteur de ce projet.");
     const list = readTaskLists().find((l) => l.id === listId);
     const task = list ? readListTasks(list).find((t) => t.id === taskId) : void 0;
     if (!task) throw new Error("T\xE2che Google introuvable : elle a peut-\xEAtre \xE9t\xE9 supprim\xE9e.");
     if (task.completed) throw new Error("Cette t\xE2che est d\xE9j\xE0 termin\xE9e dans Google Tasks.");
+    return { p, task };
+  }
+  function fileInboxTask(listId, taskId, code, parentId) {
+    const account = tasksAccount();
+    const { p, task } = inboxSource(listId, taskId, code);
     const user = p.users.find((u) => u.email === account);
     const owner = { name: user && user.name || account, email: account };
     return withLock(() => {
       const repo = tasksRepo(p.entry.workbookId);
       const sourceId = gtaskSourceId(listId, taskId);
-      if (repo.findAll(true).some((r) => r.sourceId === sourceId)) throw new Error("Cette t\xE2che est d\xE9j\xE0 rang\xE9e dans ce projet.");
+      if (repo.findAll(true).some((r) => r.sourceId === sourceId && r.status !== "deleted")) throw new Error("Cette t\xE2che est d\xE9j\xE0 rang\xE9e dans ce projet.");
       const { tree } = loadTree(repo);
       const parent = String(parentId || "").trim();
       if (parent && !tree.byId.get(parent)) throw new Error("T\xE2che parente introuvable.");
@@ -10796,6 +10904,50 @@ ${stack}`
       logChanges(p.entry.workbookId, [{ taskId: created.id, change: { field: "created", before: "", after: created.title } }]);
       return toPayload(created);
     });
+  }
+  function attachInboxTask(listId, taskId, code, targetId) {
+    const account = tasksAccount();
+    const { p, task } = inboxSource(listId, taskId, code);
+    const outListId = userProps().getProperty(OUT_LIST_KEY) || "";
+    const sourceId = gtaskSourceId(listId, taskId);
+    let replaced = null;
+    const result = withLock(() => {
+      const repo = tasksRepo(p.entry.workbookId);
+      const rows = repo.findAll(true);
+      if (rows.some((r) => r.sourceId === sourceId && r.status !== "deleted")) throw new Error("Cette t\xE2che est d\xE9j\xE0 rang\xE9e dans ce projet.");
+      const target = rows.find((r) => r.id === targetId && r.status !== "deleted");
+      if (!target) throw new Error("T\xE2che introuvable : elle a peut-\xEAtre \xE9t\xE9 supprim\xE9e.");
+      if (isDone(target.state)) throw new Error("Cette t\xE2che est termin\xE9e : rouvre-la d'abord, ou range la t\xE2che Google comme nouvelle t\xE2che.");
+      const how = attachableLink(target, account, outListId);
+      if (how === "taken") throw new Error("Cette t\xE2che est d\xE9j\xE0 li\xE9e \xE0 une autre t\xE2che Google : range plut\xF4t celle-ci comme sous-t\xE2che.");
+      if (how === "replace") replaced = parseGtaskSourceId(target.sourceId);
+      const patch = { id: target.id, sourceId, tasksAccount: account, updatedBy: account };
+      const log = [
+        { taskId: target.id, change: { field: "gtaskLinked", before: "", after: task.title.trim() } }
+      ];
+      if (task.sourceUrl) patch.sourceUrl = task.sourceUrl;
+      const due = gtaskDueDate(task.due);
+      if (due && !target.inPlanning && !target.due) {
+        patch.due = due;
+        log.push({ taskId: target.id, change: { field: "due", before: "", after: due } });
+      }
+      const [updated] = repo.updateMany([patch]);
+      logChanges(p.entry.workbookId, log);
+      const notes = String(task.notes || "").trim();
+      if (notes && String(target.description || "").indexOf(notes) < 0) addComment(p.entry.code, target.id, notes);
+      return toPayload(updated || { ...target, ...patch });
+    });
+    const out = { task: result, replacedCopy: false, warnings: [] };
+    const copy = replaced;
+    if (copy) {
+      try {
+        removeGoogleTask(copy.listId, copy.taskId);
+        out.replacedCopy = true;
+      } catch (e) {
+        out.warnings.push(`Copie dans \xAB ${OUT_LIST_TITLE} \xBB non supprim\xE9e (${e.message}) : supprime-la \xE0 la main.`);
+      }
+    }
+    return out;
   }
   function dismissInboxTask(listId, taskId) {
     const ids = Array.from(dismissedIds());
@@ -10945,6 +11097,9 @@ ${stack}`
     fileInboxTask(listId, taskId, code, parentId) {
       return fileInboxTask(listId, taskId, code, parentId);
     },
+    attachInboxTask(listId, taskId, code, targetId) {
+      return attachInboxTask(listId, taskId, code, targetId);
+    },
     dismissInboxTask(listId, taskId) {
       dismissInboxTask(listId, taskId);
     }
@@ -10986,6 +11141,7 @@ function api_syncGoogleTasks() { return App.api.syncGoogleTasks(); }
 function api_getTasksAutoSync() { return App.api.getTasksAutoSync(); }
 function api_setTasksAutoSync(enabled) { return App.api.setTasksAutoSync(enabled); }
 function api_listInbox() { return App.api.listInbox(); }
+function api_attachInboxTask(listId, taskId, code, targetId) { return App.api.attachInboxTask(listId, taskId, code, targetId); }
 function api_fileInboxTask(listId, taskId, code, parentId) { return App.api.fileInboxTask(listId, taskId, code, parentId); }
 function api_dismissInboxTask(listId, taskId) { return App.api.dismissInboxTask(listId, taskId); }
 function onGoogleTasksTimer() { return App.onGoogleTasksTimer(); }
