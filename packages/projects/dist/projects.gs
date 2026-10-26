@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 99618c6 — 2026-10-26T08:51:52.051Z
+ * Build   : 5d1de84 — 2026-10-26T08:53:23.106Z
  */
-var BUILD_INFO = { sha: '99618c6', date: '2026-10-26T08:51:52.051Z' };
+var BUILD_INFO = { sha: '5d1de84', date: '2026-10-26T08:53:23.106Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -6778,15 +6778,19 @@ boot();
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
 
+    // En capture : DHTMLX fait d\xE9filer la frise sur la molette (Ctrl compris) et
+    // arr\xEAte la propagation tant que l'ascenseur n'est pas en but\xE9e ; \xE9cout\xE9 en
+    // bulle, le zoom n'arrivait qu'en fin de course.
     listen(state.chart, 'wheel', function (e) {
       if (!e.target.closest('.gantt_task')) return;
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      e.stopPropagation();
       var now = Date.now();
       if (now - lastWheel < 220) return;
       lastWheel = now;
       changeZoom(e.deltaY > 0 ? 1 : -1);
-    }, { passive: false });
+    }, { passive: false, capture: true });
 
     listen(state.chart, 'mousedown', function (e) {
       if (e.button !== 0 || !e.target.closest('.gantt_task')) return;
