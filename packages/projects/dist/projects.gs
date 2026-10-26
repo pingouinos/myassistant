@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 1bee216 — 2026-10-26T09:02:53.131Z
+ * Build   : a8d33fd — 2026-10-26T14:35:21.747Z
  */
-var BUILD_INFO = { sha: '1bee216', date: '2026-10-26T09:02:53.131Z' };
+var BUILD_INFO = { sha: 'a8d33fd', date: '2026-10-26T14:35:21.747Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -234,6 +234,10 @@ var App = (() => {
           <label class="check-row"><input type="checkbox" id="inputMilestone"> <span data-i18n="form.milestone"></span></label>
           <label class="check-row" data-i18n-title="form.lockedTitle"><input type="checkbox" id="inputLocked"> <span data-i18n="form.locked"></span></label>
           <p class="hint" id="rollupHint" hidden></p>
+        </div>
+
+        <div class="custom-fields" id="customFieldsBox" hidden>
+          <div class="form-row form-row-3" id="customFieldsGrid"></div>
         </div>
 
         <div class="form-group">
@@ -2115,6 +2119,11 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 .inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
 #importedSection .inbox-heading { margin-top: 8px; }
+
+/* Champs personnalis\xE9s du projet (model/fields.ts) : dans la fiche et en pastilles sur la carte. */
+.custom-fields .cf-check { display: flex; align-items: flex-end; padding-bottom: 6px; }
+.custom-fields .cf-check label { text-transform: none; letter-spacing: normal; font-size: 14px; font-weight: normal; color: inherit; }
+.badge-item.cf-badge { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f1f2f4; border-radius: 3px; padding: 0 4px; }
 `;
 
   // src/ui/client.js
@@ -2165,6 +2174,9 @@ const STRINGS = {
     'query.op.under': 'est sous', 'query.op.notUnder': "n'est pas sous", 'query.op.in': 'est parmi', 'query.op.notIn': "n'est pas parmi",
     'query.op.before': 'avant le', 'query.op.after': 'apr\xE8s le', 'query.op.between': 'entre le', 'query.op.empty': 'est vide', 'query.op.notEmpty': "n'est pas vide",
     'query.op.yes': 'oui', 'query.op.no': 'non',
+    'query.op.eq': 'est \xE9gal \xE0', 'query.op.gt': 'est sup\xE9rieur \xE0', 'query.op.lt': 'est inf\xE9rieur \xE0',
+    'query.customFields': 'Champs personnalis\xE9s',
+    'card.fieldValue': '{name} : {value}', 'field.custom': '\xAB {name} \xBB',
     'query.join.and': 'ET', 'query.join.or': 'OU',
     'query.and': 'et le',
     'query.add': '+ Ajouter une condition',
@@ -2390,6 +2402,9 @@ const STRINGS = {
     'query.op.under': 'is under', 'query.op.notUnder': 'is not under', 'query.op.in': 'is any of', 'query.op.notIn': 'is none of',
     'query.op.before': 'before', 'query.op.after': 'after', 'query.op.between': 'between', 'query.op.empty': 'is empty', 'query.op.notEmpty': 'is not empty',
     'query.op.yes': 'yes', 'query.op.no': 'no',
+    'query.op.eq': 'equals', 'query.op.gt': 'is greater than', 'query.op.lt': 'is less than',
+    'query.customFields': 'Custom fields',
+    'card.fieldValue': '{name}: {value}', 'field.custom': '"{name}"',
     'query.join.and': 'AND', 'query.join.or': 'OR',
     'query.and': 'and',
     'query.add': '+ Add a condition',
@@ -3002,15 +3017,36 @@ const QUERY_OPS = {
   parent: ['under', 'notUnder'],
   list: ['in', 'notIn'],
   date: ['before', 'after', 'between', 'empty', 'notEmpty'],
-  bool: ['yes', 'no']
+  bool: ['yes', 'no'],
+  number: ['eq', 'gt', 'lt', 'empty', 'notEmpty']
 };
 
 function newQueryRow(join) {
   return { join: join || 'and', field: 'title', op: 'contains', value: '', value2: '' };
 }
 
+/** Champ personnalis\xE9 d\xE9sign\xE9 par une cl\xE9 \xAB cf:<id> \xBB (ligne de requ\xEAte, Activit\xE9), ou null. */
+function customField(key) {
+  const k = String(key || '');
+  if (k.indexOf('cf:') !== 0 || !board) return null;
+  return (board.fields || []).find(f => f.id === k.slice(3)) || null;
+}
+
 function fieldType(row) {
+  if (String(row.field).indexOf('cf:') === 0) {
+    const f = customField(row.field);
+    return f ? { text: 'text', number: 'number', date: 'date', select: 'list', checkbox: 'bool' }[f.type] || 'text' : 'text';
+  }
   return QUERY_FIELDS[row.field] || 'text';
+}
+
+/** Valeur d'un champ de la t\xE2che, champs personnalis\xE9s compris (cl\xE9 \xAB cf:<id> \xBB). */
+function taskValue(task, field) {
+  if (String(field).indexOf('cf:') === 0) {
+    const v = (task.fields || {})[field.slice(3)];
+    return v === undefined || v === null ? '' : v;
+  }
+  return task[field];
 }
 
 /** Ligne prise en compte : sa valeur est saisie quand l'op\xE9rateur en demande une. */
@@ -3034,12 +3070,12 @@ function listValues(task, field) {
     return names.length ? names : ['']; // '' = sans porteur
   }
   if (field === 'state') return [task.state || 'Not started'].map(s => s.toLowerCase());
-  return [String(task[field] || '').toLowerCase()];
+  return [String(taskValue(task, field) || '').toLowerCase()];
 }
 
 function rowMatches(task, row) {
   const type = fieldType(row);
-  if (type === 'bool') return !!task[row.field] === (row.op === 'yes');
+  if (type === 'bool') return !!taskValue(task, row.field) === (row.op === 'yes');
   if (type === 'parent') {
     const ids = [task.id].concat(ancestorsOf(task).map(a => a.id));
     const under = row.value.some(id => ids.indexOf(id) >= 0);
@@ -3050,8 +3086,19 @@ function rowMatches(task, row) {
     const hit = row.value.some(v => have.indexOf(String(v).toLowerCase()) >= 0);
     return row.op === 'notIn' ? !hit : hit;
   }
+  if (type === 'number') {
+    const v = taskValue(task, row.field);
+    const has = v !== '' && v !== null && v !== undefined && !isNaN(Number(v));
+    if (row.op === 'empty') return !has;
+    if (row.op === 'notEmpty') return has;
+    const q = Number(String(row.value).replace(',', '.'));
+    if (!has || isNaN(q)) return false;
+    if (row.op === 'gt') return Number(v) > q;
+    if (row.op === 'lt') return Number(v) < q;
+    return Number(v) === q;
+  }
   if (type === 'date') {
-    const d = task[row.field] || '';
+    const d = taskValue(task, row.field) || '';
     if (row.op === 'empty') return !d;
     if (row.op === 'notEmpty') return !!d;
     if (!d) return false;
@@ -3059,7 +3106,7 @@ function rowMatches(task, row) {
     if (row.op === 'after') return d > row.value;
     return (!row.value || d >= row.value) && (!row.value2 || d <= row.value2);
   }
-  const text = String(task[row.field] || '').toLowerCase();
+  const text = String(taskValue(task, row.field) || '').toLowerCase();
   const q = String(row.value).trim().toLowerCase();
   if (row.op === 'is') return text === q;
   if (row.op === 'startsWith') return text.indexOf(q) === 0;
@@ -3122,6 +3169,8 @@ function parentTasks() {
 
 /** Valeurs propos\xE9es pour un champ de liste : { value, label, html, depth }. */
 function fieldChoices(field) {
+  const custom = customField(field);
+  if (custom) return custom.options.map(o => ({ value: o, label: o, html: escapeHtml(o) }));
   if (field === 'parent') return parentTasks().map(p => ({ value: p.task.id, label: p.task.title, html: escapeHtml(p.task.title), depth: p.depth, task: p.task }));
   if (field === 'priority') return PRIORITIES.map(p => ({ value: p, label: t('priority.' + p), html: escapeHtml(t('priority.' + p)) }));
   if (field === 'state') return STATES.map(s => ({ value: s, label: t('state.' + s), html: escapeHtml(t('state.' + s)) }));
@@ -3138,6 +3187,8 @@ function fieldChoices(field) {
 }
 
 function renderFilters() {
+  // Un champ personnalis\xE9 retir\xE9, ou d'un autre projet, sort de la requ\xEAte.
+  filters.rows = filters.rows.filter(row => String(row.field).indexOf('cf:') !== 0 || customField(row.field));
   // Une valeur disparue (t\xE2che supprim\xE9e, autre projet) est oubli\xE9e.
   filters.rows.forEach(row => {
     if (fieldType(row) !== 'parent' || !Array.isArray(row.value)) return;
@@ -3149,6 +3200,14 @@ function renderFilters() {
 
 function selectHtml(cls, options, value) {
   return \`<select class="\${cls}">\${options.map(o => \`<option value="\${escapeHtml(o)}"\${o === value ? ' selected' : ''}>\${escapeHtml(t(cls.replace('q-', 'query.') + '.' + o))}</option>\`).join('')}</select>\`;
+}
+
+/** Liste des champs d'une ligne : ceux de toute t\xE2che, puis les champs personnalis\xE9s du projet. */
+function fieldSelectHtml(value) {
+  const opt = (v, label) => \`<option value="\${escapeHtml(v)}"\${v === value ? ' selected' : ''}>\${escapeHtml(label)}</option>\`;
+  const custom = (board && board.fields) || [];
+  return \`<select class="q-field">\${Object.keys(QUERY_FIELDS).map(k => opt(k, t('query.field.' + k))).join('')}\${custom.length
+    ? \`<optgroup label="\${escapeHtml(t('query.customFields'))}">\${custom.map(f => opt('cf:' + f.id, f.name)).join('')}</optgroup>\` : ''}</select>\`;
 }
 
 function valueHtml(row) {
@@ -3166,6 +3225,7 @@ function valueHtml(row) {
       ? \`<span class="q-dates"><input type="date" class="q-value" value="\${escapeHtml(row.value)}"><span>\${escapeHtml(t('query.and'))}</span><input type="date" class="q-value2" value="\${escapeHtml(row.value2)}"></span>\`
       : \`<input type="date" class="q-value" value="\${escapeHtml(row.value)}">\`;
   }
+  if (type === 'number') return \`<input type="number" step="any" class="q-value" value="\${escapeHtml(row.value)}">\`;
   return \`<input type="text" class="q-value" value="\${escapeHtml(row.value)}" placeholder="\${escapeHtml(t('query.typeText'))}">\`;
 }
 
@@ -3175,7 +3235,7 @@ function renderQueryRows() {
   box.innerHTML = filters.rows.map((row, i) => \`
     <div class="q-row" data-i="\${i}">
       \${i ? selectHtml('q-join', ['and', 'or'], row.join) : '<span></span>'}
-      \${selectHtml('q-field', Object.keys(QUERY_FIELDS), row.field)}
+      \${fieldSelectHtml(row.field)}
       \${selectHtml('q-op', QUERY_OPS[fieldType(row)], row.op)}
       \${valueHtml(row)}
       <button type="button" class="q-remove" title="\${escapeHtml(t('query.remove'))}">\u2715</button>
@@ -3365,6 +3425,16 @@ function renderKanban() {
   view.appendChild(columns);
 }
 
+/** Pastilles des champs personnalis\xE9s \xAB sur la carte \xBB qui ont une valeur. */
+function customBadges(task) {
+  return (board.fields || []).filter(f => f.onCard).map(f => {
+    const v = (task.fields || {})[f.id];
+    if (v === undefined || v === null || v === '' || v === false) return '';
+    const text = f.type === 'checkbox' ? '\u2713 ' + f.name : t('card.fieldValue', { name: f.name, value: f.type === 'date' ? formatDate(v) : String(v) });
+    return \`<span class="badge-item cf-badge" title="\${escapeHtml(f.name)}">\${escapeHtml(text)}</span>\`;
+  }).join('');
+}
+
 function wireDrop(col, state) {
   col.addEventListener('dragover', e => {
     if (!draggedId) return;
@@ -3400,6 +3470,7 @@ function cardElement(task) {
       <div class="card-badges">
         \${dueBadge(task)}
         \${priorityBadge(task)}
+        \${customBadges(task)}
         \${subs.length ? \`<button type="button" class="badge-item subtask-count\${done === subs.length ? ' all-done' : ''}" data-act="toggle" title="\${escapeHtml(t('task.subtaskCount', { done, total: subs.length }))}">\u2610 \${done}/\${subs.length}</button>\` : ''}
         \${task.inPlanning ? \`<span class="badge-item planning" title="\${escapeHtml(t('task.inPlanning'))}">\u25A4\${task.milestone ? ' \u25C6' : ''}</span>\` : ''}
         \${rollup && rollup.lateOutside ? \`<span class="badge-item due-late" title="\${escapeHtml(t('task.lateOutside', { n: rollup.lateOutside }))}">\u26A0 \${rollup.lateOutside}</span>\` : ''}
@@ -3710,6 +3781,7 @@ function fillTaskForm(task) {
   document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
+  renderCustomFields(task);
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
@@ -3726,6 +3798,37 @@ function fillTaskForm(task) {
   document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
     .forEach(el => { el.disabled = ro; });
   ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+}
+
+/** Champs personnalis\xE9s du projet dans la fiche, un contr\xF4le par type (model/fields.ts). */
+function renderCustomFields(task) {
+  const defs = (board && board.fields) || [];
+  const values = task.fields || {};
+  document.getElementById('customFieldsBox').hidden = !defs.length;
+  document.getElementById('customFieldsGrid').innerHTML = defs.map(f => {
+    const v = values[f.id] === undefined || values[f.id] === null ? '' : values[f.id];
+    const attrs = \`id="cf-\${escapeHtml(f.id)}" data-cf="\${escapeHtml(f.id)}"\`;
+    if (f.type === 'checkbox') {
+      return \`<div class="form-group cf-check"><label class="check-row"><input type="checkbox" \${attrs}\${v ? ' checked' : ''}> \${escapeHtml(f.name)}</label></div>\`;
+    }
+    let control;
+    if (f.type === 'select') {
+      // Une valeur retir\xE9e de la liste depuis reste affich\xE9e, pour ne pas la perdre \xE0 l'enregistrement.
+      const options = v && f.options.indexOf(v) < 0 ? f.options.concat([v]) : f.options;
+      control = \`<select \${attrs}><option value=""></option>\${options.map(o => \`<option value="\${escapeHtml(o)}"\${o === v ? ' selected' : ''}>\${escapeHtml(o)}</option>\`).join('')}</select>\`;
+    } else {
+      const type = f.type === 'number' ? 'number" step="any' : f.type === 'date' ? 'date' : 'text';
+      control = \`<input type="\${type}" \${attrs} value="\${escapeHtml(String(v))}">\`;
+    }
+    return \`<div class="form-group"><label for="cf-\${escapeHtml(f.id)}">\${escapeHtml(f.name)}</label>\${control}</div>\`;
+  }).join('');
+}
+
+/** Valeurs saisies des champs personnalis\xE9s, ou null si le projet n'en a pas. */
+function readCustomFields() {
+  const out = {};
+  document.querySelectorAll('#customFieldsGrid [data-cf]').forEach(el => { out[el.dataset.cf] = el.type === 'checkbox' ? el.checked : el.value; });
+  return Object.keys(out).length ? out : null;
 }
 
 function renderBreadcrumb(task) {
@@ -3862,6 +3965,8 @@ function readTaskForm() {
     // Au planning, la fin tient lieu d'\xE9ch\xE9ance (le champ \xC9ch\xE9ance est masqu\xE9).
     if (document.getElementById('inputInPlanning').checked && input.end) input.due = input.end;
   }
+  const fields = readCustomFields();
+  if (fields) input.fields = fields;
   const rule = readRecurrence();
   if (rule) input.recurrence = rule;
   else if (currentTask && currentTask.series) input.recurrence = null;
@@ -4130,7 +4235,7 @@ function changeText(item) {
   if (item.field === 'created') return t('activity.created');
   if (item.field === 'deleted') return t('activity.deleted');
   if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
-  const field = t('field.' + item.field);
+  const field = String(item.field).indexOf('cf:') === 0 ? t('field.custom', { name: item.field.slice(3) }) : t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
   if (!item.after) return t('activity.cleared', { field });
   return t('activity.changed', { field, before: changeValue(item.field, item.before), after: changeValue(item.field, item.after) });
@@ -7528,7 +7633,7 @@ boot();
       </form>
     </section>
 
-    <!-- Un projet : membres, tags et jours travaill\xE9s, en sections repliables. -->
+    <!-- Un projet : membres, tags, champs personnalis\xE9s et jours travaill\xE9s, en sections repliables. -->
     <section id="viewProject" class="admin-panel admin-view" hidden>
       <div class="admin-panel-head">
         <h2 id="projectTitle"></h2>
@@ -7560,6 +7665,21 @@ boot();
           <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
           <span id="newTagColor" class="color-picker"></span>
           <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
+        </form>
+      </details>
+      <details class="admin-section" data-section="fields" open>
+        <summary><span data-i18n="admin.fields"></span> <span id="fieldsCount" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.fieldsHint"></p>
+        <table class="admin-table admin-fields">
+          <thead><tr><th data-i18n="admin.fieldName"></th><th data-i18n="admin.fieldType"></th><th data-i18n="admin.fieldOptions"></th><th data-i18n="admin.fieldOnCard"></th><th></th></tr></thead>
+          <tbody id="fieldsBody"></tbody>
+        </table>
+        <form id="fieldForm" class="admin-form">
+          <input id="newFieldName" type="text" required data-i18n-placeholder="admin.fieldPlaceholder">
+          <select id="newFieldType"></select>
+          <input id="newFieldOptions" type="text" data-i18n-placeholder="admin.optionsPlaceholder" hidden>
+          <label class="admin-check"><input type="checkbox" id="newFieldOnCard"> <span data-i18n="admin.fieldOnCard"></span></label>
+          <button type="submit" class="btn-primary" data-i18n="admin.addField"></button>
         </form>
       </details>
       <details class="admin-section" data-section="workingDays">
@@ -7620,10 +7740,734 @@ boot();
 `;
 
   // src/ui/admin.css
-  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin: 8px 0 0; padding: 0; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags li { position: relative; }\n.tag-color-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c1c7d0; cursor: pointer; padding: 0; flex-shrink: 0; }\n.tag-color-btn:hover { box-shadow: 0 0 0 2px #0c66e4; }\n/* Palette : pastilles pr\xE9d\xE9finies, puis \xAB + \xBB pour une couleur libre. */\n.color-picker { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 220px; align-items: center; }\n.color-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-sizing: border-box; }\n.color-swatch:hover { transform: scale(1.12); }\n.color-swatch.selected { border-color: #172b4d; box-shadow: 0 0 0 2px #fff inset; }\n.color-swatch-custom { display: inline-flex; align-items: center; justify-content: center; background: #f1f2f4; color: #626f86; border: 1px dashed #8590a2; font-size: 15px; line-height: 1; overflow: hidden; }\n.color-swatch-custom.selected { border-style: solid; }\n.color-swatch-custom input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }\n.color-popover { position: absolute; top: 28px; left: 0; z-index: 20; padding: 8px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 6px 18px rgba(9, 30, 66, 0.18); }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n\n/* Jours travaill\xE9s du projet (D-032). */\n.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }\n.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n\n/* Sections repliables de la fiche projet ; l'\xE9tat ouvert/ferm\xE9 est retenu par navigateur. */\n.admin-section { border-top: 1px solid #dcdfe4; padding: 10px 0 12px; }\n.admin-section summary { cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }\n.admin-section summary::-webkit-details-marker { display: none; }\n.admin-section summary::before { content: '\\25B8'; color: #626f86; width: 12px; transition: transform .15s; }\n.admin-section[open] summary::before { transform: rotate(90deg); }\n.admin-section summary:hover { color: #0c66e4; }\n.admin-section > p.admin-hint { margin: 6px 0 8px; }\n.admin-count { color: #626f86; font-weight: 400; font-size: 13px; }\n";
+  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin: 8px 0 0; padding: 0; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags li { position: relative; }\n.tag-color-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c1c7d0; cursor: pointer; padding: 0; flex-shrink: 0; }\n.tag-color-btn:hover { box-shadow: 0 0 0 2px #0c66e4; }\n/* Palette : pastilles pr\xE9d\xE9finies, puis \xAB + \xBB pour une couleur libre. */\n.color-picker { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 220px; align-items: center; }\n.color-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-sizing: border-box; }\n.color-swatch:hover { transform: scale(1.12); }\n.color-swatch.selected { border-color: #172b4d; box-shadow: 0 0 0 2px #fff inset; }\n.color-swatch-custom { display: inline-flex; align-items: center; justify-content: center; background: #f1f2f4; color: #626f86; border: 1px dashed #8590a2; font-size: 15px; line-height: 1; overflow: hidden; }\n.color-swatch-custom.selected { border-style: solid; }\n.color-swatch-custom input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }\n.color-popover { position: absolute; top: 28px; left: 0; z-index: 20; padding: 8px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 6px 18px rgba(9, 30, 66, 0.18); }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n\n/* Jours travaill\xE9s du projet (D-032). */\n.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }\n.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n\n/* Sections repliables de la fiche projet ; l'\xE9tat ouvert/ferm\xE9 est retenu par navigateur. */\n.admin-section { border-top: 1px solid #dcdfe4; padding: 10px 0 12px; }\n.admin-section summary { cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }\n.admin-section summary::-webkit-details-marker { display: none; }\n.admin-section summary::before { content: '\\25B8'; color: #626f86; width: 12px; transition: transform .15s; }\n.admin-section[open] summary::before { transform: rotate(90deg); }\n.admin-section summary:hover { color: #0c66e4; }\n.admin-section > p.admin-hint { margin: 6px 0 8px; }\n.admin-count { color: #626f86; font-weight: 400; font-size: 13px; }\n/* Champs personnalis\xE9s : nom et valeurs se modifient sur place. */\n.admin-fields input[type=text] { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; font: inherit; background: transparent; }\n.admin-fields input[type=text]:hover, .admin-fields input[type=text]:focus { border-color: #dfe1e6; background: #fff; }\n.admin-row-acts { white-space: nowrap; text-align: right; }\n.admin-row-acts .link-btn:disabled { opacity: .3; cursor: default; text-decoration: none; }\n.admin-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n.admin-form #newFieldOptions { flex: 2 1 220px; }\n";
 
   // src/ui/admin.js
-  var admin_default3 = "// Administration de `projects` (DECISIONS.md D-030) : projets et leurs membres\n// et tags, utilisateurs de l'application, mod\xE8le des classeurs. Chaque appel\n// est rev\xE9rifi\xE9 c\xF4t\xE9 serveur ; la page ne fait que masquer ce qui serait refus\xE9.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour aux projets',\n    'admin.loading': 'Chargement\u2026',\n    'busy.loading': 'Chargement\u2026',\n    'busy.saving': 'Enregistrement\u2026',\n    'admin.projects': 'Projets',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Choisis une entr\xE9e dans le menu.',\n    'admin.projectsHint': 'Un projet = un classeur partag\xE9 dans Drive. Choisis-en un pour g\xE9rer ses membres et ses tags.',\n    'admin.codePlaceholder': 'Code (ex. MIGR)',\n    'admin.projectNamePlaceholder': 'Nom du projet',\n    'admin.createProject': 'Cr\xE9er le projet',\n    'admin.projectCreated': 'Projet {code} cr\xE9\xE9.',\n    'admin.noProjects': 'Aucun projet que tu administres.',\n    'admin.openSheet': 'Ouvrir le classeur',\n    'admin.openBoard': 'Ouvrir le tableau',\n    'admin.members': 'Membres',\n    'admin.membersHint': 'Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur : \xE9diteur pour admin et \xE9diteur, lecteur sinon.',\n    'admin.notManager': 'Seuls les admins de ce projet voient et g\xE8rent ses membres.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.noUserLeft': 'Tous les utilisateurs actifs sont d\xE9j\xE0 membres.',\n    'admin.remove': 'Retirer',\n    'admin.confirmRemoveMember': 'Retirer {email} de ce projet (et du partage du classeur) ?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Propos\xE9s sur les cartes du projet. Un tag retir\xE9 reste sur les cartes qui l\\'ont d\xE9j\xE0.',\n    'admin.tagPlaceholder': 'Nouveau tag',\n    'admin.addTag': 'Ajouter',\n    'admin.noTags': 'Aucun tag.',\n    'admin.confirmRemoveTag': 'Retirer le tag \xAB {name} \xBB ?',\n    'admin.changeColor': 'Changer la couleur',\n    'admin.customColor': 'Couleur personnalis\xE9e',\n    'admin.workingDays': 'Jours travaill\xE9s',\n    'admin.workingDaysHint': 'Dur\xE9es et d\xE9calages des liens du Gantt se comptent en jours travaill\xE9s. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.',\n    'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',\n    'admin.save': 'Enregistrer',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout et voit tous les projets ; un membre ne voit que ceux o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.workbooks': 'Mod\xE8le des classeurs',\n    'admin.workbooksHint': 'Apr\xE8s une mise \xE0 jour de l\\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\\'est jamais supprim\xE9.',\n    'admin.check': 'V\xE9rifier les classeurs',\n    'admin.upgrade': 'Tout mettre \xE0 jour',\n    'admin.project': 'Projet',\n    'admin.version': 'Version',\n    'admin.state': '\xC9tat',\n    'admin.upToDate': '\xC0 jour',\n    'admin.missing': 'Manque : {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Mis \xE0 jour : {list}',\n    'admin.saved': 'Enregistr\xE9.',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Admin du projet',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'error': 'Erreur : {message}'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to projects',\n    'admin.loading': 'Loading\u2026',\n    'busy.loading': 'Loading\u2026',\n    'busy.saving': 'Saving\u2026',\n    'admin.projects': 'Projects',\n    'admin.app': 'Application',\n    'admin.pickSection': 'Pick an entry in the menu.',\n    'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',\n    'admin.codePlaceholder': 'Code (e.g. MIGR)',\n    'admin.projectNamePlaceholder': 'Project name',\n    'admin.createProject': 'Create project',\n    'admin.projectCreated': 'Project {code} created.',\n    'admin.noProjects': 'No project you administer.',\n    'admin.openSheet': 'Open the workbook',\n    'admin.openBoard': 'Open the board',\n    'admin.members': 'Members',\n    'admin.membersHint': 'The role is also applied to the workbook\\'s Drive sharing: editor for admins and editors, viewer otherwise.',\n    'admin.notManager': 'Only this project\\'s admins see and manage its members.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.noUserLeft': 'Every active user is already a member.',\n    'admin.remove': 'Remove',\n    'admin.confirmRemoveMember': 'Remove {email} from this project (and from the workbook\\'s sharing)?',\n    'admin.tags': 'Tags',\n    'admin.tagsHint': 'Offered on the project\\'s cards. A removed tag stays on cards that already have it.',\n    'admin.tagPlaceholder': 'New tag',\n    'admin.addTag': 'Add',\n    'admin.noTags': 'No tags.',\n    'admin.confirmRemoveTag': 'Remove tag \"{name}\"?',\n    'admin.changeColor': 'Change colour',\n    'admin.customColor': 'Custom colour',\n    'admin.workingDays': 'Working days',\n    'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',\n    'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',\n    'admin.save': 'Save',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.workbooks': 'Workbook model',\n    'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',\n    'admin.check': 'Check workbooks',\n    'admin.upgrade': 'Update all',\n    'admin.project': 'Project',\n    'admin.version': 'Version',\n    'admin.state': 'State',\n    'admin.upToDate': 'Up to date',\n    'admin.missing': 'Missing: {list}',\n    'admin.behind': 'Version {version} \u2192 {target}',\n    'admin.applied': 'Updated: {list}',\n    'admin.saved': 'Saved.',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project admin',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'error': 'Error: {message}'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let s = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });\n  return s;\n}\n\nfunction applyTranslations() {\n  document.documentElement.lang = currentLang;\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });\n  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });\n  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));\n}\n\n// Sheets r\xE9pond souvent en plusieurs secondes : une pastille signale chaque appel en cours\n// (\xAB Enregistrement\u2026 \xBB d\xE8s qu'une \xE9criture attend), et quitter la page pendant une \xE9criture\n// demande confirmation (au mieux : le bac \xE0 sable Apps Script peut ne pas relayer l'alerte).\nconst SILENT_CALLS = ['searchPeople', 'getCurrentUser'];\nconst pendingCalls = { read: 0, write: 0 };\nlet busyTimer = null;\nfunction trackCall(name, delta) {\n  if (SILENT_CALLS.indexOf(name) >= 0) return;\n  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;\n  clearTimeout(busyTimer);\n  const el = document.getElementById('busyIndicator');\n  const overlay = document.getElementById('loadingOverlay');\n  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;\n  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }\n  // Court d\xE9lai avant d'appara\xEEtre : une r\xE9ponse rapide ne fait pas clignoter la pastille.\n  busyTimer = setTimeout(() => {\n    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');\n    el.hidden = false;\n  }, el.hidden ? 300 : 0);\n}\nwindow.addEventListener('beforeunload', e => {\n  if (!pendingCalls.write) return;\n  e.preventDefault();\n  e.returnValue = '';\n});\n\n/** Bouton dont l'action attend le serveur : d\xE9sactiv\xE9 (pas de double envoi) et un spinner. */\nfunction setBusy(btn, on) {\n  btn.disabled = !!on;\n  btn.classList.toggle('is-busy', !!on);\n  btn.setAttribute('aria-busy', on ? 'true' : 'false');\n}\n\nfunction run(name) {\n  const args = Array.prototype.slice.call(arguments, 1);\n  trackCall(name, 1);\n  return new Promise((resolve, reject) => {\n    const settle = fn => value => { trackCall(name, -1); fn(value); };\n    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));\n    runner['api_' + name].apply(runner, args);\n  });\n}\n\nfunction failure(err) {\n  showToast(t('error', { message: (err && err.message) || String(err) }), true);\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null || str === '') return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nlet toastTimer = null;\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  clearTimeout(toastTimer);\n  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);\n}\n\nfunction appUrl(params) {\n  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';\n  const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');\n  return base + (q ? (base.indexOf('?') >= 0 ? '&' : '?') + q : '');\n}\n\n// --- \xC9tat -----------------------------------------------------------------------\n\nlet sessionInfo = null;\nlet users = [];\nlet selected = null; // ProjectInfo du projet ouvert\nlet tags = [];\n\nconst isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');\n\nfunction boot() {\n  applyTranslations();\n  document.getElementById('backLink').href = appUrl();\n  wire();\n  run('getSession').then(s => {\n    sessionInfo = s;\n    resetNewProjectColor();\n    document.getElementById('adminLoading').hidden = true;\n    if (s.setupError) { showError(s.setupError); return; }\n    const managed = s.projects.filter(p => p.role === 'admin');\n    if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }\n    document.getElementById('adminSidebar').hidden = false;\n    document.getElementById('navNewProject').hidden = !isGlobalAdmin();\n    document.getElementById('appGroup').hidden = !isGlobalAdmin();\n    renderProjectList();\n    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);\n    const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();\n    const first = managed.find(p => p.code === wanted) || managed[0];\n    if (first) openProject(first.code);\n    else showView(isGlobalAdmin() ? 'newProject' : 'empty');\n  }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });\n}\n\nfunction showError(message) {\n  const box = document.getElementById('adminError');\n  box.textContent = message;\n  box.hidden = false;\n}\n\n// --- Projets --------------------------------------------------------------------\n\n/** Une seule section visible \xE0 droite ; l'entr\xE9e du menu correspondante est surlign\xE9e. */\nlet currentView = '';\nfunction showView(name) {\n  currentView = name;\n  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {\n    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;\n  });\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));\n  document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');\n  if (name !== 'project') { selected = null; renderProjectList(); }\n}\n\nfunction renderProjectList() {\n  const box = document.getElementById('projectList');\n  const managed = sessionInfo.projects.filter(p => p.role === 'admin');\n  box.innerHTML = managed.length\n    ? managed.map(p => `<button type=\"button\" class=\"side-item${selected && selected.code === p.code ? ' active' : ''}\" data-code=\"${escapeHtml(p.code)}\">\n        <span class=\"side-dot\" style=\"background:${escapeHtml(p.color || '#8590a2')}\"></span><span class=\"side-label\">${escapeHtml(p.name)}</span><span class=\"side-code\">${escapeHtml(p.code)}</span>\n      </button>`).join('')\n    : `<span class=\"side-empty\">${escapeHtml(t('admin.noProjects'))}</span>`;\n  box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));\n}\n\nfunction openProject(code) {\n  Promise.all([run('getProject', code), run('listTags', code)]).then(([project, list]) => {\n    showView('project');\n    selected = project;\n    tags = list;\n    renderProjectList();\n    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';\n    const sheet = document.getElementById('projectSheetLink');\n    sheet.href = project.workbookUrl || '#';\n    sheet.hidden = !project.workbookUrl;\n    document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });\n    renderMembers();\n    renderTags();\n    renderWorkingDays();\n  }, failure);\n}\n\n// --- Jours travaill\xE9s (D-032) --------------------------------------------------\n\nfunction renderWorkingDays() {\n  const days = selected.workingDays || [1, 2, 3, 4, 5];\n  const names = t('admin.weekdays').split(',');\n  document.getElementById('workingDaysBoxes').innerHTML = names.map((name, i) => `<label class=\"admin-weekday\">\n      <input type=\"checkbox\" value=\"${i + 1}\"${days.indexOf(i + 1) >= 0 ? ' checked' : ''}> ${escapeHtml(name)}\n    </label>`).join('');\n  document.getElementById('workingDaysSummary').textContent = days.length === 7 ? '' : '(' + names.filter((n, i) => days.indexOf(i + 1) >= 0).join(', ') + ')';\n}\n\nfunction saveWorkingDays(e) {\n  e.preventDefault();\n  const days = Array.from(document.querySelectorAll('#workingDaysBoxes input:checked')).map(b => Number(b.value));\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  run('saveProjectSettings', selected.code, { workingDays: days }).then(project => {\n    setBusy(btn, false);\n    selected.workingDays = project.workingDays;\n    renderWorkingDays();\n    showToast(t('admin.saved'));\n  }, err => { setBusy(btn, false); failure(err); renderWorkingDays(); });\n}\n\nfunction resetNewProjectColor() {\n  mountColorPicker(document.getElementById('newProjectColor'), nextFreeColor(((sessionInfo && sessionInfo.projects) || []).map(p => p.color)));\n}\n\nfunction createProject(e) {\n  e.preventDefault();\n  const code = document.getElementById('newProjectCode').value.trim();\n  const name = document.getElementById('newProjectName').value.trim();\n  const color = document.getElementById('newProjectColor').dataset.value;\n  const btn = e.target.querySelector('button[type=submit]');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  run('createProject', { code, name, color }).then(project => {\n    setBusy(btn, false);\n    e.target.reset();\n    resetNewProjectColor();\n    showToast(t('admin.projectCreated', { code: project.code }));\n    return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });\n  }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Membres --------------------------------------------------------------------\n\nfunction renderMembers() {\n  const body = document.getElementById('membersBody');\n  const members = selected.members || [];\n  body.innerHTML = members.length ? members.map(m => `<tr>\n      <td>${escapeHtml(m.email)}${userName(m.email) ? ` <span class=\"admin-fixed\">${escapeHtml(userName(m.email))}</span>` : ''}</td>\n      <td><select data-email=\"${escapeHtml(m.email)}\">${['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === m.role ? ' selected' : ''}>${escapeHtml(t('prole.' + r))}</option>`).join('')}</select></td>\n      <td><button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(m.email)}\">${escapeHtml(t('admin.remove'))}</button></td>\n    </tr>`).join('') : `<tr><td colspan=\"3\" class=\"admin-empty\">${escapeHtml(t('admin.noMembers'))}</td></tr>`;\n  document.getElementById('membersCount').textContent = '(' + members.length + ')';\n  body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));\n  body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;\n    run('deleteMember', selected.code, b.dataset.remove).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n  }));\n  renderMemberChoices();\n}\n\nfunction userName(email) {\n  const u = users.find(x => x.email === email);\n  return u && u.name && u.name !== email ? u.name : '';\n}\n\n/** On n'inscrit que des utilisateurs actifs de l'app qui ne sont pas d\xE9j\xE0 membres. */\nfunction renderMemberChoices() {\n  const select = document.getElementById('newMemberEmail');\n  if (!selected) return;\n  const taken = new Set((selected.members || []).map(m => m.email));\n  const free = users.filter(u => u.active && !taken.has(u.email));\n  select.innerHTML = free.length\n    ? `<option value=\"\">${escapeHtml(t('admin.pickUser'))}</option>` + free.map(u => `<option value=\"${escapeHtml(u.email)}\">${escapeHtml(u.name && u.name !== u.email ? u.name + ' \xB7 ' + u.email : u.email)}</option>`).join('')\n    : `<option value=\"\">${escapeHtml(t('admin.noUserLeft'))}</option>`;\n}\n\nfunction saveMember(email, role) {\n  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });\n}\n\n// --- Couleurs -------------------------------------------------------------------\n\n// Les 8 premi\xE8res sont celles du Gantt (gantt.js), puis des teintes plus\n// claires pour varier les tags ; \xAB + \xBB ouvre le s\xE9lecteur libre du navigateur.\nconst COLOR_PALETTE = [\n  '#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948',\n  '#00a3bf', '#8f7ee7', '#a54800', '#8590a2',\n  '#9fc5f8', '#ffc8a8', '#a7e3c4', '#fbe08a', '#f5c6dc', '#d3d6dc',\n];\n\n/** Texte noir ou blanc selon la couleur de fond (m\xEAme r\xE8gle que client.js). */\nfunction contrastText(hex) {\n  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');\n  if (!m) return '#1f2937';\n  const n = parseInt(m[1], 16);\n  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;\n  return lum > 0.6 ? '#1f2937' : '#ffffff';\n}\n\n/** Premi\xE8re couleur de la palette pas encore prise, pour proposer un tag distinct. */\nfunction nextFreeColor(used) {\n  const taken = new Set(used.map(c => String(c || '').toLowerCase()));\n  return COLOR_PALETTE.find(c => !taken.has(c)) || COLOR_PALETTE[0];\n}\n\n/**\n * Pastilles de la palette + \xAB + \xBB pour une couleur libre, dans `host`.\n * La valeur courante est dans host.dataset.value ; onPick est appel\xE9 \xE0 chaque choix.\n */\nfunction mountColorPicker(host, value, onPick) {\n  const current = String(value || '').toLowerCase();\n  const custom = current && !COLOR_PALETTE.includes(current);\n  host.dataset.value = current;\n  host.innerHTML = COLOR_PALETTE.map(c => `<button type=\"button\" class=\"color-swatch${c === current ? ' selected' : ''}\" data-color=\"${c}\" style=\"background:${c}\" title=\"${c}\"></button>`).join('')\n    + `<label class=\"color-swatch color-swatch-custom${custom ? ' selected' : ''}\" title=\"${escapeHtml(t('admin.customColor'))}\"${custom ? ` style=\"background:${escapeHtml(current)}\"` : ''}><span${custom ? ' hidden' : ''}>+</span>`\n    + `<input type=\"color\" value=\"${escapeHtml(custom ? current : '#4f8cff')}\"></label>`;\n  const pick = color => {\n    host.dataset.value = color;\n    host.querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('selected', b.dataset.color === color));\n    const customBtn = host.querySelector('.color-swatch-custom');\n    const isCustom = !COLOR_PALETTE.includes(color);\n    customBtn.classList.toggle('selected', isCustom);\n    customBtn.style.background = isCustom ? color : '';\n    customBtn.querySelector('span').hidden = isCustom;\n    if (onPick) onPick(color);\n  };\n  host.querySelectorAll('button.color-swatch').forEach(b => b.addEventListener('click', () => pick(b.dataset.color)));\n  // `change` et non `input` : le s\xE9lecteur natif envoie un `input` par mouvement de souris.\n  host.querySelector('input[type=color]').addEventListener('change', e => pick(e.target.value.toLowerCase()));\n}\n\nfunction closeColorPopovers() {\n  document.querySelectorAll('.color-popover').forEach(p => p.remove());\n}\n\n// --- Tags -----------------------------------------------------------------------\n\nfunction renderTags() {\n  const list = document.getElementById('tagsList');\n  list.innerHTML = tags.length ? tags.map(tag => `<li>\n      <button type=\"button\" class=\"tag-color-btn\" data-id=\"${escapeHtml(tag.id)}\" title=\"${escapeHtml(t('admin.changeColor'))}\" style=\"background:${escapeHtml(tag.color || '#dfe1e6')}\"></button>\n      <span class=\"chip\" style=\"background:${escapeHtml(tag.color || '#dfe1e6')};color:${contrastText(tag.color)}\">${escapeHtml(tag.name)}</span>\n      <button type=\"button\" class=\"link-danger\" data-remove=\"${escapeHtml(tag.id)}\" data-name=\"${escapeHtml(tag.name)}\">${escapeHtml(t('admin.remove'))}</button>\n    </li>`).join('') : `<li class=\"admin-empty\">${escapeHtml(t('admin.noTags'))}</li>`;\n  document.getElementById('tagsCount').textContent = '(' + tags.length + ')';\n  list.querySelectorAll('.tag-color-btn').forEach(btn => btn.addEventListener('click', e => {\n    e.stopPropagation();\n    const wasOpen = btn.parentElement.querySelector('.color-popover');\n    closeColorPopovers();\n    if (wasOpen) return;\n    const tag = tags.find(x => x.id === btn.dataset.id);\n    const pop = document.createElement('div');\n    pop.className = 'color-popover color-picker';\n    pop.addEventListener('click', ev => ev.stopPropagation());\n    btn.parentElement.appendChild(pop);\n    mountColorPicker(pop, tag.color, color => {\n      closeColorPopovers();\n      if (color === String(tag.color || '').toLowerCase()) return;\n      run('saveTag', selected.code, { id: tag.id, name: tag.name, color }).then(next => { tags = next; renderTags(); }, failure);\n    });\n  }));\n  list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {\n    if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;\n    run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);\n  }));\n  resetNewTagColor();\n}\n\nfunction resetNewTagColor() {\n  mountColorPicker(document.getElementById('newTagColor'), nextFreeColor(tags.map(x => x.color)));\n}\n\nfunction addTag(e) {\n  e.preventDefault();\n  const name = document.getElementById('newTagName').value.trim();\n  const color = document.getElementById('newTagColor').dataset.value;\n  const btn = e.target.querySelector('button[type=submit]');\n  if (!name || btn.disabled) return;\n  setBusy(btn, true);\n  run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });\n}\n\n// --- Utilisateurs ---------------------------------------------------------------\n\nfunction renderUsers() {\n  const body = document.getElementById('usersBody');\n  body.innerHTML = users.map(u => `<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td><select data-email=\"${escapeHtml(u.email)}\" data-field=\"role\"${isGlobalAdmin() ? '' : ' disabled'}>\n        ${['admin', 'member'].map(r => `<option value=\"${r}\"${r === u.role ? ' selected' : ''}>${escapeHtml(t('role.' + r))}</option>`).join('')}\n      </select></td>\n      <td><input type=\"checkbox\" data-email=\"${escapeHtml(u.email)}\" data-field=\"active\"${u.active ? ' checked' : ''}${isGlobalAdmin() ? '' : ' disabled'}></td>\n    </tr>`).join('');\n  body.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {\n    const u = users.find(x => x.email === el.dataset.email);\n    const input = { email: u.email, name: u.name, role: u.role, active: u.active };\n    input[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;\n    saveUser(input);\n  }));\n}\n\nfunction saveUser(input, form) {\n  return run('saveUser', input).then(list => {\n    users = list;\n    renderUsers();\n    renderMemberChoices();\n    if (form) form.reset();\n    showToast(t('admin.saved'));\n  }, err => { failure(err); renderUsers(); });\n}\n\nfunction addUser(e) {\n  e.preventDefault();\n  const btn = e.target.querySelector('button');\n  if (btn.disabled) return;\n  setBusy(btn, true);\n  saveUser({\n    email: document.getElementById('newUserEmail').value.trim(),\n    name: document.getElementById('newUserName').value.trim(),\n    role: document.getElementById('newUserRole').value,\n    active: true\n  }, e.target).then(() => setBusy(btn, false));\n}\n\n/** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */\nlet searchTimer = null;\nconst directory = new Map();\nfunction searchDirectory(value) {\n  clearTimeout(searchTimer);\n  const known = directory.get(value);\n  if (known) { document.getElementById('newUserName').value = known; return; }\n  if (String(value).trim().length < 2 || value.indexOf('@') >= 0) return;\n  searchTimer = setTimeout(() => run('searchPeople', value).then(res => {\n    const list = document.getElementById('directoryList');\n    list.innerHTML = ((res && res.people) || []).map(p => {\n      directory.set(p.email, p.name);\n      return `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`;\n    }).join('');\n  }, () => undefined), 250);\n}\n\n// --- Classeurs ------------------------------------------------------------------\n\nfunction checkWorkbooks(apply) {\n  const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];\n  buttons.forEach(b => { b.disabled = true; });\n  setBusy(buttons[apply ? 1 : 0], true);\n  run('checkWorkbooks', apply).then(res => {\n    buttons.forEach(b => setBusy(b, false));\n    const body = document.getElementById('workbooksBody');\n    body.innerHTML = res.projects.map(p => {\n      let state;\n      if (p.error) state = `<span class=\"admin-bad\">${escapeHtml(p.error)}</span>`;\n      else if (p.upToDate) state = escapeHtml(t('admin.upToDate')) + (p.applied && p.applied.length ? ` \xB7 ${escapeHtml(t('admin.applied', { list: p.applied.join(' ; ') }))}` : '');\n      else {\n        const missing = Object.keys(p.missing || {}).map(tab => tab + ' (' + p.missing[tab].join(', ') + ')');\n        state = `<span class=\"admin-bad\">${escapeHtml(missing.length ? t('admin.missing', { list: missing.join(' ; ') }) : t('admin.behind', { version: p.version, target: res.schemaVersion }))}</span>`;\n      }\n      return `<tr><td>${escapeHtml(p.name)} <span class=\"admin-fixed\">${escapeHtml(p.code)}</span></td><td>${p.version === undefined ? '' : p.version + ' / ' + res.schemaVersion}</td><td>${state}</td></tr>`;\n    }).join('');\n    document.getElementById('workbooksTable').hidden = false;\n    document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);\n  }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });\n}\n\n// --- Sections repliables ------------------------------------------------------\n\n// L'\xE9tat ouvert/ferm\xE9 de chaque section de la fiche projet est retenu par navigateur,\n// commun \xE0 tous les projets ; sans stockage disponible, on garde l'\xE9tat par d\xE9faut du HTML.\nconst SECTIONS_STORAGE_KEY = 'myassistant_admin_sections';\n\nfunction wireSections() {\n  let saved = {};\n  try { saved = JSON.parse(localStorage.getItem(SECTIONS_STORAGE_KEY) || '{}') || {}; } catch (e) { /* stockage indisponible */ }\n  document.querySelectorAll('.admin-section').forEach(section => {\n    const key = section.dataset.section;\n    if (typeof saved[key] === 'boolean') section.open = saved[key];\n    section.addEventListener('toggle', () => {\n      saved[key] = section.open;\n      try { localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify(saved)); } catch (e) { /* stockage indisponible */ }\n    });\n  });\n}\n\nfunction wire() {\n  wireSections();\n  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {\n    currentLang = b.getAttribute('data-lang');\n    try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }\n    applyTranslations();\n    if (sessionInfo) { renderProjectList(); renderUsers(); }\n    if (selected) { renderMembers(); renderTags(); renderWorkingDays(); }\n  }));\n  document.getElementById('newProjectForm').addEventListener('submit', createProject);\n  document.addEventListener('click', closeColorPopovers);\n  resetNewProjectColor();\n  document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));\n  document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));\n  document.getElementById('memberForm').addEventListener('submit', e => {\n    e.preventDefault();\n    const email = document.getElementById('newMemberEmail').value;\n    const btn = e.target.querySelector('button');\n    if (!email || btn.disabled) return;\n    setBusy(btn, true);\n    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));\n  });\n  document.getElementById('tagForm').addEventListener('submit', addTag);\n  document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);\n  document.getElementById('userForm').addEventListener('submit', addUser);\n  document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));\n  document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));\n  document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));\n}\n\nboot();\n";
+  var admin_default3 = `// Administration de \`projects\` (DECISIONS.md D-030) : projets et leurs membres
+// et tags, utilisateurs de l'application, mod\xE8le des classeurs. Chaque appel
+// est rev\xE9rifi\xE9 c\xF4t\xE9 serveur ; la page ne fait que masquer ce qui serait refus\xE9.
+
+const LANG_STORAGE_KEY = 'myassistant_lang';
+const STRINGS = {
+  fr: {
+    'admin.title': 'Administration',
+    'admin.back': '\u2190 Retour aux projets',
+    'admin.loading': 'Chargement\u2026',
+    'busy.loading': 'Chargement\u2026',
+    'busy.saving': 'Enregistrement\u2026',
+    'admin.projects': 'Projets',
+    'admin.app': 'Application',
+    'admin.pickSection': 'Choisis une entr\xE9e dans le menu.',
+    'admin.projectsHint': 'Un projet = un classeur partag\xE9 dans Drive. Choisis-en un pour g\xE9rer ses membres et ses tags.',
+    'admin.codePlaceholder': 'Code (ex. MIGR)',
+    'admin.projectNamePlaceholder': 'Nom du projet',
+    'admin.createProject': 'Cr\xE9er le projet',
+    'admin.projectCreated': 'Projet {code} cr\xE9\xE9.',
+    'admin.noProjects': 'Aucun projet que tu administres.',
+    'admin.openSheet': 'Ouvrir le classeur',
+    'admin.openBoard': 'Ouvrir le tableau',
+    'admin.members': 'Membres',
+    'admin.membersHint': 'Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur : \xE9diteur pour admin et \xE9diteur, lecteur sinon.',
+    'admin.notManager': 'Seuls les admins de ce projet voient et g\xE8rent ses membres.',
+    'admin.noMembers': 'Aucun membre pour l\\'instant.',
+    'admin.addMember': 'Inscrire',
+    'admin.pickUser': 'Utilisateur\u2026',
+    'admin.noUserLeft': 'Tous les utilisateurs actifs sont d\xE9j\xE0 membres.',
+    'admin.remove': 'Retirer',
+    'admin.confirmRemoveMember': 'Retirer {email} de ce projet (et du partage du classeur) ?',
+    'admin.tags': 'Tags',
+    'admin.tagsHint': 'Propos\xE9s sur les cartes du projet. Un tag retir\xE9 reste sur les cartes qui l\\'ont d\xE9j\xE0.',
+    'admin.tagPlaceholder': 'Nouveau tag',
+    'admin.addTag': 'Ajouter',
+    'admin.noTags': 'Aucun tag.',
+    'admin.confirmRemoveTag': 'Retirer le tag \xAB {name} \xBB ?',
+    'admin.changeColor': 'Changer la couleur',
+    'admin.customColor': 'Couleur personnalis\xE9e',
+    'admin.fields': 'Champs personnalis\xE9s',
+    'admin.fieldsHint': 'Propos\xE9s dans la fiche de chaque t\xE2che du projet, et dans la recherche avanc\xE9e. Un champ retir\xE9 garde ses valeurs dans le classeur, mais n\\'est plus affich\xE9. Le type ne change plus une fois le champ cr\xE9\xE9.',
+    'admin.fieldName': 'Nom',
+    'admin.fieldType': 'Type',
+    'admin.fieldOptions': 'Valeurs de la liste',
+    'admin.fieldOnCard': 'Sur la carte',
+    'admin.fieldPlaceholder': 'Nouveau champ',
+    'admin.optionsPlaceholder': 'Valeurs, s\xE9par\xE9es par des virgules',
+    'admin.addField': 'Ajouter',
+    'admin.noFields': 'Aucun champ.',
+    'admin.moveUp': 'Monter',
+    'admin.moveDown': 'Descendre',
+    'admin.confirmRemoveField': 'Retirer le champ \xAB {name} \xBB ? Ses valeurs restent dans le classeur mais ne sont plus affich\xE9es.',
+    'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case \xE0 cocher',
+    'admin.workingDays': 'Jours travaill\xE9s',
+    'admin.workingDaysHint': 'Dur\xE9es et d\xE9calages des liens du Gantt se comptent en jours travaill\xE9s. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.',
+    'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
+    'admin.save': 'Enregistrer',
+    'admin.users': 'Utilisateurs',
+    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout et voit tous les projets ; un membre ne voit que ceux o\xF9 il est inscrit.',
+    'admin.email': 'Email',
+    'admin.name': 'Nom',
+    'admin.role': 'R\xF4le',
+    'admin.active': 'Actif',
+    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',
+    'admin.namePlaceholder': 'Nom (facultatif)',
+    'admin.addUser': 'Ajouter',
+    'admin.workbooks': 'Mod\xE8le des classeurs',
+    'admin.workbooksHint': 'Apr\xE8s une mise \xE0 jour de l\\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\\'est jamais supprim\xE9.',
+    'admin.check': 'V\xE9rifier les classeurs',
+    'admin.upgrade': 'Tout mettre \xE0 jour',
+    'admin.project': 'Projet',
+    'admin.version': 'Version',
+    'admin.state': '\xC9tat',
+    'admin.upToDate': '\xC0 jour',
+    'admin.missing': 'Manque : {list}',
+    'admin.behind': 'Version {version} \u2192 {target}',
+    'admin.applied': 'Mis \xE0 jour : {list}',
+    'admin.saved': 'Enregistr\xE9.',
+    'role.admin': 'Administrateur',
+    'role.member': 'Membre',
+    'prole.admin': 'Admin du projet',
+    'prole.editor': '\xC9diteur',
+    'prole.viewer': 'Lecteur',
+    'error': 'Erreur : {message}'
+  },
+  en: {
+    'admin.title': 'Administration',
+    'admin.back': '\u2190 Back to projects',
+    'admin.loading': 'Loading\u2026',
+    'busy.loading': 'Loading\u2026',
+    'busy.saving': 'Saving\u2026',
+    'admin.projects': 'Projects',
+    'admin.app': 'Application',
+    'admin.pickSection': 'Pick an entry in the menu.',
+    'admin.projectsHint': 'A project is a workbook shared in Drive. Pick one to manage its members and tags.',
+    'admin.codePlaceholder': 'Code (e.g. MIGR)',
+    'admin.projectNamePlaceholder': 'Project name',
+    'admin.createProject': 'Create project',
+    'admin.projectCreated': 'Project {code} created.',
+    'admin.noProjects': 'No project you administer.',
+    'admin.openSheet': 'Open the workbook',
+    'admin.openBoard': 'Open the board',
+    'admin.members': 'Members',
+    'admin.membersHint': 'The role is also applied to the workbook\\'s Drive sharing: editor for admins and editors, viewer otherwise.',
+    'admin.notManager': 'Only this project\\'s admins see and manage its members.',
+    'admin.noMembers': 'No members yet.',
+    'admin.addMember': 'Add',
+    'admin.pickUser': 'User\u2026',
+    'admin.noUserLeft': 'Every active user is already a member.',
+    'admin.remove': 'Remove',
+    'admin.confirmRemoveMember': 'Remove {email} from this project (and from the workbook\\'s sharing)?',
+    'admin.tags': 'Tags',
+    'admin.tagsHint': 'Offered on the project\\'s cards. A removed tag stays on cards that already have it.',
+    'admin.tagPlaceholder': 'New tag',
+    'admin.addTag': 'Add',
+    'admin.noTags': 'No tags.',
+    'admin.confirmRemoveTag': 'Remove tag "{name}"?',
+    'admin.fields': 'Custom fields',
+    'admin.fieldsHint': 'Shown on every task form of the project, and in the advanced search. A removed field keeps its values in the workbook but is no longer shown. The type cannot change once the field is created.',
+    'admin.fieldName': 'Name',
+    'admin.fieldType': 'Type',
+    'admin.fieldOptions': 'List values',
+    'admin.fieldOnCard': 'On the card',
+    'admin.fieldPlaceholder': 'New field',
+    'admin.optionsPlaceholder': 'Values, separated by commas',
+    'admin.addField': 'Add',
+    'admin.noFields': 'No fields.',
+    'admin.moveUp': 'Move up',
+    'admin.moveDown': 'Move down',
+    'admin.confirmRemoveField': 'Remove field "{name}"? Its values stay in the workbook but are no longer shown.',
+    'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
+    'admin.changeColor': 'Change colour',
+    'admin.customColor': 'Custom colour',
+    'admin.workingDays': 'Working days',
+    'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
+    'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
+    'admin.save': 'Save',
+    'admin.users': 'Users',
+    'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',
+    'admin.email': 'Email',
+    'admin.name': 'Name',
+    'admin.role': 'Role',
+    'admin.active': 'Active',
+    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',
+    'admin.namePlaceholder': 'Name (optional)',
+    'admin.addUser': 'Add',
+    'admin.workbooks': 'Workbook model',
+    'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',
+    'admin.check': 'Check workbooks',
+    'admin.upgrade': 'Update all',
+    'admin.project': 'Project',
+    'admin.version': 'Version',
+    'admin.state': 'State',
+    'admin.upToDate': 'Up to date',
+    'admin.missing': 'Missing: {list}',
+    'admin.behind': 'Version {version} \u2192 {target}',
+    'admin.applied': 'Updated: {list}',
+    'admin.saved': 'Saved.',
+    'role.admin': 'Administrator',
+    'role.member': 'Member',
+    'prole.admin': 'Project admin',
+    'prole.editor': 'Editor',
+    'prole.viewer': 'Viewer',
+    'error': 'Error: {message}'
+  }
+};
+
+let currentLang = 'fr';
+try { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }
+
+function t(key, vars) {
+  let s = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;
+  Object.keys(vars || {}).forEach(k => { s = s.split('{' + k + '}').join(String(vars[k])); });
+  return s;
+}
+
+function applyTranslations() {
+  document.documentElement.lang = currentLang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
+  document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
+}
+
+// Sheets r\xE9pond souvent en plusieurs secondes : une pastille signale chaque appel en cours
+// (\xAB Enregistrement\u2026 \xBB d\xE8s qu'une \xE9criture attend), et quitter la page pendant une \xE9criture
+// demande confirmation (au mieux : le bac \xE0 sable Apps Script peut ne pas relayer l'alerte).
+const SILENT_CALLS = ['searchPeople', 'getCurrentUser'];
+const pendingCalls = { read: 0, write: 0 };
+let busyTimer = null;
+function trackCall(name, delta) {
+  if (SILENT_CALLS.indexOf(name) >= 0) return;
+  pendingCalls[/^(get|list|check)/.test(name) ? 'read' : 'write'] += delta;
+  clearTimeout(busyTimer);
+  const el = document.getElementById('busyIndicator');
+  const overlay = document.getElementById('loadingOverlay');
+  const covered = overlay && overlay.classList.contains('visible') && !pendingCalls.write;
+  if ((!pendingCalls.read && !pendingCalls.write) || covered) { el.hidden = true; return; }
+  // Court d\xE9lai avant d'appara\xEEtre : une r\xE9ponse rapide ne fait pas clignoter la pastille.
+  busyTimer = setTimeout(() => {
+    document.getElementById('busyLabel').textContent = t(pendingCalls.write ? 'busy.saving' : 'busy.loading');
+    el.hidden = false;
+  }, el.hidden ? 300 : 0);
+}
+window.addEventListener('beforeunload', e => {
+  if (!pendingCalls.write) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+/** Bouton dont l'action attend le serveur : d\xE9sactiv\xE9 (pas de double envoi) et un spinner. */
+function setBusy(btn, on) {
+  btn.disabled = !!on;
+  btn.classList.toggle('is-busy', !!on);
+  btn.setAttribute('aria-busy', on ? 'true' : 'false');
+}
+
+function run(name) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  trackCall(name, 1);
+  return new Promise((resolve, reject) => {
+    const settle = fn => value => { trackCall(name, -1); fn(value); };
+    const runner = google.script.run.withSuccessHandler(settle(resolve)).withFailureHandler(settle(reject));
+    runner['api_' + name].apply(runner, args);
+  });
+}
+
+function failure(err) {
+  showToast(t('error', { message: (err && err.message) || String(err) }), true);
+}
+
+function escapeHtml(str) {
+  if (str === undefined || str === null || str === '') return '';
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+let toastTimer = null;
+function showToast(message, isError) {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.style.background = isError ? '#dc2626' : '#1f2937';
+  toast.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+}
+
+function appUrl(params) {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  const q = Object.keys(params || {}).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+  return base + (q ? (base.indexOf('?') >= 0 ? '&' : '?') + q : '');
+}
+
+// --- \xC9tat -----------------------------------------------------------------------
+
+let sessionInfo = null;
+let users = [];
+let selected = null; // ProjectInfo du projet ouvert
+let tags = [];
+let fields = [];
+const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'];
+
+const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');
+
+function boot() {
+  applyTranslations();
+  document.getElementById('backLink').href = appUrl();
+  wire();
+  run('getSession').then(s => {
+    sessionInfo = s;
+    resetNewProjectColor();
+    document.getElementById('adminLoading').hidden = true;
+    if (s.setupError) { showError(s.setupError); return; }
+    const managed = s.projects.filter(p => p.role === 'admin');
+    if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }
+    document.getElementById('adminSidebar').hidden = false;
+    document.getElementById('navNewProject').hidden = !isGlobalAdmin();
+    document.getElementById('appGroup').hidden = !isGlobalAdmin();
+    renderProjectList();
+    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);
+    const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
+    const first = managed.find(p => p.code === wanted) || managed[0];
+    if (first) openProject(first.code);
+    else showView(isGlobalAdmin() ? 'newProject' : 'empty');
+  }, err => { document.getElementById('adminLoading').hidden = true; showError(err.message || String(err)); });
+}
+
+function showError(message) {
+  const box = document.getElementById('adminError');
+  box.textContent = message;
+  box.hidden = false;
+}
+
+// --- Projets --------------------------------------------------------------------
+
+/** Une seule section visible \xE0 droite ; l'entr\xE9e du menu correspondante est surlign\xE9e. */
+let currentView = '';
+function showView(name) {
+  currentView = name;
+  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {
+    document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;
+  });
+  document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');
+  if (name !== 'project') { selected = null; renderProjectList(); }
+}
+
+function renderProjectList() {
+  const box = document.getElementById('projectList');
+  const managed = sessionInfo.projects.filter(p => p.role === 'admin');
+  box.innerHTML = managed.length
+    ? managed.map(p => \`<button type="button" class="side-item\${selected && selected.code === p.code ? ' active' : ''}" data-code="\${escapeHtml(p.code)}">
+        <span class="side-dot" style="background:\${escapeHtml(p.color || '#8590a2')}"></span><span class="side-label">\${escapeHtml(p.name)}</span><span class="side-code">\${escapeHtml(p.code)}</span>
+      </button>\`).join('')
+    : \`<span class="side-empty">\${escapeHtml(t('admin.noProjects'))}</span>\`;
+  box.querySelectorAll('[data-code]').forEach(b => b.addEventListener('click', () => openProject(b.dataset.code)));
+}
+
+function openProject(code) {
+  Promise.all([run('getProject', code), run('listTags', code), run('listFields', code)]).then(([project, list, fieldList]) => {
+    showView('project');
+    selected = project;
+    tags = list;
+    fields = fieldList;
+    renderProjectList();
+    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';
+    const sheet = document.getElementById('projectSheetLink');
+    sheet.href = project.workbookUrl || '#';
+    sheet.hidden = !project.workbookUrl;
+    document.getElementById('projectOpenLink').href = appUrl({ projet: project.code });
+    renderMembers();
+    renderTags();
+    renderFields();
+    renderWorkingDays();
+  }, failure);
+}
+
+// --- Jours travaill\xE9s (D-032) --------------------------------------------------
+
+function renderWorkingDays() {
+  const days = selected.workingDays || [1, 2, 3, 4, 5];
+  const names = t('admin.weekdays').split(',');
+  document.getElementById('workingDaysBoxes').innerHTML = names.map((name, i) => \`<label class="admin-weekday">
+      <input type="checkbox" value="\${i + 1}"\${days.indexOf(i + 1) >= 0 ? ' checked' : ''}> \${escapeHtml(name)}
+    </label>\`).join('');
+  document.getElementById('workingDaysSummary').textContent = days.length === 7 ? '' : '(' + names.filter((n, i) => days.indexOf(i + 1) >= 0).join(', ') + ')';
+}
+
+function saveWorkingDays(e) {
+  e.preventDefault();
+  const days = Array.from(document.querySelectorAll('#workingDaysBoxes input:checked')).map(b => Number(b.value));
+  const btn = e.target.querySelector('button');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  run('saveProjectSettings', selected.code, { workingDays: days }).then(project => {
+    setBusy(btn, false);
+    selected.workingDays = project.workingDays;
+    renderWorkingDays();
+    showToast(t('admin.saved'));
+  }, err => { setBusy(btn, false); failure(err); renderWorkingDays(); });
+}
+
+function resetNewProjectColor() {
+  mountColorPicker(document.getElementById('newProjectColor'), nextFreeColor(((sessionInfo && sessionInfo.projects) || []).map(p => p.color)));
+}
+
+function createProject(e) {
+  e.preventDefault();
+  const code = document.getElementById('newProjectCode').value.trim();
+  const name = document.getElementById('newProjectName').value.trim();
+  const color = document.getElementById('newProjectColor').dataset.value;
+  const btn = e.target.querySelector('button[type=submit]');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  run('createProject', { code, name, color }).then(project => {
+    setBusy(btn, false);
+    e.target.reset();
+    resetNewProjectColor();
+    showToast(t('admin.projectCreated', { code: project.code }));
+    return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
+// --- Membres --------------------------------------------------------------------
+
+function renderMembers() {
+  const body = document.getElementById('membersBody');
+  const members = selected.members || [];
+  body.innerHTML = members.length ? members.map(m => \`<tr>
+      <td>\${escapeHtml(m.email)}\${userName(m.email) ? \` <span class="admin-fixed">\${escapeHtml(userName(m.email))}</span>\` : ''}</td>
+      <td><select data-email="\${escapeHtml(m.email)}">\${['admin', 'editor', 'viewer'].map(r => \`<option value="\${r}"\${r === m.role ? ' selected' : ''}>\${escapeHtml(t('prole.' + r))}</option>\`).join('')}</select></td>
+      <td><button type="button" class="link-danger" data-remove="\${escapeHtml(m.email)}">\${escapeHtml(t('admin.remove'))}</button></td>
+    </tr>\`).join('') : \`<tr><td colspan="3" class="admin-empty">\${escapeHtml(t('admin.noMembers'))}</td></tr>\`;
+  document.getElementById('membersCount').textContent = '(' + members.length + ')';
+  body.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => saveMember(sel.dataset.email, sel.value)));
+  body.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
+    if (!confirm(t('admin.confirmRemoveMember', { email: b.dataset.remove }))) return;
+    run('deleteMember', selected.code, b.dataset.remove).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
+  }));
+  renderMemberChoices();
+}
+
+function userName(email) {
+  const u = users.find(x => x.email === email);
+  return u && u.name && u.name !== email ? u.name : '';
+}
+
+/** On n'inscrit que des utilisateurs actifs de l'app qui ne sont pas d\xE9j\xE0 membres. */
+function renderMemberChoices() {
+  const select = document.getElementById('newMemberEmail');
+  if (!selected) return;
+  const taken = new Set((selected.members || []).map(m => m.email));
+  const free = users.filter(u => u.active && !taken.has(u.email));
+  select.innerHTML = free.length
+    ? \`<option value="">\${escapeHtml(t('admin.pickUser'))}</option>\` + free.map(u => \`<option value="\${escapeHtml(u.email)}">\${escapeHtml(u.name && u.name !== u.email ? u.name + ' \xB7 ' + u.email : u.email)}</option>\`).join('')
+    : \`<option value="">\${escapeHtml(t('admin.noUserLeft'))}</option>\`;
+}
+
+function saveMember(email, role) {
+  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
+}
+
+// --- Couleurs -------------------------------------------------------------------
+
+// Les 8 premi\xE8res sont celles du Gantt (gantt.js), puis des teintes plus
+// claires pour varier les tags ; \xAB + \xBB ouvre le s\xE9lecteur libre du navigateur.
+const COLOR_PALETTE = [
+  '#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948',
+  '#00a3bf', '#8f7ee7', '#a54800', '#8590a2',
+  '#9fc5f8', '#ffc8a8', '#a7e3c4', '#fbe08a', '#f5c6dc', '#d3d6dc',
+];
+
+/** Texte noir ou blanc selon la couleur de fond (m\xEAme r\xE8gle que client.js). */
+function contrastText(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#1f2937';
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? '#1f2937' : '#ffffff';
+}
+
+/** Premi\xE8re couleur de la palette pas encore prise, pour proposer un tag distinct. */
+function nextFreeColor(used) {
+  const taken = new Set(used.map(c => String(c || '').toLowerCase()));
+  return COLOR_PALETTE.find(c => !taken.has(c)) || COLOR_PALETTE[0];
+}
+
+/**
+ * Pastilles de la palette + \xAB + \xBB pour une couleur libre, dans \`host\`.
+ * La valeur courante est dans host.dataset.value ; onPick est appel\xE9 \xE0 chaque choix.
+ */
+function mountColorPicker(host, value, onPick) {
+  const current = String(value || '').toLowerCase();
+  const custom = current && !COLOR_PALETTE.includes(current);
+  host.dataset.value = current;
+  host.innerHTML = COLOR_PALETTE.map(c => \`<button type="button" class="color-swatch\${c === current ? ' selected' : ''}" data-color="\${c}" style="background:\${c}" title="\${c}"></button>\`).join('')
+    + \`<label class="color-swatch color-swatch-custom\${custom ? ' selected' : ''}" title="\${escapeHtml(t('admin.customColor'))}"\${custom ? \` style="background:\${escapeHtml(current)}"\` : ''}><span\${custom ? ' hidden' : ''}>+</span>\`
+    + \`<input type="color" value="\${escapeHtml(custom ? current : '#4f8cff')}"></label>\`;
+  const pick = color => {
+    host.dataset.value = color;
+    host.querySelectorAll('.color-swatch').forEach(b => b.classList.toggle('selected', b.dataset.color === color));
+    const customBtn = host.querySelector('.color-swatch-custom');
+    const isCustom = !COLOR_PALETTE.includes(color);
+    customBtn.classList.toggle('selected', isCustom);
+    customBtn.style.background = isCustom ? color : '';
+    customBtn.querySelector('span').hidden = isCustom;
+    if (onPick) onPick(color);
+  };
+  host.querySelectorAll('button.color-swatch').forEach(b => b.addEventListener('click', () => pick(b.dataset.color)));
+  // \`change\` et non \`input\` : le s\xE9lecteur natif envoie un \`input\` par mouvement de souris.
+  host.querySelector('input[type=color]').addEventListener('change', e => pick(e.target.value.toLowerCase()));
+}
+
+function closeColorPopovers() {
+  document.querySelectorAll('.color-popover').forEach(p => p.remove());
+}
+
+// --- Tags -----------------------------------------------------------------------
+
+function renderTags() {
+  const list = document.getElementById('tagsList');
+  list.innerHTML = tags.length ? tags.map(tag => \`<li>
+      <button type="button" class="tag-color-btn" data-id="\${escapeHtml(tag.id)}" title="\${escapeHtml(t('admin.changeColor'))}" style="background:\${escapeHtml(tag.color || '#dfe1e6')}"></button>
+      <span class="chip" style="background:\${escapeHtml(tag.color || '#dfe1e6')};color:\${contrastText(tag.color)}">\${escapeHtml(tag.name)}</span>
+      <button type="button" class="link-danger" data-remove="\${escapeHtml(tag.id)}" data-name="\${escapeHtml(tag.name)}">\${escapeHtml(t('admin.remove'))}</button>
+    </li>\`).join('') : \`<li class="admin-empty">\${escapeHtml(t('admin.noTags'))}</li>\`;
+  document.getElementById('tagsCount').textContent = '(' + tags.length + ')';
+  list.querySelectorAll('.tag-color-btn').forEach(btn => btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const wasOpen = btn.parentElement.querySelector('.color-popover');
+    closeColorPopovers();
+    if (wasOpen) return;
+    const tag = tags.find(x => x.id === btn.dataset.id);
+    const pop = document.createElement('div');
+    pop.className = 'color-popover color-picker';
+    pop.addEventListener('click', ev => ev.stopPropagation());
+    btn.parentElement.appendChild(pop);
+    mountColorPicker(pop, tag.color, color => {
+      closeColorPopovers();
+      if (color === String(tag.color || '').toLowerCase()) return;
+      run('saveTag', selected.code, { id: tag.id, name: tag.name, color }).then(next => { tags = next; renderTags(); }, failure);
+    });
+  }));
+  list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
+    if (!confirm(t('admin.confirmRemoveTag', { name: b.dataset.name }))) return;
+    run('deleteTag', selected.code, b.dataset.remove).then(next => { tags = next; renderTags(); }, failure);
+  }));
+  resetNewTagColor();
+}
+
+function resetNewTagColor() {
+  mountColorPicker(document.getElementById('newTagColor'), nextFreeColor(tags.map(x => x.color)));
+}
+
+function addTag(e) {
+  e.preventDefault();
+  const name = document.getElementById('newTagName').value.trim();
+  const color = document.getElementById('newTagColor').dataset.value;
+  const btn = e.target.querySelector('button[type=submit]');
+  if (!name || btn.disabled) return;
+  setBusy(btn, true);
+  run('saveTag', selected.code, { name, color }).then(next => { setBusy(btn, false); tags = next; e.target.reset(); renderTags(); }, err => { setBusy(btn, false); failure(err); });
+}
+
+// --- Champs personnalis\xE9s --------------------------------------------------------
+
+function renderFields() {
+  const body = document.getElementById('fieldsBody');
+  body.innerHTML = fields.length ? fields.map((f, i) => \`<tr data-id="\${escapeHtml(f.id)}">
+      <td><input type="text" data-field="name" value="\${escapeHtml(f.name)}"></td>
+      <td>\${escapeHtml(t('ftype.' + f.type))}</td>
+      <td>\${f.type === 'select' ? \`<input type="text" data-field="options" value="\${escapeHtml(f.options.join(', '))}">\` : ''}</td>
+      <td><input type="checkbox" data-field="onCard"\${f.onCard ? ' checked' : ''}></td>
+      <td class="admin-row-acts">
+        <button type="button" class="link-btn" data-move="-1" title="\${escapeHtml(t('admin.moveUp'))}"\${i ? '' : ' disabled'}>\u2191</button>
+        <button type="button" class="link-btn" data-move="1" title="\${escapeHtml(t('admin.moveDown'))}"\${i < fields.length - 1 ? '' : ' disabled'}>\u2193</button>
+        <button type="button" class="link-danger" data-remove>\${escapeHtml(t('admin.remove'))}</button>
+      </td>
+    </tr>\`).join('') : \`<tr><td colspan="5" class="admin-empty">\${escapeHtml(t('admin.noFields'))}</td></tr>\`;
+  document.getElementById('fieldsCount').textContent = '(' + fields.length + ')';
+  const done = next => { fields = next; renderFields(); };
+  // Une erreur (nom en double, liste vide) remet la ligne comme avant.
+  const undo = err => { failure(err); renderFields(); };
+  body.querySelectorAll('tr[data-id]').forEach(tr => {
+    const f = fields.find(x => x.id === tr.dataset.id);
+    tr.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {
+      const input = { id: f.id, name: f.name };
+      if (el.dataset.field === 'name') input.name = el.value.trim();
+      if (el.dataset.field === 'options') input.options = el.value;
+      if (el.dataset.field === 'onCard') input.onCard = el.checked;
+      run('saveField', selected.code, input).then(done, undo);
+    }));
+    tr.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', () => run('moveField', selected.code, f.id, Number(b.dataset.move)).then(done, failure)));
+    tr.querySelector('[data-remove]').addEventListener('click', () => {
+      if (!confirm(t('admin.confirmRemoveField', { name: f.name }))) return;
+      run('deleteField', selected.code, f.id).then(done, failure);
+    });
+  });
+}
+
+function fillFieldTypes() {
+  const select = document.getElementById('newFieldType');
+  const value = select.value || 'text';
+  select.innerHTML = FIELD_TYPES.map(x => \`<option value="\${x}">\${escapeHtml(t('ftype.' + x))}</option>\`).join('');
+  select.value = value;
+  document.getElementById('newFieldOptions').hidden = select.value !== 'select';
+}
+
+function addField(e) {
+  e.preventDefault();
+  const name = document.getElementById('newFieldName').value.trim();
+  const type = document.getElementById('newFieldType').value;
+  const btn = e.target.querySelector('button[type=submit]');
+  if (!name || btn.disabled) return;
+  setBusy(btn, true);
+  const input = { name, type, onCard: document.getElementById('newFieldOnCard').checked };
+  if (type === 'select') input.options = document.getElementById('newFieldOptions').value;
+  run('saveField', selected.code, input).then(next => {
+    setBusy(btn, false);
+    fields = next;
+    e.target.reset();
+    fillFieldTypes();
+    renderFields();
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
+// --- Utilisateurs ---------------------------------------------------------------
+
+function renderUsers() {
+  const body = document.getElementById('usersBody');
+  body.innerHTML = users.map(u => \`<tr class="\${u.active ? '' : 'inactive'}">
+      <td>\${escapeHtml(u.email)}</td>
+      <td>\${escapeHtml(u.name)}</td>
+      <td><select data-email="\${escapeHtml(u.email)}" data-field="role"\${isGlobalAdmin() ? '' : ' disabled'}>
+        \${['admin', 'member'].map(r => \`<option value="\${r}"\${r === u.role ? ' selected' : ''}>\${escapeHtml(t('role.' + r))}</option>\`).join('')}
+      </select></td>
+      <td><input type="checkbox" data-email="\${escapeHtml(u.email)}" data-field="active"\${u.active ? ' checked' : ''}\${isGlobalAdmin() ? '' : ' disabled'}></td>
+    </tr>\`).join('');
+  body.querySelectorAll('[data-field]').forEach(el => el.addEventListener('change', () => {
+    const u = users.find(x => x.email === el.dataset.email);
+    const input = { email: u.email, name: u.name, role: u.role, active: u.active };
+    input[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;
+    saveUser(input);
+  }));
+}
+
+function saveUser(input, form) {
+  return run('saveUser', input).then(list => {
+    users = list;
+    renderUsers();
+    renderMemberChoices();
+    if (form) form.reset();
+    showToast(t('admin.saved'));
+  }, err => { failure(err); renderUsers(); });
+}
+
+function addUser(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  saveUser({
+    email: document.getElementById('newUserEmail').value.trim(),
+    name: document.getElementById('newUserName').value.trim(),
+    role: document.getElementById('newUserRole').value,
+    active: true
+  }, e.target).then(() => setBusy(btn, false));
+}
+
+/** Saisie d'un nom : propose les personnes de l'annuaire, et remplit le nom au choix. */
+let searchTimer = null;
+const directory = new Map();
+function searchDirectory(value) {
+  clearTimeout(searchTimer);
+  const known = directory.get(value);
+  if (known) { document.getElementById('newUserName').value = known; return; }
+  if (String(value).trim().length < 2 || value.indexOf('@') >= 0) return;
+  searchTimer = setTimeout(() => run('searchPeople', value).then(res => {
+    const list = document.getElementById('directoryList');
+    list.innerHTML = ((res && res.people) || []).map(p => {
+      directory.set(p.email, p.name);
+      return \`<option value="\${escapeHtml(p.email)}">\${escapeHtml(p.name)}</option>\`;
+    }).join('');
+  }, () => undefined), 250);
+}
+
+// --- Classeurs ------------------------------------------------------------------
+
+function checkWorkbooks(apply) {
+  const buttons = [document.getElementById('btnCheckWorkbooks'), document.getElementById('btnUpgradeWorkbooks')];
+  buttons.forEach(b => { b.disabled = true; });
+  setBusy(buttons[apply ? 1 : 0], true);
+  run('checkWorkbooks', apply).then(res => {
+    buttons.forEach(b => setBusy(b, false));
+    const body = document.getElementById('workbooksBody');
+    body.innerHTML = res.projects.map(p => {
+      let state;
+      if (p.error) state = \`<span class="admin-bad">\${escapeHtml(p.error)}</span>\`;
+      else if (p.upToDate) state = escapeHtml(t('admin.upToDate')) + (p.applied && p.applied.length ? \` \xB7 \${escapeHtml(t('admin.applied', { list: p.applied.join(' ; ') }))}\` : '');
+      else {
+        const missing = Object.keys(p.missing || {}).map(tab => tab + ' (' + p.missing[tab].join(', ') + ')');
+        state = \`<span class="admin-bad">\${escapeHtml(missing.length ? t('admin.missing', { list: missing.join(' ; ') }) : t('admin.behind', { version: p.version, target: res.schemaVersion }))}</span>\`;
+      }
+      return \`<tr><td>\${escapeHtml(p.name)} <span class="admin-fixed">\${escapeHtml(p.code)}</span></td><td>\${p.version === undefined ? '' : p.version + ' / ' + res.schemaVersion}</td><td>\${state}</td></tr>\`;
+    }).join('');
+    document.getElementById('workbooksTable').hidden = false;
+    document.getElementById('btnUpgradeWorkbooks').hidden = res.projects.every(p => p.error || p.upToDate);
+  }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });
+}
+
+// --- Sections repliables ------------------------------------------------------
+
+// L'\xE9tat ouvert/ferm\xE9 de chaque section de la fiche projet est retenu par navigateur,
+// commun \xE0 tous les projets ; sans stockage disponible, on garde l'\xE9tat par d\xE9faut du HTML.
+const SECTIONS_STORAGE_KEY = 'myassistant_admin_sections';
+
+function wireSections() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(SECTIONS_STORAGE_KEY) || '{}') || {}; } catch (e) { /* stockage indisponible */ }
+  document.querySelectorAll('.admin-section').forEach(section => {
+    const key = section.dataset.section;
+    if (typeof saved[key] === 'boolean') section.open = saved[key];
+    section.addEventListener('toggle', () => {
+      saved[key] = section.open;
+      try { localStorage.setItem(SECTIONS_STORAGE_KEY, JSON.stringify(saved)); } catch (e) { /* stockage indisponible */ }
+    });
+  });
+}
+
+function wire() {
+  wireSections();
+  document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => {
+    currentLang = b.getAttribute('data-lang');
+    try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }
+    applyTranslations();
+    if (sessionInfo) { renderProjectList(); renderUsers(); }
+    fillFieldTypes();
+    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); }
+  }));
+  document.getElementById('newProjectForm').addEventListener('submit', createProject);
+  document.addEventListener('click', closeColorPopovers);
+  resetNewProjectColor();
+  document.getElementById('navNewProject').addEventListener('click', () => showView('newProject'));
+  document.querySelectorAll('.side-item[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  document.getElementById('memberForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const email = document.getElementById('newMemberEmail').value;
+    const btn = e.target.querySelector('button');
+    if (!email || btn.disabled) return;
+    setBusy(btn, true);
+    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));
+  });
+  document.getElementById('tagForm').addEventListener('submit', addTag);
+  document.getElementById('fieldForm').addEventListener('submit', addField);
+  document.getElementById('newFieldType').addEventListener('change', fillFieldTypes);
+  fillFieldTypes();
+  document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
+  document.getElementById('userForm').addEventListener('submit', addUser);
+  document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));
+  document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));
+  document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));
+}
+
+boot();
+`;
 
   // ../core/src/errors/index.ts
   var AppError = class extends Error {
@@ -8757,6 +9601,105 @@ ${stack}`
     return ISO.test(due || "") && ISO.test(today2 || "") && due > addDaysIso(today2, PUSH_HORIZON_DAYS);
   }
 
+  // src/model/fields.ts
+  var FIELD_TYPES = ["text", "number", "date", "select", "checkbox"];
+  var OPTION_SEPARATOR = ", ";
+  var truthy = (v) => v === true || /^(true|yes|oui|1|x)$/i.test(String(v === void 0 || v === null ? "" : v).trim());
+  function parseOptions(value) {
+    const list = Array.isArray(value) ? value : String(value === void 0 || value === null ? "" : value).split(/[,\n]/);
+    const seen = /* @__PURE__ */ new Set();
+    return list.map((o) => String(o).trim()).filter((o) => {
+      if (!o || seen.has(o.toLowerCase())) return false;
+      seen.add(o.toLowerCase());
+      return true;
+    });
+  }
+  function parseFields(rows) {
+    return rows.map((r) => ({ id: String(r[0] || "").trim(), name: String(r[1] || "").trim(), type: String(r[2] || "").trim().toLowerCase(), options: r[3], onCard: r[4] })).filter((r) => r.id && r.name && FIELD_TYPES.indexOf(r.type) >= 0).map((r) => ({ id: r.id, name: r.name, type: r.type, options: r.type === "select" ? parseOptions(r.options) : [], onCard: truthy(r.onCard) }));
+  }
+  function fieldRow(f) {
+    return [f.id, f.name, f.type, f.options.join(OPTION_SEPARATOR), f.onCard];
+  }
+  function upsertField(fields, input, newId) {
+    const name = String(input.name || "").trim();
+    if (!name) throw new Error("Donne un nom au champ.");
+    const i = input.id ? fields.findIndex((f) => f.id === input.id) : -1;
+    if (input.id && i < 0) throw new Error("Champ introuvable.");
+    if (fields.some((f, j) => j !== i && f.name.toLowerCase() === name.toLowerCase())) throw new Error(`Le champ \xAB ${name} \xBB existe d\xE9j\xE0.`);
+    const current = i >= 0 ? fields[i] : null;
+    const type = current ? current.type : String(input.type || "").trim().toLowerCase();
+    if (FIELD_TYPES.indexOf(type) < 0) throw new Error("Type de champ inconnu.");
+    if (current && input.type !== void 0 && String(input.type).trim().toLowerCase() !== current.type) {
+      throw new Error("Le type d'un champ ne change pas une fois cr\xE9\xE9 : cr\xE9e plut\xF4t un autre champ.");
+    }
+    const options = type === "select" ? parseOptions(input.options !== void 0 ? input.options : current ? current.options : []) : [];
+    if (type === "select" && !options.length) throw new Error("Une liste a besoin d'au moins une valeur.");
+    const value = {
+      id: current ? current.id : newId(),
+      name,
+      type,
+      options,
+      onCard: input.onCard !== void 0 ? !!input.onCard : current ? current.onCard : false
+    };
+    const next = fields.slice();
+    if (current) next[i] = value;
+    else next.push(value);
+    return next;
+  }
+  function moveField(fields, id, delta) {
+    const i = fields.findIndex((f) => f.id === id);
+    const j = i + (delta < 0 ? -1 : 1);
+    if (i < 0 || j < 0 || j >= fields.length) return fields;
+    const next = fields.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    return next;
+  }
+  function normalizeFieldValue(f, raw) {
+    if (f.type === "checkbox") return truthy(raw) ? true : null;
+    const text = String(raw === void 0 || raw === null ? "" : raw).trim();
+    if (!text) return null;
+    if (f.type === "number") {
+      const n = Number(text.replace(/\s/g, "").replace(",", "."));
+      if (!isFinite(n)) throw new Error(`\xAB ${f.name} \xBB attend un nombre.`);
+      return n;
+    }
+    if (f.type === "date") {
+      const d = normalizeDueDate(text);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new Error(`\xAB ${f.name} \xBB attend une date.`);
+      return d;
+    }
+    if (f.type === "select") {
+      const hit = f.options.find((o) => o.toLowerCase() === text.toLowerCase());
+      if (!hit) throw new Error(`\xAB ${text} \xBB n'est pas une valeur de \xAB ${f.name} \xBB.`);
+      return hit;
+    }
+    return text;
+  }
+  function readValues(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return { ...raw };
+  }
+  function mergeValues(fields, before, input) {
+    const out = readValues(before);
+    Object.keys(input || {}).forEach((id) => {
+      const f = fields.find((x) => x.id === id);
+      if (!f) return;
+      if (out[id] !== void 0 && String(out[id]) === String(input[id] === void 0 || input[id] === null ? "" : input[id]).trim()) return;
+      const v = normalizeFieldValue(f, input[id]);
+      if (v === null) delete out[id];
+      else out[id] = v;
+    });
+    return out;
+  }
+  function displayValue(v) {
+    if (v === void 0 || v === null) return "";
+    if (typeof v === "boolean") return v ? "oui" : "";
+    return String(v);
+  }
+  function valueChanges(fields, before, after) {
+    return fields.map((f) => ({ field: "cf:" + f.name, before: displayValue(before[f.id]), after: displayValue(after[f.id]) })).filter((c) => c.before !== c.after);
+  }
+
   // src/model/task.ts
   var TASK_STATES = ["Not started", "In progress", "Waiting", "Blocked", "Done"];
   var DONE = "Done";
@@ -8788,6 +9731,7 @@ ${stack}`
     sourceUrl: s("sourceUrl"),
     tasksAccount: s("tasksAccount"),
     links: s("links"),
+    customFields: { column: "customFields", type: "json", autoCreate: true },
     createdBy: s("createdBy"),
     updatedBy: s("updatedBy"),
     createdAt: { column: "createdAt", type: "date", autoCreate: true },
@@ -8838,6 +9782,7 @@ ${stack}`
       googleTaskLinked: /^GTASK:/.test(e.sourceId || ""),
       tasksAccount: /^GTASK:/.test(e.sourceId || "") ? e.tasksAccount || "" : "",
       links: parseLinks(e.links),
+      fields: readValues(e.customFields),
       createdAt: e.createdAt || "",
       createdBy: e.createdBy || "",
       updatedAt: e.updatedAt || "",
@@ -9165,13 +10110,16 @@ ${stack}`
   var VERSIONS_SHEET = "Versions";
   var SETTINGS_SHEET = "Settings";
   var SETTINGS_HEADERS = ["Key", "Value"];
+  var FIELDS_SHEET = "Fields";
+  var FIELDS_HEADERS = ["ID", "Name", "Type", "Options", "On Card"];
   var PROJECT_SHEETS = [
     [TASKS_SHEET, TASKS_HEADERS],
     [MEMBERS_SHEET, MEMBERS_HEADERS],
     [TAGS_SHEET, TAGS_HEADERS],
     [ACTIVITY_SHEET, ACTIVITY_HEADERS],
     [VERSIONS_SHEET, VERSIONS_HEADERS],
-    [SETTINGS_SHEET, SETTINGS_HEADERS]
+    [SETTINGS_SHEET, SETTINGS_HEADERS],
+    [FIELDS_SHEET, FIELDS_HEADERS]
   ];
   var PROJECT_WORKBOOK_PREFIX = "MyAssistant_Project_";
   var CENTRAL_WORKBOOK_NAME = "MyAssistant_Projects_Central";
@@ -9296,6 +10244,14 @@ ${stack}`
       version: 5,
       summary: "Tasks : colonne \xAB recurrence \xBB (s\xE9ries de t\xE2ches r\xE9currentes).",
       apply: (ops) => ops.ensureColumns(TASKS_SHEET, ["recurrence"])
+    },
+    {
+      version: 6,
+      summary: "Champs personnalis\xE9s : onglet \xAB Fields \xBB et colonne Tasks \xAB customFields \xBB.",
+      apply: (ops) => {
+        ops.ensureColumns(FIELDS_SHEET, FIELDS_HEADERS);
+        ops.ensureColumns(TASKS_SHEET, ["customFields"]);
+      }
     }
   ];
   var SCHEMA_VERSION = UPGRADES[UPGRADES.length - 1].version;
@@ -10041,6 +10997,7 @@ ${stack}`
       sourceUrl: task.sourceUrl,
       tasksAccount: String(owner.email || "").trim().toLowerCase(),
       links: "",
+      customFields: null,
       createdBy: owner.email,
       updatedBy: owner.email,
       status: "active"
@@ -10209,10 +11166,38 @@ ${stack}`
       sourceUrl: "",
       tasksAccount: "",
       links: series.links || "",
+      customFields: series.customFields ? { ...series.customFields } : null,
       createdBy: by,
       updatedBy: by,
       status: "active"
     };
+  }
+
+  // src/service/fields.ts
+  var fieldId = () => "F-" + Utilities.getUuid().replace(/-/g, "").slice(0, 10);
+  function readFields(ss) {
+    return parseFields(readRows(ss, FIELDS_SHEET, FIELDS_HEADERS));
+  }
+  function listFields(code) {
+    return readFields(openProject(code).ss);
+  }
+  function changeFields(code, change) {
+    const p = openProject(code);
+    if (!canManage(p.role)) throw new Error("R\xE9serv\xE9 aux administrateurs de ce projet.");
+    return withLock(() => {
+      const next = change(readFields(p.ss));
+      writeRows(p.ss, FIELDS_SHEET, FIELDS_HEADERS, next.map(fieldRow));
+      return next;
+    });
+  }
+  function saveField(code, input) {
+    return changeFields(code, (fields) => upsertField(fields, input || { name: "" }, fieldId));
+  }
+  function moveField2(code, id, delta) {
+    return changeFields(code, (fields) => moveField(fields, String(id || ""), Number(delta) || 0));
+  }
+  function deleteField(code, id) {
+    return changeFields(code, (fields) => fields.filter((f) => f.id !== id));
   }
 
   // src/service/tasks.ts
@@ -10233,6 +11218,11 @@ ${stack}`
   }
   function activityRepo(workbookId) {
     return new SheetRepository(workbookId, ACTIVITY_SHEET, ACTIVITY_SCHEMA, () => shortId("A"));
+  }
+  function fieldsPatch(input, current, fields) {
+    if (!input.fields) return {};
+    const merged = mergeValues(fields(), readValues(current && current.customFields), input.fields);
+    return { customFields: Object.keys(merged).length ? merged : null };
   }
   function editable(code) {
     const p = openProject(code);
@@ -10256,7 +11246,7 @@ ${stack}`
     tree.children.forEach((_kids, id) => {
       rollups[id] = rollup(tree, id, day);
     });
-    return { project, tasks, tags: readTags(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+    return { project, tasks, tags: readTags(p.ss), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
   }
   function loadTree(repo) {
     const tasks = repo.findAll();
@@ -10287,7 +11277,7 @@ ${stack}`
     });
   }
   function createTask(code, input) {
-    const { workbookId, cal } = editable(code);
+    const { workbookId, ss, cal } = editable(code);
     return withLock(() => {
       const repo = tasksRepo(workbookId);
       const { tasks, tree } = loadTree(repo);
@@ -10299,6 +11289,7 @@ ${stack}`
       const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;
       const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: "Not started", priority: "", ...input, title: input.title }), input, void 0, tasks, inPlanning, cal), inPlanning);
       if (rule) Object.assign(patch, seriesPatch(rule, cal));
+      Object.assign(patch, fieldsPatch(input, void 0, () => readFields(ss)));
       const parentEntity = parent ? tasks.find((t) => t.id === parent.id) : void 0;
       const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
       const by = me();
@@ -10322,7 +11313,7 @@ ${stack}`
     });
   }
   function updateTask(code, id, input) {
-    const { workbookId, cal } = editable(code);
+    const { workbookId, ss, cal } = editable(code);
     return withLock(() => {
       const repo = tasksRepo(workbookId);
       const current = repo.findById(id);
@@ -10335,6 +11326,8 @@ ${stack}`
       const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
       if (rule) Object.assign(patch, seriesPatch(rule, cal));
       else if (hasRecurrence && isSeriesRule(current.recurrence)) Object.assign(patch, { recurrence: null, frequency: "" });
+      let fieldDefs = [];
+      Object.assign(patch, fieldsPatch(input, current, () => fieldDefs = readFields(ss)));
       const start = patch.start !== void 0 ? patch.start : current.start;
       const end = patch.end !== void 0 ? patch.end : current.end;
       if (start && end && end < start) throw new Error("La fin ne peut pas pr\xE9c\xE9der le d\xE9but.");
@@ -10354,6 +11347,9 @@ ${stack}`
       const by = me();
       const updated = repo.update(id, { ...patch, updatedBy: by });
       const log = trackedChanges(current, patch).map((change) => ({ taskId: id, change }));
+      if (patch.customFields !== void 0) {
+        valueChanges(fieldDefs, readValues(current.customFields), readValues(patch.customFields)).forEach((change) => log.push({ taskId: id, change }));
+      }
       const datesChanged = updated.start !== current.start || updated.end !== current.end;
       const linksChanged = (updated.dependencies || []).join(",") !== linksBefore;
       const lockChanged = isLocked(current) !== isLocked(updated) || !!current.milestone !== !!updated.milestone;
@@ -11117,6 +12113,18 @@ ${stack}`
     deleteTag(code, id) {
       return deleteTag(code, id);
     },
+    listFields(code) {
+      return listFields(code);
+    },
+    saveField(code, input) {
+      return saveField(code, input);
+    },
+    moveField(code, id, delta) {
+      return moveField2(code, id, delta);
+    },
+    deleteField(code, id) {
+      return deleteField(code, id);
+    },
     listVersions(code) {
       return listVersions(code);
     },
@@ -11164,6 +12172,7 @@ function api_saveMember(code, input) { return App.api.saveMember(code, input); }
 function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }
 function api_listUsers() { return App.api.listUsers(); }
 function api_saveUser(input) { return App.api.saveUser(input); }
+function api_saveProjectSettings(code, input) { return App.api.saveProjectSettings(code, input); }
 function api_checkWorkbooks(apply) { return App.api.checkWorkbooks(apply); }
 function api_getBoard(code) { return App.api.getBoard(code); }
 function api_createTask(code, input) { return App.api.createTask(code, input); }
@@ -11178,6 +12187,10 @@ function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }
 function api_listTags(code) { return App.api.listTags(code); }
 function api_saveTag(code, input) { return App.api.saveTag(code, input); }
 function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }
+function api_listFields(code) { return App.api.listFields(code); }
+function api_saveField(code, input) { return App.api.saveField(code, input); }
+function api_moveField(code, id, delta) { return App.api.moveField(code, id, delta); }
+function api_deleteField(code, id) { return App.api.deleteField(code, id); }
 function api_listVersions(code) { return App.api.listVersions(code); }
 function api_getVersion(code, id) { return App.api.getVersion(code, id); }
 function api_freezeVersion(code, input) { return App.api.freezeVersion(code, input); }
