@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 85b391c — 2026-10-26T14:47:20.882Z
+ * Build   : b1c5b45 — 2026-10-26T15:06:43.529Z
  */
-var BUILD_INFO = { sha: '85b391c', date: '2026-10-26T14:47:20.882Z' };
+var BUILD_INFO = { sha: 'b1c5b45', date: '2026-10-26T15:06:43.529Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -41,6 +41,7 @@ var App = (() => {
       onerror="this.onerror=null;this.href='https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.css';">
 <style>/*__CSS__*/</style>
 <style>/*__GANTT_CSS__*/</style>
+<style>/*__NETWORK_CSS__*/</style>
 </head>
 <body>
 <header>
@@ -76,6 +77,7 @@ var App = (() => {
     <div class="view-toggle">
       <button id="btnKanbanView" class="active" data-view="kanban">Kanban</button>
       <button id="btnGanttView" data-view="gantt">Gantt</button>
+      <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
     </div>
 
     <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">\u27F3</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
@@ -128,6 +130,7 @@ var App = (() => {
   <div id="emptyState" class="empty-state" hidden></div>
   <div id="kanbanView" class="kanban-board"></div>
   <div id="ganttView" class="gantt-view" hidden></div>
+  <div id="networkView" class="network-view" hidden></div>
 </main>
 
 <!-- D\xE9tail d'une carte, \xE0 la ClickUp : champs \xE0 gauche, Activit\xE9 \xE0 droite. -->
@@ -378,6 +381,7 @@ var App = (() => {
 <\/script>
 <script>/*__BOOT__*/<\/script>
 <script>/*__GANTT_JS__*/<\/script>
+<script>/*__NETWORK_JS__*/<\/script>
 <script>/*__JS__*/<\/script>
 </body>
 </html>
@@ -2387,6 +2391,8 @@ const STRINGS = {
     'busy.saving': 'Enregistrement\u2026',
     'toast.error': 'Erreur : {message}',
     'gantt.unavailable': 'Le Gantt n\\'a pas pu se charger (biblioth\xE8que bloqu\xE9e ?).',
+    'view.network': 'Graphe',
+    'view.networkTitle': 'D\xE9pendances entre les t\xE2ches au planning, chemin critique en rouge',
     'gtasks.pushed': '{count} envoy\xE9e(s) dans Google Tasks.',
     'gtasks.inbox': '{count} t\xE2che(s) \xE0 trier.',
     'inbox.title': '\xC0 trier',
@@ -2632,6 +2638,8 @@ const STRINGS = {
     'busy.saving': 'Saving\u2026',
     'toast.error': 'Error: {message}',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
+    'view.network': 'Graph',
+    'view.networkTitle': 'Dependencies between planned tasks, critical path in red',
     'gtasks.pushed': '{count} sent to Google Tasks.',
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
@@ -2700,6 +2708,7 @@ function setLang(lang) {
   applyTranslations();
   fillStateSelect();
   if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
+  if (networkMounted) unmountNetwork(); // le graphe aussi
   if (board) { renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }
@@ -2771,6 +2780,7 @@ let board = null;
 let tree = { byId: new Map(), children: new Map(), roots: [] };
 let currentView = 'kanban';
 let ganttMounted = false;
+let networkMounted = false;
 let draggedId = null;
 /** Cartes d\xE9pli\xE9es une \xE0 une en mode repli\xE9 (clic sur le compteur). */
 const openedCards = new Set();
@@ -2989,6 +2999,7 @@ function openProject(code) {
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet \xE0 l'autre
+  if (networkMounted) unmountNetwork();
   clearFilters();
   openedCards.clear();
   return loadBoard(true);
@@ -3050,6 +3061,7 @@ function showEmpty(message, buttons) {
   document.getElementById('boardTools').hidden = true;
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
+  document.getElementById('networkView').hidden = true;
   const box = document.getElementById('emptyState');
   box.classList.remove('setup');
   box.innerHTML = \`<p>\${escapeHtml(message)}</p>\`;
@@ -3448,23 +3460,27 @@ function drillParent() {
 function render() {
   if (!board) return;
   if (currentView === 'gantt') renderGantt();
+  else if (currentView === 'network') renderNetwork();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (view !== 'gantt') view = 'kanban';
+  if (view !== 'gantt' && view !== 'network') view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   prefs.view = view;
   savePrefs();
   document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
+  document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
   document.getElementById('ganttView').hidden = view !== 'gantt';
-  // Les r\xE9glages propres au Kanban n'ont pas de sens dans le Gantt.
+  document.getElementById('networkView').hidden = view !== 'network';
+  // Les r\xE9glages propres au Kanban n'ont pas de sens dans le Gantt ni le graphe.
   document.getElementById('subtaskMode').hidden = view !== 'kanban';
   document.getElementById('sortSelect').hidden = view !== 'kanban';
   if (view !== 'gantt' && ganttMounted) unmountGantt();
+  if (view !== 'network' && networkMounted) unmountNetwork();
   render();
 }
 
@@ -3692,6 +3708,30 @@ function renderGantt() {
   }
   const visible = Object.assign({}, board, { tasks });
   G.render(visible);
+}
+
+// --- Graphe des d\xE9pendances ------------------------------------------------------
+
+/** Lecture seule : un clic ouvre la carte, les liens se r\xE8glent dans le Gantt. */
+function renderNetwork() {
+  const N = window.ProjectsNetwork;
+  const box = document.getElementById('networkView');
+  if (!N || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
+  if (!networkMounted) {
+    N.mount(box, { lang: currentLang, onOpen: id => openTask(id) });
+    networkMounted = true;
+  }
+  let keep = null;
+  if (hasActiveFilters()) {
+    keep = {};
+    board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
+  }
+  N.render(board, keep);
+}
+
+function unmountNetwork() {
+  if (window.ProjectsNetwork) window.ProjectsNetwork.unmount();
+  networkMounted = false;
 }
 
 // --- Versions fig\xE9es du planning (D-027) ------------------------------------------
@@ -5240,6 +5280,7 @@ function wireEvents() {
   document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
+  document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
   document.getElementById('btnFromTemplate').addEventListener('click', openTemplates);
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
@@ -7854,6 +7895,687 @@ boot();
   }
 
   root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+
+  // src/ui/network.css
+  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font: 12px/1.4 inherit;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
+
+  // src/ui/network.js
+  var network_default2 = `// Vue \xAB Graphe \xBB de projects : les d\xE9pendances entre t\xE2ches, \xE0 la mani\xE8re du
+// Diagramme r\xE9seau de MS Project. Lecture seule : les liens se posent et se
+// r\xE8glent dans le Gantt (D-031). Contrat avec client.js :
+//
+//   window.ProjectsNetwork.mount(container, {
+//     lang,          // 'fr' | 'en'
+//     onOpen(id)     // ouvre le d\xE9tail de la carte
+//   });
+//   window.ProjectsNetwork.render(board, keep);  // keep = {id: true} des t\xE2ches trouv\xE9es par
+//                                                //   les filtres, null sans filtre
+//   window.ProjectsNetwork.unmount();
+//
+// R\xE8gles :
+// - un n\u0153ud par t\xE2che \xAB Au planning \xBB sans enfant au planning (une feuille du
+//   Gantt) ; les t\xE2ches parentes ne sont pas des n\u0153uds, comme dans MS Project
+//   par d\xE9faut. Un lien pos\xE9 sur une t\xE2che parente part de ses derni\xE8res
+//   feuilles (celles sans suivante dans la branche) et arrive sur ses
+//   premi\xE8res ; il est trac\xE9 en pointill\xE9 ;
+// - colonnes de gauche \xE0 droite par rang de d\xE9pendance (le plus long chemin
+//   depuis une t\xE2che sans pr\xE9c\xE9dente). Disposition calcul\xE9e ici, pas par
+//   vis-network : elle est stable d'un rendu \xE0 l'autre et test\xE9e ;
+//   un r\xE9glage \xAB Disposition : Libre \xBB laisse la physique de vis-network placer
+//   les n\u0153uds (en partant des rangs) et permet de les d\xE9placer \xE0 la souris ;
+// - chemin critique en rouge, calcul\xE9 par le Gantt (ProjectsGanttMap.computeCriticalPath) ;
+// - avec un filtre, les t\xE2ches trouv\xE9es sont montr\xE9es, plus leurs pr\xE9c\xE9dentes
+//   et suivantes directes en gris\xE9, pour que les cha\xEEnes ne paraissent pas cass\xE9es ;
+// - les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante (\xAB extr\xE9mit\xE9s ouvertes \xBB) sont
+//   compt\xE9es : ce sont elles qui faussent le chemin critique.
+//
+// La biblioth\xE8que de dessin (vis-network, version fig\xE9e ci-dessous) n'est
+// charg\xE9e qu'\xE0 la premi\xE8re ouverture de la vue, depuis jsDelivr puis unpkg en
+// secours, comme DHTMLX pour le Gantt.
+//
+// La premi\xE8re partie (ProjectsNetworkMap) est pure, pour \xEAtre test\xE9e hors
+// navigateur (network-map.test.ts). Ce fichier est ins\xE9r\xE9 tel quel dans la
+// page (loader "text" d'esbuild), il n'est pas un module.
+(function (root) {
+  'use strict';
+
+  // ======================================================================
+  // Partie pure : lignes du Gantt -> n\u0153uds et liens du graphe.
+  // ======================================================================
+
+  var LINK_TYPES = ['FS', 'SS', 'FF', 'SF']; // m\xEAme ordre que gantt.js (type DHTMLX '0' \u2026 '3')
+  var COL_WIDTH = 250;
+  var ROW_HEIGHT = 96;
+  var LOOSE_COLUMNS = 4; // t\xE2ches sans aucun lien : rang\xE9es en grille sous le graphe
+
+  var STRINGS = {
+    fr: {
+      fit: 'Ajuster',
+      fitTitle: 'Voir tout le graphe',
+      openEnds: 'Extr\xE9mit\xE9s ouvertes',
+      openEndsTitle: 'Entourer les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante',
+      layout: 'Disposition',
+      layoutTitle: 'Rangs : colonnes dans l\\'ordre des d\xE9pendances. Libre : les n\u0153uds se placent d\\'eux-m\xEAmes et se d\xE9placent \xE0 la souris',
+      layoutRanks: 'Rangs',
+      layoutFree: 'Libre',
+      exportPng: 'Image PNG',
+      exportTitle: 'Enregistrer le graphe affich\xE9 en image PNG',
+      stats: '{tasks} t\xE2che(s) \xB7 {links} lien(s)',
+      noPred: '{count} sans pr\xE9c\xE9dente',
+      noSucc: '{count} sans suivante',
+      loose: '{count} sans lien',
+      legendCritical: 'Chemin critique',
+      legendParent: 'Lien pos\xE9 sur une t\xE2che parente',
+      legendContext: 'Hors filtre (pr\xE9c\xE9dente ou suivante)',
+      empty: 'Aucune t\xE2che au planning. Cochez \xAB Au planning \xBB sur des cartes pour les voir ici.',
+      loading: 'Chargement du graphe\u2026',
+      unavailable: 'Le graphe n\\'a pas pu se charger (biblioth\xE8que bloqu\xE9e ?).',
+      undated: 'non dat\xE9e',
+      days: '{n} j',
+      milestone: 'Jalon',
+      tipNoPred: 'Aucune t\xE2che pr\xE9c\xE9dente',
+      tipNoSucc: 'Aucune t\xE2che suivante',
+      tipCritical: 'Sur le chemin critique',
+      tipOpen: 'Cliquer pour ouvrir la fiche'
+    },
+    en: {
+      fit: 'Fit',
+      fitTitle: 'Show the whole graph',
+      openEnds: 'Open ends',
+      openEndsTitle: 'Circle tasks with no predecessor or no successor',
+      layout: 'Layout',
+      layoutTitle: 'Ranks: columns in dependency order. Free: nodes settle by themselves and can be dragged',
+      layoutRanks: 'Ranks',
+      layoutFree: 'Free',
+      exportPng: 'PNG image',
+      exportTitle: 'Save the graph as shown as a PNG image',
+      stats: '{tasks} task(s) \xB7 {links} link(s)',
+      noPred: '{count} with no predecessor',
+      noSucc: '{count} with no successor',
+      loose: '{count} with no link',
+      legendCritical: 'Critical path',
+      legendParent: 'Link set on a parent task',
+      legendContext: 'Outside the filter (predecessor or successor)',
+      empty: 'No task in the planning. Tick "In planning" on cards to see them here.',
+      loading: 'Loading the graph\u2026',
+      unavailable: 'The graph could not load (library blocked?).',
+      undated: 'no dates',
+      days: '{n} d',
+      milestone: 'Milestone',
+      tipNoPred: 'No predecessor',
+      tipNoSucc: 'No successor',
+      tipCritical: 'On the critical path',
+      tipOpen: 'Click to open the card'
+    }
+  };
+
+  function translate(lang, key, vars) {
+    var s = (STRINGS[lang] || STRINGS.fr)[key] || STRINGS.fr[key] || key;
+    Object.keys(vars || {}).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); });
+    return s;
+  }
+
+  function linkLabel(type, lag) {
+    var t = LINK_TYPES[Number(type)] || 'FS';
+    lag = Math.round(Number(lag) || 0);
+    if (t === 'FS' && !lag) return '';
+    return t + (lag ? (lag > 0 ? '+' : '') + lag : '');
+  }
+
+  /**
+   * mapped : sortie de ProjectsGanttMap.mapBoard ; critical : sortie de
+   * computeCriticalPath (ou null) ; keep : {id: true} des t\xE2ches trouv\xE9es
+   * par les filtres, null sans filtre.
+   *
+   * Renvoie { nodes, edges, stats } :
+   * - nodes : { id, row, rank, x, y, critical, context, noPred, noSucc, loose } ;
+   * - edges : { id, from, to, label, critical, viaParent } ;
+   * - stats : { tasks, links, noPred, noSucc, loose } sur les t\xE2ches montr\xE9es.
+   * Les extr\xE9mit\xE9s ouvertes sont jug\xE9es sur tous les liens, filtre ou non.
+   */
+  function buildNetwork(mapped, critical, keep) {
+    var rows = (mapped && mapped.rows) || [];
+    var links = (mapped && mapped.links) || [];
+    var byId = {};
+    var kids = {};
+    rows.forEach(function (r) {
+      byId[r.id] = r;
+      if (r.parent) (kids[r.parent] = kids[r.parent] || []).push(r.id);
+    });
+    var isLeaf = function (id) { return !!byId[id] && !(kids[id] && kids[id].length); };
+    var leaves = rows.filter(function (r) { return isLeaf(r.id); });
+
+    var leavesOf = function (id) {
+      var out = [];
+      var stack = [id];
+      var seen = {};
+      while (stack.length) {
+        var cur = stack.pop();
+        if (seen[cur]) continue;
+        seen[cur] = true;
+        if (isLeaf(cur)) out.push(cur);
+        else Array.prototype.push.apply(stack, kids[cur] || []);
+      }
+      return out;
+    };
+
+    // Premi\xE8res (ou derni\xE8res) feuilles d'une branche : celles sans pr\xE9c\xE9dente
+    // (ou sans suivante) dans la branche elle-m\xEAme.
+    var ends = function (id, hasLink) {
+      var all = leavesOf(id);
+      var inBranch = {};
+      all.forEach(function (x) { inBranch[x] = true; });
+      var inside = function (x) {
+        return links.some(function (l) {
+          return hasLink === 'succ' ? l.source === x && inBranch[l.target] : l.target === x && inBranch[l.source];
+        });
+      };
+      var picked = all.filter(function (x) { return !inside(x); });
+      return picked.length ? picked : all; // boucle dans la branche : toutes
+    };
+
+    // Liens d\xE9pli\xE9s jusqu'aux feuilles, sans doublon.
+    var edges = [];
+    var edgeKey = {};
+    links.forEach(function (l) {
+      if (!byId[l.source] || !byId[l.target]) return;
+      var viaParent = !isLeaf(l.source) || !isLeaf(l.target);
+      var froms = isLeaf(l.source) ? [l.source] : ends(l.source, 'succ');
+      var tos = isLeaf(l.target) ? [l.target] : ends(l.target, 'pred');
+      froms.forEach(function (a) {
+        tos.forEach(function (b) {
+          if (a === b || edgeKey[a + '>' + b]) return;
+          edgeKey[a + '>' + b] = true;
+          edges.push({
+            id: a + '__' + b,
+            from: a,
+            to: b,
+            label: linkLabel(l.type, l.lag),
+            critical: !!(critical && critical.links && critical.links[l.id] && critical.tasks[a] && critical.tasks[b]),
+            viaParent: viaParent
+          });
+        });
+      });
+    });
+
+    var preds = {};
+    var succs = {};
+    edges.forEach(function (e) {
+      (preds[e.to] = preds[e.to] || []).push(e.from);
+      (succs[e.from] = succs[e.from] || []).push(e.to);
+    });
+
+    // T\xE2ches montr\xE9es : trouv\xE9es par le filtre (elles, ou une t\xE2che parente
+    // trouv\xE9e), puis leurs voisines directes en contexte.
+    var shown = {};
+    var context = {};
+    var matched = function (id) {
+      for (var p = id; p && byId[p]; p = byId[p].parent) if (keep[p]) return true;
+      return false;
+    };
+    leaves.forEach(function (r) { if (!keep || matched(r.id)) shown[r.id] = true; });
+    if (keep) {
+      Object.keys(shown).forEach(function (id) {
+        (preds[id] || []).concat(succs[id] || []).forEach(function (n) {
+          if (!shown[n]) context[n] = true;
+        });
+      });
+      Object.keys(context).forEach(function (id) { shown[id] = true; });
+    }
+    var shownEdges = edges.filter(function (e) {
+      // Deux voisines en contexte ne sont pas reli\xE9es entre elles : ce lien sort du filtre.
+      return shown[e.from] && shown[e.to] && !(context[e.from] && context[e.to]);
+    });
+
+    // Rang : plus long chemin depuis une t\xE2che sans pr\xE9c\xE9dente (liens montr\xE9s).
+    var shownPreds = {};
+    var shownSuccs = {};
+    shownEdges.forEach(function (e) {
+      (shownPreds[e.to] = shownPreds[e.to] || []).push(e.from);
+      (shownSuccs[e.from] = shownSuccs[e.from] || []).push(e.to);
+    });
+    var rank = {};
+    var onStack = {};
+    var rankOf = function (id) {
+      if (rank[id] !== undefined) return rank[id];
+      if (onStack[id]) return 0; // boucle (le Gantt les refuse) : coup\xE9e
+      onStack[id] = true;
+      var r = 0;
+      (shownPreds[id] || []).forEach(function (p) { r = Math.max(r, rankOf(p) + 1); });
+      delete onStack[id];
+      rank[id] = r;
+      return r;
+    };
+
+    var order = {};
+    leaves.forEach(function (r, i) { order[r.id] = i; }); // ordre du Gantt : les lots restent group\xE9s
+    var linked = leaves.filter(function (r) { return shown[r.id] && (shownPreds[r.id] || shownSuccs[r.id]); });
+    var loose = leaves.filter(function (r) { return shown[r.id] && !shownPreds[r.id] && !shownSuccs[r.id]; });
+    linked.forEach(function (r) { rankOf(r.id); });
+
+    var columns = [];
+    linked.forEach(function (r) { (columns[rank[r.id]] = columns[rank[r.id]] || []).push(r.id); });
+    for (var c = 0; c < columns.length; c++) if (!columns[c]) columns[c] = [];
+
+    // Ordre dans chaque colonne : moyenne des positions des voisines (barycentre),
+    // de gauche \xE0 droite puis de droite \xE0 gauche, deux fois. \xC0 \xE9galit\xE9, l'ordre du Gantt.
+    var pos = {};
+    columns.forEach(function (col) { col.sort(function (a, b) { return order[a] - order[b]; }); });
+    var place = function (col) { col.forEach(function (id, i) { pos[id] = i; }); };
+    columns.forEach(place);
+    var bary = function (id, neighbours) {
+      var list = (neighbours[id] || []).filter(function (n) { return pos[n] !== undefined; });
+      if (!list.length) return null;
+      return list.reduce(function (s, n) { return s + pos[n]; }, 0) / list.length;
+    };
+    var sweep = function (col, neighbours) {
+      var key = {};
+      col.forEach(function (id) { var b = bary(id, neighbours); key[id] = b === null ? pos[id] : b; });
+      col.sort(function (a, b) { return key[a] - key[b] || order[a] - order[b]; });
+      place(col);
+    };
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 1; i < columns.length; i++) sweep(columns[i], shownPreds);
+      for (var j = columns.length - 2; j >= 0; j--) sweep(columns[j], shownSuccs);
+    }
+
+    // Hauteur : chaque n\u0153ud au plus pr\xE8s de ses pr\xE9c\xE9dentes, sans chevaucher
+    // le n\u0153ud du dessus ; une cha\xEEne simple reste donc sur une seule ligne.
+    var level = {};
+    var maxLevel = -1;
+    columns.forEach(function (col) {
+      var floor = -1;
+      col.forEach(function (id) {
+        var ps = (shownPreds[id] || []).filter(function (p) { return level[p] !== undefined; });
+        var wish = ps.length ? Math.round(ps.reduce(function (s, p) { return s + level[p]; }, 0) / ps.length) : floor + 1;
+        level[id] = Math.max(floor + 1, wish);
+        floor = level[id];
+        if (floor > maxLevel) maxLevel = floor;
+      });
+    });
+
+    var nodes = [];
+    var nodeOf = function (id, x, y) {
+      return {
+        id: id,
+        row: byId[id],
+        rank: rank[id] !== undefined ? rank[id] : -1,
+        x: x,
+        y: y,
+        critical: !!(critical && critical.tasks && critical.tasks[id]),
+        context: !!context[id],
+        noPred: !preds[id],
+        noSucc: !succs[id],
+        loose: !preds[id] && !succs[id]
+      };
+    };
+    linked.forEach(function (r) { nodes.push(nodeOf(r.id, rank[r.id] * COL_WIDTH, level[r.id] * ROW_HEIGHT)); });
+    var looseTop = maxLevel + (linked.length ? 2 : 0);
+    var width = Math.max(LOOSE_COLUMNS, columns.length);
+    loose.forEach(function (r, k) {
+      nodes.push(nodeOf(r.id, (k % width) * COL_WIDTH, (looseTop + Math.floor(k / width)) * ROW_HEIGHT));
+    });
+
+    var mine = nodes.filter(function (n) { return !n.context; });
+    return {
+      nodes: nodes,
+      edges: shownEdges,
+      stats: {
+        tasks: mine.length,
+        links: shownEdges.length,
+        noPred: mine.filter(function (n) { return n.noPred && !n.loose; }).length,
+        noSucc: mine.filter(function (n) { return n.noSucc && !n.loose; }).length,
+        loose: mine.filter(function (n) { return n.loose; }).length
+      }
+    };
+  }
+
+  function shortDate(iso) {
+    var m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] : '';
+  }
+
+  /**
+   * Neutralise ce que le mode \xAB html \xBB des libell\xE9s de vis-network lirait comme
+   * balise (<b>, <i>, <code> et leurs fermetures) : une espace sans largeur apr\xE8s
+   * le \xAB < \xBB. Ses entit\xE9s (&lt;, &amp;) ne sont pas d\xE9cod\xE9es en 10.1.2, on n'en
+   * met donc pas ; un \xAB < \xBB ou un \xAB & \xBB isol\xE9 s'affiche tel quel.
+   */
+  function escLabel(s) {
+    return String(s == null ? '' : s).replace(/<(?=\\/?(?:b|i|code)>)/gi, '<\\u200b');
+  }
+
+  function cut(s, n) {
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n - 1) + '\u2026' : s;
+  }
+
+  /** Texte du n\u0153ud : titre, dates et dur\xE9e, responsable et avancement. */
+  function nodeLabel(node, lang) {
+    var r = node.row;
+    var lines = [];
+    lines.push('<b>' + (r.kind === 'milestone' ? '\u25C6 ' : '') + escLabel(cut(r.text, 60)) + '</b>');
+    if (r.unscheduled) lines.push('<i>' + escLabel(translate(lang, 'undated')) + '</i>');
+    else if (r.kind === 'milestone') lines.push(shortDate(r.start));
+    else {
+      var end = r.endExclusive ? new Date(Date.parse(r.endExclusive + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10) : r.start;
+      lines.push(shortDate(r.start) + ' \u2192 ' + shortDate(end) + ' \xB7 ' + translate(lang, 'days', { n: r.days }));
+    }
+    var who = (r.owners || [])[0] || '';
+    var bits = [];
+    if (who) bits.push(escLabel(cut(who, 24)));
+    if (r.kind !== 'milestone') bits.push((Number(r.progress) || 0) + ' %');
+    if (bits.length) lines.push(bits.join(' \xB7 '));
+    return lines.join('\\n');
+  }
+
+  /** Infobulle (texte brut). */
+  function nodeTip(node, lang) {
+    var out = [node.row.text];
+    if (node.row.kind === 'milestone') out.push(translate(lang, 'milestone'));
+    if (node.critical) out.push(translate(lang, 'tipCritical'));
+    if (node.noPred) out.push(translate(lang, 'tipNoPred'));
+    if (node.noSucc) out.push(translate(lang, 'tipNoSucc'));
+    out.push(translate(lang, 'tipOpen'));
+    return out.join('\\n');
+  }
+
+  root.ProjectsNetworkMap = {
+    buildNetwork: buildNetwork,
+    nodeLabel: nodeLabel,
+    nodeTip: nodeTip,
+    linkLabel: linkLabel,
+    translate: translate,
+    COL_WIDTH: COL_WIDTH,
+    ROW_HEIGHT: ROW_HEIGHT
+  };
+
+  if (typeof document === 'undefined') return; // hors navigateur (tests) : la partie pure suffit
+
+  // ======================================================================
+  // Partie navigateur : vis-network.
+  // ======================================================================
+
+  var VIS_VERSION = '10.1.2';
+  var VIS_SOURCES = [
+    'https://cdn.jsdelivr.net/npm/vis-network@' + VIS_VERSION + '/standalone/umd/vis-network.min.js',
+    'https://unpkg.com/vis-network@' + VIS_VERSION + '/standalone/umd/vis-network.min.js'
+  ];
+  var OPEN_ENDS_KEY = 'projects.network.openEnds';
+  var FREE_KEY = 'projects.network.free';
+  var CRITICAL = '#e34948';
+  var OPEN_END = '#f5a524';
+  var EDGE = '#8590a2';
+  var CONTEXT = '#c1c7d0';
+  var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // celle de la page : un canvas ne conna\xEEt pas \xAB inherit \xBB
+
+  var state = null;
+  var libPromise = null;
+
+  function loadLib() {
+    if (root.vis && root.vis.Network) return Promise.resolve(root.vis);
+    if (libPromise) return libPromise;
+    libPromise = new Promise(function (resolve, reject) {
+      var tryAt = function (i) {
+        if (i >= VIS_SOURCES.length) { libPromise = null; reject(new Error('vis-network')); return; }
+        var s = document.createElement('script');
+        s.src = VIS_SOURCES[i];
+        s.onload = function () { if (root.vis && root.vis.Network) resolve(root.vis); else tryAt(i + 1); };
+        s.onerror = function () { s.remove(); tryAt(i + 1); };
+        document.head.appendChild(s);
+      };
+      tryAt(0);
+    });
+    return libPromise;
+  }
+
+  function t(key, vars) { return translate(state ? state.lang : 'fr', key, vars); }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function readFlag(key) {
+    try { return window.localStorage.getItem(key) === '1'; } catch (e) { return false; }
+  }
+
+  function writeFlag(key, on) {
+    try { window.localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* sans importance */ }
+  }
+
+  function mount(container, opts) {
+    unmount();
+    container.innerHTML =
+      '<div class="pn-root pg-host">' +
+        '<div class="pg-toolbar pn-toolbar">' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pn-action="fit" title="' + esc(translate(opts.lang, 'fitTitle')) + '">\u2922 ' + esc(translate(opts.lang, 'fit')) + '</button>' +
+          '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="open-ends" aria-pressed="false" title="' + esc(translate(opts.lang, 'openEndsTitle')) + '">' + esc(translate(opts.lang, 'openEnds')) + '</button>' +
+          '<label class="pg-color-by" title="' + esc(translate(opts.lang, 'layoutTitle')) + '">' + esc(translate(opts.lang, 'layout')) +
+            '<select data-pn-layout>' +
+              '<option value="ranks">' + esc(translate(opts.lang, 'layoutRanks')) + '</option>' +
+              '<option value="free">' + esc(translate(opts.lang, 'layoutFree')) + '</option>' +
+            '</select>' +
+          '</label>' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">\u2913 ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
+          '<span class="pn-stats"></span>' +
+          '<span class="pn-legend">' +
+            '<span><i class="pn-swatch pn-swatch-critical"></i>' + esc(translate(opts.lang, 'legendCritical')) + '</span>' +
+            '<span><i class="pn-swatch pn-swatch-parent"></i>' + esc(translate(opts.lang, 'legendParent')) + '</span>' +
+            '<span class="pn-legend-context" hidden><i class="pn-swatch pn-swatch-context"></i>' + esc(translate(opts.lang, 'legendContext')) + '</span>' +
+          '</span>' +
+        '</div>' +
+        '<div class="pn-canvas"></div>' +
+        '<div class="pn-message" hidden></div>' +
+      '</div>';
+    state = {
+      lang: opts.lang || 'fr',
+      onOpen: opts.onOpen || function () {},
+      container: container,
+      canvasEl: container.querySelector('.pn-canvas'),
+      messageEl: container.querySelector('.pn-message'),
+      network: null,
+      board: null,
+      keep: null,
+      keepKey: '',
+      openEnds: readFlag(OPEN_ENDS_KEY),
+      free: readFlag(FREE_KEY),
+      fitted: false,
+      projectCode: ''
+    };
+    syncOpenEndsButton();
+    container.querySelector('.pn-toolbar').addEventListener('click', onToolbar);
+    var layout = container.querySelector('[data-pn-layout]');
+    layout.value = state.free ? 'free' : 'ranks';
+    layout.addEventListener('change', function () {
+      if (!state) return;
+      state.free = layout.value === 'free';
+      writeFlag(FREE_KEY, state.free);
+      // Physique ou non : options de construction, on repart d'un graphe neuf.
+      if (state.network) { state.network.destroy(); state.network = null; }
+      state.fitted = false;
+      draw();
+    });
+  }
+
+  function onToolbar(e) {
+    var btn = e.target.closest('[data-pn-action]');
+    if (!btn || !state) return;
+    var action = btn.getAttribute('data-pn-action');
+    if (action === 'fit' && state.network) state.network.fit({ animation: false });
+    if (action === 'open-ends') {
+      state.openEnds = !state.openEnds;
+      writeFlag(OPEN_ENDS_KEY, state.openEnds);
+      syncOpenEndsButton();
+      draw();
+    }
+    if (action === 'export') exportPng();
+  }
+
+  function syncOpenEndsButton() {
+    var b = state.container.querySelector('[data-pn-action="open-ends"]');
+    b.classList.toggle('active', state.openEnds);
+    b.setAttribute('aria-pressed', state.openEnds ? 'true' : 'false');
+  }
+
+  function showMessage(text) {
+    state.messageEl.textContent = text || '';
+    state.messageEl.hidden = !text;
+  }
+
+  function render(board, keep) {
+    if (!state) return;
+    state.board = board;
+    state.keep = keep || null;
+    var keepKey = keep ? Object.keys(keep).sort().join(',') : '';
+    if (keepKey !== state.keepKey) { state.keepKey = keepKey; state.fitted = false; } // nouveau filtre : on recadre
+    var code = board && board.project ? board.project.code : '';
+    if (code !== state.projectCode) { state.projectCode = code; state.fitted = false; }
+    if (!(root.vis && root.vis.Network)) {
+      showMessage(t('loading'));
+      var mine = state;
+      loadLib().then(function () { if (state === mine) draw(); }, function () { if (state === mine) showMessage(t('unavailable')); });
+      return;
+    }
+    draw();
+  }
+
+  function visData() {
+    var G = root.ProjectsGanttMap;
+    var mapped = G.mapBoard(state.board);
+    var critical = G.computeCriticalPath(mapped);
+    var net = buildNetwork(mapped, critical, state.keep);
+    var lang = state.lang;
+    var nodes = net.nodes.map(function (n) {
+      var r = n.row;
+      var openEnd = state.openEnds && (n.noPred || n.noSucc);
+      // Hors filtre : gris\xE9, mais opaque (un n\u0153ud transparent laisse voir les liens qui passent dessous).
+      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : (r.color || EDGE);
+      return {
+        id: n.id,
+        x: n.x,
+        y: n.y,
+        label: nodeLabel(n, lang),
+        title: nodeTip(n, lang),
+        shape: r.kind === 'milestone' ? 'ellipse' : 'box',
+        margin: 10,
+        widthConstraint: { minimum: 150, maximum: 190 },
+        borderWidth: n.critical || openEnd ? 3 : 2,
+        shapeProperties: { borderRadius: 6, borderDashes: openEnd && !n.critical ? [6, 4] : false },
+        color: {
+          background: n.context ? '#f7f8f9' : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff'),
+          border: border,
+          highlight: { background: '#e9f2ff', border: border },
+          hover: { background: '#f7f8f9', border: border }
+        },
+        font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : '#172b4d' } },
+        context: n.context
+      };
+    });
+    var edges = net.edges.map(function (e) {
+      return {
+        id: e.id,
+        from: e.from,
+        to: e.to,
+        label: e.label || undefined,
+        arrows: { to: { enabled: true, scaleFactor: 0.6 } },
+        dashes: e.viaParent,
+        width: e.critical ? 2.5 : 1.2,
+        color: { color: e.critical ? CRITICAL : EDGE, highlight: e.critical ? CRITICAL : '#0c66e4', hover: e.critical ? CRITICAL : '#44546f', inherit: false },
+        font: { size: 11, face: FONT, color: '#44546f', strokeWidth: 0, background: '#ffffff', align: 'horizontal' },
+        smooth: { enabled: true, type: 'cubicBezier', forceDirection: 'horizontal', roundness: 0.45 }
+      };
+    });
+    return { net: net, nodes: nodes, edges: edges };
+  }
+
+  function draw() {
+    if (!state || !state.board || !(root.vis && root.vis.Network)) return;
+    var data = visData();
+    var stats = data.net.stats;
+    var parts = [t('stats', { tasks: stats.tasks, links: stats.links })];
+    if (stats.noPred) parts.push(t('noPred', { count: stats.noPred }));
+    if (stats.noSucc) parts.push(t('noSucc', { count: stats.noSucc }));
+    if (stats.loose) parts.push(t('loose', { count: stats.loose }));
+    state.container.querySelector('.pn-stats').textContent = parts.join(' \xB7 ');
+    state.container.querySelector('.pn-legend-context').hidden = !data.nodes.some(function (n) { return n.context; });
+    if (!data.nodes.length) {
+      showMessage(t('empty'));
+      if (state.network) state.network.setData({ nodes: [], edges: [] });
+      return;
+    }
+    showMessage('');
+
+    var vis = root.vis;
+    var free = state.free;
+    if (free) {
+      // Libre : les rangs servent de point de d\xE9part, la physique de vis-network fait le reste ;
+      // un n\u0153ud d\xE9j\xE0 plac\xE9 (\xE0 la main ou par la physique) garde sa place d'un rendu \xE0 l'autre.
+      var placed = state.network ? state.network.getPositions() : {};
+      data.edges.forEach(function (e) { e.smooth = { enabled: true, type: 'continuous', roundness: 0.4 }; });
+      data.nodes.forEach(function (n) { if (placed[n.id]) { n.x = placed[n.id].x; n.y = placed[n.id].y; } });
+    }
+    if (!state.network) {
+      state.network = new vis.Network(state.canvasEl, { nodes: data.nodes, edges: data.edges }, {
+        autoResize: true,
+        physics: free
+          ? { enabled: true, solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -80, springLength: 180, avoidOverlap: 1 }, stabilization: { iterations: 300 } }
+          : false,
+        layout: { hierarchical: false, randomSeed: 1 },
+        interaction: { dragNodes: free, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
+        nodes: { fixed: !free },
+        edges: { selectionWidth: 1 }
+      });
+      if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) state.network.fit({ animation: false }); });
+      state.network.on('click', function (p) {
+        if (p.nodes && p.nodes.length && state) state.onOpen(p.nodes[0]);
+      });
+      state.network.once('afterDrawing', function () { if (state && state.network) state.network.fit({ animation: false }); });
+      state.fitted = true;
+      return;
+    }
+    // Nouveau rendu (\xE9criture, filtre\u2026) : on garde le cadrage de l'utilisateur.
+    var view = { position: state.network.getViewPosition(), scale: state.network.getScale() };
+    state.network.setData({ nodes: data.nodes, edges: data.edges });
+    if (state.fitted) state.network.moveTo({ position: view.position, scale: view.scale, animation: false });
+    else { state.network.fit({ animation: false }); state.fitted = true; }
+  }
+
+  /** Le graphe tel qu'affich\xE9, sur fond blanc (le canvas de vis-network est transparent). */
+  function exportPng() {
+    var src = state && state.canvasEl.querySelector('canvas');
+    if (!src) return;
+    var out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(src, 0, 0);
+    var name = (state.projectCode ? state.projectCode + '_' : '') + 'graphe.png';
+    out.toBlob(function (blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }, 'image/png');
+  }
+
+  function unmount() {
+    if (!state) return;
+    if (state.network) state.network.destroy();
+    state.container.innerHTML = '';
+    state = null;
+  }
+
+  root.ProjectsNetwork = { mount: mount, render: render, unmount: unmount };
 })(typeof window !== 'undefined' ? window : globalThis);
 `;
 
@@ -12475,7 +13197,7 @@ ${stack}`
       const admin = String(admin_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__ADMIN_CSS__*/", () => String(admin_default2)).replace("/*__ADMIN_JS__*/", () => String(admin_default3)).replace("/*__BOOT__*/", bootJs);
       return HtmlService.createHtmlOutput(admin).setTitle("MyAssistant-Projects \xB7 Administration").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
-    const page = String(ui_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__GANTT_CSS__*/", () => String(gantt_default)).replace("/*__GANTT_JS__*/", () => String(gantt_default2)).replace("/*__JS__*/", () => String(client_default)).replace("/*__BOOT__*/", bootJs);
+    const page = String(ui_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__GANTT_CSS__*/", () => String(gantt_default)).replace("/*__NETWORK_CSS__*/", () => String(network_default)).replace("/*__GANTT_JS__*/", () => String(gantt_default2)).replace("/*__NETWORK_JS__*/", () => String(network_default2)).replace("/*__JS__*/", () => String(client_default)).replace("/*__BOOT__*/", bootJs);
     return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Projects").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   var api = {
