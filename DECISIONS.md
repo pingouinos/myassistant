@@ -833,6 +833,38 @@ champs propres à un type de tâche (#187), édition d'un modèle en place.
 
 ---
 
+## D-035 — Vue « Graphe » des dépendances dans `projects`
+
+**Date** : 2026-10-26 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Graphe complet, après les champs » ; bibliothèque vis.js proposée par lui).
+
+Troisième vue à côté du Kanban et du Gantt, à la manière du Diagramme réseau de
+MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
+
+- Lecture seule : les liens se posent et se règlent dans le Gantt. Un clic sur un
+  nœud ouvre la fiche.
+- Un nœud par feuille « Au planning » (titre, dates, durée, responsable, avancement) ;
+  les tâches parentes ne sont pas des nœuds. Un lien posé sur une parente part de ses
+  dernières feuilles et arrive sur ses premières, tracé en pointillé. Jalons en ellipse.
+- Colonnes de gauche à droite par rang de dépendance (plus long chemin), ordre dans
+  la colonne par barycentre des voisines ; les tâches sans aucun lien sont rangées à
+  part, sous le graphe. Disposition calculée par `network.js` (partie pure, testée),
+  pas par la bibliothèque : stable d'un rendu à l'autre.
+- Réglage « Disposition » (retenu par navigateur) : Rangs par défaut, ou Libre (graphe
+  « network » de vis.js : physique activée en partant des rangs, nœuds déplaçables à la
+  souris, places gardées d'un rendu à l'autre tant que la vue reste ouverte).
+- Chemin critique en rouge, même calcul que le Gantt. Compteurs et bouton
+  « Extrémités ouvertes » pour les tâches sans précédente ou sans suivante.
+- Filtres appliqués : les tâches trouvées, plus leurs voisines directes en grisé.
+- Dessin par vis-network, version figée (10.1.2), chargée depuis jsDelivr (unpkg en
+  secours) à la première ouverture de la vue seulement, comme DHTMLX : rien de plus
+  dans le bundle.
+
+**Hors périmètre** : édition des liens dans le graphe, places des nœuds retenues
+d'une session à l'autre, tâches parentes en nœuds de synthèse, export PDF.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

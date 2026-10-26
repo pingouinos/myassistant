@@ -16,6 +16,10 @@ import ganttCss from './ui/gantt.css';
 // @ts-ignore
 import ganttJs from './ui/gantt.js';
 // @ts-ignore
+import networkCss from './ui/network.css';
+// @ts-ignore
+import networkJs from './ui/network.js';
+// @ts-ignore
 import adminHtml from './ui/admin.html';
 // @ts-ignore
 import adminCss from './ui/admin.css';
@@ -69,7 +73,9 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   const page = String(pageHtml)
     .replace('/*__CSS__*/', () => String(pageCss))
     .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
+    .replace('/*__NETWORK_CSS__*/', () => String(networkCss))
     .replace('/*__GANTT_JS__*/', () => String(ganttJs))
+    .replace('/*__NETWORK_JS__*/', () => String(networkJs))
     .replace('/*__JS__*/', () => String(pageJs))
     // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
     .replace('/*__BOOT__*/', bootJs);
