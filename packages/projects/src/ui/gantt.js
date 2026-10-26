@@ -1490,15 +1490,19 @@
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
 
+    // En capture : DHTMLX fait défiler la frise sur la molette (Ctrl compris) et
+    // arrête la propagation tant que l'ascenseur n'est pas en butée ; écouté en
+    // bulle, le zoom n'arrivait qu'en fin de course.
     listen(state.chart, 'wheel', function (e) {
       if (!e.target.closest('.gantt_task')) return;
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      e.stopPropagation();
       var now = Date.now();
       if (now - lastWheel < 220) return;
       lastWheel = now;
       changeZoom(e.deltaY > 0 ? 1 : -1);
-    }, { passive: false });
+    }, { passive: false, capture: true });
 
     listen(state.chart, 'mousedown', function (e) {
       if (e.button !== 0 || !e.target.closest('.gantt_task')) return;
