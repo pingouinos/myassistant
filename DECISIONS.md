@@ -786,6 +786,38 @@ donner tout de suite ses occurrences, planifiées. Limiter la poussée vers Goog
 **Hors périmètre** : motifs « le premier lundi du mois », annuel, et décalage des
 occurrences sur les jours fériés.
 
+## D-034 — Champs personnalisés par projet dans `projects`
+
+**Date** : 2026-10-26 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Oui, champs d'abord »). Première tranche ; l'issue #187 (types de tâches) reste
+ouverte, les tâches modèles viendront dans une tranche suivante.
+
+À la manière de ClickUp, chaque projet définit ses propres champs, proposés dans la
+fiche de toutes ses tâches.
+
+- Définition : onglet `Fields` du classeur projet (ID, nom, type, valeurs d'une liste,
+  « sur la carte »), une ligne par champ dans l'ordre d'affichage. Seuls les admins du
+  projet les créent, renomment, ordonnent ou retirent (Administration) ; les éditeurs
+  remplissent les valeurs, les lecteurs les voient.
+- Types : texte, nombre, date, liste à choix unique, case à cocher. Le type ne change
+  plus une fois le champ créé.
+- Valeurs : une seule colonne JSON `customFields` de Tasks (`{ id du champ: valeur }`),
+  étape 6 du modèle. Ajouter, renommer ou retirer un champ ne touche pas aux colonnes ;
+  un champ retiré n'est plus affiché mais ses valeurs restent dans le Sheet. Une valeur
+  de liste retirée depuis reste sur les tâches qui l'ont.
+- Affichage : section dans la fiche, pastilles sur la carte pour les champs « sur la
+  carte », recherche avancée par type (liste, nombre, date, case, texte). Changements
+  tracés dans l'Activité. Les occurrences d'une série (D-033) reprennent ses valeurs
+  à leur création.
+
+**Pourquoi une colonne JSON et pas une colonne par champ.** Les champs changent au fil
+du projet ; des colonnes créées et renommées à la volée feraient dériver les classeurs
+(voir `upgrades.ts`), alors que le JSON garde le modèle fixe. Le prix : les valeurs
+sont moins lisibles directement dans le Sheet.
+
+**Hors périmètre de cette tranche** : colonnes du Gantt, multi-choix, personne, URL,
+champs propres à un type de tâche (#187), tâches modèles.
+
 ---
 
 ## Points ouverts

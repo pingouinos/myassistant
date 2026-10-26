@@ -1,7 +1,7 @@
 /**
  * Occurrences d'une série (DECISIONS.md D-033) — cœur pur. Une occurrence
  * reprend de sa série le libellé numéroté, la description, les porteurs, les
- * tags, la priorité, la nature et la case « Au planning » ; elle est datée
+ * tags, la priorité, la nature, les champs personnalisés et la case « Au planning » ; elle est datée
  * par la règle (model/recurrence.ts) et commence « Not started ».
  */
 
@@ -43,6 +43,7 @@ export function occurrenceOf(
     sourceUrl: '',
     tasksAccount: '',
     links: series.links || '',
+    customFields: series.customFields ? { ...series.customFields } : null,
     createdBy: by,
     updatedBy: by,
     status: 'active'

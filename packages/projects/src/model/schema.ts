@@ -36,13 +36,18 @@ export { VERSIONS_HEADERS };
 export const SETTINGS_SHEET = 'Settings';
 export const SETTINGS_HEADERS = ['Key', 'Value'];
 
+/** Champs personnalisés du projet, un par ligne dans l'ordre d'affichage (model/fields.ts). */
+export const FIELDS_SHEET = 'Fields';
+export const FIELDS_HEADERS = ['ID', 'Name', 'Type', 'Options', 'On Card'];
+
 export const PROJECT_SHEETS: Array<[string, string[]]> = [
   [TASKS_SHEET, TASKS_HEADERS],
   [MEMBERS_SHEET, MEMBERS_HEADERS],
   [TAGS_SHEET, TAGS_HEADERS],
   [ACTIVITY_SHEET, ACTIVITY_HEADERS],
   [VERSIONS_SHEET, VERSIONS_HEADERS],
-  [SETTINGS_SHEET, SETTINGS_HEADERS]
+  [SETTINGS_SHEET, SETTINGS_HEADERS],
+  [FIELDS_SHEET, FIELDS_HEADERS]
 ];
 
 export const PROJECT_WORKBOOK_PREFIX = 'MyAssistant_Project_';

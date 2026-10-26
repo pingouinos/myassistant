@@ -25,6 +25,8 @@ import { readRows, withLock, writeRows } from './sheets';
 import { LeftGoogleTask, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
 import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDates, occurrenceEnd, planSeries } from '../model/recurrence';
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
+import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
+import { readFields } from './fields';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -55,6 +57,16 @@ function activityRepo(workbookId: string): SheetRepository<ActivityEntity> {
   return new SheetRepository<ActivityEntity>(workbookId, ACTIVITY_SHEET, ACTIVITY_SCHEMA, () => shortId('A'));
 }
 
+/**
+ * Champs personnalisés saisis → colonne `customFields` à écrire (absente si la
+ * saisie n'en porte pas). Une tâche sans valeur garde une cellule vide.
+ */
+function fieldsPatch(input: TaskInput, current: TaskEntity | undefined, fields: () => FieldDef[]): Partial<TaskEntity> {
+  if (!input.fields) return {};
+  const merged = mergeValues(fields(), readValues(current && current.customFields), input.fields);
+  return { customFields: Object.keys(merged).length ? merged : null };
+}
+
 /** Ouvre le projet et exige le droit d'écrire. */
 function editable(code: unknown): { workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
   const p = openProject(code);
@@ -79,6 +91,8 @@ export interface Board {
   project: ProjectInfo;
   tasks: TaskPayload[];
   tags: Tag[];
+  /** Champs personnalisés du projet, dans l'ordre d'affichage. */
+  fields: FieldDef[];
   /** Dates, avancement et compteurs hors planning de chaque tâche qui a des enfants. */
   rollups: Record<string, Rollup>;
   maxDepth: number;
@@ -98,7 +112,7 @@ export function getBoard(code: unknown): Board {
   const day = today();
   const rollups: Record<string, Rollup> = {};
   tree.children.forEach((_kids, id) => { rollups[id] = rollup(tree, id, day); });
-  return { project, tasks, tags: readTags(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+  return { project, tasks, tags: readTags(p.ss), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
 }
 
 export function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {
@@ -132,7 +146,7 @@ export interface NewTaskInput extends TaskInput {
 
 export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
-  const { workbookId, cal } = editable(code);
+  const { workbookId, ss, cal } = editable(code);
   return withLock(() => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
@@ -145,6 +159,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;
     const patch = withPlannedDeadline(withDurationDates(inputToPatch({ state: 'Not started', priority: '', ...input, title: input.title }), input, undefined, tasks, inPlanning, cal), inPlanning);
     if (rule) Object.assign(patch, seriesPatch(rule, cal));
+    Object.assign(patch, fieldsPatch(input, undefined, () => readFields(ss)));
     const parentEntity = parent ? tasks.find(t => t.id === parent.id) : undefined;
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
     const by = me();
@@ -184,7 +199,7 @@ export interface TaskUpdate {
  * ordinaire, ses sous-tâches restent.
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
-  const { workbookId, cal } = editable(code);
+  const { workbookId, ss, cal } = editable(code);
   return withLock(() => {
     const repo = tasksRepo(workbookId);
     const current = repo.findById(id);
@@ -197,6 +212,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
     if (rule) Object.assign(patch, seriesPatch(rule, cal));
     else if (hasRecurrence && isSeriesRule(current.recurrence)) Object.assign(patch, { recurrence: null, frequency: '' });
+    let fieldDefs: FieldDef[] = [];
+    Object.assign(patch, fieldsPatch(input, current, () => (fieldDefs = readFields(ss))));
     const start = patch.start !== undefined ? patch.start : current.start;
     const end = patch.end !== undefined ? patch.end : current.end;
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
@@ -217,6 +234,9 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const by = me();
     const updated = repo.update(id, { ...patch, updatedBy: by });
     const log = trackedChanges(current, patch).map(change => ({ taskId: id, change }));
+    if (patch.customFields !== undefined) {
+      valueChanges(fieldDefs, readValues(current.customFields), readValues(patch.customFields)).forEach(change => log.push({ taskId: id, change }));
+    }
     // Un enregistrement de fiche renvoie dates et liens inchangés : seul un vrai changement recale le planning.
     const datesChanged = updated.start !== current.start || updated.end !== current.end;
     const linksChanged = (updated.dependencies || []).join(',') !== linksBefore;

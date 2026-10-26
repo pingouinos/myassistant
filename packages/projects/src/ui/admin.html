@@ -54,7 +54,7 @@
       </form>
     </section>
 
-    <!-- Un projet : membres, tags et jours travaillés, en sections repliables. -->
+    <!-- Un projet : membres, tags, champs personnalisés et jours travaillés, en sections repliables. -->
     <section id="viewProject" class="admin-panel admin-view" hidden>
       <div class="admin-panel-head">
         <h2 id="projectTitle"></h2>
@@ -86,6 +86,21 @@
           <input id="newTagName" type="text" required data-i18n-placeholder="admin.tagPlaceholder">
           <span id="newTagColor" class="color-picker"></span>
           <button type="submit" class="btn-primary" data-i18n="admin.addTag"></button>
+        </form>
+      </details>
+      <details class="admin-section" data-section="fields" open>
+        <summary><span data-i18n="admin.fields"></span> <span id="fieldsCount" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.fieldsHint"></p>
+        <table class="admin-table admin-fields">
+          <thead><tr><th data-i18n="admin.fieldName"></th><th data-i18n="admin.fieldType"></th><th data-i18n="admin.fieldOptions"></th><th data-i18n="admin.fieldOnCard"></th><th></th></tr></thead>
+          <tbody id="fieldsBody"></tbody>
+        </table>
+        <form id="fieldForm" class="admin-form">
+          <input id="newFieldName" type="text" required data-i18n-placeholder="admin.fieldPlaceholder">
+          <select id="newFieldType"></select>
+          <input id="newFieldOptions" type="text" data-i18n-placeholder="admin.optionsPlaceholder" hidden>
+          <label class="admin-check"><input type="checkbox" id="newFieldOnCard"> <span data-i18n="admin.fieldOnCard"></span></label>
+          <button type="submit" class="btn-primary" data-i18n="admin.addField"></button>
         </form>
       </details>
       <details class="admin-section" data-section="workingDays">

@@ -7,6 +7,7 @@ import {
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
 import { freezeVersion, getVersion, listVersions } from './versions';
+import { deleteField, listFields, moveField, saveField } from './fields';
 
 const ANN = 'ann@corp.com'; // admin global
 const PAUL = 'paul@corp.com'; // éditeur du projet
@@ -109,7 +110,7 @@ describe('workspace', () => {
     expect(reg && reg.getLastRow()).toBe(2);
     const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
     expect(wb.parent).toBe('shared-drive-folder');
-    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', '_Meta']);
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', 'Fields', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
   });
@@ -343,6 +344,37 @@ describe('tasks', () => {
     expect(tags).toMatchObject([{ name: 'Infra', color: '#16a765' }]);
     expect(() => saveTag(code, { name: 'infra' })).toThrow(/existe déjà/);
     expect(getBoard(code).tags).toHaveLength(1);
+  });
+
+  it('lets project admins define custom fields and editors fill them in', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    expect(() => saveField(code, { name: 'Fournisseur', type: 'select', options: 'Acme' })).toThrow(/administrateurs/);
+    gas.as(ANN);
+    saveField(code, { name: 'Fournisseur', type: 'select', options: 'Acme, Globex', onCard: true });
+    const fields = saveField(code, { name: 'Coût', type: 'number' });
+    const [supplier, cost] = fields;
+    expect(moveField(code, cost.id, -1).map(f => f.name)).toEqual(['Coût', 'Fournisseur']);
+
+    gas.as(PAUL);
+    const t = createTask(code, { title: 'Contrat', fields: { [supplier.id]: 'acme' } });
+    expect(t.fields).toEqual({ [supplier.id]: 'Acme' });
+    const res = updateTask(code, t.id, { fields: { [supplier.id]: 'Globex', [cost.id]: '1500' } });
+    expect(res.task.fields).toEqual({ [supplier.id]: 'Globex', [cost.id]: 1500 });
+    expect(() => updateTask(code, t.id, { fields: { [cost.id]: 'cher' } })).toThrow(/nombre/);
+    expect(listActivity(code, t.id).filter(i => i.field && i.field.indexOf('cf:') === 0).map(i => i.field + '=' + i.after))
+      .toEqual(['cf:Fournisseur=Globex', 'cf:Coût=1500']);
+    // Un enregistrement de fiche sans les champs ne touche pas aux valeurs.
+    expect(updateTask(code, t.id, { title: 'Contrat cadre' }).task.fields[cost.id]).toBe(1500);
+
+    // Champ retiré : plus proposé, mais sa valeur reste dans le classeur.
+    gas.as(ANN);
+    deleteField(code, supplier.id);
+    gas.as(VERA);
+    const board = getBoard(code);
+    expect(board.fields.map(f => f.name)).toEqual(['Coût']);
+    expect(listFields(code)).toHaveLength(1);
+    expect(board.tasks[0].fields[supplier.id]).toBe('Globex');
   });
 });
 

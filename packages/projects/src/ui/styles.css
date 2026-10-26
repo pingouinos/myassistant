@@ -1764,3 +1764,8 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .inbox-heading { font-size: 14px; font-weight: 600; margin: 16px 0 4px; }
 .inbox-summary { font-size: 13px; padding: 8px 12px; border-radius: 6px; background: #e9f2ff; color: #0c66e4; margin: 0 0 4px; }
 #importedSection .inbox-heading { margin-top: 8px; }
+
+/* Champs personnalisés du projet (model/fields.ts) : dans la fiche et en pastilles sur la carte. */
+.custom-fields .cf-check { display: flex; align-items: flex-end; padding-bottom: 6px; }
+.custom-fields .cf-check label { text-transform: none; letter-spacing: normal; font-size: 14px; font-weight: normal; color: inherit; }
+.badge-item.cf-badge { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f1f2f4; border-radius: 3px; padding: 0 4px; }

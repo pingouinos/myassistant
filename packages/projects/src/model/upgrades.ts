@@ -19,7 +19,7 @@
  *     (scripts/lib/sheet-schemas.mjs, `npm run templates`).
  */
 
-import { PROJECT_SHEETS, SETTINGS_HEADERS, SETTINGS_SHEET, TASKS_SHEET, VERSIONS_HEADERS, VERSIONS_SHEET } from './schema';
+import { FIELDS_HEADERS, FIELDS_SHEET, PROJECT_SHEETS, SETTINGS_HEADERS, SETTINGS_SHEET, TASKS_SHEET, VERSIONS_HEADERS, VERSIONS_SHEET } from './schema';
 
 export interface WorkbookOps {
   /** En-têtes de la ligne 1, ou null si l'onglet n'existe pas. */
@@ -61,6 +61,14 @@ export const UPGRADES: Upgrade[] = [
     version: 5,
     summary: 'Tasks : colonne « recurrence » (séries de tâches récurrentes).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['recurrence'])
+  },
+  {
+    version: 6,
+    summary: 'Champs personnalisés : onglet « Fields » et colonne Tasks « customFields ».',
+    apply: ops => {
+      ops.ensureColumns(FIELDS_SHEET, FIELDS_HEADERS);
+      ops.ensureColumns(TASKS_SHEET, ['customFields']);
+    }
   }
 ];
 
