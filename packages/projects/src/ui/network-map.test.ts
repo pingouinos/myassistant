@@ -9,6 +9,7 @@ interface Edge { id: string; from: string; to: string; label: string; critical: 
 interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
   buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
+  criticalFor(board: unknown, keep: Record<string, boolean> | null): unknown;
   nodeLabel(node: Node, lang: string): string;
   linkLabel(type: string, lag?: number): string;
   COL_WIDTH: number;
@@ -91,6 +92,21 @@ describe('buildNetwork', () => {
     const nodes = byId(net(late));
     expect(nodes.Z.critical).toBe(true);
     expect(['A', 'B', 'C', 'D'].filter(id => nodes[id].critical)).toEqual([]);
+  });
+
+  it('with a filter, computes the critical path on the filtered tasks, like the Gantt', () => {
+    // Z masqué par le filtre finit le dernier : sur tout le projet il prendrait le chemin critique seul.
+    const board = { today: '2026-10-26', maxDepth: 4, rollups: {}, tasks: tasks().map(t => (t.id === 'Z' ? { ...t, end: '2026-12-31' } : t)) };
+    const keep = { L: true, C: true, D: true };
+    const mapped = G.mapBoard(board);
+    const nodes = byId(N.buildNetwork(mapped, N.criticalFor(board, keep), keep));
+    expect(nodes.Z).toBeUndefined();
+    expect(['A', 'B', 'D'].every(id => nodes[id].critical)).toBe(true);
+    expect(nodes.C.critical).toBe(false);
+    // Sans filtre, même calcul que le Gantt non filtré.
+    const all = byId(N.buildNetwork(mapped, N.criticalFor(board, null), null));
+    expect(all.Z.critical).toBe(true);
+    expect(all.B.critical).toBe(false);
   });
 
   it('a link set on a parent leaves from its last leaves and lands on its first ones, dashed', () => {
