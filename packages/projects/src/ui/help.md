@@ -168,6 +168,14 @@ Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton
 
 Pour lier deux tâches, **tire un trait depuis le rond au bout d'une barre** jusqu'au début ou à la fin d'une autre. **Double-clique une flèche** pour choisir son type et son décalage, ou la supprimer.
 
+Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : la section repliable **Tâches précédentes**, sous les dates, liste les tâches dont celle-ci dépend, comme l'onglet « Prédécesseurs » de MS Project.
+
+- **Ajoute** une précédente en tapant une partie de son titre dans le champ « + Ajouter une tâche précédente » ; le lien est créé en fin → début, sans décalage.
+- **Change** le type et le décalage de chaque lien, ou retire-le avec ✕.
+- Les changements partent avec **Enregistrer**, et le planning est recalé comme depuis le Gantt.
+- Les **Tâches suivantes** (celles qui dépendent de la carte) sont affichées en lecture ; clique sur l'une d'elles pour ouvrir sa fiche et modifier le lien.
+- Seules les tâches au planning sont proposées, ni la tâche elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui créerait une boucle.
+
 | Type | La tâche suivante… |
 |---|---|
 | Fin → début (FD) | commence après la fin de la précédente (le cas courant). |
@@ -177,7 +185,7 @@ Pour lier deux tâches, **tire un trait depuis le rond au bout d'une barre** jus
 
 - Le **décalage** se compte en jours travaillés : positif pour une attente, négatif pour un chevauchement.
 - Comme dans MS Project, une tâche liée démarre **dès que possible** : quand une précédente bouge, les suivantes sont recalées d'autant, à durée égale. Un message indique combien de tâches ont été reportées.
-- Un lien qui créerait une boucle est refusé.
+- Un lien qui créerait une boucle est refusé, comme un lien entre une tâche et sa tâche parente ou ses sous-tâches.
 - Une tâche verrouillée ne bouge pas : si elle commence avant la fin d'une tâche dont elle dépend, elle s'affiche en **conflit** ⚠. Décale-la ou déverrouille-la.
 
 ### Versions et dérive

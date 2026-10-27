@@ -310,6 +310,20 @@ describe('tasks', () => {
     expect(() => updateTask(code, a.id, { dependencies: [b.id] })).toThrow(/boucle/);
   });
 
+  it('refuses a link between a task and its own parent or subtask, but keeps an old one', () => {
+    const code = setUpProject();
+    everyDay(code);
+    const p = createTask(code, { title: 'P', origin: 'gantt' });
+    const k = createTask(code, { title: 'K', origin: 'gantt', parentId: p.id, start: '2099-03-01', end: '2099-03-02' });
+    const o = createTask(code, { title: 'O', origin: 'gantt', start: '2099-03-01', end: '2099-03-02' });
+    expect(() => updateTask(code, k.id, { dependencies: [p.id] })).toThrow(/parente/);
+    expect(() => updateTask(code, p.id, { dependencies: [k.id] })).toThrow(/parente/);
+    // Lien devenu parent/enfant par un déplacement : la fiche s'enregistre encore avec lui.
+    updateTask(code, k.id, { dependencies: [o.id] });
+    moveTask(code, o.id, k.id);
+    expect(updateTask(code, k.id, { dependencies: [o.id + ':SS+1'] }).task.dependencies).toEqual([o.id + ':SS+1']);
+  });
+
   it('logs changes and comments in the activity, newest first', () => {
     const code = setUpProject();
     gas.as(PAUL);

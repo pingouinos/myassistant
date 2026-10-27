@@ -205,6 +205,8 @@ describe('checkLink', () => {
     expect(M.checkLink(board(), 'A', 'Z', '0')).toBe('hidden');
     expect(M.checkLink(board(), 'A', 'B', '0')).toBe('duplicate');
     expect(M.checkLink(board(), 'B', 'A', '0')).toBe('cycle');
+    expect(M.checkLink(board(), 'T', 'C', '0')).toBe('family'); // parent → sous-tâche
+    expect(M.checkLink(board(), 'A', 'L', '0')).toBe('family'); // sous-tâche → grand-parent
   });
 });
 
