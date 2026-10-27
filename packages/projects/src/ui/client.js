@@ -68,6 +68,12 @@ const STRINGS = {
     'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
     'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
     'deps.section': 'Dépendances',
+    'cf.section': 'Champs personnalisés', 'cf.add': 'Nouveau champ (admins du projet)',
+    'cf.hideEmpty': 'Masquer les vides', 'cf.showEmpty': 'Afficher les vides ({count})',
+    'cf.none': 'Aucun champ pour ce projet : ajoute le premier avec +.',
+    'cf.namePlaceholder': 'Nom du champ', 'cf.optionsPlaceholder': 'Valeurs, séparées par des virgules',
+    'cf.create': 'Ajouter', 'cf.created': 'Champ « {name} » ajouté.',
+    'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case à cocher',
     'deps.title': 'Prédécesseurs',
     'deps.addPlaceholder': 'Cherche une tâche par son nom…',
     'deps.saveFirst': 'Enregistre la carte avant de la lier à d\'autres tâches.',
@@ -336,6 +342,12 @@ const STRINGS = {
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
     'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
     'deps.section': 'Dependencies',
+    'cf.section': 'Custom fields', 'cf.add': 'New field (project admins)',
+    'cf.hideEmpty': 'Hide empty', 'cf.showEmpty': 'Show empty ({count})',
+    'cf.none': 'No field in this project yet: add the first one with +.',
+    'cf.namePlaceholder': 'Field name', 'cf.optionsPlaceholder': 'Values, comma-separated',
+    'cf.create': 'Add', 'cf.created': 'Field "{name}" added.',
+    'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'deps.title': 'Predecessors',
     'deps.addPlaceholder': 'Search a task by name…',
     'deps.saveFirst': 'Save the card before linking it to other tasks.',
@@ -669,9 +681,9 @@ function clearFilters() {
 function loadPrefs() {
   try {
     const p = JSON.parse(readStored(PREFS_KEY) || '{}');
-    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '' };
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed };
   } catch (e) {
-    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '' };
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false };
   }
 }
 
@@ -1798,19 +1810,44 @@ function fillTaskForm(task) {
   ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
 }
 
-/** Champs personnalisés du projet dans la fiche, un contrôle par type (model/fields.ts). */
-function renderCustomFields(task) {
+const CF_ICONS = { text: 'Aa', number: '#', date: '📅', select: '▾', checkbox: '☑' };
+
+/** Valeurs montrées dans la section, gardées pour la redessiner sans perdre la saisie. */
+let cfValues = {};
+
+const cfEmpty = v => v === undefined || v === null || v === '' || v === false;
+
+function canManageProject() {
+  return !!(board && board.project && board.project.role === 'admin');
+}
+
+/**
+ * Champs personnalisés du projet dans la fiche, à la manière de ClickUp : une
+ * ligne par champ (icône du type et nom, puis la valeur), section repliable,
+ * vides masquables, et « + » pour qu'un admin du projet crée un champ sur place.
+ * `keep` : un champ montré même vide (celui qu'on vient de créer).
+ */
+function renderCustomFields(task, keep) {
   const defs = (board && board.fields) || [];
-  const values = task.fields || {};
-  document.getElementById('customFieldsBox').hidden = !defs.length;
+  const values = cfValues = Object.assign({}, task.fields || {});
+  const admin = canManageProject() && canEdit();
+  const box = document.getElementById('customFieldsBox');
+  box.hidden = !defs.length && !admin;
+  box.open = !prefs.cfClosed;
+  box.classList.toggle('hide-empty', !!prefs.cfHideEmpty);
+  document.getElementById('btnCfAdd').hidden = !admin;
+  document.getElementById('cfEmpty').hidden = defs.length > 0;
+  document.getElementById('cfAddRow').hidden = true;
+  document.getElementById('inputCfType').innerHTML = Object.keys(CF_ICONS)
+    .map(x => `<option value="${x}">${CF_ICONS[x]} ${escapeHtml(t('ftype.' + x))}</option>`).join('');
+  syncCfTypeOptions();
   document.getElementById('customFieldsGrid').innerHTML = defs.map(f => {
-    const v = values[f.id] === undefined || values[f.id] === null ? '' : values[f.id];
+    const v = cfEmpty(values[f.id]) ? '' : values[f.id];
     const attrs = `id="cf-${escapeHtml(f.id)}" data-cf="${escapeHtml(f.id)}"`;
-    if (f.type === 'checkbox') {
-      return `<div class="form-group cf-check"><label class="check-row"><input type="checkbox" ${attrs}${v ? ' checked' : ''}> ${escapeHtml(f.name)}</label></div>`;
-    }
     let control;
-    if (f.type === 'select') {
+    if (f.type === 'checkbox') {
+      control = `<input type="checkbox" ${attrs}${v ? ' checked' : ''}>`;
+    } else if (f.type === 'select') {
       // Une valeur retirée de la liste depuis reste affichée, pour ne pas la perdre à l'enregistrement.
       const options = v && f.options.indexOf(v) < 0 ? f.options.concat([v]) : f.options;
       control = `<select ${attrs}><option value=""></option>${options.map(o => `<option value="${escapeHtml(o)}"${o === v ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>`;
@@ -1818,8 +1855,70 @@ function renderCustomFields(task) {
       const type = f.type === 'number' ? 'number" step="any' : f.type === 'date' ? 'date' : 'text';
       control = `<input type="${type}" ${attrs} value="${escapeHtml(String(v))}">`;
     }
-    return `<div class="form-group"><label for="cf-${escapeHtml(f.id)}">${escapeHtml(f.name)}</label>${control}</div>`;
+    const empty = v === '' && f.id !== keep;
+    return `<div class="cf-row${empty ? ' is-empty' : ''}"><label for="cf-${escapeHtml(f.id)}" title="${escapeHtml(t('ftype.' + f.type))}">`
+      + `<span class="cf-icon">${CF_ICONS[f.type] || ''}</span>${escapeHtml(f.name)}</label>${control}</div>`;
   }).join('');
+  syncCustomFieldsHead();
+}
+
+/** Compteur « remplis/total » et libellé du bouton des vides. */
+function syncCustomFieldsHead() {
+  const defs = (board && board.fields) || [];
+  const typed = readCustomFields() || {};
+  const filled = defs.filter(f => !cfEmpty(typed[f.id])).length;
+  document.getElementById('cfCount').textContent = defs.length ? `${filled}/${defs.length}` : '';
+  const btn = document.getElementById('btnCfHideEmpty');
+  const hidden = document.querySelectorAll('#customFieldsGrid .cf-row.is-empty').length;
+  btn.hidden = !defs.length;
+  btn.textContent = prefs.cfHideEmpty ? t('cf.showEmpty', { count: hidden }) : t('cf.hideEmpty');
+}
+
+function toggleCfHideEmpty(e) {
+  e.preventDefault();
+  prefs.cfHideEmpty = !prefs.cfHideEmpty;
+  savePrefs();
+  // Les lignes vidées depuis l'ouverture de la fiche rejoignent les vides au prochain basculement.
+  const typed = readCustomFields() || {};
+  document.querySelectorAll('#customFieldsGrid .cf-row').forEach(row => {
+    const el = row.querySelector('[data-cf]');
+    row.classList.toggle('is-empty', cfEmpty(el.type === 'checkbox' ? el.checked : typed[el.dataset.cf]));
+  });
+  document.getElementById('customFieldsBox').classList.toggle('hide-empty', prefs.cfHideEmpty);
+  syncCustomFieldsHead();
+}
+
+function toggleCfAddRow(e) {
+  e.preventDefault();
+  const box = document.getElementById('customFieldsBox');
+  const row = document.getElementById('cfAddRow');
+  box.open = true;
+  row.hidden = !row.hidden;
+  if (!row.hidden) document.getElementById('inputCfName').focus();
+}
+
+function syncCfTypeOptions() {
+  document.getElementById('inputCfOptions').hidden = document.getElementById('inputCfType').value !== 'select';
+}
+
+/** Crée le champ dans le projet (admins, revérifié côté serveur) et le montre aussitôt dans la fiche. */
+function createCustomField() {
+  const name = document.getElementById('inputCfName').value.trim();
+  const type = document.getElementById('inputCfType').value;
+  const options = document.getElementById('inputCfOptions').value;
+  const btn = document.getElementById('btnCfCreate');
+  const before = new Set(((board && board.fields) || []).map(f => f.id));
+  setBusy(btn, true);
+  run('saveField', board.project.code, { name, type, options }).then(fields => {
+    setBusy(btn, false);
+    const typed = readCustomFields() || {};
+    board.fields = fields;
+    const added = fields.find(f => !before.has(f.id));
+    ['inputCfName', 'inputCfOptions'].forEach(id => { document.getElementById(id).value = ''; });
+    renderCustomFields({ fields: Object.assign({}, cfValues, typed) }, added && added.id);
+    showToast(t('cf.created', { name }));
+    if (added) document.getElementById('cf-' + added.id).focus();
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 /** Valeurs saisies des champs personnalisés, ou null si le projet n'en a pas. */
@@ -3441,6 +3540,18 @@ function wireEvents() {
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
   document.getElementById('btnFromTemplate').addEventListener('click', openTemplates);
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
+  document.getElementById('btnCfHideEmpty').addEventListener('click', toggleCfHideEmpty);
+  document.getElementById('btnCfAdd').addEventListener('click', toggleCfAddRow);
+  document.getElementById('btnCfCreate').addEventListener('click', createCustomField);
+  document.getElementById('inputCfName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); createCustomField(); } });
+  document.getElementById('inputCfType').addEventListener('change', syncCfTypeOptions);
+  document.getElementById('customFieldsGrid').addEventListener('input', syncCustomFieldsHead);
+  document.getElementById('customFieldsGrid').addEventListener('change', syncCustomFieldsHead);
+  document.getElementById('customFieldsBox').addEventListener('toggle', e => {
+    if (prefs.cfClosed === !e.target.open) return;
+    prefs.cfClosed = !e.target.open;
+    savePrefs();
+  });
   document.getElementById('btnCloseTemplates').addEventListener('click', closeTemplates);
   document.getElementById('templateModal').addEventListener('mousedown', e => { if (e.target.id === 'templateModal') closeTemplates(); });
   document.getElementById('templateForm').addEventListener('submit', useTemplate);

@@ -819,6 +819,11 @@ sont moins lisibles directement dans le Sheet.
   puis retirées le 2026-10-26 à la demande de Sébastien, qui ne les jugeait pas utiles.
   Les champs restent dans la fiche, sur les cartes et dans la recherche avancée.
 
+- Fiche (2026-10-27, demande de Sébastien) : section « Champs personnalisés » à la manière
+  de ClickUp, repliable, une ligne par champ (icône du type et nom, puis la valeur), compteur
+  des champs remplis, « Masquer les vides » retenu par navigateur, et « + » pour qu'un admin
+  du projet crée un champ sans quitter la fiche (même `saveField` que l'Administration).
+
 - Tâches modèles (tranche 3) : un modèle est une branche de Tasks marquée `template`
   (étape 7 du modèle), que `TaskRepository.findAll` ne renvoie jamais : ni Kanban, ni Gantt,
   ni versions, ni Google Tasks, ni recalage ne la voient. « Enregistrer comme modèle » (fiche)
