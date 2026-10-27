@@ -67,6 +67,7 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Ajouter une sous-tâche (Entrée)',
     'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
     'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
+    'deps.section': 'Dépendances',
     'deps.title': 'Prédécesseurs',
     'deps.addPlaceholder': 'Cherche une tâche par son nom…',
     'deps.saveFirst': 'Enregistre la carte avant de la lier à d\'autres tâches.',
@@ -334,6 +335,7 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
     'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
+    'deps.section': 'Dependencies',
     'deps.title': 'Predecessors',
     'deps.addPlaceholder': 'Search a task by name…',
     'deps.saveFirst': 'Save the card before linking it to other tasks.',
@@ -1868,7 +1870,7 @@ function renderPlanningBox() {
   document.getElementById('inputLocked').closest('.check-row').hidden = !on;
   // Au planning, Début / Fin suffisent : la fin sert d'échéance.
   document.getElementById('inputDue').closest('.form-group').hidden = on;
-  ['depsBox', 'succDetails', 'depsHint'].forEach(x => { document.getElementById(x).hidden = !on; });
+  document.getElementById('depsBox').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
@@ -2012,6 +2014,8 @@ function renderDeps() {
   // Tâches suivantes : le lien est porté par la suivante ; il part avec l'enregistrement de cette fiche.
   const shown = formSuccs.filter(f => !f.removed);
   document.getElementById('succCount').textContent = shown.length ? '(' + shown.length + ')' : '';
+  const total = formDeps.length + inherited.length + shown.length;
+  document.getElementById('depsTotal').textContent = total ? '(' + total + ')' : '';
   renderLinkRows(document.getElementById('succList'), formSuccs, 's', ro, i => { formSuccs[i].removed = true; });
 }
 
@@ -2086,12 +2090,9 @@ function addLinkFromSearch(pred) {
 }
 
 function wireDeps() {
-  [['btnAddPred', 'depsBox', 'predAddRow', 'inputPredType', 'inputDepSearch'], ['btnAddSucc', 'succDetails', 'succAddRow', 'inputSuccType', 'inputSuccSearch']]
-    .forEach(([b, box, row, type, search]) => {
-      // Dans le résumé : le clic ouvre la ligne d'ajout sans replier la section.
-      document.getElementById(b).addEventListener('click', e => {
-        e.preventDefault();
-        document.getElementById(box).open = true;
+  [['btnAddPred', 'predAddRow', 'inputPredType', 'inputDepSearch'], ['btnAddSucc', 'succAddRow', 'inputSuccType', 'inputSuccSearch']]
+    .forEach(([b, row, type, search]) => {
+      document.getElementById(b).addEventListener('click', () => {
         const r = document.getElementById(row);
         const select = document.getElementById(type);
         if (!select.options.length) select.innerHTML = G().LINK_TYPES.map(k => `<option value="${k}">${escapeHtml(linkTypeText(k))}</option>`).join('');

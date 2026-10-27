@@ -1689,11 +1689,12 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .deps-box[open] summary::before { content: '▾'; }
 .deps-box summary::-webkit-details-marker { display: none; }
 .deps-box summary { list-style: none; }
+.deps-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--trello-text); margin: 8px 0 4px; }
 .dep-add-btn { margin-left: auto; border: 1px solid #bfdbfe; background: #fff; color: var(--trello-blue); border-radius: 6px; width: 24px; height: 24px; line-height: 1; font-size: 16px; cursor: pointer; padding: 0; }
 .dep-add-btn:hover { background: #dbeafe; }
 .dep-add-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; margin: 2px 0 6px; }
 .dep-add-row select, .dep-add-row input { width: auto; min-width: 0; padding: 4px 6px; }
-.deps-sub label { display: block; margin: 6px 0 4px; font-size: 14px; font-weight: 500; }
+.deps-sub label { display: block; margin: 4px 0 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
 @media (max-width: 600px) { .deps-list li > a, .deps-list li > .dep-missing { grid-column: 1 / -1; } .deps-succ li > a { grid-column: auto; } }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
 .check-row input { width: auto; }
