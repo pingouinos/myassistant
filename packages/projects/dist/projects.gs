@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 14b77b1 — 2026-10-27T12:34:22.117Z
+ * Build   : 48dcb47 — 2026-10-27T13:39:25.045Z
  */
-var BUILD_INFO = { sha: '14b77b1', date: '2026-10-27T12:34:22.117Z' };
+var BUILD_INFO = { sha: '48dcb47', date: '2026-10-27T13:39:25.045Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -3890,13 +3890,24 @@ function renderGantt() {
 
 // --- Graphe des d\xE9pendances ------------------------------------------------------
 
-/** Lecture seule : un clic ouvre la carte, les liens se r\xE8glent dans le Gantt. */
+/**
+ * Un clic sur un n\u0153ud ouvre la carte, sur une fl\xE8che la fiche de la t\xE2che qui porte le lien.
+ * Seule \xE9criture : un lien trac\xE9 d'un n\u0153ud \xE0 l'autre (D-035).
+ */
 function renderNetwork() {
   const N = window.ProjectsNetwork;
   const box = document.getElementById('networkView');
   if (!N || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
   if (!networkMounted) {
-    N.mount(box, { lang: currentLang, onOpen: id => openTask(id) });
+    N.mount(box, {
+      lang: currentLang,
+      canEdit: canEdit(),
+      onOpen: (id, opts) => openTask(id, opts),
+      onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps })).then(res => {
+        if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
+        return loadBoard(false);
+      })
+    });
     networkMounted = true;
   }
   let keep = null;
@@ -4041,7 +4052,8 @@ function openTaskForCreate(ctx) {
   document.getElementById('inputTitle').focus();
 }
 
-function openTask(id) {
+/** opts.deps : d\xE9plie la rubrique D\xE9pendances (clic sur une fl\xE8che du graphe). */
+function openTask(id, opts) {
   const task = tree.byId.get(id);
   if (!task) return;
   currentTask = task;
@@ -4049,6 +4061,11 @@ function openTask(id) {
   document.getElementById('btnSaveTask').textContent = t('action.save');
   document.getElementById('taskModal').classList.add('active');
   loadActivity(task.id);
+  if (opts && opts.deps) {
+    const box = document.getElementById('depsBox');
+    box.open = true;
+    box.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function fillTaskForm(task) {
@@ -8356,16 +8373,19 @@ boot();
 `;
 
   // src/ui/network.css
-  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-legend > span[hidden] { display: none; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font-family: inherit;\n  font-size: 12px;\n  line-height: 1.4;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
+  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-legend > span[hidden] { display: none; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font-family: inherit;\n  font-size: 12px;\n  line-height: 1.4;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n\n/* Mode \xAB Tracer un lien \xBB */\n.pn-notice { margin-left: 0; }\n.pn-draw-hint {\n  position: absolute;\n  left: 50%;\n  bottom: 16px;\n  transform: translateX(-50%);\n  padding: 6px 12px;\n  border-radius: 6px;\n  background: #172b4d;\n  color: #fff;\n  font-size: 12px;\n  font-weight: 600;\n  pointer-events: none;\n}\n.pn-draw-hint[hidden] { display: none; }\n";
 
   // src/ui/network.js
   var network_default2 = `// Vue \xAB Graphe \xBB de projects : les d\xE9pendances entre t\xE2ches, \xE0 la mani\xE8re du
-// Diagramme r\xE9seau de MS Project. Lecture seule : les liens se posent et se
-// r\xE8glent dans le Gantt (D-031). Contrat avec client.js :
+// Diagramme r\xE9seau de MS Project. Seule \xE9criture : \xAB Tracer un lien \xBB (glisser
+// d'un n\u0153ud \xE0 l'autre) ; un lien se modifie ou se retire dans la fiche ou le
+// Gantt (D-031, D-035). Contrat avec client.js :
 //
 //   window.ProjectsNetwork.mount(container, {
-//     lang,          // 'fr' | 'en'
-//     onOpen(id)     // ouvre le d\xE9tail de la carte
+//     lang,                  // 'fr' | 'en'
+//     canEdit,               // montre \xAB Tracer un lien \xBB
+//     onOpen(id, opts)       // ouvre la fiche ; opts.deps : sur ses d\xE9pendances (clic sur une fl\xE8che)
+//     onLink(id, deps)       // \xE9crit la colonne dependencies de id (Promise)
 //   });
 //   window.ProjectsNetwork.render(board, keep);  // keep = {id: true} des t\xE2ches trouv\xE9es par
 //                                                //   les filtres, null sans filtre
@@ -8438,8 +8458,15 @@ boot();
       tipNoSucc: 'Aucune t\xE2che suivante',
       tipCritical: 'Sur le chemin critique',
       tipOpen: 'Cliquer pour ouvrir la fiche',
-      tipViaParent: 'Lien pos\xE9 sur la t\xE2che parente {parents} : il relie ses premi\xE8res ou derni\xE8res sous-t\xE2ches. Pour le retirer, supprimez ce lien dans le Gantt, sur la t\xE2che parente.',
-      tipViaParents: 'Lien pos\xE9 entre les t\xE2ches parentes {parents} : il relie leurs derni\xE8res et premi\xE8res sous-t\xE2ches. Pour le retirer, supprimez ce lien dans le Gantt, entre les t\xE2ches parentes.'
+      tipViaParent: 'Lien pos\xE9 sur la t\xE2che parente {parents} : il relie ses premi\xE8res ou derni\xE8res sous-t\xE2ches.',
+      tipViaParents: 'Lien pos\xE9 entre les t\xE2ches parentes {parents} : il relie leurs derni\xE8res et premi\xE8res sous-t\xE2ches.',
+      tipEdgeOpen: 'Cliquer pour ouvrir ce lien dans la fiche de {task}',
+      draw: 'Tracer un lien',
+      drawTitle: 'Glisser d\\'une t\xE2che vers sa t\xE2che suivante pour les lier. Les liens se modifient ou se retirent dans la fiche (clic sur une fl\xE8che)',
+      drawHint: 'Glissez d\\'une t\xE2che vers sa suivante \xB7 \xC9chap pour arr\xEAter',
+      linkAdd: 'Ajouter le lien',
+      linkDuplicate: 'Ces deux t\xE2ches sont d\xE9j\xE0 li\xE9es.',
+      linkFailed: 'Le lien n\\'a pas \xE9t\xE9 enregistr\xE9 : {message}'
     },
     en: {
       fit: 'Fit',
@@ -8471,8 +8498,15 @@ boot();
       tipNoSucc: 'No successor',
       tipCritical: 'On the critical path',
       tipOpen: 'Click to open the card',
-      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks. To remove it, delete this link in the Gantt, on the parent task.',
-      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks. To remove it, delete this link in the Gantt, between the parent tasks.'
+      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks.',
+      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks.',
+      tipEdgeOpen: 'Click to open this link in the card of {task}',
+      draw: 'Draw a link',
+      drawTitle: 'Drag from a task to its successor to link them. Links are changed or removed in the card (click an arrow)',
+      drawHint: 'Drag from a task to its successor \xB7 Esc to stop',
+      linkAdd: 'Add the link',
+      linkDuplicate: 'These two tasks are already linked.',
+      linkFailed: 'The link was not saved: {message}'
     }
   };
 
@@ -8564,6 +8598,7 @@ boot();
             // Le lien tel qu'il est pos\xE9 (une t\xE2che parente pour un lien en pointill\xE9) : pour l'infobulle.
             linkFrom: byId[l.source].text,
             linkTo: byId[l.target].text,
+            linkTarget: l.target, // la t\xE2che qui porte le lien : sa fiche le montre et le modifie
             fromParent: !isLeaf(l.source),
             toParent: !isLeaf(l.target)
           });
@@ -8756,8 +8791,8 @@ boot();
 
   /**
    * Infobulle d'un lien (texte brut). Un lien en pointill\xE9 n'existe pas tel quel :
-   * il vient d'un lien pos\xE9 sur une t\xE2che parente, qu'on nomme pour qu'on sache
-   * o\xF9 le modifier dans le Gantt.
+   * il vient d'un lien pos\xE9 sur une t\xE2che parente, qu'on nomme. Un clic ouvre la
+   * fiche de la t\xE2che qui porte le lien (la suivante), o\xF9 il se modifie.
    */
   function edgeTip(edge, lang) {
     var q = function (s) { return '\xAB ' + s + ' \xBB'; };
@@ -8768,6 +8803,7 @@ boot();
       if (edge.toParent) parents.push(q(edge.linkTo));
       out.push(translate(lang, parents.length > 1 ? 'tipViaParents' : 'tipViaParent', { parents: parents.join(', ') }));
     }
+    out.push(translate(lang, 'tipEdgeOpen', { task: q(edge.linkTo) }));
     return out.join('\\n');
   }
 
@@ -8800,7 +8836,23 @@ boot();
     return G.computeCriticalPath(G.mapBoard(board));
   }
 
+  /**
+   * Lien trac\xE9 dans le graphe de \`source\` vers \`target\` : m\xEAmes contr\xF4les que le
+   * Gantt (checkLink). Renvoie { error } ('self'|'hidden'|'duplicate'|'family'|'cycle')
+   * ou { deps } : la colonne \`dependencies\` de \`target\` avec le nouveau lien.
+   */
+  function addLink(board, source, target, type, lag) {
+    var G = root.ProjectsGanttMap;
+    var kind = LINK_TYPES.indexOf(type) >= 0 ? type : 'FS';
+    var reason = G.checkLink(board, source, target, String(LINK_TYPES.indexOf(kind)));
+    if (reason) return { error: reason };
+    var task = ((board && board.tasks) || []).filter(function (x) { return x.id === target; })[0];
+    var deps = ((task && task.dependencies) || []).map(G.parseDep).filter(Boolean).map(G.formatDep);
+    return { deps: deps.concat([G.formatDep({ id: source, type: kind, lag: lag })]) };
+  }
+
   root.ProjectsNetworkMap = {
+    addLink: addLink,
     buildNetwork: buildNetwork,
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
@@ -8882,7 +8934,11 @@ boot();
             '</select>' +
           '</label>' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">\u2913 ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
+          (opts.canEdit
+            ? '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="draw" aria-pressed="false" title="' + esc(translate(opts.lang, 'drawTitle')) + '">\u270E ' + esc(translate(opts.lang, 'draw')) + '</button>'
+            : '') +
           '<span class="pn-stats"></span>' +
+          '<span class="pg-notice pn-notice" role="status" hidden></span>' +
           '<span class="pn-legend">' +
             '<span><i class="pn-swatch pn-swatch-critical"></i>' + esc(translate(opts.lang, 'legendCritical')) + '</span>' +
             '<span><i class="pn-swatch pn-swatch-parent"></i>' + esc(translate(opts.lang, 'legendParent')) + '</span>' +
@@ -8891,10 +8947,18 @@ boot();
         '</div>' +
         '<div class="pn-canvas"></div>' +
         '<div class="pn-message" hidden></div>' +
-      '</div>';
+        '<div class="pn-draw-hint" hidden>' + esc(translate(opts.lang, 'drawHint')) + '</div>' +
+      '</div>' +
+      linkFormHtml(opts.lang);
     state = {
       lang: opts.lang || 'fr',
       onOpen: opts.onOpen || function () {},
+      onLink: opts.onLink || null,
+      canEdit: !!opts.canEdit && !!opts.onLink,
+      drawing: false,
+      pending: {}, // dependencies \xE9crites, en attente du board recharg\xE9
+      pointer: { x: 0, y: 0 },
+      noticeTimer: null,
       container: container,
       canvasEl: container.querySelector('.pn-canvas'),
       messageEl: container.querySelector('.pn-message'),
@@ -8909,6 +8973,10 @@ boot();
     };
     syncOpenEndsButton();
     container.querySelector('.pn-toolbar').addEventListener('click', onToolbar);
+    // vis-network ne dit pas o\xF9 le lien a \xE9t\xE9 l\xE2ch\xE9 : le formulaire s'ouvre sous le pointeur.
+    state.canvasEl.addEventListener('pointerup', function (e) { if (state) state.pointer = { x: e.clientX, y: e.clientY }; }, true);
+    wireLinkForm(container.querySelector('.pn-linkform'));
+    document.addEventListener('keydown', onKey);
     var layout = container.querySelector('[data-pn-layout]');
     layout.value = state.free ? 'free' : 'ranks';
     layout.addEventListener('change', function () {
@@ -8934,6 +9002,112 @@ boot();
       draw();
     }
     if (action === 'export') exportPng();
+    if (action === 'draw') setDrawing(!state.drawing);
+  }
+
+  function onKey(e) {
+    if (e.key !== 'Escape' || !state) return;
+    var form = state.container.querySelector('.pn-linkform');
+    if (!form.hidden) { form.hidden = true; return; }
+    if (state.drawing) setDrawing(false);
+  }
+
+  /** Mode trac\xE9 : glisser d'un n\u0153ud vers un autre cr\xE9e un lien (manipulation de vis-network). */
+  function setDrawing(on) {
+    if (!state.canEdit) on = false;
+    state.drawing = on;
+    var b = state.container.querySelector('[data-pn-action="draw"]');
+    if (b) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    state.container.querySelector('.pn-draw-hint').hidden = !on;
+    if (!state.network) return;
+    if (on) state.network.addEdgeMode();
+    else { state.network.disableEditMode(); state.container.querySelector('.pn-linkform').hidden = true; }
+  }
+
+  function notify(text) {
+    var el = state.container.querySelector('.pn-notice');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(state.noticeTimer);
+    state.noticeTimer = setTimeout(function () { if (state) el.hidden = true; }, 5000);
+  }
+
+  /** Le board tel qu'il sera une fois les \xE9critures en cours recharg\xE9es. */
+  function boardWithPending() {
+    var pending = state.pending;
+    if (!Object.keys(pending).length) return state.board;
+    return Object.assign({}, state.board, {
+      tasks: state.board.tasks.map(function (x) { return pending[x.id] ? Object.assign({}, x, { dependencies: pending[x.id] }) : x; })
+    });
+  }
+
+  function titleOf(id) {
+    var x = (state.board.tasks || []).filter(function (k) { return k.id === id; })[0];
+    return x ? x.title : id;
+  }
+
+  /** Lien l\xE2ch\xE9 sur un n\u0153ud : contr\xF4les du Gantt, puis type et d\xE9calage. */
+  function onDrawn(from, to) {
+    if (!state || !from || !to || from === to) return;
+    var check = addLink(boardWithPending(), from, to, 'FS', 0);
+    var G = root.ProjectsGanttMap;
+    if (check.error === 'duplicate') return notify(t('linkDuplicate'));
+    if (check.error === 'cycle') return notify(G.translate(state.lang, 'linkCycle'));
+    if (check.error === 'family') return notify(G.translate(state.lang, 'linkFamily'));
+    if (check.error) return;
+    var form = state.container.querySelector('.pn-linkform');
+    form.setAttribute('data-source', from);
+    form.setAttribute('data-target', to);
+    form.querySelector('.pg-link-title').textContent = '\xAB ' + titleOf(from) + ' \xBB \u2192 \xAB ' + titleOf(to) + ' \xBB';
+    form.elements.type.value = 'FS';
+    form.elements.lag.value = '0';
+    form.hidden = false;
+    var x = Math.min(state.pointer.x + 8, window.innerWidth - form.offsetWidth - 8);
+    var y = Math.min(state.pointer.y + 8, window.innerHeight - form.offsetHeight - 8);
+    form.style.left = Math.max(8, x) + 'px';
+    form.style.top = Math.max(8, y) + 'px';
+    form.elements.type.focus();
+  }
+
+  function linkFormHtml(lang) {
+    var g = function (key) { return esc(root.ProjectsGanttMap.translate(lang, key)); };
+    return '<form class="pg-linkform pn-linkform" hidden>' +
+      '<div class="pg-link-title"></div>' +
+      '<label>' + g('linkTypeLabel') + '<select name="type">' +
+        LINK_TYPES.map(function (k) { return '<option value="' + k + '">' + g('link' + k) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label>' + g('linkLag') + '<input type="number" name="lag" step="1"></label>' +
+      '<p class="pg-export-hint">' + g('linkLagHint') + '</p>' +
+      '<div class="pg-export-actions">' +
+        '<span class="pg-spacer"></span>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pn-form="cancel">' + g('linkCancel') + '</button>' +
+        '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(translate(lang, 'linkAdd')) + '</button>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function wireLinkForm(form) {
+    form.addEventListener('click', function (e) {
+      if (e.target.closest('[data-pn-form="cancel"]')) form.hidden = true;
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!state) return;
+      form.hidden = true;
+      var source = form.getAttribute('data-source');
+      var target = form.getAttribute('data-target');
+      var res = addLink(boardWithPending(), source, target, form.elements.type.value, Math.round(Number(form.elements.lag.value) || 0));
+      if (!res.deps) return;
+      var mine = state;
+      mine.pending[target] = res.deps;
+      Promise.resolve()
+        .then(function () { return mine.onLink(target, res.deps); })
+        .catch(function (err) {
+          if (state !== mine) return;
+          delete mine.pending[target];
+          notify(t('linkFailed', { message: (err && err.message) || String(err) }));
+        });
+    });
   }
 
   function syncOpenEndsButton() {
@@ -8950,6 +9124,7 @@ boot();
   function render(board, keep) {
     if (!state) return;
     state.board = board;
+    state.pending = {}; // le board recharg\xE9 contient les liens \xE9crits
     state.keep = keep || null;
     var keepKey = keep ? Object.keys(keep).sort().join(',') : '';
     if (keepKey !== state.keepKey) { state.keepKey = keepKey; state.fitted = false; } // nouveau filtre : on recadre
@@ -9021,6 +9196,8 @@ boot();
   function draw() {
     if (!state || !state.board || !(root.vis && root.vis.Network)) return;
     var data = visData();
+    state.edgeById = {};
+    data.net.edges.forEach(function (e) { state.edgeById[e.id] = e; });
     var stats = data.net.stats;
     var parts = [t('stats', { tasks: stats.tasks, links: stats.links })];
     parts.push(stats.critical ? t('critical', { count: stats.critical }) : t('noCritical'));
@@ -9054,14 +9231,30 @@ boot();
         layout: { hierarchical: false, randomSeed: 1 },
         interaction: { dragNodes: free, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
         nodes: { fixed: !free },
-        edges: { selectionWidth: 1 }
+        edges: { selectionWidth: 1 },
+        // Pas de barre d'outils vis : le bouton \xAB Tracer un lien \xBB active addEdgeMode.
+        manipulation: {
+          enabled: false,
+          addEdge: function (data, callback) {
+            callback(null); // le lien n'appara\xEEt qu'une fois \xE9crit et le board recharg\xE9
+            var from = data.from;
+            var to = data.to;
+            if (state && state.drawing && state.network) state.network.addEdgeMode(); // on encha\xEEne les trac\xE9s
+            onDrawn(from, to);
+          }
+        }
       });
       if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) state.network.fit({ animation: false }); });
       state.network.on('click', function (p) {
-        if (p.nodes && p.nodes.length && state) state.onOpen(p.nodes[0]);
+        if (!state || state.drawing) return;
+        if (p.nodes && p.nodes.length) { state.onOpen(p.nodes[0]); return; }
+        // Clic sur une fl\xE8che : la fiche de la t\xE2che qui porte le lien, o\xF9 il se modifie ou se retire.
+        var edge = p.edges && p.edges.length === 1 && state.edgeById[p.edges[0]];
+        if (edge) state.onOpen(edge.linkTarget, { deps: true });
       });
       state.network.once('afterDrawing', function () { if (state && state.network) state.network.fit({ animation: false }); });
       state.fitted = true;
+      if (state.drawing) state.network.addEdgeMode();
       return;
     }
     // Nouveau rendu (\xE9criture, filtre\u2026) : on garde le cadrage de l'utilisateur.
@@ -9069,6 +9262,7 @@ boot();
     state.network.setData({ nodes: data.nodes, edges: data.edges });
     if (state.fitted) state.network.moveTo({ position: view.position, scale: view.scale, animation: false });
     else { state.network.fit({ animation: false }); state.fitted = true; }
+    if (state.drawing) state.network.addEdgeMode(); // setData sort du mode trac\xE9
   }
 
   /** Le graphe tel qu'affich\xE9, sur fond blanc (le canvas de vis-network est transparent). */
@@ -9097,6 +9291,8 @@ boot();
 
   function unmount() {
     if (!state) return;
+    document.removeEventListener('keydown', onKey);
+    clearTimeout(state.noticeTimer);
     if (state.network) state.network.destroy();
     state.container.innerHTML = '';
     state = null;
@@ -10004,7 +10200,7 @@ boot();
 `;
 
   // src/ui/help.md
-  var help_default = "# Guide d'utilisation\n\nMyAssistant Projects r\xE9unit le suivi des actions et le planning d'un projet dans une seule liste de t\xE2ches. Les m\xEAmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des d\xE9pendances**, et tes t\xE2ches se synchronisent avec **Google Tasks**.\n\n> Ce guide s'ouvre depuis le bouton **?** en haut \xE0 droite. Il est livr\xE9 avec l'application : il d\xE9crit la version que tu utilises.\n\n## Prise en main\n\n### Ouvrir un projet\n\n- Le menu d\xE9roulant \xE0 c\xF4t\xE9 du logo change de projet. Tu ne vois que les projets o\xF9 tu es inscrit (un administrateur de l'application les voit tous).\n- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.\n- La pastille \xE0 c\xF4t\xE9 du projet indique ton r\xF4le : **Admin**, **\xC9diteur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.\n\n### L'en-t\xEAte\n\n| \xC9l\xE9ment | R\xF4le |\n|---|---|\n| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |\n| Loupe | Ouvre la recherche avanc\xE9e (conditions combin\xE9es par ET / OU). |\n| Affichage des sous-t\xE2ches | Kanban seulement : repli\xE9es, d\xE9pli\xE9es ou en cartes s\xE9par\xE9es. |\n| Tri | Kanban seulement : par priorit\xE9, par \xE9ch\xE9ance ou dans l'ordre manuel. |\n| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |\n| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es \xE9diteur d'aucun projet. |\n| Depuis un mod\xE8le | Cr\xE9e une t\xE2che et ses sous-t\xE2ches \xE0 partir d'un mod\xE8le du projet. |\n| + Nouvelle carte | Cr\xE9e une carte. |\n| \u{1F4E5} \xC0 trier | T\xE2ches Google Tasks qui n'ont pas encore de projet. |\n| \u2699 Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |\n| ? | Ce guide. |\n| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |\n\n### Chargement et enregistrement\n\nLe classeur Google Sheets r\xE9pond parfois en quelques secondes. Une pastille en bas de l'\xE9cran indique \xAB Chargement\u2026 \xBB ou \xAB Enregistrement\u2026 \xBB tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arri\xE8re-plan ; en cas d'\xE9chec, un message s'affiche et l'\xE9cran revient en arri\xE8re.\n\n## Les cartes\n\nUne carte est une t\xE2che du projet. Les cartes s'embo\xEEtent sur **quatre niveaux au plus** (par exemple lot \u203A t\xE2che \u203A sous-t\xE2che \u203A action).\n\n### Cr\xE9er une carte\n\n- **+ Nouvelle carte** dans l'en-t\xEAte cr\xE9e une carte au premier niveau, ou sous une autre si tu choisis une carte parente.\n- Dans une carte enregistr\xE9e, le champ **+ Ajouter une sous-t\xE2che** (puis Entr\xE9e) cr\xE9e une sous-t\xE2che.\n- Dans le Gantt, le **+** d'une ligne ajoute une sous-t\xE2che d\xE9j\xE0 au planning.\n- **Depuis un mod\xE8le** cr\xE9e toute une branche d'un coup (voir [Mod\xE8les de t\xE2ches](#modeles-de-taches)).\n\n### La fiche d'une carte\n\nUn clic sur une carte ouvre sa fiche : les champs \xE0 gauche, l'**Activit\xE9** \xE0 droite.\n\n| Champ | Usage |\n|---|---|\n| Titre | Entr\xE9e enregistre la carte. |\n| Statut | \xC0 faire, En cours, En attente, Bloqu\xE9, Termin\xE9 : les colonnes du Kanban. |\n| Priorit\xE9 | P0 critique, P1 haute, P2 normale (par d\xE9faut), P3 basse. |\n| \xC9ch\xE9ance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'\xE9ch\xE9ance. |\n| Porteurs | Une ou plusieurs personnes, cherch\xE9es dans l'annuaire Google (nom ou email). Un nom inconnu peut \xEAtre ajout\xE9 en texte libre avec Entr\xE9e. |\n| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajout\xE9 au projet. |\n| Carte parente | D\xE9place la carte (et ses sous-t\xE2ches) sous une autre. Seuls les parents qui gardent la branche dans quatre niveaux sont propos\xE9s. |\n| R\xE9currence | R\xE9p\xE8te la t\xE2che (voir [T\xE2ches r\xE9currentes](#taches-recurrentes)). |\n| Nature | Une ou plusieurs natures pour qualifier la carte. |\n| Au planning | Fait appara\xEEtre la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |\n| Champs personnalis\xE9s | Les champs propres au projet, un par ligne : nom \xE0 gauche, valeur \xE0 droite. La section se replie, \xAB Masquer les vides \xBB cache les champs sans valeur (retenu par le navigateur), et le **+** permet \xE0 un admin du projet de cr\xE9er un champ sans quitter la fiche. |\n| Description | Contexte, objectif, crit\xE8res de fin. |\n| Liens | Documents, mails ou pages web li\xE9s \xE0 la carte, affich\xE9s en vignettes. Un lien peut \xEAtre renomm\xE9 ou retir\xE9. |\n| Sous-t\xE2ches | Les sous-t\xE2ches directes, avec une case pour les terminer. |\n\n\xC9chap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a cr\xE9\xE9e.\n\n### L'Activit\xE9\n\nLe panneau de droite garde l'historique de la carte :\n\n- les **commentaires** (Ctrl+Entr\xE9e pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;\n- les **changements automatiques** : cr\xE9ation, statut, priorit\xE9, porteurs, dates, parent, \xAB au planning \xBB\u2026 avec l'avant et l'apr\xE8s.\n\n### Terminer, supprimer ou retirer\n\n- Glisser la carte dans la colonne **Termin\xE9**, ou cocher sa case dans la liste des sous-t\xE2ches de son parent.\n- Quand la derni\xE8re sous-t\xE2che d'une carte est termin\xE9e, l'application propose de terminer la carte parente aussi.\n- **Supprimer** retire la carte et toutes ses sous-t\xE2ches du projet. Les t\xE2ches Google Tasks li\xE9es sont supprim\xE9es aussi, sauf celles d'un autre compte : leur propri\xE9taire doit les supprimer lui-m\xEAme.\n- **Retirer du projet** (cartes venues de Google Tasks) enl\xE8ve la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.\n\n## Le Kanban\n\nUne colonne par statut. **Glisse une carte** d'une colonne \xE0 l'autre pour changer son statut.\n\n### Sous-t\xE2ches\n\nLe s\xE9lecteur d'affichage r\xE8gle la place des sous-t\xE2ches :\n\n- **Sous-t\xE2ches repli\xE9es** : une carte par t\xE2che de premier niveau ; le compteur \u2610 2/5 d\xE9plie ses sous-t\xE2ches au clic.\n- **Sous-t\xE2ches d\xE9pli\xE9es** : chaque carte montre la liste de ses sous-t\xE2ches.\n- **Sous-t\xE2ches en cartes** : chaque t\xE2che, \xE0 tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.\n\nPour **entrer dans une t\xE2che** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule t\xE2che avec la condition \xAB T\xE2che parente est sous \xBB de la recherche avanc\xE9e.\n\n### Les badges d'une carte\n\n| Badge | Signification |\n|---|---|\n| Date | \xC9ch\xE9ance : rouge si d\xE9pass\xE9e, orange dans les deux jours, verte si la carte est termin\xE9e. |\n| P0 \u2026 P3 | Priorit\xE9. |\n| \u2610 2/5 | Sous-t\xE2ches termin\xE9es sur le total. |\n| \u25A4 | Au planning ; \u25C6 pour un jalon. |\n| \u26A0 2 | Sous-t\xE2ches hors planning en retard. |\n| \u21BB | T\xE2che r\xE9currente. |\n| \u2261 | La carte a une description. |\n| Champs | Valeurs des champs personnalis\xE9s affich\xE9s \xAB sur la carte \xBB. |\n| Avatars | Porteurs de la carte. |\n\n### Tri\n\n- **Priorit\xE9** : P0 en haut.\n- **\xC9ch\xE9ance** : la plus proche en haut.\n- **Ordre manuel** : l'ordre des t\xE2ches dans le projet, le m\xEAme que dans la grille du Gantt, o\xF9 on le change en glissant les lignes.\n\n## Rechercher et filtrer\n\n- La **barre de recherche** filtre sur le texte des cartes.\n- La **recherche avanc\xE9e** (loupe) combine des conditions \xAB champ, op\xE9rateur, valeur \xBB : titre, description, t\xE2che parente, tag, priorit\xE9, porteur, statut, dates, au planning, jalon et champs personnalis\xE9s. Le nombre de t\xE2ches trouv\xE9es s'affiche sous les conditions.\n- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.\n- Une sous-t\xE2che trouv\xE9e garde sa carte parente visible. Dans le Gantt, les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s pour situer la branche.\n- **Tout effacer** remet les filtres \xE0 z\xE9ro. Le chiffre sur la loupe rappelle le nombre de conditions actives.\n\nLes filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.\n\n## Planifier\n\nUne carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.\n\n### R\xE8gles\n\n- Cocher \xAB Au planning \xBB y fait aussi entrer les t\xE2ches parentes ; le d\xE9cocher en retire les sous-t\xE2ches. L'application demande confirmation et liste les cartes concern\xE9es.\n- Une carte au planning a un **D\xE9but**, une **Dur\xE9e** et une **Fin**. Changer la dur\xE9e recalcule la fin, et inversement. La fin sert d'\xE9ch\xE9ance.\n- Les dur\xE9es se comptent en **jours travaill\xE9s** du projet, d\xE9but et fin compris (r\xE9gl\xE9s par un administrateur du projet, du lundi au vendredi par d\xE9faut).\n- Une t\xE2che parente ne se date pas \xE0 la main : ses dates et son avancement sont **calcul\xE9s depuis ses sous-t\xE2ches au planning**. La fiche signale les sous-t\xE2ches hors planning non termin\xE9es.\n- Un **jalon** dure 0 jour : sa fin est son d\xE9but. Il s'affiche en losange.\n- **\u{1F512} Verrouill\xE9e dans le Gantt** emp\xEAche de d\xE9placer ou d'\xE9tirer la barre ; l'avancement reste modifiable. Une t\xE2che verrouill\xE9e ne suit plus ses liens.\n- **Avancement %** : de 0 \xE0 100, saisi dans la fiche ou en tirant la poign\xE9e de la barre.\n\n## Le Gantt\n\n### Barre d'outils\n\n| Bouton | R\xF4le |\n|---|---|\n| \u25E7 | Masque ou affiche les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but) pour donner toute la largeur au planning. |\n| \u2212 / + | Zoom : jour, semaine, mois, trimestre, ann\xE9e. |\n| Aujourd'hui | Revient \xE0 la date du jour. |\n| \u{1F553} Versions | Fige le planning ou le compare \xE0 une version fig\xE9e (voir [Versions et d\xE9rive](#versions-et-derive)). |\n| Chemin critique | Met en \xE9vidence les t\xE2ches dont le moindre retard repousse la fin du projet. |\n| Niveaux | N'affiche que les N premiers niveaux : les t\xE2ches plus profondes sont r\xE9sum\xE9es dans la barre de leur parent. Pratique pour un export vers des slides. |\n| Couleur | Colore les barres par lot, tag, responsable, statut ou criticit\xE9. |\n| \u2913 Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affich\xE9e (niveaux, comparaison, chemin critique). |\n\nLes r\xE9glages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.\n\n### Modifier au glisser\n\n- **Glisser une barre** change ses dates ; **\xE9tirer son bord droit** change sa dur\xE9e.\n- **Tirer la poign\xE9e d'avancement** change le pourcentage.\n- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux t\xE2ches pour changer l'ordre, ou sous une autre t\xE2che pour changer de parent (quatre niveaux au plus).\n- **Double-cliquer une barre** ouvre la fiche de la carte.\n- Le **+** d'une ligne ajoute une sous-t\xE2che au planning.\n\n### D\xE9pendances\n\nPour lier deux t\xE2ches, **tire un trait depuis le rond au bout d'une barre** jusqu'au d\xE9but ou \xE0 la fin d'une autre. **Double-clique une fl\xE8che** pour choisir son type et son d\xE9calage, ou la supprimer.\n\nTu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **D\xE9pendances** regroupe les **Pr\xE9d\xE9cesseurs** et les **Successeurs** de la t\xE2che, comme les onglets de MS Project.\n\n- Chaque lien s'affiche sur une ligne : la t\xE2che, puis son type et son d\xE9calage. **\u270E** ouvre le type et le d\xE9calage pour les modifier, **\u{1F5D1}** supprime ce lien seul.\n- **+** au bout de \xAB Pr\xE9d\xE9cesseurs \xBB ou \xAB Successeurs \xBB ajoute un lien : choisis son type, puis tape une partie du nom de la t\xE2che et choisis-la dans la liste (ou Entr\xE9e). Le d\xE9calage se r\xE8gle ensuite avec \u270E.\n- Les changements partent avec **Enregistrer**, et le planning est recal\xE9 comme depuis le Gantt.\n- Un lien pos\xE9 sur une **t\xE2che parente** s'applique aussi \xE0 ses sous-t\xE2ches : il appara\xEEt dans leur fiche sous \xAB Liens pos\xE9s sur une t\xE2che parente \xBB, en lecture. Pour le retirer, clique sur \xAB via \u2026 \xBB et supprime-le dans la fiche du parent.\n- Seules les t\xE2ches au planning sont propos\xE9es : ni la t\xE2che elle-m\xEAme, ni sa t\xE2che parente ou ses sous-t\xE2ches, ni une t\xE2che qui cr\xE9erait une boucle.\n\n| Type | La t\xE2che suivante\u2026 |\n|---|---|\n| Fin \u2192 d\xE9but (FD) | commence apr\xE8s la fin de la pr\xE9c\xE9dente (le cas courant). |\n| D\xE9but \u2192 d\xE9but (DD) | commence au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| Fin \u2192 fin (FF) | finit au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| D\xE9but \u2192 fin (DF) | finit au plus t\xF4t au d\xE9but de la pr\xE9c\xE9dente. |\n\n- Le **d\xE9calage** se compte en jours travaill\xE9s : positif pour une attente, n\xE9gatif pour un chevauchement.\n- Comme dans MS Project, une t\xE2che li\xE9e d\xE9marre **d\xE8s que possible** : quand une pr\xE9c\xE9dente bouge, les suivantes sont recal\xE9es d'autant, \xE0 dur\xE9e \xE9gale. Un message indique combien de t\xE2ches ont \xE9t\xE9 report\xE9es.\n- Un lien qui cr\xE9erait une boucle est refus\xE9, comme un lien entre une t\xE2che et sa t\xE2che parente ou ses sous-t\xE2ches.\n- Une t\xE2che verrouill\xE9e ne bouge pas : si elle commence avant la fin d'une t\xE2che dont elle d\xE9pend, elle s'affiche en **conflit** \u26A0. D\xE9cale-la ou d\xE9verrouille-la.\n\n### Versions et d\xE9rive\n\n**\u{1F553} Versions** ouvre la liste des versions fig\xE9es du planning.\n\n1. Donne un nom (par exemple \xAB Baseline COPIL \xBB), \xE9ventuellement une note, puis **Figer maintenant** : les dates et l'avancement des t\xE2ches au planning sont enregistr\xE9s dans l'onglet \xAB Versions \xBB du classeur.\n2. **Comparer** une version ajoute la colonne **\xC9cart** au Gantt (en jours, \xAB nouv. \xBB pour une t\xE2che ajout\xE9e depuis) et un r\xE9sum\xE9 : d\xE9calage de la fin du projet, t\xE2ches qui finissent plus tard, t\xE2ches ajout\xE9es et retir\xE9es.\n3. **Arr\xEAter la comparaison** revient au planning seul.\n\n## Le graphe des d\xE9pendances\n\nLa vue **Graphe** montre les t\xE2ches au planning et leurs liens, comme le diagramme de r\xE9seau de MS Project. Elle est en lecture seule : les liens se r\xE8glent dans le Gantt.\n\n- Chaque n\u0153ud montre le titre, les dates, la dur\xE9e, le porteur et l'avancement. Les jalons ont leur propre forme. Les t\xE2ches parentes sont masqu\xE9es ; un lien pos\xE9 sur une t\xE2che parente est dessin\xE9 \xE0 part.\n- Le **chemin critique** est en rouge, avec le nombre de t\xE2ches critiques.\n- **Extr\xE9mit\xE9s ouvertes** entoure les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante : c'est l'outil pour v\xE9rifier la logique du planning. Les compteurs indiquent les t\xE2ches sans pr\xE9c\xE9dente, sans suivante et sans aucun lien.\n- **Disposition** : *Rangs* aligne les t\xE2ches en colonnes dans l'ordre des d\xE9pendances ; *Libre* laisse les n\u0153uds se placer d'eux-m\xEAmes, et on peut les d\xE9placer \xE0 la souris.\n- **Ajuster** montre tout le graphe ; la molette zoome, le glisser d\xE9place la vue.\n- Avec un filtre, une pr\xE9c\xE9dente ou une suivante hors filtre reste visible, gris\xE9e.\n- **Image PNG** enregistre le graphe tel qu'il est affich\xE9.\n- Un clic sur un n\u0153ud ouvre la fiche de la carte.\n\n## T\xE2ches r\xE9currentes\n\nLe champ **R\xE9currence** d'une carte cr\xE9e une s\xE9rie, comme dans MS Project : chaque occurrence devient une **sous-t\xE2che dat\xE9e** (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026).\n\n- Rythme : **quotidien** (tous les N jours travaill\xE9s), **hebdomadaire** (toutes les N semaines, les jours coch\xE9s) ou **mensuel** (tous les N mois).\n- **\xC0 partir du** : date de la premi\xE8re occurrence ; **Dur\xE9e de chaque occurrence** en jours.\n- Fin obligatoire : **apr\xE8s N occurrences** ou **le** une date donn\xE9e ; 100 occurrences au plus.\n- Modifier la s\xE9rie r\xE9g\xE9n\xE8re les occurrences pas encore commenc\xE9es ; celles commenc\xE9es ou termin\xE9es sont gard\xE9es.\n- Google Tasks ne re\xE7oit que les occurrences des 7 prochains jours.\n- Une t\xE2che au quatri\xE8me niveau ne peut pas porter de r\xE9currence (ses occurrences seraient un cinqui\xE8me niveau).\n\n## Mod\xE8les de t\xE2ches\n\nUn mod\xE8le est une branche de t\xE2ches r\xE9utilisable dans le m\xEAme projet (par exemple la checklist d'une mise en production).\n\n- **Enregistrer comme mod\xE8le**, en bas de la fiche, copie la carte et ses sous-t\xE2ches en mod\xE8le.\n- **Depuis un mod\xE8le**, dans l'en-t\xEAte, cr\xE9e une copie : choisis le mod\xE8le, la carte **sous** laquelle la placer et la date de **d\xE9but**.\n- La copie reprend les sous-t\xE2ches, porteurs, tags, champs personnalis\xE9s et liens entre t\xE2ches, remise \xE0 \xAB \xC0 faire \xBB. Ses dates sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer le jour choisi. Elle ne reprend ni la r\xE9currence ni le lien Google Tasks.\n- Un mod\xE8le ne se modifie pas en place : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme nouveau mod\xE8le, puis **Retire** l'ancien. Retirer un mod\xE8le ne change pas les cartes d\xE9j\xE0 cr\xE9\xE9es.\n\n## Google Tasks\n\nChacun synchronise **ses propres** listes Google Tasks avec les projets o\xF9 il est \xE9diteur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni \xAB \xC0 trier \xBB, ni la synchro automatique : il ne pourrait rien \xE9crire dans un projet. S'il perd ses derniers droits d'\xE9diteur, sa synchro automatique se coupe d'elle-m\xEAme.\n\n### Synchroniser\n\n- Le bouton **Google Tasks** de l'en-t\xEAte lance une synchro, puis affiche ce qui est arriv\xE9.\n- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 15 minutes, m\xEAme navigateur ferm\xE9.\n\n### Ce qui est synchronis\xE9\n\n- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rang\xE9e dans ce projet : chaque t\xE2che ouverte y devient une carte. Une liste qui correspond \xE0 plusieurs projets est ignor\xE9e.\n- **Tes cartes ouvertes sans sous-t\xE2che** sont envoy\xE9es dans une seule liste Google, **\xAB MyAssistant \xBB**, avec le code du projet devant le titre (`[MIGR] Relancer Fran\xE7ois`). L'application reste ma\xEEtre du titre et de l'\xE9ch\xE9ance.\n- **Termin\xE9 / pas termin\xE9** se synchronise dans les deux sens : le c\xF4t\xE9 modifi\xE9 en dernier l'emporte.\n- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).\n- Une carte supprim\xE9e dans l'application n'est jamais r\xE9import\xE9e.\n\n### \u{1F4E5} \xC0 trier\n\nLes t\xE2ches ouvertes de tes autres listes Google attendent dans **\xC0 trier** (le compteur s'affiche dans l'en-t\xEAte). Pour chacune :\n\n- **Ranger** : choisis un projet et, si tu veux, un lot ; la t\xE2che devient une carte li\xE9e \xE0 Google Tasks.\n- **Rattacher\u2026** : lie la t\xE2che Google \xE0 une carte qui existe d\xE9j\xE0. L'application garde son titre et son \xE9ch\xE9ance ; les notes de la t\xE2che Google deviennent un commentaire.\n- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).\n\nApr\xE8s une synchro, la section **Import\xE9es dans un projet** liste les t\xE2ches rang\xE9es d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9es ailleurs.\n\n## Administration\n\nLe bouton **\u2699 Administration** appara\xEEt pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les r\xE9glages de l'application.\n\n### R\xF4les\n\n| R\xF4le | Peut\u2026 |\n|---|---|\n| Administrateur de l'application | Tout g\xE9rer : cr\xE9er des projets, inscrire des utilisateurs, mettre \xE0 jour les classeurs. Voit tous les projets. |\n| Admin du projet | G\xE9rer les membres, tags, champs personnalis\xE9s et jours travaill\xE9s du projet, et modifier ses cartes. |\n| \xC9diteur | Cr\xE9er et modifier les cartes du projet, y ranger ses Google Tasks. |\n| Lecteur | Consulter le projet, sans rien modifier. |\n\nLes droits r\xE9els sont des **partages Drive** : chaque projet est un classeur Google Sheets, partag\xE9 en modification avec ses admins et \xE9diteurs, en lecture avec ses lecteurs.\n\n### Projets\n\n- **Cr\xE9er le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est cr\xE9\xE9 dans le m\xEAme dossier que le classeur central.\n- **Membres** : inscris un utilisateur actif avec son r\xF4le. Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur ; retirer un membre retire le partage.\n- **Tags** : les tags propos\xE9s sur les cartes, avec leur couleur. Un tag retir\xE9 reste sur les cartes qui l'ont d\xE9j\xE0.\n- **Champs personnalis\xE9s** : texte, nombre, date, liste ou case \xE0 cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ cr\xE9\xE9 ; un champ retir\xE9 garde ses valeurs dans le classeur mais n'est plus affich\xE9.\n- **Jours travaill\xE9s** : les jours de la semaine qui comptent dans les dur\xE9es et les d\xE9calages. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.\n- **Ouvrir le classeur** et **Ouvrir le tableau** m\xE8nent au Google Sheet et au Kanban du projet.\n\n### Application\n\n- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur r\xF4le (Administrateur ou Membre) et leur \xE9tat (actif ou non). Un membre ne voit que les projets o\xF9 il est inscrit.\n- **Mod\xE8le des classeurs** : apr\xE8s une mise \xE0 jour de l'application, **V\xE9rifier les classeurs** liste ceux qui ont du retard et **Tout mettre \xE0 jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprim\xE9. Un classeur est aussi mis \xE0 jour \xE0 son ouverture.\n\n### Premi\xE8re installation\n\nAu tout premier lancement, la personne qui a d\xE9ploy\xE9 l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en cr\xE9er un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partag\xE9. Elle devient administratrice de l'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es comme utilisateurs ; rien n'est partag\xE9 avant.\n\n## Astuces et d\xE9pannage\n\n- **Je ne vois aucun projet** : demande \xE0 un administrateur de t'inscrire comme membre d'un projet.\n- **Une modification n'appara\xEEt pas** : attends la fin de la pastille \xAB Enregistrement\u2026 \xBB, puis recharge la page.\n- **Apr\xE8s une mise \xE0 jour de l'application**, si l'\xE9cran semble ancien : patiente une \xE0 deux minutes, puis recharge avec **Ctrl+F5**.\n- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une biblioth\xE8que depuis Internet ; un bloqueur de publicit\xE9 ou le r\xE9seau peut l'emp\xEAcher.\n- **Les donn\xE9es sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). \xC9vite de le modifier \xE0 la main pendant que l'application travaille.\n- Les pr\xE9f\xE9rences d'affichage (vue, tri, sous-t\xE2ches, zoom, couleur, niveaux) sont propres \xE0 chaque navigateur.\n";
+  var help_default = "# Guide d'utilisation\n\nMyAssistant Projects r\xE9unit le suivi des actions et le planning d'un projet dans une seule liste de t\xE2ches. Les m\xEAmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des d\xE9pendances**, et tes t\xE2ches se synchronisent avec **Google Tasks**.\n\n> Ce guide s'ouvre depuis le bouton **?** en haut \xE0 droite. Il est livr\xE9 avec l'application : il d\xE9crit la version que tu utilises.\n\n## Prise en main\n\n### Ouvrir un projet\n\n- Le menu d\xE9roulant \xE0 c\xF4t\xE9 du logo change de projet. Tu ne vois que les projets o\xF9 tu es inscrit (un administrateur de l'application les voit tous).\n- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.\n- La pastille \xE0 c\xF4t\xE9 du projet indique ton r\xF4le : **Admin**, **\xC9diteur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.\n\n### L'en-t\xEAte\n\n| \xC9l\xE9ment | R\xF4le |\n|---|---|\n| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |\n| Loupe | Ouvre la recherche avanc\xE9e (conditions combin\xE9es par ET / OU). |\n| Affichage des sous-t\xE2ches | Kanban seulement : repli\xE9es, d\xE9pli\xE9es ou en cartes s\xE9par\xE9es. |\n| Tri | Kanban seulement : par priorit\xE9, par \xE9ch\xE9ance ou dans l'ordre manuel. |\n| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |\n| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es \xE9diteur d'aucun projet. |\n| Depuis un mod\xE8le | Cr\xE9e une t\xE2che et ses sous-t\xE2ches \xE0 partir d'un mod\xE8le du projet. |\n| + Nouvelle carte | Cr\xE9e une carte. |\n| \u{1F4E5} \xC0 trier | T\xE2ches Google Tasks qui n'ont pas encore de projet. |\n| \u2699 Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |\n| ? | Ce guide. |\n| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |\n\n### Chargement et enregistrement\n\nLe classeur Google Sheets r\xE9pond parfois en quelques secondes. Une pastille en bas de l'\xE9cran indique \xAB Chargement\u2026 \xBB ou \xAB Enregistrement\u2026 \xBB tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arri\xE8re-plan ; en cas d'\xE9chec, un message s'affiche et l'\xE9cran revient en arri\xE8re.\n\n## Les cartes\n\nUne carte est une t\xE2che du projet. Les cartes s'embo\xEEtent sur **quatre niveaux au plus** (par exemple lot \u203A t\xE2che \u203A sous-t\xE2che \u203A action).\n\n### Cr\xE9er une carte\n\n- **+ Nouvelle carte** dans l'en-t\xEAte cr\xE9e une carte au premier niveau, ou sous une autre si tu choisis une carte parente.\n- Dans une carte enregistr\xE9e, le champ **+ Ajouter une sous-t\xE2che** (puis Entr\xE9e) cr\xE9e une sous-t\xE2che.\n- Dans le Gantt, le **+** d'une ligne ajoute une sous-t\xE2che d\xE9j\xE0 au planning.\n- **Depuis un mod\xE8le** cr\xE9e toute une branche d'un coup (voir [Mod\xE8les de t\xE2ches](#modeles-de-taches)).\n\n### La fiche d'une carte\n\nUn clic sur une carte ouvre sa fiche : les champs \xE0 gauche, l'**Activit\xE9** \xE0 droite.\n\n| Champ | Usage |\n|---|---|\n| Titre | Entr\xE9e enregistre la carte. |\n| Statut | \xC0 faire, En cours, En attente, Bloqu\xE9, Termin\xE9 : les colonnes du Kanban. |\n| Priorit\xE9 | P0 critique, P1 haute, P2 normale (par d\xE9faut), P3 basse. |\n| \xC9ch\xE9ance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'\xE9ch\xE9ance. |\n| Porteurs | Une ou plusieurs personnes, cherch\xE9es dans l'annuaire Google (nom ou email). Un nom inconnu peut \xEAtre ajout\xE9 en texte libre avec Entr\xE9e. |\n| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajout\xE9 au projet. |\n| Carte parente | D\xE9place la carte (et ses sous-t\xE2ches) sous une autre. Seuls les parents qui gardent la branche dans quatre niveaux sont propos\xE9s. |\n| R\xE9currence | R\xE9p\xE8te la t\xE2che (voir [T\xE2ches r\xE9currentes](#taches-recurrentes)). |\n| Nature | Une ou plusieurs natures pour qualifier la carte. |\n| Au planning | Fait appara\xEEtre la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |\n| Champs personnalis\xE9s | Les champs propres au projet, un par ligne : nom \xE0 gauche, valeur \xE0 droite. La section se replie, \xAB Masquer les vides \xBB cache les champs sans valeur (retenu par le navigateur), et le **+** permet \xE0 un admin du projet de cr\xE9er un champ sans quitter la fiche. |\n| Description | Contexte, objectif, crit\xE8res de fin. |\n| Liens | Documents, mails ou pages web li\xE9s \xE0 la carte, affich\xE9s en vignettes. Un lien peut \xEAtre renomm\xE9 ou retir\xE9. |\n| Sous-t\xE2ches | Les sous-t\xE2ches directes, avec une case pour les terminer. |\n\n\xC9chap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a cr\xE9\xE9e.\n\n### L'Activit\xE9\n\nLe panneau de droite garde l'historique de la carte :\n\n- les **commentaires** (Ctrl+Entr\xE9e pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;\n- les **changements automatiques** : cr\xE9ation, statut, priorit\xE9, porteurs, dates, parent, \xAB au planning \xBB\u2026 avec l'avant et l'apr\xE8s.\n\n### Terminer, supprimer ou retirer\n\n- Glisser la carte dans la colonne **Termin\xE9**, ou cocher sa case dans la liste des sous-t\xE2ches de son parent.\n- Quand la derni\xE8re sous-t\xE2che d'une carte est termin\xE9e, l'application propose de terminer la carte parente aussi.\n- **Supprimer** retire la carte et toutes ses sous-t\xE2ches du projet. Les t\xE2ches Google Tasks li\xE9es sont supprim\xE9es aussi, sauf celles d'un autre compte : leur propri\xE9taire doit les supprimer lui-m\xEAme.\n- **Retirer du projet** (cartes venues de Google Tasks) enl\xE8ve la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.\n\n## Le Kanban\n\nUne colonne par statut. **Glisse une carte** d'une colonne \xE0 l'autre pour changer son statut.\n\n### Sous-t\xE2ches\n\nLe s\xE9lecteur d'affichage r\xE8gle la place des sous-t\xE2ches :\n\n- **Sous-t\xE2ches repli\xE9es** : une carte par t\xE2che de premier niveau ; le compteur \u2610 2/5 d\xE9plie ses sous-t\xE2ches au clic.\n- **Sous-t\xE2ches d\xE9pli\xE9es** : chaque carte montre la liste de ses sous-t\xE2ches.\n- **Sous-t\xE2ches en cartes** : chaque t\xE2che, \xE0 tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.\n\nPour **entrer dans une t\xE2che** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule t\xE2che avec la condition \xAB T\xE2che parente est sous \xBB de la recherche avanc\xE9e.\n\n### Les badges d'une carte\n\n| Badge | Signification |\n|---|---|\n| Date | \xC9ch\xE9ance : rouge si d\xE9pass\xE9e, orange dans les deux jours, verte si la carte est termin\xE9e. |\n| P0 \u2026 P3 | Priorit\xE9. |\n| \u2610 2/5 | Sous-t\xE2ches termin\xE9es sur le total. |\n| \u25A4 | Au planning ; \u25C6 pour un jalon. |\n| \u26A0 2 | Sous-t\xE2ches hors planning en retard. |\n| \u21BB | T\xE2che r\xE9currente. |\n| \u2261 | La carte a une description. |\n| Champs | Valeurs des champs personnalis\xE9s affich\xE9s \xAB sur la carte \xBB. |\n| Avatars | Porteurs de la carte. |\n\n### Tri\n\n- **Priorit\xE9** : P0 en haut.\n- **\xC9ch\xE9ance** : la plus proche en haut.\n- **Ordre manuel** : l'ordre des t\xE2ches dans le projet, le m\xEAme que dans la grille du Gantt, o\xF9 on le change en glissant les lignes.\n\n## Rechercher et filtrer\n\n- La **barre de recherche** filtre sur le texte des cartes.\n- La **recherche avanc\xE9e** (loupe) combine des conditions \xAB champ, op\xE9rateur, valeur \xBB : titre, description, t\xE2che parente, tag, priorit\xE9, porteur, statut, dates, au planning, jalon et champs personnalis\xE9s. Le nombre de t\xE2ches trouv\xE9es s'affiche sous les conditions.\n- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.\n- Une sous-t\xE2che trouv\xE9e garde sa carte parente visible. Dans le Gantt, les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s pour situer la branche.\n- **Tout effacer** remet les filtres \xE0 z\xE9ro. Le chiffre sur la loupe rappelle le nombre de conditions actives.\n\nLes filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.\n\n## Planifier\n\nUne carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.\n\n### R\xE8gles\n\n- Cocher \xAB Au planning \xBB y fait aussi entrer les t\xE2ches parentes ; le d\xE9cocher en retire les sous-t\xE2ches. L'application demande confirmation et liste les cartes concern\xE9es.\n- Une carte au planning a un **D\xE9but**, une **Dur\xE9e** et une **Fin**. Changer la dur\xE9e recalcule la fin, et inversement. La fin sert d'\xE9ch\xE9ance.\n- Les dur\xE9es se comptent en **jours travaill\xE9s** du projet, d\xE9but et fin compris (r\xE9gl\xE9s par un administrateur du projet, du lundi au vendredi par d\xE9faut).\n- Une t\xE2che parente ne se date pas \xE0 la main : ses dates et son avancement sont **calcul\xE9s depuis ses sous-t\xE2ches au planning**. La fiche signale les sous-t\xE2ches hors planning non termin\xE9es.\n- Un **jalon** dure 0 jour : sa fin est son d\xE9but. Il s'affiche en losange.\n- **\u{1F512} Verrouill\xE9e dans le Gantt** emp\xEAche de d\xE9placer ou d'\xE9tirer la barre ; l'avancement reste modifiable. Une t\xE2che verrouill\xE9e ne suit plus ses liens.\n- **Avancement %** : de 0 \xE0 100, saisi dans la fiche ou en tirant la poign\xE9e de la barre.\n\n## Le Gantt\n\n### Barre d'outils\n\n| Bouton | R\xF4le |\n|---|---|\n| \u25E7 | Masque ou affiche les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but) pour donner toute la largeur au planning. |\n| \u2212 / + | Zoom : jour, semaine, mois, trimestre, ann\xE9e. |\n| Aujourd'hui | Revient \xE0 la date du jour. |\n| \u{1F553} Versions | Fige le planning ou le compare \xE0 une version fig\xE9e (voir [Versions et d\xE9rive](#versions-et-derive)). |\n| Chemin critique | Met en \xE9vidence les t\xE2ches dont le moindre retard repousse la fin du projet. |\n| Niveaux | N'affiche que les N premiers niveaux : les t\xE2ches plus profondes sont r\xE9sum\xE9es dans la barre de leur parent. Pratique pour un export vers des slides. |\n| Couleur | Colore les barres par lot, tag, responsable, statut ou criticit\xE9. |\n| \u2913 Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affich\xE9e (niveaux, comparaison, chemin critique). |\n\nLes r\xE9glages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.\n\n### Modifier au glisser\n\n- **Glisser une barre** change ses dates ; **\xE9tirer son bord droit** change sa dur\xE9e.\n- **Tirer la poign\xE9e d'avancement** change le pourcentage.\n- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux t\xE2ches pour changer l'ordre, ou sous une autre t\xE2che pour changer de parent (quatre niveaux au plus).\n- **Double-cliquer une barre** ouvre la fiche de la carte.\n- Le **+** d'une ligne ajoute une sous-t\xE2che au planning.\n\n### D\xE9pendances\n\nPour lier deux t\xE2ches, **tire un trait depuis le rond au bout d'une barre** jusqu'au d\xE9but ou \xE0 la fin d'une autre. **Double-clique une fl\xE8che** pour choisir son type et son d\xE9calage, ou la supprimer.\n\nTu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **D\xE9pendances** regroupe les **Pr\xE9d\xE9cesseurs** et les **Successeurs** de la t\xE2che, comme les onglets de MS Project.\n\n- Chaque lien s'affiche sur une ligne : la t\xE2che, puis son type et son d\xE9calage. **\u270E** ouvre le type et le d\xE9calage pour les modifier, **\u{1F5D1}** supprime ce lien seul.\n- **+** au bout de \xAB Pr\xE9d\xE9cesseurs \xBB ou \xAB Successeurs \xBB ajoute un lien : choisis son type, puis tape une partie du nom de la t\xE2che et choisis-la dans la liste (ou Entr\xE9e). Le d\xE9calage se r\xE8gle ensuite avec \u270E.\n- Les changements partent avec **Enregistrer**, et le planning est recal\xE9 comme depuis le Gantt.\n- Un lien pos\xE9 sur une **t\xE2che parente** s'applique aussi \xE0 ses sous-t\xE2ches : il appara\xEEt dans leur fiche sous \xAB Liens pos\xE9s sur une t\xE2che parente \xBB, en lecture. Pour le retirer, clique sur \xAB via \u2026 \xBB et supprime-le dans la fiche du parent.\n- Seules les t\xE2ches au planning sont propos\xE9es : ni la t\xE2che elle-m\xEAme, ni sa t\xE2che parente ou ses sous-t\xE2ches, ni une t\xE2che qui cr\xE9erait une boucle.\n\n| Type | La t\xE2che suivante\u2026 |\n|---|---|\n| Fin \u2192 d\xE9but (FD) | commence apr\xE8s la fin de la pr\xE9c\xE9dente (le cas courant). |\n| D\xE9but \u2192 d\xE9but (DD) | commence au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| Fin \u2192 fin (FF) | finit au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| D\xE9but \u2192 fin (DF) | finit au plus t\xF4t au d\xE9but de la pr\xE9c\xE9dente. |\n\n- Le **d\xE9calage** se compte en jours travaill\xE9s : positif pour une attente, n\xE9gatif pour un chevauchement.\n- Comme dans MS Project, une t\xE2che li\xE9e d\xE9marre **d\xE8s que possible** : quand une pr\xE9c\xE9dente bouge, les suivantes sont recal\xE9es d'autant, \xE0 dur\xE9e \xE9gale. Un message indique combien de t\xE2ches ont \xE9t\xE9 report\xE9es.\n- Un lien qui cr\xE9erait une boucle est refus\xE9, comme un lien entre une t\xE2che et sa t\xE2che parente ou ses sous-t\xE2ches.\n- Une t\xE2che verrouill\xE9e ne bouge pas : si elle commence avant la fin d'une t\xE2che dont elle d\xE9pend, elle s'affiche en **conflit** \u26A0. D\xE9cale-la ou d\xE9verrouille-la.\n\n### Versions et d\xE9rive\n\n**\u{1F553} Versions** ouvre la liste des versions fig\xE9es du planning.\n\n1. Donne un nom (par exemple \xAB Baseline COPIL \xBB), \xE9ventuellement une note, puis **Figer maintenant** : les dates et l'avancement des t\xE2ches au planning sont enregistr\xE9s dans l'onglet \xAB Versions \xBB du classeur.\n2. **Comparer** une version ajoute la colonne **\xC9cart** au Gantt (en jours, \xAB nouv. \xBB pour une t\xE2che ajout\xE9e depuis) et un r\xE9sum\xE9 : d\xE9calage de la fin du projet, t\xE2ches qui finissent plus tard, t\xE2ches ajout\xE9es et retir\xE9es.\n3. **Arr\xEAter la comparaison** revient au planning seul.\n\n## Le graphe des d\xE9pendances\n\nLa vue **Graphe** montre les t\xE2ches au planning et leurs liens, comme le diagramme de r\xE9seau de MS Project. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.\n\n- Chaque n\u0153ud montre le titre, les dates, la dur\xE9e, le porteur et l'avancement. Les jalons ont leur propre forme. Les t\xE2ches parentes sont masqu\xE9es ; un lien pos\xE9 sur une t\xE2che parente est dessin\xE9 \xE0 part.\n- Le **chemin critique** est en rouge, avec le nombre de t\xE2ches critiques.\n- **Extr\xE9mit\xE9s ouvertes** entoure les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante : c'est l'outil pour v\xE9rifier la logique du planning. Les compteurs indiquent les t\xE2ches sans pr\xE9c\xE9dente, sans suivante et sans aucun lien.\n- **Disposition** : *Rangs* aligne les t\xE2ches en colonnes dans l'ordre des d\xE9pendances ; *Libre* laisse les n\u0153uds se placer d'eux-m\xEAmes, et on peut les d\xE9placer \xE0 la souris.\n- **Ajuster** montre tout le graphe ; la molette zoome, le glisser d\xE9place la vue.\n- Avec un filtre, une pr\xE9c\xE9dente ou une suivante hors filtre reste visible, gris\xE9e.\n- **Image PNG** enregistre le graphe tel qu'il est affich\xE9.\n- Un clic sur un n\u0153ud ouvre la fiche de la carte.\n- **Tracer un lien** (si tu modifies le projet) : glisse d'une t\xE2che vers sa t\xE2che suivante, puis choisis le type et le d\xE9calage, comme dans le Gantt. Les liens en double, les boucles et les liens entre une t\xE2che et sa parente sont refus\xE9s. On peut encha\xEEner plusieurs liens ; **\xC9chap** ou un nouveau clic sur le bouton arr\xEAte le trac\xE9.\n- Un clic sur une **fl\xE8che** ouvre la fiche de la t\xE2che suivante, rubrique **D\xE9pendances** d\xE9pli\xE9e : c'est l\xE0 qu'on change le type ou le d\xE9calage, ou qu'on retire le lien. Pour un lien en pointill\xE9, c'est la fiche de la t\xE2che qui porte le lien, parfois la t\xE2che parente.\n\n## T\xE2ches r\xE9currentes\n\nLe champ **R\xE9currence** d'une carte cr\xE9e une s\xE9rie, comme dans MS Project : chaque occurrence devient une **sous-t\xE2che dat\xE9e** (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026).\n\n- Rythme : **quotidien** (tous les N jours travaill\xE9s), **hebdomadaire** (toutes les N semaines, les jours coch\xE9s) ou **mensuel** (tous les N mois).\n- **\xC0 partir du** : date de la premi\xE8re occurrence ; **Dur\xE9e de chaque occurrence** en jours.\n- Fin obligatoire : **apr\xE8s N occurrences** ou **le** une date donn\xE9e ; 100 occurrences au plus.\n- Modifier la s\xE9rie r\xE9g\xE9n\xE8re les occurrences pas encore commenc\xE9es ; celles commenc\xE9es ou termin\xE9es sont gard\xE9es.\n- Google Tasks ne re\xE7oit que les occurrences des 7 prochains jours.\n- Une t\xE2che au quatri\xE8me niveau ne peut pas porter de r\xE9currence (ses occurrences seraient un cinqui\xE8me niveau).\n\n## Mod\xE8les de t\xE2ches\n\nUn mod\xE8le est une branche de t\xE2ches r\xE9utilisable dans le m\xEAme projet (par exemple la checklist d'une mise en production).\n\n- **Enregistrer comme mod\xE8le**, en bas de la fiche, copie la carte et ses sous-t\xE2ches en mod\xE8le.\n- **Depuis un mod\xE8le**, dans l'en-t\xEAte, cr\xE9e une copie : choisis le mod\xE8le, la carte **sous** laquelle la placer et la date de **d\xE9but**.\n- La copie reprend les sous-t\xE2ches, porteurs, tags, champs personnalis\xE9s et liens entre t\xE2ches, remise \xE0 \xAB \xC0 faire \xBB. Ses dates sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer le jour choisi. Elle ne reprend ni la r\xE9currence ni le lien Google Tasks.\n- Un mod\xE8le ne se modifie pas en place : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme nouveau mod\xE8le, puis **Retire** l'ancien. Retirer un mod\xE8le ne change pas les cartes d\xE9j\xE0 cr\xE9\xE9es.\n\n## Google Tasks\n\nChacun synchronise **ses propres** listes Google Tasks avec les projets o\xF9 il est \xE9diteur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni \xAB \xC0 trier \xBB, ni la synchro automatique : il ne pourrait rien \xE9crire dans un projet. S'il perd ses derniers droits d'\xE9diteur, sa synchro automatique se coupe d'elle-m\xEAme.\n\n### Synchroniser\n\n- Le bouton **Google Tasks** de l'en-t\xEAte lance une synchro, puis affiche ce qui est arriv\xE9.\n- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 15 minutes, m\xEAme navigateur ferm\xE9.\n\n### Ce qui est synchronis\xE9\n\n- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rang\xE9e dans ce projet : chaque t\xE2che ouverte y devient une carte. Une liste qui correspond \xE0 plusieurs projets est ignor\xE9e.\n- **Tes cartes ouvertes sans sous-t\xE2che** sont envoy\xE9es dans une seule liste Google, **\xAB MyAssistant \xBB**, avec le code du projet devant le titre (`[MIGR] Relancer Fran\xE7ois`). L'application reste ma\xEEtre du titre et de l'\xE9ch\xE9ance.\n- **Termin\xE9 / pas termin\xE9** se synchronise dans les deux sens : le c\xF4t\xE9 modifi\xE9 en dernier l'emporte.\n- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).\n- Une carte supprim\xE9e dans l'application n'est jamais r\xE9import\xE9e.\n\n### \u{1F4E5} \xC0 trier\n\nLes t\xE2ches ouvertes de tes autres listes Google attendent dans **\xC0 trier** (le compteur s'affiche dans l'en-t\xEAte). Pour chacune :\n\n- **Ranger** : choisis un projet et, si tu veux, un lot ; la t\xE2che devient une carte li\xE9e \xE0 Google Tasks.\n- **Rattacher\u2026** : lie la t\xE2che Google \xE0 une carte qui existe d\xE9j\xE0. L'application garde son titre et son \xE9ch\xE9ance ; les notes de la t\xE2che Google deviennent un commentaire.\n- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).\n\nApr\xE8s une synchro, la section **Import\xE9es dans un projet** liste les t\xE2ches rang\xE9es d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9es ailleurs.\n\n## Administration\n\nLe bouton **\u2699 Administration** appara\xEEt pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les r\xE9glages de l'application.\n\n### R\xF4les\n\n| R\xF4le | Peut\u2026 |\n|---|---|\n| Administrateur de l'application | Tout g\xE9rer : cr\xE9er des projets, inscrire des utilisateurs, mettre \xE0 jour les classeurs. Voit tous les projets. |\n| Admin du projet | G\xE9rer les membres, tags, champs personnalis\xE9s et jours travaill\xE9s du projet, et modifier ses cartes. |\n| \xC9diteur | Cr\xE9er et modifier les cartes du projet, y ranger ses Google Tasks. |\n| Lecteur | Consulter le projet, sans rien modifier. |\n\nLes droits r\xE9els sont des **partages Drive** : chaque projet est un classeur Google Sheets, partag\xE9 en modification avec ses admins et \xE9diteurs, en lecture avec ses lecteurs.\n\n### Projets\n\n- **Cr\xE9er le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est cr\xE9\xE9 dans le m\xEAme dossier que le classeur central.\n- **Membres** : inscris un utilisateur actif avec son r\xF4le. Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur ; retirer un membre retire le partage.\n- **Tags** : les tags propos\xE9s sur les cartes, avec leur couleur. Un tag retir\xE9 reste sur les cartes qui l'ont d\xE9j\xE0.\n- **Champs personnalis\xE9s** : texte, nombre, date, liste ou case \xE0 cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ cr\xE9\xE9 ; un champ retir\xE9 garde ses valeurs dans le classeur mais n'est plus affich\xE9.\n- **Jours travaill\xE9s** : les jours de la semaine qui comptent dans les dur\xE9es et les d\xE9calages. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.\n- **Ouvrir le classeur** et **Ouvrir le tableau** m\xE8nent au Google Sheet et au Kanban du projet.\n\n### Application\n\n- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur r\xF4le (Administrateur ou Membre) et leur \xE9tat (actif ou non). Un membre ne voit que les projets o\xF9 il est inscrit.\n- **Mod\xE8le des classeurs** : apr\xE8s une mise \xE0 jour de l'application, **V\xE9rifier les classeurs** liste ceux qui ont du retard et **Tout mettre \xE0 jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprim\xE9. Un classeur est aussi mis \xE0 jour \xE0 son ouverture.\n\n### Premi\xE8re installation\n\nAu tout premier lancement, la personne qui a d\xE9ploy\xE9 l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en cr\xE9er un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partag\xE9. Elle devient administratrice de l'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es comme utilisateurs ; rien n'est partag\xE9 avant.\n\n## Astuces et d\xE9pannage\n\n- **Je ne vois aucun projet** : demande \xE0 un administrateur de t'inscrire comme membre d'un projet.\n- **Une modification n'appara\xEEt pas** : attends la fin de la pastille \xAB Enregistrement\u2026 \xBB, puis recharge la page.\n- **Apr\xE8s une mise \xE0 jour de l'application**, si l'\xE9cran semble ancien : patiente une \xE0 deux minutes, puis recharge avec **Ctrl+F5**.\n- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une biblioth\xE8que depuis Internet ; un bloqueur de publicit\xE9 ou le r\xE9seau peut l'emp\xEAcher.\n- **Les donn\xE9es sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). \xC9vite de le modifier \xE0 la main pendant que l'application travaille.\n- Les pr\xE9f\xE9rences d'affichage (vue, tri, sous-t\xE2ches, zoom, couleur, niveaux) sont propres \xE0 chaque navigateur.\n";
 
   // src/ui/help.css
   var help_default2 = "/* Guide d'utilisation (help.md) : panneau dans l'appli et page ?page=aide. */\n.help-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; font-weight: 700; text-decoration: none; }\n.modal.modal-help { max-width: 1060px; width: 96vw; height: 90vh; display: flex; flex-direction: column; }\n.modal-help .modal-header h2 { font-size: 18px; margin: 0; }\n.help-head-actions { display: flex; align-items: center; gap: 14px; }\n.help-head-actions a { color: #0c66e4; font-size: 13px; text-decoration: none; }\n.help-head-actions a:hover { text-decoration: underline; }\n.help-layout { flex: 1; min-height: 0; display: flex; gap: 24px; }\n.help-toc { flex: 0 0 210px; overflow-y: auto; border-right: 1px solid #dcdfe4; padding-right: 12px; display: flex; flex-direction: column; gap: 2px; }\n.help-toc a { display: block; padding: 5px 8px; border-radius: 6px; color: #44546f; font-size: 13px; text-decoration: none; }\n.help-toc a:hover { background: #f1f2f4; color: #172b4d; }\n.help-toc a.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.help-doc { flex: 1; min-width: 0; overflow-y: auto; padding-right: 8px; color: #172b4d; font-size: 14px; line-height: 1.55; }\n.help-doc h1 { font-size: 22px; margin: 0 0 10px; }\n.help-doc h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #dcdfe4; }\n.help-doc h3 { font-size: 15px; margin: 18px 0 6px; }\n.help-doc h4 { font-size: 14px; margin: 14px 0 4px; }\n.help-doc p { margin: 0 0 10px; }\n.help-doc ul, .help-doc ol { margin: 0 0 10px; padding-left: 22px; }\n.help-doc li { margin: 3px 0; }\n.help-doc li > ul, .help-doc li > ol { margin: 3px 0 0; }\n.help-doc code { background: #f1f2f4; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }\n.help-doc a { color: #0c66e4; }\n.help-doc table { border-collapse: collapse; width: 100%; margin: 4px 0 14px; font-size: 13px; }\n.help-doc th, .help-doc td { border: 1px solid #dcdfe4; padding: 6px 10px; text-align: left; vertical-align: top; }\n.help-doc th { background: #f7f8f9; font-weight: 600; }\n.help-doc td:first-child { white-space: nowrap; font-weight: 500; }\n.help-tip { background: #e9f2ff; border-left: 3px solid #0c66e4; border-radius: 4px; padding: 8px 12px; margin: 0 0 12px; }\n@media (max-width: 760px) {\n  .help-toc { display: none; }\n  .help-doc td:first-child { white-space: normal; }\n}\n\n/* Page autonome (?page=aide), ouverte dans un onglet. */\n.help-page { height: 100vh; display: flex; flex-direction: column; }\n.help-page header { display: flex; align-items: center; justify-content: space-between; }\n.help-page .help-layout { flex: 1; min-height: 0; max-width: 1100px; width: calc(100% - 32px); margin: 16px auto; padding: 20px; box-sizing: border-box; background: #fff; border-radius: 12px; }\n";
