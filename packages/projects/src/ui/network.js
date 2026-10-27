@@ -76,7 +76,9 @@
       tipNoPred: 'Aucune tâche précédente',
       tipNoSucc: 'Aucune tâche suivante',
       tipCritical: 'Sur le chemin critique',
-      tipOpen: 'Cliquer pour ouvrir la fiche'
+      tipOpen: 'Cliquer pour ouvrir la fiche',
+      tipViaParent: 'Lien posé sur la tâche parente {parents} : il relie ses premières ou dernières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, sur la tâche parente.',
+      tipViaParents: 'Lien posé entre les tâches parentes {parents} : il relie leurs dernières et premières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, entre les tâches parentes.'
     },
     en: {
       fit: 'Fit',
@@ -107,7 +109,9 @@
       tipNoPred: 'No predecessor',
       tipNoSucc: 'No successor',
       tipCritical: 'On the critical path',
-      tipOpen: 'Click to open the card'
+      tipOpen: 'Click to open the card',
+      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks. To remove it, delete this link in the Gantt, on the parent task.',
+      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks. To remove it, delete this link in the Gantt, between the parent tasks.'
     }
   };
 
@@ -131,7 +135,8 @@
    *
    * Renvoie { nodes, edges, stats } :
    * - nodes : { id, row, rank, x, y, critical, context, noPred, noSucc, loose } ;
-   * - edges : { id, from, to, label, critical, viaParent } ;
+   * - edges : { id, from, to, label, critical, viaParent, linkFrom, linkTo, fromParent, toParent }
+   *   (linkFrom / linkTo : titres des tâches du lien posé, parentes comprises) ;
    * - stats : { tasks, links, noPred, noSucc, loose } sur les tâches montrées.
    * Les extrémités ouvertes sont jugées sur tous les liens, filtre ou non.
    */
@@ -194,7 +199,12 @@
             to: b,
             label: linkLabel(l.type, l.lag),
             critical: !!(critical && critical.links && critical.links[l.id] && critical.tasks[a] && critical.tasks[b]),
-            viaParent: viaParent
+            viaParent: viaParent,
+            // Le lien tel qu'il est posé (une tâche parente pour un lien en pointillé) : pour l'infobulle.
+            linkFrom: byId[l.source].text,
+            linkTo: byId[l.target].text,
+            fromParent: !isLeaf(l.source),
+            toParent: !isLeaf(l.target)
           });
         });
       });
@@ -384,6 +394,23 @@
   }
 
   /**
+   * Infobulle d'un lien (texte brut). Un lien en pointillé n'existe pas tel quel :
+   * il vient d'un lien posé sur une tâche parente, qu'on nomme pour qu'on sache
+   * où le modifier dans le Gantt.
+   */
+  function edgeTip(edge, lang) {
+    var q = function (s) { return '« ' + s + ' »'; };
+    var out = [q(edge.linkFrom) + ' → ' + q(edge.linkTo) + (edge.label ? ' · ' + edge.label : '')];
+    if (edge.viaParent) {
+      var parents = [];
+      if (edge.fromParent) parents.push(q(edge.linkFrom));
+      if (edge.toParent) parents.push(q(edge.linkTo));
+      out.push(translate(lang, parents.length > 1 ? 'tipViaParents' : 'tipViaParent', { parents: parents.join(', ') }));
+    }
+    return out.join('\n');
+  }
+
+  /**
    * Chemin critique calculé comme le Gantt l'affiche : avec un filtre, sur les
    * seules tâches trouvées et leurs ancêtres (ce que montre le Gantt filtré),
    * plus les descendantes d'une tâche parente trouvée, que le graphe montre.
@@ -417,6 +444,7 @@
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
     nodeTip: nodeTip,
+    edgeTip: edgeTip,
     linkLabel: linkLabel,
     translate: translate,
     COL_WIDTH: COL_WIDTH,
@@ -617,6 +645,7 @@
         from: e.from,
         to: e.to,
         label: e.label || undefined,
+        title: edgeTip(e, lang),
         arrows: { to: { enabled: true, scaleFactor: 0.6 } },
         dashes: e.viaParent,
         width: e.critical ? 2.5 : 1.2,
