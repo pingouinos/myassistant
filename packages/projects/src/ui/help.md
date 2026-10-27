@@ -59,7 +59,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
 | Nature | Une ou plusieurs natures pour qualifier la carte. |
 | Au planning | Fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |
-| Champs personnalisés | Les champs propres au projet, un par ligne : nom à gauche, valeur à droite. La section se replie, « Masquer les vides » cache les champs sans valeur (retenu par le navigateur), et le **+** permet à un admin du projet de créer un champ sans quitter la fiche. |
+| Champs personnalisés | Les champs propres au projet, un par ligne : nom à gauche, valeur à droite. La section se replie, « Masquer les vides » cache les champs sans valeur (retenu par le navigateur), et le **+** permet à un admin du projet de créer un champ sans quitter la fiche. Le **×** au survol d'une ligne retire ce champ de la carte (sa valeur est effacée) ; **Afficher un champ…** le remet. Une carte créée depuis un modèle n'affiche que les champs du modèle. |
 | Description | Contexte, objectif, critères de fin. |
 | Liens | Documents, mails ou pages web liés à la carte, affichés en vignettes. Un lien peut être renommé ou retiré. |
 | Sous-tâches | Les sous-tâches directes, avec une case pour les terminer. |
@@ -227,6 +227,7 @@ Un modèle est une carte, ou une branche de tâches, réutilisable dans le même
 
 - **Créer un modèle** : dans **+ Nouvelle carte**, remplis la carte puis coche **Enregistrer seulement comme modèle** en bas : aucune carte n'est ajoutée au projet. Pour une branche avec ses sous-tâches, ouvre une carte existante et clique sur **Enregistrer comme modèle** en bas de sa fiche.
 - **Utiliser un modèle** : dans **+ Nouvelle carte**, choisis-le dans la liste **Modèle** en haut. Le formulaire se pré-remplit (titre, tags, porteurs, champs personnalisés, description) et tu peux tout retoucher avant **Créer**. Les sous-tâches du modèle sont créées avec la carte, sous la carte parente choisie.
+- Un modèle retient aussi ses **champs affichés** : retire avec **×** ceux qui ne servent pas (par exemple, pour une décision, ne garder que Type, Statut décision et Décidé par). Les cartes créées depuis lui n'affichent que ceux-là, et **Afficher un champ…** en remet un au besoin.
 - La copie est remise à « À faire » et ne reprend ni la récurrence ni le lien Google Tasks. Si le modèle a des dates, elles sont décalées en jours travaillés pour commencer au **début** (ou à l'**échéance**) saisi, sinon aujourd'hui.
 - Un modèle ne se modifie pas en place : crée une carte depuis lui, modifie-la, enregistre-la comme nouveau modèle, puis choisis l'ancien dans la liste et clique sur **Retirer ce modèle**. Les cartes déjà créées ne changent pas.
 

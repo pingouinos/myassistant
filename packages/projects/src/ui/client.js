@@ -73,6 +73,8 @@ const STRINGS = {
     'cf.none': 'Aucun champ pour ce projet : ajoute le premier avec +.',
     'cf.namePlaceholder': 'Nom du champ', 'cf.optionsPlaceholder': 'Valeurs, séparées par des virgules',
     'cf.create': 'Ajouter', 'cf.created': 'Champ « {name} » ajouté.',
+    'cf.off': 'Retirer ce champ de la carte (sa valeur est effacée)'
+    'cf.showFieldPick': 'Afficher un champ…',
     'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case à cocher',
     'deps.title': 'Prédécesseurs',
     'deps.addPlaceholder': 'Cherche une tâche par son nom…',
@@ -343,6 +345,8 @@ const STRINGS = {
     'cf.none': 'No field in this project yet: add the first one with +.',
     'cf.namePlaceholder': 'Field name', 'cf.optionsPlaceholder': 'Values, comma-separated',
     'cf.create': 'Add', 'cf.created': 'Field "{name}" added.',
+    'cf.off': 'Remove this field from the card (its value is cleared)'
+    'cf.showFieldPick': 'Show a field…',
     'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'deps.title': 'Predecessors',
     'deps.addPlaceholder': 'Search a task by name…',
@@ -1831,6 +1835,8 @@ const CF_ICONS = { text: 'Aa', number: '#', date: '📅', select: '▾', checkbo
 
 /** Valeurs montrées dans la section, gardées pour la redessiner sans perdre la saisie. */
 let cfValues = {};
+/** Champs affichés sur la carte ouverte (ids), null = tous ; repris d'un modèle ou retirés à la main. */
+let cfActive = null;
 
 const cfEmpty = v => v === undefined || v === null || v === '' || v === false;
 
@@ -1847,6 +1853,8 @@ function canManageProject() {
 function renderCustomFields(task, keep) {
   const defs = (board && board.fields) || [];
   const values = cfValues = Object.assign({}, task.fields || {});
+  if (keep === undefined) cfActive = task.activeFields && task.activeFields.length ? new Set(task.activeFields) : null;
+  else if (cfActive && keep) cfActive.add(keep);
   const admin = canManageProject() && canEdit();
   const box = document.getElementById('customFieldsBox');
   box.hidden = !defs.length && !admin;
@@ -1873,9 +1881,12 @@ function renderCustomFields(task, keep) {
       control = `<input type="${type}" ${attrs} value="${escapeHtml(String(v))}">`;
     }
     const empty = v === '' && f.id !== keep;
-    return `<div class="cf-row${empty ? ' is-empty' : ''}"><label for="cf-${escapeHtml(f.id)}" title="${escapeHtml(t('ftype.' + f.type))}">`
-      + `<span class="cf-icon">${CF_ICONS[f.type] || ''}</span>${escapeHtml(f.name)}</label>${control}</div>`;
+    const off = cfActive && !cfActive.has(f.id);
+    return `<div class="cf-row${empty ? ' is-empty' : ''}${off ? ' is-off' : ''}" data-row="${escapeHtml(f.id)}"><label for="cf-${escapeHtml(f.id)}" title="${escapeHtml(t('ftype.' + f.type))}">`
+      + `<span class="cf-icon">${CF_ICONS[f.type] || ''}</span>${escapeHtml(f.name)}</label>${control}`
+      + (canEdit() ? `<button type="button" class="cf-off" data-off="${escapeHtml(f.id)}" title="${escapeHtml(t('cf.off'))}" aria-label="×">×</button>` : '') + '</div>';
   }).join('');
+  document.querySelectorAll('#customFieldsGrid .cf-off').forEach(b => b.addEventListener('click', () => setFieldActive(b.dataset.off, false)));
   syncCustomFieldsHead();
 }
 
@@ -1883,12 +1894,46 @@ function renderCustomFields(task, keep) {
 function syncCustomFieldsHead() {
   const defs = (board && board.fields) || [];
   const typed = readCustomFields() || {};
-  const filled = defs.filter(f => !cfEmpty(typed[f.id])).length;
-  document.getElementById('cfCount').textContent = defs.length ? `${filled}/${defs.length}` : '';
+  const shown = defs.filter(f => !cfActive || cfActive.has(f.id));
+  const filled = shown.filter(f => !cfEmpty(typed[f.id])).length;
+  document.getElementById('cfCount').textContent = shown.length ? `${filled}/${shown.length}` : '';
+  // Champs retirés de cette carte : une liste pour en remettre un.
+  const pick = document.getElementById('inputCfShow');
+  const hiddenDefs = defs.filter(f => cfActive && !cfActive.has(f.id));
+  pick.hidden = !hiddenDefs.length || !canEdit();
+  pick.innerHTML = `<option value="">${escapeHtml(t('cf.showFieldPick'))}</option>` +
+    hiddenDefs.map(f => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.name)}</option>`).join('');
   const btn = document.getElementById('btnCfHideEmpty');
   const hidden = document.querySelectorAll('#customFieldsGrid .cf-row.is-empty').length;
   btn.hidden = !defs.length;
   btn.textContent = prefs.cfHideEmpty ? t('cf.showEmpty', { count: hidden }) : t('cf.hideEmpty');
+}
+
+/** Affiche ou retire un champ de la carte ouverte ; un champ retiré perd sa valeur. */
+function setFieldActive(id, on) {
+  const defs = (board && board.fields) || [];
+  if (!cfActive) cfActive = new Set(defs.map(f => f.id));
+  const row = document.querySelector(`#customFieldsGrid .cf-row[data-row="${CSS.escape(id)}"]`);
+  if (!row) return;
+  if (on) {
+    cfActive.add(id);
+    row.classList.remove('is-off', 'is-empty');
+    const el = row.querySelector('[data-cf]');
+    if (el) el.focus();
+  } else {
+    cfActive.delete(id);
+    const el = row.querySelector('[data-cf]');
+    if (el) { if (el.type === 'checkbox') el.checked = false; else el.value = ''; }
+    row.classList.add('is-off');
+  }
+  syncCustomFieldsHead();
+}
+
+/** Ce que la carte enregistre : [] = tous les champs (un nouveau champ du projet y apparaîtra). */
+function readActiveFields() {
+  const defs = (board && board.fields) || [];
+  if (!cfActive || defs.every(f => cfActive.has(f.id))) return [];
+  return defs.filter(f => cfActive.has(f.id)).map(f => f.id);
 }
 
 function toggleCfHideEmpty(e) {
@@ -1932,7 +1977,7 @@ function createCustomField() {
     board.fields = fields;
     const added = fields.find(f => !before.has(f.id));
     ['inputCfName', 'inputCfOptions'].forEach(id => { document.getElementById(id).value = ''; });
-    renderCustomFields({ fields: Object.assign({}, cfValues, typed) }, added && added.id);
+    renderCustomFields({ fields: Object.assign({}, cfValues, typed) }, added ? added.id : '');
     showToast(t('cf.created', { name }));
     if (added) document.getElementById('cf-' + added.id).focus();
   }, err => { setBusy(btn, false); failure(err); });
@@ -2302,6 +2347,8 @@ function readTaskForm() {
   }
   const fields = readCustomFields();
   if (fields) input.fields = fields;
+  const active = readActiveFields();
+  if (active.join(',') !== ((currentTask && currentTask.activeFields) || []).join(',')) input.activeFields = active;
   // Liens envoyés seulement s'ils ont changé : un enregistrement sans retouche ne recale rien.
   const deps = formDeps.map(d => G().formatDep(d));
   if (currentTask && deps.join(',') !== depsTokens(currentTask).join(',')) input.dependencies = deps;
@@ -3569,6 +3616,7 @@ function wireEvents() {
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
   document.getElementById('btnCfHideEmpty').addEventListener('click', toggleCfHideEmpty);
   document.getElementById('btnCfAdd').addEventListener('click', toggleCfAddRow);
+  document.getElementById('inputCfShow').addEventListener('change', e => { const id = e.target.value; if (id) setFieldActive(id, true); });
   document.getElementById('btnCfCreate').addEventListener('click', createCustomField);
   document.getElementById('inputCfName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); createCustomField(); } });
   document.getElementById('inputCfType').addEventListener('change', syncCfTypeOptions);

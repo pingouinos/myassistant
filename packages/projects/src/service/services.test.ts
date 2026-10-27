@@ -419,6 +419,26 @@ describe('tasks', () => {
     expect(created[0]).toMatchObject({ title: 'Décision', parentId: host.id, tags: ['Décision'] });
   });
 
+  it('keeps the fields a template shows on the cards created from it', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    const [kind, owner, cost] = [
+      saveField(code, { name: 'Type', type: 'select', options: 'Décision, Risque' }),
+      saveField(code, { name: 'Décidé par', type: 'text' }),
+      saveField(code, { name: 'Coût', type: 'number' })
+    ].map(list => list[list.length - 1]);
+    gas.as(PAUL);
+    const [tpl] = createTemplate(code, { title: 'Décision', activeFields: [kind.id, owner.id, kind.id, ' '] });
+    expect(tpl.task.activeFields).toEqual([kind.id, owner.id]);
+    const [copy] = createFromTemplate(code, tpl.id, {});
+    expect(copy.activeFields).toEqual([kind.id, owner.id]);
+    // Une carte ordinaire montre tous les champs ; on peut lui en retirer.
+    const plain = createTask(code, { title: 'Contrat' });
+    expect(plain.activeFields).toEqual([]);
+    expect(updateTask(code, plain.id, { activeFields: [cost.id] }).task.activeFields).toEqual([cost.id]);
+    expect(updateTask(code, plain.id, { activeFields: [] }).task.activeFields).toEqual([]);
+  });
+
   it('lets project admins define custom fields and editors fill them in', () => {
     const code = setUpProject();
     gas.as(PAUL);

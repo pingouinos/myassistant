@@ -74,6 +74,11 @@ export const UPGRADES: Upgrade[] = [
     version: 7,
     summary: 'Tasks : colonne « template » (tâches modèles).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['template'])
+  },
+  {
+    version: 8,
+    summary: 'Tasks : colonne « activeFields » (champs affichés sur la carte, repris des modèles).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['activeFields'])
   }
 ];
 

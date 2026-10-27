@@ -834,9 +834,16 @@ sont moins lisibles directement dans le Sheet.
   série ne sont pas copiées), liens internes remappés, dates décalées en jours travaillés
   pour commencer le jour choisi. Éditeurs et admins. Un modèle ne se modifie pas en place :
   on le recrée depuis une carte et on retire l'ancien.
+- Le modèle se choisit dans le formulaire de nouvelle carte, à la ClickUp (#239) : la liste
+  « Modèle » pré-remplit le formulaire, la case « Enregistrer seulement comme modèle » crée un
+  modèle sans carte ; le bouton « Depuis un modèle » de l'en-tête a disparu.
+- Champs affichés par carte (étape 8, colonne Tasks `activeFields`, vide = tous) : le × d'une
+  ligne retire un champ de la carte (valeur effacée), « Afficher un champ… » le remet. Un modèle
+  transmet sa liste aux cartes créées depuis lui : c'est la version légère des types de tâches
+  (#187), le modèle tenant lieu de type, sans icône ni type à part.
 
 **Hors périmètre** : colonnes du Gantt, multi-choix, personne, URL, cumul des nombres sur les parents,
-champs propres à un type de tâche (#187), édition d'un modèle en place.
+types de tâches à part entière (#187), édition d'un modèle en place.
 
 ---
 
