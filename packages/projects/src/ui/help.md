@@ -174,6 +174,7 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 - **Change** le type et le décalage de chaque lien, ou retire-le avec ✕.
 - Les changements partent avec **Enregistrer**, et le planning est recalé comme depuis le Gantt.
 - Les **Tâches suivantes** (celles qui dépendent de la carte) sont affichées en lecture ; clique sur l'une d'elles pour ouvrir sa fiche et modifier le lien.
+- Un lien posé sur une **tâche parente** s'applique aussi à ses sous-tâches : il apparaît dans leur fiche sous « Liens posés sur une tâche parente », en lecture. Pour le retirer, clique sur « via … » et supprime-le dans la fiche du parent.
 - Seules les tâches au planning sont proposées, ni la tâche elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui créerait une boucle.
 
 | Type | La tâche suivante… |

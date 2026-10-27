@@ -72,6 +72,8 @@ const STRINGS = {
     'deps.saveFirst': 'Enregistre la carte avant de la lier à d\'autres tâches.',
     'deps.hint': 'Type et décalage en jours travaillés (négatif = chevauchement). Pris en compte à l\'enregistrement de la carte.',
     'deps.successors': 'Tâches suivantes',
+    'deps.inherited': 'Liens posés sur une tâche parente (à modifier depuis sa fiche)',
+    'deps.via': 'via « {title} »',
     'deps.missing': 'tâche introuvable',
     'deps.remove': 'Retirer ce lien',
     'deps.lag': 'Décalage (jours)',
@@ -332,6 +334,8 @@ const STRINGS = {
     'deps.saveFirst': 'Save the card before linking it to other tasks.',
     'deps.hint': 'Type and lag in working days (negative = overlap). Applied when the card is saved.',
     'deps.successors': 'Successors',
+    'deps.inherited': 'Links set on a parent task (edit them from its card)',
+    'deps.via': 'via “{title}”',
     'deps.missing': 'task not found',
     'deps.remove': 'Remove this link',
     'deps.lag': 'Lag (days)',
@@ -1948,6 +1952,22 @@ function renderDeps() {
   // Deux tâches de même titre sous le même parent : l'identifiant les distingue.
   if (id && !ro) depCandidates(id).sort(byOrder).forEach(x => depChoices.set(depChoices.has(depLabel(x)) ? depLabel(x) + ' (' + x.id + ')' : depLabel(x), x.id));
   document.getElementById('depsCandidates').innerHTML = [...depChoices.keys()].map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
+
+  // Liens posés sur une tâche parente : ils s'appliquent aussi à celle-ci (Gantt, graphe),
+  // mais se retirent depuis la fiche du parent ; on les montre pour qu'on sache où aller.
+  const task = id ? tree.byId.get(id) : null;
+  const inherited = [];
+  (task ? ancestorsOf(task) : []).forEach(a => depsTokens(a).forEach(tok => inherited.push({ via: a, dep: G().parseDep(tok) })));
+  document.getElementById('depsCount').textContent = formDeps.length + inherited.length ? '(' + (formDeps.length + inherited.length) + ')' : '';
+  document.getElementById('inheritedBox').hidden = !inherited.length;
+  const inheritedList = document.getElementById('inheritedList');
+  inheritedList.innerHTML = inherited.map(({ via, dep }) => {
+    const pred = tree.byId.get(dep.id);
+    const lag = dep.lag ? ' ' + t('deps.lagShort', { n: (dep.lag > 0 ? '+' : '') + dep.lag }) : '';
+    return `<li><span>${escapeHtml(pred ? pred.title : dep.id)} · <span class="dep-kind">${escapeHtml(linkTypeText(dep.type) + lag)}</span></span>`
+      + `<a href="#" data-id="${escapeHtml(via.id)}" class="dep-kind">${escapeHtml(t('deps.via', { title: via.title }))}</a></li>`;
+  }).join('');
+  inheritedList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
 
   // Tâches suivantes : en lecture, on les modifie depuis leur propre fiche.
   const succ = id ? (board.tasks || []).filter(x => x.id !== id && depsTokens(x).some(tok => G().parseDep(tok).id === id)) : [];
