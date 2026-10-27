@@ -242,6 +242,9 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
+    'help.tooltip': 'Aide : guide d\'utilisation',
+    'help.title': 'Guide d\'utilisation',
+    'help.newTab': 'Ouvrir dans un onglet',
     'inbox.importedTitle': 'Importées dans un projet',
     'inbox.importedHint': 'Tâches de listes au nom d\'un projet, rangées d\'office par cette synchro. « Ignorer » les retire du projet sans les toucher dans Google ; elles passent alors dans « À trier », pour les ranger dans un autre projet.',
     'gtasks.syncing': 'Synchronisation…',
@@ -489,6 +492,9 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
+    'help.tooltip': 'Help: user guide (in French)',
+    'help.title': 'User guide (in French)',
+    'help.newTab': 'Open in a new tab',
     'inbox.importedTitle': 'Imported into a project',
     'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google; they then move to « To sort », to file them into another project.',
     'gtasks.syncing': 'Syncing…',
@@ -710,6 +716,7 @@ function boot() {
   run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
+  wireHelp();
 }
 
 function onSession(s) {
@@ -3077,6 +3084,54 @@ function showToast(message, isError) {
   toast.style.display = 'block';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+}
+
+// --- Aide : guide d'utilisation (ui/help.md, rendu côté serveur dans la page) ---
+
+function helpUrl() {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'page=aide' : '';
+}
+
+function openHelp() {
+  document.getElementById('helpModal').classList.add('active');
+  document.getElementById('helpDoc').focus({ preventScroll: true });
+}
+
+function closeHelp() {
+  document.getElementById('helpModal').classList.remove('active');
+}
+
+/** Section du sommaire en cours de lecture : la dernière dont le titre est passé en haut. */
+function markHelpSection() {
+  const doc = document.getElementById('helpDoc');
+  const top = doc.getBoundingClientRect().top + 24;
+  let current = '';
+  doc.querySelectorAll('h2[id]').forEach(h => { if (h.getBoundingClientRect().top <= top) current = h.id; });
+  document.querySelectorAll('#helpToc a').forEach(a => a.classList.toggle('active', a.getAttribute('data-help-anchor') === current));
+}
+
+function wireHelp() {
+  const link = document.getElementById('helpNewTab');
+  const url = helpUrl();
+  link.hidden = !url;
+  if (url) link.href = url;
+  document.getElementById('helpDoc').tabIndex = -1;
+  document.getElementById('helpButton').addEventListener('click', openHelp);
+  document.getElementById('btnCloseHelp').addEventListener('click', closeHelp);
+  document.getElementById('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('helpModal').classList.contains('active')) closeHelp();
+  });
+  // Les ancres défilent dans le panneau : avec <base target="_top">, un href="#…" quitterait l'appli.
+  document.getElementById('helpModal').addEventListener('click', e => {
+    const a = e.target.closest('[data-help-anchor]');
+    if (!a) return;
+    e.preventDefault();
+    const target = document.getElementById(a.getAttribute('data-help-anchor'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.getElementById('helpDoc').addEventListener('scroll', markHelpSection);
 }
 
 function escapeHtml(str) {

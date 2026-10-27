@@ -1,0 +1,291 @@
+# Guide d'utilisation
+
+MyAssistant Projects réunit le suivi des actions et le planning d'un projet dans une seule liste de tâches. Les mêmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des dépendances**, et tes tâches se synchronisent avec **Google Tasks**.
+
+> Ce guide s'ouvre depuis le bouton **?** en haut à droite. Il est livré avec l'application : il décrit la version que tu utilises.
+
+## Prise en main
+
+### Ouvrir un projet
+
+- Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
+- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
+- La pastille à côté du projet indique ton rôle : **Admin**, **Éditeur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.
+
+### L'en-tête
+
+| Élément | Rôle |
+|---|---|
+| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |
+| Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
+| Affichage des sous-tâches | Kanban seulement : repliées, dépliées ou en cartes séparées. |
+| Tri | Kanban seulement : par priorité, par échéance ou dans l'ordre manuel. |
+| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |
+| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. |
+| Depuis un modèle | Crée une tâche et ses sous-tâches à partir d'un modèle du projet. |
+| + Nouvelle carte | Crée une carte. |
+| 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
+| ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
+| ? | Ce guide. |
+| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |
+
+### Chargement et enregistrement
+
+Le classeur Google Sheets répond parfois en quelques secondes. Une pastille en bas de l'écran indique « Chargement… » ou « Enregistrement… » tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arrière-plan ; en cas d'échec, un message s'affiche et l'écran revient en arrière.
+
+## Les cartes
+
+Une carte est une tâche du projet. Les cartes s'emboîtent sur **quatre niveaux au plus** (par exemple lot › tâche › sous-tâche › action).
+
+### Créer une carte
+
+- **+ Nouvelle carte** dans l'en-tête crée une carte au premier niveau, ou sous une autre si tu choisis une carte parente.
+- Dans une carte enregistrée, le champ **+ Ajouter une sous-tâche** (puis Entrée) crée une sous-tâche.
+- Dans le Gantt, le **+** d'une ligne ajoute une sous-tâche déjà au planning.
+- **Depuis un modèle** crée toute une branche d'un coup (voir [Modèles de tâches](#modeles-de-taches)).
+
+### La fiche d'une carte
+
+Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite.
+
+| Champ | Usage |
+|---|---|
+| Titre | Entrée enregistre la carte. |
+| Statut | À faire, En cours, En attente, Bloqué, Terminé : les colonnes du Kanban. |
+| Priorité | P0 critique, P1 haute, P2 normale (par défaut), P3 basse. |
+| Échéance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'échéance. |
+| Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. |
+| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
+| Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans quatre niveaux sont proposés. |
+| Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
+| Nature | Une ou plusieurs natures pour qualifier la carte. |
+| Au planning | Fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |
+| Champs personnalisés | Les champs propres au projet, définis par ses administrateurs. |
+| Description | Contexte, objectif, critères de fin. |
+| Liens | Documents, mails ou pages web liés à la carte, affichés en vignettes. Un lien peut être renommé ou retiré. |
+| Sous-tâches | Les sous-tâches directes, avec une case pour les terminer. |
+
+Échap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a créée.
+
+### L'Activité
+
+Le panneau de droite garde l'historique de la carte :
+
+- les **commentaires** (Ctrl+Entrée pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;
+- les **changements automatiques** : création, statut, priorité, porteurs, dates, parent, « au planning »… avec l'avant et l'après.
+
+### Terminer, supprimer ou retirer
+
+- Glisser la carte dans la colonne **Terminé**, ou cocher sa case dans la liste des sous-tâches de son parent.
+- Quand la dernière sous-tâche d'une carte est terminée, l'application propose de terminer la carte parente aussi.
+- **Supprimer** retire la carte et toutes ses sous-tâches du projet. Les tâches Google Tasks liées sont supprimées aussi, sauf celles d'un autre compte : leur propriétaire doit les supprimer lui-même.
+- **Retirer du projet** (cartes venues de Google Tasks) enlève la carte sans toucher à la tâche dans Google Tasks ; elle ne sera plus importée.
+
+## Le Kanban
+
+Une colonne par statut. **Glisse une carte** d'une colonne à l'autre pour changer son statut.
+
+### Sous-tâches
+
+Le sélecteur d'affichage règle la place des sous-tâches :
+
+- **Sous-tâches repliées** : une carte par tâche de premier niveau ; le compteur ☐ 2/5 déplie ses sous-tâches au clic.
+- **Sous-tâches dépliées** : chaque carte montre la liste de ses sous-tâches.
+- **Sous-tâches en cartes** : chaque tâche, à tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.
+
+Pour **entrer dans une tâche** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule tâche avec la condition « Tâche parente est sous » de la recherche avancée.
+
+### Les badges d'une carte
+
+| Badge | Signification |
+|---|---|
+| Date | Échéance : rouge si dépassée, orange dans les deux jours, verte si la carte est terminée. |
+| P0 … P3 | Priorité. |
+| ☐ 2/5 | Sous-tâches terminées sur le total. |
+| ▤ | Au planning ; ◆ pour un jalon. |
+| ⚠ 2 | Sous-tâches hors planning en retard. |
+| ↻ | Tâche récurrente. |
+| ≡ | La carte a une description. |
+| Champs | Valeurs des champs personnalisés affichés « sur la carte ». |
+| Avatars | Porteurs de la carte. |
+
+### Tri
+
+- **Priorité** : P0 en haut.
+- **Échéance** : la plus proche en haut.
+- **Ordre manuel** : l'ordre des tâches dans le projet, le même que dans la grille du Gantt, où on le change en glissant les lignes.
+
+## Rechercher et filtrer
+
+- La **barre de recherche** filtre sur le texte des cartes.
+- La **recherche avancée** (loupe) combine des conditions « champ, opérateur, valeur » : titre, description, tâche parente, tag, priorité, porteur, statut, dates, au planning, jalon et champs personnalisés. Le nombre de tâches trouvées s'affiche sous les conditions.
+- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.
+- Une sous-tâche trouvée garde sa carte parente visible. Dans le Gantt, les ancêtres des tâches trouvées restent affichés pour situer la branche.
+- **Tout effacer** remet les filtres à zéro. Le chiffre sur la loupe rappelle le nombre de conditions actives.
+
+Les filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.
+
+## Planifier
+
+Une carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.
+
+### Règles
+
+- Cocher « Au planning » y fait aussi entrer les tâches parentes ; le décocher en retire les sous-tâches. L'application demande confirmation et liste les cartes concernées.
+- Une carte au planning a un **Début**, une **Durée** et une **Fin**. Changer la durée recalcule la fin, et inversement. La fin sert d'échéance.
+- Les durées se comptent en **jours travaillés** du projet, début et fin compris (réglés par un administrateur du projet, du lundi au vendredi par défaut).
+- Une tâche parente ne se date pas à la main : ses dates et son avancement sont **calculés depuis ses sous-tâches au planning**. La fiche signale les sous-tâches hors planning non terminées.
+- Un **jalon** dure 0 jour : sa fin est son début. Il s'affiche en losange.
+- **🔒 Verrouillée dans le Gantt** empêche de déplacer ou d'étirer la barre ; l'avancement reste modifiable. Une tâche verrouillée ne suit plus ses liens.
+- **Avancement %** : de 0 à 100, saisi dans la fiche ou en tirant la poignée de la barre.
+
+## Le Gantt
+
+### Barre d'outils
+
+| Bouton | Rôle |
+|---|---|
+| ◧ | Masque ou affiche les colonnes de gauche (Tâche, Jours, Responsable, Début) pour donner toute la largeur au planning. |
+| − / + | Zoom : jour, semaine, mois, trimestre, année. |
+| Aujourd'hui | Revient à la date du jour. |
+| 🕓 Versions | Fige le planning ou le compare à une version figée (voir [Versions et dérive](#versions-et-derive)). |
+| Chemin critique | Met en évidence les tâches dont le moindre retard repousse la fin du projet. |
+| Niveaux | N'affiche que les N premiers niveaux : les tâches plus profondes sont résumées dans la barre de leur parent. Pratique pour un export vers des slides. |
+| Couleur | Colore les barres par lot, tag, responsable, statut ou criticité. |
+| ⤓ Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affichée (niveaux, comparaison, chemin critique). |
+
+Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.
+
+### Modifier au glisser
+
+- **Glisser une barre** change ses dates ; **étirer son bord droit** change sa durée.
+- **Tirer la poignée d'avancement** change le pourcentage.
+- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux tâches pour changer l'ordre, ou sous une autre tâche pour changer de parent (quatre niveaux au plus).
+- **Double-cliquer une barre** ouvre la fiche de la carte.
+- Le **+** d'une ligne ajoute une sous-tâche au planning.
+
+### Dépendances
+
+Pour lier deux tâches, **tire un trait depuis le rond au bout d'une barre** jusqu'au début ou à la fin d'une autre. **Double-clique une flèche** pour choisir son type et son décalage, ou la supprimer.
+
+| Type | La tâche suivante… |
+|---|---|
+| Fin → début (FD) | commence après la fin de la précédente (le cas courant). |
+| Début → début (DD) | commence au plus tôt avec la précédente. |
+| Fin → fin (FF) | finit au plus tôt avec la précédente. |
+| Début → fin (DF) | finit au plus tôt au début de la précédente. |
+
+- Le **décalage** se compte en jours travaillés : positif pour une attente, négatif pour un chevauchement.
+- Comme dans MS Project, une tâche liée démarre **dès que possible** : quand une précédente bouge, les suivantes sont recalées d'autant, à durée égale. Un message indique combien de tâches ont été reportées.
+- Un lien qui créerait une boucle est refusé.
+- Une tâche verrouillée ne bouge pas : si elle commence avant la fin d'une tâche dont elle dépend, elle s'affiche en **conflit** ⚠. Décale-la ou déverrouille-la.
+
+### Versions et dérive
+
+**🕓 Versions** ouvre la liste des versions figées du planning.
+
+1. Donne un nom (par exemple « Baseline COPIL »), éventuellement une note, puis **Figer maintenant** : les dates et l'avancement des tâches au planning sont enregistrés dans l'onglet « Versions » du classeur.
+2. **Comparer** une version ajoute la colonne **Écart** au Gantt (en jours, « nouv. » pour une tâche ajoutée depuis) et un résumé : décalage de la fin du projet, tâches qui finissent plus tard, tâches ajoutées et retirées.
+3. **Arrêter la comparaison** revient au planning seul.
+
+## Le graphe des dépendances
+
+La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagramme de réseau de MS Project. Elle est en lecture seule : les liens se règlent dans le Gantt.
+
+- Chaque nœud montre le titre, les dates, la durée, le porteur et l'avancement. Les jalons ont leur propre forme. Les tâches parentes sont masquées ; un lien posé sur une tâche parente est dessiné à part.
+- Le **chemin critique** est en rouge, avec le nombre de tâches critiques.
+- **Extrémités ouvertes** entoure les tâches sans précédente ou sans suivante : c'est l'outil pour vérifier la logique du planning. Les compteurs indiquent les tâches sans précédente, sans suivante et sans aucun lien.
+- **Disposition** : *Rangs* aligne les tâches en colonnes dans l'ordre des dépendances ; *Libre* laisse les nœuds se placer d'eux-mêmes, et on peut les déplacer à la souris.
+- **Ajuster** montre tout le graphe ; la molette zoome, le glisser déplace la vue.
+- Avec un filtre, une précédente ou une suivante hors filtre reste visible, grisée.
+- **Image PNG** enregistre le graphe tel qu'il est affiché.
+- Un clic sur un nœud ouvre la fiche de la carte.
+
+## Tâches récurrentes
+
+Le champ **Récurrence** d'une carte crée une série, comme dans MS Project : chaque occurrence devient une **sous-tâche datée** (« Titre 1 », « Titre 2 »…).
+
+- Rythme : **quotidien** (tous les N jours travaillés), **hebdomadaire** (toutes les N semaines, les jours cochés) ou **mensuel** (tous les N mois).
+- **À partir du** : date de la première occurrence ; **Durée de chaque occurrence** en jours.
+- Fin obligatoire : **après N occurrences** ou **le** une date donnée ; 100 occurrences au plus.
+- Modifier la série régénère les occurrences pas encore commencées ; celles commencées ou terminées sont gardées.
+- Google Tasks ne reçoit que les occurrences des 7 prochains jours.
+- Une tâche au quatrième niveau ne peut pas porter de récurrence (ses occurrences seraient un cinquième niveau).
+
+## Modèles de tâches
+
+Un modèle est une branche de tâches réutilisable dans le même projet (par exemple la checklist d'une mise en production).
+
+- **Enregistrer comme modèle**, en bas de la fiche, copie la carte et ses sous-tâches en modèle.
+- **Depuis un modèle**, dans l'en-tête, crée une copie : choisis le modèle, la carte **sous** laquelle la placer et la date de **début**.
+- La copie reprend les sous-tâches, porteurs, tags, champs personnalisés et liens entre tâches, remise à « À faire ». Ses dates sont décalées en jours travaillés pour commencer le jour choisi. Elle ne reprend ni la récurrence ni le lien Google Tasks.
+- Un modèle ne se modifie pas en place : crée une carte depuis lui, modifie-la, enregistre-la comme nouveau modèle, puis **Retire** l'ancien. Retirer un modèle ne change pas les cartes déjà créées.
+
+## Google Tasks
+
+Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin.
+
+### Synchroniser
+
+- Le bouton **Google Tasks** de l'en-tête lance une synchro, puis affiche ce qui est arrivé.
+- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 15 minutes, même navigateur fermé.
+
+### Ce qui est synchronisé
+
+- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rangée dans ce projet : chaque tâche ouverte y devient une carte. Une liste qui correspond à plusieurs projets est ignorée.
+- **Tes cartes ouvertes sans sous-tâche** sont envoyées dans une seule liste Google, **« MyAssistant »**, avec le code du projet devant le titre (`[MIGR] Relancer François`). L'application reste maître du titre et de l'échéance.
+- **Terminé / pas terminé** se synchronise dans les deux sens : le côté modifié en dernier l'emporte.
+- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).
+- Une carte supprimée dans l'application n'est jamais réimportée.
+
+### 📥 À trier
+
+Les tâches ouvertes de tes autres listes Google attendent dans **À trier** (le compteur s'affiche dans l'en-tête). Pour chacune :
+
+- **Ranger** : choisis un projet et, si tu veux, un lot ; la tâche devient une carte liée à Google Tasks.
+- **Rattacher…** : lie la tâche Google à une carte qui existe déjà. L'application garde son titre et son échéance ; les notes de la tâche Google deviennent un commentaire.
+- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).
+
+Après une synchro, la section **Importées dans un projet** liste les tâches rangées d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans « À trier » pour être rangées ailleurs.
+
+## Administration
+
+Le bouton **⚙ Administration** apparaît pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les réglages de l'application.
+
+### Rôles
+
+| Rôle | Peut… |
+|---|---|
+| Administrateur de l'application | Tout gérer : créer des projets, inscrire des utilisateurs, mettre à jour les classeurs. Voit tous les projets. |
+| Admin du projet | Gérer les membres, tags, champs personnalisés et jours travaillés du projet, et modifier ses cartes. |
+| Éditeur | Créer et modifier les cartes du projet, y ranger ses Google Tasks. |
+| Lecteur | Consulter le projet, sans rien modifier. |
+
+Les droits réels sont des **partages Drive** : chaque projet est un classeur Google Sheets, partagé en modification avec ses admins et éditeurs, en lecture avec ses lecteurs.
+
+### Projets
+
+- **Créer le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est créé dans le même dossier que le classeur central.
+- **Membres** : inscris un utilisateur actif avec son rôle. Le rôle est aussi appliqué au partage Drive du classeur ; retirer un membre retire le partage.
+- **Tags** : les tags proposés sur les cartes, avec leur couleur. Un tag retiré reste sur les cartes qui l'ont déjà.
+- **Champs personnalisés** : texte, nombre, date, liste ou case à cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ créé ; un champ retiré garde ses valeurs dans le classeur mais n'est plus affiché.
+- **Jours travaillés** : les jours de la semaine qui comptent dans les durées et les décalages. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.
+- **Ouvrir le classeur** et **Ouvrir le tableau** mènent au Google Sheet et au Kanban du projet.
+
+### Application
+
+- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur rôle (Administrateur ou Membre) et leur état (actif ou non). Un membre ne voit que les projets où il est inscrit.
+- **Modèle des classeurs** : après une mise à jour de l'application, **Vérifier les classeurs** liste ceux qui ont du retard et **Tout mettre à jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprimé. Un classeur est aussi mis à jour à son ouverture.
+
+### Première installation
+
+Au tout premier lancement, la personne qui a déployé l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en créer un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partagé. Elle devient administratrice de l'application. Les autres personnes y accèdent une fois ajoutées comme utilisateurs ; rien n'est partagé avant.
+
+## Astuces et dépannage
+
+- **Je ne vois aucun projet** : demande à un administrateur de t'inscrire comme membre d'un projet.
+- **Une modification n'apparaît pas** : attends la fin de la pastille « Enregistrement… », puis recharge la page.
+- **Après une mise à jour de l'application**, si l'écran semble ancien : patiente une à deux minutes, puis recharge avec **Ctrl+F5**.
+- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une bibliothèque depuis Internet ; un bloqueur de publicité ou le réseau peut l'empêcher.
+- **Les données sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). Évite de le modifier à la main pendant que l'application travaille.
+- Les préférences d'affichage (vue, tri, sous-tâches, zoom, couleur, niveaux) sont propres à chaque navigateur.

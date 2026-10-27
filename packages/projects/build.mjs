@@ -61,7 +61,7 @@ await build({
   format: 'iife',
   globalName: 'App',
   target: 'es2019',
-  loader: { '.html': 'text', '.css': 'text', '.js': 'text' },
+  loader: { '.html': 'text', '.css': 'text', '.js': 'text', '.md': 'text' },
   banner: {
     js: `/**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT

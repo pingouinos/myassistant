@@ -7,6 +7,7 @@
 <style>/*__CSS__*/</style>
 <style>/*__GANTT_CSS__*/</style>
 <style>/*__NETWORK_CSS__*/</style>
+<style>/*__HELP_CSS__*/</style>
 </head>
 <body>
 <header>
@@ -52,6 +53,7 @@
   </div>
   <div class="header-end">
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
+    <button type="button" id="helpButton" class="btn-filter help-button" data-i18n-title="help.tooltip">?</button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">⚙</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
@@ -317,6 +319,23 @@
         <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
       </form>
       <div id="versionsTree" class="versions-tree"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Guide d'utilisation (ui/help.md, rendu au doGet) : sommaire à gauche, texte à droite. -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal modal-help" role="dialog" aria-labelledby="helpTitle">
+    <div class="modal-header">
+      <h2 id="helpTitle" data-i18n="help.title"></h2>
+      <div class="help-head-actions">
+        <a id="helpNewTab" href="#" target="_blank" rel="noopener" data-i18n="help.newTab"></a>
+        <button type="button" class="modal-close" id="btnCloseHelp">&times;</button>
+      </div>
+    </div>
+    <div class="help-layout">
+      <nav class="help-toc" id="helpToc">/*__HELP_TOC__*/</nav>
+      <article class="help-doc" id="helpDoc">/*__HELP__*/</article>
     </div>
   </div>
 </div>
