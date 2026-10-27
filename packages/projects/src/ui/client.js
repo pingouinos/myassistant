@@ -724,6 +724,7 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  showTasksControls(s);
   // Installer fait de soi l'administrateur : seulement pour qui a déployé le script (revérifié côté serveur).
   if (s.setupStep && !s.canInstall) { showEmpty(t('setup.notAllowed')); return; }
   if (s.setupStep === 'workbook') { showSetup(); return; }
@@ -742,8 +743,18 @@ function onSession(s) {
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
   // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
-  const editor = s.projects.some(p => p.role === 'admin' || p.role === 'editor');
-  openProject(code).then(() => { if (editor) refreshInboxCount(); });
+  openProject(code).then(() => { if (isTasksEditor(s)) refreshInboxCount(); });
+}
+
+/** Google Tasks ne sert qu'à qui est éditeur ou admin d'au moins un projet (revérifié côté serveur). */
+function isTasksEditor(s) {
+  return !s.setupError && s.projects.some(p => p.role === 'admin' || p.role === 'editor');
+}
+
+function showTasksControls(s) {
+  const on = isTasksEditor(s);
+  document.getElementById('btnSyncToolbar').hidden = !on;
+  document.getElementById('autoSyncRow').hidden = !on;
 }
 
 /** `source` : lien d'un classeur existant ; vide, le classeur central est créé (ou celui déjà configuré est préparé). */
@@ -2567,7 +2578,7 @@ function wireUserMenu() {
     e.stopPropagation();
     const open = !menu.classList.contains('open');
     menu.classList.toggle('open', open);
-    if (open) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
+    if (open && !document.getElementById('autoSyncRow').hidden) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
   });
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));

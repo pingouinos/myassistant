@@ -21,7 +21,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | Affichage des sous-tâches | Kanban seulement : repliées, dépliées ou en cartes séparées. |
 | Tri | Kanban seulement : par priorité, par échéance ou dans l'ordre manuel. |
 | Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |
-| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. |
+| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es éditeur d'aucun projet. |
 | Depuis un modèle | Crée une tâche et ses sous-tâches à partir d'un modèle du projet. |
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
@@ -223,7 +223,7 @@ Un modèle est une branche de tâches réutilisable dans le même projet (par ex
 
 ## Google Tasks
 
-Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin.
+Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni « À trier », ni la synchro automatique : il ne pourrait rien écrire dans un projet. S'il perd ses derniers droits d'éditeur, sa synchro automatique se coupe d'elle-même.
 
 ### Synchroniser
 

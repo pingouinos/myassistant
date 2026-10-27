@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : dc62012 — 2026-10-27T07:43:40.488Z
+ * Build   : 3c960b5 — 2026-10-27T10:06:47.215Z
  */
-var BUILD_INFO = { sha: 'dc62012', date: '2026-10-27T07:43:40.488Z' };
+var BUILD_INFO = { sha: '3c960b5', date: '2026-10-27T10:06:47.215Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -81,7 +81,7 @@ var App = (() => {
       <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
     </div>
 
-    <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">\u27F3</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
+    <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">\u27F3</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
     <button type="button" class="btn-filter" id="btnFromTemplate" data-i18n="template.new" data-i18n-title="template.newTitle" hidden></button>
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
@@ -101,7 +101,7 @@ var App = (() => {
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
         </div>
-        <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+        <label class="check-row" id="autoSyncRow" hidden><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
       </div>
     </div>
   </div>
@@ -2917,6 +2917,7 @@ function onSession(s) {
   me = s.email;
   if (document.getElementById('userBadge').hidden && s.email) showUserBadge({ email: s.email, name: '', photoUrl: '' });
   showAdminLink();
+  showTasksControls(s);
   // Installer fait de soi l'administrateur : seulement pour qui a d\xE9ploy\xE9 le script (rev\xE9rifi\xE9 c\xF4t\xE9 serveur).
   if (s.setupStep && !s.canInstall) { showEmpty(t('setup.notAllowed')); return; }
   if (s.setupStep === 'workbook') { showSetup(); return; }
@@ -2935,8 +2936,18 @@ function onSession(s) {
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
   // Le compte \xAB \xC0 trier \xBB attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
-  const editor = s.projects.some(p => p.role === 'admin' || p.role === 'editor');
-  openProject(code).then(() => { if (editor) refreshInboxCount(); });
+  openProject(code).then(() => { if (isTasksEditor(s)) refreshInboxCount(); });
+}
+
+/** Google Tasks ne sert qu'\xE0 qui est \xE9diteur ou admin d'au moins un projet (rev\xE9rifi\xE9 c\xF4t\xE9 serveur). */
+function isTasksEditor(s) {
+  return !s.setupError && s.projects.some(p => p.role === 'admin' || p.role === 'editor');
+}
+
+function showTasksControls(s) {
+  const on = isTasksEditor(s);
+  document.getElementById('btnSyncToolbar').hidden = !on;
+  document.getElementById('autoSyncRow').hidden = !on;
 }
 
 /** \`source\` : lien d'un classeur existant ; vide, le classeur central est cr\xE9\xE9 (ou celui d\xE9j\xE0 configur\xE9 est pr\xE9par\xE9). */
@@ -4760,7 +4771,7 @@ function wireUserMenu() {
     e.stopPropagation();
     const open = !menu.classList.contains('open');
     menu.classList.toggle('open', open);
-    if (open) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
+    if (open && !document.getElementById('autoSyncRow').hidden) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
   });
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
@@ -12984,10 +12995,19 @@ ${stack}`
     tasksAccount: t.tasksAccount || ""
   });
   var STATE_OPEN = "Not started";
-  function loadContext(openOnly = false) {
-    const account = tasksAccount();
+  var NO_EDITABLE_PROJECT = "Google Tasks est r\xE9serv\xE9 aux \xE9diteurs : tu n'es \xE9diteur d'aucun projet.";
+  function hasEditableProject(s3) {
+    return s3.projects.some((p) => canEdit(p.role));
+  }
+  function editorSession() {
     const s3 = session();
     if (s3.setupError) throw new Error(s3.setupError);
+    if (!hasEditableProject(s3)) throw new Error(NO_EDITABLE_PROJECT);
+    return s3;
+  }
+  function loadContext(openOnly = false) {
+    const account = tasksAccount();
+    const s3 = editorSession();
     const errors = [];
     const opened = [];
     s3.projects.filter((p) => canEdit(p.role)).forEach((p) => {
@@ -13332,6 +13352,7 @@ ${stack}`
     return out;
   }
   function dismissInboxTask(listId, taskId) {
+    editorSession();
     const ids = Array.from(dismissedIds());
     const id = gtaskSourceId(listId, taskId);
     if (ids.indexOf(id) >= 0) return;
@@ -13340,6 +13361,12 @@ ${stack}`
   }
   function syncGoogleTasksTrigger() {
     try {
+      const s3 = session();
+      if (!s3.setupError && !hasEditableProject(s3)) {
+        ownTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+        console.warn(`Synchro Google Tasks de ${s3.email} coup\xE9e : ${NO_EDITABLE_PROJECT}`);
+        return;
+      }
       const r = syncGoogleTasks();
       if (r.errors.length) console.warn(`Synchro Google Tasks de ${r.account} : ${r.errors.join(" ; ")}`);
     } catch (e) {
@@ -13354,10 +13381,7 @@ ${stack}`
     return ownTriggers().length > 0;
   }
   function setTasksAutoSync(enabled) {
-    if (enabled) {
-      const s3 = session();
-      if (s3.setupError) throw new Error(s3.setupError);
-    }
+    if (enabled) editorSession();
     ownTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
     if (enabled) ScriptApp.newTrigger(TASKS_TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
     return getTasksAutoSync();

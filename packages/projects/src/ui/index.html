@@ -46,7 +46,7 @@
       <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
     </div>
 
-    <button type="button" class="btn-filter" id="btnSyncToolbar" data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
+    <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
     <button type="button" class="btn-filter" id="btnFromTemplate" data-i18n="template.new" data-i18n-title="template.newTitle" hidden></button>
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
@@ -66,7 +66,7 @@
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
         </div>
-        <label class="check-row"><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+        <label class="check-row" id="autoSyncRow" hidden><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
       </div>
     </div>
   </div>

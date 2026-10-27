@@ -16,7 +16,7 @@ import {
 } from '../model/gtasks';
 import { MAX_DEPTH, TaskNode, buildTree, depthOf } from '../model/tree';
 import { beyondPushHorizon, isOccurrenceMark } from '../model/recurrence';
-import { OpenedProject, openProject, session } from './workspace';
+import { OpenedProject, SessionInfo, openProject, session } from './workspace';
 import { withLock } from './sheets';
 import { addComment, loadTree, logChanges, tasksRepo, today } from './tasks';
 import {
@@ -98,11 +98,24 @@ interface SyncContext {
   errors: string[];
 }
 
+const NO_EDITABLE_PROJECT = 'Google Tasks est réservé aux éditeurs : tu n\'es éditeur d\'aucun projet.';
+
+/** Un lecteur de tous ses projets n'a rien à synchroniser ni à ranger : la synchro lui est fermée. */
+function hasEditableProject(s: SessionInfo): boolean {
+  return s.projects.some(p => canEdit(p.role));
+}
+
+function editorSession(): SessionInfo {
+  const s = session();
+  if (s.setupError) throw new Error(s.setupError);
+  if (!hasEditableProject(s)) throw new Error(NO_EDITABLE_PROJECT);
+  return s;
+}
+
 /** `openOnly` : « À trier » n'a besoin que des tâches ouvertes. */
 function loadContext(openOnly = false): SyncContext {
   const account = tasksAccount();
-  const s = session();
-  if (s.setupError) throw new Error(s.setupError);
+  const s = editorSession();
   const errors: string[] = [];
 
   // Projets où la personne peut écrire, rôle revérifié à l'ouverture (le cache de session peut dater).
@@ -513,6 +526,7 @@ export function attachInboxTask(listId: string, taskId: string, code: unknown, t
 
 /** Écarte une tâche Google de « À trier » pour la personne (elle reste dans Google Tasks). */
 export function dismissInboxTask(listId: string, taskId: string): void {
+  editorSession();
   const ids = Array.from(dismissedIds());
   const id = gtaskSourceId(listId, taskId);
   if (ids.indexOf(id) >= 0) return;
@@ -528,6 +542,13 @@ export function dismissInboxTask(listId: string, taskId: string): void {
  */
 export function syncGoogleTasksTrigger(): void {
   try {
+    const s = session();
+    // Devenu lecteur partout : le déclencheur se retire au lieu d'échouer tous les quarts d'heure.
+    if (!s.setupError && !hasEditableProject(s)) {
+      ownTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+      console.warn(`Synchro Google Tasks de ${s.email} coupée : ${NO_EDITABLE_PROJECT}`);
+      return;
+    }
     const r = syncGoogleTasks();
     if (r.errors.length) console.warn(`Synchro Google Tasks de ${r.account} : ${r.errors.join(' ; ')}`);
   } catch (e) {
@@ -547,10 +568,7 @@ export function getTasksAutoSync(): boolean {
 
 /** Active ou coupe la synchro toutes les 15 minutes de la personne connectée — idempotent, jamais deux déclencheurs. */
 export function setTasksAutoSync(enabled: boolean): boolean {
-  if (enabled) {
-    const s = session();
-    if (s.setupError) throw new Error(s.setupError);
-  }
+  if (enabled) editorSession();
   ownTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   if (enabled) ScriptApp.newTrigger(TASKS_TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
   return getTasksAutoSync();
