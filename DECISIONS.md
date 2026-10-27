@@ -846,8 +846,14 @@ champs propres à un type de tâche (#187), édition d'un modèle en place.
 Troisième vue à côté du Kanban et du Gantt, à la manière du Diagramme réseau de
 MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
 
-- Lecture seule : les liens se posent et se règlent dans le Gantt. Un clic sur un
-  nœud ouvre la fiche.
+- Une seule écriture : le bouton « Tracer un lien » (éditeurs du projet) fait glisser
+  d'un nœud vers sa suivante, puis demande type et décalage ; mêmes contrôles que le
+  Gantt (`checkLink` : doublon, boucle, parente/sous-tâche) et même écriture
+  (`updateTask` sur la colonne `dependencies` de la suivante). Modifier ou retirer un
+  lien reste dans la fiche ou le Gantt : un clic sur une flèche ouvre la fiche de la
+  tâche qui porte le lien, rubrique Dépendances dépliée (ajout du 2026-10-27,
+  choix de Sébastien « Tracer seulement, fiche pour le reste », pour ne pas dupliquer
+  la rubrique Dépendances de la fiche). Un clic sur un nœud ouvre la fiche.
 - Un nœud par feuille « Au planning » (titre, dates, durée, responsable, avancement) ;
   les tâches parentes ne sont pas des nœuds. Un lien posé sur une parente part de ses
   dernières feuilles et arrive sur ses premières, tracé en pointillé. Jalons en ellipse.
@@ -867,7 +873,8 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
   secours) à la première ouverture de la vue seulement, comme DHTMLX : rien de plus
   dans le bundle.
 
-**Hors périmètre** : édition des liens dans le graphe, places des nœuds retenues
+**Hors périmètre** : modification et suppression des liens dans le graphe, liens
+tracés vers ou depuis une tâche parente, places des nœuds retenues
 d'une session à l'autre, tâches parentes en nœuds de synthèse, export PDF.
 
 ---

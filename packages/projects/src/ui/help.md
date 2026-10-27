@@ -198,7 +198,7 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 
 ## Le graphe des dépendances
 
-La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagramme de réseau de MS Project. Elle est en lecture seule : les liens se règlent dans le Gantt.
+La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagramme de réseau de MS Project. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.
 
 - Chaque nœud montre le titre, les dates, la durée, le porteur et l'avancement. Les jalons ont leur propre forme. Les tâches parentes sont masquées ; un lien posé sur une tâche parente est dessiné à part.
 - Le **chemin critique** est en rouge, avec le nombre de tâches critiques.
@@ -208,6 +208,8 @@ La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagra
 - Avec un filtre, une précédente ou une suivante hors filtre reste visible, grisée.
 - **Image PNG** enregistre le graphe tel qu'il est affiché.
 - Un clic sur un nœud ouvre la fiche de la carte.
+- **Tracer un lien** (si tu modifies le projet) : glisse d'une tâche vers sa tâche suivante, puis choisis le type et le décalage, comme dans le Gantt. Les liens en double, les boucles et les liens entre une tâche et sa parente sont refusés. On peut enchaîner plusieurs liens ; **Échap** ou un nouveau clic sur le bouton arrête le tracé.
+- Un clic sur une **flèche** ouvre la fiche de la tâche suivante, rubrique **Dépendances** dépliée : c'est là qu'on change le type ou le décalage, ou qu'on retire le lien. Pour un lien en pointillé, c'est la fiche de la tâche qui porte le lien, parfois la tâche parente.
 
 ## Tâches récurrentes
 

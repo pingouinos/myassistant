@@ -5,10 +5,11 @@ import './gantt.js';
 import './network.js';
 
 interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
-interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean; linkFrom: string; linkTo: string; fromParent: boolean; toParent: boolean }
+interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean; linkFrom: string; linkTo: string; linkTarget: string; fromParent: boolean; toParent: boolean }
 interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
   buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
+  addLink(board: unknown, source: string, target: string, type: string, lag: number): { error?: string; deps?: string[] };
   criticalFor(board: unknown, keep: Record<string, boolean> | null): unknown;
   nodeLabel(node: Node, lang: string): string;
   linkLabel(type: string, lag?: number): string;
@@ -122,10 +123,12 @@ describe('buildNetwork', () => {
     ].map(t => (t.id === 'M' ? { ...t, dependencies: ['L'] } : t)));
     const pairs = n.edges.map(e => e.from + '>' + e.to + (e.viaParent ? '*' : '')).sort();
     expect(pairs).toEqual(['A>B', 'B>Q*', 'B>X*', 'X>Y']);
-    // L'infobulle nomme la tâche parente qui porte le lien, là où on le retire dans le Gantt.
+    // L'infobulle nomme la tâche parente ; un clic ouvre la fiche de la tâche qui porte le lien.
     const bq = n.edges.find(e => e.from === 'B' && e.to === 'Q')!;
-    expect(N.edgeTip(bq, 'fr')).toBe('« L » → « Q »\nLien posé sur la tâche parente « L » : il relie ses premières ou dernières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, sur la tâche parente.');
-    expect(N.edgeTip(n.edges.find(e => e.id === 'A__B')!, 'fr')).toBe('« A » → « B »');
+    expect(N.edgeTip(bq, 'fr')).toBe('« L » → « Q »\nLien posé sur la tâche parente « L » : il relie ses premières ou dernières sous-tâches.\nCliquer pour ouvrir ce lien dans la fiche de « Q »');
+    expect(bq.linkTarget).toBe('Q');
+    expect(n.edges.find(e => e.from === 'B' && e.to === 'X')!.linkTarget).toBe('M'); // posé sur le parent M
+    expect(N.edgeTip(n.edges.find(e => e.id === 'A__B')!, 'fr')).toBe('« A » → « B »\nCliquer pour ouvrir ce lien dans la fiche de « B »');
   });
 
   it('with a filter, shows the matches plus their direct neighbours greyed', () => {
@@ -165,5 +168,31 @@ describe('labels', () => {
     expect(N.linkLabel('0')).toBe('');
     expect(N.linkLabel('0', -1)).toBe('FS-1');
     expect(N.linkLabel('3', 0)).toBe('SF');
+  });
+});
+
+describe('addLink', () => {
+  const board = () => ({
+    today: '2026-10-26', maxDepth: 4, rollups: {}, tasks: [
+      task('L', '', { order: 0 }),
+      task('A', 'L', { order: 0, start: '2026-11-02', end: '2026-11-03' }),
+      task('B', 'L', { order: 1, start: '2026-11-04', end: '2026-11-05', dependencies: ['A'] }),
+      task('C', '', { order: 1, start: '2026-11-06', end: '2026-11-06', dependencies: ['B:SS+1'] }),
+      task('K', '', { order: 2, inPlanning: false })
+    ]
+  });
+
+  it('appends the new link to the successor, keeping its other links', () => {
+    expect(N.addLink(board(), 'A', 'C', 'FS', 0)).toEqual({ deps: ['B:SS+1', 'A'] });
+    expect(N.addLink(board(), 'A', 'C', 'FF', -2)).toEqual({ deps: ['B:SS+1', 'A:FF-2'] });
+    expect(N.addLink(board(), 'A', 'C', 'XX', 0)).toEqual({ deps: ['B:SS+1', 'A'] }); // type inconnu : FS
+  });
+
+  it('refuses what the Gantt refuses', () => {
+    expect(N.addLink(board(), 'A', 'B', 'FS', 0).error).toBe('duplicate');
+    expect(N.addLink(board(), 'C', 'A', 'FS', 0).error).toBe('cycle');
+    expect(N.addLink(board(), 'L', 'A', 'FS', 0).error).toBe('family');
+    expect(N.addLink(board(), 'A', 'K', 'FS', 0).error).toBe('hidden');
+    expect(N.addLink(board(), 'A', 'A', 'FS', 0).error).toBe('self');
   });
 });

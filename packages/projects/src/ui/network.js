@@ -1,10 +1,13 @@
 // Vue « Graphe » de projects : les dépendances entre tâches, à la manière du
-// Diagramme réseau de MS Project. Lecture seule : les liens se posent et se
-// règlent dans le Gantt (D-031). Contrat avec client.js :
+// Diagramme réseau de MS Project. Seule écriture : « Tracer un lien » (glisser
+// d'un nœud à l'autre) ; un lien se modifie ou se retire dans la fiche ou le
+// Gantt (D-031, D-035). Contrat avec client.js :
 //
 //   window.ProjectsNetwork.mount(container, {
-//     lang,          // 'fr' | 'en'
-//     onOpen(id)     // ouvre le détail de la carte
+//     lang,                  // 'fr' | 'en'
+//     canEdit,               // montre « Tracer un lien »
+//     onOpen(id, opts)       // ouvre la fiche ; opts.deps : sur ses dépendances (clic sur une flèche)
+//     onLink(id, deps)       // écrit la colonne dependencies de id (Promise)
 //   });
 //   window.ProjectsNetwork.render(board, keep);  // keep = {id: true} des tâches trouvées par
 //                                                //   les filtres, null sans filtre
@@ -77,8 +80,15 @@
       tipNoSucc: 'Aucune tâche suivante',
       tipCritical: 'Sur le chemin critique',
       tipOpen: 'Cliquer pour ouvrir la fiche',
-      tipViaParent: 'Lien posé sur la tâche parente {parents} : il relie ses premières ou dernières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, sur la tâche parente.',
-      tipViaParents: 'Lien posé entre les tâches parentes {parents} : il relie leurs dernières et premières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, entre les tâches parentes.'
+      tipViaParent: 'Lien posé sur la tâche parente {parents} : il relie ses premières ou dernières sous-tâches.',
+      tipViaParents: 'Lien posé entre les tâches parentes {parents} : il relie leurs dernières et premières sous-tâches.',
+      tipEdgeOpen: 'Cliquer pour ouvrir ce lien dans la fiche de {task}',
+      draw: 'Tracer un lien',
+      drawTitle: 'Glisser d\'une tâche vers sa tâche suivante pour les lier. Les liens se modifient ou se retirent dans la fiche (clic sur une flèche)',
+      drawHint: 'Glissez d\'une tâche vers sa suivante · Échap pour arrêter',
+      linkAdd: 'Ajouter le lien',
+      linkDuplicate: 'Ces deux tâches sont déjà liées.',
+      linkFailed: 'Le lien n\'a pas été enregistré : {message}'
     },
     en: {
       fit: 'Fit',
@@ -110,8 +120,15 @@
       tipNoSucc: 'No successor',
       tipCritical: 'On the critical path',
       tipOpen: 'Click to open the card',
-      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks. To remove it, delete this link in the Gantt, on the parent task.',
-      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks. To remove it, delete this link in the Gantt, between the parent tasks.'
+      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks.',
+      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks.',
+      tipEdgeOpen: 'Click to open this link in the card of {task}',
+      draw: 'Draw a link',
+      drawTitle: 'Drag from a task to its successor to link them. Links are changed or removed in the card (click an arrow)',
+      drawHint: 'Drag from a task to its successor · Esc to stop',
+      linkAdd: 'Add the link',
+      linkDuplicate: 'These two tasks are already linked.',
+      linkFailed: 'The link was not saved: {message}'
     }
   };
 
@@ -203,6 +220,7 @@
             // Le lien tel qu'il est posé (une tâche parente pour un lien en pointillé) : pour l'infobulle.
             linkFrom: byId[l.source].text,
             linkTo: byId[l.target].text,
+            linkTarget: l.target, // la tâche qui porte le lien : sa fiche le montre et le modifie
             fromParent: !isLeaf(l.source),
             toParent: !isLeaf(l.target)
           });
@@ -395,8 +413,8 @@
 
   /**
    * Infobulle d'un lien (texte brut). Un lien en pointillé n'existe pas tel quel :
-   * il vient d'un lien posé sur une tâche parente, qu'on nomme pour qu'on sache
-   * où le modifier dans le Gantt.
+   * il vient d'un lien posé sur une tâche parente, qu'on nomme. Un clic ouvre la
+   * fiche de la tâche qui porte le lien (la suivante), où il se modifie.
    */
   function edgeTip(edge, lang) {
     var q = function (s) { return '« ' + s + ' »'; };
@@ -407,6 +425,7 @@
       if (edge.toParent) parents.push(q(edge.linkTo));
       out.push(translate(lang, parents.length > 1 ? 'tipViaParents' : 'tipViaParent', { parents: parents.join(', ') }));
     }
+    out.push(translate(lang, 'tipEdgeOpen', { task: q(edge.linkTo) }));
     return out.join('\n');
   }
 
@@ -439,7 +458,23 @@
     return G.computeCriticalPath(G.mapBoard(board));
   }
 
+  /**
+   * Lien tracé dans le graphe de `source` vers `target` : mêmes contrôles que le
+   * Gantt (checkLink). Renvoie { error } ('self'|'hidden'|'duplicate'|'family'|'cycle')
+   * ou { deps } : la colonne `dependencies` de `target` avec le nouveau lien.
+   */
+  function addLink(board, source, target, type, lag) {
+    var G = root.ProjectsGanttMap;
+    var kind = LINK_TYPES.indexOf(type) >= 0 ? type : 'FS';
+    var reason = G.checkLink(board, source, target, String(LINK_TYPES.indexOf(kind)));
+    if (reason) return { error: reason };
+    var task = ((board && board.tasks) || []).filter(function (x) { return x.id === target; })[0];
+    var deps = ((task && task.dependencies) || []).map(G.parseDep).filter(Boolean).map(G.formatDep);
+    return { deps: deps.concat([G.formatDep({ id: source, type: kind, lag: lag })]) };
+  }
+
   root.ProjectsNetworkMap = {
+    addLink: addLink,
     buildNetwork: buildNetwork,
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
@@ -521,7 +556,11 @@
             '</select>' +
           '</label>' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">⤓ ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
+          (opts.canEdit
+            ? '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="draw" aria-pressed="false" title="' + esc(translate(opts.lang, 'drawTitle')) + '">✎ ' + esc(translate(opts.lang, 'draw')) + '</button>'
+            : '') +
           '<span class="pn-stats"></span>' +
+          '<span class="pg-notice pn-notice" role="status" hidden></span>' +
           '<span class="pn-legend">' +
             '<span><i class="pn-swatch pn-swatch-critical"></i>' + esc(translate(opts.lang, 'legendCritical')) + '</span>' +
             '<span><i class="pn-swatch pn-swatch-parent"></i>' + esc(translate(opts.lang, 'legendParent')) + '</span>' +
@@ -530,10 +569,18 @@
         '</div>' +
         '<div class="pn-canvas"></div>' +
         '<div class="pn-message" hidden></div>' +
-      '</div>';
+        '<div class="pn-draw-hint" hidden>' + esc(translate(opts.lang, 'drawHint')) + '</div>' +
+      '</div>' +
+      linkFormHtml(opts.lang);
     state = {
       lang: opts.lang || 'fr',
       onOpen: opts.onOpen || function () {},
+      onLink: opts.onLink || null,
+      canEdit: !!opts.canEdit && !!opts.onLink,
+      drawing: false,
+      pending: {}, // dependencies écrites, en attente du board rechargé
+      pointer: { x: 0, y: 0 },
+      noticeTimer: null,
       container: container,
       canvasEl: container.querySelector('.pn-canvas'),
       messageEl: container.querySelector('.pn-message'),
@@ -548,6 +595,10 @@
     };
     syncOpenEndsButton();
     container.querySelector('.pn-toolbar').addEventListener('click', onToolbar);
+    // vis-network ne dit pas où le lien a été lâché : le formulaire s'ouvre sous le pointeur.
+    state.canvasEl.addEventListener('pointerup', function (e) { if (state) state.pointer = { x: e.clientX, y: e.clientY }; }, true);
+    wireLinkForm(container.querySelector('.pn-linkform'));
+    document.addEventListener('keydown', onKey);
     var layout = container.querySelector('[data-pn-layout]');
     layout.value = state.free ? 'free' : 'ranks';
     layout.addEventListener('change', function () {
@@ -573,6 +624,112 @@
       draw();
     }
     if (action === 'export') exportPng();
+    if (action === 'draw') setDrawing(!state.drawing);
+  }
+
+  function onKey(e) {
+    if (e.key !== 'Escape' || !state) return;
+    var form = state.container.querySelector('.pn-linkform');
+    if (!form.hidden) { form.hidden = true; return; }
+    if (state.drawing) setDrawing(false);
+  }
+
+  /** Mode tracé : glisser d'un nœud vers un autre crée un lien (manipulation de vis-network). */
+  function setDrawing(on) {
+    if (!state.canEdit) on = false;
+    state.drawing = on;
+    var b = state.container.querySelector('[data-pn-action="draw"]');
+    if (b) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    state.container.querySelector('.pn-draw-hint').hidden = !on;
+    if (!state.network) return;
+    if (on) state.network.addEdgeMode();
+    else { state.network.disableEditMode(); state.container.querySelector('.pn-linkform').hidden = true; }
+  }
+
+  function notify(text) {
+    var el = state.container.querySelector('.pn-notice');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(state.noticeTimer);
+    state.noticeTimer = setTimeout(function () { if (state) el.hidden = true; }, 5000);
+  }
+
+  /** Le board tel qu'il sera une fois les écritures en cours rechargées. */
+  function boardWithPending() {
+    var pending = state.pending;
+    if (!Object.keys(pending).length) return state.board;
+    return Object.assign({}, state.board, {
+      tasks: state.board.tasks.map(function (x) { return pending[x.id] ? Object.assign({}, x, { dependencies: pending[x.id] }) : x; })
+    });
+  }
+
+  function titleOf(id) {
+    var x = (state.board.tasks || []).filter(function (k) { return k.id === id; })[0];
+    return x ? x.title : id;
+  }
+
+  /** Lien lâché sur un nœud : contrôles du Gantt, puis type et décalage. */
+  function onDrawn(from, to) {
+    if (!state || !from || !to || from === to) return;
+    var check = addLink(boardWithPending(), from, to, 'FS', 0);
+    var G = root.ProjectsGanttMap;
+    if (check.error === 'duplicate') return notify(t('linkDuplicate'));
+    if (check.error === 'cycle') return notify(G.translate(state.lang, 'linkCycle'));
+    if (check.error === 'family') return notify(G.translate(state.lang, 'linkFamily'));
+    if (check.error) return;
+    var form = state.container.querySelector('.pn-linkform');
+    form.setAttribute('data-source', from);
+    form.setAttribute('data-target', to);
+    form.querySelector('.pg-link-title').textContent = '« ' + titleOf(from) + ' » → « ' + titleOf(to) + ' »';
+    form.elements.type.value = 'FS';
+    form.elements.lag.value = '0';
+    form.hidden = false;
+    var x = Math.min(state.pointer.x + 8, window.innerWidth - form.offsetWidth - 8);
+    var y = Math.min(state.pointer.y + 8, window.innerHeight - form.offsetHeight - 8);
+    form.style.left = Math.max(8, x) + 'px';
+    form.style.top = Math.max(8, y) + 'px';
+    form.elements.type.focus();
+  }
+
+  function linkFormHtml(lang) {
+    var g = function (key) { return esc(root.ProjectsGanttMap.translate(lang, key)); };
+    return '<form class="pg-linkform pn-linkform" hidden>' +
+      '<div class="pg-link-title"></div>' +
+      '<label>' + g('linkTypeLabel') + '<select name="type">' +
+        LINK_TYPES.map(function (k) { return '<option value="' + k + '">' + g('link' + k) + '</option>'; }).join('') +
+      '</select></label>' +
+      '<label>' + g('linkLag') + '<input type="number" name="lag" step="1"></label>' +
+      '<p class="pg-export-hint">' + g('linkLagHint') + '</p>' +
+      '<div class="pg-export-actions">' +
+        '<span class="pg-spacer"></span>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pn-form="cancel">' + g('linkCancel') + '</button>' +
+        '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(translate(lang, 'linkAdd')) + '</button>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function wireLinkForm(form) {
+    form.addEventListener('click', function (e) {
+      if (e.target.closest('[data-pn-form="cancel"]')) form.hidden = true;
+    });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!state) return;
+      form.hidden = true;
+      var source = form.getAttribute('data-source');
+      var target = form.getAttribute('data-target');
+      var res = addLink(boardWithPending(), source, target, form.elements.type.value, Math.round(Number(form.elements.lag.value) || 0));
+      if (!res.deps) return;
+      var mine = state;
+      mine.pending[target] = res.deps;
+      Promise.resolve()
+        .then(function () { return mine.onLink(target, res.deps); })
+        .catch(function (err) {
+          if (state !== mine) return;
+          delete mine.pending[target];
+          notify(t('linkFailed', { message: (err && err.message) || String(err) }));
+        });
+    });
   }
 
   function syncOpenEndsButton() {
@@ -589,6 +746,7 @@
   function render(board, keep) {
     if (!state) return;
     state.board = board;
+    state.pending = {}; // le board rechargé contient les liens écrits
     state.keep = keep || null;
     var keepKey = keep ? Object.keys(keep).sort().join(',') : '';
     if (keepKey !== state.keepKey) { state.keepKey = keepKey; state.fitted = false; } // nouveau filtre : on recadre
@@ -660,6 +818,8 @@
   function draw() {
     if (!state || !state.board || !(root.vis && root.vis.Network)) return;
     var data = visData();
+    state.edgeById = {};
+    data.net.edges.forEach(function (e) { state.edgeById[e.id] = e; });
     var stats = data.net.stats;
     var parts = [t('stats', { tasks: stats.tasks, links: stats.links })];
     parts.push(stats.critical ? t('critical', { count: stats.critical }) : t('noCritical'));
@@ -693,14 +853,30 @@
         layout: { hierarchical: false, randomSeed: 1 },
         interaction: { dragNodes: free, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
         nodes: { fixed: !free },
-        edges: { selectionWidth: 1 }
+        edges: { selectionWidth: 1 },
+        // Pas de barre d'outils vis : le bouton « Tracer un lien » active addEdgeMode.
+        manipulation: {
+          enabled: false,
+          addEdge: function (data, callback) {
+            callback(null); // le lien n'apparaît qu'une fois écrit et le board rechargé
+            var from = data.from;
+            var to = data.to;
+            if (state && state.drawing && state.network) state.network.addEdgeMode(); // on enchaîne les tracés
+            onDrawn(from, to);
+          }
+        }
       });
       if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) state.network.fit({ animation: false }); });
       state.network.on('click', function (p) {
-        if (p.nodes && p.nodes.length && state) state.onOpen(p.nodes[0]);
+        if (!state || state.drawing) return;
+        if (p.nodes && p.nodes.length) { state.onOpen(p.nodes[0]); return; }
+        // Clic sur une flèche : la fiche de la tâche qui porte le lien, où il se modifie ou se retire.
+        var edge = p.edges && p.edges.length === 1 && state.edgeById[p.edges[0]];
+        if (edge) state.onOpen(edge.linkTarget, { deps: true });
       });
       state.network.once('afterDrawing', function () { if (state && state.network) state.network.fit({ animation: false }); });
       state.fitted = true;
+      if (state.drawing) state.network.addEdgeMode();
       return;
     }
     // Nouveau rendu (écriture, filtre…) : on garde le cadrage de l'utilisateur.
@@ -708,6 +884,7 @@
     state.network.setData({ nodes: data.nodes, edges: data.edges });
     if (state.fitted) state.network.moveTo({ position: view.position, scale: view.scale, animation: false });
     else { state.network.fit({ animation: false }); state.fitted = true; }
+    if (state.drawing) state.network.addEdgeMode(); // setData sort du mode tracé
   }
 
   /** Le graphe tel qu'affiché, sur fond blanc (le canvas de vis-network est transparent). */
@@ -736,6 +913,8 @@
 
   function unmount() {
     if (!state) return;
+    document.removeEventListener('keydown', onKey);
+    clearTimeout(state.noticeTimer);
     if (state.network) state.network.destroy();
     state.container.innerHTML = '';
     state = null;

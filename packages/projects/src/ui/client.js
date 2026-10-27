@@ -1604,13 +1604,24 @@ function renderGantt() {
 
 // --- Graphe des dépendances ------------------------------------------------------
 
-/** Lecture seule : un clic ouvre la carte, les liens se règlent dans le Gantt. */
+/**
+ * Un clic sur un nœud ouvre la carte, sur une flèche la fiche de la tâche qui porte le lien.
+ * Seule écriture : un lien tracé d'un nœud à l'autre (D-035).
+ */
 function renderNetwork() {
   const N = window.ProjectsNetwork;
   const box = document.getElementById('networkView');
   if (!N || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
   if (!networkMounted) {
-    N.mount(box, { lang: currentLang, onOpen: id => openTask(id) });
+    N.mount(box, {
+      lang: currentLang,
+      canEdit: canEdit(),
+      onOpen: (id, opts) => openTask(id, opts),
+      onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps })).then(res => {
+        if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
+        return loadBoard(false);
+      })
+    });
     networkMounted = true;
   }
   let keep = null;
@@ -1755,7 +1766,8 @@ function openTaskForCreate(ctx) {
   document.getElementById('inputTitle').focus();
 }
 
-function openTask(id) {
+/** opts.deps : déplie la rubrique Dépendances (clic sur une flèche du graphe). */
+function openTask(id, opts) {
   const task = tree.byId.get(id);
   if (!task) return;
   currentTask = task;
@@ -1763,6 +1775,11 @@ function openTask(id) {
   document.getElementById('btnSaveTask').textContent = t('action.save');
   document.getElementById('taskModal').classList.add('active');
   loadActivity(task.id);
+  if (opts && opts.deps) {
+    const box = document.getElementById('depsBox');
+    box.open = true;
+    box.scrollIntoView({ block: 'nearest' });
+  }
 }
 
 function fillTaskForm(task) {
