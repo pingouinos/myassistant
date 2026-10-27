@@ -166,7 +166,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     const parentId = String(input.parentId || '').trim();
     const parent = parentId ? tree.byId.get(parentId) : undefined;
     if (parentId && !parent) throw new Error('Tâche parente introuvable.');
-    if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
+    if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : « ${parent.title} » ne peut plus avoir de sous-tâches.`);
 
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
     const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;

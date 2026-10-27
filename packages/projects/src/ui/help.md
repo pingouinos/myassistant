@@ -35,7 +35,7 @@ Le classeur Google Sheets répond parfois en quelques secondes. Une pastille en 
 
 ## Les cartes
 
-Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au plus** (par exemple lot › tâche › sous-tâche › action, avec deux niveaux de marge). Au-delà, une liste de contrôle dans la description ou un projet séparé restent plus lisibles.
+Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au plus** (par exemple lot › tâche › sous-tâche › action, avec deux niveaux de marge). Au-delà, mieux vaut découper le travail en un projet séparé.
 
 ### Créer une carte
 
