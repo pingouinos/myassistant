@@ -34,6 +34,7 @@ const footerFunctions = [
   'function api_deleteTag(code, id) { return App.api.deleteTag(code, id); }',
   'function api_listTemplates(code) { return App.api.listTemplates(code); }',
   'function api_saveAsTemplate(code, taskId) { return App.api.saveAsTemplate(code, taskId); }',
+  'function api_createTemplate(code, input) { return App.api.createTemplate(code, input); }',
   'function api_createFromTemplate(code, templateId, input) { return App.api.createFromTemplate(code, templateId, input); }',
   'function api_deleteTemplate(code, templateId) { return App.api.deleteTemplate(code, templateId); }',
   'function api_listFields(code) { return App.api.listFields(code); }',

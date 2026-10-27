@@ -48,7 +48,6 @@
 
     <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
-    <button type="button" class="btn-filter" id="btnFromTemplate" data-i18n="template.new" data-i18n-title="template.newTitle" hidden></button>
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
@@ -114,6 +113,12 @@
     <div class="task-body modal-body">
       <div class="task-main">
         <input type="hidden" id="editTaskId" value="">
+        <!-- Nouvelle carte : partir d'un modèle du projet, à la ClickUp (D-034). -->
+        <div class="template-pick" id="templatePickRow" hidden>
+          <label for="inputTemplate" data-i18n="template.pick"></label>
+          <select id="inputTemplate"></select>
+          <button type="button" class="link-btn" id="btnRemoveTemplate" data-i18n="template.removeThis" hidden></button>
+        </div>
         <div class="form-row form-row-3">
           <div class="form-group">
             <label for="inputState" data-i18n="form.state"></label>
@@ -281,6 +286,7 @@
       </aside>
     </div>
     <div class="modal-footer">
+      <label class="check-row template-only" id="templateOnlyRow" data-i18n-title="template.onlyTitle" hidden><input type="checkbox" id="inputTemplateOnly"> <span data-i18n="template.only"></span></label>
       <button type="button" class="btn-secondary" id="btnRemoveTask" data-i18n="action.removeFromProject" data-i18n-title="action.removeFromProjectTitle" hidden></button>
       <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
       <button type="button" class="btn-secondary" id="btnSaveTemplate" data-i18n="template.save" data-i18n-title="template.saveTitle" hidden></button>
@@ -307,35 +313,6 @@
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Tâches modèles (D-034) : créer une branche depuis un modèle, ou retirer un modèle. -->
-<div class="modal-overlay" id="templateModal">
-  <div class="modal modal-templates">
-    <div class="modal-header">
-      <h2 data-i18n="template.title"></h2>
-      <button type="button" class="modal-close" id="btnCloseTemplates">&times;</button>
-    </div>
-    <div class="modal-body">
-      <p class="hint" data-i18n="template.hint"></p>
-      <ul id="templateList" class="template-list"></ul>
-      <form id="templateForm" class="template-form">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="templateParent" data-i18n="template.parent"></label>
-            <select id="templateParent"></select>
-          </div>
-          <div class="form-group">
-            <label for="templateStart" data-i18n="template.start"></label>
-            <input type="date" id="templateStart">
-          </div>
-        </div>
-        <div class="template-actions">
-          <button type="submit" class="btn-primary" id="btnUseTemplate" data-i18n="template.use"></button>
-        </div>
-      </form>
     </div>
   </div>
 </div>

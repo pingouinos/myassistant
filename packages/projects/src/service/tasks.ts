@@ -27,7 +27,7 @@ import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDa
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
 import { readFields } from './fields';
-import { branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
+import { NewTaskRow, branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -548,6 +548,8 @@ export interface TemplateInfo {
   count: number;
   /** Premier jour daté du modèle, '' sans date : sert d'ancre au décalage. */
   start: string;
+  /** Tâche racine du modèle : pré-remplit le formulaire de nouvelle carte. */
+  task: TaskPayload;
 }
 
 function templateInfos(rows: TaskEntity[]): TemplateInfo[] {
@@ -555,7 +557,7 @@ function templateInfos(rows: TaskEntity[]): TemplateInfo[] {
     .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
     .map(t => {
       const branch = branchOf(rows, t.id);
-      return { id: t.id, title: t.title, count: branch.length, start: branchStart(branch) };
+      return { id: t.id, title: t.title, count: branch.length, start: branchStart(branch), task: toPayload(t) };
     });
 }
 
@@ -575,6 +577,40 @@ export function saveAsTemplate(code: unknown, taskId: string): TemplateInfo[] {
     repo.insertManyWithId(copyBranch(branch, {
       parentId: '', template: true, order: templates.filter(t => !t.parentId).length, by, newId: () => shortId('T'), cal
     }));
+    return templateInfos(repo.findTemplates());
+  });
+}
+
+/**
+ * Crée un modèle d'une seule tâche directement depuis le formulaire de
+ * nouvelle carte, sans passer par une carte du projet.
+ */
+export function createTemplate(code: unknown, input: TaskInput): TemplateInfo[] {
+  const { workbookId, ss } = editable(code);
+  const title = String((input && input.title) || '').trim();
+  if (!title) throw new Error('Titre obligatoire.');
+  return withLock(() => {
+    const repo = tasksRepo(workbookId);
+    const templates = repo.findTemplates();
+    const patch = inputToPatch({ state: 'Not started', priority: '', ...input, title });
+    Object.assign(patch, fieldsPatch(input, undefined, () => readFields(ss)));
+    const by = me();
+    repo.insertManyWithId([{
+      ...(patch as TaskEntity),
+      id: shortId('T'),
+      parentId: '',
+      state: 'Not started',
+      progress: null,
+      inPlanning: !!input.inPlanning,
+      tags: patch.tags || [],
+      order: templates.filter(t => !t.parentId).length,
+      dependencies: [],
+      recurrence: null,
+      template: true,
+      createdBy: by,
+      updatedBy: by,
+      status: 'active'
+    } as NewTaskRow]);
     return templateInfos(repo.findTemplates());
   });
 }
@@ -611,7 +647,9 @@ export function createFromTemplate(code: unknown, templateId: string, input: Fro
     }
     logChanges(workbookId, log);
     const ids = new Set(created.map(t => t.id).concat(log.filter(l => l.change.field === 'inPlanning').map(l => l.taskId)));
-    return repo.findAll().filter(t => ids.has(t.id)).map(toPayload);
+    // La racine de la copie d'abord : le formulaire lui applique ensuite ses retouches.
+    const rootId = created[0].id;
+    return repo.findAll().filter(t => ids.has(t.id)).sort((a, b) => Number(b.id === rootId) - Number(a.id === rootId)).map(toPayload);
   });
 }
 

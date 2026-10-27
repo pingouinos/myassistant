@@ -96,23 +96,19 @@ const STRINGS = {
     'sort.due': 'Tri : échéance',
     'sort.order': 'Tri : ordre manuel',
     'task.new': '+ Nouvelle carte',
-    'template.new': 'Depuis un modèle',
-    'template.newTitle': 'Créer une tâche et ses sous-tâches à partir d\'un modèle du projet',
     'template.save': 'Enregistrer comme modèle',
     'template.saveTitle': 'Copier cette carte et ses sous-tâches en modèle, réutilisable dans ce projet',
     'template.saved': 'Modèle « {title} » enregistré ({n} tâche(s)).',
-    'template.title': 'Créer depuis un modèle',
-    'template.hint': 'La copie reprend les sous-tâches, porteurs, tags, champs et liens entre tâches, remise à « À faire ». Ses dates sont décalées en jours travaillés pour commencer le jour choisi. Pour changer un modèle : crée une carte depuis lui, modifie-la, enregistre-la comme modèle et retire l\'ancien.',
-    'template.parent': 'Sous',
-    'template.start': 'Début',
-    'template.use': 'Créer',
-    'template.count': '{n} tâche(s)',
-    'template.from': 'à partir du {date}',
-    'template.undated': 'sans date',
-    'template.remove': 'Retirer',
+    'template.pick': 'Modèle',
+    'template.blank': '(aucun)',
+    'template.option': '{title} ({n} tâches)',
+    'template.only': 'Enregistrer seulement comme modèle (sans créer de carte)',
+    'template.onlyTitle': 'Le modèle apparaîtra dans la liste « Modèle » des prochaines cartes ; aucune carte n\'est ajoutée au projet.',
+    'template.removeThis': 'Retirer ce modèle',
+    'template.create': 'Créer le modèle',
     'template.confirmRemove': 'Retirer le modèle « {title} » ? Les cartes déjà créées depuis lui ne changent pas.',
+    'template.removed': 'Modèle « {title} » retiré.',
     'template.created': '« {title} » créé depuis le modèle ({n} tâche(s)).',
-    'template.none': 'Aucun modèle : ouvre une carte et clique sur « Enregistrer comme modèle ».',
     'task.newTitle': 'Nouvelle carte',
     'task.created': 'Carte créée.',
     'task.saved': 'Carte enregistrée.',
@@ -370,23 +366,19 @@ const STRINGS = {
     'sort.due': 'Sort: due date',
     'sort.order': 'Sort: manual order',
     'task.new': '+ New card',
-    'template.new': 'From a template',
-    'template.newTitle': 'Create a task and its subtasks from one of the project templates',
     'template.save': 'Save as template',
     'template.saveTitle': 'Copy this card and its subtasks as a template, reusable in this project',
     'template.saved': 'Template "{title}" saved ({n} task(s)).',
-    'template.title': 'Create from a template',
-    'template.hint': 'The copy keeps subtasks, owners, tags, fields and links between tasks, reset to "To do". Its dates are shifted in working days to start on the chosen day. To change a template: create a card from it, edit it, save it as a template and remove the old one.',
-    'template.parent': 'Under',
-    'template.start': 'Start',
-    'template.use': 'Create',
-    'template.count': '{n} task(s)',
-    'template.from': 'from {date}',
-    'template.undated': 'undated',
-    'template.remove': 'Remove',
-    'template.confirmRemove': 'Remove template "{title}"? Cards already created from it do not change.',
+    'template.pick': 'Template',
+    'template.blank': '(none)',
+    'template.option': '{title} ({n} tasks)',
+    'template.only': 'Save only as a template (no card created)',
+    'template.onlyTitle': 'The template will show in the "Template" list of the next cards; no card is added to the project.',
+    'template.removeThis': 'Remove this template',
+    'template.create': 'Create template',
+    'template.confirmRemove': 'Remove the template "{title}"? Cards already created from it do not change.',
+    'template.removed': 'Template "{title}" removed.',
     'template.created': '"{title}" created from the template ({n} task(s)).',
-    'template.none': 'No template yet: open a card and click "Save as template".',
     'task.newTitle': 'New card',
     'task.created': 'Card created.',
     'task.saved': 'Card saved.',
@@ -933,7 +925,6 @@ function setBoard(b) {
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;
   document.getElementById('btnNewTask').hidden = !canEdit();
-  syncTemplateButton();
   const badge = document.getElementById('roleBadge');
   badge.textContent = t('role.' + board.project.role);
   badge.className = 'role-badge role-' + board.project.role;
@@ -1750,17 +1741,23 @@ function fillStateSelect() {
   prio.value = pv;
 }
 
+/** Carte vierge sous `parentId` : tags du parent, « Au planning » selon l'endroit où elle est créée. */
+function newTaskDraft(parentId) {
+  const parent = parentId ? tree.byId.get(parentId) : null;
+  const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
+  return {
+    id: '', parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
+    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
+    type: '', frequency: '', series: null, occurrence: null, links: []
+  };
+}
+
 function openTaskForCreate(ctx) {
   if (!canEdit()) return;
   currentTask = null;
   createContext = Object.assign({ parentId: '', origin: currentView === 'gantt' ? 'gantt' : 'kanban' }, ctx || {});
-  const parent = createContext.parentId ? tree.byId.get(createContext.parentId) : null;
-  const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
-  fillTaskForm({
-    id: '', parentId: createContext.parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
-    tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
-    type: '', frequency: '', series: null, occurrence: null, links: []
-  });
+  fillTaskForm(newTaskDraft(createContext.parentId));
+  fillTemplatePick(false);
   document.getElementById('btnSaveTask').textContent = t('action.create');
   document.getElementById('taskModal').classList.add('active');
   document.getElementById('inputTitle').focus();
@@ -1772,6 +1769,7 @@ function openTask(id, opts) {
   if (!task) return;
   currentTask = task;
   fillTaskForm(task);
+  fillTemplatePick(true);
   document.getElementById('btnSaveTask').textContent = t('action.save');
   document.getElementById('taskModal').classList.add('active');
   loadActivity(task.id);
@@ -2493,6 +2491,20 @@ async function createFromForm(input, parentId, inPlanning) {
   setBusy(btn, true);
   try {
     await createMissingTags(input.tags);
+    if (document.getElementById('inputTemplateOnly').checked) {
+      board.templates = await run('createTemplate', currentCode, Object.assign(input, { inPlanning }));
+      closeTask();
+      showToast(t('template.saved', { title: input.title, n: 1 }));
+      return;
+    }
+    const tpl = pickedTemplate();
+    if (tpl) {
+      const n = await createFromPickedTemplate(tpl, input, parentId, inPlanning);
+      closeTask();
+      showToast(t('template.created', { title: input.title, n }));
+      loadBoard(false);
+      return;
+    }
     const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
     patchLocal(created);
     closeTask();
@@ -3086,10 +3098,6 @@ function renderImported() {
 
 // --- Modèles (D-034) ---------------------------------------------------------------
 
-function syncTemplateButton() {
-  document.getElementById('btnFromTemplate').hidden = !canEdit() || !(board.templates || []).length;
-}
-
 async function saveCurrentAsTemplate() {
   if (!currentTask || !canEdit()) return;
   const btn = document.getElementById('btnSaveTemplate');
@@ -3097,7 +3105,6 @@ async function saveCurrentAsTemplate() {
   btn.disabled = true;
   try {
     board.templates = await run('saveAsTemplate', currentCode, currentTask.id);
-    syncTemplateButton();
     showToast(t('template.saved', { title: currentTask.title, n }));
   } catch (err) {
     failure(err);
@@ -3106,69 +3113,71 @@ async function saveCurrentAsTemplate() {
   }
 }
 
-function openTemplates() {
-  if (!canEdit()) return;
-  renderTemplateList();
-  // Parents possibles : la racine, puis toute tâche qui n'est pas au dernier niveau.
-  const options = [`<option value="">${escapeHtml(t('task.root'))}</option>`];
-  const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
-    if (depth < board.maxDepth) options.push(`<option value="${escapeHtml(x.id)}">${'\u00a0\u00a0'.repeat(depth - 1)}${depth > 1 ? '└ ' : ''}${escapeHtml(x.title)}</option>`);
-    walk(kids(x.id), depth + 1);
-  });
-  walk(tree.roots, 1);
-  const parent = document.getElementById('templateParent');
-  parent.innerHTML = options.join('');
-  parent.value = drillParent() ? drillParent().id : '';
-  document.getElementById('templateStart').value = board.today || '';
-  document.getElementById('templateModal').classList.add('active');
-}
-
-function closeTemplates() {
-  document.getElementById('templateModal').classList.remove('active');
-}
-
-function renderTemplateList() {
-  const list = document.getElementById('templateList');
+/** Liste « Modèle » en tête d'une nouvelle carte (à la ClickUp) ; cachée sur une carte existante. */
+function fillTemplatePick(editing) {
+  const show = !editing && canEdit();
+  document.getElementById('templatePickRow').hidden = !show;
+  document.getElementById('templateOnlyRow').hidden = !show;
+  document.getElementById('inputTemplateOnly').checked = false;
+  document.getElementById('btnRemoveTemplate').hidden = true;
+  if (!show) return;
   const items = board.templates || [];
-  const picked = (list.querySelector('input:checked') || {}).value || (items[0] && items[0].id);
-  list.innerHTML = items.length ? items.map(x => `<li>
-      <label><input type="radio" name="templatePick" value="${escapeHtml(x.id)}"${x.id === picked ? ' checked' : ''}>
-        <span class="template-name">${escapeHtml(x.title)}</span>
-        <span class="template-meta">${escapeHtml(t('template.count', { n: x.count }))} · ${escapeHtml(x.start ? t('template.from', { date: formatDate(x.start) }) : t('template.undated'))}</span></label>
-      <button type="button" class="link-btn template-remove" data-id="${escapeHtml(x.id)}">${escapeHtml(t('template.remove'))}</button>
-    </li>`).join('') : `<li class="template-empty">${escapeHtml(t('template.none'))}</li>`;
-  document.getElementById('btnUseTemplate').disabled = !items.length;
-  list.querySelectorAll('.template-remove').forEach(b => b.addEventListener('click', async () => {
-    const x = items.find(i => i.id === b.dataset.id);
-    if (!x || !confirm(t('template.confirmRemove', { title: x.title }))) return;
-    try {
-      board.templates = await run('deleteTemplate', currentCode, x.id);
-      syncTemplateButton();
-      renderTemplateList();
-    } catch (err) { failure(err); }
-  }));
+  const select = document.getElementById('inputTemplate');
+  select.innerHTML = `<option value="">${escapeHtml(t('template.blank'))}</option>` + items.map(x =>
+    `<option value="${escapeHtml(x.id)}">${escapeHtml(x.count > 1 ? t('template.option', { title: x.title, n: x.count }) : x.title)}</option>`).join('');
+  select.value = '';
+  select.disabled = !items.length;
 }
 
-async function useTemplate(e) {
-  e.preventDefault();
-  const pick = document.querySelector('#templateList input:checked');
-  const btn = document.getElementById('btnUseTemplate');
-  if (!pick || btn.disabled) return;
-  btn.disabled = true;
+function pickedTemplate() {
+  const row = document.getElementById('templatePickRow');
+  const id = row.hidden ? '' : document.getElementById('inputTemplate').value;
+  return id ? (board.templates || []).find(x => x.id === id) || null : null;
+}
+
+/** Choisir un modèle pré-remplit le formulaire avec sa tâche racine ; « (aucun) » le vide. */
+function applyTemplatePick() {
+  const x = pickedTemplate();
+  const parentId = document.getElementById('inputParent').value;
+  const base = x ? Object.assign({}, x.task, {
+    id: '', state: 'Not started', progress: 0, series: null, occurrence: null, dependencies: [], googleTaskLinked: false
+  }) : newTaskDraft(parentId);
+  base.parentId = parentId;
+  fillTaskForm(base);
+  document.getElementById('inputTemplate').value = x ? x.id : '';
+  document.getElementById('btnRemoveTemplate').hidden = !x;
+  document.getElementById('inputTitle').focus();
+}
+
+async function removePickedTemplate() {
+  const x = pickedTemplate();
+  if (!x || !confirm(t('template.confirmRemove', { title: x.title }))) return;
   try {
-    const created = await run('createFromTemplate', currentCode, pick.value, {
-      parentId: document.getElementById('templateParent').value,
-      start: document.getElementById('templateStart').value
-    });
-    closeTemplates();
-    const root = (board.templates || []).find(x => x.id === pick.value);
-    showToast(t('template.created', { title: root ? root.title : '', n: (created || []).length }));
-    loadBoard(false);
+    board.templates = await run('deleteTemplate', currentCode, x.id);
+    fillTemplatePick(false);
+    applyTemplatePick();
+    showToast(t('template.removed', { title: x.title }));
   } catch (err) {
     failure(err);
-  } finally {
-    btn.disabled = false;
   }
+}
+
+/**
+ * Nouvelle carte depuis un modèle : le serveur copie la branche (sous-tâches,
+ * dates décalées en jours travaillés), puis la racine reçoit les retouches du
+ * formulaire. Un modèle daté démarre au début (ou à l'échéance) saisi, sinon
+ * aujourd'hui ; ses dates viennent alors du décalage, pas du formulaire.
+ */
+async function createFromPickedTemplate(x, input, parentId, inPlanning) {
+  const anchored = !!x.start;
+  const start = anchored ? input.start || input.due || board.today || '' : '';
+  const created = await run('createFromTemplate', currentCode, x.id, { parentId, start });
+  const root = created[0];
+  const patch = Object.assign({}, input);
+  if (anchored) ['start', 'end', 'due', 'duration'].forEach(k => { delete patch[k]; });
+  await run('updateTask', currentCode, root.id, patch);
+  if (inPlanning !== !!root.inPlanning) await run('setInPlanning', currentCode, root.id, inPlanning);
+  return x.count;
 }
 
 function closeInbox() {
@@ -3557,7 +3566,6 @@ function wireEvents() {
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
   document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
-  document.getElementById('btnFromTemplate').addEventListener('click', openTemplates);
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
   document.getElementById('btnCfHideEmpty').addEventListener('click', toggleCfHideEmpty);
   document.getElementById('btnCfAdd').addEventListener('click', toggleCfAddRow);
@@ -3571,9 +3579,11 @@ function wireEvents() {
     prefs.cfClosed = !e.target.open;
     savePrefs();
   });
-  document.getElementById('btnCloseTemplates').addEventListener('click', closeTemplates);
-  document.getElementById('templateModal').addEventListener('mousedown', e => { if (e.target.id === 'templateModal') closeTemplates(); });
-  document.getElementById('templateForm').addEventListener('submit', useTemplate);
+  document.getElementById('inputTemplate').addEventListener('change', applyTemplatePick);
+  document.getElementById('btnRemoveTemplate').addEventListener('click', removePickedTemplate);
+  document.getElementById('inputTemplateOnly').addEventListener('change', e => {
+    document.getElementById('btnSaveTask').textContent = t(e.target.checked ? 'template.create' : 'action.create');
+  });
 
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
