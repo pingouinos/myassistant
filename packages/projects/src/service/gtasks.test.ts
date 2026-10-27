@@ -179,7 +179,9 @@ describe('Google Tasks sync', () => {
     expect(() => createTask('MIGR', { title: 'C', recurrence: { ...weekly, count: 101 } })).toThrow(/100 occurrences/);
     const l2 = createTask('MIGR', { title: 'L2', parentId: a.id });
     const l3 = createTask('MIGR', { title: 'L3', parentId: l2.id });
-    expect(() => createTask('MIGR', { title: 'L4', parentId: l3.id, recurrence: weekly })).toThrow(/quatrième niveau/);
+    const l4 = createTask('MIGR', { title: 'L4', parentId: l3.id });
+    const l5 = createTask('MIGR', { title: 'L5', parentId: l4.id });
+    expect(() => createTask('MIGR', { title: 'L6', parentId: l5.id, recurrence: weekly })).toThrow(/dernier niveau/);
   });
 
   it('pushes only the occurrences due within a week to Google Tasks', () => {

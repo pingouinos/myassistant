@@ -49,7 +49,7 @@ export function branchStart(branch: TaskEntity[]): string {
   return days[0] || '';
 }
 
-/** Une branche qui arrive sous `parentDepth` (0 = racine) tient-elle dans les quatre niveaux ? */
+/** Une branche qui arrive sous `parentDepth` (0 = racine) tient-elle dans les `MAX_DEPTH` niveaux ? */
 export function fitsUnder(branch: TaskEntity[], parentDepth: number): boolean {
   return parentDepth + branchHeight(branch) <= MAX_DEPTH;
 }

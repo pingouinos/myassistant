@@ -66,7 +66,7 @@ const STRINGS = {
     'subtasks.separate': 'Sous-tâches en cartes',
     'subtasks.addPlaceholder': '+ Ajouter une sous-tâche (Entrée)',
     'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
-    'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
+    'subtasks.maxDepth': '{n} niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
     'deps.section': 'Dépendances',
     'cf.section': 'Champs personnalisés', 'cf.add': 'Nouveau champ (admins du projet)',
     'cf.hideEmpty': 'Masquer les vides', 'cf.showEmpty': 'Afficher les vides ({count})',
@@ -340,7 +340,7 @@ const STRINGS = {
     'subtasks.separate': 'Subtasks as cards',
     'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
-    'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
+    'subtasks.maxDepth': '{n} levels at most: this card can\'t have subtasks.',
     'deps.section': 'Dependencies',
     'cf.section': 'Custom fields', 'cf.add': 'New field (project admins)',
     'cf.hideEmpty': 'Hide empty', 'cf.showEmpty': 'Show empty ({count})',
@@ -1808,8 +1808,6 @@ function fillTaskForm(task) {
   setFormLinks(task.links || []);
   renderCustomFields(task);
   setFormDeps(task);
-  renderPlanningBox();
-  renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
   document.getElementById('btnSaveTemplate').hidden = !editing || ro;
   // Une tâche venue de Google Tasks qui n'a rien à faire dans ce projet : on la retire sans la supprimer dans Google.
@@ -1825,6 +1823,10 @@ function fillTaskForm(task) {
   document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
     .forEach(el => { el.disabled = ro; });
   ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+  // Après le grisage des lecteurs : ces deux blocs désactivent aussi des champs pour un éditeur
+  // (dates calculées d'un parent, sous-tâche au dernier niveau).
+  renderPlanningBox();
+  renderSubtasks();
 }
 
 const CF_ICONS = { text: 'Aa', number: '#', date: '📅', select: '▾', checkbox: '☑' };
@@ -1963,7 +1965,7 @@ function showSource(task) {
   link.title = task.tasksAccount ? t('source.account', { email: task.tasksAccount }) : '';
 }
 
-/** Parents possibles : pas soi-même ni sa branche, et la branche déplacée tient dans 4 niveaux. */
+/** Parents possibles : pas soi-même ni sa branche, et la branche déplacée tient dans board.maxDepth niveaux. */
 function fillParentSelect(task) {
   const select = document.getElementById('inputParent');
   const branch = task.id ? heightOf(task.id) : 1;
@@ -2247,7 +2249,7 @@ function renderSubtasks() {
   list.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
   input.hidden = !canEdit();
   input.disabled = !id || full;
-  input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth') : t('subtasks.addPlaceholder');
+  input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth', { n: board.maxDepth }) : t('subtasks.addPlaceholder');
 }
 
 function addSubtask() {

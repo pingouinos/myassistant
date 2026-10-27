@@ -4,8 +4,12 @@
  * Fonctions pures, sans appel Apps Script, pour être testées hors ligne.
  */
 
-/** Lot › tâche › sous-tâche › action ; au-delà, une liste de contrôle suffit. */
-export const MAX_DEPTH = 4;
+/**
+ * Six niveaux au plus (lot › tâche › sous-tâche › action, plus deux de marge) :
+ * au-delà, le Kanban et la grille du Gantt deviennent illisibles, et une liste
+ * de contrôle ou un projet séparé conviennent mieux.
+ */
+export const MAX_DEPTH = 6;
 
 export interface TaskNode {
   id: string;

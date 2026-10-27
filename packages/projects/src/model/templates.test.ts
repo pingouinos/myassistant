@@ -29,8 +29,8 @@ describe('task templates', () => {
     expect(branch.map(t => t.id)).toEqual(['L', 'A', 'B']);
     expect(branchHeight(branch)).toBe(2);
     expect(branchStart(branch)).toBe('2026-11-02');
-    expect(fitsUnder(branch, 2)).toBe(true);
-    expect(fitsUnder(branch, 3)).toBe(false);
+    expect(fitsUnder(branch, 4)).toBe(true);
+    expect(fitsUnder(branch, 5)).toBe(false);
   });
 
   it('copies with new ids, internal links only, fresh state and no Google link', () => {

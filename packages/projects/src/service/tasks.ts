@@ -166,7 +166,7 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     const parentId = String(input.parentId || '').trim();
     const parent = parentId ? tree.byId.get(parentId) : undefined;
     if (parentId && !parent) throw new Error('Tâche parente introuvable.');
-    if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`Quatre niveaux au plus : ajoute plutôt une liste de contrôle à « ${parent.title} ».`);
+    if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : « ${parent.title} » ne peut plus avoir de sous-tâches.`);
 
     const inPlanning = input.inPlanning !== undefined ? !!input.inPlanning : defaultInPlanning(input.origin || 'kanban', parent);
     const rule = input.recurrence ? seriesRule(input.recurrence, parent ? depthOf(tree, parent.id) + 1 : 1, !!input.milestone, cal) : null;
@@ -287,7 +287,7 @@ function depthFor(all: TaskEntity[], id: string): number {
 function seriesRule(
   input: Partial<SeriesRule>, depth: number, milestone: boolean, cal: WorkCalendar, current?: TaskEntity, all: TaskEntity[] = []
 ): SeriesRule {
-  if (depth >= MAX_DEPTH) throw new Error('Une tâche récurrente porte ses occurrences en sous-tâches : elle ne peut pas être au quatrième niveau.');
+  if (depth >= MAX_DEPTH) throw new Error(`Une tâche récurrente porte ses occurrences en sous-tâches : elle ne peut pas être au dernier niveau (${MAX_DEPTH}e).`);
   if (milestone || (current && current.milestone)) throw new Error('Un jalon ne peut pas être récurrent.');
   if (current && isOccurrenceMark(current.recurrence)) throw new Error('Une occurrence ne peut pas porter elle-même une récurrence.');
   if (current && !isSeriesRule(current.recurrence) && all.some(t => t.parentId === current.id && t.status !== 'deleted')) {
@@ -386,7 +386,7 @@ export function moveTask(code: unknown, id: string, newParentId: string, order?:
       throw new Error({
         self: 'Une tâche ne peut pas être son propre parent.',
         descendant: 'Impossible de déplacer une tâche sous l\'une de ses sous-tâches.',
-        depth: 'Quatre niveaux au plus : ce déplacement en ferait un cinquième.',
+        depth: `${MAX_DEPTH} niveaux au plus : ce déplacement en ferait un de trop.`,
         unknown: 'Tâche introuvable.'
       }[check.reason]);
     }
@@ -596,7 +596,7 @@ export function createFromTemplate(code: unknown, templateId: string, input: Fro
     const { tasks, tree } = loadTree(repo);
     const parentId = String((input && input.parentId) || '').trim();
     if (parentId && !tree.byId.get(parentId)) throw new Error('Tâche parente introuvable.');
-    if (!fitsUnder(branch, parentId ? depthOf(tree, parentId) : 0)) throw new Error('Quatre niveaux au plus : ce modèle ne tient pas sous cette tâche.');
+    if (!fitsUnder(branch, parentId ? depthOf(tree, parentId) : 0)) throw new Error(`${MAX_DEPTH} niveaux au plus : ce modèle ne tient pas sous cette tâche.`);
     const start = normalizeDueDate((input && input.start) || '');
     const by = me();
     const siblings = parentId ? tree.children.get(parentId) || [] : tree.roots;
