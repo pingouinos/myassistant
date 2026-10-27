@@ -168,14 +168,13 @@ Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton
 
 Pour lier deux tâches, **tire un trait depuis le rond au bout d'une barre** jusqu'au début ou à la fin d'une autre. **Double-clique une flèche** pour choisir son type et son décalage, ou la supprimer.
 
-Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : la section repliable **Tâches précédentes**, sous les dates, liste les tâches dont celle-ci dépend, comme l'onglet « Prédécesseurs » de MS Project.
+Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, deux sections repliables, **Prédécesseurs** et **Successeurs**, comme les onglets de MS Project.
 
-- **Ajoute** une précédente en tapant une partie de son titre dans le champ « + Ajouter une tâche précédente » ; le lien est créé en fin → début, sans décalage.
-- **Change** le type et le décalage de chaque lien, ou retire-le avec ✕.
+- Chaque lien s'affiche sur une ligne : la tâche, puis son type et son décalage. **✎** ouvre le type et le décalage pour les modifier, **🗑** supprime ce lien seul.
+- **+** au bout du titre d'une section ajoute un lien : choisis son type, puis tape une partie du nom de la tâche et choisis-la dans la liste (ou Entrée). Le décalage se règle ensuite avec ✎.
 - Les changements partent avec **Enregistrer**, et le planning est recalé comme depuis le Gantt.
-- Les **Tâches suivantes** (celles qui dépendent de la carte) se modifient de la même façon : type, décalage, ou ✕ pour retirer un seul lien. Elles aussi partent avec **Enregistrer**.
 - Un lien posé sur une **tâche parente** s'applique aussi à ses sous-tâches : il apparaît dans leur fiche sous « Liens posés sur une tâche parente », en lecture. Pour le retirer, clique sur « via … » et supprime-le dans la fiche du parent.
-- Seules les tâches au planning sont proposées, ni la tâche elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui créerait une boucle.
+- Seules les tâches au planning sont proposées : ni la tâche elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui créerait une boucle.
 
 | Type | La tâche suivante… |
 |---|---|
