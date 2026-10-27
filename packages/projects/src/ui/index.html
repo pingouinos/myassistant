@@ -212,7 +212,11 @@
             <input type="search" id="inputDepSearch" class="subtask-add" list="depsCandidates" autocomplete="off" data-i18n-placeholder="deps.addPlaceholder">
             <datalist id="depsCandidates"></datalist>
             <p class="hint" data-i18n="deps.hint"></p>
-            <div id="succBox" hidden>
+            <div id="inheritedBox" class="deps-sub" hidden>
+              <label data-i18n="deps.inherited"></label>
+              <ul id="inheritedList" class="deps-list deps-succ"></ul>
+            </div>
+            <div id="succBox" class="deps-sub" hidden>
               <label data-i18n="deps.successors"></label>
               <ul id="succList" class="deps-list deps-succ"></ul>
             </div>
