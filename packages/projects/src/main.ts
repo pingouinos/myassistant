@@ -25,6 +25,13 @@ import adminHtml from './ui/admin.html';
 import adminCss from './ui/admin.css';
 // @ts-ignore
 import adminJs from './ui/admin.js';
+// @ts-ignore
+import helpMd from './ui/help.md';
+// @ts-ignore
+import helpCss from './ui/help.css';
+// @ts-ignore
+import helpPageHtml from './ui/help.html';
+import { renderMarkdown } from './shared/markdown';
 import {
   ProjectCheck, ProjectInfo, ProjectInput, ProjectSettingsInput, SessionInfo,
   checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session
@@ -48,6 +55,27 @@ import {
 
 declare const BUILD_INFO: { sha: string; date: string };
 
+let helpCache: { doc: string; toc: string } | null = null;
+
+/** Guide d'utilisation (ui/help.md) rendu en HTML, avec son sommaire ; une fois par exécution. */
+function helpParts(): { doc: string; toc: string } {
+  if (!helpCache) {
+    const { html, sections } = renderMarkdown(String(helpMd));
+    const toc = sections.map(s => '<a href="#' + s.id + '" data-help-anchor="' + s.id + '">' + s.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a>').join('');
+    helpCache = { doc: html, toc };
+  }
+  return helpCache;
+}
+
+/** Remplit les emplacements du guide d'une page. */
+function withHelp(page: string): string {
+  const help = helpParts();
+  return page
+    .replace('/*__HELP_CSS__*/', () => String(helpCss))
+    .replace('/*__HELP_TOC__*/', () => help.toc)
+    .replace('/*__HELP__*/', () => help.doc);
+}
+
 /** `?projet=<code>` ouvre directement ce projet ; les droits sont vérifiés au premier appel. */
 export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
   const params = (e && e.parameter) || {};
@@ -69,8 +97,16 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
       .addMetaTag('viewport', 'width=device-width, initial-scale=1')
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
+  // `?page=aide` : le guide d'utilisation seul, dans un onglet (lien depuis l'appli et l'administration).
+  if (params.page === 'aide') {
+    const help = withHelp(String(helpPageHtml).replace('/*__CSS__*/', () => String(pageCss)));
+    return HtmlService.createHtmlOutput(help)
+      .setTitle('MyAssistant-Projects · Aide')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   // `<` échappé : la valeur vient de l'URL et finit dans un <script>.
-  const page = String(pageHtml)
+  const page = withHelp(String(pageHtml))
     .replace('/*__CSS__*/', () => String(pageCss))
     .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
     .replace('/*__NETWORK_CSS__*/', () => String(networkCss))

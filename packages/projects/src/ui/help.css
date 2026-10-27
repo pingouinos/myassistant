@@ -1,0 +1,37 @@
+/* Guide d'utilisation (help.md) : panneau dans l'appli et page ?page=aide. */
+.help-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; font-weight: 700; text-decoration: none; }
+.modal.modal-help { max-width: 1060px; width: 96vw; height: 90vh; display: flex; flex-direction: column; }
+.modal-help .modal-header h2 { font-size: 18px; margin: 0; }
+.help-head-actions { display: flex; align-items: center; gap: 14px; }
+.help-head-actions a { color: #0c66e4; font-size: 13px; text-decoration: none; }
+.help-head-actions a:hover { text-decoration: underline; }
+.help-layout { flex: 1; min-height: 0; display: flex; gap: 24px; }
+.help-toc { flex: 0 0 210px; overflow-y: auto; border-right: 1px solid #dcdfe4; padding-right: 12px; display: flex; flex-direction: column; gap: 2px; }
+.help-toc a { display: block; padding: 5px 8px; border-radius: 6px; color: #44546f; font-size: 13px; text-decoration: none; }
+.help-toc a:hover { background: #f1f2f4; color: #172b4d; }
+.help-toc a.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }
+.help-doc { flex: 1; min-width: 0; overflow-y: auto; padding-right: 8px; color: #172b4d; font-size: 14px; line-height: 1.55; }
+.help-doc h1 { font-size: 22px; margin: 0 0 10px; }
+.help-doc h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #dcdfe4; }
+.help-doc h3 { font-size: 15px; margin: 18px 0 6px; }
+.help-doc h4 { font-size: 14px; margin: 14px 0 4px; }
+.help-doc p { margin: 0 0 10px; }
+.help-doc ul, .help-doc ol { margin: 0 0 10px; padding-left: 22px; }
+.help-doc li { margin: 3px 0; }
+.help-doc li > ul, .help-doc li > ol { margin: 3px 0 0; }
+.help-doc code { background: #f1f2f4; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }
+.help-doc a { color: #0c66e4; }
+.help-doc table { border-collapse: collapse; width: 100%; margin: 4px 0 14px; font-size: 13px; }
+.help-doc th, .help-doc td { border: 1px solid #dcdfe4; padding: 6px 10px; text-align: left; vertical-align: top; }
+.help-doc th { background: #f7f8f9; font-weight: 600; }
+.help-doc td:first-child { white-space: nowrap; font-weight: 500; }
+.help-tip { background: #e9f2ff; border-left: 3px solid #0c66e4; border-radius: 4px; padding: 8px 12px; margin: 0 0 12px; }
+@media (max-width: 760px) {
+  .help-toc { display: none; }
+  .help-doc td:first-child { white-space: normal; }
+}
+
+/* Page autonome (?page=aide), ouverte dans un onglet. */
+.help-page { height: 100vh; display: flex; flex-direction: column; }
+.help-page header { display: flex; align-items: center; justify-content: space-between; }
+.help-page .help-layout { flex: 1; min-height: 0; max-width: 1100px; width: calc(100% - 32px); margin: 16px auto; padding: 20px; box-sizing: border-box; background: #fff; border-radius: 12px; }

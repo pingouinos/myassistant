@@ -7,6 +7,7 @@ const STRINGS = {
   fr: {
     'admin.title': 'Administration',
     'admin.back': '← Retour aux projets',
+    'admin.help': 'Aide : guide d\'utilisation (nouvel onglet)',
     'admin.loading': 'Chargement…',
     'busy.loading': 'Chargement…',
     'busy.saving': 'Enregistrement…',
@@ -87,6 +88,7 @@ const STRINGS = {
   en: {
     'admin.title': 'Administration',
     'admin.back': '← Back to projects',
+    'admin.help': 'Help: user guide, in French (new tab)',
     'admin.loading': 'Loading…',
     'busy.loading': 'Loading…',
     'busy.saving': 'Saving…',
@@ -265,6 +267,7 @@ const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin'
 function boot() {
   applyTranslations();
   document.getElementById('backLink').href = appUrl();
+  document.getElementById('helpLink').href = appUrl({ page: 'aide' });
   wire();
   run('getSession').then(s => {
     sessionInfo = s;
