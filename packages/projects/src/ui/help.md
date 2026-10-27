@@ -60,7 +60,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
 | Nature | Une ou plusieurs natures pour qualifier la carte. |
 | Au planning | Fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |
-| Champs personnalisés | Les champs propres au projet, définis par ses administrateurs. |
+| Champs personnalisés | Les champs propres au projet, un par ligne : nom à gauche, valeur à droite. La section se replie, « Masquer les vides » cache les champs sans valeur (retenu par le navigateur), et le **+** permet à un admin du projet de créer un champ sans quitter la fiche. |
 | Description | Contexte, objectif, critères de fin. |
 | Liens | Documents, mails ou pages web liés à la carte, affichés en vignettes. Un lien peut être renommé ou retiré. |
 | Sous-tâches | Les sous-tâches directes, avec une case pour les terminer. |

@@ -1796,8 +1796,33 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 #importedSection .inbox-heading { margin-top: 8px; }
 
 /* Champs personnalisés du projet (model/fields.ts) : dans la fiche et en pastilles sur la carte. */
-.custom-fields .cf-check { display: flex; align-items: flex-end; padding-bottom: 6px; }
-.custom-fields .cf-check label { text-transform: none; letter-spacing: normal; font-size: 14px; font-weight: normal; color: inherit; }
+.cf-box { border-top: 1px solid #dbeafe; padding-top: 6px; margin-bottom: 12px; }
+.cf-box summary { cursor: pointer; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 6px; list-style: none; }
+.cf-box summary::-webkit-details-marker { display: none; }
+.cf-box summary::before { content: '▸'; font-size: 11px; color: var(--text-muted); width: 10px; }
+.cf-box[open] summary::before { content: '▾'; }
+.cf-box[open] summary { margin-bottom: 6px; }
+.cf-count { font-size: 12px; color: var(--text-muted); font-weight: normal; }
+.cf-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; }
+.cf-tools .link-btn { font-size: 13px; }
+.cf-tools .dep-add-btn { margin-left: 0; }
+.cf-list { display: flex; flex-direction: column; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+.cf-list:empty { display: none; }
+.cf-row { display: grid; grid-template-columns: minmax(120px, 36%) minmax(0, 1fr); align-items: center; min-height: 38px; border-top: 1px solid #eef0f3; }
+.cf-row:first-child { border-top: 0; }
+.cf-row:hover { background: #f7f9fc; }
+.cf-row label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 10px; text-transform: none; letter-spacing: normal; font-size: 14px; font-weight: normal; color: var(--text-muted); border-right: 1px solid #eef0f3; align-self: stretch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cf-icon { display: inline-block; min-width: 18px; text-align: center; font-size: 12px; color: #626f86; }
+.cf-row input:not([type=checkbox]), .cf-row select { border: 1px solid transparent; background: transparent; margin: 0; padding: 4px 10px; width: 100%; min-width: 0; height: 36px; border-radius: 0; }
+.cf-row input:not([type=checkbox]):hover, .cf-row select:hover { border-color: #dfe1e6; }
+.cf-row input:focus, .cf-row select:focus { background: #fff; border-color: var(--trello-blue); }
+.cf-row input[type=checkbox] { justify-self: start; margin: 0 10px; width: 16px; height: 16px; }
+.cf-box.hide-empty .cf-row.is-empty { display: none; }
+.cf-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cf-add[hidden] { display: none; }
+.cf-add input, .cf-add select { flex: 1 1 140px; margin: 0; min-width: 0; height: 32px; padding: 0 8px; }
+.cf-add input[hidden] { display: none; }
+.cf-add .btn-secondary { height: 32px; }
 .badge-item.cf-badge { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #f1f2f4; border-radius: 3px; padding: 0 4px; }
 
 /* Tâches modèles (D-034). */
