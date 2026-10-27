@@ -3,7 +3,7 @@ import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session } from './workspace';
 import {
   addComment, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
+  moveTask, createTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -400,6 +400,23 @@ describe('tasks', () => {
     expect(deleteTemplate(code, tpl.id)).toEqual([]);
     expect(listTemplates(code)).toEqual([]);
     expect(getBoard(code).tasks).toHaveLength(12);
+  });
+
+  it('creates a template straight from the new-card form, with no card in the project', () => {
+    const code = setUpProject();
+    gas.as(VERA);
+    expect(() => createTemplate(code, { title: 'Décision' })).toThrow(/Lecture seule/);
+    gas.as(PAUL);
+    expect(() => createTemplate(code, { title: '  ' })).toThrow(/Titre/);
+    const [tpl] = createTemplate(code, { title: 'Décision', tags: ['Décision'], description: 'Contexte :', priority: 'P1' });
+    expect(tpl).toMatchObject({ title: 'Décision', count: 1, start: '' });
+    expect(tpl.task).toMatchObject({ title: 'Décision', tags: ['Décision'], description: 'Contexte :', priority: 'P1', inPlanning: false });
+    expect(getBoard(code).tasks).toHaveLength(0);
+
+    // La racine de la copie revient en tête : le formulaire lui applique ses retouches.
+    const host = createTask(code, { title: 'Pilotage' });
+    const created = createFromTemplate(code, tpl.id, { parentId: host.id });
+    expect(created[0]).toMatchObject({ title: 'Décision', parentId: host.id, tags: ['Décision'] });
   });
 
   it('lets project admins define custom fields and editors fill them in', () => {

@@ -42,7 +42,7 @@ import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, FromTemplateInput, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
-  addComment, createFromTemplate, createTask, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
+  addComment, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
   listTemplates, moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
@@ -202,6 +202,9 @@ export const api = {
   },
   saveAsTemplate(code: string, taskId: string): TemplateInfo[] {
     return saveAsTemplate(code, taskId);
+  },
+  createTemplate(code: string, input: TaskInput): TemplateInfo[] {
+    return createTemplate(code, input || {} as TaskInput);
   },
   createFromTemplate(code: string, templateId: string, input: FromTemplateInput): TaskPayload[] {
     return createFromTemplate(code, templateId, input || {});

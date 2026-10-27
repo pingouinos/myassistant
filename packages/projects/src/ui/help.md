@@ -22,7 +22,6 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | Tri | Kanban seulement : par priorité, par échéance ou dans l'ordre manuel. |
 | Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |
 | Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es éditeur d'aucun projet. |
-| Depuis un modèle | Crée une tâche et ses sous-tâches à partir d'un modèle du projet. |
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
@@ -42,7 +41,7 @@ Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au
 - **+ Nouvelle carte** dans l'en-tête crée une carte au premier niveau, ou sous une autre si tu choisis une carte parente.
 - Dans une carte enregistrée, le champ **+ Ajouter une sous-tâche** (puis Entrée) crée une sous-tâche.
 - Dans le Gantt, le **+** d'une ligne ajoute une sous-tâche déjà au planning.
-- **Depuis un modèle** crée toute une branche d'un coup (voir [Modèles de tâches](#modeles-de-taches)).
+- La liste **Modèle**, en haut d'une nouvelle carte, la pré-remplit à partir d'un modèle du projet et crée ses sous-tâches avec elle (voir [Modèles de tâches](#modeles-de-taches)).
 
 ### La fiche d'une carte
 
@@ -224,12 +223,12 @@ Le champ **Récurrence** d'une carte crée une série, comme dans MS Project : c
 
 ## Modèles de tâches
 
-Un modèle est une branche de tâches réutilisable dans le même projet (par exemple la checklist d'une mise en production).
+Un modèle est une carte, ou une branche de tâches, réutilisable dans le même projet : une décision, un risque, la checklist d'une mise en production…
 
-- **Enregistrer comme modèle**, en bas de la fiche, copie la carte et ses sous-tâches en modèle.
-- **Depuis un modèle**, dans l'en-tête, crée une copie : choisis le modèle, la carte **sous** laquelle la placer et la date de **début**.
-- La copie reprend les sous-tâches, porteurs, tags, champs personnalisés et liens entre tâches, remise à « À faire ». Ses dates sont décalées en jours travaillés pour commencer le jour choisi. Elle ne reprend ni la récurrence ni le lien Google Tasks.
-- Un modèle ne se modifie pas en place : crée une carte depuis lui, modifie-la, enregistre-la comme nouveau modèle, puis **Retire** l'ancien. Retirer un modèle ne change pas les cartes déjà créées.
+- **Créer un modèle** : dans **+ Nouvelle carte**, remplis la carte puis coche **Enregistrer seulement comme modèle** en bas : aucune carte n'est ajoutée au projet. Pour une branche avec ses sous-tâches, ouvre une carte existante et clique sur **Enregistrer comme modèle** en bas de sa fiche.
+- **Utiliser un modèle** : dans **+ Nouvelle carte**, choisis-le dans la liste **Modèle** en haut. Le formulaire se pré-remplit (titre, tags, porteurs, champs personnalisés, description) et tu peux tout retoucher avant **Créer**. Les sous-tâches du modèle sont créées avec la carte, sous la carte parente choisie.
+- La copie est remise à « À faire » et ne reprend ni la récurrence ni le lien Google Tasks. Si le modèle a des dates, elles sont décalées en jours travaillés pour commencer au **début** (ou à l'**échéance**) saisi, sinon aujourd'hui.
+- Un modèle ne se modifie pas en place : crée une carte depuis lui, modifie-la, enregistre-la comme nouveau modèle, puis choisis l'ancien dans la liste et clique sur **Retirer ce modèle**. Les cartes déjà créées ne changent pas.
 
 ## Google Tasks
 
