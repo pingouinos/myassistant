@@ -40,7 +40,7 @@
 
   // Même palette que planner (gantt-adapter.js), une couleur par lot racine.
   var COLOR_PRESETS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#4a3aa7', '#e34948'];
-  var DEFAULT_MAX_DEPTH = 4;
+  var DEFAULT_MAX_DEPTH = 6;
   var RANGE_PADDING_DAYS = 30;
 
   function isIsoDate(s) {
@@ -633,7 +633,7 @@
       colDays: 'Jours',
       addChild: 'Ajouter une sous-tâche au planning',
       addRoot: 'Nouvelle tâche au planning',
-      maxDepth: 'Quatre niveaux au plus',
+      maxDepth: '{n} niveaux au plus',
       today: "Aujourd'hui",
       todayTitle: "Aller à aujourd'hui",
       todayPrefix: "Aujourd'hui : ",
@@ -693,7 +693,7 @@
       saveFailed: "Modification non enregistrée, l'affichage est revenu en arrière.",
       moveSelf: 'Une tâche ne peut pas être son propre parent.',
       moveDescendant: "Impossible de déplacer une tâche sous l'une de ses sous-tâches.",
-      moveDepth: 'Quatre niveaux au plus : ce déplacement en ferait un de trop.',
+      moveDepth: '{n} niveaux au plus : ce déplacement en ferait un de trop.',
       linkType: 'Type de lien inconnu.',
       linkCycle: 'Ce lien créerait une boucle de dépendances.',
       linkFamily: 'Une tâche ne se lie pas à sa tâche parente ni à ses sous-tâches.',
@@ -727,7 +727,7 @@
       colDays: 'Days',
       addChild: 'Add a planned sub-task',
       addRoot: 'New planned task',
-      maxDepth: 'Four levels at most',
+      maxDepth: '{n} levels at most',
       today: 'Today',
       todayTitle: 'Jump to today',
       todayPrefix: 'Today: ',
@@ -787,7 +787,7 @@
       saveFailed: 'Change not saved, the chart was reverted.',
       moveSelf: 'A task cannot be its own parent.',
       moveDescendant: 'Cannot move a task under one of its own sub-tasks.',
-      moveDepth: 'Four levels at most: this move would add one too many.',
+      moveDepth: '{n} levels at most: this move would add one too many.',
       linkType: 'Unknown link type.',
       linkCycle: 'This link would create a dependency loop.',
       linkFamily: 'A task cannot be linked to its own parent or subtasks.',
@@ -1116,7 +1116,7 @@
         template: function (task) {
           var row = rowOf(task.id);
           if (!row) return '';
-          if (!row.canAddChild) return '<span class="pg-add pg-add-off" title="' + esc(t('maxDepth')) + '">+</span>';
+          if (!row.canAddChild) return '<span class="pg-add pg-add-off" title="' + esc(t('maxDepth', { n: (state.board && state.board.maxDepth) || DEFAULT_MAX_DEPTH })) + '">+</span>';
           return '<span class="pg-add" data-pg-add="' + esc(row.id) + '" title="' + esc(t('addChild')) + '">+</span>';
         } });
     }
@@ -1371,7 +1371,7 @@
       var check = checkMove(state.board, String(id), parentKey(parent));
       if (!check.ok) {
         state.rowDrag = null;
-        notify(t(check.reason === 'self' ? 'moveSelf' : check.reason === 'descendant' ? 'moveDescendant' : 'moveDepth'));
+        notify(t(check.reason === 'self' ? 'moveSelf' : check.reason === 'descendant' ? 'moveDescendant' : 'moveDepth', { n: state.board.maxDepth || DEFAULT_MAX_DEPTH }));
         return false;
       }
       return true;

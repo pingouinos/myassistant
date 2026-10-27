@@ -37,7 +37,7 @@ describe.each(['Demo_Project_DEMO.xlsx', 'Demo_Project_DEMO2.xlsx'])('%s', book 
   const tree = buildTree(payloads.map(toNode));
   const ids = new Set(live.map(t => t.id));
 
-  it('has a sound tree: known parents, at most four levels', () => {
+  it('has a sound tree: known parents, at most MAX_DEPTH levels', () => {
     expect(new Set(all.map(t => t.id)).size).toBe(all.length);
     live.forEach(t => {
       if (t.parentId) expect(ids.has(t.parentId), t.id).toBe(true);
@@ -89,7 +89,7 @@ describe('DEMO project', () => {
   it('covers the features it is meant to show', () => {
     expect(new Set(live.map(t => t.state))).toEqual(new Set(TASK_STATES));
     expect(new Set(live.map(t => t.priority))).toEqual(new Set(['P0', 'P1', 'P2', 'P3']));
-    expect(Math.max(...live.map(t => depthOf(tree, t.id)))).toBe(MAX_DEPTH);
+    expect(Math.max(...live.map(t => depthOf(tree, t.id)))).toBe(4); // la démo montre lot › tâche › sous-tâche › action
     expect(live.some(t => t.milestone && t.locked === 'no')).toBe(true);
     expect(live.some(t => !t.inPlanning && t.parentId)).toBe(true);
     expect(new Set(live.filter(t => isSeriesRule(t.recurrence)).map(t => t.frequency))).toEqual(new Set(['Weekly', 'Monthly']));

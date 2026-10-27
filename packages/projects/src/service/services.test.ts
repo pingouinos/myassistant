@@ -197,17 +197,19 @@ describe('tasks', () => {
     expect(board.rollups[lot.id]).toMatchObject({ start: '2026-10-05', end: '2026-10-10', progress: 50, openOutside: 1 });
   });
 
-  it('cascades the planning flag and refuses a fifth level', () => {
+  it('cascades the planning flag and refuses a seventh level', () => {
     const code = setUpProject();
     gas.as(PAUL);
     const a = createTask(code, { title: 'A', origin: 'kanban' });
     const b = createTask(code, { title: 'B', parentId: a.id });
     const c = createTask(code, { title: 'C', parentId: b.id });
     const d = createTask(code, { title: 'D', parentId: c.id });
-    expect(() => createTask(code, { title: 'E', parentId: d.id })).toThrow(/Quatre niveaux/);
-    expect(setInPlanning(code, d.id, true).map(t => t.id).sort()).toEqual([a.id, b.id, c.id, d.id].sort());
-    expect(setInPlanning(code, b.id, false).map(t => t.id).sort()).toEqual([b.id, c.id, d.id].sort());
-    expect(deleteTask(code, b.id).ids.sort()).toEqual([b.id, c.id, d.id].sort());
+    const e = createTask(code, { title: 'E', parentId: d.id });
+    const f = createTask(code, { title: 'F', parentId: e.id });
+    expect(() => createTask(code, { title: 'G', parentId: f.id })).toThrow(/6 niveaux au plus/);
+    expect(setInPlanning(code, f.id, true).map(t => t.id).sort()).toEqual([a.id, b.id, c.id, d.id, e.id, f.id].sort());
+    expect(setInPlanning(code, b.id, false).map(t => t.id).sort()).toEqual([b.id, c.id, d.id, e.id, f.id].sort());
+    expect(deleteTask(code, b.id).ids.sort()).toEqual([b.id, c.id, d.id, e.id, f.id].sort());
     expect(getBoard(code).tasks.map(t => t.id)).toEqual([a.id]);
   });
 
@@ -389,13 +391,15 @@ describe('tasks', () => {
     expect(getBoard(code).tasks.find(t => t.id === host.id)!.inPlanning).toBe(true);
     expect(getBoard(code).tasks).toHaveLength(7);
 
-    // Deux niveaux de modèle : sous un niveau 2, oui ; sous un niveau 3, ce serait un cinquième.
-    expect(() => createFromTemplate(code, tpl.id, { parentId: copyA.parentId })).not.toThrow();
-    expect(() => createFromTemplate(code, tpl.id, { parentId: copyA.id })).toThrow(/Quatre niveaux/);
+    // Deux niveaux de modèle : sous un niveau 4, oui ; sous un niveau 5, ce serait un septième.
+    const l4 = createTask(code, { title: 'L4', parentId: copyA.id });
+    const l5 = createTask(code, { title: 'L5', parentId: l4.id });
+    expect(() => createFromTemplate(code, tpl.id, { parentId: l4.id })).not.toThrow();
+    expect(() => createFromTemplate(code, tpl.id, { parentId: l5.id })).toThrow(/6 niveaux au plus/);
 
     expect(deleteTemplate(code, tpl.id)).toEqual([]);
     expect(listTemplates(code)).toEqual([]);
-    expect(getBoard(code).tasks).toHaveLength(10);
+    expect(getBoard(code).tasks).toHaveLength(12);
   });
 
   it('lets project admins define custom fields and editors fill them in', () => {

@@ -452,7 +452,7 @@ export function fileInboxTask(listId: string, taskId: string, code: unknown, par
     const { tree } = loadTree(repo);
     const parent = String(parentId || '').trim();
     if (parent && !tree.byId.get(parent)) throw new Error('Tâche parente introuvable.');
-    if (parent && depthOf(tree, parent) >= MAX_DEPTH) throw new Error('Quatre niveaux au plus : choisis une tâche moins profonde.');
+    if (parent && depthOf(tree, parent) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : choisis une tâche moins profonde.`);
     const siblings = parent ? tree.children.get(parent) || [] : tree.roots;
     const [created] = repo.insertMany([importedTask(task, owner, siblings.length, parent)]);
     logChanges(p.entry.workbookId, [{ taskId: created.id, change: { field: 'created', before: '', after: created.title } }]);

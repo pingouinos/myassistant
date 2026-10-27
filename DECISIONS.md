@@ -554,8 +554,10 @@ gris.
 tâches par projet ; le Kanban, la Table et le Gantt en sont des vues. Règles proposées :
 
 - *Arbre.* Toute tâche peut avoir des sous-tâches (`parentId`), sur quatre niveaux au plus
-  (lot › tâche › sous-tâche › action, choisi le 2026-10-16) ; au-delà, une liste de
-  contrôle dans la tâche suffit. On change de parent depuis le formulaire
+  (lot › tâche › sous-tâche › action, choisi le 2026-10-16), portés à six le 2026-10-27
+  pour les cas qui en demandent un ou deux de plus (`MAX_DEPTH`, la même borne pour
+  tous les projets, sans réglage par projet) ; au-delà, une liste de contrôle dans la
+  tâche ou un projet séparé suffit. On change de parent depuis le formulaire
   (« Déplacer vers… ») ou par glisser-déposer dans le Gantt.
 - *Case « Au planning ».* Cochée par défaut pour une tâche créée dans le Gantt ou qui
   a des sous-tâches, décochée pour une action créée dans le Kanban ou importée de

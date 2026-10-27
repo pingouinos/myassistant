@@ -6,6 +6,7 @@ import {
   canMove,
   defaultInPlanning,
   depthOf,
+  MAX_DEPTH,
   onChildAdded,
   planningChanges,
   rollup,
@@ -34,17 +35,19 @@ describe('buildTree', () => {
 });
 
 describe('canMove', () => {
-  it('allows four levels and refuses a fifth', () => {
-    const tree = buildTree([...chain(), task('x')]);
-    expect(depthOf(tree, 'a')).toBe(4);
-    expect(canMove(tree, 'x', 'st')).toEqual({ ok: true });
-    expect(canMove(tree, 'x', 'a')).toEqual({ ok: false, reason: 'depth' });
+  it('allows MAX_DEPTH levels and refuses one more', () => {
+    expect(MAX_DEPTH).toBe(6);
+    const tree = buildTree([...chain(), task('a5', 'a'), task('a6', 'a5'), task('x')]);
+    expect(depthOf(tree, 'a6')).toBe(6);
+    expect(canMove(tree, 'x', 'a5')).toEqual({ ok: true });
+    expect(canMove(tree, 'x', 'a6')).toEqual({ ok: false, reason: 'depth' });
   });
 
   it('counts the whole branch being moved', () => {
-    const tree = buildTree([...chain(), task('lot2'), task('t2', 'lot2')]);
-    expect(canMove(tree, 't', 'lot2')).toEqual({ ok: true });
-    expect(canMove(tree, 't', 't2')).toEqual({ ok: false, reason: 'depth' });
+    // lot › t › st › a (4 niveaux) sous lot2 › t2 › t3 : 3 + 4 = 7, un de trop.
+    const tree = buildTree([...chain(), task('lot2'), task('t2', 'lot2'), task('t3', 't2')]);
+    expect(canMove(tree, 'lot', 't2')).toEqual({ ok: true });
+    expect(canMove(tree, 'lot', 't3')).toEqual({ ok: false, reason: 'depth' });
   });
 
   it('refuses moving under itself or a descendant', () => {

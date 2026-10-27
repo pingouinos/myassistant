@@ -35,7 +35,7 @@ Le classeur Google Sheets répond parfois en quelques secondes. Une pastille en 
 
 ## Les cartes
 
-Une carte est une tâche du projet. Les cartes s'emboîtent sur **quatre niveaux au plus** (par exemple lot › tâche › sous-tâche › action).
+Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au plus** (par exemple lot › tâche › sous-tâche › action, avec deux niveaux de marge). Au-delà, une liste de contrôle dans la description ou un projet séparé restent plus lisibles.
 
 ### Créer une carte
 
@@ -56,7 +56,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Échéance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'échéance. |
 | Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
-| Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans quatre niveaux sont proposés. |
+| Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
 | Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
 | Nature | Une ou plusieurs natures pour qualifier la carte. |
 | Au planning | Fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |
@@ -160,7 +160,7 @@ Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton
 
 - **Glisser une barre** change ses dates ; **étirer son bord droit** change sa durée.
 - **Tirer la poignée d'avancement** change le pourcentage.
-- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux tâches pour changer l'ordre, ou sous une autre tâche pour changer de parent (quatre niveaux au plus).
+- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux tâches pour changer l'ordre, ou sous une autre tâche pour changer de parent (six niveaux au plus).
 - **Double-cliquer une barre** ouvre la fiche de la carte.
 - Le **+** d'une ligne ajoute une sous-tâche au planning.
 
@@ -220,7 +220,7 @@ Le champ **Récurrence** d'une carte crée une série, comme dans MS Project : c
 - Fin obligatoire : **après N occurrences** ou **le** une date donnée ; 100 occurrences au plus.
 - Modifier la série régénère les occurrences pas encore commencées ; celles commencées ou terminées sont gardées.
 - Google Tasks ne reçoit que les occurrences des 7 prochains jours.
-- Une tâche au quatrième niveau ne peut pas porter de récurrence (ses occurrences seraient un cinquième niveau).
+- Une tâche au sixième et dernier niveau ne peut pas porter de récurrence (ses occurrences seraient un septième niveau).
 
 ## Modèles de tâches
 
