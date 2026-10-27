@@ -75,9 +75,7 @@ describe('Google Tasks sync', () => {
   it('ignores projects where the user is only a viewer', () => {
     gas.addGTask(gas.addTaskList(VERA, 'Migration'), { title: 'x' });
     gas.as(VERA);
-    const result = syncGoogleTasks();
-    expect(result.created).toBe(0);
-    expect(result.ignoredLists).toEqual(['Migration']);
+    expect(() => syncGoogleTasks()).toThrow(/éditeur d'aucun projet/);
     gas.as(PAUL);
     gas.addGTask(gas.addTaskList(PAUL, 'Équipe données'), { title: 'y' });
     expect(syncGoogleTasks().ignoredLists).toEqual(['Équipe données']);
@@ -386,6 +384,29 @@ describe('Google Tasks sync', () => {
     gas.as(ANN);
     gas.addGTask(gas.addTaskList(ANN, 'Perso'), { title: 'D\'Ann' });
     expect(listInbox().tasks.map(t => t.title)).toEqual(['D\'Ann']);
+  });
+
+  it('closes Google Tasks to a user who is only a viewer everywhere', () => {
+    const perso = gas.addTaskList(VERA, 'Perso');
+    const g = gas.addGTask(perso, { title: 'Perso de Vera' });
+    gas.as(VERA);
+    expect(() => syncGoogleTasks()).toThrow(/éditeur d'aucun projet/);
+    expect(() => listInbox()).toThrow(/éditeur d'aucun projet/);
+    expect(() => dismissInboxTask(perso.id, g.id)).toThrow(/éditeur d'aucun projet/);
+    expect(() => setTasksAutoSync(true)).toThrow(/éditeur d'aucun projet/);
+    expect(gas.triggers.get(VERA) || []).toEqual([]);
+    // Couper la synchro reste permis.
+    expect(setTasksAutoSync(false)).toBe(false);
+  });
+
+  it('removes the trigger of a user who became a viewer everywhere instead of failing', () => {
+    gas.as(PAUL);
+    setTasksAutoSync(true);
+    gas.as(ANN);
+    saveMember('MIGR', { email: PAUL, role: 'viewer' });
+    gas.as(PAUL);
+    expect(() => syncGoogleTasksTrigger()).not.toThrow();
+    expect(getTasksAutoSync()).toBe(false);
   });
 
   it('refuses to file into a project where the user is only a viewer', () => {
