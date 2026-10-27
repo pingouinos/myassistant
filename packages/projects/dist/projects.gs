@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 967ff6a — 2026-10-27T10:09:16.951Z
+ * Build   : 23c0090 — 2026-10-27T10:34:06.300Z
  */
-var BUILD_INFO = { sha: '967ff6a', date: '2026-10-27T10:09:16.951Z' };
+var BUILD_INFO = { sha: '23c0090', date: '2026-10-27T10:34:06.300Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -7872,7 +7872,7 @@ boot();
 `;
 
   // src/ui/network.css
-  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-legend > span[hidden] { display: none; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font: 12px/1.4 inherit;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
+  var network_default = "/* Vue \xAB Graphe \xBB de projects : voir network.js. Les boutons reprennent ceux\n   du Gantt (pg-btn, gantt.css) ; les classes propres \xE0 la vue commencent par pn-. */\n\n.network-view:not([hidden]) {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n\n.pn-root {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  flex: 1;\n  min-height: 0;\n  height: 100%;\n}\n\n.pn-toolbar { flex-wrap: wrap; }\n.pn-stats { font-size: 12px; font-weight: 600; color: #626f86; }\n.pn-legend { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #626f86; }\n.pn-legend > span { display: inline-flex; align-items: center; gap: 6px; }\n.pn-legend > span[hidden] { display: none; }\n.pn-swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid #e34948; }\n.pn-swatch-parent { border-top: 2px dashed #8590a2; }\n.pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }\n\n.pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }\n\n.pn-message {\n  position: absolute;\n  inset: 60px 0 auto 0;\n  text-align: center;\n  color: #626f86;\n  font-size: 14px;\n  pointer-events: none;\n}\n\n/* Infobulle de vis-network */\n.pn-root div.vis-tooltip {\n  white-space: pre-line;\n  font-family: inherit;\n  font-size: 12px;\n  line-height: 1.4;\n  background: #172b4d;\n  color: #fff;\n  border: 0;\n  border-radius: 6px;\n  padding: 6px 8px;\n  max-width: 280px;\n}\n";
 
   // src/ui/network.js
   var network_default2 = `// Vue \xAB Graphe \xBB de projects : les d\xE9pendances entre t\xE2ches, \xE0 la mani\xE8re du
@@ -7953,7 +7953,9 @@ boot();
       tipNoPred: 'Aucune t\xE2che pr\xE9c\xE9dente',
       tipNoSucc: 'Aucune t\xE2che suivante',
       tipCritical: 'Sur le chemin critique',
-      tipOpen: 'Cliquer pour ouvrir la fiche'
+      tipOpen: 'Cliquer pour ouvrir la fiche',
+      tipViaParent: 'Lien pos\xE9 sur la t\xE2che parente {parents} : il relie ses premi\xE8res ou derni\xE8res sous-t\xE2ches. Pour le retirer, supprimez ce lien dans le Gantt, sur la t\xE2che parente.',
+      tipViaParents: 'Lien pos\xE9 entre les t\xE2ches parentes {parents} : il relie leurs derni\xE8res et premi\xE8res sous-t\xE2ches. Pour le retirer, supprimez ce lien dans le Gantt, entre les t\xE2ches parentes.'
     },
     en: {
       fit: 'Fit',
@@ -7984,7 +7986,9 @@ boot();
       tipNoPred: 'No predecessor',
       tipNoSucc: 'No successor',
       tipCritical: 'On the critical path',
-      tipOpen: 'Click to open the card'
+      tipOpen: 'Click to open the card',
+      tipViaParent: 'Link set on the parent task {parents}: it joins its first or last subtasks. To remove it, delete this link in the Gantt, on the parent task.',
+      tipViaParents: 'Link set between the parent tasks {parents}: it joins their last and first subtasks. To remove it, delete this link in the Gantt, between the parent tasks.'
     }
   };
 
@@ -8008,7 +8012,8 @@ boot();
    *
    * Renvoie { nodes, edges, stats } :
    * - nodes : { id, row, rank, x, y, critical, context, noPred, noSucc, loose } ;
-   * - edges : { id, from, to, label, critical, viaParent } ;
+   * - edges : { id, from, to, label, critical, viaParent, linkFrom, linkTo, fromParent, toParent }
+   *   (linkFrom / linkTo : titres des t\xE2ches du lien pos\xE9, parentes comprises) ;
    * - stats : { tasks, links, noPred, noSucc, loose } sur les t\xE2ches montr\xE9es.
    * Les extr\xE9mit\xE9s ouvertes sont jug\xE9es sur tous les liens, filtre ou non.
    */
@@ -8071,7 +8076,12 @@ boot();
             to: b,
             label: linkLabel(l.type, l.lag),
             critical: !!(critical && critical.links && critical.links[l.id] && critical.tasks[a] && critical.tasks[b]),
-            viaParent: viaParent
+            viaParent: viaParent,
+            // Le lien tel qu'il est pos\xE9 (une t\xE2che parente pour un lien en pointill\xE9) : pour l'infobulle.
+            linkFrom: byId[l.source].text,
+            linkTo: byId[l.target].text,
+            fromParent: !isLeaf(l.source),
+            toParent: !isLeaf(l.target)
           });
         });
       });
@@ -8261,6 +8271,23 @@ boot();
   }
 
   /**
+   * Infobulle d'un lien (texte brut). Un lien en pointill\xE9 n'existe pas tel quel :
+   * il vient d'un lien pos\xE9 sur une t\xE2che parente, qu'on nomme pour qu'on sache
+   * o\xF9 le modifier dans le Gantt.
+   */
+  function edgeTip(edge, lang) {
+    var q = function (s) { return '\xAB ' + s + ' \xBB'; };
+    var out = [q(edge.linkFrom) + ' \u2192 ' + q(edge.linkTo) + (edge.label ? ' \xB7 ' + edge.label : '')];
+    if (edge.viaParent) {
+      var parents = [];
+      if (edge.fromParent) parents.push(q(edge.linkFrom));
+      if (edge.toParent) parents.push(q(edge.linkTo));
+      out.push(translate(lang, parents.length > 1 ? 'tipViaParents' : 'tipViaParent', { parents: parents.join(', ') }));
+    }
+    return out.join('\\n');
+  }
+
+  /**
    * Chemin critique calcul\xE9 comme le Gantt l'affiche : avec un filtre, sur les
    * seules t\xE2ches trouv\xE9es et leurs anc\xEAtres (ce que montre le Gantt filtr\xE9),
    * plus les descendantes d'une t\xE2che parente trouv\xE9e, que le graphe montre.
@@ -8294,6 +8321,7 @@ boot();
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
     nodeTip: nodeTip,
+    edgeTip: edgeTip,
     linkLabel: linkLabel,
     translate: translate,
     COL_WIDTH: COL_WIDTH,
@@ -8494,6 +8522,7 @@ boot();
         from: e.from,
         to: e.to,
         label: e.label || undefined,
+        title: edgeTip(e, lang),
         arrows: { to: { enabled: true, scaleFactor: 0.6 } },
         dashes: e.viaParent,
         width: e.critical ? 2.5 : 1.2,
