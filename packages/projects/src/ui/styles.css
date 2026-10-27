@@ -1666,6 +1666,21 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .modal-task .modal-footer { padding: 12px 20px; border-top: 1px solid #e5e7eb; margin: 0; }
 
 .planning-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.deps-box { border-top: 1px solid #dbeafe; padding-top: 6px; }
+.deps-box summary { cursor: pointer; font-size: 14px; font-weight: 500; }
+.deps-box[open] summary { margin-bottom: 6px; }
+.deps-list { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.deps-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 70px auto; align-items: center; gap: 6px; font-size: 14px; }
+.deps-list li a { color: var(--trello-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deps-list li a:hover { text-decoration: underline; }
+.deps-list li .dep-missing { color: var(--text-muted); font-style: italic; }
+.deps-list select, .deps-list input { width: auto; min-width: 0; padding: 3px 6px; }
+.deps-list .dep-remove { border: none; background: none; cursor: pointer; color: var(--text-muted); font-size: 16px; padding: 0 4px; }
+.deps-list .dep-remove:hover { color: #b91c1c; }
+.deps-succ li { grid-template-columns: minmax(0, 1fr) auto; }
+.deps-succ .dep-kind { font-size: 12px; color: var(--text-muted); }
+#succBox label { display: block; margin: 6px 0 4px; font-size: 14px; font-weight: 500; }
+@media (max-width: 600px) { .deps-list li { grid-template-columns: minmax(0, 1fr) 70px auto; } .deps-list li > a, .deps-list li > .dep-missing { grid-column: 1 / -1; } .deps-succ li > a { grid-column: auto; } }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
 .check-row input { width: auto; }
 .recurrence-box { border: 1px solid #e9d5ff; background: #faf5ff; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }

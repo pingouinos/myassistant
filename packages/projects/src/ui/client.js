@@ -67,6 +67,16 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Ajouter une sous-tâche (Entrée)',
     'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
     'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
+    'deps.title': 'Tâches précédentes',
+    'deps.addPlaceholder': '+ Ajouter une tâche précédente (cherche par titre)',
+    'deps.saveFirst': 'Enregistre la carte avant de la lier à d\'autres tâches.',
+    'deps.hint': 'Type et décalage en jours travaillés (négatif = chevauchement). Pris en compte à l\'enregistrement de la carte.',
+    'deps.successors': 'Tâches suivantes',
+    'deps.missing': 'tâche introuvable',
+    'deps.remove': 'Retirer ce lien',
+    'deps.lag': 'Décalage (jours)',
+    'deps.lagShort': '{n} j',
+    'deps.noMatch': 'Aucune tâche au planning ne correspond (ni elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui en dépend déjà).',
     'sort.title': 'Tri des cartes',
     'sort.priority': 'Tri : priorité',
     'sort.due': 'Tri : échéance',
@@ -317,6 +327,16 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
     'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
+    'deps.title': 'Predecessors',
+    'deps.addPlaceholder': '+ Add a predecessor (search by title)',
+    'deps.saveFirst': 'Save the card before linking it to other tasks.',
+    'deps.hint': 'Type and lag in working days (negative = overlap). Applied when the card is saved.',
+    'deps.successors': 'Successors',
+    'deps.missing': 'task not found',
+    'deps.remove': 'Remove this link',
+    'deps.lag': 'Lag (days)',
+    'deps.lagShort': '{n} d',
+    'deps.noMatch': 'No planned task matches (not itself, its parent or subtasks, nor a task that already depends on it).',
     'sort.title': 'Card order',
     'sort.priority': 'Sort: priority',
     'sort.due': 'Sort: due date',
@@ -1742,6 +1762,7 @@ function fillTaskForm(task) {
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
   renderCustomFields(task);
+  setFormDeps(task);
   renderPlanningBox();
   renderSubtasks();
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
@@ -1833,6 +1854,7 @@ function renderPlanningBox() {
   document.getElementById('inputLocked').closest('.check-row').hidden = !on;
   // Au planning, Début / Fin suffisent : la fin sert d'échéance.
   document.getElementById('inputDue').closest('.form-group').hidden = on;
+  document.getElementById('depsBox').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
@@ -1849,6 +1871,120 @@ function renderPlanningBox() {
   if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
   hint.textContent = lines.join(' ');
   hint.hidden = !lines.length;
+}
+
+// --- Tâches précédentes (onglet « Prédécesseurs » de MS Project, D-031) ---
+// La fiche garde sa liste en cours d'édition ; elle part avec l'enregistrement,
+// le serveur refuse boucle et lien parent / sous-tâche et recale le planning.
+
+let formDeps = [];
+let depChoices = new Map(); // texte proposé dans la liste -> id de tâche
+
+function G() { return window.ProjectsGanttMap; }
+
+function depsTokens(task) {
+  return ((task && task.dependencies) || []).map(d => G().parseDep(d)).filter(Boolean).map(d => G().formatDep(d));
+}
+
+function setFormDeps(task) {
+  const seen = new Set();
+  formDeps = ((task && task.dependencies) || []).map(d => G().parseDep(d))
+    .filter(d => d && d.id !== task.id && !seen.has(d.id) && seen.add(d.id));
+  document.getElementById('inputDepSearch').value = '';
+  renderDeps();
+}
+
+function depLabel(task) {
+  const parent = parentOf(task);
+  return task.title + (parent ? ' — ' + parent.title : '');
+}
+
+function linkTypeText(type) {
+  return G().translate(currentLang, 'link' + type);
+}
+
+/** Tâches qui peuvent devenir précédentes : même règle que le tracé dans le Gantt (checkLink). */
+function depCandidates(selfId) {
+  const tasks = (board.tasks || []).map(x => x.id === selfId
+    ? Object.assign({}, x, { inPlanning: true, dependencies: formDeps.map(d => G().formatDep(d)) }) : x);
+  const b = Object.assign({}, board, { tasks });
+  return (board.tasks || []).filter(x => x.id !== selfId && x.inPlanning && !G().checkLink(b, x.id, selfId, '0'));
+}
+
+function renderDeps() {
+  const id = document.getElementById('editTaskId').value;
+  const ro = !canEdit();
+  const list = document.getElementById('depsList');
+  document.getElementById('depsCount').textContent = formDeps.length ? '(' + formDeps.length + ')' : '';
+  const typeOptions = G().LINK_TYPES.map(k => `<option value="${k}">${escapeHtml(linkTypeText(k))}</option>`).join('');
+  list.innerHTML = formDeps.map((d, i) => {
+    const task = tree.byId.get(d.id);
+    const name = task ? `<a href="#" data-id="${escapeHtml(d.id)}" title="${escapeHtml(depLabel(task))}">${escapeHtml(task.title)}</a>`
+      : `<span class="dep-missing">${escapeHtml(d.id)} · ${escapeHtml(t('deps.missing'))}</span>`;
+    return `<li data-i="${i}">${name}
+      <select data-dep-type${ro ? ' disabled' : ''}>${typeOptions}</select>
+      <input type="number" step="1" data-dep-lag value="${d.lag}" title="${escapeHtml(t('deps.lag'))}"${ro ? ' disabled' : ''}>
+      ${ro ? '<span></span>' : `<button type="button" class="dep-remove" data-dep-remove title="${escapeHtml(t('deps.remove'))}">✕</button>`}
+    </li>`;
+  }).join('');
+  list.querySelectorAll('li').forEach(li => {
+    const d = formDeps[Number(li.dataset.i)];
+    const select = li.querySelector('select');
+    select.value = d.type;
+    select.addEventListener('change', () => { d.type = select.value; });
+    const lag = li.querySelector('input');
+    lag.addEventListener('change', () => { d.lag = Math.round(Number(lag.value)) || 0; lag.value = d.lag; });
+    const rm = li.querySelector('[data-dep-remove]');
+    if (rm) rm.addEventListener('click', () => { formDeps.splice(Number(li.dataset.i), 1); renderDeps(); });
+    const a = li.querySelector('a');
+    if (a) a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); });
+  });
+
+  const search = document.getElementById('inputDepSearch');
+  search.hidden = ro;
+  search.disabled = !id;
+  search.placeholder = id ? t('deps.addPlaceholder') : t('deps.saveFirst');
+  depChoices = new Map();
+  // Deux tâches de même titre sous le même parent : l'identifiant les distingue.
+  if (id && !ro) depCandidates(id).sort(byOrder).forEach(x => depChoices.set(depChoices.has(depLabel(x)) ? depLabel(x) + ' (' + x.id + ')' : depLabel(x), x.id));
+  document.getElementById('depsCandidates').innerHTML = [...depChoices.keys()].map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
+
+  // Tâches suivantes : en lecture, on les modifie depuis leur propre fiche.
+  const succ = id ? (board.tasks || []).filter(x => x.id !== id && depsTokens(x).some(tok => G().parseDep(tok).id === id)) : [];
+  document.getElementById('succBox').hidden = !succ.length;
+  const succList = document.getElementById('succList');
+  succList.innerHTML = succ.map(x => {
+    const d = G().parseDep(depsTokens(x).find(tok => G().parseDep(tok).id === id));
+    const lag = d.lag ? ' ' + t('deps.lagShort', { n: (d.lag > 0 ? '+' : '') + d.lag }) : '';
+    return `<li><a href="#" data-id="${escapeHtml(x.id)}" title="${escapeHtml(depLabel(x))}">${escapeHtml(x.title)}</a><span class="dep-kind">${escapeHtml(linkTypeText(d.type) + lag)}</span></li>`;
+  }).join('');
+  succList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+}
+
+/** Choix dans la liste proposée : la tâche devient précédente, fin → début sans décalage. */
+function addDepFromSearch() {
+  const search = document.getElementById('inputDepSearch');
+  const text = search.value.trim();
+  if (!text) return;
+  let id = depChoices.get(text);
+  if (!id) {
+    // Saisie libre : le seul titre qui contient le texte tapé.
+    const low = text.toLowerCase();
+    const hits = [...depChoices.entries()].filter(([k]) => k.toLowerCase().indexOf(low) >= 0);
+    if (hits.length === 1) id = hits[0][1];
+    else { if (!hits.length) showToast(t('deps.noMatch'), true); return; }
+  }
+  formDeps.push({ id, type: 'FS', lag: 0 });
+  search.value = '';
+  renderDeps();
+  search.focus();
+}
+
+function wireDeps() {
+  const search = document.getElementById('inputDepSearch');
+  // Un clic dans la liste proposée remplit le champ d'une valeur exacte : on l'ajoute tout de suite.
+  search.addEventListener('input', () => { if (depChoices.has(search.value)) addDepFromSearch(); });
+  search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDepFromSearch(); } });
 }
 
 function renderSubtasks() {
@@ -1928,6 +2064,9 @@ function readTaskForm() {
   }
   const fields = readCustomFields();
   if (fields) input.fields = fields;
+  // Liens envoyés seulement s'ils ont changé : un enregistrement sans retouche ne recale rien.
+  const deps = formDeps.map(d => G().formatDep(d));
+  if (currentTask && deps.join(',') !== depsTokens(currentTask).join(',')) input.dependencies = deps;
   const rule = readRecurrence();
   if (rule) input.recurrence = rule;
   else if (currentTask && currentTask.series) input.recurrence = null;
@@ -3184,6 +3323,7 @@ function wireEvents() {
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   wireDuration();
   wireRecurrence();
+  wireDeps();
   wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));

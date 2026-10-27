@@ -53,3 +53,17 @@ export function normalizeDeps(tokens: unknown[] | undefined, selfId = ''): strin
 export function depIds(tokens: unknown[] | undefined): string[] {
   return parseDeps(tokens).map(d => d.id);
 }
+
+/**
+ * Vrai si `a` est un ancêtre ou un descendant de `b` : comme dans MS Project,
+ * une tâche ne se lie pas à sa propre tâche récapitulative ni à ses sous-tâches.
+ */
+export function isRelative(tasks: Array<{ id: string; parentId?: string }>, a: string, b: string): boolean {
+  const parent = new Map(tasks.map(t => [t.id, String(t.parentId || '')]));
+  const isAncestor = (anc: string, of: string): boolean => {
+    let cur = parent.get(of) || '';
+    for (let i = 0; cur && i < 20; i++, cur = parent.get(cur) || '') if (cur === anc) return true;
+    return false;
+  };
+  return isAncestor(a, b) || isAncestor(b, a);
+}

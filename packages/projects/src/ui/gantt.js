@@ -249,7 +249,7 @@
 
   /**
    * Un lien source → target dessiné dans le Gantt est-il acceptable ?
-   * Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'cycle').
+   * Renvoie '' si oui, sinon la raison ('type'|'self'|'hidden'|'duplicate'|'family'|'cycle').
    */
   function checkLink(board, source, target, type) {
     if (!LINK_TYPES[Number(type)]) return 'type';
@@ -260,8 +260,19 @@
     var t = byId[target];
     if (!s || !t || !s.inPlanning || !t.inPlanning) return 'hidden';
     if (depsOfTask(t).some(function (d) { return d.id === source; })) return 'duplicate';
+    if (isAncestor(byId, source, target) || isAncestor(byId, target, source)) return 'family';
     if (dependsOn(byId, source, target)) return 'cycle';
     return '';
+  }
+
+  /** Vrai si `anc` est un ancêtre de `id` (comme MS Project, on ne lie pas une tâche à son récapitulatif). */
+  function isAncestor(byId, anc, id) {
+    var cur = byId[id] && byId[id].parentId;
+    for (var i = 0; cur && i < 20; i++) {
+      if (cur === anc) return true;
+      cur = byId[cur] && byId[cur].parentId;
+    }
+    return false;
   }
 
   /**
@@ -685,6 +696,7 @@
       moveDepth: 'Quatre niveaux au plus : ce déplacement en ferait un de trop.',
       linkType: 'Type de lien inconnu.',
       linkCycle: 'Ce lien créerait une boucle de dépendances.',
+      linkFamily: 'Une tâche ne se lie pas à sa tâche parente ni à ses sous-tâches.',
       linkTitle: '{from} → {to}',
       linkTypeLabel: 'Type de lien',
       linkFS: 'Fin → début (FD)',
@@ -778,6 +790,7 @@
       moveDepth: 'Four levels at most: this move would add one too many.',
       linkType: 'Unknown link type.',
       linkCycle: 'This link would create a dependency loop.',
+      linkFamily: 'A task cannot be linked to its own parent or subtasks.',
       linkTitle: '{from} → {to}',
       linkTypeLabel: 'Link type',
       linkFS: 'Finish → start (FS)',
@@ -1318,6 +1331,7 @@
       var reason = checkLink(withPendingDeps(state.board), String(link.source), String(link.target), link.type);
       if (reason === 'type') notify(t('linkType'));
       if (reason === 'cycle') notify(t('linkCycle'));
+      if (reason === 'family') notify(t('linkFamily'));
       return !reason;
     });
     on('onAfterLinkAdd', function (id, link) {

@@ -16,7 +16,7 @@ import {
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
 import { DateChange, absorbMove, cascade, placeByDuration, wouldCycle } from '../model/schedule';
-import { normalizeDeps } from '../model/deps';
+import { depIds, isRelative, normalizeDeps } from '../model/deps';
 import { WorkCalendar } from '../model/calendar';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
@@ -235,6 +235,10 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
       const payloads = all.map(toPayload);
       const loop = patch.dependencies.map(t => t.split(':')[0]).find(d => wouldCycle(payloads, d, id));
       if (loop) throw new Error('Ce lien créerait une boucle entre les tâches.');
+      // Seuls les liens ajoutés sont vérifiés : un lien ancien ne bloque pas l'enregistrement de la fiche.
+      const before = new Set(depIds(current.dependencies));
+      const family = depIds(patch.dependencies).find(d => !before.has(d) && isRelative(all, d, id));
+      if (family) throw new Error('Une tâche ne peut pas dépendre de sa tâche parente ni de ses sous-tâches.');
     }
     const linksBefore = (current.dependencies || []).join(',');
     const deps = patch.dependencies || current.dependencies || [];
