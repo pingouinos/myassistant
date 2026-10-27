@@ -1882,6 +1882,7 @@ function renderPlanningBox() {
 // le serveur refuse boucle et lien parent / sous-tâche et recale le planning.
 
 let formDeps = [];
+let formSuccs = []; // { id: tâche suivante, type, lag, removed } : le lien est stocké sur la suivante
 let depChoices = new Map(); // texte proposé dans la liste -> id de tâche
 
 function G() { return window.ProjectsGanttMap; }
@@ -1894,8 +1895,39 @@ function setFormDeps(task) {
   const seen = new Set();
   formDeps = ((task && task.dependencies) || []).map(d => G().parseDep(d))
     .filter(d => d && d.id !== task.id && !seen.has(d.id) && seen.add(d.id));
+  formSuccs = task && task.id ? successorLinks(task.id).map(({ task: x, dep }) => ({ id: x.id, type: dep.type, lag: dep.lag, removed: false })) : [];
   document.getElementById('inputDepSearch').value = '';
   renderDeps();
+}
+
+/** Tâches qui dépendent de `id`, avec le lien tel qu'elles le portent. */
+function successorLinks(id) {
+  const out = [];
+  (board.tasks || []).forEach(x => {
+    if (x.id === id) return;
+    const dep = depsTokens(x).map(tok => G().parseDep(tok)).find(d => d.id === id);
+    if (dep) out.push({ task: x, dep });
+  });
+  return out;
+}
+
+/**
+ * Liens vers les suivantes modifiés dans la fiche : la nouvelle liste de
+ * dépendances de chaque suivante concernée, à envoyer après la tâche elle-même.
+ */
+function successorUpdates(selfId) {
+  const out = [];
+  formSuccs.forEach(f => {
+    const x = tree.byId.get(f.id);
+    if (!x) return;
+    const before = depsTokens(x);
+    const after = before.map(tok => {
+      const d = G().parseDep(tok);
+      return d.id !== selfId ? tok : f.removed ? null : G().formatDep({ id: selfId, type: f.type, lag: f.lag });
+    }).filter(Boolean);
+    if (after.join(',') !== before.join(',')) out.push({ id: f.id, dependencies: after });
+  });
+  return out;
 }
 
 function depLabel(task) {
@@ -1969,16 +2001,30 @@ function renderDeps() {
   }).join('');
   inheritedList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
 
-  // Tâches suivantes : en lecture, on les modifie depuis leur propre fiche.
-  const succ = id ? (board.tasks || []).filter(x => x.id !== id && depsTokens(x).some(tok => G().parseDep(tok).id === id)) : [];
-  document.getElementById('succBox').hidden = !succ.length;
+  // Tâches suivantes : le lien est porté par la suivante ; il part avec l'enregistrement de cette fiche.
+  const shown = formSuccs.filter(f => !f.removed);
+  document.getElementById('succBox').hidden = !shown.length;
   const succList = document.getElementById('succList');
-  succList.innerHTML = succ.map(x => {
-    const d = G().parseDep(depsTokens(x).find(tok => G().parseDep(tok).id === id));
-    const lag = d.lag ? ' ' + t('deps.lagShort', { n: (d.lag > 0 ? '+' : '') + d.lag }) : '';
-    return `<li><a href="#" data-id="${escapeHtml(x.id)}" title="${escapeHtml(depLabel(x))}">${escapeHtml(x.title)}</a><span class="dep-kind">${escapeHtml(linkTypeText(d.type) + lag)}</span></li>`;
+  succList.innerHTML = formSuccs.map((f, i) => {
+    if (f.removed) return '';
+    const x = tree.byId.get(f.id);
+    return `<li data-i="${i}"><a href="#" data-id="${escapeHtml(f.id)}" title="${escapeHtml(x ? depLabel(x) : f.id)}">${escapeHtml(x ? x.title : f.id)}</a>
+      <select data-dep-type${ro ? ' disabled' : ''}>${typeOptions}</select>
+      <input type="number" step="1" data-dep-lag value="${f.lag}" title="${escapeHtml(t('deps.lag'))}"${ro ? ' disabled' : ''}>
+      ${ro ? '<span></span>' : `<button type="button" class="dep-remove" data-dep-remove title="${escapeHtml(t('deps.remove'))}">✕</button>`}
+    </li>`;
   }).join('');
-  succList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+  succList.querySelectorAll('li').forEach(li => {
+    const f = formSuccs[Number(li.dataset.i)];
+    const select = li.querySelector('select');
+    select.value = f.type;
+    select.addEventListener('change', () => { f.type = select.value; });
+    const lag = li.querySelector('input');
+    lag.addEventListener('change', () => { f.lag = Math.round(Number(lag.value)) || 0; lag.value = f.lag; });
+    const rm = li.querySelector('[data-dep-remove]');
+    if (rm) rm.addEventListener('click', () => { f.removed = true; renderDeps(); });
+    li.querySelector('a').addEventListener('click', e => { e.preventDefault(); openTask(f.id); });
+  });
 }
 
 /** Choix dans la liste proposée : la tâche devient précédente, fin → début sans décalage. */
@@ -2246,16 +2292,20 @@ async function saveTask() {
     if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '« ' + o.title + ' »').join(', ') }))) return;
   }
   const parentChanged = parentId !== (parentOf(task) ? task.parentId : '');
+  const succUpdates = successorUpdates(id);
   // Enregistrement optimiste : la carte change tout de suite, le serveur suit en arrière-plan.
   closeTask();
   patchLocal(Object.assign({}, task, input, { parentId, inPlanning }));
+  succUpdates.forEach(u => { const x = tree.byId.get(u.id); if (x) patchLocal(Object.assign({}, x, { dependencies: u.dependencies })); });
   render();
   try {
     await createMissingTags(input.tags);
     const res = unwrapUpdate(await run('updateTask', code, id, input));
     if (parentChanged) await run('moveTask', code, id, parentId);
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
-    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
+    let moved = res.rescheduled || 0;
+    for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies })).rescheduled || 0;
+    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }
