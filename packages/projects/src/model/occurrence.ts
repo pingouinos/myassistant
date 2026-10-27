@@ -45,6 +45,7 @@ export function occurrenceOf(
     links: series.links || '',
     customFields: series.customFields ? { ...series.customFields } : null,
     template: false,
+    activeFields: (series.activeFields || []).slice(),
     createdBy: by,
     updatedBy: by,
     status: 'active'

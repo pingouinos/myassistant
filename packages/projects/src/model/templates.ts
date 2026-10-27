@@ -72,7 +72,7 @@ export interface CopyOptions {
  * Copie d'une branche : nouveaux IDs, liens remappés (ceux qui sortent de la
  * branche sont abandonnés), état remis à « Not started », sans lien Google ni
  * récurrence. Porteurs, tags, priorité, nature, description, liens, champs
- * personnalisés et « Au planning » sont repris.
+ * personnalisés (valeurs et champs affichés) et « Au planning » sont repris.
  */
 export function copyBranch(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[] {
   if (!branch.length) return [];
@@ -111,6 +111,7 @@ export function copyBranch(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[
     tasksAccount: '',
     links: t.links || '',
     customFields: t.customFields ? { ...t.customFields } : null,
+    activeFields: (t.activeFields || []).slice(),
     template: opts.template,
     createdBy: opts.by,
     updatedBy: opts.by,

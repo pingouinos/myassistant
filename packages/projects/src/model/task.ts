@@ -62,6 +62,8 @@ export interface TaskEntity extends Entity {
   customFields: FieldValues | null;
   /** Ligne d'un modèle (model/templates.ts) : cachée de toutes les vues. */
   template: boolean;
+  /** Champs personnalisés affichés sur la carte (ids) ; vide = tous. Repris d'un modèle. */
+  activeFields: string[];
   createdBy: string;
   updatedBy: string;
 }
@@ -97,6 +99,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   links: s('links'),
   customFields: { column: 'customFields', type: 'json', autoCreate: true },
   template: { column: 'template', type: 'boolean', autoCreate: true },
+  activeFields: { column: 'activeFields', type: 'stringArray', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
@@ -136,6 +139,8 @@ export interface TaskPayload {
   links: CardLink[];
   /** Champs personnalisés renseignés, { id du champ: valeur }. */
   fields: FieldValues;
+  /** Champs personnalisés affichés sur la carte ; vide = tous. */
+  activeFields: string[];
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -206,6 +211,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     tasksAccount: /^GTASK:/.test(e.sourceId || '') ? e.tasksAccount || '' : '',
     links: parseLinks(e.links),
     fields: readValues(e.customFields),
+    activeFields: (e.activeFields || []).slice(),
     createdAt: e.createdAt || '',
     createdBy: e.createdBy || '',
     updatedAt: e.updatedAt || '',
@@ -257,6 +263,7 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   if (has('locked')) patch.locked = input.locked ? 'yes' : 'no';
   if (has('type')) patch.type = normalizeChoice('type', String(input.type || ''));
   if (has('links')) patch.links = formatLinks(input.links || []);
+  if (has('activeFields')) patch.activeFields = Array.from(new Set((input.activeFields || []).map(f => String(f).trim()).filter(Boolean)));
   if (patch.start && patch.end && patch.end < patch.start) throw new Error('La fin ne peut pas précéder le début.');
   return patch;
 }
