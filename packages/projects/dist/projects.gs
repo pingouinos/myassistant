@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : 72ee7bc — 2026-10-26T16:24:04.070Z
+ * Build   : dc62012 — 2026-10-27T07:43:40.488Z
  */
-var BUILD_INFO = { sha: '72ee7bc', date: '2026-10-26T16:24:04.070Z' };
+var BUILD_INFO = { sha: 'dc62012', date: '2026-10-27T07:43:40.488Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -42,6 +42,7 @@ var App = (() => {
 <style>/*__CSS__*/</style>
 <style>/*__GANTT_CSS__*/</style>
 <style>/*__NETWORK_CSS__*/</style>
+<style>/*__HELP_CSS__*/</style>
 </head>
 <body>
 <header>
@@ -87,6 +88,7 @@ var App = (() => {
   </div>
   <div class="header-end">
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>\u{1F4E5} <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
+    <button type="button" id="helpButton" class="btn-filter help-button" data-i18n-title="help.tooltip">?</button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">\u2699</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
@@ -352,6 +354,23 @@ var App = (() => {
         <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
       </form>
       <div id="versionsTree" class="versions-tree"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Guide d'utilisation (ui/help.md, rendu au doGet) : sommaire \xE0 gauche, texte \xE0 droite. -->
+<div class="modal-overlay" id="helpModal">
+  <div class="modal modal-help" role="dialog" aria-labelledby="helpTitle">
+    <div class="modal-header">
+      <h2 id="helpTitle" data-i18n="help.title"></h2>
+      <div class="help-head-actions">
+        <a id="helpNewTab" href="#" target="_blank" rel="noopener" data-i18n="help.newTab"></a>
+        <button type="button" class="modal-close" id="btnCloseHelp">&times;</button>
+      </div>
+    </div>
+    <div class="help-layout">
+      <nav class="help-toc" id="helpToc">/*__HELP_TOC__*/</nav>
+      <article class="help-doc" id="helpDoc">/*__HELP__*/</article>
     </div>
   </div>
 </div>
@@ -2416,6 +2435,9 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
+    'help.tooltip': 'Aide : guide d\\'utilisation',
+    'help.title': 'Guide d\\'utilisation',
+    'help.newTab': 'Ouvrir dans un onglet',
     'inbox.importedTitle': 'Import\xE9es dans un projet',
     'inbox.importedHint': 'T\xE2ches de listes au nom d\\'un projet, rang\xE9es d\\'office par cette synchro. \xAB Ignorer \xBB les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB, pour les ranger dans un autre projet.',
     'gtasks.syncing': 'Synchronisation\u2026',
@@ -2663,6 +2685,9 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
+    'help.tooltip': 'Help: user guide (in French)',
+    'help.title': 'User guide (in French)',
+    'help.newTab': 'Open in a new tab',
     'inbox.importedTitle': 'Imported into a project',
     'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. \xAB Ignore \xBB removes them from the project without touching them in Google; they then move to \xAB To sort \xBB, to file them into another project.',
     'gtasks.syncing': 'Syncing\u2026',
@@ -2884,6 +2909,7 @@ function boot() {
   run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
+  wireHelp();
 }
 
 function onSession(s) {
@@ -5251,6 +5277,54 @@ function showToast(message, isError) {
   toast.style.display = 'block';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+}
+
+// --- Aide : guide d'utilisation (ui/help.md, rendu c\xF4t\xE9 serveur dans la page) ---
+
+function helpUrl() {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  return base ? base + (base.indexOf('?') >= 0 ? '&' : '?') + 'page=aide' : '';
+}
+
+function openHelp() {
+  document.getElementById('helpModal').classList.add('active');
+  document.getElementById('helpDoc').focus({ preventScroll: true });
+}
+
+function closeHelp() {
+  document.getElementById('helpModal').classList.remove('active');
+}
+
+/** Section du sommaire en cours de lecture : la derni\xE8re dont le titre est pass\xE9 en haut. */
+function markHelpSection() {
+  const doc = document.getElementById('helpDoc');
+  const top = doc.getBoundingClientRect().top + 24;
+  let current = '';
+  doc.querySelectorAll('h2[id]').forEach(h => { if (h.getBoundingClientRect().top <= top) current = h.id; });
+  document.querySelectorAll('#helpToc a').forEach(a => a.classList.toggle('active', a.getAttribute('data-help-anchor') === current));
+}
+
+function wireHelp() {
+  const link = document.getElementById('helpNewTab');
+  const url = helpUrl();
+  link.hidden = !url;
+  if (url) link.href = url;
+  document.getElementById('helpDoc').tabIndex = -1;
+  document.getElementById('helpButton').addEventListener('click', openHelp);
+  document.getElementById('btnCloseHelp').addEventListener('click', closeHelp);
+  document.getElementById('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('helpModal').classList.contains('active')) closeHelp();
+  });
+  // Les ancres d\xE9filent dans le panneau : avec <base target="_top">, un href="#\u2026" quitterait l'appli.
+  document.getElementById('helpModal').addEventListener('click', e => {
+    const a = e.target.closest('[data-help-anchor]');
+    if (!a) return;
+    e.preventDefault();
+    const target = document.getElementById(a.getAttribute('data-help-anchor'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  document.getElementById('helpDoc').addEventListener('scroll', markHelpSection);
 }
 
 function escapeHtml(str) {
@@ -8527,6 +8601,7 @@ boot();
       <button type="button" class="lang-btn" data-lang="fr">FR</button>
       <button type="button" class="lang-btn" data-lang="en">EN</button>
     </div>
+    <a id="helpLink" class="admin-back help-button" href="#" target="_blank" rel="noopener" data-i18n-title="admin.help">?</a>
     <a id="backLink" class="admin-back" href="#" target="_top" data-i18n="admin.back"></a>
   </div>
 </header>
@@ -8672,7 +8747,7 @@ boot();
 `;
 
   // src/ui/admin.css
-  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin: 8px 0 0; padding: 0; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags li { position: relative; }\n.tag-color-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c1c7d0; cursor: pointer; padding: 0; flex-shrink: 0; }\n.tag-color-btn:hover { box-shadow: 0 0 0 2px #0c66e4; }\n/* Palette : pastilles pr\xE9d\xE9finies, puis \xAB + \xBB pour une couleur libre. */\n.color-picker { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 220px; align-items: center; }\n.color-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-sizing: border-box; }\n.color-swatch:hover { transform: scale(1.12); }\n.color-swatch.selected { border-color: #172b4d; box-shadow: 0 0 0 2px #fff inset; }\n.color-swatch-custom { display: inline-flex; align-items: center; justify-content: center; background: #f1f2f4; color: #626f86; border: 1px dashed #8590a2; font-size: 15px; line-height: 1; overflow: hidden; }\n.color-swatch-custom.selected { border-style: solid; }\n.color-swatch-custom input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }\n.color-popover { position: absolute; top: 28px; left: 0; z-index: 20; padding: 8px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 6px 18px rgba(9, 30, 66, 0.18); }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n\n/* Jours travaill\xE9s du projet (D-032). */\n.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }\n.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n\n/* Sections repliables de la fiche projet ; l'\xE9tat ouvert/ferm\xE9 est retenu par navigateur. */\n.admin-section { border-top: 1px solid #dcdfe4; padding: 10px 0 12px; }\n.admin-section summary { cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }\n.admin-section summary::-webkit-details-marker { display: none; }\n.admin-section summary::before { content: '\\25B8'; color: #626f86; width: 12px; transition: transform .15s; }\n.admin-section[open] summary::before { transform: rotate(90deg); }\n.admin-section summary:hover { color: #0c66e4; }\n.admin-section > p.admin-hint { margin: 6px 0 8px; }\n.admin-count { color: #626f86; font-weight: 400; font-size: 13px; }\n/* Champs personnalis\xE9s : nom et valeurs se modifient sur place. */\n.admin-fields input[type=text] { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; font: inherit; background: transparent; }\n.admin-fields input[type=text]:hover, .admin-fields input[type=text]:focus { border-color: #dfe1e6; background: #fff; }\n.admin-row-acts { white-space: nowrap; text-align: right; }\n.admin-row-acts .link-btn:disabled { opacity: .3; cursor: default; text-decoration: none; }\n.admin-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n.admin-form #newFieldOptions { flex: 2 1 220px; }\n";
+  var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-back.help-button { width: 32px; padding: 0; justify-content: center; border-radius: 50%; font-weight: 700; font-size: 16px; }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { flex: 1; min-width: 0; height: auto; overflow-y: auto; padding: 20px 24px 40px; display: flex; flex-direction: column; gap: 20px; }\n.admin-main > * { width: 100%; max-width: 1000px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n.admin-page header .header-end { display: flex; gap: 10px; align-items: center; }\n.admin-project-detail { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dcdfe4; }\n.admin-project-detail h3 { font-size: 15px; margin: 0; }\n.admin-project-detail a.admin-hint { color: #0c66e4; text-decoration: none; }\n.admin-tags { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; margin: 8px 0 0; padding: 0; }\n.admin-tags li { display: flex; align-items: center; gap: 8px; }\n.admin-tags li { position: relative; }\n.tag-color-btn { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #c1c7d0; cursor: pointer; padding: 0; flex-shrink: 0; }\n.tag-color-btn:hover { box-shadow: 0 0 0 2px #0c66e4; }\n/* Palette : pastilles pr\xE9d\xE9finies, puis \xAB + \xBB pour une couleur libre. */\n.color-picker { display: inline-flex; flex-wrap: wrap; gap: 5px; max-width: 220px; align-items: center; }\n.color-swatch { position: relative; width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-sizing: border-box; }\n.color-swatch:hover { transform: scale(1.12); }\n.color-swatch.selected { border-color: #172b4d; box-shadow: 0 0 0 2px #fff inset; }\n.color-swatch-custom { display: inline-flex; align-items: center; justify-content: center; background: #f1f2f4; color: #626f86; border: 1px dashed #8590a2; font-size: 15px; line-height: 1; overflow: hidden; }\n.color-swatch-custom.selected { border-style: solid; }\n.color-swatch-custom input[type=color] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }\n.color-popover { position: absolute; top: 28px; left: 0; z-index: 20; padding: 8px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 6px 18px rgba(9, 30, 66, 0.18); }\n.admin-form #newMemberEmail { flex: 1 1 220px; }\n.admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }\n.admin-form #newProjectName { flex: 1 1 220px; }\n.admin-form #newTagName { flex: 1 1 160px; }\n.admin-bad { color: #ae2e24; }\n.admin-panel .btn-secondary { height: 30px; }\n\n/* Menu lat\xE9ral \xE0 la ClickUp : projets, puis r\xE9glages de l'application. */\nbody.admin-page { overflow: hidden; }\n.admin-layout { flex: 1; min-height: 0; display: flex; }\n.admin-sidebar {\n  width: 250px; flex-shrink: 0; overflow-y: auto; padding: 14px 10px;\n  background: rgba(255, 255, 255, 0.96); border-right: 1px solid #dcdfe4; color: #172b4d;\n  display: flex; flex-direction: column; gap: 18px;\n}\n.side-group { display: flex; flex-direction: column; gap: 2px; }\n.side-title {\n  display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px;\n  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #626f86;\n}\n.side-add { border: none; background: none; cursor: pointer; font-size: 15px; color: #626f86; width: 24px; height: 24px; border-radius: 4px; padding: 0; }\n.side-add:hover, .side-add.active { background: #e9f2ff; color: #0c66e4; }\n.side-list { display: flex; flex-direction: column; gap: 2px; }\n.side-item {\n  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: none; border-radius: 6px;\n  background: none; color: #172b4d; font-size: 14px; text-align: left; cursor: pointer;\n}\n.side-item:hover { background: #f1f2f4; }\n.side-item.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.side-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }\n.side-icon { width: 16px; text-align: center; flex-shrink: 0; }\n.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.side-code { font-size: 11px; color: #8590a2; }\n.side-empty { font-size: 13px; color: #626f86; padding: 4px 8px; }\n.admin-link-out { color: #0c66e4; text-decoration: none; }\n.admin-link-out:hover { text-decoration: underline; }\n@media (max-width: 760px) {\n  .admin-layout { flex-direction: column; }\n  .admin-sidebar { width: auto; max-height: 40vh; border-right: none; border-bottom: 1px solid #dcdfe4; }\n}\n\n/* Jours travaill\xE9s du projet (D-032). */\n.admin-weekday-list { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }\n.admin-weekday { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n\n/* Sections repliables de la fiche projet ; l'\xE9tat ouvert/ferm\xE9 est retenu par navigateur. */\n.admin-section { border-top: 1px solid #dcdfe4; padding: 10px 0 12px; }\n.admin-section summary { cursor: pointer; font-size: 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 6px; user-select: none; }\n.admin-section summary::-webkit-details-marker { display: none; }\n.admin-section summary::before { content: '\\25B8'; color: #626f86; width: 12px; transition: transform .15s; }\n.admin-section[open] summary::before { transform: rotate(90deg); }\n.admin-section summary:hover { color: #0c66e4; }\n.admin-section > p.admin-hint { margin: 6px 0 8px; }\n.admin-count { color: #626f86; font-weight: 400; font-size: 13px; }\n/* Champs personnalis\xE9s : nom et valeurs se modifient sur place. */\n.admin-fields input[type=text] { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; font: inherit; background: transparent; }\n.admin-fields input[type=text]:hover, .admin-fields input[type=text]:focus { border-color: #dfe1e6; background: #fff; }\n.admin-row-acts { white-space: nowrap; text-align: right; }\n.admin-row-acts .link-btn:disabled { opacity: .3; cursor: default; text-decoration: none; }\n.admin-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }\n.admin-form #newFieldOptions { flex: 2 1 220px; }\n";
 
   // src/ui/admin.js
   var admin_default3 = `// Administration de \`projects\` (DECISIONS.md D-030) : projets et leurs membres
@@ -8684,6 +8759,7 @@ const STRINGS = {
   fr: {
     'admin.title': 'Administration',
     'admin.back': '\u2190 Retour aux projets',
+    'admin.help': 'Aide : guide d\\'utilisation (nouvel onglet)',
     'admin.loading': 'Chargement\u2026',
     'busy.loading': 'Chargement\u2026',
     'busy.saving': 'Enregistrement\u2026',
@@ -8764,6 +8840,7 @@ const STRINGS = {
   en: {
     'admin.title': 'Administration',
     'admin.back': '\u2190 Back to projects',
+    'admin.help': 'Help: user guide, in French (new tab)',
     'admin.loading': 'Loading\u2026',
     'busy.loading': 'Loading\u2026',
     'busy.saving': 'Saving\u2026',
@@ -8942,6 +9019,7 @@ const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin'
 function boot() {
   applyTranslations();
   document.getElementById('backLink').href = appUrl();
+  document.getElementById('helpLink').href = appUrl({ page: 'aide' });
   wire();
   run('getSession').then(s => {
     sessionInfo = s;
@@ -9400,6 +9478,178 @@ function wire() {
 
 boot();
 `;
+
+  // src/ui/help.md
+  var help_default = "# Guide d'utilisation\n\nMyAssistant Projects r\xE9unit le suivi des actions et le planning d'un projet dans une seule liste de t\xE2ches. Les m\xEAmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des d\xE9pendances**, et tes t\xE2ches se synchronisent avec **Google Tasks**.\n\n> Ce guide s'ouvre depuis le bouton **?** en haut \xE0 droite. Il est livr\xE9 avec l'application : il d\xE9crit la version que tu utilises.\n\n## Prise en main\n\n### Ouvrir un projet\n\n- Le menu d\xE9roulant \xE0 c\xF4t\xE9 du logo change de projet. Tu ne vois que les projets o\xF9 tu es inscrit (un administrateur de l'application les voit tous).\n- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.\n- La pastille \xE0 c\xF4t\xE9 du projet indique ton r\xF4le : **Admin**, **\xC9diteur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.\n\n### L'en-t\xEAte\n\n| \xC9l\xE9ment | R\xF4le |\n|---|---|\n| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |\n| Loupe | Ouvre la recherche avanc\xE9e (conditions combin\xE9es par ET / OU). |\n| Affichage des sous-t\xE2ches | Kanban seulement : repli\xE9es, d\xE9pli\xE9es ou en cartes s\xE9par\xE9es. |\n| Tri | Kanban seulement : par priorit\xE9, par \xE9ch\xE9ance ou dans l'ordre manuel. |\n| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |\n| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. |\n| Depuis un mod\xE8le | Cr\xE9e une t\xE2che et ses sous-t\xE2ches \xE0 partir d'un mod\xE8le du projet. |\n| + Nouvelle carte | Cr\xE9e une carte. |\n| \u{1F4E5} \xC0 trier | T\xE2ches Google Tasks qui n'ont pas encore de projet. |\n| \u2699 Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |\n| ? | Ce guide. |\n| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |\n\n### Chargement et enregistrement\n\nLe classeur Google Sheets r\xE9pond parfois en quelques secondes. Une pastille en bas de l'\xE9cran indique \xAB Chargement\u2026 \xBB ou \xAB Enregistrement\u2026 \xBB tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arri\xE8re-plan ; en cas d'\xE9chec, un message s'affiche et l'\xE9cran revient en arri\xE8re.\n\n## Les cartes\n\nUne carte est une t\xE2che du projet. Les cartes s'embo\xEEtent sur **quatre niveaux au plus** (par exemple lot \u203A t\xE2che \u203A sous-t\xE2che \u203A action).\n\n### Cr\xE9er une carte\n\n- **+ Nouvelle carte** dans l'en-t\xEAte cr\xE9e une carte au premier niveau, ou sous une autre si tu choisis une carte parente.\n- Dans une carte enregistr\xE9e, le champ **+ Ajouter une sous-t\xE2che** (puis Entr\xE9e) cr\xE9e une sous-t\xE2che.\n- Dans le Gantt, le **+** d'une ligne ajoute une sous-t\xE2che d\xE9j\xE0 au planning.\n- **Depuis un mod\xE8le** cr\xE9e toute une branche d'un coup (voir [Mod\xE8les de t\xE2ches](#modeles-de-taches)).\n\n### La fiche d'une carte\n\nUn clic sur une carte ouvre sa fiche : les champs \xE0 gauche, l'**Activit\xE9** \xE0 droite.\n\n| Champ | Usage |\n|---|---|\n| Titre | Entr\xE9e enregistre la carte. |\n| Statut | \xC0 faire, En cours, En attente, Bloqu\xE9, Termin\xE9 : les colonnes du Kanban. |\n| Priorit\xE9 | P0 critique, P1 haute, P2 normale (par d\xE9faut), P3 basse. |\n| \xC9ch\xE9ance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'\xE9ch\xE9ance. |\n| Porteurs | Une ou plusieurs personnes, cherch\xE9es dans l'annuaire Google (nom ou email). Un nom inconnu peut \xEAtre ajout\xE9 en texte libre avec Entr\xE9e. |\n| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajout\xE9 au projet. |\n| Carte parente | D\xE9place la carte (et ses sous-t\xE2ches) sous une autre. Seuls les parents qui gardent la branche dans quatre niveaux sont propos\xE9s. |\n| R\xE9currence | R\xE9p\xE8te la t\xE2che (voir [T\xE2ches r\xE9currentes](#taches-recurrentes)). |\n| Nature | Une ou plusieurs natures pour qualifier la carte. |\n| Au planning | Fait appara\xEEtre la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |\n| Champs personnalis\xE9s | Les champs propres au projet, d\xE9finis par ses administrateurs. |\n| Description | Contexte, objectif, crit\xE8res de fin. |\n| Liens | Documents, mails ou pages web li\xE9s \xE0 la carte, affich\xE9s en vignettes. Un lien peut \xEAtre renomm\xE9 ou retir\xE9. |\n| Sous-t\xE2ches | Les sous-t\xE2ches directes, avec une case pour les terminer. |\n\n\xC9chap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a cr\xE9\xE9e.\n\n### L'Activit\xE9\n\nLe panneau de droite garde l'historique de la carte :\n\n- les **commentaires** (Ctrl+Entr\xE9e pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;\n- les **changements automatiques** : cr\xE9ation, statut, priorit\xE9, porteurs, dates, parent, \xAB au planning \xBB\u2026 avec l'avant et l'apr\xE8s.\n\n### Terminer, supprimer ou retirer\n\n- Glisser la carte dans la colonne **Termin\xE9**, ou cocher sa case dans la liste des sous-t\xE2ches de son parent.\n- Quand la derni\xE8re sous-t\xE2che d'une carte est termin\xE9e, l'application propose de terminer la carte parente aussi.\n- **Supprimer** retire la carte et toutes ses sous-t\xE2ches du projet. Les t\xE2ches Google Tasks li\xE9es sont supprim\xE9es aussi, sauf celles d'un autre compte : leur propri\xE9taire doit les supprimer lui-m\xEAme.\n- **Retirer du projet** (cartes venues de Google Tasks) enl\xE8ve la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.\n\n## Le Kanban\n\nUne colonne par statut. **Glisse une carte** d'une colonne \xE0 l'autre pour changer son statut.\n\n### Sous-t\xE2ches\n\nLe s\xE9lecteur d'affichage r\xE8gle la place des sous-t\xE2ches :\n\n- **Sous-t\xE2ches repli\xE9es** : une carte par t\xE2che de premier niveau ; le compteur \u2610 2/5 d\xE9plie ses sous-t\xE2ches au clic.\n- **Sous-t\xE2ches d\xE9pli\xE9es** : chaque carte montre la liste de ses sous-t\xE2ches.\n- **Sous-t\xE2ches en cartes** : chaque t\xE2che, \xE0 tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.\n\nPour **entrer dans une t\xE2che** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule t\xE2che avec la condition \xAB T\xE2che parente est sous \xBB de la recherche avanc\xE9e.\n\n### Les badges d'une carte\n\n| Badge | Signification |\n|---|---|\n| Date | \xC9ch\xE9ance : rouge si d\xE9pass\xE9e, orange dans les deux jours, verte si la carte est termin\xE9e. |\n| P0 \u2026 P3 | Priorit\xE9. |\n| \u2610 2/5 | Sous-t\xE2ches termin\xE9es sur le total. |\n| \u25A4 | Au planning ; \u25C6 pour un jalon. |\n| \u26A0 2 | Sous-t\xE2ches hors planning en retard. |\n| \u21BB | T\xE2che r\xE9currente. |\n| \u2261 | La carte a une description. |\n| Champs | Valeurs des champs personnalis\xE9s affich\xE9s \xAB sur la carte \xBB. |\n| Avatars | Porteurs de la carte. |\n\n### Tri\n\n- **Priorit\xE9** : P0 en haut.\n- **\xC9ch\xE9ance** : la plus proche en haut.\n- **Ordre manuel** : l'ordre des t\xE2ches dans le projet, le m\xEAme que dans la grille du Gantt, o\xF9 on le change en glissant les lignes.\n\n## Rechercher et filtrer\n\n- La **barre de recherche** filtre sur le texte des cartes.\n- La **recherche avanc\xE9e** (loupe) combine des conditions \xAB champ, op\xE9rateur, valeur \xBB : titre, description, t\xE2che parente, tag, priorit\xE9, porteur, statut, dates, au planning, jalon et champs personnalis\xE9s. Le nombre de t\xE2ches trouv\xE9es s'affiche sous les conditions.\n- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.\n- Une sous-t\xE2che trouv\xE9e garde sa carte parente visible. Dans le Gantt, les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s pour situer la branche.\n- **Tout effacer** remet les filtres \xE0 z\xE9ro. Le chiffre sur la loupe rappelle le nombre de conditions actives.\n\nLes filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.\n\n## Planifier\n\nUne carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.\n\n### R\xE8gles\n\n- Cocher \xAB Au planning \xBB y fait aussi entrer les t\xE2ches parentes ; le d\xE9cocher en retire les sous-t\xE2ches. L'application demande confirmation et liste les cartes concern\xE9es.\n- Une carte au planning a un **D\xE9but**, une **Dur\xE9e** et une **Fin**. Changer la dur\xE9e recalcule la fin, et inversement. La fin sert d'\xE9ch\xE9ance.\n- Les dur\xE9es se comptent en **jours travaill\xE9s** du projet, d\xE9but et fin compris (r\xE9gl\xE9s par un administrateur du projet, du lundi au vendredi par d\xE9faut).\n- Une t\xE2che parente ne se date pas \xE0 la main : ses dates et son avancement sont **calcul\xE9s depuis ses sous-t\xE2ches au planning**. La fiche signale les sous-t\xE2ches hors planning non termin\xE9es.\n- Un **jalon** dure 0 jour : sa fin est son d\xE9but. Il s'affiche en losange.\n- **\u{1F512} Verrouill\xE9e dans le Gantt** emp\xEAche de d\xE9placer ou d'\xE9tirer la barre ; l'avancement reste modifiable. Une t\xE2che verrouill\xE9e ne suit plus ses liens.\n- **Avancement %** : de 0 \xE0 100, saisi dans la fiche ou en tirant la poign\xE9e de la barre.\n\n## Le Gantt\n\n### Barre d'outils\n\n| Bouton | R\xF4le |\n|---|---|\n| \u25E7 | Masque ou affiche les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but) pour donner toute la largeur au planning. |\n| \u2212 / + | Zoom : jour, semaine, mois, trimestre, ann\xE9e. |\n| Aujourd'hui | Revient \xE0 la date du jour. |\n| \u{1F553} Versions | Fige le planning ou le compare \xE0 une version fig\xE9e (voir [Versions et d\xE9rive](#versions-et-derive)). |\n| Chemin critique | Met en \xE9vidence les t\xE2ches dont le moindre retard repousse la fin du projet. |\n| Niveaux | N'affiche que les N premiers niveaux : les t\xE2ches plus profondes sont r\xE9sum\xE9es dans la barre de leur parent. Pratique pour un export vers des slides. |\n| Couleur | Colore les barres par lot, tag, responsable, statut ou criticit\xE9. |\n| \u2913 Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affich\xE9e (niveaux, comparaison, chemin critique). |\n\nLes r\xE9glages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.\n\n### Modifier au glisser\n\n- **Glisser une barre** change ses dates ; **\xE9tirer son bord droit** change sa dur\xE9e.\n- **Tirer la poign\xE9e d'avancement** change le pourcentage.\n- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux t\xE2ches pour changer l'ordre, ou sous une autre t\xE2che pour changer de parent (quatre niveaux au plus).\n- **Double-cliquer une barre** ouvre la fiche de la carte.\n- Le **+** d'une ligne ajoute une sous-t\xE2che au planning.\n\n### D\xE9pendances\n\nPour lier deux t\xE2ches, **tire un trait depuis le rond au bout d'une barre** jusqu'au d\xE9but ou \xE0 la fin d'une autre. **Double-clique une fl\xE8che** pour choisir son type et son d\xE9calage, ou la supprimer.\n\n| Type | La t\xE2che suivante\u2026 |\n|---|---|\n| Fin \u2192 d\xE9but (FD) | commence apr\xE8s la fin de la pr\xE9c\xE9dente (le cas courant). |\n| D\xE9but \u2192 d\xE9but (DD) | commence au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| Fin \u2192 fin (FF) | finit au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| D\xE9but \u2192 fin (DF) | finit au plus t\xF4t au d\xE9but de la pr\xE9c\xE9dente. |\n\n- Le **d\xE9calage** se compte en jours travaill\xE9s : positif pour une attente, n\xE9gatif pour un chevauchement.\n- Comme dans MS Project, une t\xE2che li\xE9e d\xE9marre **d\xE8s que possible** : quand une pr\xE9c\xE9dente bouge, les suivantes sont recal\xE9es d'autant, \xE0 dur\xE9e \xE9gale. Un message indique combien de t\xE2ches ont \xE9t\xE9 report\xE9es.\n- Un lien qui cr\xE9erait une boucle est refus\xE9.\n- Une t\xE2che verrouill\xE9e ne bouge pas : si elle commence avant la fin d'une t\xE2che dont elle d\xE9pend, elle s'affiche en **conflit** \u26A0. D\xE9cale-la ou d\xE9verrouille-la.\n\n### Versions et d\xE9rive\n\n**\u{1F553} Versions** ouvre la liste des versions fig\xE9es du planning.\n\n1. Donne un nom (par exemple \xAB Baseline COPIL \xBB), \xE9ventuellement une note, puis **Figer maintenant** : les dates et l'avancement des t\xE2ches au planning sont enregistr\xE9s dans l'onglet \xAB Versions \xBB du classeur.\n2. **Comparer** une version ajoute la colonne **\xC9cart** au Gantt (en jours, \xAB nouv. \xBB pour une t\xE2che ajout\xE9e depuis) et un r\xE9sum\xE9 : d\xE9calage de la fin du projet, t\xE2ches qui finissent plus tard, t\xE2ches ajout\xE9es et retir\xE9es.\n3. **Arr\xEAter la comparaison** revient au planning seul.\n\n## Le graphe des d\xE9pendances\n\nLa vue **Graphe** montre les t\xE2ches au planning et leurs liens, comme le diagramme de r\xE9seau de MS Project. Elle est en lecture seule : les liens se r\xE8glent dans le Gantt.\n\n- Chaque n\u0153ud montre le titre, les dates, la dur\xE9e, le porteur et l'avancement. Les jalons ont leur propre forme. Les t\xE2ches parentes sont masqu\xE9es ; un lien pos\xE9 sur une t\xE2che parente est dessin\xE9 \xE0 part.\n- Le **chemin critique** est en rouge, avec le nombre de t\xE2ches critiques.\n- **Extr\xE9mit\xE9s ouvertes** entoure les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante : c'est l'outil pour v\xE9rifier la logique du planning. Les compteurs indiquent les t\xE2ches sans pr\xE9c\xE9dente, sans suivante et sans aucun lien.\n- **Disposition** : *Rangs* aligne les t\xE2ches en colonnes dans l'ordre des d\xE9pendances ; *Libre* laisse les n\u0153uds se placer d'eux-m\xEAmes, et on peut les d\xE9placer \xE0 la souris.\n- **Ajuster** montre tout le graphe ; la molette zoome, le glisser d\xE9place la vue.\n- Avec un filtre, une pr\xE9c\xE9dente ou une suivante hors filtre reste visible, gris\xE9e.\n- **Image PNG** enregistre le graphe tel qu'il est affich\xE9.\n- Un clic sur un n\u0153ud ouvre la fiche de la carte.\n\n## T\xE2ches r\xE9currentes\n\nLe champ **R\xE9currence** d'une carte cr\xE9e une s\xE9rie, comme dans MS Project : chaque occurrence devient une **sous-t\xE2che dat\xE9e** (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026).\n\n- Rythme : **quotidien** (tous les N jours travaill\xE9s), **hebdomadaire** (toutes les N semaines, les jours coch\xE9s) ou **mensuel** (tous les N mois).\n- **\xC0 partir du** : date de la premi\xE8re occurrence ; **Dur\xE9e de chaque occurrence** en jours.\n- Fin obligatoire : **apr\xE8s N occurrences** ou **le** une date donn\xE9e ; 100 occurrences au plus.\n- Modifier la s\xE9rie r\xE9g\xE9n\xE8re les occurrences pas encore commenc\xE9es ; celles commenc\xE9es ou termin\xE9es sont gard\xE9es.\n- Google Tasks ne re\xE7oit que les occurrences des 7 prochains jours.\n- Une t\xE2che au quatri\xE8me niveau ne peut pas porter de r\xE9currence (ses occurrences seraient un cinqui\xE8me niveau).\n\n## Mod\xE8les de t\xE2ches\n\nUn mod\xE8le est une branche de t\xE2ches r\xE9utilisable dans le m\xEAme projet (par exemple la checklist d'une mise en production).\n\n- **Enregistrer comme mod\xE8le**, en bas de la fiche, copie la carte et ses sous-t\xE2ches en mod\xE8le.\n- **Depuis un mod\xE8le**, dans l'en-t\xEAte, cr\xE9e une copie : choisis le mod\xE8le, la carte **sous** laquelle la placer et la date de **d\xE9but**.\n- La copie reprend les sous-t\xE2ches, porteurs, tags, champs personnalis\xE9s et liens entre t\xE2ches, remise \xE0 \xAB \xC0 faire \xBB. Ses dates sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer le jour choisi. Elle ne reprend ni la r\xE9currence ni le lien Google Tasks.\n- Un mod\xE8le ne se modifie pas en place : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme nouveau mod\xE8le, puis **Retire** l'ancien. Retirer un mod\xE8le ne change pas les cartes d\xE9j\xE0 cr\xE9\xE9es.\n\n## Google Tasks\n\nChacun synchronise **ses propres** listes Google Tasks avec les projets o\xF9 il est \xE9diteur ou admin.\n\n### Synchroniser\n\n- Le bouton **Google Tasks** de l'en-t\xEAte lance une synchro, puis affiche ce qui est arriv\xE9.\n- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 15 minutes, m\xEAme navigateur ferm\xE9.\n\n### Ce qui est synchronis\xE9\n\n- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rang\xE9e dans ce projet : chaque t\xE2che ouverte y devient une carte. Une liste qui correspond \xE0 plusieurs projets est ignor\xE9e.\n- **Tes cartes ouvertes sans sous-t\xE2che** sont envoy\xE9es dans une seule liste Google, **\xAB MyAssistant \xBB**, avec le code du projet devant le titre (`[MIGR] Relancer Fran\xE7ois`). L'application reste ma\xEEtre du titre et de l'\xE9ch\xE9ance.\n- **Termin\xE9 / pas termin\xE9** se synchronise dans les deux sens : le c\xF4t\xE9 modifi\xE9 en dernier l'emporte.\n- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).\n- Une carte supprim\xE9e dans l'application n'est jamais r\xE9import\xE9e.\n\n### \u{1F4E5} \xC0 trier\n\nLes t\xE2ches ouvertes de tes autres listes Google attendent dans **\xC0 trier** (le compteur s'affiche dans l'en-t\xEAte). Pour chacune :\n\n- **Ranger** : choisis un projet et, si tu veux, un lot ; la t\xE2che devient une carte li\xE9e \xE0 Google Tasks.\n- **Rattacher\u2026** : lie la t\xE2che Google \xE0 une carte qui existe d\xE9j\xE0. L'application garde son titre et son \xE9ch\xE9ance ; les notes de la t\xE2che Google deviennent un commentaire.\n- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).\n\nApr\xE8s une synchro, la section **Import\xE9es dans un projet** liste les t\xE2ches rang\xE9es d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9es ailleurs.\n\n## Administration\n\nLe bouton **\u2699 Administration** appara\xEEt pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les r\xE9glages de l'application.\n\n### R\xF4les\n\n| R\xF4le | Peut\u2026 |\n|---|---|\n| Administrateur de l'application | Tout g\xE9rer : cr\xE9er des projets, inscrire des utilisateurs, mettre \xE0 jour les classeurs. Voit tous les projets. |\n| Admin du projet | G\xE9rer les membres, tags, champs personnalis\xE9s et jours travaill\xE9s du projet, et modifier ses cartes. |\n| \xC9diteur | Cr\xE9er et modifier les cartes du projet, y ranger ses Google Tasks. |\n| Lecteur | Consulter le projet, sans rien modifier. |\n\nLes droits r\xE9els sont des **partages Drive** : chaque projet est un classeur Google Sheets, partag\xE9 en modification avec ses admins et \xE9diteurs, en lecture avec ses lecteurs.\n\n### Projets\n\n- **Cr\xE9er le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est cr\xE9\xE9 dans le m\xEAme dossier que le classeur central.\n- **Membres** : inscris un utilisateur actif avec son r\xF4le. Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur ; retirer un membre retire le partage.\n- **Tags** : les tags propos\xE9s sur les cartes, avec leur couleur. Un tag retir\xE9 reste sur les cartes qui l'ont d\xE9j\xE0.\n- **Champs personnalis\xE9s** : texte, nombre, date, liste ou case \xE0 cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ cr\xE9\xE9 ; un champ retir\xE9 garde ses valeurs dans le classeur mais n'est plus affich\xE9.\n- **Jours travaill\xE9s** : les jours de la semaine qui comptent dans les dur\xE9es et les d\xE9calages. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.\n- **Ouvrir le classeur** et **Ouvrir le tableau** m\xE8nent au Google Sheet et au Kanban du projet.\n\n### Application\n\n- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur r\xF4le (Administrateur ou Membre) et leur \xE9tat (actif ou non). Un membre ne voit que les projets o\xF9 il est inscrit.\n- **Mod\xE8le des classeurs** : apr\xE8s une mise \xE0 jour de l'application, **V\xE9rifier les classeurs** liste ceux qui ont du retard et **Tout mettre \xE0 jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprim\xE9. Un classeur est aussi mis \xE0 jour \xE0 son ouverture.\n\n### Premi\xE8re installation\n\nAu tout premier lancement, la personne qui a d\xE9ploy\xE9 l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en cr\xE9er un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partag\xE9. Elle devient administratrice de l'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es comme utilisateurs ; rien n'est partag\xE9 avant.\n\n## Astuces et d\xE9pannage\n\n- **Je ne vois aucun projet** : demande \xE0 un administrateur de t'inscrire comme membre d'un projet.\n- **Une modification n'appara\xEEt pas** : attends la fin de la pastille \xAB Enregistrement\u2026 \xBB, puis recharge la page.\n- **Apr\xE8s une mise \xE0 jour de l'application**, si l'\xE9cran semble ancien : patiente une \xE0 deux minutes, puis recharge avec **Ctrl+F5**.\n- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une biblioth\xE8que depuis Internet ; un bloqueur de publicit\xE9 ou le r\xE9seau peut l'emp\xEAcher.\n- **Les donn\xE9es sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). \xC9vite de le modifier \xE0 la main pendant que l'application travaille.\n- Les pr\xE9f\xE9rences d'affichage (vue, tri, sous-t\xE2ches, zoom, couleur, niveaux) sont propres \xE0 chaque navigateur.\n";
+
+  // src/ui/help.css
+  var help_default2 = "/* Guide d'utilisation (help.md) : panneau dans l'appli et page ?page=aide. */\n.help-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; font-weight: 700; text-decoration: none; }\n.modal.modal-help { max-width: 1060px; width: 96vw; height: 90vh; display: flex; flex-direction: column; }\n.modal-help .modal-header h2 { font-size: 18px; margin: 0; }\n.help-head-actions { display: flex; align-items: center; gap: 14px; }\n.help-head-actions a { color: #0c66e4; font-size: 13px; text-decoration: none; }\n.help-head-actions a:hover { text-decoration: underline; }\n.help-layout { flex: 1; min-height: 0; display: flex; gap: 24px; }\n.help-toc { flex: 0 0 210px; overflow-y: auto; border-right: 1px solid #dcdfe4; padding-right: 12px; display: flex; flex-direction: column; gap: 2px; }\n.help-toc a { display: block; padding: 5px 8px; border-radius: 6px; color: #44546f; font-size: 13px; text-decoration: none; }\n.help-toc a:hover { background: #f1f2f4; color: #172b4d; }\n.help-toc a.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.help-doc { flex: 1; min-width: 0; overflow-y: auto; padding-right: 8px; color: #172b4d; font-size: 14px; line-height: 1.55; }\n.help-doc h1 { font-size: 22px; margin: 0 0 10px; }\n.help-doc h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #dcdfe4; }\n.help-doc h3 { font-size: 15px; margin: 18px 0 6px; }\n.help-doc h4 { font-size: 14px; margin: 14px 0 4px; }\n.help-doc p { margin: 0 0 10px; }\n.help-doc ul, .help-doc ol { margin: 0 0 10px; padding-left: 22px; }\n.help-doc li { margin: 3px 0; }\n.help-doc li > ul, .help-doc li > ol { margin: 3px 0 0; }\n.help-doc code { background: #f1f2f4; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }\n.help-doc a { color: #0c66e4; }\n.help-doc table { border-collapse: collapse; width: 100%; margin: 4px 0 14px; font-size: 13px; }\n.help-doc th, .help-doc td { border: 1px solid #dcdfe4; padding: 6px 10px; text-align: left; vertical-align: top; }\n.help-doc th { background: #f7f8f9; font-weight: 600; }\n.help-doc td:first-child { white-space: nowrap; font-weight: 500; }\n.help-tip { background: #e9f2ff; border-left: 3px solid #0c66e4; border-radius: 4px; padding: 8px 12px; margin: 0 0 12px; }\n@media (max-width: 760px) {\n  .help-toc { display: none; }\n  .help-doc td:first-child { white-space: normal; }\n}\n\n/* Page autonome (?page=aide), ouverte dans un onglet. */\n.help-page { height: 100vh; display: flex; flex-direction: column; }\n.help-page header { display: flex; align-items: center; justify-content: space-between; }\n.help-page .help-layout { flex: 1; min-height: 0; max-width: 1100px; width: calc(100% - 32px); margin: 16px auto; padding: 20px; box-sizing: border-box; background: #fff; border-radius: 12px; }\n";
+
+  // src/ui/help.html
+  var help_default3 = `<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>/*__CSS__*/</style>
+<style>/*__HELP_CSS__*/</style>
+</head>
+<body class="help-page">
+<header>
+  <div class="logo-area">
+    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
+  </div>
+</header>
+<div class="help-layout">
+  <nav class="help-toc" id="helpToc">/*__HELP_TOC__*/</nav>
+  <article class="help-doc" id="helpDoc">/*__HELP__*/</article>
+</div>
+<script>
+  // Ancres du guide : d\xE9filement dans la page (la base target=_top quitterait l'appli).
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-help-anchor]');
+    if (!a) return;
+    var target = document.getElementById(a.getAttribute('data-help-anchor'));
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+<\/script>
+</body>
+</html>
+`;
+
+  // src/shared/markdown.ts
+  function escapeHtml(s3) {
+    return s3.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function slugify(text) {
+    return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+  function inline(text) {
+    const codes = [];
+    let s3 = text.replace(/`([^`]+)`/g, (_m, code) => {
+      codes.push("<code>" + escapeHtml(code) + "</code>");
+      return "\0" + (codes.length - 1) + "\0";
+    });
+    s3 = escapeHtml(s3);
+    s3 = s3.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label, url) => {
+      if (url.charAt(0) === "#") return '<a href="' + url + '" data-help-anchor="' + url.slice(1) + '">' + label + "</a>";
+      if (!/^https?:\/\//i.test(url)) return label;
+      return '<a href="' + url + '" target="_blank" rel="noopener">' + label + "</a>";
+    });
+    s3 = s3.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s3 = s3.replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, "$1<em>$2</em>");
+    return s3.replace(/\u0000(\d+)\u0000/g, (_m, i) => codes[Number(i)]);
+  }
+  function tableCells(line) {
+    return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+  }
+  var LIST_ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+  function renderMarkdown(source) {
+    const lines = String(source || "").replace(/\r\n?/g, "\n").split("\n");
+    const out = [];
+    const sections = [];
+    const used = {};
+    let para = [];
+    const flushPara = () => {
+      if (para.length) out.push("<p>" + inline(para.join(" ")) + "</p>");
+      para = [];
+    };
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushPara();
+        i++;
+        continue;
+      }
+      const heading = /^(#{1,4})\s+(.*)$/.exec(trimmed);
+      if (heading) {
+        flushPara();
+        const level = heading[1].length;
+        const title = heading[2].trim();
+        let id = slugify(title) || "section";
+        used[id] = (used[id] || 0) + 1;
+        if (used[id] > 1) id += "-" + used[id];
+        if (level === 2) sections.push({ id, title });
+        out.push("<h" + level + ' id="' + id + '">' + inline(title) + "</h" + level + ">");
+        i++;
+        continue;
+      }
+      if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+        flushPara();
+        out.push("<hr>");
+        i++;
+        continue;
+      }
+      if (trimmed.charAt(0) === ">") {
+        flushPara();
+        const quote = [];
+        while (i < lines.length && lines[i].trim().charAt(0) === ">") {
+          quote.push(lines[i].trim().replace(/^>\s?/, ""));
+          i++;
+        }
+        out.push('<div class="help-tip">' + inline(quote.join(" ")) + "</div>");
+        continue;
+      }
+      if (trimmed.charAt(0) === "|" && i + 1 < lines.length && /^\|?\s*:?-{3,}/.test(lines[i + 1].trim())) {
+        flushPara();
+        const head = tableCells(trimmed);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().charAt(0) === "|") {
+          rows.push(tableCells(lines[i]));
+          i++;
+        }
+        out.push("<table><thead><tr>" + head.map((c) => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>" + rows.map((r) => "<tr>" + head.map((_h, k) => "<td>" + inline(r[k] || "") + "</td>").join("") + "</tr>").join("") + "</tbody></table>");
+        continue;
+      }
+      if (LIST_ITEM.test(line)) {
+        flushPara();
+        out.push(renderList(lines, i, (next) => {
+          i = next;
+        }));
+        continue;
+      }
+      para.push(trimmed);
+      i++;
+    }
+    flushPara();
+    return { html: out.join("\n"), sections };
+  }
+  function renderList(lines, start, done) {
+    const first = LIST_ITEM.exec(lines[start]);
+    const indent = first[1].length;
+    const tag = /\d/.test(first[2]) ? "ol" : "ul";
+    const items = [];
+    let i = start;
+    while (i < lines.length) {
+      const m = LIST_ITEM.exec(lines[i]);
+      if (!m) {
+        const text = lines[i].trim();
+        if (!text || !items.length) break;
+        items[items.length - 1] += " " + inline(text);
+        i++;
+        continue;
+      }
+      if (m[1].length < indent) break;
+      if (m[1].length > indent) {
+        if (!items.length) break;
+        let next = i;
+        items[items.length - 1] += renderList(lines, i, (n) => {
+          next = n;
+        });
+        i = next;
+        continue;
+      }
+      if ((/\d/.test(m[2]) ? "ol" : "ul") !== tag) break;
+      items.push(inline(m[3]));
+      i++;
+    }
+    done(i);
+    return "<" + tag + ">" + items.map((x) => "<li>" + x + "</li>").join("") + "</" + tag + ">";
+  }
 
   // ../core/src/errors/index.ts
   var AppError = class extends Error {
@@ -13114,6 +13364,19 @@ ${stack}`
   }
 
   // src/main.ts
+  var helpCache = null;
+  function helpParts() {
+    if (!helpCache) {
+      const { html, sections } = renderMarkdown(String(help_default));
+      const toc = sections.map((s3) => '<a href="#' + s3.id + '" data-help-anchor="' + s3.id + '">' + s3.title.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</a>").join("");
+      helpCache = { doc: html, toc };
+    }
+    return helpCache;
+  }
+  function withHelp(page) {
+    const help = helpParts();
+    return page.replace("/*__HELP_CSS__*/", () => String(help_default2)).replace("/*__HELP_TOC__*/", () => help.toc).replace("/*__HELP__*/", () => help.doc);
+  }
   function doGet(e) {
     const params = e && e.parameter || {};
     const boot = {
@@ -13126,7 +13389,11 @@ ${stack}`
       const admin = String(admin_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__ADMIN_CSS__*/", () => String(admin_default2)).replace("/*__ADMIN_JS__*/", () => String(admin_default3)).replace("/*__BOOT__*/", bootJs);
       return HtmlService.createHtmlOutput(admin).setTitle("MyAssistant-Projects \xB7 Administration").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
     }
-    const page = String(ui_default).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__GANTT_CSS__*/", () => String(gantt_default)).replace("/*__NETWORK_CSS__*/", () => String(network_default)).replace("/*__GANTT_JS__*/", () => String(gantt_default2)).replace("/*__NETWORK_JS__*/", () => String(network_default2)).replace("/*__JS__*/", () => String(client_default)).replace("/*__BOOT__*/", bootJs);
+    if (params.page === "aide") {
+      const help = withHelp(String(help_default3).replace("/*__CSS__*/", () => String(styles_default)));
+      return HtmlService.createHtmlOutput(help).setTitle("MyAssistant-Projects \xB7 Aide").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    }
+    const page = withHelp(String(ui_default)).replace("/*__CSS__*/", () => String(styles_default)).replace("/*__GANTT_CSS__*/", () => String(gantt_default)).replace("/*__NETWORK_CSS__*/", () => String(network_default)).replace("/*__GANTT_JS__*/", () => String(gantt_default2)).replace("/*__NETWORK_JS__*/", () => String(network_default2)).replace("/*__JS__*/", () => String(client_default)).replace("/*__BOOT__*/", bootJs);
     return HtmlService.createHtmlOutput(page).setTitle("MyAssistant-Projects").addMetaTag("viewport", "width=device-width, initial-scale=1").setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
   }
   var api = {
