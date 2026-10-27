@@ -40,7 +40,9 @@
 /* Infobulle de vis-network */
 .pn-root div.vis-tooltip {
   white-space: pre-line;
-  font: 12px/1.4 inherit;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
   background: #172b4d;
   color: #fff;
   border: 0;

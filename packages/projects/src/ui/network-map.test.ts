@@ -5,13 +5,14 @@ import './gantt.js';
 import './network.js';
 
 interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
-interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean }
+interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean; linkFrom: string; linkTo: string; fromParent: boolean; toParent: boolean }
 interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
   buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
   criticalFor(board: unknown, keep: Record<string, boolean> | null): unknown;
   nodeLabel(node: Node, lang: string): string;
   linkLabel(type: string, lag?: number): string;
+  edgeTip(edge: Edge, lang: string): string;
   COL_WIDTH: number;
   ROW_HEIGHT: number;
 }
@@ -121,6 +122,10 @@ describe('buildNetwork', () => {
     ].map(t => (t.id === 'M' ? { ...t, dependencies: ['L'] } : t)));
     const pairs = n.edges.map(e => e.from + '>' + e.to + (e.viaParent ? '*' : '')).sort();
     expect(pairs).toEqual(['A>B', 'B>Q*', 'B>X*', 'X>Y']);
+    // L'infobulle nomme la tâche parente qui porte le lien, là où on le retire dans le Gantt.
+    const bq = n.edges.find(e => e.from === 'B' && e.to === 'Q')!;
+    expect(N.edgeTip(bq, 'fr')).toBe('« L » → « Q »\nLien posé sur la tâche parente « L » : il relie ses premières ou dernières sous-tâches. Pour le retirer, supprimez ce lien dans le Gantt, sur la tâche parente.');
+    expect(N.edgeTip(n.edges.find(e => e.id === 'A__B')!, 'fr')).toBe('« A » → « B »');
   });
 
   it('with a filter, shows the matches plus their direct neighbours greyed', () => {
