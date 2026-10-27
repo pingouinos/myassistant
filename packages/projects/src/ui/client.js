@@ -67,18 +67,24 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Ajouter une sous-tâche (Entrée)',
     'subtasks.saveFirst': 'Enregistre la carte avant d\'y ajouter des sous-tâches.',
     'subtasks.maxDepth': 'Quatre niveaux au plus : cette carte ne peut plus avoir de sous-tâches.',
-    'deps.title': 'Tâches précédentes',
-    'deps.addPlaceholder': '+ Ajouter une tâche précédente (cherche par titre)',
+    'deps.section': 'Dépendances',
+    'deps.title': 'Prédécesseurs',
+    'deps.addPlaceholder': 'Cherche une tâche par son nom…',
     'deps.saveFirst': 'Enregistre la carte avant de la lier à d\'autres tâches.',
     'deps.hint': 'Type et décalage en jours travaillés (négatif = chevauchement). Pris en compte à l\'enregistrement de la carte.',
-    'deps.successors': 'Tâches suivantes',
+    'deps.successors': 'Successeurs',
+    'deps.addSuccessor': 'Cherche une tâche par son nom…',
     'deps.inherited': 'Liens posés sur une tâche parente (à modifier depuis sa fiche)',
     'deps.via': 'via « {title} »',
     'deps.missing': 'tâche introuvable',
-    'deps.remove': 'Retirer ce lien',
+    'deps.remove': 'Supprimer ce lien',
+    'deps.edit': 'Modifier le type et le décalage',
+    'deps.addPred': 'Ajouter un prédécesseur',
+    'deps.addSucc': 'Ajouter un successeur',
+    'deps.editDone': 'Terminer la modification',
     'deps.lag': 'Décalage (jours)',
     'deps.lagShort': '{n} j',
-    'deps.noMatch': 'Aucune tâche au planning ne correspond (ni elle-même, ni sa tâche parente ou ses sous-tâches, ni une tâche qui en dépend déjà).',
+    'deps.noMatch': 'Aucune tâche au planning ne correspond (ni elle-même, ni sa tâche parente ou ses sous-tâches, ni un lien qui créerait une boucle).',
     'sort.title': 'Tri des cartes',
     'sort.priority': 'Tri : priorité',
     'sort.due': 'Tri : échéance',
@@ -329,18 +335,24 @@ const STRINGS = {
     'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
     'subtasks.maxDepth': 'Four levels at most: this card can\'t have subtasks.',
+    'deps.section': 'Dependencies',
     'deps.title': 'Predecessors',
-    'deps.addPlaceholder': '+ Add a predecessor (search by title)',
+    'deps.addPlaceholder': 'Search a task by name…',
     'deps.saveFirst': 'Save the card before linking it to other tasks.',
     'deps.hint': 'Type and lag in working days (negative = overlap). Applied when the card is saved.',
     'deps.successors': 'Successors',
+    'deps.addSuccessor': 'Search a task by name…',
     'deps.inherited': 'Links set on a parent task (edit them from its card)',
     'deps.via': 'via “{title}”',
     'deps.missing': 'task not found',
-    'deps.remove': 'Remove this link',
+    'deps.remove': 'Delete this link',
+    'deps.edit': 'Edit type and lag',
+    'deps.addPred': 'Add a predecessor',
+    'deps.addSucc': 'Add a successor',
+    'deps.editDone': 'Done editing',
     'deps.lag': 'Lag (days)',
     'deps.lagShort': '{n} d',
-    'deps.noMatch': 'No planned task matches (not itself, its parent or subtasks, nor a task that already depends on it).',
+    'deps.noMatch': 'No planned task matches (not itself, its parent or subtasks, nor a link that would create a loop).',
     'sort.title': 'Card order',
     'sort.priority': 'Sort: priority',
     'sort.due': 'Sort: due date',
@@ -1882,7 +1894,10 @@ function renderPlanningBox() {
 // le serveur refuse boucle et lien parent / sous-tâche et recale le planning.
 
 let formDeps = [];
+let formSuccs = []; // { id: tâche suivante, type, lag, removed } : le lien est stocké sur la suivante
 let depChoices = new Map(); // texte proposé dans la liste -> id de tâche
+let succChoices = new Map();
+let editingLinks = new Set(); // liens ouverts en modification ('p' ou 's' + id de l'autre tâche)
 
 function G() { return window.ProjectsGanttMap; }
 
@@ -1894,8 +1909,41 @@ function setFormDeps(task) {
   const seen = new Set();
   formDeps = ((task && task.dependencies) || []).map(d => G().parseDep(d))
     .filter(d => d && d.id !== task.id && !seen.has(d.id) && seen.add(d.id));
+  formSuccs = task && task.id ? successorLinks(task.id).map(({ task: x, dep }) => ({ id: x.id, type: dep.type, lag: dep.lag, removed: false })) : [];
   document.getElementById('inputDepSearch').value = '';
+  document.getElementById('inputSuccSearch').value = '';
+  editingLinks = new Set();
+  ['predAddRow', 'succAddRow'].forEach(x => { document.getElementById(x).hidden = true; });
   renderDeps();
+}
+
+/** Tâches qui dépendent de `id`, avec le lien tel qu'elles le portent. */
+function successorLinks(id) {
+  const out = [];
+  (board.tasks || []).forEach(x => {
+    if (x.id === id) return;
+    const dep = depsTokens(x).map(tok => G().parseDep(tok)).find(d => d.id === id);
+    if (dep) out.push({ task: x, dep });
+  });
+  return out;
+}
+
+/**
+ * Liens vers les suivantes modifiés dans la fiche : la nouvelle liste de
+ * dépendances de chaque suivante concernée, à envoyer après la tâche elle-même.
+ */
+function successorUpdates(selfId) {
+  const out = [];
+  formSuccs.forEach(f => {
+    const x = tree.byId.get(f.id);
+    if (!x) return;
+    const before = depsTokens(x);
+    const mine = G().formatDep({ id: selfId, type: f.type, lag: f.lag });
+    const after = before.map(tok => G().parseDep(tok).id !== selfId ? tok : f.removed ? null : mine).filter(Boolean);
+    if (!f.removed && !before.some(tok => G().parseDep(tok).id === selfId)) after.push(mine); // successeur ajouté ici
+    if (after.join(',') !== before.join(',')) out.push({ id: f.id, dependencies: after });
+  });
+  return out;
 }
 
 function depLabel(task) {
@@ -1907,12 +1955,32 @@ function linkTypeText(type) {
   return G().translate(currentLang, 'link' + type);
 }
 
-/** Tâches qui peuvent devenir précédentes : même règle que le tracé dans le Gantt (checkLink). */
-function depCandidates(selfId) {
+/** Le board tel que la fiche le laisserait : liens de la tâche et de ses successeurs en cours d'édition. */
+function formBoard(selfId) {
+  const succ = new Map(successorUpdates(selfId).map(u => [u.id, u.dependencies]));
   const tasks = (board.tasks || []).map(x => x.id === selfId
-    ? Object.assign({}, x, { inPlanning: true, dependencies: formDeps.map(d => G().formatDep(d)) }) : x);
-  const b = Object.assign({}, board, { tasks });
-  return (board.tasks || []).filter(x => x.id !== selfId && x.inPlanning && !G().checkLink(b, x.id, selfId, '0'));
+    ? Object.assign({}, x, { inPlanning: true, dependencies: formDeps.map(d => G().formatDep(d)) })
+    : succ.has(x.id) ? Object.assign({}, x, { dependencies: succ.get(x.id) }) : x);
+  return Object.assign({}, board, { tasks });
+}
+
+/**
+ * Tâches qui peuvent devenir prédécesseurs (`pred`) ou successeurs : même règle
+ * que le tracé dans le Gantt (checkLink : au planning, pas de doublon, de boucle
+ * ni de lien avec sa tâche parente ou ses sous-tâches).
+ */
+function depCandidates(selfId, pred) {
+  const b = formBoard(selfId);
+  return (board.tasks || []).filter(x => x.id !== selfId && x.inPlanning
+    && !G().checkLink(b, pred ? x.id : selfId, pred ? selfId : x.id, '0'));
+}
+
+/** Texte proposé -> id ; deux tâches de même titre sous le même parent : l'identifiant les distingue. */
+function fillChoices(datalistId, list) {
+  const choices = new Map();
+  list.sort(byOrder).forEach(x => choices.set(choices.has(depLabel(x)) ? depLabel(x) + ' (' + x.id + ')' : depLabel(x), x.id));
+  document.getElementById(datalistId).innerHTML = [...choices.keys()].map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
+  return choices;
 }
 
 function renderDeps() {
@@ -1920,38 +1988,12 @@ function renderDeps() {
   const ro = !canEdit();
   const list = document.getElementById('depsList');
   document.getElementById('depsCount').textContent = formDeps.length ? '(' + formDeps.length + ')' : '';
-  const typeOptions = G().LINK_TYPES.map(k => `<option value="${k}">${escapeHtml(linkTypeText(k))}</option>`).join('');
-  list.innerHTML = formDeps.map((d, i) => {
-    const task = tree.byId.get(d.id);
-    const name = task ? `<a href="#" data-id="${escapeHtml(d.id)}" title="${escapeHtml(depLabel(task))}">${escapeHtml(task.title)}</a>`
-      : `<span class="dep-missing">${escapeHtml(d.id)} · ${escapeHtml(t('deps.missing'))}</span>`;
-    return `<li data-i="${i}">${name}
-      <select data-dep-type${ro ? ' disabled' : ''}>${typeOptions}</select>
-      <input type="number" step="1" data-dep-lag value="${d.lag}" title="${escapeHtml(t('deps.lag'))}"${ro ? ' disabled' : ''}>
-      ${ro ? '<span></span>' : `<button type="button" class="dep-remove" data-dep-remove title="${escapeHtml(t('deps.remove'))}">✕</button>`}
-    </li>`;
-  }).join('');
-  list.querySelectorAll('li').forEach(li => {
-    const d = formDeps[Number(li.dataset.i)];
-    const select = li.querySelector('select');
-    select.value = d.type;
-    select.addEventListener('change', () => { d.type = select.value; });
-    const lag = li.querySelector('input');
-    lag.addEventListener('change', () => { d.lag = Math.round(Number(lag.value)) || 0; lag.value = d.lag; });
-    const rm = li.querySelector('[data-dep-remove]');
-    if (rm) rm.addEventListener('click', () => { formDeps.splice(Number(li.dataset.i), 1); renderDeps(); });
-    const a = li.querySelector('a');
-    if (a) a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); });
-  });
+  renderLinkRows(document.getElementById('depsList'), formDeps, 'p', ro, i => { formDeps.splice(i, 1); });
 
-  const search = document.getElementById('inputDepSearch');
-  search.hidden = ro;
-  search.disabled = !id;
-  search.placeholder = id ? t('deps.addPlaceholder') : t('deps.saveFirst');
-  depChoices = new Map();
-  // Deux tâches de même titre sous le même parent : l'identifiant les distingue.
-  if (id && !ro) depCandidates(id).sort(byOrder).forEach(x => depChoices.set(depChoices.has(depLabel(x)) ? depLabel(x) + ' (' + x.id + ')' : depLabel(x), x.id));
-  document.getElementById('depsCandidates').innerHTML = [...depChoices.keys()].map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
+  // « + » : pas pour un lecteur ; une carte pas encore enregistrée n'a pas d'identifiant à lier.
+  ['btnAddPred', 'btnAddSucc'].forEach(b => { const btn = document.getElementById(b); btn.hidden = ro; btn.disabled = !id; btn.title = id ? t(b === 'btnAddPred' ? 'deps.addPred' : 'deps.addSucc') : t('deps.saveFirst'); });
+  depChoices = fillChoices('depsCandidates', id && !ro ? depCandidates(id, true) : []);
+  succChoices = fillChoices('succCandidates', id && !ro ? depCandidates(id, false) : []);
 
   // Liens posés sur une tâche parente : ils s'appliquent aussi à celle-ci (Gantt, graphe),
   // mais se retirent depuis la fiche du parent ; on les montre pour qu'on sache où aller.
@@ -1969,42 +2011,102 @@ function renderDeps() {
   }).join('');
   inheritedList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
 
-  // Tâches suivantes : en lecture, on les modifie depuis leur propre fiche.
-  const succ = id ? (board.tasks || []).filter(x => x.id !== id && depsTokens(x).some(tok => G().parseDep(tok).id === id)) : [];
-  document.getElementById('succBox').hidden = !succ.length;
-  const succList = document.getElementById('succList');
-  succList.innerHTML = succ.map(x => {
-    const d = G().parseDep(depsTokens(x).find(tok => G().parseDep(tok).id === id));
-    const lag = d.lag ? ' ' + t('deps.lagShort', { n: (d.lag > 0 ? '+' : '') + d.lag }) : '';
-    return `<li><a href="#" data-id="${escapeHtml(x.id)}" title="${escapeHtml(depLabel(x))}">${escapeHtml(x.title)}</a><span class="dep-kind">${escapeHtml(linkTypeText(d.type) + lag)}</span></li>`;
-  }).join('');
-  succList.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
+  // Tâches suivantes : le lien est porté par la suivante ; il part avec l'enregistrement de cette fiche.
+  const shown = formSuccs.filter(f => !f.removed);
+  document.getElementById('succCount').textContent = shown.length ? '(' + shown.length + ')' : '';
+  const total = formDeps.length + inherited.length + shown.length;
+  document.getElementById('depsTotal').textContent = total ? '(' + total + ')' : '';
+  renderLinkRows(document.getElementById('succList'), formSuccs, 's', ro, i => { formSuccs[i].removed = true; });
 }
 
-/** Choix dans la liste proposée : la tâche devient précédente, fin → début sans décalage. */
-function addDepFromSearch() {
-  const search = document.getElementById('inputDepSearch');
+/**
+ * Une ligne par lien : la tâche, son type et son décalage en clair, ✎ pour
+ * les modifier sur place, 🗑 pour retirer ce lien seul. `kind` ('p'|'s')
+ * distingue prédécesseurs et successeurs dans `editingLinks`.
+ */
+function renderLinkRows(list, links, kind, ro, remove) {
+  const typeOptions = G().LINK_TYPES.map(k => `<option value="${k}">${escapeHtml(linkTypeText(k))}</option>`).join('');
+  list.innerHTML = links.map((d, i) => {
+    if (d.removed) return '';
+    const task = tree.byId.get(d.id);
+    const name = task ? `<a href="#" data-id="${escapeHtml(d.id)}" title="${escapeHtml(depLabel(task))}">${escapeHtml(task.title)}</a>`
+      : `<span class="dep-missing">${escapeHtml(d.id)} · ${escapeHtml(t('deps.missing'))}</span>`;
+    const editing = !ro && editingLinks.has(kind + d.id);
+    const lag = d.lag ? ' ' + t('deps.lagShort', { n: (d.lag > 0 ? '+' : '') + d.lag }) : '';
+    const detail = editing
+      ? `<span class="dep-edit"><select data-dep-type>${typeOptions}</select><input type="number" step="1" data-dep-lag value="${d.lag}" title="${escapeHtml(t('deps.lag'))}"></span>`
+      : `<span class="dep-kind">${escapeHtml(linkTypeText(d.type) + lag)}</span>`;
+    const actions = ro ? '' : `<span class="dep-actions">`
+      + `<button type="button" class="dep-icon${editing ? ' active' : ''}" data-dep-edit title="${escapeHtml(t(editing ? 'deps.editDone' : 'deps.edit'))}">${editing ? '✓' : '✎'}</button>`
+      + `<button type="button" class="dep-icon dep-remove" data-dep-remove title="${escapeHtml(t('deps.remove'))}">🗑</button></span>`;
+    return `<li data-i="${i}">${name}${detail}${actions}</li>`;
+  }).join('');
+  list.querySelectorAll('li').forEach(li => {
+    const i = Number(li.dataset.i);
+    const d = links[i];
+    const select = li.querySelector('select');
+    if (select) {
+      select.value = d.type;
+      select.addEventListener('change', () => { d.type = select.value; });
+      const lag = li.querySelector('input');
+      lag.addEventListener('change', () => { d.lag = Math.round(Number(lag.value)) || 0; lag.value = d.lag; });
+    }
+    const edit = li.querySelector('[data-dep-edit]');
+    if (edit) edit.addEventListener('click', () => {
+      if (!editingLinks.delete(kind + d.id)) editingLinks.add(kind + d.id);
+      renderDeps();
+    });
+    const rm = li.querySelector('[data-dep-remove]');
+    if (rm) rm.addEventListener('click', () => { editingLinks.delete(kind + d.id); remove(i); renderDeps(); });
+    const a = li.querySelector('a');
+    if (a) a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); });
+  });
+}
+
+/** Choix dans une liste proposée : lien du type choisi, sans décalage, vers un prédécesseur ou un successeur. */
+function addLinkFromSearch(pred) {
+  const search = document.getElementById(pred ? 'inputDepSearch' : 'inputSuccSearch');
+  const choices = pred ? depChoices : succChoices;
   const text = search.value.trim();
   if (!text) return;
-  let id = depChoices.get(text);
+  let id = choices.get(text);
   if (!id) {
     // Saisie libre : le seul titre qui contient le texte tapé.
     const low = text.toLowerCase();
-    const hits = [...depChoices.entries()].filter(([k]) => k.toLowerCase().indexOf(low) >= 0);
+    const hits = [...choices.entries()].filter(([k]) => k.toLowerCase().indexOf(low) >= 0);
     if (hits.length === 1) id = hits[0][1];
     else { if (!hits.length) showToast(t('deps.noMatch'), true); return; }
   }
-  formDeps.push({ id, type: 'FS', lag: 0 });
+  const type = document.getElementById(pred ? 'inputPredType' : 'inputSuccType').value || 'FS';
+  if (pred) formDeps.push({ id, type, lag: 0 });
+  else {
+    const old = formSuccs.find(f => f.id === id); // retiré puis repris : on le ranime
+    if (old) Object.assign(old, { removed: false, type, lag: 0 });
+    else formSuccs.push({ id, type, lag: 0, removed: false });
+  }
   search.value = '';
   renderDeps();
   search.focus();
 }
 
 function wireDeps() {
-  const search = document.getElementById('inputDepSearch');
-  // Un clic dans la liste proposée remplit le champ d'une valeur exacte : on l'ajoute tout de suite.
-  search.addEventListener('input', () => { if (depChoices.has(search.value)) addDepFromSearch(); });
-  search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDepFromSearch(); } });
+  [['btnAddPred', 'predAddRow', 'inputPredType', 'inputDepSearch'], ['btnAddSucc', 'succAddRow', 'inputSuccType', 'inputSuccSearch']]
+    .forEach(([b, row, type, search]) => {
+      document.getElementById(b).addEventListener('click', () => {
+        const r = document.getElementById(row);
+        const select = document.getElementById(type);
+        if (!select.options.length) select.innerHTML = G().LINK_TYPES.map(k => `<option value="${k}">${escapeHtml(linkTypeText(k))}</option>`).join('');
+        if (r.hidden) select.value = 'FS';
+        r.hidden = false;
+        document.getElementById(search).focus();
+      });
+    });
+  [['inputDepSearch', true], ['inputSuccSearch', false]].forEach(([sid, pred]) => {
+    const search = document.getElementById(sid);
+    // Un clic dans la liste proposée remplit le champ d'une valeur exacte : on l'ajoute tout de suite.
+    search.addEventListener('input', () => { if ((pred ? depChoices : succChoices).has(search.value)) addLinkFromSearch(pred); });
+    search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addLinkFromSearch(pred); } });
+  });
 }
 
 function renderSubtasks() {
@@ -2246,16 +2348,20 @@ async function saveTask() {
     if (others.length && !confirm(t(inPlanning ? 'planning.cascadeOn' : 'planning.cascadeOff', { list: others.map(o => '« ' + o.title + ' »').join(', ') }))) return;
   }
   const parentChanged = parentId !== (parentOf(task) ? task.parentId : '');
+  const succUpdates = successorUpdates(id);
   // Enregistrement optimiste : la carte change tout de suite, le serveur suit en arrière-plan.
   closeTask();
   patchLocal(Object.assign({}, task, input, { parentId, inPlanning }));
+  succUpdates.forEach(u => { const x = tree.byId.get(u.id); if (x) patchLocal(Object.assign({}, x, { dependencies: u.dependencies })); });
   render();
   try {
     await createMissingTags(input.tags);
     const res = unwrapUpdate(await run('updateTask', code, id, input));
     if (parentChanged) await run('moveTask', code, id, parentId);
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
-    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : res.rescheduled ? t('gantt.rescheduled', { count: res.rescheduled }) : t('task.saved'));
+    let moved = res.rescheduled || 0;
+    for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies })).rescheduled || 0;
+    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }

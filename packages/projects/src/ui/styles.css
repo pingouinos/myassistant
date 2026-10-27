@@ -1670,17 +1670,32 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .deps-box summary { cursor: pointer; font-size: 14px; font-weight: 500; }
 .deps-box[open] summary { margin-bottom: 6px; }
 .deps-list { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
-.deps-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 70px auto; align-items: center; gap: 6px; font-size: 14px; }
+.deps-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 14px; padding: 2px 4px; border-radius: 6px; }
+.deps-list li:hover { background: #eaf2ff; }
 .deps-list li a { color: var(--trello-text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deps-list li a:hover { text-decoration: underline; }
 .deps-list li .dep-missing { color: var(--text-muted); font-style: italic; }
-.deps-list select, .deps-list input { width: auto; min-width: 0; padding: 3px 6px; }
-.deps-list .dep-remove { border: none; background: none; cursor: pointer; color: var(--text-muted); font-size: 16px; padding: 0 4px; }
-.deps-list .dep-remove:hover { color: #b91c1c; }
+.deps-list .dep-kind { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.deps-list .dep-edit { display: inline-flex; gap: 6px; }
+.deps-list .dep-edit select, .deps-list .dep-edit input { width: auto; min-width: 0; padding: 3px 6px; }
+.deps-list .dep-edit input { width: 64px; }
+.deps-list .dep-actions { display: inline-flex; gap: 2px; }
+.deps-list .dep-icon { border: none; background: none; cursor: pointer; color: var(--text-muted); font-size: 14px; padding: 2px 5px; border-radius: 4px; line-height: 1; }
+.deps-list .dep-icon:hover, .deps-list .dep-icon.active { background: #dbeafe; color: var(--trello-text); }
+.deps-list .dep-remove:hover { background: #fee2e2; }
 .deps-succ li { grid-template-columns: minmax(0, 1fr) auto; }
-.deps-succ .dep-kind { font-size: 12px; color: var(--text-muted); }
-.deps-sub label { display: block; margin: 6px 0 4px; font-size: 14px; font-weight: 500; }
-@media (max-width: 600px) { .deps-list li { grid-template-columns: minmax(0, 1fr) 70px auto; } .deps-list li > a, .deps-list li > .dep-missing { grid-column: 1 / -1; } .deps-succ li > a { grid-column: auto; } }
+.deps-box summary { display: flex; align-items: center; gap: 6px; }
+.deps-box summary::before { content: '▸'; font-size: 11px; color: var(--text-muted); }
+.deps-box[open] summary::before { content: '▾'; }
+.deps-box summary::-webkit-details-marker { display: none; }
+.deps-box summary { list-style: none; }
+.deps-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--trello-text); margin: 8px 0 4px; }
+.dep-add-btn { margin-left: auto; border: 1px solid #bfdbfe; background: #fff; color: var(--trello-blue); border-radius: 6px; width: 24px; height: 24px; line-height: 1; font-size: 16px; cursor: pointer; padding: 0; }
+.dep-add-btn:hover { background: #dbeafe; }
+.dep-add-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; margin: 2px 0 6px; }
+.dep-add-row select, .dep-add-row input { width: auto; min-width: 0; padding: 4px 6px; }
+.deps-sub label { display: block; margin: 4px 0 2px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+@media (max-width: 600px) { .deps-list li > a, .deps-list li > .dep-missing { grid-column: 1 / -1; } .deps-succ li > a { grid-column: auto; } }
 .check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; font-weight: 500; }
 .check-row input { width: auto; }
 .recurrence-box { border: 1px solid #e9d5ff; background: #faf5ff; border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; }
