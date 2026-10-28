@@ -31,7 +31,10 @@ import helpMd from './ui/help.md';
 import helpCss from './ui/help.css';
 // @ts-ignore
 import helpPageHtml from './ui/help.html';
+// @ts-ignore
+import releasesMd from './ui/releases.md';
 import { renderMarkdown } from './shared/markdown';
+import { latestRelease } from './shared/releases';
 import {
   ProjectCheck, ProjectInfo, ProjectInput, ProjectSettingsInput, SessionInfo,
   checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session,
@@ -69,6 +72,14 @@ function helpParts(): { doc: string; toc: string } {
   return helpCache;
 }
 
+let releasesCache: { html: string; latest: number } | null = null;
+
+/** Notes de version (ui/releases.md) rendues en HTML, et leur numéro le plus récent. */
+function releaseNotes(): { html: string; latest: number } {
+  if (!releasesCache) releasesCache = { html: renderMarkdown(String(releasesMd)).html, latest: latestRelease(String(releasesMd)) };
+  return releasesCache;
+}
+
 /** Remplit les emplacements du guide d'une page. */
 function withHelp(page: string): string {
   const help = helpParts();
@@ -84,6 +95,8 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   const boot = {
     build: BUILD_INFO.sha,
     buildDate: BUILD_INFO.date,
+    // Repère de la pastille « Nouveautés » : comparé à ce que le navigateur a déjà vu.
+    releasesLatest: releaseNotes().latest,
     appUrl: ScriptApp.getService().getUrl(),
     project: String(params.projet || params.project || ''),
     // `&carte=<id>` ouvre cette carte (lien de l'e-mail envoyé à son nouveau responsable).
@@ -118,6 +131,7 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   }
   // `<` échappé : la valeur vient de l'URL et finit dans un <script>.
   const page = withHelp(String(pageHtml))
+    .replace('/*__RELEASES__*/', () => releaseNotes().html)
     .replace('/*__CSS__*/', () => String(pageCss))
     .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
     .replace('/*__NETWORK_CSS__*/', () => String(networkCss))

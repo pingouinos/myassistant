@@ -66,6 +66,7 @@
           </div>
         </div>
         <label class="check-row" id="autoSyncRow" hidden><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
+        <button type="button" class="user-menu-releases" id="releasesButton"><span data-i18n="releases.title"></span><span class="releases-dot" aria-hidden="true"></span></button>
         <div class="user-menu-version build-version"></div>
       </div>
     </div>
@@ -354,6 +355,17 @@
       <nav class="help-toc" id="helpToc">/*__HELP_TOC__*/</nav>
       <article class="help-doc" id="helpDoc">/*__HELP__*/</article>
     </div>
+  </div>
+</div>
+
+<!-- Notes de version (ui/releases.md, rendu au doGet), ouvertes depuis le menu de l'avatar. -->
+<div class="modal-overlay" id="releasesModal">
+  <div class="modal modal-help modal-releases" role="dialog" aria-labelledby="releasesTitle">
+    <div class="modal-header">
+      <h2 id="releasesTitle" data-i18n="releases.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseReleases">&times;</button>
+    </div>
+    <article class="help-doc" id="releasesDoc">/*__RELEASES__*/</article>
   </div>
 </div>
 

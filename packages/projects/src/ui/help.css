@@ -35,3 +35,12 @@
 .help-page { height: 100vh; display: flex; flex-direction: column; }
 .help-page header { display: flex; align-items: center; justify-content: space-between; }
 .help-page .help-layout { flex: 1; min-height: 0; max-width: 1100px; width: calc(100% - 32px); margin: 16px auto; padding: 20px; box-sizing: border-box; background: #fff; border-radius: 12px; }
+/* Nouveautés (ui/releases.md) : une colonne, lignes arrivées depuis la dernière visite marquées. */
+.modal.modal-releases { max-width: 760px; }
+.modal-releases .help-doc h2:first-of-type { border-top: none; margin-top: 12px; }
+.help-doc li.release-new { background: #e9f2ff; border-radius: 4px; padding: 2px 6px; margin-left: -6px; }
+.user-menu-releases { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 6px 0; border: none; background: none; color: #0c66e4; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.user-menu-releases:hover { text-decoration: underline; }
+.releases-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #0c66e4; }
+.user-menu-releases.has-news .releases-dot { display: inline-block; }
+.user-anchor.has-news::after { content: ''; position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #0c66e4; box-shadow: 0 0 0 2px #fff; pointer-events: none; }
