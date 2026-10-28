@@ -106,7 +106,8 @@ function notifyNewOwners(p: OpenedProject, before: OwnerPerson[], task: TaskEnti
     try {
       sendAssignment({
         to: person.email, byName, projectCode: p.entry.code, projectName: p.entry.name, taskId: task.id, title: task.title,
-        due: task.due || task.end || '', appUrl: url, hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== 'none'
+        due: task.due || task.end || '', appUrl: url, hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== 'none',
+        projectColor: p.entry.color
       });
       sent.push(person.name || person.email);
     } catch (e) {

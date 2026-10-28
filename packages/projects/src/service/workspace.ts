@@ -536,17 +536,22 @@ export interface MemberSaveInput extends MemberInput {
 export const INVITATION_FAILED = 'Membre inscrit, mais l\'e-mail d\'invitation n\'est pas parti : ';
 
 export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
-  let invite: { name: string; code: string } | null = null;
+  let invite: { name: string; code: string; color: string; byName: string } | null = null;
   const next = changeMembers(code, (p, now) => {
     const email = normalizeEmail(input.email);
-    if (input.notify && !p.members.some(m => m.email === email)) invite = { name: p.entry.name, code: p.entry.code };
+    if (input.notify && !p.members.some(m => m.email === email)) {
+      const byUser = p.users.find(u => u.email === me());
+      invite = { name: p.entry.name, code: p.entry.code, color: p.entry.color, byName: (byUser && byUser.name) || '' };
+    }
     return upsertMember(p.members, p.users, input, now, me());
   });
-  const project = invite as { name: string; code: string } | null;
+  const project = invite as { name: string; code: string; color: string; byName: string } | null;
   if (project) {
     const added = next.find(m => m.email === normalizeEmail(input.email)) as Member;
     try {
-      sendInvitation({ to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), appUrl: appUrl() });
+      sendInvitation({
+        to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), byName: project.byName, projectColor: project.color, appUrl: appUrl()
+      });
     } catch (e) {
       throw new Error(INVITATION_FAILED + (e as Error).message);
     }
