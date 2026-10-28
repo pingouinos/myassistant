@@ -11,6 +11,14 @@ describe('invitationMessage', () => {
     expect(m.html).toContain('href="https://x/exec?projet=MIGR"');
     expect(m.html).toContain('Migration &lt;ERP&gt;');
     expect(m.html).not.toContain('<ERP>');
+    expect(m.html).toContain('href="https://x/exec?page=aide"');
+  });
+
+  it('names the inviter and shows the project colour, falling back on a safe one', () => {
+    const m = invitationMessage({ ...inv, byName: 'Ann Smith', projectColor: '#1f845a' });
+    expect(m.text).toContain('Ann Smith vous donne accès');
+    expect(m.html).toContain('background:#1f845a');
+    expect(invitationMessage({ ...inv, projectColor: 'red;x:1' }).html).not.toContain('red;x');
   });
 
   it('drops the link outside a web app', () => {

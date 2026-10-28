@@ -47,6 +47,65 @@ const ROLE_EN: Record<ProjectRole, string> = {
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
+// --- Mise en page des e-mails ---------------------------------------------------
+// Tableaux et styles en ligne : c'est ce que Gmail et Outlook affichent fidèlement
+// (pas de <style>, pas de SVG). Mêmes couleurs que l'appli (bleu #0c66e4 → violet #5e4db2).
+
+const DEFAULT_COLOR = '#0c66e4';
+const safeColor = (c: string): string => (/^#[0-9a-f]{6}$/i.test(String(c || '').trim()) ? String(c).trim() : DEFAULT_COLOR);
+
+/** Pastille du projet : point de sa couleur, nom, code. */
+function projectChip(name: string, code: string, color: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:4px 0 16px"><tr>`
+    + `<td style="background:#f1f2f4;border-radius:16px;padding:6px 12px;font-size:13px;color:#172b4d">`
+    + `<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${safeColor(color)};margin-right:6px;vertical-align:middle"></span>`
+    + `<b style="vertical-align:middle">${esc(name)}</b> <span style="color:#626f86;vertical-align:middle">· ${esc(code)}</span></td></tr></table>`;
+}
+
+function pill(text: string, color: string): string {
+  return `<span style="display:inline-block;padding:3px 10px;border-radius:12px;background:${color}1f;color:${color};font-size:12px;font-weight:bold">${esc(text)}</span>`;
+}
+
+function button(label: string, href: string): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 6px"><tr>`
+    + `<td style="border-radius:8px;background:#0c66e4"><a href="${esc(href)}" style="display:inline-block;padding:11px 22px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;border-radius:8px">${esc(label)}</a></td></tr></table>`;
+}
+
+interface MailLayout {
+  /** Petit titre en capitales au-dessus du titre. */
+  eyebrow: string;
+  title: string;
+  /** Corps HTML déjà échappé. */
+  body: string;
+  /** Bas de page (texte simple), une ligne par entrée. */
+  footer: string[];
+  /** Lien vers le guide (`?page=aide`), vide hors webapp. */
+  help: string;
+}
+
+function layout(m: MailLayout): string {
+  return `<div style="margin:0;padding:24px 12px;background:#f4f5f7">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;border-collapse:separate;font-family:Arial,Helvetica,sans-serif;color:#172b4d">`
+    + `<tr><td style="background:#0c66e4;background-image:linear-gradient(135deg,#0c66e4 0%,#5e4db2 100%);border-radius:12px 12px 0 0;padding:16px 24px;color:#ffffff;font-size:16px;font-weight:bold">`
+    + `<span style="display:inline-block;width:18px;height:18px;border:2px solid #ffffff;border-radius:4px;vertical-align:middle;margin-right:8px"></span>`
+    + `<span style="vertical-align:middle">MyAssistant</span> <span style="vertical-align:middle;font-weight:normal;opacity:0.8">· Projects</span></td></tr>`
+    + `<tr><td style="background:#ffffff;padding:24px;font-size:14px;line-height:1.5">`
+    + `<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold">${esc(m.eyebrow)}</div>`
+    + `<div style="font-size:20px;font-weight:bold;margin:4px 0 12px">${esc(m.title)}</div>`
+    + m.body
+    + `</td></tr>`
+    + `<tr><td style="background:#ffffff;border-top:1px solid #ebecf0;border-radius:0 0 12px 12px;padding:14px 24px;font-size:12px;color:#626f86;line-height:1.5">`
+    + m.footer.map(l => esc(l)).concat(m.help ? [`<a href="${esc(m.help)}" style="color:#626f86">Guide d'utilisation</a>`] : []).join('<br>')
+    + `</td></tr></table></div>`;
+}
+
+const ROLE_COLORS: Record<ProjectRole, string> = { admin: '#ae2e24', editor: '#0c66e4', viewer: '#216e4e' };
+const ROLE_NAME_FR: Record<ProjectRole, string> = { admin: 'Administrateur', editor: 'Éditeur', viewer: 'Lecteur' };
+const ROLE_NAME_EN: Record<ProjectRole, string> = { admin: 'Admin', editor: 'Editor', viewer: 'Viewer' };
+
+/** `…/exec?page=aide`, vide hors webapp. */
+const helpLink = (appUrl: string): string => (appUrl ? appUrl + (appUrl.indexOf('?') >= 0 ? '&' : '?') + 'page=aide' : '');
+
 export interface Invitation {
   to: string;
   projectCode: string;
@@ -54,6 +113,10 @@ export interface Invitation {
   role: ProjectRole;
   /** Adresse de l'admin qui ajoute le membre ; l'e-mail part de son compte. */
   by: string;
+  /** Son nom (onglet Users), à défaut son adresse. */
+  byName?: string;
+  /** Couleur du projet (#rrggbb), pour la pastille. */
+  projectColor?: string;
   /** Adresse de l'appli (`…/exec`), vide hors webapp. */
   appUrl: string;
 }
@@ -61,30 +124,45 @@ export interface Invitation {
 /** Sujet et corps (texte et HTML), en français puis en anglais. */
 export function invitationMessage(inv: Invitation): { subject: string; text: string; html: string } {
   const link = inv.appUrl ? inv.appUrl + (inv.appUrl.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(inv.projectCode) : '';
+  const who = inv.byName || inv.by;
   const subject = `[MyAssistant] Accès au projet « ${inv.projectName} » / Access to project "${inv.projectName}"`;
   const fr = [
     'Bonjour,',
-    `${inv.by} vous donne accès au projet « ${inv.projectName} » (${inv.projectCode}) dans MyAssistant-Projects.`,
+    `${who} vous donne accès au projet « ${inv.projectName} » (${inv.projectCode}) dans MyAssistant-Projects.`,
     'Votre rôle : ' + ROLE_FR[inv.role],
     link ? 'Ouvrir le projet : ' + link : '',
     'Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.'
   ].filter(Boolean);
   const en = [
     'Hello,',
-    `${inv.by} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
+    `${who} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
     'Your role: ' + ROLE_EN[inv.role],
     link ? 'Open the project: ' + link : '',
     'The project\'s Google Sheets workbook is shared with you too; please use the app rather than the sheet.'
   ].filter(Boolean);
   const text = fr.join('\n\n') + '\n\n—\n\n' + en.join('\n\n');
-  const para = (lines: string[]) => lines.map(l => {
-    if (link && l.endsWith(link)) {
-      const label = l.slice(0, l.length - link.length).replace(/ : $|: $/, '');
-      return `<p><a href="${esc(link)}" style="display:inline-block;padding:8px 14px;background:#0c66e4;color:#fff;border-radius:6px;text-decoration:none">${esc(label)}</a></p>`;
-    }
-    return `<p>${esc(l)}</p>`;
-  }).join('');
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#172b4d">${para(fr)}<hr style="border:0;border-top:1px solid #dfe1e6;margin:18px 0">${para(en)}</div>`;
+
+  const color = ROLE_COLORS[inv.role];
+  const roleLine = (name: string, detail: string) =>
+    `<p style="margin:0 0 4px">${pill(name, color)} <span style="color:#44546f">${esc(detail.slice(detail.indexOf(':') + 1).trim())}</span></p>`;
+  const body = `<p style="margin:0 0 12px">${esc(`${who} vous donne accès à ce projet dans MyAssistant-Projects :`)}</p>`
+    + projectChip(inv.projectName, inv.projectCode, inv.projectColor || '')
+    + roleLine(ROLE_NAME_FR[inv.role], ROLE_FR[inv.role])
+    + (link ? button('Ouvrir le projet', link) : '')
+    + `<p style="margin:12px 0 0;color:#626f86;font-size:13px">${esc('Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.')}</p>`
+    + `<div style="border-top:1px solid #ebecf0;margin:22px 0 16px"></div>`
+    + `<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold;margin-bottom:6px">English</div>`
+    + `<p style="margin:0 0 8px">${esc(`${who} gave you access to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`)}</p>`
+    + roleLine(ROLE_NAME_EN[inv.role], ROLE_EN[inv.role])
+    + (link ? `<p style="margin:10px 0 0"><a href="${esc(link)}" style="color:#0c66e4;font-weight:bold">Open the project →</a></p>` : '');
+  const help = helpLink(inv.appUrl);
+  const html = layout({
+    eyebrow: 'Invitation',
+    title: inv.projectName,
+    body,
+    footer: [`Envoyé depuis MyAssistant-Projects par ${who}.`],
+    help
+  });
   return { subject, text, html };
 }
 
@@ -111,6 +189,8 @@ export interface Assignment {
   appUrl: string;
   /** Le destinataire peut-il ouvrir le projet ? Sinon l'e-mail le lui dit. */
   hasAccess: boolean;
+  /** Couleur du projet (#rrggbb), pour la pastille. */
+  projectColor?: string;
 }
 
 /** Lien direct vers une carte : `…/exec?projet=CODE&carte=ID`, vide hors webapp. */
@@ -136,10 +216,20 @@ export function assignmentMessage(a: Assignment): { subject: string; text: strin
     a.hasAccess ? '' : `Vous n'êtes pas encore membre de ce projet : demandez l'accès à ${a.byName} ou à un administrateur.`
   ].filter(Boolean);
   const text = lines.join('\n\n') + (link ? '\n\nOuvrir la carte : ' + link : '');
-  const button = link
-    ? `<p><a href="${esc(link)}" style="display:inline-block;padding:8px 14px;background:#0c66e4;color:#fff;border-radius:6px;text-decoration:none">Ouvrir la carte</a></p>`
-    : '';
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#172b4d">${lines.map(l => `<p>${esc(l)}</p>`).join('')}${button}</div>`;
+  const body = `<p style="margin:0 0 12px">${esc(`${a.byName} vous a confié cette carte du projet :`)}</p>`
+    + projectChip(a.projectName, a.projectCode, a.projectColor || '')
+    + `<p style="margin:0">${due ? pill('Échéance ' + due, '#a54800') : pill('Pas d\'échéance', '#626f86')}</p>`
+    + (a.hasAccess ? '' : `<p style="margin:14px 0 0;padding:10px 12px;background:#fff7d6;border-radius:6px;color:#7f5f01">${esc(`Vous n'êtes pas encore membre de ce projet : demandez l'accès à ${a.byName} ou à un administrateur.`)}</p>`)
+    + (link ? button('Ouvrir la carte', link) : '');
+  const help = helpLink(a.appUrl);
+  const html = layout({
+    eyebrow: 'Carte confiée',
+    title: a.title,
+    body,
+    footer: [`Envoyé depuis MyAssistant-Projects par ${a.byName}.`
+      + (a.hasAccess ? ' La carte apparaîtra aussi dans votre Google Tasks quand vous synchroniserez.' : '')],
+    help
+  });
   return { subject, text, html };
 }
 
