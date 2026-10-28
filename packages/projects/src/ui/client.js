@@ -73,7 +73,7 @@ const STRINGS = {
     'cf.none': 'Aucun champ pour ce projet : ajoute le premier avec +.',
     'cf.namePlaceholder': 'Nom du champ', 'cf.optionsPlaceholder': 'Valeurs, séparées par des virgules',
     'cf.create': 'Ajouter', 'cf.created': 'Champ « {name} » ajouté.',
-    'cf.off': 'Retirer ce champ de la carte (sa valeur est effacée)'
+    'cf.off': 'Retirer ce champ de la carte (sa valeur est effacée)',
     'cf.showFieldPick': 'Afficher un champ…',
     'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case à cocher',
     'deps.title': 'Prédécesseurs',
@@ -345,7 +345,7 @@ const STRINGS = {
     'cf.none': 'No field in this project yet: add the first one with +.',
     'cf.namePlaceholder': 'Field name', 'cf.optionsPlaceholder': 'Values, comma-separated',
     'cf.create': 'Add', 'cf.created': 'Field "{name}" added.',
-    'cf.off': 'Remove this field from the card (its value is cleared)'
+    'cf.off': 'Remove this field from the card (its value is cleared)',
     'cf.showFieldPick': 'Show a field…',
     'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'deps.title': 'Predecessors',
