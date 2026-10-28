@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chipCell, cleanOwners, ownersFromText, planOwnerChips } from './owners';
+import { chipCell, cleanOwners, ownersFromText, planOwnerChips, addedOwners } from './owners';
 
 const DIANA = { name: 'Diana Andronachi', email: 'diana@example.com' };
 
@@ -39,5 +39,14 @@ describe('planOwnerChips', () => {
   it('adopts chips added by hand in the Sheet', () => {
     expect(planOwnerChips([{ id: 'A', people: [DIANA], chipEmails: ['diana@example.com', 'paul@example.com'] }]).adopt)
       .toEqual([{ id: 'A', people: [DIANA, { name: 'paul@example.com', email: 'paul@example.com' }] }]);
+  });
+});
+
+describe('addedOwners', () => {
+  it('keeps new people with an e-mail, not oneself', () => {
+    const a = { name: 'A', email: 'a@x.com' };
+    const b = { name: 'B', email: 'B@x.com' };
+    expect(addedOwners([a], [a, b, { name: 'Me', email: 'me@x.com' }, { name: 'Free', email: '' }], 'ME@x.com')).toEqual([b]);
+    expect(addedOwners([{ name: 'B', email: 'b@x.com' }], [b], '')).toEqual([]);
   });
 });

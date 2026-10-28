@@ -269,6 +269,47 @@ describe('domain read (D-036)', () => {
   });
 });
 
+describe('owner e-mails', () => {
+  const paul = { name: 'Paul', email: PAUL };
+  const vera = { name: 'Vera', email: VERA };
+
+  it('e-mails each owner added by someone else, once, with a link to the card', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    saveUser({ email: ANN, name: 'Ann Admin', role: 'admin' });
+    gas.mails = [];
+    const task = createTask(code, { title: 'Recette', origin: 'kanban', due: '2026-11-30', owners: [paul, { name: 'Ann', email: ANN }, { name: 'Bob', email: '' }] });
+    expect(gas.mails.map(m => [m.from, m.to])).toEqual([[ANN, PAUL]]);
+    expect(gas.mails[0].subject).toBe('[MyAssistant] Ann Admin vous a confié « Recette »');
+    expect(gas.mails[0].body).toContain('30/11/2026');
+    expect(gas.mails[0].body).toContain(`https://script.google.com/macros/s/APP/exec?projet=MIGR&carte=${task.id}`);
+    expect(gas.mails[0].body).not.toContain('pas encore membre');
+
+    gas.mails = [];
+    expect(updateTask(code, task.id, { title: 'Recette v2', owners: [paul] }).notified).toBeUndefined();
+    expect(updateTask(code, task.id, { priority: 'P1' }).notified).toBeUndefined();
+    expect(gas.mails).toEqual([]);
+    expect(updateTask(code, task.id, { owners: [paul, vera] }).notified).toEqual(['Vera']);
+    expect(gas.mails.map(m => m.to)).toEqual([VERA]);
+  });
+
+  it('tells an owner outside the project, and never fails the save on a mail error', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const task = createTask(code, { title: 'Audit', origin: 'kanban' });
+    gas.mails = [];
+    updateTask(code, task.id, { owners: [{ name: 'Zoé', email: 'zoe@corp.com' }] });
+    expect(gas.mails[0].from).toBe(PAUL);
+    expect(gas.mails[0].body).toContain('Vous n\'êtes pas encore membre de ce projet');
+
+    const send = (globalThis as unknown as { MailApp: { sendEmail: unknown } }).MailApp;
+    send.sendEmail = () => { throw new Error('quota'); };
+    const res = updateTask(code, task.id, { owners: [vera] });
+    expect(res.notified).toBeUndefined();
+    expect(getBoard(code).tasks.find(t => t.id === task.id)!.owners).toEqual([vera]);
+  });
+});
+
 describe('tasks', () => {
   it('builds the tree with the planning rules', () => {
     const code = setUpProject();

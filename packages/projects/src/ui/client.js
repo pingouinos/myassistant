@@ -114,6 +114,8 @@ const STRINGS = {
     'task.newTitle': 'Nouvelle carte',
     'task.created': 'Carte créée.',
     'task.saved': 'Carte enregistrée.',
+    'task.notified': 'Carte enregistrée ; e-mail envoyé à {list}.',
+    'task.unknownCard': 'Cette carte n\'existe plus dans le projet.',
     'task.deleted': 'Carte supprimée.',
     'task.deleteConfirm': 'Supprimer « {title} » ?',
     'task.deleteConfirmBranch': 'Supprimer « {title} » et ses {n} sous-tâches ?',
@@ -387,6 +389,8 @@ const STRINGS = {
     'task.newTitle': 'New card',
     'task.created': 'Card created.',
     'task.saved': 'Card saved.',
+    'task.notified': 'Card saved; e-mail sent to {list}.',
+    'task.unknownCard': 'This card no longer exists in the project.',
     'task.deleted': 'Card deleted.',
     'task.deleteConfirm': 'Delete "{title}"?',
     'task.deleteConfirmBranch': 'Delete "{title}" and its {n} subtasks?',
@@ -795,8 +799,16 @@ function onSession(s) {
   const known = code => s.projects.some(p => p.code === code);
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
+  // `&carte=ID` (lien de l'e-mail envoyé au responsable) ouvre cette carte une fois le tableau chargé.
+  const card = !EMBED && code === wanted ? String((typeof BOOT !== 'undefined' && BOOT.card) || '') : '';
   // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
-  openProject(code).then(() => { if (!EMBED && isTasksEditor(s)) refreshInboxCount(); });
+  openProject(code).then(() => {
+    if (card && board && board.project.code === code) {
+      if (tree.byId.has(card)) openTask(card);
+      else showToast(t('task.unknownCard'), true);
+    }
+    if (!EMBED && isTasksEditor(s)) refreshInboxCount();
+  });
 }
 
 /** Mode intégré : l'en-tête disparaît, un lien discret ouvre l'appli complète dans un onglet. */
@@ -2565,7 +2577,8 @@ async function saveTask() {
     if (planningChanged) await run('setInPlanning', code, id, inPlanning);
     let moved = res.rescheduled || 0;
     for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies })).rescheduled || 0;
-    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved }) : t('task.saved'));
+    showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved })
+      : res.notified ? t('task.notified', { list: res.notified.join(', ') }) : t('task.saved'));
   } catch (err) {
     failure(err);
   }

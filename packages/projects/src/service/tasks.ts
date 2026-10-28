@@ -8,7 +8,7 @@ import { SheetRepository } from '@myassistant/core';
 import { canEdit } from '../model/access';
 import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
-  inputToPatch, isDone, isLocked, toNode, toPayload, trackedChanges, withPlannedDeadline
+  inputToPatch, isDone, isLocked, ownersOf, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
 import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
 import {
@@ -20,7 +20,7 @@ import { depIds, isRelative, normalizeDeps } from '../model/deps';
 import { WorkCalendar } from '../model/calendar';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
-import { ProjectInfo, calendarOf, info, me, openProject } from './workspace';
+import { OpenedProject, ProjectInfo, appUrl, calendarOf, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
 import { LeftGoogleTask, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
 import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDates, occurrenceEnd, planSeries } from '../model/recurrence';
@@ -28,6 +28,9 @@ import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
 import { readFields } from './fields';
 import { NewTaskRow, branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
+import { OwnerPerson, addedOwners } from '../shared/owners';
+import { projectRoleOf } from '../model/access';
+import { sendAssignment } from './notify';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -79,10 +82,38 @@ function fieldsPatch(input: TaskInput, current: TaskEntity | undefined, fields: 
 }
 
 /** Ouvre le projet et exige le droit d'écrire. */
-function editable(code: unknown): { workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
+function editable(code: unknown): { p: OpenedProject; workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
   const p = openProject(code);
   if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
-  return { workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };
+  return { p, workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };
+}
+
+/**
+ * Prévient par e-mail chaque personne devenue responsable de la carte (avec
+ * une adresse, pas soi-même) : Google Tasks ne sait pas assigner une tâche à
+ * quelqu'un d'autre. Un échec d'envoi n'annule pas l'enregistrement. Renvoie
+ * les noms des personnes prévenues.
+ */
+function notifyNewOwners(p: OpenedProject, before: OwnerPerson[], task: TaskEntity): string[] {
+  const self = me();
+  const added = addedOwners(before, ownersOf(task), self);
+  if (!added.length) return [];
+  const byUser = p.users.find(u => u.email === self);
+  const byName = (byUser && byUser.name) || self;
+  const url = appUrl();
+  const sent: string[] = [];
+  added.forEach(person => {
+    try {
+      sendAssignment({
+        to: person.email, byName, projectCode: p.entry.code, projectName: p.entry.name, taskId: task.id, title: task.title,
+        due: task.due || task.end || '', appUrl: url, hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== 'none'
+      });
+      sent.push(person.name || person.email);
+    } catch (e) {
+      console.warn(`E-mail à ${person.email} non envoyé : ${(e as Error).message}`);
+    }
+  });
+  return sent;
 }
 
 export interface Tag {
@@ -159,8 +190,8 @@ export interface NewTaskInput extends TaskInput {
 
 export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
-  const { workbookId, ss, cal } = editable(code);
-  return withLock(workbookId, () => {
+  const { p, workbookId, ss, cal } = editable(code);
+  const saved = withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const parentId = String(input.parentId || '').trim();
@@ -193,8 +224,11 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     const placed = created.dependencies && created.dependencies.length ? reschedule(repo, created, true, by, cal) : { log: [], count: 0, self: undefined };
     log.push(...placed.log);
     logChanges(workbookId, log);
-    return toPayload(placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created);
+    return placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created;
   });
+  // Hors du verrou : l'envoi des e-mails ne bloque pas les autres utilisateurs.
+  notifyNewOwners(p, [], saved);
+  return toPayload(saved);
 }
 
 export interface TaskUpdate {
@@ -203,6 +237,8 @@ export interface TaskUpdate {
   occurrences?: number;
   /** Tâches dépendantes reportées par ce changement (model/schedule.ts). */
   rescheduled?: number;
+  /** Nouveaux responsables prévenus par e-mail. */
+  notified?: string[];
 }
 
 /**
@@ -212,11 +248,14 @@ export interface TaskUpdate {
  * ordinaire, ses sous-tâches restent.
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
-  const { workbookId, ss, cal } = editable(code);
-  return withLock(workbookId, () => {
+  const { p, workbookId, ss, cal } = editable(code);
+  let ownersBefore: OwnerPerson[] = [];
+  let saved: TaskEntity | null = null;
+  const res = withLock(workbookId, (): TaskUpdate => {
     const repo = tasksRepo(workbookId);
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
+    ownersBefore = ownersOf(current);
     const { parentId: _p, inPlanning: _i, ...rest } = input;
     const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
     const all = repo.findAll();
@@ -268,8 +307,12 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const res: TaskUpdate = { task: toPayload(updated) };
     if (rule) res.occurrences = repo.findAll().filter(t => isOccurrenceMark(t.recurrence) && t.recurrence.series === id).length;
     if (pushed.count) res.rescheduled = pushed.count;
+    if (Object.prototype.hasOwnProperty.call(input, 'owners')) saved = updated;
     return res;
   });
+  const notified = saved ? notifyNewOwners(p, ownersBefore, saved) : [];
+  if (notified.length) res.notified = notified;
+  return res;
 }
 
 // --- Séries (tâches récurrentes, D-033) ----------------------------------------

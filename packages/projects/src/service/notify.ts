@@ -93,3 +93,58 @@ export function sendInvitation(inv: Invitation): void {
   const m = invitationMessage(inv);
   MailApp.sendEmail({ to: inv.to, subject: m.subject, body: m.text, htmlBody: m.html, name: 'MyAssistant-Projects' });
 }
+
+// --- Carte confiée à quelqu'un ------------------------------------------------
+// L'API Google Tasks ne sait pas assigner une tâche à une autre personne : quand
+// quelqu'un d'autre que soi devient responsable d'une carte, il reçoit un e-mail.
+
+export interface Assignment {
+  to: string;
+  /** Nom (ou adresse) de qui confie la carte ; l'e-mail part de son compte. */
+  byName: string;
+  projectCode: string;
+  projectName: string;
+  taskId: string;
+  title: string;
+  /** Échéance ISO (aaaa-mm-jj), vide s'il n'y en a pas. */
+  due: string;
+  appUrl: string;
+  /** Le destinataire peut-il ouvrir le projet ? Sinon l'e-mail le lui dit. */
+  hasAccess: boolean;
+}
+
+/** Lien direct vers une carte : `…/exec?projet=CODE&carte=ID`, vide hors webapp. */
+export function cardLink(appUrl: string, projectCode: string, taskId: string): string {
+  if (!appUrl) return '';
+  return appUrl + (appUrl.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(projectCode) + '&carte=' + encodeURIComponent(taskId);
+}
+
+const frDate = (iso: string): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+};
+
+/** Sujet et corps (texte et HTML), en français. */
+export function assignmentMessage(a: Assignment): { subject: string; text: string; html: string } {
+  const link = cardLink(a.appUrl, a.projectCode, a.taskId);
+  const due = frDate(a.due);
+  const subject = `[MyAssistant] ${a.byName} vous a confié « ${a.title} »`;
+  const lines = [
+    'Bonjour,',
+    `${a.byName} vous a confié la carte « ${a.title} » du projet « ${a.projectName} » (${a.projectCode}).`,
+    due ? 'Échéance : ' + due : 'Pas d\'échéance pour l\'instant.',
+    a.hasAccess ? '' : `Vous n'êtes pas encore membre de ce projet : demandez l'accès à ${a.byName} ou à un administrateur.`
+  ].filter(Boolean);
+  const text = lines.join('\n\n') + (link ? '\n\nOuvrir la carte : ' + link : '');
+  const button = link
+    ? `<p><a href="${esc(link)}" style="display:inline-block;padding:8px 14px;background:#0c66e4;color:#fff;border-radius:6px;text-decoration:none">Ouvrir la carte</a></p>`
+    : '';
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#172b4d">${lines.map(l => `<p>${esc(l)}</p>`).join('')}${button}</div>`;
+  return { subject, text, html };
+}
+
+/** Envoie l'e-mail depuis le compte de la personne connectée. */
+export function sendAssignment(a: Assignment): void {
+  const m = assignmentMessage(a);
+  MailApp.sendEmail({ to: a.to, subject: m.subject, body: m.text, htmlBody: m.html, name: 'MyAssistant-Projects' });
+}

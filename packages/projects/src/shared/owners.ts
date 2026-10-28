@@ -37,6 +37,19 @@ export function ownersFromText(text: string): OwnerPerson[] {
   return String(text || '').split(/[,;]/).map(v => v.trim()).filter(Boolean).map(name => ({ name, email: '' }));
 }
 
+/** Personnes avec email présentes dans `after` mais pas dans `before`, sauf `self`. */
+export function addedOwners(before: OwnerPerson[], after: OwnerPerson[], self: string): OwnerPerson[] {
+  const key = (e: string) => String(e || '').trim().toLowerCase();
+  const had = new Set(before.map(p => key(p.email)).filter(Boolean));
+  const seen = new Set<string>();
+  return after.filter(p => {
+    const e = key(p.email);
+    if (!e || e === key(self) || had.has(e) || seen.has(e)) return false;
+    seen.add(e);
+    return true;
+  });
+}
+
 export function ownerText(people: OwnerPerson[]): string {
   return people.map(p => p.name).join(', ');
 }
