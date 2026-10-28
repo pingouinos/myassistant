@@ -278,7 +278,18 @@ const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'];
 
 const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');
 
+/** Build déployé (commit et date du bundle), pour vérifier qu'on a collé le bon. */
+function showBuildVersion() {
+  const sha = typeof BOOT !== 'undefined' && BOOT.build ? String(BOOT.build) : '';
+  const date = typeof BOOT !== 'undefined' && BOOT.buildDate ? String(BOOT.buildDate) : '';
+  document.querySelectorAll('.build-version').forEach(el => {
+    el.textContent = sha ? 'Build ' + sha + (date ? ' · ' + date.slice(0, 10) : '') : '';
+    el.title = date ? date.replace('T', ' ').slice(0, 16) + ' UTC' : '';
+  });
+}
+
 function boot() {
+  showBuildVersion();
   applyTranslations();
   document.getElementById('backLink').href = appUrl();
   document.getElementById('helpLink').href = appUrl({ page: 'aide' });

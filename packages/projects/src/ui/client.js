@@ -760,6 +760,7 @@ function isDone(task) {
 // --- Démarrage ------------------------------------------------------------------
 
 function boot() {
+  showBuildVersion();
   if (EMBED) setupEmbed();
   applyTranslations();
   fillStateSelect();
@@ -797,6 +798,16 @@ function onSession(s) {
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
   // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
   openProject(code).then(() => { if (!EMBED && isTasksEditor(s)) refreshInboxCount(); });
+}
+
+/** Build déployé (commit et date du bundle), pour vérifier qu'on a collé le bon. */
+function showBuildVersion() {
+  const sha = typeof BOOT !== 'undefined' && BOOT.build ? String(BOOT.build) : '';
+  const date = typeof BOOT !== 'undefined' && BOOT.buildDate ? String(BOOT.buildDate) : '';
+  document.querySelectorAll('.build-version').forEach(el => {
+    el.textContent = sha ? 'Build ' + sha + (date ? ' · ' + date.slice(0, 10) : '') : '';
+    el.title = date ? date.replace('T', ' ').slice(0, 16) + ' UTC' : '';
+  });
 }
 
 /** Mode intégré : l'en-tête disparaît, un lien discret ouvre l'appli complète dans un onglet. */

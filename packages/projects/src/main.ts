@@ -83,6 +83,7 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   const params = (e && e.parameter) || {};
   const boot = {
     build: BUILD_INFO.sha,
+    buildDate: BUILD_INFO.date,
     appUrl: ScriptApp.getService().getUrl(),
     project: String(params.projet || params.project || ''),
     // `?vue=gantt` ouvre sur cette vue ; `&embed=1` n'affiche qu'elle, en lecture, pour l'intégrer (Google Sites).
