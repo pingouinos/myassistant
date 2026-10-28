@@ -180,6 +180,42 @@ describe('workspace', () => {
   });
 });
 
+describe('member invitations', () => {
+  it('shares without Google\'s e-mail and sends the app\'s invitation only when asked', () => {
+    gas.as(ANN);
+    install();
+    [PAUL, VERA, EVE].forEach(email => saveUser({ email, role: 'member' }));
+    createProject({ code: 'migr', name: 'Migration' });
+    gas.mails = [];
+    saveMember('MIGR', { email: PAUL, role: 'editor', notify: true });
+    saveMember('MIGR', { email: VERA, role: 'viewer' });
+    saveMember('MIGR', { email: PAUL, role: 'viewer', notify: true }); // changement de rôle : pas de nouvel e-mail
+    expect(gas.googleShareMails).toEqual([]);
+    expect(gas.mails.map(m => [m.from, m.to])).toEqual([[ANN, PAUL]]);
+    expect(gas.mails[0].subject).toContain('Migration');
+    expect(gas.mails[0].body).toContain('Éditeur');
+    expect(gas.mails[0].body).toContain('https://script.google.com/macros/s/APP/exec?projet=MIGR');
+    const wb = gas.book(getProjectBookId('MIGR'));
+    expect([wb.viewers.has(PAUL), wb.editors.has(PAUL), wb.viewers.has(VERA)]).toEqual([true, false, true]);
+  });
+
+  it('falls back to DriveApp (and Google\'s e-mail) without the Drive advanced service', () => {
+    gas.driveService = false;
+    gas.install();
+    gas.as(ANN);
+    install();
+    saveUser({ email: PAUL, role: 'member' });
+    createProject({ code: 'migr', name: 'Migration' });
+    saveMember('MIGR', { email: PAUL, role: 'editor' });
+    expect(gas.googleShareMails).toEqual([PAUL, PAUL]);
+    expect(gas.book(getProjectBookId('MIGR')).editors.has(PAUL)).toBe(true);
+  });
+});
+
+function getProjectBookId(code: string): string {
+  return getProject(code).workbookUrl.split('/d/')[1];
+}
+
 describe('domain read (D-036)', () => {
   const OUT = 'out@corp.com'; // du domaine, inscrit nulle part
 

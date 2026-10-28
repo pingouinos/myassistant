@@ -11,6 +11,11 @@
         "userSymbol": "People",
         "serviceId": "peopleapi",
         "version": "v1"
+      },
+      {
+        "userSymbol": "Drive",
+        "serviceId": "drive",
+        "version": "v3"
       }
     ]
   },
@@ -21,7 +26,8 @@
     "https://www.googleapis.com/auth/userinfo.profile",
     "https://www.googleapis.com/auth/directory.readonly",
     "https://www.googleapis.com/auth/tasks",
-    "https://www.googleapis.com/auth/script.scriptapp"
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/script.send_mail"
   ],
   "exceptionLogging": "STACKDRIVER",
   "runtimeVersion": "V8",

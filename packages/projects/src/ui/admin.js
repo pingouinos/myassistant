@@ -27,6 +27,8 @@ const STRINGS = {
     'admin.notManager': 'Seuls les admins de ce projet voient et gèrent ses membres.',
     'admin.noMembers': 'Aucun membre pour l\'instant.',
     'admin.addMember': 'Inscrire',
+    'admin.notify': 'Envoyer une invitation',
+    'admin.notifyTitle': 'Un e-mail de ta part : le projet, son rôle et le lien direct vers l\'appli. Sans cette case, aucun e-mail ne part.',
     'admin.pickUser': 'Utilisateur…',
     'admin.noUserLeft': 'Tous les utilisateurs actifs sont déjà membres.',
     'admin.remove': 'Retirer',
@@ -113,6 +115,8 @@ const STRINGS = {
     'admin.notManager': 'Only this project\'s admins see and manage its members.',
     'admin.noMembers': 'No members yet.',
     'admin.addMember': 'Add',
+    'admin.notify': 'Send an invitation',
+    'admin.notifyTitle': 'An e-mail from you: the project, their role and a direct link to the app. Unchecked, no e-mail is sent.',
     'admin.pickUser': 'User…',
     'admin.noUserLeft': 'Every active user is already a member.',
     'admin.remove': 'Remove',
@@ -451,8 +455,13 @@ function renderMemberChoices() {
     : `<option value="">${escapeHtml(t('admin.noUserLeft'))}</option>`;
 }
 
-function saveMember(email, role) {
-  return run('saveMember', selected.code, { email, role }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => { failure(err); renderMembers(); });
+function saveMember(email, role, notify) {
+  const code = selected.code;
+  return run('saveMember', code, { email, role, notify: !!notify }).then(list => { selected.members = list; renderMembers(); showToast(t('admin.saved')); }, err => {
+    failure(err);
+    // L'invitation a pu échouer après l'inscription : on relit la liste.
+    run('getProject', code).then(p => { if (selected && selected.code === code) { selected.members = p.members; renderMembers(); } }, () => renderMembers());
+  });
 }
 
 // --- Couleurs -------------------------------------------------------------------
@@ -743,7 +752,7 @@ function wire() {
     const btn = e.target.querySelector('button');
     if (!email || btn.disabled) return;
     setBusy(btn, true);
-    saveMember(email, document.getElementById('newMemberRole').value).then(() => setBusy(btn, false));
+    saveMember(email, document.getElementById('newMemberRole').value, document.getElementById('newMemberNotify').checked).then(() => setBusy(btn, false));
   });
   document.getElementById('tagForm').addEventListener('submit', addTag);
   document.getElementById('fieldForm').addEventListener('submit', addField);

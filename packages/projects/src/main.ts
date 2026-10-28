@@ -34,9 +34,10 @@ import helpPageHtml from './ui/help.html';
 import { renderMarkdown } from './shared/markdown';
 import {
   ProjectCheck, ProjectInfo, ProjectInput, ProjectSettingsInput, SessionInfo,
-  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session
+  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session,
+  MemberSaveInput
 } from './service/workspace';
-import { AppUser, Member, MemberInput, UserInput } from './model/access';
+import { AppUser, Member, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
@@ -150,7 +151,7 @@ export const api = {
   saveProjectSettings(code: string, input: ProjectSettingsInput): ProjectInfo {
     return saveProjectSettings(code, input || {});
   },
-  saveMember(code: string, input: MemberInput): Member[] {
+  saveMember(code: string, input: MemberSaveInput): Member[] {
     return saveMember(code, input);
   },
   deleteMember(code: string, email: string): Member[] {
