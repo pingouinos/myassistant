@@ -2,6 +2,8 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 28 octobre 2026
 
+- **Aide : partager le Gantt par un lien** : tous les paramètres du lien (projet, vue, niveaux, zoom, carte, intégration), l'intégration dans un Google Site avec un bouton plein écran, et qui peut voir le planning. (#253)
+- **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autorisé l'appli à envoyer des e-mails (invitation, carte confiée), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)
 - **Nouveautés** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arrivé depuis ta dernière visite. (#251)
 - **E-mails mis en forme** : l'invitation et le message « carte confiée » ont une présentation soignée (couleur du projet, échéance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)
 - **Carte confiée à quelqu'un** : quand tu désignes un nouveau responsable depuis l'annuaire, il reçoit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)

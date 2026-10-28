@@ -10,7 +10,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 
 - Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
 - L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
-- Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue.
+- Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue. Tous les paramètres du lien sont décrits dans **Partager le Gantt par un lien**.
 - `&carte=ID` ouvre directement la fiche d'une carte : c'est le lien de l'e-mail envoyé à un nouveau porteur.
 - La pastille à côté du projet indique ton rôle : **Admin**, **Éditeur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.
 
@@ -209,20 +209,43 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 2. **Comparer** une version ajoute la colonne **Écart** au Gantt (en jours, « nouv. » pour une tâche ajoutée depuis) et un résumé : décalage de la fin du projet, tâches qui finissent plus tard, tâches ajoutées et retirées.
 3. **Arrêter la comparaison** revient au planning seul.
 
-### Intégrer le Gantt dans un Google Site
+### Partager le Gantt par un lien
 
-Dans Google Sites, **Insérer › Intégrer › Par URL**, colle l'adresse de l'appli suivie de `?projet=CODE&vue=gantt&embed=1`. Le cadre n'affiche que le Gantt, en lecture seule : pas d'en-tête, ni glisser, ni création. Un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant ↗** ouvre l'appli complète dans un onglet. `vue=graphe` intègre le graphe des dépendances de la même façon.
+Un lien vers l'appli peut ouvrir directement un projet, sur la vue et avec le réglage du Gantt de ton choix. Il sert à envoyer un planning par e-mail ou dans un chat, ou à l'intégrer dans un Google Site.
 
-Pour choisir la présentation du Gantt à l'ouverture, ajoute à l'adresse :
+**1. Récupérer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affiché dans le menu déroulant des projets.
 
-- `&niveaux=2` : niveaux dépliés (`1` = lots seuls, `tous` = tout déplié) ;
-- `&zoom=mois` : `jour`, `semaine`, `mois`, `trimestre` ou `annee`.
+**2. Ajouter les paramètres** à la suite, chacun précédé de `&` :
 
-Par exemple `?projet=CODE&vue=gantt&embed=1&niveaux=2&zoom=trimestre`. Ces réglages valent à l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom dans le cadre. Ils marchent aussi sans `embed=1`.
+| Paramètre | Valeurs | Effet |
+|---|---|---|
+| `projet` | code du projet, par exemple `MIGR` | Projet ouvert. Déjà présent dans l'adresse copiée. |
+| `vue` | `gantt`, `graphe` ou `kanban` | Vue affichée à l'ouverture. |
+| `embed` | `1` | Affiche la vue seule, en lecture : pas d'en-tête, ni glisser, ni création. Pour un Google Site. |
+| `niveaux` | `1` à `6`, ou `tous` | Niveaux dépliés dans le Gantt : `1` = lots seuls. |
+| `zoom` | `jour`, `semaine`, `mois`, `trimestre` ou `annee` | Échelle de temps du Gantt. |
+| `carte` | identifiant d'une carte | Ouvre directement la fiche de cette carte. C'est le lien de l'e-mail « carte confiée ». |
 
-- Le planning est à jour à chaque affichage de la page : l'appli lit le classeur du projet avec le compte de la personne qui regarde.
-- Il faut donc être connecté à son compte Google professionnel et avoir accès au projet. Sinon, le cadre indique qu'il n'a accès à aucun projet.
-- Pour que tout le domaine le voie, y compris des personnes non inscrites, un administrateur de l'application coche **Lecture par tout le domaine** dans l'administration du projet (voir **Projets** plus bas).
+`niveaux` et `zoom` valent à l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom, et ses propres réglages ne sont pas modifiés. L'ordre des paramètres n'a pas d'importance. Exemples :
+
+- planning des lots sur l'année, à envoyer par e-mail : `…/exec?projet=MIGR&vue=gantt&niveaux=1&zoom=annee` ;
+- Gantt à intégrer dans un Google Site : `…/exec?projet=MIGR&vue=gantt&embed=1&niveaux=2&zoom=trimestre` ;
+- graphe des dépendances intégré : `…/exec?projet=MIGR&vue=graphe&embed=1`.
+
+**3. L'intégrer dans un Google Site**
+
+1. Dans Google Sites, **Insérer › Intégrer › Par URL**, colle le lien avec `&embed=1`, puis **Insérer**.
+2. Agrandis le cadre aux poignées : le Gantt prend toute la place disponible.
+3. Pour un bouton plein écran, **Insérer › Bouton**, avec le même lien **sans** `&embed=1` (l'appli complète, sur le Gantt) ou avec (le Gantt seul, en grand). Il s'ouvre dans un nouvel onglet.
+
+Dans le cadre, un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant ↗** ouvre l'appli complète dans un onglet.
+
+**Qui voit le planning ?**
+
+- Le planning est à jour à chaque affichage : l'appli lit le classeur du projet avec le compte de la personne qui regarde. Il faut donc être connecté à son compte Google professionnel.
+- Par défaut, seuls les **membres du projet** le voient. Les autres voient un cadre qui indique qu'ils n'ont accès à aucun projet.
+- Pour que tout le domaine le voie, y compris des personnes non inscrites, un administrateur de l'application coche **Lecture par tout le domaine** dans l'administration du projet (voir **Projets** plus bas). Le lien n'ouvre alors jamais que de la lecture : `embed=1` ou non, un non-membre ne peut rien modifier.
+- La première fois, Google demande à chacun d'autoriser l'appli. Dans un cadre, cet écran peut ne pas s'afficher : ouvre une fois l'appli dans un onglet (lien **Ouvrir dans MyAssistant ↗** ou bouton plein écran), accepte, puis recharge la page du Site.
 - Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fenêtre où seul le compte professionnel est connecté.
 
 ## Le graphe des dépendances
