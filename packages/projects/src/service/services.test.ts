@@ -199,6 +199,20 @@ describe('member invitations', () => {
     expect([wb.viewers.has(PAUL), wb.editors.has(PAUL), wb.viewers.has(VERA)]).toEqual([true, false, true]);
   });
 
+  it('adds nobody and returns the consent link while the admin has not allowed sending e-mails', () => {
+    gas.as(ANN);
+    install();
+    saveUser({ email: PAUL, role: 'member' });
+    createProject({ code: 'migr', name: 'Migration' });
+    gas.mailUnauthorized.add(ANN);
+    expect(() => saveMember('MIGR', { email: PAUL, role: 'editor', notify: true }))
+      .toThrow(/autorisé MyAssistant à envoyer des e-mails.*\[mail-auth:https:\/\/script\.google\.com\/macros\/s\/APP\/auth\]/);
+    expect(getProject('MIGR').members.map(m => m.email)).not.toContain(PAUL);
+    saveMember('MIGR', { email: PAUL, role: 'editor' }); // sans invitation : rien à autoriser
+    gas.mailUnauthorized.delete(ANN);
+    expect(gas.mails).toEqual([]);
+  });
+
   it('falls back to DriveApp (and Google\'s e-mail) without the Drive advanced service', () => {
     gas.driveService = false;
     gas.install();
@@ -307,6 +321,19 @@ describe('owner e-mails', () => {
     const res = updateTask(code, task.id, { owners: [vera] });
     expect(res.notified).toBeUndefined();
     expect(getBoard(code).tasks.find(t => t.id === task.id)!.owners).toEqual([vera]);
+  });
+
+  it('saves the card and returns the consent link when the user has not allowed sending e-mails', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    gas.mailUnauthorized.add(PAUL);
+    const created = createTask(code, { title: 'Audit', origin: 'kanban', owners: [vera] });
+    expect(created.unnotified).toEqual(['Vera']);
+    expect(created.mailAuthError).toMatch(/\[mail-auth:https:\/\/script\.google\.com\/macros\/s\/APP\/auth\]$/);
+    const res = updateTask(code, created.id, { owners: [vera, { name: 'Zoé', email: 'zoe@corp.com' }] });
+    expect([res.notified, res.unnotified]).toEqual([undefined, ['Zoé']]);
+    expect(getBoard(code).tasks.find(t => t.id === created.id)!.owners.map(o => o.name)).toEqual(['Vera', 'Zoé']);
+    expect(gas.mails).toEqual([]);
   });
 });
 

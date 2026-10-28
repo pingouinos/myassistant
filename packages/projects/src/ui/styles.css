@@ -1857,3 +1857,37 @@ body.embed main { height: 100vh; padding: 6px; }
 }
 .embed-open:hover { text-decoration: underline; }
 .user-menu-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid #dcdfe4; color: #626f86; font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+/* Bandeau « Autoriser l'envoi d'e-mails » (client.js / admin.js : showMailAuth). */
+.mail-auth {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  background: #fff7d6;
+  color: #533f04;
+  border: 1px solid #f5cd47;
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  z-index: 2100;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.mail-auth p { margin: 0 0 10px; }
+.mail-auth-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.mail-auth-go, .mail-auth-close {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.mail-auth-go { background: #0c66e4; color: #fff; border: none; }
+.mail-auth-go:hover { background: #0055cc; }
+.mail-auth-close { background: transparent; color: #533f04; border: 1px solid #d4b24a; }

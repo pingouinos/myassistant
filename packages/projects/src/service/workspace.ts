@@ -21,7 +21,7 @@ import {
 import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
 import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
-import { sendInvitation, shareSilently } from './notify';
+import { isMailAuthError, mailAuthError, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -540,6 +540,8 @@ export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
   const next = changeMembers(code, (p, now) => {
     const email = normalizeEmail(input.email);
     if (input.notify && !p.members.some(m => m.email === email)) {
+      // Sans l'accord d'envoyer des e-mails, rien n'est inscrit : la personne autorise puis recommence.
+      requireMailAuthorization();
       const byUser = p.users.find(u => u.email === me());
       invite = { name: p.entry.name, code: p.entry.code, color: p.entry.color, byName: (byUser && byUser.name) || '' };
     }
@@ -553,7 +555,7 @@ export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
         to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), byName: project.byName, projectColor: project.color, appUrl: appUrl()
       });
     } catch (e) {
-      throw new Error(INVITATION_FAILED + (e as Error).message);
+      throw new Error(INVITATION_FAILED + (isMailAuthError(e) ? mailAuthError(appUrl()) : (e as Error)).message);
     }
   }
   return next;

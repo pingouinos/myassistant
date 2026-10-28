@@ -115,6 +115,10 @@ const STRINGS = {
     'task.created': 'Carte créée.',
     'task.saved': 'Carte enregistrée.',
     'task.notified': 'Carte enregistrée ; e-mail envoyé à {list}.',
+    'task.unnotified': 'Carte enregistrée, mais l\'e-mail à {list} n\'est pas parti.',
+    'mailAuth.text': 'Ton compte n\'a pas encore autorisé MyAssistant à envoyer des e-mails. Clique sur « Autoriser l\'envoi d\'e-mails », accepte l\'écran Google (tu peux tout cocher), puis recommence.',
+    'mailAuth.button': 'Autoriser l\'envoi d\'e-mails',
+    'mailAuth.close': 'Fermer',
     'task.unknownCard': 'Cette carte n\'existe plus dans le projet.',
     'task.deleted': 'Carte supprimée.',
     'task.deleteConfirm': 'Supprimer « {title} » ?',
@@ -392,6 +396,10 @@ const STRINGS = {
     'task.created': 'Card created.',
     'task.saved': 'Card saved.',
     'task.notified': 'Card saved; e-mail sent to {list}.',
+    'task.unnotified': 'Card saved, but the e-mail to {list} was not sent.',
+    'mailAuth.text': 'Your account has not yet allowed MyAssistant to send e-mails. Click « Allow sending e-mails », accept Google\'s screen (you can tick everything), then try again.',
+    'mailAuth.button': 'Allow sending e-mails',
+    'mailAuth.close': 'Close',
     'task.unknownCard': 'This card no longer exists in the project.',
     'task.deleted': 'Card deleted.',
     'task.deleteConfirm': 'Delete "{title}"?',
@@ -646,7 +654,46 @@ function run(name) {
 }
 
 function failure(err) {
-  showToast(t('toast.error', { message: (err && err.message) || String(err) }), true);
+  const message = (err && err.message) || String(err);
+  const link = mailAuthLink(message);
+  if (link !== null) { showMailAuth(link); return; }
+  showToast(t('toast.error', { message }), true);
+}
+
+/** Responsables non prévenus faute d'autorisation : le bandeau le dit et propose de l'accorder. */
+function reportUnsentMails(res) {
+  if (!res || !res.mailAuthError) return false;
+  showMailAuth(mailAuthLink(res.mailAuthError), t('task.unnotified', { list: (res.unnotified || []).join(', ') }));
+  return true;
+}
+
+// --- Autorisation d'envoyer des e-mails -------------------------------------------
+// Le serveur joint `[mail-auth:URL]` à son message quand le compte connecté n'a
+// pas encore accordé l'envoi d'e-mails : on en fait un bandeau avec un bouton
+// qui ouvre l'écran de consentement Google (service/notify.ts).
+
+const MAIL_AUTH_RE = /\[mail-auth:([^\]\s]*)\]/;
+
+/** Lien d'autorisation contenu dans un message du serveur, ou null. */
+function mailAuthLink(message) {
+  const m = MAIL_AUTH_RE.exec(String(message || ''));
+  return m ? m[1] : null;
+}
+
+function showMailAuth(url, lead) {
+  let box = document.getElementById('mailAuth');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'mailAuth';
+    box.className = 'mail-auth';
+    box.setAttribute('role', 'alert');
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<p>' + escapeHtml((lead ? lead + ' ' : '') + t('mailAuth.text')) + '</p>'
+    + '<div class="mail-auth-actions">'
+    + (url ? '<a class="mail-auth-go" target="_blank" rel="noopener" href="' + escapeHtml(url) + '">' + escapeHtml(t('mailAuth.button')) + '</a>' : '')
+    + '<button type="button" class="mail-auth-close">' + escapeHtml(t('mailAuth.close')) + '</button></div>';
+  box.querySelector('.mail-auth-close').addEventListener('click', () => box.remove());
 }
 
 // --- État -----------------------------------------------------------------------
@@ -2595,6 +2642,7 @@ async function saveTask() {
     for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies })).rescheduled || 0;
     showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved })
       : res.notified ? t('task.notified', { list: res.notified.join(', ') }) : t('task.saved'));
+    reportUnsentMails(res);
   } catch (err) {
     failure(err);
   }
@@ -2626,7 +2674,7 @@ async function createFromForm(input, parentId, inPlanning) {
     patchLocal(created);
     closeTask();
     render();
-    showToast(t('task.created'));
+    if (!reportUnsentMails(created)) showToast(t('task.created'));
     loadBoard(false);
   } catch (err) {
     failure(err);

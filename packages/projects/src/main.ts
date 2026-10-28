@@ -45,7 +45,7 @@ import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, FromTemplateInput, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
+  Board, CreatedTask, FromTemplateInput, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
   addComment, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
   listTemplates, moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
@@ -186,7 +186,7 @@ export const api = {
   getBoard(code: string): Board {
     return getBoard(code);
   },
-  createTask(code: string, input: NewTaskInput): TaskPayload {
+  createTask(code: string, input: NewTaskInput): CreatedTask {
     return createTask(code, input);
   },
   updateTask(code: string, id: string, input: TaskInput): TaskUpdate {
