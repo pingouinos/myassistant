@@ -43,7 +43,7 @@ export interface FreezeInput {
 export function freezeVersion(code: unknown, input: FreezeInput): VersionInfo {
   const p = openProject(code);
   if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
-  return withLock(() => {
+  return withLock(p.entry.workbookId, () => {
     const tasks = tasksRepo(p.entry.workbookId).findAll().map(toPayload);
     const day = today();
     const snapshot = plannedSnapshot(tasks, buildTree(tasks.map(toNode)), day);

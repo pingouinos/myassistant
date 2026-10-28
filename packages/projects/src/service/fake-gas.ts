@@ -128,6 +128,8 @@ export class FakeGas {
   /** Déclencheurs de chaque compte : getProjectTriggers ne voit que ceux du compte courant. */
   triggers = new Map<string, FakeTrigger[]>();
   private seq = 0;
+  /** Millisecondes passées dans Utilities.sleep (attente d'un verrou). */
+  slept = 0;
   /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
   scriptId = '';
 
@@ -270,7 +272,7 @@ export class FakeGas {
         })
       })
     };
-    g.LockService = { getScriptLock: () => ({ waitLock: () => undefined, releaseLock: () => undefined }) };
+    g.LockService = { getScriptLock: () => ({ waitLock: () => undefined, tryLock: () => true, releaseLock: () => undefined }) };
     const caches: Record<string, Record<string, string>> = {};
     const scriptCache: Record<string, string> = {};
     g.CacheService = {
@@ -299,6 +301,9 @@ export class FakeGas {
     let uuid = 0;
     const U = (g.Utilities = (g.Utilities || {}) as Record<string, unknown>);
     U.getUuid = () => (++uuid).toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
-    U.formatDate = (d: Date) => d.toISOString().slice(0, 10);
+    // En UTC : `u` jour de la semaine (1 = lundi), `H` heure, sinon la date.
+    U.formatDate = (d: Date, _tz: string, format: string) =>
+      format === 'u' ? String(d.getUTCDay() || 7) : format === 'H' ? String(d.getUTCHours()) : d.toISOString().slice(0, 10);
+    U.sleep = (ms: number) => { gas.slept += ms; };
   }
 }

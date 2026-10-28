@@ -19,7 +19,7 @@ import {
   PROJECT_SHEETS, PROJECT_WORKBOOK_PREFIX, CENTRAL_WORKBOOK_NAME, SETTINGS_SHEET, SETTINGS_HEADERS
 } from '../model/schema';
 import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
-import { ensureSheet, readRows, withLock, writeRows } from './sheets';
+import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -213,7 +213,7 @@ function centralForInstall(source: unknown): { ss: Spreadsheet; created: boolean
  * ensuite, seul un administrateur global peut relancer.
  */
 export function install(source?: unknown): SessionInfo {
-  withLock(() => {
+  withLock(CENTRAL_LOCK, () => {
     const { ss, created } = centralForInstall(source);
     const users = readUsers(ss);
     if (users.length) assertGlobalAdmin(users);
@@ -343,7 +343,7 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
   if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
   // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
   if (canEdit(role) && wb.version < SCHEMA_VERSION) {
-    withLock(() => upgradeWorkbook(ss));
+    withLock(entry.workbookId, () => upgradeWorkbook(ss));
     forgetWorkbook(entry.workbookId);
   }
   // `workingDays` absent d'un cache écrit avant D-032 : lundi-vendredi.
@@ -377,7 +377,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
   const code = normalizeCode(input.code);
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au projet.');
-  const result = withLock(() => {
+  const result = withLock(CENTRAL_LOCK, () => {
     const c = central();
     const users = readUsers(c);
     assertGlobalAdmin(users);
@@ -432,7 +432,7 @@ export interface ProjectSettingsInput {
 
 /** Réglages du projet (jours travaillés), réservés à ses administrateurs. */
 export function saveProjectSettings(code: unknown, input: ProjectSettingsInput): ProjectInfo {
-  return withLock(() => {
+  return withLock(openProject(code).entry.workbookId, () => {
     const p = openProject(code, true);
     if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
     const rows = readSettings(p.ss);
@@ -448,7 +448,7 @@ export function saveProjectSettings(code: unknown, input: ProjectSettingsInput):
 }
 
 function changeMembers(code: unknown, change: (p: OpenedProject, now: string) => Member[]): Member[] {
-  return withLock(() => {
+  return withLock(openProject(code).entry.workbookId, () => {
     const p = openProject(code, true);
     if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
     const next = change(p, new Date().toISOString());
@@ -481,7 +481,7 @@ export function listUsers(): AppUser[] {
  * des utilisateurs et le registre des projets.
  */
 export function saveUser(input: UserInput): AppUser[] {
-  return withLock(() => {
+  return withLock(CENTRAL_LOCK, () => {
     const c = central();
     const users = readUsers(c);
     assertGlobalAdmin(users);
@@ -543,7 +543,7 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
       return { ...base, error: 'Classeur inaccessible avec ton compte.' };
     }
     try {
-      const applied = apply ? withLock(() => upgradeWorkbook(ss)) : undefined;
+      const applied = apply ? withLock(ss.getId(), () => upgradeWorkbook(ss)) : undefined;
       if (apply) forgetWorkbook(entry.workbookId);
       return { ...base, error: '', ...checkWorkbook(ss), applied };
     } catch (e) {

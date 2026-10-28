@@ -59,22 +59,72 @@ export function writeRows(ss: Spreadsheet, name: string, headers: string[], rows
   });
 }
 
-let lockDepth = 0;
+// --- Verrous par classeur ---------------------------------------------------------
+// LockService n'a qu'un verrou par script, partagé par tous les utilisateurs et
+// tous les projets : une écriture sur un projet faisait attendre tous les autres.
+// Le verrou du script ne sert plus qu'à poser ou retirer, en quelques
+// millisecondes, un bail nommé dans le cache du script ; c'est ce bail qui
+// protège le classeur pendant l'écriture. Un bail dure au plus une exécution
+// (6 minutes) : une exécution tuée en plein travail ne bloque son projet que
+// jusque-là.
+
+/** Clé du verrou du classeur central (utilisateurs et registre). */
+export const CENTRAL_LOCK = 'central';
+
+const LEASE_SECONDS = 360;
+const WAIT_MS = 30000;
+const held = new Set<string>();
+
+const leaseKey = (key: string): string => 'projects:lock:' + key;
+
+/** Pose le bail s'il est libre ou échu ; le verrou du script rend la vérification et la pose atomiques. */
+function tryLease(key: string, token: string): boolean {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return false;
+  try {
+    const cache = CacheService.getScriptCache();
+    const current = cache.get(leaseKey(key));
+    if (current && Number(current.split('|')[1]) > Date.now()) return false;
+    cache.put(leaseKey(key), token + '|' + (Date.now() + LEASE_SECONDS * 1000), LEASE_SECONDS);
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Retire le bail s'il est encore le sien : échu et repris par un autre, il n'est pas touché. */
+function releaseLease(key: string, token: string): void {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return; // Il expirera de lui-même.
+  try {
+    const cache = CacheService.getScriptCache();
+    const current = cache.get(leaseKey(key));
+    if (current && current.split('|')[0] === token) cache.remove(leaseKey(key));
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 /**
- * Verrou du script : partagé par tous les utilisateurs, même en exécution
- * « en tant qu'utilisateur ». Réentrant dans une même exécution (un appel
- * sous verrou peut en appeler un autre).
+ * Verrou nommé, en pratique l'ID du classeur à écrire : deux projets ne
+ * s'attendent plus. Réentrant dans une même exécution (un appel sous verrou
+ * peut en appeler un autre sur la même clé).
  */
-export function withLock<T>(fn: () => T): T {
-  if (lockDepth > 0) return fn();
-  const lock = LockService.getScriptLock();
-  lock.waitLock(30000);
-  lockDepth++;
+export function withLock<T>(key: string, fn: () => T): T {
+  if (held.has(key)) return fn();
+  const token = Utilities.getUuid();
+  let waited = 0;
+  while (!tryLease(key, token)) {
+    if (waited >= WAIT_MS) throw new Error('Ce projet est en cours de modification par quelqu\'un d\'autre : réessaie dans un instant.');
+    const pause = 200 + Math.floor(Math.random() * 300);
+    Utilities.sleep(pause);
+    waited += pause;
+  }
+  held.add(key);
   try {
     return fn();
   } finally {
-    lockDepth--;
-    lock.releaseLock();
+    held.delete(key);
+    releaseLease(key, token);
   }
 }

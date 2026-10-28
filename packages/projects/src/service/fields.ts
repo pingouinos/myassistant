@@ -22,7 +22,7 @@ export function listFields(code: unknown): FieldDef[] {
 function changeFields(code: unknown, change: (fields: FieldDef[]) => FieldDef[]): FieldDef[] {
   const p = openProject(code);
   if (!canManage(p.role)) throw new Error('Réservé aux administrateurs de ce projet.');
-  return withLock(() => {
+  return withLock(p.entry.workbookId, () => {
     const next = change(readFields(p.ss));
     writeRows(p.ss, FIELDS_SHEET, FIELDS_HEADERS, next.map(fieldRow));
     return next;
