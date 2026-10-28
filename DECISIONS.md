@@ -888,6 +888,33 @@ d'une session à l'autre, tâches parentes en nœuds de synthèse, export PDF.
 
 ---
 
+## D-036 — Projet lisible par tout le domaine dans `projects`
+
+**Date** : 2026-10-28 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Case "tout le domaine" », après avoir écarté un groupe Google, qu'il ne peut pas créer).
+
+But : le Gantt intégré dans un Google Site (`?projet=CODE&vue=gantt&embed=1`) doit
+s'afficher pour des collègues qui ne sont ni utilisateurs ni membres du projet.
+
+- Une case par projet dans l'administration, réservée aux administrateurs de
+  l'application : réglage `domainRead` de l'onglet `Settings` du classeur projet.
+- Elle met l'accès général du classeur projet en « Toute personne du domaine disposant
+  du lien », en lecture (`setSharing(DOMAIN_WITH_LINK, VIEW)`), et celui du classeur
+  central aussi tant qu'un projet au moins l'est : une personne non inscrite y lit le
+  registre. La décocher remet « Restreint » ; les partages nominatifs ne bougent pas.
+  Aucun e-mail n'est envoyé. Les partages sont posés avant d'écrire le réglage : si
+  Google refuse (compte hors domaine, Drive partagé fermé aux non-membres), rien ne change.
+- Les droits restent des partages Drive (D-030) : `projectRoleOf` donne **Lecteur** à
+  quiconque ouvre un projet `domainRead`, inscrit ou non, sauf un utilisateur désactivé ;
+  un membre garde son rôle. Une personne non inscrite n'a aucun rôle global et ne voit
+  que ces projets.
+- Contrepartie acceptée : avec le lien, tout le domaine peut aussi ouvrir le classeur
+  brut (et la liste des utilisateurs du classeur central). Écartés : un groupe Google
+  lecteur (pas de droit de création de groupe) et un second déploiement exécuté sous le
+  compte du propriétaire (toutes les fonctions y tourneraient avec ses droits).
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

@@ -180,6 +180,59 @@ describe('workspace', () => {
   });
 });
 
+describe('domain read (D-036)', () => {
+  const OUT = 'out@corp.com'; // du domaine, inscrit nulle part
+
+  it('opens a project read-only to anyone in the domain, and closes it again', () => {
+    const code = setUpProject();
+    createTask(code, { title: 'Lot 1', origin: 'gantt', start: '2026-10-01', end: '2026-10-31' });
+    gas.as(OUT);
+    expect(session().setupError).toMatch(/classeur central/);
+    expect(() => getBoard(code)).toThrow();
+
+    gas.as(ANN);
+    expect(saveProjectSettings(code, { domainRead: true }).domainRead).toBe(true);
+    expect(gas.book(gas.properties.DATA_SPREADSHEET_ID).domainRead).toBe(true);
+    gas.as(OUT);
+    expect(session()).toMatchObject({ globalRole: 'none', setupError: '', projects: [{ code, role: 'viewer' }] });
+    expect(getBoard(code).tasks.map(t => t.title)).toEqual(['Lot 1']);
+    expect(() => createTask(code, { title: 'Non', origin: 'kanban' })).toThrow(/Lecture seule|lecteur/);
+
+    gas.as(ANN);
+    expect(saveProjectSettings(code, { domainRead: false }).domainRead).toBe(false);
+    expect(gas.book(gas.properties.DATA_SPREADSHEET_ID).domainRead).toBe(false);
+    gas.as(OUT);
+    expect(session().projects).toEqual([]);
+    expect(() => getBoard(code)).toThrow();
+  });
+
+  it('keeps deactivated users out and the switch for global admins', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    saveProjectSettings(code, { domainRead: true });
+    saveUser({ email: EVE, role: 'member', active: false });
+    gas.as(EVE);
+    expect(session().setupError).toMatch(/utilisateur actif/);
+    expect(() => getBoard(code)).toThrow(/pas membre/);
+    gas.as(ANN);
+    saveMember(code, { email: PAUL, role: 'admin' });
+    gas.as(PAUL);
+    expect(() => saveProjectSettings(code, { domainRead: false })).toThrow(/administrateurs de l'application/);
+  });
+
+  it('keeps the central workbook open while another project still is', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    createProject({ code: 'next', name: 'Next' });
+    saveProjectSettings(code, { domainRead: true });
+    saveProjectSettings('NEXT', { domainRead: true });
+    saveProjectSettings(code, { domainRead: false });
+    expect(gas.book(gas.properties.DATA_SPREADSHEET_ID).domainRead).toBe(true);
+    saveProjectSettings('NEXT', { domainRead: false });
+    expect(gas.book(gas.properties.DATA_SPREADSHEET_ID).domainRead).toBe(false);
+  });
+});
+
 describe('tasks', () => {
   it('builds the tree with the planning rules', () => {
     const code = setUpProject();

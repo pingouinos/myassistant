@@ -69,11 +69,13 @@ export class FakeBook {
   sheets: FakeSheet[] = [];
   editors = new Set<string>();
   viewers = new Set<string>();
+  /** Accès général « domaine avec le lien », en lecture (tous les comptes de test sont du domaine). */
+  domainRead = false;
   parent = 'root';
   constructor(public gas: FakeGas, public id: string, public name: string, public owner: string) {
     this.sheets.push(new FakeSheet(this, 'Sheet1'));
   }
-  canRead(email: string): boolean { return email === this.owner || this.editors.has(email) || this.viewers.has(email); }
+  canRead(email: string): boolean { return email === this.owner || this.editors.has(email) || this.viewers.has(email) || this.domainRead; }
   canWrite(email: string): boolean { return email === this.owner || this.editors.has(email); }
   assertCanWrite(): void {
     if (!this.canWrite(this.gas.user)) throw new Error(`You do not have permission to edit "${this.name}".`);
@@ -187,8 +189,10 @@ export class FakeGas {
     };
     g.SpreadsheetApp = { openById: open, create: (name: string) => gas.createBook(name) };
     const Permission = { OWNER: 'OWNER', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', EDIT: 'EDIT', VIEW: 'VIEW', NONE: 'NONE' };
+    const Access = { PRIVATE: 'PRIVATE', DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK', DOMAIN: 'DOMAIN', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' };
     g.DriveApp = {
       Permission,
+      Access,
       getFileById: (id: string) => {
         const b = open(id);
         const share = (fn: () => void) => {
@@ -205,7 +209,10 @@ export class FakeGas {
           addEditor: (e: string) => share(() => { b.viewers.delete(e); b.editors.add(e); }),
           addViewer: (e: string) => share(() => { if (!b.editors.has(e)) b.viewers.add(e); }),
           removeEditor: (e: string) => share(() => { b.editors.delete(e); }),
-          removeViewer: (e: string) => share(() => { b.viewers.delete(e); })
+          removeViewer: (e: string) => share(() => { b.viewers.delete(e); }),
+          setSharing: (access: string, permission: string) => share(() => {
+            b.domainRead = access === Access.DOMAIN_WITH_LINK && permission === Permission.VIEW;
+          })
         };
       }
     };

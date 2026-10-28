@@ -51,6 +51,8 @@ export interface ProjectInfo extends ProjectSummary {
   workbookUrl: string;
   /** Jours travaillés, 1 = lundi … 7 = dimanche (D-032). */
   workingDays: number[];
+  /** Classeur partagé en lecture à tout le domaine : n'importe qui l'ouvre en lecteur (D-036). */
+  domainRead: boolean;
   /** Liste des membres, seulement pour un admin du projet. */
   members: Member[];
 }
@@ -129,9 +131,10 @@ function forgetCentral(): void {
   cacheRemove(centralKey());
 }
 
-interface WorkbookData { members: Member[]; version: number; workingDays: number[] }
+interface WorkbookData { members: Member[]; version: number; workingDays: number[]; domainRead?: boolean }
 
 const WORKING_DAYS_KEY = 'workingDays';
+const DOMAIN_READ_KEY = 'domainRead';
 
 function readSettings(ss: Spreadsheet): unknown[][] {
   return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter(r => String(r[0] || '').trim());
@@ -142,13 +145,18 @@ function readWorkingDays(ss: Spreadsheet): number[] {
   return parseWorkingDays(row ? row[1] : '');
 }
 
+function readDomainRead(ss: Spreadsheet): boolean {
+  const row = readSettings(ss).find(r => String(r[0]).trim() === DOMAIN_READ_KEY);
+  return !!row && String(row[1]).trim() === '1';
+}
+
 function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
   const key = workbookKey(ss.getId());
   if (!fresh) {
     const hit = cacheGet<WorkbookData>(key);
     if (hit) return hit;
   }
-  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss) };
+  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss), domainRead: readDomainRead(ss) };
   cachePut(key, data);
   return data;
 }
@@ -247,8 +255,12 @@ export function session(): SessionInfo {
   }
   if (!users.length) return { email, globalRole: 'none', setupError: 'Application pas encore installée.', setupStep: 'users', canInstall: canInstall(), projects: [] };
   const globalRole = globalRoleOf(email, users);
-  if (globalRole === 'none') return { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '', canInstall: false, projects: [] };
-  return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects: myProjects(users, registry) };
+  const notUser = { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '' as const, canInstall: false, projects: [] };
+  if (globalRole === 'none' && users.some(u => u.email === email)) return notUser;
+  // Une personne non inscrite ne voit que les projets lisibles par tout le domaine (D-036).
+  const projects = myProjects(users, registry);
+  if (globalRole === 'none' && !projects.length) return notUser;
+  return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects };
 }
 
 const CACHE_KEY = 'projects:mine:v2';
@@ -290,13 +302,13 @@ function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary
   const out: ProjectSummary[] = [];
   for (const entry of registry) {
     if (entry.status !== 'active') continue;
-    let members: Member[];
+    let wb: WorkbookData;
     try {
-      members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+      wb = workbookData(SpreadsheetApp.openById(entry.workbookId), false);
     } catch {
       continue;
     }
-    const role = projectRoleOf(email, users, members);
+    const role = projectRoleOf(email, users, wb.members, !!wb.domainRead);
     if (role !== 'none') out.push({ code: entry.code, name: entry.name, color: entry.color, role });
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
@@ -311,6 +323,7 @@ export interface OpenedProject {
   members: Member[];
   role: ProjectRole;
   workingDays: number[];
+  domainRead: boolean;
 }
 
 /** Calendrier du projet, pour compter durées et décalages (model/calendar.ts). */
@@ -333,12 +346,12 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
     throw new Error(`Tu n'as pas accès au projet « ${entry.name} ».`);
   }
   let wb = workbookData(ss, fresh);
-  let role = projectRoleOf(me(), users, wb.members);
+  let role = projectRoleOf(me(), users, wb.members, !!wb.domainRead);
   if (role === 'none' && !fresh) {
     // Relu avant de refuser : le cache peut dater d'avant l'ajout de la personne.
     users = centralData(true).users;
     wb = workbookData(ss, true);
-    role = projectRoleOf(me(), users, wb.members);
+    role = projectRoleOf(me(), users, wb.members, !!wb.domainRead);
   }
   if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
   // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
@@ -347,7 +360,7 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
     forgetWorkbook(entry.workbookId);
   }
   // `workingDays` absent d'un cache écrit avant D-032 : lundi-vendredi.
-  return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays) };
+  return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays), domainRead: !!wb.domainRead };
 }
 
 export function info(p: OpenedProject): ProjectInfo {
@@ -358,6 +371,7 @@ export function info(p: OpenedProject): ProjectInfo {
     role: p.role,
     workbookUrl: p.ss.getUrl(),
     workingDays: p.workingDays,
+    domainRead: p.domainRead,
     members: canManage(p.role) ? p.members : []
   };
 }
@@ -403,7 +417,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
     // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
     const file = DriveApp.getFileById(ss.getId());
     users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
-    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays('') };
+    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays(''), domainRead: false };
   });
   forgetProjects();
   return info(result);
@@ -428,9 +442,43 @@ function applySharing(fileId: string, changes: SharingChange[]): void {
 
 export interface ProjectSettingsInput {
   workingDays?: number[];
+  domainRead?: boolean;
 }
 
-/** Réglages du projet (jours travaillés), réservés à ses administrateurs. */
+const DOMAIN_READ_ADMIN = 'Ouvrir un projet à tout le domaine est réservé aux administrateurs de l\'application.';
+
+/**
+ * Accès général « Toute personne du domaine disposant du lien », en lecture, ou
+ * retour à « Restreint ». Les partages nominatifs restent ; aucun e-mail n'est envoyé.
+ */
+function setDomainSharing(fileId: string, on: boolean, what: string): void {
+  try {
+    const file = DriveApp.getFileById(fileId);
+    if (on) file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW);
+    else file.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE);
+  } catch (e) {
+    throw new Error(`Google refuse de changer le partage ${what} : ${(e as Error).message} `
+      + '(un compte hors domaine d\'entreprise, ou un Drive partagé qui interdit l\'accès aux non-membres ?).');
+  }
+}
+
+/**
+ * Le classeur central (utilisateurs, registre) doit être lisible par tout le domaine
+ * tant qu'un projet l'est : une personne non inscrite y lit la liste des projets.
+ */
+function syncCentralDomainSharing(registry: RegistryEntry[], exceptCode: string, on: boolean): void {
+  const needed = on || registry.some(r => {
+    if (r.code === exceptCode || r.status !== 'active') return false;
+    try {
+      return !!workbookData(SpreadsheetApp.openById(r.workbookId), true).domainRead;
+    } catch {
+      return false;
+    }
+  });
+  setDomainSharing(getConfig().dataSpreadsheetId, needed, 'du classeur central');
+}
+
+/** Réglages du projet (jours travaillés, lecture par le domaine), réservés à ses administrateurs. */
 export function saveProjectSettings(code: unknown, input: ProjectSettingsInput): ProjectInfo {
   return withLock(openProject(code).entry.workbookId, () => {
     const p = openProject(code, true);
@@ -441,6 +489,22 @@ export function saveProjectSettings(code: unknown, input: ProjectSettingsInput):
       if (!days.length) throw new Error('Choisis au moins un jour travaillé.');
       const kept = rows.filter(r => String(r[0]).trim() !== WORKING_DAYS_KEY);
       writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat([[WORKING_DAYS_KEY, formatWorkingDays(days)]]));
+    }
+    if (input.domainRead !== undefined && !!input.domainRead !== p.domainRead) {
+      if (globalRoleOf(me(), p.users) !== 'admin') throw new Error(DOMAIN_READ_ADMIN);
+      const on = !!input.domainRead;
+      // Partages d'abord : si Google refuse, le réglage n'est pas écrit.
+      setDomainSharing(p.entry.workbookId, on, 'du classeur du projet');
+      try {
+        syncCentralDomainSharing(centralData(true).registry, p.entry.code, on);
+      } catch (e) {
+        // Le projet sans le classeur central ne servirait à rien : on revient en arrière.
+        try { setDomainSharing(p.entry.workbookId, !on, 'du classeur du projet'); } catch { /* l'erreur d'origine prime */ }
+        throw e;
+      }
+      const kept = readSettings(p.ss).filter(r => String(r[0]).trim() !== DOMAIN_READ_KEY);
+      writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat(on ? [[DOMAIN_READ_KEY, '1']] : []));
+      forgetProjects();
     }
     forgetWorkbook(p.entry.workbookId);
     return info(openProject(code, true));

@@ -210,6 +210,7 @@ Par exemple `?projet=CODE&vue=gantt&embed=1&niveaux=2&zoom=trimestre`. Ces régl
 
 - Le planning est à jour à chaque affichage de la page : l'appli lit le classeur du projet avec le compte de la personne qui regarde.
 - Il faut donc être connecté à son compte Google professionnel et avoir accès au projet. Sinon, le cadre indique qu'il n'a accès à aucun projet.
+- Pour que tout le domaine le voie, y compris des personnes non inscrites, un administrateur de l'application coche **Lecture par tout le domaine** dans l'administration du projet (voir **Projets** plus bas).
 - Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fenêtre où seul le compte professionnel est connecté.
 
 ## Le graphe des dépendances
@@ -286,7 +287,7 @@ Le bouton **⚙ Administration** apparaît pour un administrateur de l'applicati
 | Administrateur de l'application | Tout gérer : créer des projets, inscrire des utilisateurs, mettre à jour les classeurs. Voit tous les projets. |
 | Admin du projet | Gérer les membres, tags, champs personnalisés et jours travaillés du projet, et modifier ses cartes. |
 | Éditeur | Créer et modifier les cartes du projet, y ranger ses Google Tasks. |
-| Lecteur | Consulter le projet, sans rien modifier. |
+| Lecteur | Consulter le projet, sans rien modifier. Sur un projet ouvert à tout le domaine, toute personne du domaine est lectrice, même non inscrite. |
 
 Les droits réels sont des **partages Drive** : chaque projet est un classeur Google Sheets, partagé en modification avec ses admins et éditeurs, en lecture avec ses lecteurs.
 
@@ -297,6 +298,7 @@ Les droits réels sont des **partages Drive** : chaque projet est un classeur Go
 - **Tags** : les tags proposés sur les cartes, avec leur couleur. Un tag retiré reste sur les cartes qui l'ont déjà.
 - **Champs personnalisés** : texte, nombre, date, liste ou case à cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ créé ; un champ retiré garde ses valeurs dans le classeur mais n'est plus affiché.
 - **Jours travaillés** : les jours de la semaine qui comptent dans les durées et les décalages. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.
+- **Lecture par tout le domaine** (administrateur de l'application) : toute personne du domaine peut consulter le projet en lecture, sans être inscrite, par exemple dans un Gantt intégré à un Google Site. Le classeur du projet et le classeur central passent en « Toute personne du domaine disposant du lien », en lecture : personne ne reçoit d'e-mail, mais qui a le lien peut aussi ouvrir le classeur brut. Un utilisateur désactivé reste exclu. Décocher remet le partage « Restreint ».
 - **Ouvrir le classeur** et **Ouvrir le tableau** mènent au Google Sheet et au Kanban du projet.
 
 ### Application

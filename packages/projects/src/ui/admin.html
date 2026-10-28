@@ -112,6 +112,12 @@
           <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
         </form>
       </details>
+      <!-- Lecture par tout le domaine (D-036) : admin de l'application seulement. -->
+      <details class="admin-section" data-section="domainRead" id="domainReadSection" hidden>
+        <summary><span data-i18n="admin.domainRead"></span> <span id="domainReadSummary" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.domainReadHint"></p>
+        <label class="admin-check"><input type="checkbox" id="inputDomainRead"> <span data-i18n="admin.domainReadLabel"></span></label>
+      </details>
     </section>
 
     <!-- Utilisateurs de l'application : admin global seulement. -->
