@@ -201,6 +201,13 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 
 Dans Google Sites, **Insérer › Intégrer › Par URL**, colle l'adresse de l'appli suivie de `?projet=CODE&vue=gantt&embed=1`. Le cadre n'affiche que le Gantt, en lecture seule : pas d'en-tête, ni glisser, ni création. Un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant ↗** ouvre l'appli complète dans un onglet. `vue=graphe` intègre le graphe des dépendances de la même façon.
 
+Pour choisir la présentation du Gantt à l'ouverture, ajoute à l'adresse :
+
+- `&niveaux=2` : niveaux dépliés (`1` = lots seuls, `tous` = tout déplié) ;
+- `&zoom=mois` : `jour`, `semaine`, `mois`, `trimestre` ou `annee`.
+
+Par exemple `?projet=CODE&vue=gantt&embed=1&niveaux=2&zoom=trimestre`. Ces réglages valent à l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom dans le cadre. Ils marchent aussi sans `embed=1`.
+
 - Le planning est à jour à chaque affichage de la page : l'appli lit le classeur du projet avec le compte de la personne qui regarde.
 - Il faut donc être connecté à son compte Google professionnel et avoir accès au projet. Sinon, le cadre indique qu'il n'a accès à aucun projet.
 - Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fenêtre où seul le compte professionnel est connecté.
