@@ -160,7 +160,7 @@ export interface NewTaskInput extends TaskInput {
 export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
   const { workbookId, ss, cal } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const parentId = String(input.parentId || '').trim();
@@ -213,7 +213,7 @@ export interface TaskUpdate {
  */
 export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
   const { workbookId, ss, cal } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
@@ -377,7 +377,7 @@ function reschedule(
 /** Change le parent (`''` = racine) en respectant la profondeur ; une tâche au planning y fait entrer son nouveau parent. */
 export function moveTask(code: unknown, id: string, newParentId: string, order?: number): TaskPayload[] {
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const target = String(newParentId || '').trim();
@@ -408,7 +408,7 @@ export function moveTask(code: unknown, id: string, newParentId: string, order?:
 /** Coche ou décoche « Au planning » avec la cascade de l'arbre ; renvoie les tâches modifiées. */
 export function setInPlanning(code: unknown, id: string, value: boolean): TaskPayload[] {
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     const changes = planningChanges(tree, id, !!value);
@@ -442,7 +442,7 @@ export interface TaskDeletion {
  */
 export function deleteTask(code: unknown, id: string, keepGoogle = false): TaskDeletion {
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const { tasks, tree } = loadTree(repo);
     if (!tree.byId.has(id)) throw new Error('Tâche introuvable.');
@@ -467,7 +467,7 @@ export function addComment(code: unknown, taskId: string, text: string): Activit
   const body = String(text || '').trim();
   if (!body) throw new Error('Le commentaire est vide.');
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     if (!tasksRepo(workbookId).findById(taskId)) throw new Error('Tâche introuvable.');
     const entry = activityRepo(workbookId).insert({
       taskId, at: new Date().toISOString(), by: me(), kind: 'comment', field: '', before: '', after: '', text: body, status: 'active'
@@ -487,7 +487,7 @@ export function editComment(code: unknown, id: string, text: string): ActivityIt
   const body = String(text || '').trim();
   if (!body) throw new Error('Le commentaire est vide.');
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = activityRepo(workbookId);
     ownComment(repo, id);
     return toItem(repo.update(id, { text: body }));
@@ -496,7 +496,7 @@ export function editComment(code: unknown, id: string, text: string): ActivityIt
 
 export function deleteComment(code: unknown, id: string): string {
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = activityRepo(workbookId);
     ownComment(repo, id);
     repo.softDelete(id);
@@ -517,7 +517,7 @@ export function saveTag(code: unknown, input: TagInput): Tag[] {
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au tag.');
   const { ss } = editable(code);
-  return withLock(() => {
+  return withLock(ss.getId(), () => {
     const tags = readTags(ss);
     if (tags.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== input.id)) throw new Error(`Le tag « ${name} » existe déjà.`);
     const i = input.id ? tags.findIndex(t => t.id === input.id) : -1;
@@ -532,7 +532,7 @@ export function saveTag(code: unknown, input: TagInput): Tag[] {
 /** Retire le tag de la liste ; les tâches qui le portent le perdent à leur prochaine lecture côté client. */
 export function deleteTag(code: unknown, id: string): Tag[] {
   const { ss } = editable(code);
-  return withLock(() => {
+  return withLock(ss.getId(), () => {
     const tags = readTags(ss).filter(t => t.id !== id);
     writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
     return tags;
@@ -568,7 +568,7 @@ export function listTemplates(code: unknown): TemplateInfo[] {
 /** Copie une tâche et sa branche en modèle ; la tâche reste où elle est. */
 export function saveAsTemplate(code: unknown, taskId: string): TemplateInfo[] {
   const { workbookId, cal } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const branch = branchOf(repo.findAll(), String(taskId || ''));
     if (!branch.length) throw new Error('Tâche introuvable.');
@@ -589,7 +589,7 @@ export function createTemplate(code: unknown, input: TaskInput): TemplateInfo[] 
   const { workbookId, ss } = editable(code);
   const title = String((input && input.title) || '').trim();
   if (!title) throw new Error('Titre obligatoire.');
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const templates = repo.findTemplates();
     const patch = inputToPatch({ state: 'Not started', priority: '', ...input, title });
@@ -625,7 +625,7 @@ export interface FromTemplateInput {
 /** Crée dans le projet une copie du modèle, sous le parent choisi ; renvoie les tâches créées et celles mises au planning. */
 export function createFromTemplate(code: unknown, templateId: string, input: FromTemplateInput): TaskPayload[] {
   const { workbookId, cal } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const branch = branchOf(repo.findTemplates(), String(templateId || ''));
     if (!branch.length || branch[0].parentId) throw new Error('Modèle introuvable.');
@@ -656,7 +656,7 @@ export function createFromTemplate(code: unknown, templateId: string, input: Fro
 /** Retire un modèle et sa branche (suppression logique, comme une tâche). */
 export function deleteTemplate(code: unknown, templateId: string): TemplateInfo[] {
   const { workbookId } = editable(code);
-  return withLock(() => {
+  return withLock(workbookId, () => {
     const repo = tasksRepo(workbookId);
     const branch = branchOf(repo.findTemplates(), String(templateId || ''));
     if (!branch.length) throw new Error('Modèle introuvable.');

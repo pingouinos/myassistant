@@ -12,7 +12,7 @@ import { canEdit } from '../model/access';
 import { DONE, TaskEntity, TaskPayload, isDone, ownersOf, toPayload } from '../model/task';
 import {
   GoogleTaskLite, LinkedTaskLite, ListMatches, PushRow, attachableLink, gtaskDueDate, gtaskSourceId, importedTask, inboxTasks, matchLists,
-  ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush
+  ownsLinkedTask, parseGtaskSourceId, planProjectSync, planPush, ProjectSyncPlan
 } from '../model/gtasks';
 import { MAX_DEPTH, TaskNode, buildTree, depthOf } from '../model/tree';
 import { beyondPushHorizon, isOccurrenceMark } from '../model/recurrence';
@@ -24,7 +24,17 @@ import {
 } from './google-tasks';
 
 export const TASKS_TRIGGER_HANDLER = 'onGoogleTasksTimer';
-const AUTO_SYNC_MINUTES = 15;
+const AUTO_SYNC_MINUTES = 30;
+/** Intervalle du déclencheur posé : un déclencheur d'un autre intervalle (15 min avant) est reposé à son passage suivant. */
+const TRIGGER_MINUTES_KEY = 'GTASKS_TRIGGER_MINUTES';
+
+/**
+ * Heures où la synchro automatique travaille : du lundi au vendredi, de 7 h à
+ * 20 h, au fuseau du script. Hors de ces heures, le déclencheur s'arrête aussitôt.
+ */
+export function inSyncHours(weekday: number, hour: number): boolean {
+  return weekday >= 1 && weekday <= 5 && hour >= 7 && hour < 20;
+}
 
 /** Liste Google où l'app pousse les tâches de chacun. */
 export const OUT_LIST_TITLE = 'MyAssistant';
@@ -210,6 +220,10 @@ function pushRows(rows: TaskEntity[], account: string, day: string): PushRow[] {
   }));
 }
 
+/** Le plan touche-t-il au classeur ? Sinon la synchro ne prend pas le verrou du projet. */
+const writesRows = (plan: ProjectSyncPlan): boolean =>
+  plan.toCreate.length + plan.appUpdates.length + plan.urlUpdates.length + plan.accountUpdates.length > 0;
+
 export function syncGoogleTasks(): TasksSyncResult {
   const { account, opened, lists, matches, google, rowsByCode, errors } = loadContext();
   // La liste « MyAssistant » n'est créée que s'il y a quelque chose à y mettre.
@@ -229,11 +243,16 @@ export function syncGoogleTasks(): TasksSyncResult {
     const user = p.users.find(u => u.email === account);
     const owner = { name: (user && user.name) || account, email: account };
     let googleUpdates: Array<{ listId: string; taskId: string; done: boolean }> = [];
+    const planFor = (rows: TaskEntity[]) =>
+      planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code), outListId: outListId() });
     try {
-      withLock(() => {
+      // Le plus souvent il n'y a rien à écrire : calculé sur les lignes déjà lues, sans prendre le verrou du projet.
+      const preview = planFor(rowsByCode[code] || []);
+      if (!writesRows(preview)) googleUpdates = preview.googleUpdates;
+      else withLock(p.entry.workbookId, () => {
         const repo = tasksRepo(p.entry.workbookId);
         const rows = repo.findAll(true);
-        const plan = planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code), outListId: outListId() });
+        const plan = planFor(rows);
         const log: Array<{ taskId: string; change: { field: string; before: string; after: string } }> = [];
 
         const roots = rows.filter(r => r.status !== 'deleted' && !r.parentId).length;
@@ -315,7 +334,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     pushBudget -= linked.length;
     if (!linked.length) return;
     try {
-      withLock(() => {
+      withLock(p.entry.workbookId, () => {
         // Relu sous verrou : une ligne liée entre-temps (par une autre synchro) garde son lien.
         const repo = tasksRepo(p.entry.workbookId);
         const fresh = repo.findAll(true);
@@ -445,7 +464,7 @@ export function fileInboxTask(listId: string, taskId: string, code: unknown, par
   const { p, task } = inboxSource(listId, taskId, code);
   const user = p.users.find(u => u.email === account);
   const owner = { name: (user && user.name) || account, email: account };
-  return withLock(() => {
+  return withLock(p.entry.workbookId, () => {
     const repo = tasksRepo(p.entry.workbookId);
     const sourceId = gtaskSourceId(listId, taskId);
     if (repo.findAll(true).some(r => r.sourceId === sourceId && r.status !== 'deleted')) throw new Error('Cette tâche est déjà rangée dans ce projet.');
@@ -484,7 +503,7 @@ export function attachInboxTask(listId: string, taskId: string, code: unknown, t
   const outListId = userProps().getProperty(OUT_LIST_KEY) || '';
   const sourceId = gtaskSourceId(listId, taskId);
   let replaced: { listId: string; taskId: string } | null = null;
-  const result = withLock(() => {
+  const result = withLock(p.entry.workbookId, () => {
     const repo = tasksRepo(p.entry.workbookId);
     const rows = repo.findAll(true);
     if (rows.some(r => r.sourceId === sourceId && r.status !== 'deleted')) throw new Error('Cette tâche est déjà rangée dans ce projet.');
@@ -542,8 +561,12 @@ export function dismissInboxTask(listId: string, taskId: string): void {
  */
 export function syncGoogleTasksTrigger(): void {
   try {
+    upgradeTrigger();
+    const now = new Date();
+    const tz = Session.getScriptTimeZone();
+    if (!inSyncHours(Number(Utilities.formatDate(now, tz, 'u')), Number(Utilities.formatDate(now, tz, 'H')))) return;
     const s = session();
-    // Devenu lecteur partout : le déclencheur se retire au lieu d'échouer tous les quarts d'heure.
+    // Devenu lecteur partout : le déclencheur se retire au lieu d'échouer à chaque passage.
     if (!s.setupError && !hasEditableProject(s)) {
       ownTriggers().forEach(t => ScriptApp.deleteTrigger(t));
       console.warn(`Synchro Google Tasks de ${s.email} coupée : ${NO_EDITABLE_PROJECT}`);
@@ -557,6 +580,16 @@ export function syncGoogleTasksTrigger(): void {
   }
 }
 
+/** Repose au nouvel intervalle un déclencheur posé avant lui ; un lecteur partout garde l'ancien, retiré juste après. */
+function upgradeTrigger(): void {
+  if (!ownTriggers().length || userProps().getProperty(TRIGGER_MINUTES_KEY) === String(AUTO_SYNC_MINUTES)) return;
+  try {
+    setTasksAutoSync(true);
+  } catch {
+    // Plus éditeur nulle part : syncGoogleTasksTrigger retire le déclencheur.
+  }
+}
+
 function ownTriggers(): GoogleAppsScript.Script.Trigger[] {
   // getProjectTriggers ne renvoie que les déclencheurs de l'utilisateur courant.
   return ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === TASKS_TRIGGER_HANDLER);
@@ -566,10 +599,13 @@ export function getTasksAutoSync(): boolean {
   return ownTriggers().length > 0;
 }
 
-/** Active ou coupe la synchro toutes les 15 minutes de la personne connectée — idempotent, jamais deux déclencheurs. */
+/** Active ou coupe la synchro toutes les 30 minutes de la personne connectée — idempotent, jamais deux déclencheurs. */
 export function setTasksAutoSync(enabled: boolean): boolean {
   if (enabled) editorSession();
   ownTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  if (enabled) ScriptApp.newTrigger(TASKS_TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
+  if (enabled) {
+    ScriptApp.newTrigger(TASKS_TRIGGER_HANDLER).timeBased().everyMinutes(AUTO_SYNC_MINUTES).create();
+    userProps().setProperty(TRIGGER_MINUTES_KEY, String(AUTO_SYNC_MINUTES));
+  }
   return getTasksAutoSync();
 }

@@ -5,7 +5,7 @@ import { createProject, install, saveMember, saveUser } from './workspace';
 import { createTask, deleteTask, getBoard, listActivity, moveTask, updateTask } from './tasks';
 import {
   OUT_LIST_TITLE, TASKS_TRIGGER_HANDLER, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync,
-  syncGoogleTasks, syncGoogleTasksTrigger
+  inSyncHours, syncGoogleTasks, syncGoogleTasksTrigger
 } from './gtasks-sync';
 
 const ANN = 'ann@corp.com'; // admin global, donc admin de tous les projets
@@ -277,7 +277,7 @@ describe('Google Tasks sync', () => {
     expect(getTasksAutoSync()).toBe(false);
     expect(setTasksAutoSync(true)).toBe(true);
     expect(setTasksAutoSync(true)).toBe(true);
-    expect(gas.triggers.get(PAUL)).toEqual([expect.objectContaining({ handler: TASKS_TRIGGER_HANDLER, minutes: 15 })]);
+    expect(gas.triggers.get(PAUL)).toEqual([expect.objectContaining({ handler: TASKS_TRIGGER_HANDLER, minutes: 30 })]);
     gas.as(ANN);
     expect(getTasksAutoSync()).toBe(false);
     gas.as(PAUL);
@@ -409,6 +409,41 @@ describe('Google Tasks sync', () => {
     gas.as(PAUL);
     expect(() => syncGoogleTasksTrigger()).not.toThrow();
     expect(getTasksAutoSync()).toBe(false);
+  });
+
+  it('only syncs on weekdays from 7:00 to 20:00 when run by the trigger', () => {
+    gas.as(PAUL);
+    setTasksAutoSync(true);
+    gas.addGTask(paulLists().migr, { title: 'Samedi' });
+    vi.setSystemTime(Date.parse('2026-10-17T10:00:00.000Z')); // samedi
+    syncGoogleTasksTrigger();
+    vi.setSystemTime(Date.parse('2026-10-12T21:00:00.000Z')); // lundi soir
+    syncGoogleTasksTrigger();
+    expect(tasksOf('MIGR')).toEqual([]);
+    vi.setSystemTime(Date.parse('2026-10-13T07:00:00.000Z'));
+    syncGoogleTasksTrigger();
+    expect(tasksOf('MIGR').map(t => t.title)).toEqual(['Samedi']);
+    expect([inSyncHours(5, 19), inSyncHours(5, 20), inSyncHours(1, 6), inSyncHours(7, 10)]).toEqual([true, false, false, false]);
+  });
+
+  it('sets an older 15-minute trigger to 30 minutes on its next run', () => {
+    gas.as(PAUL);
+    gas.triggers.set(PAUL, [{ id: 'old', handler: TASKS_TRIGGER_HANDLER, minutes: 15 }]);
+    syncGoogleTasksTrigger();
+    expect(gas.triggers.get(PAUL)).toEqual([expect.objectContaining({ handler: TASKS_TRIGGER_HANDLER, minutes: 30 })]);
+  });
+
+  it('does not lock the project when the sync has nothing to write', () => {
+    gas.as(PAUL);
+    const { migr } = paulLists();
+    gas.addGTask(migr, { title: 'Une fois' });
+    syncGoogleTasks();
+    const lock = vi.spyOn(LockService, 'getScriptLock');
+    expect(syncGoogleTasks()).toMatchObject({ created: 0 });
+    expect(lock).not.toHaveBeenCalled();
+    gas.addGTask(migr, { title: 'Deux' });
+    expect(syncGoogleTasks()).toMatchObject({ created: 1 });
+    expect(lock).toHaveBeenCalled();
   });
 
   it('refuses to file into a project where the user is only a viewer', () => {

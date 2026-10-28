@@ -239,7 +239,7 @@ Chacun synchronise **ses propres** listes Google Tasks avec les projets où il e
 ### Synchroniser
 
 - Le bouton **Google Tasks** de l'en-tête lance une synchro, puis affiche ce qui est arrivé.
-- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 15 minutes, même navigateur fermé.
+- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 30 minutes, du lundi au vendredi de 7 h à 20 h, même navigateur fermé. Le bouton, lui, marche à toute heure.
 
 ### Ce qui est synchronisé
 
