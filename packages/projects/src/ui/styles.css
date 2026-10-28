@@ -1856,3 +1856,4 @@ body.embed main { height: 100vh; padding: 6px; }
   box-shadow: 0 1px 3px rgba(9, 30, 66, 0.3);
 }
 .embed-open:hover { text-decoration: underline; }
+.user-menu-version { margin-top: 8px; padding-top: 8px; border-top: 1px solid #dcdfe4; color: #626f86; font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }

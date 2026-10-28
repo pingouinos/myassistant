@@ -314,7 +314,7 @@ Au tout premier lancement, la personne qui a déployé l'application choisit le 
 
 - **Je ne vois aucun projet** : demande à un administrateur de t'inscrire comme membre d'un projet.
 - **Une modification n'apparaît pas** : attends la fin de la pastille « Enregistrement… », puis recharge la page.
-- **Après une mise à jour de l'application**, si l'écran semble ancien : patiente une à deux minutes, puis recharge avec **Ctrl+F5**.
+- **Après une mise à jour de l'application**, si l'écran semble ancien : patiente une à deux minutes, puis recharge avec **Ctrl+F5**. Le numéro de build (commit et date) est affiché en bas du menu de ton avatar, et à côté du titre de l'administration : compare-le au dernier commit de la branche principale pour savoir si la bonne version est déployée.
 - **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une bibliothèque depuis Internet ; un bloqueur de publicité ou le réseau peut l'empêcher.
 - **Les données sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). Évite de le modifier à la main pendant que l'application travaille.
 - Les préférences d'affichage (vue, tri, sous-tâches, zoom, couleur, niveaux) sont propres à chaque navigateur.

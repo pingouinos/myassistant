@@ -113,3 +113,4 @@ body.admin-page { overflow: hidden; }
 .admin-row-acts .link-btn:disabled { opacity: .3; cursor: default; text-decoration: none; }
 .admin-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .admin-form #newFieldOptions { flex: 2 1 220px; }
+.admin-version { color: #fff; opacity: 0.6; font-size: 11px; margin-left: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; }
