@@ -30,7 +30,7 @@ import { readFields } from './fields';
 import { NewTaskRow, branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
 import { OwnerPerson, addedOwners } from '../shared/owners';
 import { projectRoleOf } from '../model/access';
-import { sendAssignment } from './notify';
+import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } from './notify';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -88,33 +88,61 @@ function editable(code: unknown): { p: OpenedProject; workbookId: string; ss: Go
   return { p, workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };
 }
 
+/** Résultat des e-mails « carte confiée ». */
+interface OwnerMails {
+  /** Personnes prévenues. */
+  sent: string[];
+  /** Personnes non prévenues faute d'autorisation d'envoyer des e-mails. */
+  unsent: string[];
+  /** Message (avec le lien d'autorisation) à montrer, si l'autorisation manque. */
+  authError?: string;
+}
+
 /**
  * Prévient par e-mail chaque personne devenue responsable de la carte (avec
  * une adresse, pas soi-même) : Google Tasks ne sait pas assigner une tâche à
- * quelqu'un d'autre. Un échec d'envoi n'annule pas l'enregistrement. Renvoie
- * les noms des personnes prévenues.
+ * quelqu'un d'autre. Un échec d'envoi n'annule pas l'enregistrement ; sans
+ * l'autorisation d'envoyer des e-mails, personne n'est prévenu et le résultat
+ * porte le lien pour l'accorder.
  */
-function notifyNewOwners(p: OpenedProject, before: OwnerPerson[], task: TaskEntity): string[] {
+function notifyNewOwners(p: OpenedProject, before: OwnerPerson[], task: TaskEntity): OwnerMails {
   const self = me();
   const added = addedOwners(before, ownersOf(task), self);
-  if (!added.length) return [];
+  const out: OwnerMails = { sent: [], unsent: [] };
+  if (!added.length) return out;
+  const url = appUrl();
+  const names = (list: OwnerPerson[]) => list.map(person => person.name || person.email);
+  if (mailAuthorizationUrl()) return { sent: [], unsent: names(added), authError: mailAuthError(url).message };
   const byUser = p.users.find(u => u.email === self);
   const byName = (byUser && byUser.name) || self;
-  const url = appUrl();
-  const sent: string[] = [];
-  added.forEach(person => {
+  added.forEach((person, i) => {
+    if (out.authError) return;
     try {
       sendAssignment({
         to: person.email, byName, projectCode: p.entry.code, projectName: p.entry.name, taskId: task.id, title: task.title,
         due: task.due || task.end || '', appUrl: url, hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== 'none',
         projectColor: p.entry.color
       });
-      sent.push(person.name || person.email);
+      out.sent.push(person.name || person.email);
     } catch (e) {
-      console.warn(`E-mail à ${person.email} non envoyé : ${(e as Error).message}`);
+      if (isMailAuthError(e)) {
+        out.authError = mailAuthError(url).message;
+        out.unsent = names(added.slice(i));
+      } else {
+        console.warn(`E-mail à ${person.email} non envoyé : ${(e as Error).message}`);
+      }
     }
   });
-  return sent;
+  return out;
+}
+
+/** Copie dans la réponse ce que l'interface doit dire des e-mails. */
+function reportMails(res: { notified?: string[]; unnotified?: string[]; mailAuthError?: string }, mails: OwnerMails): void {
+  if (mails.sent.length) res.notified = mails.sent;
+  if (mails.authError) {
+    res.unnotified = mails.unsent;
+    res.mailAuthError = mails.authError;
+  }
 }
 
 export interface Tag {
@@ -189,7 +217,7 @@ export interface NewTaskInput extends TaskInput {
   origin?: TaskOrigin;
 }
 
-export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
+export function createTask(code: unknown, input: NewTaskInput): CreatedTask {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
   const { p, workbookId, ss, cal } = editable(code);
   const saved = withLock(workbookId, () => {
@@ -228,8 +256,9 @@ export function createTask(code: unknown, input: NewTaskInput): TaskPayload {
     return placed.self ? { ...created, start: placed.self.start, end: placed.self.end, due: placed.self.end } : created;
   });
   // Hors du verrou : l'envoi des e-mails ne bloque pas les autres utilisateurs.
-  notifyNewOwners(p, [], saved);
-  return toPayload(saved);
+  const created: CreatedTask = toPayload(saved);
+  reportMails(created, notifyNewOwners(p, [], saved));
+  return created;
 }
 
 export interface TaskUpdate {
@@ -240,7 +269,14 @@ export interface TaskUpdate {
   rescheduled?: number;
   /** Nouveaux responsables prévenus par e-mail. */
   notified?: string[];
+  /** Nouveaux responsables non prévenus : l'envoi d'e-mails n'est pas autorisé. */
+  unnotified?: string[];
+  /** Message à afficher, avec le lien `[mail-auth:URL]` pour autoriser l'envoi. */
+  mailAuthError?: string;
 }
+
+/** Carte créée, avec ce qu'il faut dire des e-mails aux responsables. */
+export type CreatedTask = TaskPayload & Pick<TaskUpdate, 'notified' | 'unnotified' | 'mailAuthError'>;
 
 /**
  * Passer à Done ou en sortir pousse tout de suite l'état vers la tâche Google
@@ -311,8 +347,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     if (Object.prototype.hasOwnProperty.call(input, 'owners')) saved = updated;
     return res;
   });
-  const notified = saved ? notifyNewOwners(p, ownersBefore, saved) : [];
-  if (notified.length) res.notified = notified;
+  if (saved) reportMails(res, notifyNewOwners(p, ownersBefore, saved));
   return res;
 }
 

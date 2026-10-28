@@ -138,6 +138,8 @@ export class FakeGas {
   googleShareMails: string[] = [];
   /** Service avancé Drive ajouté dans l'éditeur ? */
   driveService = true;
+  /** Utilisateurs qui n'ont pas accordé l'envoi d'e-mails (scope script.send_mail). */
+  mailUnauthorized = new Set<string>();
   /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
   scriptId = '';
 
@@ -235,7 +237,12 @@ export class FakeGas {
       }
     } : undefined;
     g.MailApp = {
-      sendEmail: (m: { to: string; subject: string; body: string; htmlBody?: string }) => { gas.mails.push({ from: gas.user, ...m }); }
+      sendEmail: (m: { to: string; subject: string; body: string; htmlBody?: string }) => {
+        if (gas.mailUnauthorized.has(gas.user)) {
+          throw new Error('Vous n\'êtes pas autorisé à appeler MailApp.sendEmail. Autorisations requises : https://www.googleapis.com/auth/script.send_mail');
+        }
+        gas.mails.push({ from: gas.user, ...m });
+      }
     };
     g.Session = {
       getActiveUser: () => ({ getEmail: () => gas.user }),
@@ -284,6 +291,12 @@ export class FakeGas {
     const view = (t: FakeTrigger) => ({ getHandlerFunction: () => t.handler, getUniqueId: () => t.id });
     g.ScriptApp = {
       getScriptId: () => gas.scriptId,
+      AuthMode: { FULL: 'FULL' },
+      AuthorizationStatus: { REQUIRED: 'REQUIRED', NOT_REQUIRED: 'NOT_REQUIRED' },
+      getAuthorizationInfo: () => ({
+        getAuthorizationStatus: () => (gas.mailUnauthorized.has(gas.user) ? 'REQUIRED' : 'NOT_REQUIRED'),
+        getAuthorizationUrl: () => (gas.mailUnauthorized.has(gas.user) ? 'https://script.google.com/macros/s/APP/auth' : null)
+      }),
       getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/APP/exec' }),
       getProjectTriggers: () => own().map(view),
       deleteTrigger: (t: { getUniqueId: () => string }) => {

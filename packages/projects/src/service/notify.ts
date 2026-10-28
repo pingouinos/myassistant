@@ -166,6 +166,71 @@ export function invitationMessage(inv: Invitation): { subject: string; text: str
   return { subject, text, html };
 }
 
+// --- Autorisation d'envoyer des e-mails -----------------------------------------
+// L'appli tourne avec le compte de chaque utilisateur : l'envoi d'e-mails
+// (scope script.send_mail) demande son accord à lui. L'écran de consentement de
+// la webapp peut le laisser de côté (consentement granulaire, scope ajouté
+// après coup) : on le détecte et on renvoie le lien qui ouvre l'écran Google,
+// valable pour n'importe quel utilisateur, éditeur du script ou non.
+
+export const MAIL_SCOPE = 'https://www.googleapis.com/auth/script.send_mail';
+/** Repère, dans le message d'erreur, du lien d'autorisation que l'interface transforme en bouton. */
+export const MAIL_AUTH_TAG = 'mail-auth';
+export const MAIL_AUTH_MESSAGE = 'Ton compte n\'a pas encore autorisé MyAssistant à envoyer des e-mails. '
+  + 'Clique sur « Autoriser l\'envoi d\'e-mails », accepte l\'écran Google, puis recommence.';
+
+interface AuthInfoLike {
+  getAuthorizationStatus(): unknown;
+  getAuthorizationUrl(): string | null;
+}
+
+/** Lien d'autorisation si l'envoi d'e-mails n'est pas encore accordé, '' sinon (ou si on ne sait pas). */
+export function mailAuthorizationUrl(): string {
+  try {
+    const app = ScriptApp as unknown as {
+      AuthMode: { FULL: unknown };
+      AuthorizationStatus: { REQUIRED: unknown };
+      getAuthorizationInfo(mode: unknown, scopes?: string[]): AuthInfoLike;
+    };
+    const info = app.getAuthorizationInfo(app.AuthMode.FULL, [MAIL_SCOPE]);
+    if (info.getAuthorizationStatus() !== app.AuthorizationStatus.REQUIRED) return '';
+    return info.getAuthorizationUrl() || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Erreur de MailApp due au consentement manquant (message de Google, en français ou en anglais). */
+export function isMailAuthError(e: unknown): boolean {
+  const msg = String((e && (e as Error).message) || e || '');
+  return msg.indexOf('script.send_mail') >= 0;
+}
+
+/** Lien d'autorisation à joindre à une erreur : celui de Google, sinon l'adresse de l'appli. */
+function authLink(fallback: string): string {
+  let url = mailAuthorizationUrl();
+  if (!url) {
+    try {
+      const app = ScriptApp as unknown as { AuthMode: { FULL: unknown }; getAuthorizationInfo(mode: unknown): AuthInfoLike };
+      url = app.getAuthorizationInfo(app.AuthMode.FULL).getAuthorizationUrl() || '';
+    } catch {
+      url = '';
+    }
+  }
+  return url || fallback;
+}
+
+/** Erreur lisible, avec le lien que l'interface affiche en bouton : `… [mail-auth:URL]`. */
+export function mailAuthError(fallbackUrl: string): Error {
+  return new Error(`${MAIL_AUTH_MESSAGE} [${MAIL_AUTH_TAG}:${authLink(fallbackUrl)}]`);
+}
+
+/** Lève l'erreur lisible si l'envoi d'e-mails n'est pas autorisé, avant de toucher aux données. */
+export function requireMailAuthorization(): void {
+  const url = mailAuthorizationUrl();
+  if (url) throw new Error(`${MAIL_AUTH_MESSAGE} [${MAIL_AUTH_TAG}:${url}]`);
+}
+
 /** Envoie l'invitation depuis le compte de l'admin connecté. */
 export function sendInvitation(inv: Invitation): void {
   const m = invitationMessage(inv);

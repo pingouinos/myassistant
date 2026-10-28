@@ -85,6 +85,10 @@ const STRINGS = {
     'admin.behind': 'Version {version} → {target}',
     'admin.applied': 'Mis à jour : {list}',
     'admin.saved': 'Enregistré.',
+    'mailAuth.memberAdded': 'Membre inscrit, mais l\'invitation n\'est pas partie : retire-le puis réajoute-le une fois l\'envoi autorisé.',
+    'mailAuth.text': 'Ton compte n\'a pas encore autorisé MyAssistant à envoyer des e-mails. Clique sur « Autoriser l\'envoi d\'e-mails », accepte l\'écran Google (tu peux tout cocher), puis recommence.',
+    'mailAuth.button': 'Autoriser l\'envoi d\'e-mails',
+    'mailAuth.close': 'Fermer',
     'role.admin': 'Administrateur',
     'role.member': 'Membre',
     'prole.admin': 'Admin du projet',
@@ -173,6 +177,10 @@ const STRINGS = {
     'admin.behind': 'Version {version} → {target}',
     'admin.applied': 'Updated: {list}',
     'admin.saved': 'Saved.',
+    'mailAuth.memberAdded': 'Member added, but the invitation was not sent: remove and add them again once sending is allowed.',
+    'mailAuth.text': 'Your account has not yet allowed MyAssistant to send e-mails. Click « Allow sending e-mails », accept Google\'s screen (you can tick everything), then try again.',
+    'mailAuth.button': 'Allow sending e-mails',
+    'mailAuth.close': 'Close',
     'role.admin': 'Administrator',
     'role.member': 'Member',
     'prole.admin': 'Project admin',
@@ -243,7 +251,40 @@ function run(name) {
 }
 
 function failure(err) {
-  showToast(t('error', { message: (err && err.message) || String(err) }), true);
+  const message = (err && err.message) || String(err);
+  const link = mailAuthLink(message);
+  // Repli rare : l'envoi a échoué après l'inscription (le serveur vérifie l'autorisation avant).
+  if (link !== null) { showMailAuth(link, message.indexOf('Membre inscrit') >= 0 ? t('mailAuth.memberAdded') : ''); return; }
+  showToast(t('error', { message }), true);
+}
+
+// --- Autorisation d'envoyer des e-mails -------------------------------------------
+// Le serveur joint `[mail-auth:URL]` à son message quand le compte connecté n'a
+// pas encore accordé l'envoi d'e-mails : on en fait un bandeau avec un bouton
+// qui ouvre l'écran de consentement Google (service/notify.ts).
+
+const MAIL_AUTH_RE = /\[mail-auth:([^\]\s]*)\]/;
+
+/** Lien d'autorisation contenu dans un message du serveur, ou null. */
+function mailAuthLink(message) {
+  const m = MAIL_AUTH_RE.exec(String(message || ''));
+  return m ? m[1] : null;
+}
+
+function showMailAuth(url, lead) {
+  let box = document.getElementById('mailAuth');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'mailAuth';
+    box.className = 'mail-auth';
+    box.setAttribute('role', 'alert');
+    document.body.appendChild(box);
+  }
+  box.innerHTML = '<p>' + escapeHtml((lead ? lead + ' ' : '') + t('mailAuth.text')) + '</p>'
+    + '<div class="mail-auth-actions">'
+    + (url ? '<a class="mail-auth-go" target="_blank" rel="noopener" href="' + escapeHtml(url) + '">' + escapeHtml(t('mailAuth.button')) + '</a>' : '')
+    + '<button type="button" class="mail-auth-close">' + escapeHtml(t('mailAuth.close')) + '</button></div>';
+  box.querySelector('.mail-auth-close').addEventListener('click', () => box.remove());
 }
 
 function escapeHtml(str) {
