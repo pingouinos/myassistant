@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 28 octobre 2026
 
+- **Première ouverture plus simple** : l'e-mail d'invitation prévient que Google demandera des autorisations et explique pourquoi ; juste après les avoir acceptées, l'appli réessaie seule au lieu d'obliger à recharger la page. (#254)
 - **Aide : partager le Gantt par un lien** : tous les paramètres du lien (projet, vue, niveaux, zoom, carte, intégration), l'intégration dans un Google Site avec un bouton plein écran, et qui peut voir le planning. (#253)
 - **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autorisé l'appli à envoyer des e-mails (invitation, carte confiée), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)
 - **Nouveautés** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arrivé depuis ta dernière visite. (#251)
