@@ -21,6 +21,7 @@ import {
 import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
 import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
+import { sendInvitation, shareSilently } from './notify';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -415,24 +416,27 @@ export function createProject(input: ProjectInput): ProjectInfo {
     writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.concat([entry]).map(registryRow));
     forgetCentral();
     // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
-    const file = DriveApp.getFileById(ss.getId());
-    users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => file.addEditor(u.email));
+    users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => shareSilently(ss.getId(), u.email, 'writer'));
     return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays(''), domainRead: false };
   });
   forgetProjects();
   return info(result);
 }
 
-/** Pose ou retire les partages Drive ; en cas de refus de Google, rien n'est écrit dans `Members`. */
+/**
+ * Pose ou retire les partages Drive, sans l'e-mail générique de Google (l'invitation
+ * de l'app le remplace) ; en cas de refus de Google, rien n'est écrit dans `Members`.
+ */
 function applySharing(fileId: string, changes: SharingChange[]): void {
   if (!changes.length) return;
   const file = DriveApp.getFileById(fileId);
   for (const ch of changes) {
     if (ch.to === 'editor') {
-      file.addEditor(ch.email);
+      try { file.removeViewer(ch.email); } catch { /* n'était pas lecteur */ }
+      shareSilently(fileId, ch.email, 'writer');
     } else {
       try { file.removeEditor(ch.email); } catch { /* n'était pas éditeur */ }
-      if (ch.to === 'viewer') file.addViewer(ch.email);
+      if (ch.to === 'viewer') shareSilently(fileId, ch.email, 'reader');
       else {
         try { file.removeViewer(ch.email); } catch { /* n'était pas lecteur */ }
       }
@@ -524,8 +528,38 @@ function changeMembers(code: unknown, change: (p: OpenedProject, now: string) =>
   });
 }
 
-export function saveMember(code: unknown, input: MemberInput): Member[] {
-  return changeMembers(code, (p, now) => upsertMember(p.members, p.users, input, now, me()));
+export interface MemberSaveInput extends MemberInput {
+  /** Nouveau membre seulement : lui envoyer l'invitation de l'app (projet, rôle, lien). */
+  notify?: boolean;
+}
+
+export const INVITATION_FAILED = 'Membre inscrit, mais l\'e-mail d\'invitation n\'est pas parti : ';
+
+export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
+  let invite: { name: string; code: string } | null = null;
+  const next = changeMembers(code, (p, now) => {
+    const email = normalizeEmail(input.email);
+    if (input.notify && !p.members.some(m => m.email === email)) invite = { name: p.entry.name, code: p.entry.code };
+    return upsertMember(p.members, p.users, input, now, me());
+  });
+  const project = invite as { name: string; code: string } | null;
+  if (project) {
+    const added = next.find(m => m.email === normalizeEmail(input.email)) as Member;
+    try {
+      sendInvitation({ to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), appUrl: appUrl() });
+    } catch (e) {
+      throw new Error(INVITATION_FAILED + (e as Error).message);
+    }
+  }
+  return next;
+}
+
+function appUrl(): string {
+  try {
+    return ScriptApp.getService().getUrl() || '';
+  } catch {
+    return '';
+  }
 }
 
 export function deleteMember(code: unknown, email: unknown): Member[] {
@@ -552,10 +586,12 @@ export function saveUser(input: UserInput): AppUser[] {
     const next = upsertUser(users, input, new Date().toISOString(), me());
     const saved = next.find(u => u.email === normalizeEmail(input.email)) as AppUser;
     const file = DriveApp.getFileById(c.getId());
-    if (saved.role === 'admin') file.addEditor(saved.email);
-    else {
+    if (saved.role === 'admin') {
+      try { file.removeViewer(saved.email); } catch { /* n'était pas lecteur */ }
+      shareSilently(c.getId(), saved.email, 'writer');
+    } else {
       try { file.removeEditor(saved.email); } catch { /* n'était pas éditeur */ }
-      file.addViewer(saved.email);
+      shareSilently(c.getId(), saved.email, 'reader');
     }
     writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
     forgetCentral();

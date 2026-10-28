@@ -294,7 +294,7 @@ Les droits réels sont des **partages Drive** : chaque projet est un classeur Go
 ### Projets
 
 - **Créer le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est créé dans le même dossier que le classeur central.
-- **Membres** : inscris un utilisateur actif avec son rôle. Le rôle est aussi appliqué au partage Drive du classeur ; retirer un membre retire le partage.
+- **Membres** : inscris un utilisateur actif avec son rôle. Le rôle est aussi appliqué au partage Drive du classeur ; retirer un membre retire le partage. Google n'envoie plus son e-mail de partage : coche **Envoyer une invitation** pour que le nouveau membre reçoive, de ta part, un e-mail avec le projet, son rôle et le lien direct vers l'appli (en français et en anglais). Case décochée, aucun e-mail ne part ; un changement de rôle n'en envoie pas.
 - **Tags** : les tags proposés sur les cartes, avec leur couleur. Un tag retiré reste sur les cartes qui l'ont déjà.
 - **Champs personnalisés** : texte, nombre, date, liste ou case à cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ créé ; un champ retiré garde ses valeurs dans le classeur mais n'est plus affiché.
 - **Jours travaillés** : les jours de la semaine qui comptent dans les durées et les décalages. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.

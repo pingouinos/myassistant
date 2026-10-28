@@ -132,6 +132,12 @@ export class FakeGas {
   private seq = 0;
   /** Millisecondes passées dans Utilities.sleep (attente d'un verrou). */
   slept = 0;
+  /** E-mails partis par MailApp (invitations de l'app). */
+  mails: Array<{ from: string; to: string; subject: string; body: string; htmlBody?: string }> = [];
+  /** E-mails de partage que Google aurait envoyés (DriveApp addEditor / addViewer). */
+  googleShareMails: string[] = [];
+  /** Service avancé Drive ajouté dans l'éditeur ? */
+  driveService = true;
   /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
   scriptId = '';
 
@@ -206,8 +212,8 @@ export class FakeGas {
           },
           getAccess: (e: string) => e === b.owner ? Permission.OWNER : b.editors.has(e) ? Permission.EDIT : b.viewers.has(e) ? Permission.VIEW : Permission.NONE,
           moveTo: (folder: { id: string }) => { b.parent = folder.id; },
-          addEditor: (e: string) => share(() => { b.viewers.delete(e); b.editors.add(e); }),
-          addViewer: (e: string) => share(() => { if (!b.editors.has(e)) b.viewers.add(e); }),
+          addEditor: (e: string) => share(() => { b.viewers.delete(e); b.editors.add(e); gas.googleShareMails.push(e); }),
+          addViewer: (e: string) => share(() => { if (!b.editors.has(e)) b.viewers.add(e); gas.googleShareMails.push(e); }),
           removeEditor: (e: string) => share(() => { b.editors.delete(e); }),
           removeViewer: (e: string) => share(() => { b.viewers.delete(e); }),
           setSharing: (access: string, permission: string) => share(() => {
@@ -215,6 +221,21 @@ export class FakeGas {
           })
         };
       }
+    };
+    g.Drive = gas.driveService ? {
+      Permissions: {
+        create: (res: { role: string; emailAddress: string }, fileId: string, opts: { sendNotificationEmail: boolean }) => {
+          const b = open(fileId);
+          if (!b.canWrite(gas.user)) throw new Error('Access denied: Drive.');
+          if (res.role === 'writer') { b.viewers.delete(res.emailAddress); b.editors.add(res.emailAddress); }
+          else if (!b.editors.has(res.emailAddress)) b.viewers.add(res.emailAddress);
+          if (opts.sendNotificationEmail !== false) gas.googleShareMails.push(res.emailAddress);
+          return { id: 'perm' + ++gas.seq };
+        }
+      }
+    } : undefined;
+    g.MailApp = {
+      sendEmail: (m: { to: string; subject: string; body: string; htmlBody?: string }) => { gas.mails.push({ from: gas.user, ...m }); }
     };
     g.Session = {
       getActiveUser: () => ({ getEmail: () => gas.user }),
@@ -263,6 +284,7 @@ export class FakeGas {
     const view = (t: FakeTrigger) => ({ getHandlerFunction: () => t.handler, getUniqueId: () => t.id });
     g.ScriptApp = {
       getScriptId: () => gas.scriptId,
+      getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/APP/exec' }),
       getProjectTriggers: () => own().map(view),
       deleteTrigger: (t: { getUniqueId: () => string }) => {
         gas.triggers.set(gas.user, own().filter(x => x.id !== t.getUniqueId()));
