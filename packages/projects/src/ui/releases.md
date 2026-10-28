@@ -1,0 +1,37 @@
+Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
+
+## 28 octobre 2026
+
+- **Nouveautés** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arrivé depuis ta dernière visite. (#251)
+- **E-mails mis en forme** : l'invitation et le message « carte confiée » ont une présentation soignée (couleur du projet, échéance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)
+- **Carte confiée à quelqu'un** : quand tu désignes un nouveau responsable depuis l'annuaire, il reçoit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)
+- **Numéro de build** affiché en bas du menu de ton avatar et à côté du titre de l'administration, pour vérifier que la bonne version est déployée. (#248)
+- **Partage sans e-mail de Google** : ajouter un membre ne déclenche plus le message de partage de Google ; l'administrateur peut à la place envoyer une invitation avec le lien direct vers l'application. (#247)
+- **Projet ouvert en lecture à tout le domaine** : un administrateur peut rendre un projet consultable par tous, par exemple pour un Gantt intégré dans un Google Site. (#246)
+- **Gantt intégré** : `&niveaux=` et `&zoom=` dans le lien fixent les niveaux dépliés et le zoom à l'ouverture. (#245)
+- **Intégration dans Google Sites** : `?vue=gantt&embed=1` affiche le Gantt seul, en lecture, avec un lien vers l'application complète. (#244)
+- **Synchro Google Tasks plus légère** : automatique toutes les 30 minutes, en semaine de 7 h à 20 h ; deux projets ne s'attendent plus l'un l'autre pendant un enregistrement. (#243)
+- **Correctif** : le tableau restait bloqué sur « Chargement… » après la version précédente. (#241)
+
+## 27 octobre 2026
+
+- **Champs affichés par carte** : un × retire un champ personnalisé d'une carte, « Afficher un champ… » le remet ; un modèle garde sa liste et la transmet aux cartes créées depuis lui. (#240)
+- **Modèle dans le formulaire de nouvelle carte** : la liste « Modèle » préremplit la carte, et « Enregistrer seulement comme modèle » crée un modèle sans carte. (#239)
+- **Six niveaux** de sous-tâches au lieu de quatre. (#238)
+- **Graphe** : « Tracer un lien » relie deux tâches à la souris ; un clic sur une flèche ouvre la carte qui porte le lien. (#237)
+- **Champs personnalisés dans la carte** : section repliable, compteur de champs remplis, « Masquer les vides ». (#236)
+- **Dépendances dans la carte** : une section avec les prédécesseurs et les successeurs, chacun modifiable (✎) ou supprimable (🗑). (#233, #235)
+- **Liens hérités d'une tâche parente** affichés dans la carte, avec un lien vers la carte parente pour les retirer. (#234)
+- **Graphe** : au survol, un lien indique la tâche parente dont il vient. (#232)
+- **Google Tasks** masqué pour qui ne modifie aucun projet (bouton, synchro automatique et « À trier »). (#231)
+- **Aide** : guide d'utilisation derrière le bouton « ? ». (#230)
+
+## 26 octobre 2026
+
+- **Vue Graphe** des dépendances, à côté du Kanban et du Gantt : chemin critique en rouge, disposition en rangs ou libre, filtres appliqués comme dans le Gantt. (#226, #227, #229)
+- **Modèles de tâches** : enregistrer une carte et ses sous-tâches comme modèle, puis en créer des copies avec les dates décalées. (#225)
+- **Champs personnalisés** par projet (texte, nombre, date, liste, case à cocher), définis dans l'administration et utilisables dans la recherche avancée. (#223)
+- **Gantt** : bouton pour masquer les colonnes de gauche. (#222)
+- **Correctif** : Ctrl + molette zoome le Gantt tout de suite. (#221)
+- **« À trier »** défile et affiche les titres en entier. (#220)
+- **« À trier »** : « Rattacher… » lie une tâche Google à une tâche existante du projet ; « Ignorer » sur une tâche importée la renvoie dans « À trier ». (#219)

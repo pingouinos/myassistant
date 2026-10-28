@@ -270,6 +270,8 @@ const STRINGS = {
     'help.tooltip': 'Aide : guide d\'utilisation',
     'help.title': 'Guide d\'utilisation',
     'help.newTab': 'Ouvrir dans un onglet',
+    'releases.title': 'Nouveautés',
+    'releases.badge': 'Nouveautés depuis ta dernière visite',
     'inbox.importedTitle': 'Importées dans un projet',
     'inbox.importedHint': 'Tâches de listes au nom d\'un projet, rangées d\'office par cette synchro. « Ignorer » les retire du projet sans les toucher dans Google ; elles passent alors dans « À trier », pour les ranger dans un autre projet.',
     'gtasks.syncing': 'Synchronisation…',
@@ -545,6 +547,8 @@ const STRINGS = {
     'help.tooltip': 'Help: user guide (in French)',
     'help.title': 'User guide (in French)',
     'help.newTab': 'Open in a new tab',
+    'releases.title': 'What\'s new (in French)',
+    'releases.badge': 'New since your last visit',
     'inbox.importedTitle': 'Imported into a project',
     'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google; they then move to « To sort », to file them into another project.',
     'gtasks.syncing': 'Syncing…',
@@ -775,6 +779,7 @@ function boot() {
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
   wireHelp();
+  wireReleases();
 }
 
 function onSession(s) {
@@ -3647,6 +3652,57 @@ function wireHelp() {
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('helpDoc').addEventListener('scroll', markHelpSection);
+}
+
+// --- Nouveautés : notes de version (ui/releases.md, rendues côté serveur dans la page) ---
+
+const RELEASES_SEEN_KEY = 'myassistant.projects.releasesSeen';
+
+function releasesLatest() {
+  return typeof BOOT !== 'undefined' && BOOT.releasesLatest ? Number(BOOT.releasesLatest) : 0;
+}
+
+/** Dernier numéro de notes vu dans ce navigateur ; 0 au premier passage, pour faire découvrir la page. */
+function releasesSeen() {
+  return Number(readStored(RELEASES_SEEN_KEY)) || 0;
+}
+
+/** Pastille sur l'avatar et sur l'entrée du menu tant que les notes ont un numéro pas encore vu. */
+function showReleasesBadge() {
+  const unseen = !EMBED && releasesLatest() > releasesSeen();
+  document.querySelector('.user-anchor').classList.toggle('has-news', unseen);
+  document.getElementById('releasesButton').classList.toggle('has-news', unseen);
+  document.getElementById('releasesButton').title = unseen ? t('releases.badge') : '';
+}
+
+function openReleases() {
+  const seen = releasesSeen();
+  // Repère les lignes arrivées depuis la dernière visite (numéros entre parenthèses en fin de ligne).
+  document.querySelectorAll('#releasesDoc li').forEach(li => {
+    const tail = /\(((?:#\d+(?:,\s*)?)+)\)\s*$/.exec(li.textContent);
+    const numbers = tail ? (tail[1].match(/\d+/g) || []).map(Number) : [];
+    li.classList.toggle('release-new', seen > 0 && numbers.some(n => n > seen));
+  });
+  document.getElementById('userMenu').classList.remove('open');
+  document.getElementById('releasesModal').classList.add('active');
+  document.getElementById('releasesDoc').focus({ preventScroll: true });
+  if (releasesLatest()) writeStored(RELEASES_SEEN_KEY, String(releasesLatest()));
+  showReleasesBadge();
+}
+
+function closeReleases() {
+  document.getElementById('releasesModal').classList.remove('active');
+}
+
+function wireReleases() {
+  document.getElementById('releasesDoc').tabIndex = -1;
+  document.getElementById('releasesButton').addEventListener('click', openReleases);
+  document.getElementById('btnCloseReleases').addEventListener('click', closeReleases);
+  document.getElementById('releasesModal').addEventListener('mousedown', e => { if (e.target.id === 'releasesModal') closeReleases(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('releasesModal').classList.contains('active')) closeReleases();
+  });
+  showReleasesBadge();
 }
 
 function escapeHtml(str) {
