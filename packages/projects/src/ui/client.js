@@ -234,6 +234,7 @@ const STRINGS = {
     'action.create': 'Créer',
     'admin.tooltip': 'Administration',
     'readonly.banner': 'Lecture seule : tu es lecteur de ce projet.',
+    'embed.open': 'Ouvrir dans MyAssistant ↗',
     'toast.loading': 'Chargement…',
     'busy.loading': 'Chargement…',
     'busy.saving': 'Enregistrement…',
@@ -506,6 +507,7 @@ const STRINGS = {
     'action.create': 'Create',
     'admin.tooltip': 'Administration',
     'readonly.banner': 'Read-only: you are a viewer of this project.',
+    'embed.open': 'Open in MyAssistant ↗',
     'toast.loading': 'Loading…',
     'busy.loading': 'Loading…',
     'busy.saving': 'Saving…',
@@ -662,6 +664,10 @@ let draggedId = null;
 const openedCards = new Set();
 
 const prefs = loadPrefs();
+// Intégration (Google Sites…) : une seule vue, sans en-tête ni écriture, préférences intactes.
+const EMBED = typeof BOOT !== 'undefined' && !!BOOT.embed;
+const URL_VIEW = (typeof BOOT !== 'undefined' && BOOT.view) || '';
+if (URL_VIEW && !EMBED) prefs.view = URL_VIEW;
 const filters = emptyFilters();
 
 /** Filtres vides ; seule source de leur forme (un champ texte remis à [] cassait le chargement). */
@@ -688,7 +694,7 @@ function savePrefs() {
 }
 
 function canEdit() {
-  return !!(board && board.project && board.project.role !== 'viewer');
+  return !EMBED && !!(board && board.project && board.project.role !== 'viewer');
 }
 
 // --- Arbre (mêmes règles que model/tree.ts) -------------------------------------
@@ -752,6 +758,7 @@ function isDone(task) {
 // --- Démarrage ------------------------------------------------------------------
 
 function boot() {
+  if (EMBED) setupEmbed();
   applyTranslations();
   fillStateSelect();
   wireEvents();
@@ -787,7 +794,28 @@ function onSession(s) {
   if (wanted && !known(wanted)) showToast(t('project.unknown', { code: wanted }), true);
   const code = known(wanted) ? wanted : known(prefs.project) ? prefs.project : s.projects[0].code;
   // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
-  openProject(code).then(() => { if (isTasksEditor(s)) refreshInboxCount(); });
+  openProject(code).then(() => { if (!EMBED && isTasksEditor(s)) refreshInboxCount(); });
+}
+
+/** Mode intégré : l'en-tête disparaît, un lien discret ouvre l'appli complète dans un onglet. */
+function setupEmbed() {
+  document.body.classList.add('embed');
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  if (!base) return;
+  const link = document.createElement('a');
+  link.id = 'embedOpen';
+  link.className = 'embed-open';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.setAttribute('data-i18n', 'embed.open');
+  document.body.appendChild(link);
+}
+
+function updateEmbedLink() {
+  const link = document.getElementById('embedOpen');
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  if (!link || !base) return;
+  link.href = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(currentCode) + '&vue=' + currentView;
 }
 
 /** Google Tasks ne sert qu'à qui est éditeur ou admin d'au moins un projet (revérifié côté serveur). */
@@ -885,7 +913,9 @@ function openProject(code) {
   savePrefs();
   document.getElementById('projectSelect').value = code;
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
-  try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
+  if (!EMBED) {
+    try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }
+  }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
   if (networkMounted) unmountNetwork();
   clearFilters();
@@ -935,7 +965,7 @@ function setBoard(b) {
   badge.title = board.project.role === 'viewer' ? t('readonly.banner') : '';
   badge.hidden = false;
   renderFilters();
-  switchView(prefs.view, true);
+  switchView(EMBED ? URL_VIEW || 'gantt' : prefs.view, true);
 }
 
 function setLoading(on) {
@@ -1355,8 +1385,11 @@ function switchView(view, force) {
   if (view !== 'gantt' && view !== 'network') view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
-  prefs.view = view;
-  savePrefs();
+  if (!EMBED) {
+    prefs.view = view;
+    savePrefs();
+  }
+  updateEmbedLink();
   document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
   document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');

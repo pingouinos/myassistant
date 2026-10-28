@@ -10,6 +10,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 
 - Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
 - L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
+- Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue.
 - La pastille à côté du projet indique ton rôle : **Admin**, **Éditeur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.
 
 ### L'en-tête
@@ -195,6 +196,14 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 1. Donne un nom (par exemple « Baseline COPIL »), éventuellement une note, puis **Figer maintenant** : les dates et l'avancement des tâches au planning sont enregistrés dans l'onglet « Versions » du classeur.
 2. **Comparer** une version ajoute la colonne **Écart** au Gantt (en jours, « nouv. » pour une tâche ajoutée depuis) et un résumé : décalage de la fin du projet, tâches qui finissent plus tard, tâches ajoutées et retirées.
 3. **Arrêter la comparaison** revient au planning seul.
+
+### Intégrer le Gantt dans un Google Site
+
+Dans Google Sites, **Insérer › Intégrer › Par URL**, colle l'adresse de l'appli suivie de `?projet=CODE&vue=gantt&embed=1`. Le cadre n'affiche que le Gantt, en lecture seule : pas d'en-tête, ni glisser, ni création. Un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant ↗** ouvre l'appli complète dans un onglet. `vue=graphe` intègre le graphe des dépendances de la même façon.
+
+- Le planning est à jour à chaque affichage de la page : l'appli lit le classeur du projet avec le compte de la personne qui regarde.
+- Il faut donc être connecté à son compte Google professionnel et avoir accès au projet. Sinon, le cadre indique qu'il n'a accès à aucun projet.
+- Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fenêtre où seul le compte professionnel est connecté.
 
 ## Le graphe des dépendances
 

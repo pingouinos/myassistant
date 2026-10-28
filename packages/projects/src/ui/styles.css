@@ -1837,3 +1837,22 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .template-pick label { margin: 0; font-size: 13px; font-weight: 600; color: #1e3a8a; text-transform: none; letter-spacing: 0; }
 .template-pick select { flex: 0 1 280px; }
 .modal-footer .template-only { margin-right: auto; font-size: 13px; }
+
+/* Mode intégré (`&embed=1`, Google Sites…) : la vue seule, sur toute la hauteur du cadre. */
+body.embed header,
+body.embed .query-panel { display: none; }
+body.embed main { height: 100vh; padding: 6px; }
+.embed-open {
+  position: fixed;
+  right: 12px;
+  bottom: 10px;
+  z-index: 60;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0c66e4;
+  font-size: 12px;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(9, 30, 66, 0.3);
+}
+.embed-open:hover { text-decoration: underline; }

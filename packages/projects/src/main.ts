@@ -49,6 +49,7 @@ import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
 import { VersionDetail, VersionInfo } from './model/versions';
+import { normalizeView } from './shared/views';
 import {
   AttachResult, Inbox, TasksSyncResult, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
 } from './service/gtasks-sync';
@@ -82,7 +83,10 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
   const boot = {
     build: BUILD_INFO.sha,
     appUrl: ScriptApp.getService().getUrl(),
-    project: String(params.projet || params.project || '')
+    project: String(params.projet || params.project || ''),
+    // `?vue=gantt` ouvre sur cette vue ; `&embed=1` n'affiche qu'elle, en lecture, pour l'intégrer (Google Sites).
+    view: normalizeView(params.vue || params.view),
+    embed: params.embed === '1' || params.embed === 'true'
   };
   const bootJs = () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
   // `?page=admin` : administration (projets, membres, tags, utilisateurs) ; chaque appel revérifie les droits.
