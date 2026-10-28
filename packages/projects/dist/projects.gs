@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : d7334eb — 2026-10-27T16:33:55.801Z
+ * Build   : 9d53ca1 — 2026-10-28T07:58:53.327Z
  */
-var BUILD_INFO = { sha: 'd7334eb', date: '2026-10-27T16:33:55.801Z' };
+var BUILD_INFO = { sha: '9d53ca1', date: '2026-10-28T07:58:53.327Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -2340,7 +2340,7 @@ const STRINGS = {
     'cf.none': 'Aucun champ pour ce projet : ajoute le premier avec +.',
     'cf.namePlaceholder': 'Nom du champ', 'cf.optionsPlaceholder': 'Valeurs, s\xE9par\xE9es par des virgules',
     'cf.create': 'Ajouter', 'cf.created': 'Champ \xAB {name} \xBB ajout\xE9.',
-    'cf.off': 'Retirer ce champ de la carte (sa valeur est effac\xE9e)'
+    'cf.off': 'Retirer ce champ de la carte (sa valeur est effac\xE9e)',
     'cf.showFieldPick': 'Afficher un champ\u2026',
     'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case \xE0 cocher',
     'deps.title': 'Pr\xE9d\xE9cesseurs',
@@ -2612,7 +2612,7 @@ const STRINGS = {
     'cf.none': 'No field in this project yet: add the first one with +.',
     'cf.namePlaceholder': 'Field name', 'cf.optionsPlaceholder': 'Values, comma-separated',
     'cf.create': 'Add', 'cf.created': 'Field "{name}" added.',
-    'cf.off': 'Remove this field from the card (its value is cleared)'
+    'cf.off': 'Remove this field from the card (its value is cleared)',
     'cf.showFieldPick': 'Show a field\u2026',
     'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'deps.title': 'Predecessors',
