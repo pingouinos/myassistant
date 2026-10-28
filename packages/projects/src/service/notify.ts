@@ -122,6 +122,17 @@ export interface Invitation {
 }
 
 /** Sujet et corps (texte et HTML), en français puis en anglais. */
+// L'appli tourne avec le compte de chacun : Google demande, à la première
+// ouverture, toutes les autorisations du manifeste, lecteurs compris.
+const AUTH_FR = 'À la première ouverture, Google vous demande d\'autoriser MyAssistant-Projects à accéder à votre compte '
+  + '(Drive et Sheets, Google Tasks, annuaire, envoi d\'e-mails). C\'est normal : l\'application s\'exécute avec votre propre compte '
+  + 'et ne s\'en sert que pour les classeurs des projets, vos Google Tasks et ses propres e-mails. '
+  + 'Acceptez ; si la page reste vide ensuite, rechargez-la une fois.';
+const AUTH_EN = 'The first time you open it, Google asks you to allow MyAssistant-Projects to access your account '
+  + '(Drive and Sheets, Google Tasks, directory, sending e-mail). This is expected: the app runs as you '
+  + 'and only uses this for the project workbooks, your Google Tasks and its own e-mails. '
+  + 'Accept; if the page stays blank afterwards, reload it once.';
+
 export function invitationMessage(inv: Invitation): { subject: string; text: string; html: string } {
   const link = inv.appUrl ? inv.appUrl + (inv.appUrl.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(inv.projectCode) : '';
   const who = inv.byName || inv.by;
@@ -131,14 +142,16 @@ export function invitationMessage(inv: Invitation): { subject: string; text: str
     `${who} vous donne accès au projet « ${inv.projectName} » (${inv.projectCode}) dans MyAssistant-Projects.`,
     'Votre rôle : ' + ROLE_FR[inv.role],
     link ? 'Ouvrir le projet : ' + link : '',
-    'Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.'
+    'Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.',
+    AUTH_FR
   ].filter(Boolean);
   const en = [
     'Hello,',
     `${who} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
     'Your role: ' + ROLE_EN[inv.role],
     link ? 'Open the project: ' + link : '',
-    'The project\'s Google Sheets workbook is shared with you too; please use the app rather than the sheet.'
+    'The project\'s Google Sheets workbook is shared with you too; please use the app rather than the sheet.',
+    AUTH_EN
   ].filter(Boolean);
   const text = fr.join('\n\n') + '\n\n—\n\n' + en.join('\n\n');
 
@@ -150,11 +163,13 @@ export function invitationMessage(inv: Invitation): { subject: string; text: str
     + roleLine(ROLE_NAME_FR[inv.role], ROLE_FR[inv.role])
     + (link ? button('Ouvrir le projet', link) : '')
     + `<p style="margin:12px 0 0;color:#626f86;font-size:13px">${esc('Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.')}</p>`
+    + `<p style="margin:8px 0 0;color:#626f86;font-size:13px">${esc(AUTH_FR)}</p>`
     + `<div style="border-top:1px solid #ebecf0;margin:22px 0 16px"></div>`
     + `<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold;margin-bottom:6px">English</div>`
     + `<p style="margin:0 0 8px">${esc(`${who} gave you access to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`)}</p>`
     + roleLine(ROLE_NAME_EN[inv.role], ROLE_EN[inv.role])
-    + (link ? `<p style="margin:10px 0 0"><a href="${esc(link)}" style="color:#0c66e4;font-weight:bold">Open the project →</a></p>` : '');
+    + (link ? `<p style="margin:10px 0 0"><a href="${esc(link)}" style="color:#0c66e4;font-weight:bold">Open the project →</a></p>` : '')
+    + `<p style="margin:8px 0 0;color:#626f86;font-size:13px">${esc(AUTH_EN)}</p>`;
   const help = helpLink(inv.appUrl);
   const html = layout({
     eyebrow: 'Invitation',

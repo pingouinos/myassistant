@@ -245,6 +245,7 @@ const STRINGS = {
     'busy.loading': 'Chargement…',
     'busy.saving': 'Enregistrement…',
     'toast.error': 'Erreur : {message}',
+    'boot.reload': 'Recharger l\'application',
     'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
     'view.network': 'Graphe',
     'view.networkTitle': 'Dépendances entre les tâches au planning, chemin critique en rouge',
@@ -526,6 +527,7 @@ const STRINGS = {
     'busy.loading': 'Loading…',
     'busy.saving': 'Saving…',
     'toast.error': 'Error: {message}',
+    'boot.reload': 'Reload the app',
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
     'view.network': 'Graph',
     'view.networkTitle': 'Dependencies between planned tasks, critical path in red',
@@ -814,6 +816,27 @@ function isDone(task) {
 
 // --- Démarrage ------------------------------------------------------------------
 
+// Juste après l'écran d'autorisation de Google, le premier appel au serveur
+// échoue parfois, le temps que l'accord soit pris en compte : on réessaie
+// quelques secondes plus tard au lieu d'obliger à recharger la page.
+const BOOT_RETRIES = 3;
+
+function runAtBoot(name, retries) {
+  return run(name).catch(err => {
+    if (!retries) throw err;
+    const wait = 1000 * (BOOT_RETRIES - retries + 1);
+    return new Promise(resolve => setTimeout(resolve, wait)).then(() => runAtBoot(name, retries - 1));
+  });
+}
+
+/** Si l'ouverture échoue malgré tout : un bouton qui recharge l'appli sur le même projet. */
+function reloadButton() {
+  const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
+  if (!base) return [];
+  const code = BOOT.project ? (base.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(BOOT.project) : '';
+  return [{ label: t('boot.reload'), href: base + code }];
+}
+
 function boot() {
   showBuildVersion();
   if (EMBED) setupEmbed();
@@ -822,7 +845,7 @@ function boot() {
   wireEvents();
   document.getElementById('subtaskMode').value = prefs.subtaskMode;
   document.getElementById('sortSelect').value = prefs.sort;
-  run('getSession').then(onSession, err => showEmpty(err.message || String(err)));
+  runAtBoot('getSession', BOOT_RETRIES).then(onSession, err => showEmpty(err.message || String(err), reloadButton()));
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
   wireHelp();

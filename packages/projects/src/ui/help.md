@@ -8,6 +8,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 
 ### Ouvrir un projet
 
+- **Première ouverture** : Google te demande d'autoriser l'appli à accéder à ton compte (Drive et Sheets, Google Tasks, annuaire, envoi d'e-mails), même si tu n'es que lecteur. C'est normal : l'appli s'exécute avec ton propre compte, et ne s'en sert que pour les classeurs des projets, tes Google Tasks et ses propres e-mails. Si l'ouverture échoue juste après l'acceptation, l'appli réessaie seule quelques secondes, puis propose **Recharger l'application**.
 - Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
 - L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
 - Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue. Tous les paramètres du lien sont décrits dans **Partager le Gantt par un lien**.
