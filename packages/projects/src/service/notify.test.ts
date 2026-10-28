@@ -21,6 +21,13 @@ describe('invitationMessage', () => {
     expect(invitationMessage({ ...inv, projectColor: 'red;x:1' }).html).not.toContain('red;x');
   });
 
+  it('warns about the Google authorization screen on first opening, in both languages', () => {
+    const m = invitationMessage(inv);
+    expect(m.text).toMatch(/Google vous demande d'autoriser[\s\S]*Google asks you to allow/);
+    expect(m.html).toContain('rechargez-la une fois');
+    expect(m.html).toContain('reload it once');
+  });
+
   it('drops the link outside a web app', () => {
     expect(invitationMessage({ ...inv, appUrl: '' }).text).not.toContain('projet=');
   });
