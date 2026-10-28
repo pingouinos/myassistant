@@ -1755,7 +1755,7 @@
       opts: opts,
       lang: lang,
       canEdit: !!opts.canEdit,
-      zoom: storedZoom(),
+      zoom: ZOOM_LEVELS.indexOf(opts.zoom) >= 0 ? ZOOM_LEVELS.indexOf(opts.zoom) : storedZoom(),
       events: [],
       listeners: [],
       collapsed: {},
@@ -1772,7 +1772,8 @@
       drift: null,
       showCritical: storedCritical(),
       showGrid: storedGrid(),
-      level: storedLevel(), // 0 = tous les niveaux, null = branches repliées à la main
+      // 0 = tous les niveaux, null = branches repliées à la main ; `opts.level` (URL) passe avant le réglage retenu.
+      level: typeof opts.level === 'number' && opts.level >= 0 ? opts.level : storedLevel(),
       colorMode: storedColorMode(),
       criticalPath: null
     };

@@ -668,6 +668,8 @@ const prefs = loadPrefs();
 const EMBED = typeof BOOT !== 'undefined' && !!BOOT.embed;
 const URL_VIEW = (typeof BOOT !== 'undefined' && BOOT.view) || '';
 if (URL_VIEW && !EMBED) prefs.view = URL_VIEW;
+// `&niveaux=` et `&zoom=` : présentation du premier Gantt affiché seulement, l'utilisateur garde la main ensuite.
+let urlGantt = typeof BOOT !== 'undefined' ? { level: BOOT.level, zoom: BOOT.zoom || '' } : {};
 const filters = emptyFilters();
 
 /** Filtres vides ; seule source de leur forme (un champ texte remis à [] cassait le chargement). */
@@ -815,7 +817,9 @@ function updateEmbedLink() {
   const link = document.getElementById('embedOpen');
   const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
   if (!link || !base) return;
-  link.href = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(currentCode) + '&vue=' + currentView;
+  const level = typeof BOOT.level === 'number' ? '&niveaux=' + BOOT.level : '';
+  const zoom = BOOT.zoom ? '&zoom=' + BOOT.zoom : '';
+  link.href = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(currentCode) + '&vue=' + currentView + level + zoom;
 }
 
 /** Google Tasks ne sert qu'à qui est éditeur ou admin d'au moins un projet (revérifié côté serveur). */
@@ -1600,9 +1604,13 @@ function renderGantt() {
   if (!G) { box.textContent = t('gantt.unavailable'); return; }
   if (!ganttMounted) {
     // Un rejet est signalé par le Gantt lui-même (il redessine depuis le dernier tableau) : pas de toast ici.
+    const first = urlGantt;
+    urlGantt = {};
     G.mount(box, {
       lang: currentLang,
       canEdit: canEdit(),
+      level: first.level,
+      zoom: first.zoom,
       onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch)).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
