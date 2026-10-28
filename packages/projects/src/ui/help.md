@@ -11,6 +11,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 - Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
 - L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
 - Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue.
+- `&carte=ID` ouvre directement la fiche d'une carte : c'est le lien de l'e-mail envoyé à un nouveau porteur.
 - La pastille à côté du projet indique ton rôle : **Admin**, **Éditeur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.
 
 ### L'en-tête
@@ -54,7 +55,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Statut | À faire, En cours, En attente, Bloqué, Terminé : les colonnes du Kanban. |
 | Priorité | P0 critique, P1 haute, P2 normale (par défaut), P3 basse. |
 | Échéance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'échéance. |
-| Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. |
+| Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. Une personne que tu ajoutes reçoit un e-mail (voir plus bas). |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
 | Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
 | Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
@@ -67,6 +68,16 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Sous-tâches | Les sous-tâches directes, avec une case pour les terminer. |
 
 Échap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a créée.
+
+### Confier une carte à quelqu'un
+
+Google Tasks ne permet pas d'assigner une tâche à une autre personne : l'application la prévient donc par e-mail. Quand tu enregistres une carte (ou en crées une) avec un **nouveau porteur** choisi dans l'annuaire, il reçoit depuis ton compte un court message « *Ton nom* vous a confié la carte … », avec le projet, l'échéance et un bouton **Ouvrir la carte**.
+
+- Seuls les porteurs **ajoutés** sont prévenus : réenregistrer la carte, ou modifier autre chose, n'envoie rien.
+- Tu n'es jamais prévenu pour toi-même, et un porteur saisi en texte libre (sans email) non plus.
+- Si la personne n'est pas membre du projet, l'e-mail le lui dit : ajoute-la depuis l'Administration pour qu'elle puisse ouvrir la carte.
+- Les occurrences d'une tâche récurrente reprennent les porteurs de la série sans e-mail : seul celui de la série part.
+- Le message « e-mail envoyé à … » confirme l'envoi. Un envoi qui échoue n'empêche pas l'enregistrement.
 
 ### L'Activité
 

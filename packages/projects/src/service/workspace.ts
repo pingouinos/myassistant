@@ -554,7 +554,8 @@ export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
   return next;
 }
 
-function appUrl(): string {
+/** Adresse de l'appli (`…/exec`), vide hors webapp. */
+export function appUrl(): string {
   try {
     return ScriptApp.getService().getUrl() || '';
   } catch {

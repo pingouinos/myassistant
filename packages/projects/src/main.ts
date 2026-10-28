@@ -86,6 +86,8 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     buildDate: BUILD_INFO.date,
     appUrl: ScriptApp.getService().getUrl(),
     project: String(params.projet || params.project || ''),
+    // `&carte=<id>` ouvre cette carte (lien de l'e-mail envoyé à son nouveau responsable).
+    card: String(params.carte || params.card || ''),
     // `?vue=gantt` ouvre sur cette vue ; `&embed=1` n'affiche qu'elle, en lecture, pour l'intégrer (Google Sites).
     view: normalizeView(params.vue || params.view),
     embed: params.embed === '1' || params.embed === 'true',
