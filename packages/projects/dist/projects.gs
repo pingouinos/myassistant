@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : d5a2adf — 2026-10-28T13:33:49.597Z
+ * Build   : f734038 — 2026-10-28T13:45:21.023Z
  */
-var BUILD_INFO = { sha: 'd5a2adf', date: '2026-10-28T13:33:49.597Z' };
+var BUILD_INFO = { sha: 'f734038', date: '2026-10-28T13:45:21.023Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -12504,32 +12504,54 @@ ${stack}`
     viewer: "Viewer: browse the project (Kanban, Gantt, graph) without changing anything."
   };
   var esc = (s3) => s3.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  var DEFAULT_COLOR = "#0c66e4";
+  var safeColor = (c) => /^#[0-9a-f]{6}$/i.test(String(c || "").trim()) ? String(c).trim() : DEFAULT_COLOR;
+  function projectChip(name, code, color) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:4px 0 16px"><tr><td style="background:#f1f2f4;border-radius:16px;padding:6px 12px;font-size:13px;color:#172b4d"><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${safeColor(color)};margin-right:6px;vertical-align:middle"></span><b style="vertical-align:middle">${esc(name)}</b> <span style="color:#626f86;vertical-align:middle">\xB7 ${esc(code)}</span></td></tr></table>`;
+  }
+  function pill(text, color) {
+    return `<span style="display:inline-block;padding:3px 10px;border-radius:12px;background:${color}1f;color:${color};font-size:12px;font-weight:bold">${esc(text)}</span>`;
+  }
+  function button(label, href) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 6px"><tr><td style="border-radius:8px;background:#0c66e4"><a href="${esc(href)}" style="display:inline-block;padding:11px 22px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;border-radius:8px">${esc(label)}</a></td></tr></table>`;
+  }
+  function layout(m) {
+    return `<div style="margin:0;padding:24px 12px;background:#f4f5f7"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;border-collapse:separate;font-family:Arial,Helvetica,sans-serif;color:#172b4d"><tr><td style="background:#0c66e4;background-image:linear-gradient(135deg,#0c66e4 0%,#5e4db2 100%);border-radius:12px 12px 0 0;padding:16px 24px;color:#ffffff;font-size:16px;font-weight:bold"><span style="display:inline-block;width:18px;height:18px;border:2px solid #ffffff;border-radius:4px;vertical-align:middle;margin-right:8px"></span><span style="vertical-align:middle">MyAssistant</span> <span style="vertical-align:middle;font-weight:normal;opacity:0.8">\xB7 Projects</span></td></tr><tr><td style="background:#ffffff;padding:24px;font-size:14px;line-height:1.5"><div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold">${esc(m.eyebrow)}</div><div style="font-size:20px;font-weight:bold;margin:4px 0 12px">${esc(m.title)}</div>` + m.body + `</td></tr><tr><td style="background:#ffffff;border-top:1px solid #ebecf0;border-radius:0 0 12px 12px;padding:14px 24px;font-size:12px;color:#626f86;line-height:1.5">` + m.footer.map((l) => esc(l)).concat(m.help ? [`<a href="${esc(m.help)}" style="color:#626f86">Guide d'utilisation</a>`] : []).join("<br>") + `</td></tr></table></div>`;
+  }
+  var ROLE_COLORS = { admin: "#ae2e24", editor: "#0c66e4", viewer: "#216e4e" };
+  var ROLE_NAME_FR = { admin: "Administrateur", editor: "\xC9diteur", viewer: "Lecteur" };
+  var ROLE_NAME_EN = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
+  var helpLink = (appUrl2) => appUrl2 ? appUrl2 + (appUrl2.indexOf("?") >= 0 ? "&" : "?") + "page=aide" : "";
   function invitationMessage(inv) {
     const link = inv.appUrl ? inv.appUrl + (inv.appUrl.indexOf("?") >= 0 ? "&" : "?") + "projet=" + encodeURIComponent(inv.projectCode) : "";
+    const who = inv.byName || inv.by;
     const subject = `[MyAssistant] Acc\xE8s au projet \xAB ${inv.projectName} \xBB / Access to project "${inv.projectName}"`;
     const fr = [
       "Bonjour,",
-      `${inv.by} vous donne acc\xE8s au projet \xAB ${inv.projectName} \xBB (${inv.projectCode}) dans MyAssistant-Projects.`,
+      `${who} vous donne acc\xE8s au projet \xAB ${inv.projectName} \xBB (${inv.projectCode}) dans MyAssistant-Projects.`,
       "Votre r\xF4le : " + ROLE_FR[inv.role],
       link ? "Ouvrir le projet : " + link : "",
       "Le classeur Google Sheets du projet vous est partag\xE9 en m\xEAme temps : passez de pr\xE9f\xE9rence par l'application."
     ].filter(Boolean);
     const en = [
       "Hello,",
-      `${inv.by} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
+      `${who} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
       "Your role: " + ROLE_EN[inv.role],
       link ? "Open the project: " + link : "",
       "The project's Google Sheets workbook is shared with you too; please use the app rather than the sheet."
     ].filter(Boolean);
     const text = fr.join("\n\n") + "\n\n\u2014\n\n" + en.join("\n\n");
-    const para = (lines) => lines.map((l) => {
-      if (link && l.endsWith(link)) {
-        const label = l.slice(0, l.length - link.length).replace(/ : $|: $/, "");
-        return `<p><a href="${esc(link)}" style="display:inline-block;padding:8px 14px;background:#0c66e4;color:#fff;border-radius:6px;text-decoration:none">${esc(label)}</a></p>`;
-      }
-      return `<p>${esc(l)}</p>`;
-    }).join("");
-    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#172b4d">${para(fr)}<hr style="border:0;border-top:1px solid #dfe1e6;margin:18px 0">${para(en)}</div>`;
+    const color = ROLE_COLORS[inv.role];
+    const roleLine = (name, detail) => `<p style="margin:0 0 4px">${pill(name, color)} <span style="color:#44546f">${esc(detail.slice(detail.indexOf(":") + 1).trim())}</span></p>`;
+    const body = `<p style="margin:0 0 12px">${esc(`${who} vous donne acc\xE8s \xE0 ce projet dans MyAssistant-Projects :`)}</p>` + projectChip(inv.projectName, inv.projectCode, inv.projectColor || "") + roleLine(ROLE_NAME_FR[inv.role], ROLE_FR[inv.role]) + (link ? button("Ouvrir le projet", link) : "") + `<p style="margin:12px 0 0;color:#626f86;font-size:13px">${esc("Le classeur Google Sheets du projet vous est partag\xE9 en m\xEAme temps : passez de pr\xE9f\xE9rence par l'application.")}</p><div style="border-top:1px solid #ebecf0;margin:22px 0 16px"></div><div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold;margin-bottom:6px">English</div><p style="margin:0 0 8px">${esc(`${who} gave you access to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`)}</p>` + roleLine(ROLE_NAME_EN[inv.role], ROLE_EN[inv.role]) + (link ? `<p style="margin:10px 0 0"><a href="${esc(link)}" style="color:#0c66e4;font-weight:bold">Open the project \u2192</a></p>` : "");
+    const help = helpLink(inv.appUrl);
+    const html = layout({
+      eyebrow: "Invitation",
+      title: inv.projectName,
+      body,
+      footer: [`Envoy\xE9 depuis MyAssistant-Projects par ${who}.`],
+      help
+    });
     return { subject, text, html };
   }
   function sendInvitation(inv) {
@@ -12555,8 +12577,15 @@ ${stack}`
       a.hasAccess ? "" : `Vous n'\xEAtes pas encore membre de ce projet : demandez l'acc\xE8s \xE0 ${a.byName} ou \xE0 un administrateur.`
     ].filter(Boolean);
     const text = lines.join("\n\n") + (link ? "\n\nOuvrir la carte : " + link : "");
-    const button = link ? `<p><a href="${esc(link)}" style="display:inline-block;padding:8px 14px;background:#0c66e4;color:#fff;border-radius:6px;text-decoration:none">Ouvrir la carte</a></p>` : "";
-    const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#172b4d">${lines.map((l) => `<p>${esc(l)}</p>`).join("")}${button}</div>`;
+    const body = `<p style="margin:0 0 12px">${esc(`${a.byName} vous a confi\xE9 cette carte du projet :`)}</p>` + projectChip(a.projectName, a.projectCode, a.projectColor || "") + `<p style="margin:0">${due ? pill("\xC9ch\xE9ance " + due, "#a54800") : pill("Pas d'\xE9ch\xE9ance", "#626f86")}</p>` + (a.hasAccess ? "" : `<p style="margin:14px 0 0;padding:10px 12px;background:#fff7d6;border-radius:6px;color:#7f5f01">${esc(`Vous n'\xEAtes pas encore membre de ce projet : demandez l'acc\xE8s \xE0 ${a.byName} ou \xE0 un administrateur.`)}</p>`) + (link ? button("Ouvrir la carte", link) : "");
+    const help = helpLink(a.appUrl);
+    const html = layout({
+      eyebrow: "Carte confi\xE9e",
+      title: a.title,
+      body,
+      footer: [`Envoy\xE9 depuis MyAssistant-Projects par ${a.byName}.` + (a.hasAccess ? " La carte appara\xEEtra aussi dans votre Google Tasks quand vous synchroniserez." : "")],
+      help
+    });
     return { subject, text, html };
   }
   function sendAssignment(a) {
@@ -12930,14 +12959,26 @@ ${stack}`
     let invite = null;
     const next = changeMembers(code, (p, now) => {
       const email = normalizeEmail(input.email);
-      if (input.notify && !p.members.some((m) => m.email === email)) invite = { name: p.entry.name, code: p.entry.code };
+      if (input.notify && !p.members.some((m) => m.email === email)) {
+        const byUser = p.users.find((u) => u.email === me());
+        invite = { name: p.entry.name, code: p.entry.code, color: p.entry.color, byName: byUser && byUser.name || "" };
+      }
       return upsertMember(p.members, p.users, input, now, me());
     });
     const project = invite;
     if (project) {
       const added = next.find((m) => m.email === normalizeEmail(input.email));
       try {
-        sendInvitation({ to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), appUrl: appUrl() });
+        sendInvitation({
+          to: added.email,
+          projectCode: project.code,
+          projectName: project.name,
+          role: added.role,
+          by: me(),
+          byName: project.byName,
+          projectColor: project.color,
+          appUrl: appUrl()
+        });
       } catch (e) {
         throw new Error(INVITATION_FAILED + e.message);
       }
@@ -13666,7 +13707,8 @@ ${stack}`
           title: task.title,
           due: task.due || task.end || "",
           appUrl: url,
-          hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== "none"
+          hasAccess: projectRoleOf(person.email, p.users, p.members, p.domainRead) !== "none",
+          projectColor: p.entry.color
         });
         sent.push(person.name || person.email);
       } catch (e) {
