@@ -147,14 +147,19 @@ export function globalRoleOf(email: string, users: AppUser[]): GlobalRole | 'non
   return user && user.active ? user.role : 'none';
 }
 
-/** Rôle sur un projet que l'utilisateur a pu ouvrir. */
-export function projectRoleOf(email: string, users: AppUser[], members: Member[]): ProjectRole | 'none' {
-  const global = globalRoleOf(email, users);
-  if (global === 'none') return 'none';
-  if (global === 'admin') return 'admin';
+/**
+ * Rôle sur un projet que l'utilisateur a pu ouvrir. Un projet « lisible par
+ * tout le domaine » (classeur partagé au domaine, D-036) fait de quiconque
+ * l'ouvre un lecteur, inscrit ou non, sauf un utilisateur désactivé.
+ */
+export function projectRoleOf(email: string, users: AppUser[], members: Member[], domainRead = false): ProjectRole | 'none' {
   const e = String(email || '').trim().toLowerCase();
+  const global = globalRoleOf(e, users);
+  if (global === 'admin') return 'admin';
+  const reader: ProjectRole | 'none' = domainRead && e ? 'viewer' : 'none';
+  if (global === 'none') return users.some(u => u.email === e) ? 'none' : reader;
   const m = members.find(x => x.email === e);
-  return m ? m.role : 'none';
+  return m ? m.role : reader;
 }
 
 export const canEdit = (role: ProjectRole | 'none'): boolean => role === 'admin' || role === 'editor';

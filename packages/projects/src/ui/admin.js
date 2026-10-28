@@ -56,6 +56,11 @@ const STRINGS = {
     'admin.workingDays': 'Jours travaillés',
     'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
     'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
+    'admin.domainRead': 'Lecture par tout le domaine',
+    'admin.domainReadOn': '(ouvert)',
+    'admin.domainReadLabel': 'Toute personne du domaine peut consulter ce projet en lecture',
+    'admin.domainReadHint': 'Pour un Gantt intégré dans un Google Site, par exemple. Le classeur du projet (et le classeur central, qui liste les projets) passe en « Toute personne du domaine disposant du lien », en lecture, sans aucun e-mail envoyé. Quiconque l\'ouvre devient Lecteur, inscrit ou non, sauf un utilisateur désactivé ; il peut aussi ouvrir le classeur brut s\'il en a le lien.',
+    'admin.domainReadConfirm': 'Ouvrir « {name} » en lecture à tout le domaine ?',
     'admin.save': 'Enregistrer',
     'admin.users': 'Utilisateurs',
     'admin.usersHint': 'Les personnes qui peuvent utiliser l\'application. Un administrateur gère tout et voit tous les projets ; un membre ne voit que ceux où il est inscrit.',
@@ -137,6 +142,11 @@ const STRINGS = {
     'admin.workingDays': 'Working days',
     'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
     'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
+    'admin.domainRead': 'Read access for the whole domain',
+    'admin.domainReadOn': '(open)',
+    'admin.domainReadLabel': 'Anyone in the domain can view this project',
+    'admin.domainReadHint': 'For a Gantt embedded in a Google Site, for instance. The project workbook (and the central workbook, which lists projects) switches to "Anyone in the domain with the link", view only, with no email sent. Whoever opens it becomes a Viewer, registered or not, except a deactivated user; they can also open the raw workbook if they have its link.',
+    'admin.domainReadConfirm': 'Open "{name}" read-only to the whole domain?',
     'admin.save': 'Save',
     'admin.users': 'Users',
     'admin.usersHint': 'People who can use the app. An administrator manages everything and sees every project; a member only sees the projects they belong to.',
@@ -335,7 +345,29 @@ function openProject(code) {
     renderTags();
     renderFields();
     renderWorkingDays();
+    renderDomainRead();
   }, failure);
+}
+
+// --- Lecture par tout le domaine (D-036) -------------------------------------------
+
+function renderDomainRead() {
+  document.getElementById('domainReadSection').hidden = !isGlobalAdmin();
+  document.getElementById('inputDomainRead').checked = !!selected.domainRead;
+  document.getElementById('domainReadSummary').textContent = selected.domainRead ? t('admin.domainReadOn') : '';
+}
+
+function saveDomainRead(e) {
+  const box = e.target;
+  const on = box.checked;
+  if (on && !window.confirm(t('admin.domainReadConfirm', { name: selected.name }))) { box.checked = false; return; }
+  box.disabled = true;
+  run('saveProjectSettings', selected.code, { domainRead: on }).then(project => {
+    box.disabled = false;
+    selected.domainRead = project.domainRead;
+    renderDomainRead();
+    showToast(t('admin.saved'));
+  }, err => { box.disabled = false; failure(err); renderDomainRead(); });
 }
 
 // --- Jours travaillés (D-032) --------------------------------------------------
@@ -698,7 +730,7 @@ function wire() {
     applyTranslations();
     if (sessionInfo) { renderProjectList(); renderUsers(); }
     fillFieldTypes();
-    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); }
+    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); renderDomainRead(); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
   document.addEventListener('click', closeColorPopovers);
@@ -718,6 +750,7 @@ function wire() {
   document.getElementById('newFieldType').addEventListener('change', fillFieldTypes);
   fillFieldTypes();
   document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
+  document.getElementById('inputDomainRead').addEventListener('change', saveDomainRead);
   document.getElementById('userForm').addEventListener('submit', addUser);
   document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));
   document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));

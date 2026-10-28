@@ -60,6 +60,13 @@ describe('roles', () => {
     expect(globalRoleOf('', users)).toBe('none');
   });
 
+  it('a project readable by the whole domain makes any non-deactivated reader a viewer', () => {
+    expect(projectRoleOf('stranger@corp.com', users, members, true)).toBe('viewer');
+    expect(projectRoleOf('paul@corp.com', users, members, true)).toBe('editor');
+    expect(projectRoleOf('old@corp.com', users, members, true)).toBe('none');
+    expect(projectRoleOf('', users, members, true)).toBe('none');
+  });
+
   it('maps roles to abilities', () => {
     expect([canEdit('viewer'), canEdit('editor'), canManage('editor'), canManage('admin')]).toEqual([false, true, false, true]);
   });
