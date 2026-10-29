@@ -14,6 +14,8 @@
 //     onVersions()                  // bouton « Versions » : figer / choisir une version à comparer
 //   window.ProjectsGantt.render(board);   // board = résultat de api_getBoard, à chaque changement
 //   window.ProjectsGantt.setBaseline(v);  // v = api_getVersion (version + tâches figées), null = fin de la comparaison
+//   window.ProjectsGantt.setView(v);      // affiche la version v (lecture seule) au lieu du planning courant, null = retour
+//                                         //   (opts.onStopView prévenu) ; avec setBaseline, compare deux versions quelconques
 //   window.ProjectsGantt.unmount();
 //
 // Règles (D-030) : seules les tâches « Au planning » sont montrées, en arbre.
@@ -470,6 +472,42 @@
   }
 
   /**
+   * Board à afficher pour une version figée (api_getVersion) : ses tâches, au
+   * planning, avec les dates figées. Un parent garde ses dates figées (déjà
+   * cumulées au figeage) en guise de rollups. Calendrier, tags et profondeur
+   * viennent du board courant. Une version figée avant le modèle v9 n'a ni
+   * liens ni ordre : les tâches y gardent l'ordre de l'onglet.
+   */
+  function versionBoard(detail, board) {
+    var list = (detail && detail.tasks) || [];
+    var rollups = {};
+    var tasks = list.map(function (b, i) {
+      rollups[b.id] = { start: b.start || '', end: b.end || '', progress: b.progress || 0, openOutside: 0, lateOutside: 0 };
+      return {
+        id: b.id,
+        parentId: b.parentId || '',
+        title: b.title,
+        start: b.start || '',
+        end: b.end || '',
+        progress: b.progress || 0,
+        milestone: !!b.milestone,
+        inPlanning: true,
+        order: b.order === null || b.order === undefined ? i : b.order,
+        dependencies: b.dependencies || [],
+        owners: []
+      };
+    });
+    return {
+      tasks: tasks,
+      rollups: rollups,
+      today: board && board.today,
+      maxDepth: board && board.maxDepth,
+      project: board && board.project,
+      tags: (board && board.tags) || []
+    };
+  }
+
+  /**
    * Chemin critique (méthode du chemin critique, repris de planner,
    * scheduling.computeCriticalPath). Comme dans planner, chaque tâche sans
    * précédente part de son début réel, et chaque suivante est recalée au
@@ -652,7 +690,10 @@
       locked: 'Verrouillée : décoche « Verrouillée dans le Gantt » dans la carte pour la déplacer',
       lockConflict: 'Conflit : verrouillée, elle commence avant la fin d\'une tâche dont elle dépend. Décale-la ou déverrouille-la.',
       versions: 'Versions',
-      versionsTitle: 'Figer le planning, ou le comparer à une version figée',
+      versionsTitle: 'Figer le planning, afficher une version figée ou comparer deux versions',
+      viewSummary: 'Version « {name} », figée le {date} : lecture seule',
+      viewStop: 'Revenir au planning actuel',
+      viewGone: 'Cette tâche n\'existe plus dans le planning actuel.',
       critical: 'Chemin critique',
       gridTitle: 'Afficher ou masquer les colonnes de gauche (Tâche, Jours, Responsable, Début…) pour donner toute la largeur au planning',
       levels: 'Niveaux',
@@ -746,7 +787,10 @@
       locked: 'Locked: untick "Locked in the Gantt" on the card to move it',
       lockConflict: 'Conflict: locked, it starts before a task it depends on ends. Move it or unlock it.',
       versions: 'Versions',
-      versionsTitle: 'Freeze the planning, or compare it with a frozen version',
+      versionsTitle: 'Freeze the planning, show a frozen version or compare two versions',
+      viewSummary: 'Version "{name}", frozen on {date}: read-only',
+      viewStop: 'Back to the current planning',
+      viewGone: 'This task no longer exists in the current planning.',
       critical: 'Critical path',
       gridTitle: 'Show or hide the left-hand columns (Task, Days, Owner, Start…) to give the whole width to the chart',
       levels: 'Levels',
@@ -933,6 +977,7 @@
     orderBetween: orderBetween,
     counterText: counterText,
     computeDrift: computeDrift,
+    versionBoard: versionBoard,
     computeCriticalPath: computeCriticalPath,
     workCalendar: workCalendar,
     parseDep: parseDep,
@@ -1046,6 +1091,7 @@
     var now = Date.now();
     if (state.lastOpen && state.lastOpen.id === id && now - state.lastOpen.at < 600) return;
     state.lastOpen = { id: id, at: now };
+    if (state.view && !taskOf(id)) { notify(t('viewGone')); return; }
     if (state.opts.onOpen) state.opts.onOpen(id);
   }
 
@@ -1190,6 +1236,21 @@
     return measureCtx.measureText(label).width + 12 <= gantt.posFromDate(end) - gantt.posFromDate(start);
   }
 
+  /** Droits d'édition dans DHTMLX : ni glisser ni lien pour un lecteur, ni sur une version figée affichée. */
+  function applyEditConfig() {
+    var cfg = gantt.config;
+    state.canEdit = state.editAllowed && !state.view;
+    cfg.readonly = !state.canEdit;
+    cfg.drag_move = state.canEdit;
+    cfg.drag_resize = state.canEdit;
+    cfg.drag_progress = state.canEdit;
+    cfg.drag_links = state.canEdit;
+    // Glisser une ligne de la grille : réordonner ET changer de parent ; le
+    // mode « marker » ne touche aux données qu'au lâcher.
+    cfg.order_branch = state.canEdit ? 'marker' : false;
+    cfg.columns = buildColumns();
+  }
+
   function configure() {
     var cfg = gantt.config;
     if (gantt.i18n && gantt.i18n.setLocale) gantt.i18n.setLocale(state.lang === 'en' ? 'en' : 'fr');
@@ -1210,16 +1271,8 @@
     cfg.drag_project = false;
     cfg.details_on_dblclick = false;
     cfg.details_on_create = false;
-    cfg.readonly = !state.canEdit;
-    cfg.drag_move = state.canEdit;
-    cfg.drag_resize = state.canEdit;
-    cfg.drag_progress = state.canEdit;
-    cfg.drag_links = state.canEdit;
-    // Glisser une ligne de la grille : réordonner ET changer de parent ; le
-    // mode « marker » ne touche aux données qu'au lâcher.
-    cfg.order_branch = state.canEdit ? 'marker' : false;
+    applyEditConfig();
     cfg.order_branch_free = true;
-    cfg.columns = buildColumns();
     if (!state.lightboxPatched) {
       // Toujours notre propre détail de carte, jamais la lightbox native (comme planner).
       state.savedShowLightbox = gantt.showLightbox;
@@ -1477,6 +1530,7 @@
       else if (action === 'create' && state.opts.onCreate) state.opts.onCreate('');
       else if (action === 'versions' && state.opts.onVersions) state.opts.onVersions();
       else if (action === 'stop-compare') setBaseline(null);
+      else if (action === 'stop-view') setView(null);
       else if (action === 'critical') toggleCritical();
       else if (action === 'grid') toggleGrid();
       else if (action === 'export') toggleExportForm();
@@ -1625,6 +1679,7 @@
   }
 
   function draw(board) {
+    if (state.view) board = versionBoard(state.view, board);
     var mapped = mapBoard(board);
     state.mapped = mapped;
     state.cal = workCalendar(mapped.workingDays);
@@ -1636,6 +1691,7 @@
     mapped.rows.forEach(function (r) { r.color = coloring.colors[r.id] || r.color; });
     renderLegend(coloring.legend);
     renderDriftBar();
+    renderViewBar();
     state.rowsById = {};
     mapped.rows.forEach(function (r) { state.rowsById[r.id] = r; });
 
@@ -1717,6 +1773,8 @@
         '</div>' +
       '</form>' +
       '<div class="pg-legend" hidden></div>' +
+      '<div class="pg-view-bar" hidden><span class="pg-view-summary"></span>' +
+        '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-view">' + esc(t('viewStop')) + '</button></div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
       '<div class="pg-chart"></div>' +
@@ -1755,6 +1813,8 @@
       opts: opts,
       lang: lang,
       canEdit: !!opts.canEdit,
+      editAllowed: !!opts.canEdit,
+      view: null,
       zoom: ZOOM_LEVELS.indexOf(opts.zoom) >= 0 ? ZOOM_LEVELS.indexOf(opts.zoom) : storedZoom(),
       events: [],
       listeners: [],
@@ -1784,6 +1844,7 @@
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
     state.driftBar = container.querySelector('.pg-drift-bar');
+    state.viewBar = container.querySelector('.pg-view-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
     state.gridBtn = container.querySelector('[data-pg-action="grid"]');
     state.exportForm = container.querySelector('.pg-export');
@@ -1874,6 +1935,31 @@
     }
     if (state.board) draw(state.board);
     if (!state.baseline && state.opts.onStopCompare) state.opts.onStopCompare();
+  }
+
+  // ----------------------------------------------------------------------
+  // Version figée affichée à la place du planning courant (lecture seule) :
+  // la cliquer dans l'arbre des versions l'ouvre, comme dans Onshape. Avec
+  // setBaseline, on compare ainsi deux versions quelconques.
+  // ----------------------------------------------------------------------
+  function renderViewBar() {
+    var bar = state.viewBar;
+    if (!bar) return;
+    if (!state.view) { bar.hidden = true; return; }
+    bar.querySelector('.pg-view-summary').textContent = t('viewSummary', {
+      name: state.view.version.name, date: shortDate(String(state.view.version.frozenAt || '').slice(0, 10))
+    });
+    bar.hidden = false;
+  }
+
+  function setView(detail) {
+    if (!state) return;
+    var had = !!state.view;
+    state.view = detail && detail.version ? detail : null;
+    applyEditConfig();
+    if (state.board) draw(state.board);
+    else renderViewBar();
+    if (had && !state.view && state.opts.onStopView) state.opts.onStopView();
   }
 
   // ----------------------------------------------------------------------
@@ -2192,5 +2278,5 @@
     });
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline };
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView };
 })(typeof window !== 'undefined' ? window : globalThis);

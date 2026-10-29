@@ -15,7 +15,9 @@ import { TaskPayload } from './task';
 
 export const VERSIONS_HEADERS = [
   'versionId', 'versionName', 'parentId', 'frozenAt', 'frozenBy', 'note',
-  'taskId', 'taskTitle', 'taskParent', 'start', 'end', 'progress', 'milestone'
+  'taskId', 'taskTitle', 'taskParent', 'start', 'end', 'progress', 'milestone',
+  // Ajoutées au modèle v9 : vides dans les versions figées avant.
+  'dependencies', 'order'
 ];
 
 export interface VersionInfo {
@@ -38,6 +40,10 @@ export interface BaselineTask {
   end: string;
   progress: number;
   milestone: boolean;
+  /** Jetons de dépendance (« T-1:SS+2 »…), comme la colonne Tasks. */
+  dependencies: string[];
+  /** Rang parmi les sœurs ; null dans une version figée avant le modèle v9. */
+  order: number | null;
 }
 
 export interface VersionDetail {
@@ -69,7 +75,10 @@ export function plannedSnapshot(tasks: TaskPayload[], tree: Tree, today: string)
     if (start && !end) end = start;
     if (end && !start) start = end;
     if (milestone && end) start = end;
-    return { id: t.id, title: t.title, parentId: t.parentId, start, end, progress: r.progress, milestone };
+    return {
+      id: t.id, title: t.title, parentId: t.parentId, start, end, progress: r.progress, milestone,
+      dependencies: (t.dependencies || []).slice(), order: t.order
+    };
   });
 }
 
@@ -77,7 +86,8 @@ export function plannedSnapshot(tasks: TaskPayload[], tree: Tree, today: string)
 export function buildVersionRows(version: Omit<VersionInfo, 'taskCount'>, tasks: BaselineTask[]): string[][] {
   return tasks.map(t => [
     version.id, version.name, version.parentId, version.frozenAt, version.frozenBy, version.note,
-    t.id, t.title, t.parentId || '', t.start || '', t.end || '', String(t.progress || 0), t.milestone ? 'yes' : ''
+    t.id, t.title, t.parentId || '', t.start || '', t.end || '', String(t.progress || 0), t.milestone ? 'yes' : '',
+    (t.dependencies || []).join(', '), t.order === null || t.order === undefined ? '' : String(t.order)
   ]);
 }
 
@@ -114,7 +124,9 @@ export function parseVersions(rows: unknown[][]): { versions: VersionInfo[]; tas
       start: cell(row, 'start').slice(0, 10),
       end: cell(row, 'end').slice(0, 10),
       progress: Number(cell(row, 'progress')) || 0,
-      milestone: cell(row, 'milestone') === 'yes'
+      milestone: cell(row, 'milestone') === 'yes',
+      dependencies: cell(row, 'dependencies').split(',').map(d => d.trim()).filter(Boolean),
+      order: cell(row, 'order') === '' || isNaN(Number(cell(row, 'order'))) ? null : Number(cell(row, 'order'))
     });
   });
   return { versions, tasksByVersion };

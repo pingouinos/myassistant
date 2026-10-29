@@ -167,14 +167,21 @@ const STRINGS = {
     'menu.language': 'Langue',
     'gantt.rescheduled': '{count} tâche(s) dépendante(s) reportée(s).',
     'versions.title': 'Versions du planning',
-    'versions.freezeHint': "Figer enregistre les dates et l'avancement des tâches au planning dans l'onglet « Versions » du classeur. Compare ensuite le planning à une version pour mesurer la dérive.",
+    'versions.freezeHint': "Figer enregistre les dates et l'avancement des tâches au planning dans l'onglet « Versions » du classeur. « Afficher » rouvre ensuite une version dans le Gantt, et le bas de la fenêtre compare deux versions quelconques.",
     'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
     'versions.notePlaceholder': 'Note (facultatif)',
     'versions.freeze': 'Figer maintenant',
     'versions.none': 'Aucune version figée pour l\'instant.',
     'versions.loading': 'Chargement…',
     'versions.compare': 'Comparer',
-    'versions.comparing': 'Comparée',
+    'versions.view': 'Afficher',
+    'versions.viewing': 'Affichée',
+    'versions.current': 'Planning actuel',
+    'versions.currentMeta': 'Le planning modifiable',
+    'versions.compareHint': 'Le Gantt affiche la seconde, avec les dates de la première en barres grises et l\'écart de fin par tâche.',
+    'versions.compareFrom': 'Référence',
+    'versions.compareTo': 'Comparée à',
+    'versions.sameVersion': 'Choisis deux versions différentes.',
     'versions.meta': '{id} · {date} · {by} · {count} tâches',
     'versions.frozen': 'Version « {name} » figée ({count} tâches).',
     'form.end': 'Fin (échéance)',
@@ -449,14 +456,21 @@ const STRINGS = {
     'menu.language': 'Language',
     'gantt.rescheduled': '{count} dependent task(s) pushed back.',
     'versions.title': 'Planning versions',
-    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\'s "Versions" tab. Then compare the planning with a version to measure drift.',
+    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\'s "Versions" tab. Then "Show" opens a version in the Gantt, and the bottom of this window compares any two versions.',
     'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
     'versions.notePlaceholder': 'Note (optional)',
     'versions.freeze': 'Freeze now',
     'versions.none': 'No frozen version yet.',
     'versions.loading': 'Loading…',
     'versions.compare': 'Compare',
-    'versions.comparing': 'Compared',
+    'versions.view': 'Show',
+    'versions.viewing': 'Shown',
+    'versions.current': 'Current planning',
+    'versions.currentMeta': 'The editable planning',
+    'versions.compareHint': 'The Gantt shows the second one, with the dates of the first as grey bars and the end drift per task.',
+    'versions.compareFrom': 'Reference',
+    'versions.compareTo': 'Compared with',
+    'versions.sameVersion': 'Pick two different versions.',
     'versions.meta': '{id} · {date} · {by} · {count} tasks',
     'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
     'form.end': 'End (deadline)',
@@ -1717,10 +1731,13 @@ function renderGantt() {
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
-      onStopCompare: () => { comparedVersion = null; }
+      onStopCompare: () => { comparedVersion = null; },
+      onStopView: () => { viewedVersion = null; }
     });
     ganttMounted = true;
-    // Remonté (langue, projet…) : la comparaison en cours reste affichée.
+    // Remonté (langue, projet…) : la version affichée et la comparaison en cours restent.
+    if (viewedVersion && viewedVersion.code === currentCode) G.setView(viewedVersion.detail);
+    else viewedVersion = null;
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
   }
@@ -1773,8 +1790,10 @@ function unmountNetwork() {
 
 // --- Versions figées du planning (D-027) ------------------------------------------
 
-/** Version comparée dans le Gantt : { code, detail } ; null sans comparaison. */
+/** Version comparée dans le Gantt (barres grises) : { code, detail } ; null sans comparaison. */
 let comparedVersion = null;
+/** Version affichée dans le Gantt à la place du planning courant : { code, detail } ; null = planning courant. */
+let viewedVersion = null;
 let versionsList = [];
 
 function openVersions() {
@@ -1799,39 +1818,101 @@ function shortIsoDate(iso) {
   return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
 }
 
-/** Versions en arbre : chaque version sous sa parente, dans l'ordre de figeage. */
+/**
+ * Versions en arbre, comme dans Onshape : chaque version sous sa parente, dans
+ * l'ordre de figeage, le planning actuel en tête. « Afficher » ouvre une
+ * version dans le Gantt (lecture seule) ; le formulaire du bas compare deux
+ * versions quelconques.
+ */
 function renderVersions() {
   const box = document.getElementById('versionsTree');
-  if (!versionsList.length) { box.innerHTML = `<div class="version-empty">${escapeHtml(t('versions.none'))}</div>`; return; }
+  const form = document.getElementById('compareForm');
+  form.hidden = !versionsList.length;
+  const viewedId = viewedVersion && viewedVersion.code === currentCode ? viewedVersion.detail.version.id : '';
+  const comparedId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
+  const viewButton = (id, active) =>
+    `<button type="button" class="${active ? 'btn-primary' : 'btn-secondary'}" data-view="${escapeHtml(id)}">${escapeHtml(t(active ? 'versions.viewing' : 'versions.view'))}</button>`;
+  const current = `<div class="version-node version-current${viewedId ? '' : ' active'}">
+      <div class="version-main">
+        <div class="version-name">● ${escapeHtml(t('versions.current'))}</div>
+        <div class="version-meta">${escapeHtml(t('versions.currentMeta'))}</div>
+      </div>
+      ${viewButton('', !viewedId)}
+    </div>`;
+  if (!versionsList.length) {
+    box.innerHTML = current + `<div class="version-empty">${escapeHtml(t('versions.none'))}</div>`;
+    return;
+  }
   const known = new Set(versionsList.map(v => v.id));
   const children = {};
   versionsList.forEach(v => {
     const key = v.parentId && known.has(v.parentId) ? v.parentId : '';
     (children[key] = children[key] || []).push(v);
   });
-  const activeId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
   const render = (parentId, depth) => (children[parentId] || []).map(v => {
-    const active = v.id === activeId;
-    return `<div class="version-node${active ? ' active' : ''}" style="margin-left:${depth * 22}px">
+    const active = v.id === viewedId;
+    return `<div class="version-node${active ? ' active' : ''}${v.id === comparedId ? ' compared' : ''}" style="margin-left:${depth * 22}px">
       <div class="version-main">
         <div class="version-name">${depth ? '└ ' : ''}${escapeHtml(v.name)}</div>
         <div class="version-meta">${escapeHtml(t('versions.meta', { id: v.id, date: shortIsoDate(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount }))}</div>
         ${v.note ? `<div class="version-note">${escapeHtml(v.note)}</div>` : ''}
       </div>
-      <button type="button" class="${active ? 'btn-primary' : 'btn-secondary'}" data-compare="${escapeHtml(v.id)}">${escapeHtml(t(active ? 'versions.comparing' : 'versions.compare'))}</button>
+      ${viewButton(v.id, active)}
     </div>` + render(v.id, depth + 1);
   }).join('');
-  box.innerHTML = render('', 0);
+  box.innerHTML = current + render('', 0);
+
+  // Par défaut : la version comparée (sinon la dernière) contre ce qui est affiché.
+  const newestFirst = versionsList.slice().reverse();
+  const option = (v, selected) => `<option value="${escapeHtml(v.id)}"${selected ? ' selected' : ''}>${escapeHtml(v.name)}</option>`;
+  const fromId = comparedId || (newestFirst.find(v => v.id !== viewedId) || newestFirst[0]).id;
+  document.getElementById('compareFrom').innerHTML = newestFirst.map(v => option(v, v.id === fromId)).join('');
+  document.getElementById('compareTo').innerHTML =
+    `<option value=""${viewedId ? '' : ' selected'}>${escapeHtml(t('versions.current'))}</option>` +
+    newestFirst.map(v => option(v, v.id === viewedId)).join('');
 }
 
-function compareWithVersion(id) {
+/** Affiche une version dans le Gantt ('' = le planning courant). */
+function viewVersion(id) {
   const code = currentCode;
+  const G = window.ProjectsGantt;
+  if (!id) {
+    viewedVersion = null;
+    closeVersions();
+    if (G && ganttMounted) G.setView(null);
+    return;
+  }
   run('getVersion', code, id).then(detail => {
     if (code !== currentCode) return;
-    comparedVersion = { code, detail };
+    viewedVersion = { code, detail };
     closeVersions();
-    if (window.ProjectsGantt && ganttMounted) window.ProjectsGantt.setBaseline(detail);
+    if (G && ganttMounted) G.setView(detail);
   }, failure);
+}
+
+/** Compare deux versions : la référence en barres grises, l'autre (ou le planning courant) affichée. */
+function compareVersions(e) {
+  e.preventDefault();
+  const code = currentCode;
+  const fromId = document.getElementById('compareFrom').value;
+  const toId = document.getElementById('compareTo').value;
+  if (!fromId) return;
+  if (fromId === toId) { showToast(t('versions.sameVersion')); return; }
+  const btn = document.getElementById('btnCompare');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  Promise.all([run('getVersion', code, fromId), toId ? run('getVersion', code, toId) : null]).then(([from, to]) => {
+    setBusy(btn, false);
+    if (code !== currentCode) return;
+    viewedVersion = to ? { code, detail: to } : null;
+    comparedVersion = { code, detail: from };
+    closeVersions();
+    const G = window.ProjectsGantt;
+    if (G && ganttMounted) {
+      G.setView(to);
+      G.setBaseline(from);
+    }
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 function freezeVersion(e) {
@@ -1855,9 +1936,10 @@ function wireVersions() {
   document.getElementById('btnCloseVersions').addEventListener('click', closeVersions);
   document.getElementById('versionsModal').addEventListener('mousedown', e => { if (e.target.id === 'versionsModal') closeVersions(); });
   document.getElementById('freezeForm').addEventListener('submit', freezeVersion);
+  document.getElementById('compareForm').addEventListener('submit', compareVersions);
   document.getElementById('versionsTree').addEventListener('click', e => {
-    const btn = e.target.closest('[data-compare]');
-    if (btn) compareWithVersion(btn.getAttribute('data-compare'));
+    const btn = e.target.closest('[data-view]');
+    if (btn) viewVersion(btn.getAttribute('data-view'));
   });
 }
 

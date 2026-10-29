@@ -79,6 +79,11 @@ export const UPGRADES: Upgrade[] = [
     version: 8,
     summary: 'Tasks : colonne « activeFields » (champs affichés sur la carte, repris des modèles).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['activeFields'])
+  },
+  {
+    version: 9,
+    summary: 'Versions : colonnes « dependencies » et « order » (liens et ordre du Gantt figés).',
+    apply: ops => ops.ensureColumns(VERSIONS_SHEET, ['dependencies', 'order'])
   }
 ];
 

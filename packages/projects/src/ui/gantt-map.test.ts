@@ -29,6 +29,7 @@ interface GanttMap {
     removed: Array<{ id: string }>;
     summary: { baselineEnd: string; currentEnd: string; endShift: number; slipped: number; advanced: number; added: number; removed: number };
   };
+  versionBoard(detail: unknown, board: unknown): unknown;
   computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
   levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
   addDaysIso(iso: string, n: number): string;
@@ -416,5 +417,45 @@ describe('colorRows', () => {
     const out = M.colorRows(M.mapBoard(b).rows, b, 'owner', 'fr');
     expect(out.colors.A).not.toBe(out.colors.B);
     expect(out.colors.C).toBe('#a5adba');
+  });
+});
+
+describe('versionBoard (version figée affichée dans le Gantt)', () => {
+  const live = { today: '2026-03-01', maxDepth: 6, project: { workingDays: [1, 2, 3, 4, 5] }, tags: [], tasks: [], rollups: {} };
+  const frozen = {
+    version: { id: 'V2', name: 'COPIL', parentId: 'V1', frozenAt: '2026-02-01T10:00:00', frozenBy: 'a@b.c', note: '', taskCount: 4 },
+    tasks: [
+      { id: 'L', title: 'Lot', parentId: '', start: '2026-03-02', end: '2026-03-13', progress: 40, milestone: false, dependencies: [], order: 1 },
+      { id: 'B', title: 'B', parentId: 'L', start: '2026-03-09', end: '2026-03-13', progress: 0, milestone: false, dependencies: ['A'], order: 2 },
+      { id: 'A', title: 'A', parentId: 'L', start: '2026-03-02', end: '2026-03-06', progress: 80, milestone: false, dependencies: [], order: 1 },
+      { id: 'J', title: 'Jalon', parentId: '', start: '2026-03-13', end: '2026-03-13', progress: 0, milestone: true, dependencies: ['B:FF'], order: 2 }
+    ]
+  };
+
+  it('montre les dates figées, parents compris, dans l\'ordre figé, avec les liens', () => {
+    const mapped = M.mapBoard(M.versionBoard(frozen, live));
+    expect(mapped.rows.map(r => r.id)).toEqual(['L', 'A', 'B', 'J']);
+    const lot = mapped.rows[0];
+    expect(lot.kind).toBe('parent');
+    expect(lot.start).toBe('2026-03-02');
+    expect(lot.progress).toBe(40);
+    expect(mapped.rows[3].kind).toBe('milestone');
+    expect(mapped.links.map(l => l.id).sort()).toEqual(['A__B', 'B__J']);
+  });
+
+  it('garde l\'ordre de l\'onglet pour une version figée sans ordre (avant le modèle v9)', () => {
+    const old = { version: frozen.version, tasks: frozen.tasks.map(t => ({ ...t, order: null, dependencies: [] })) };
+    const mapped = M.mapBoard(M.versionBoard(old, live));
+    expect(mapped.rows.map(r => r.id)).toEqual(['L', 'B', 'A', 'J']);
+    expect(mapped.links).toEqual([]);
+  });
+
+  it('compare deux versions : écart de la seconde par rapport à la première', () => {
+    const v1 = frozen.tasks.map(t => ({ ...t }));
+    const v2 = { version: frozen.version, tasks: frozen.tasks.map(t => (t.id === 'B' || t.id === 'J' ? { ...t, end: '2026-03-17', start: t.id === 'J' ? '2026-03-17' : t.start } : t)) };
+    const drift = M.computeDrift(M.mapBoard(M.versionBoard(v2, live)).rows, v1);
+    expect(drift.byTask.B.endShift).toBe(4);
+    expect(drift.byTask.A.status).toBe('same');
+    expect(drift.summary.endShift).toBe(4);
   });
 });

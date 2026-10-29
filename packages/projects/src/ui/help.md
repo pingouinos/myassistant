@@ -162,7 +162,7 @@ Une carte entre dans le Gantt quand on coche **Au planning (visible dans le Gant
 | ◧ | Masque ou affiche les colonnes de gauche (Tâche, Jours, Responsable, Début) pour donner toute la largeur au planning. |
 | − / + | Zoom : jour, semaine, mois, trimestre, année. |
 | Aujourd'hui | Revient à la date du jour. |
-| 🕓 Versions | Fige le planning ou le compare à une version figée (voir [Versions et dérive](#versions-et-derive)). |
+| 🕓 Versions | Fige le planning, affiche une version figée ou compare deux versions (voir [Versions et dérive](#versions-et-derive)). |
 | Chemin critique | Met en évidence les tâches dont le moindre retard repousse la fin du projet. |
 | Niveaux | N'affiche que les N premiers niveaux : les tâches plus profondes sont résumées dans la barre de leur parent. Pratique pour un export vers des slides. |
 | Couleur | Colore les barres par lot, tag, responsable, statut ou criticité. |
@@ -204,11 +204,12 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 
 ### Versions et dérive
 
-**🕓 Versions** ouvre la liste des versions figées du planning.
+**🕓 Versions** ouvre l'arbre des versions du planning, comme dans Onshape : le **planning actuel** en tête, puis chaque version figée sous celle qui la précède.
 
-1. Donne un nom (par exemple « Baseline COPIL »), éventuellement une note, puis **Figer maintenant** : les dates et l'avancement des tâches au planning sont enregistrés dans l'onglet « Versions » du classeur.
-2. **Comparer** une version ajoute la colonne **Écart** au Gantt (en jours, « nouv. » pour une tâche ajoutée depuis) et un résumé : décalage de la fin du projet, tâches qui finissent plus tard, tâches ajoutées et retirées.
-3. **Arrêter la comparaison** revient au planning seul.
+1. Donne un nom (par exemple « Baseline COPIL »), éventuellement une note, puis **Figer maintenant** : les dates, l'avancement, les liens et l'ordre des tâches au planning sont enregistrés dans l'onglet « Versions » du classeur.
+2. **Afficher** une version ouvre son Gantt tel qu'il était au figeage, en lecture seule, avec un bandeau violet. **Revenir au planning actuel** (dans le bandeau, ou **Afficher** sur « Planning actuel ») retrouve le planning modifiable. Une version figée avant le 29 octobre 2026 s'affiche sans les flèches des liens.
+3. **Comparer**, en bas de la fenêtre : choisis la **référence** et la version **comparée** (n'importe laquelle, ou le planning actuel). Le Gantt affiche la version comparée, avec les dates de la référence en barres grises, la colonne **Écart** (en jours, « nouv. » pour une tâche ajoutée depuis) et un résumé : décalage de la fin du projet, tâches qui finissent plus tard, tâches ajoutées et retirées.
+4. **Arrêter la comparaison** retire les barres grises et l'écart, sans quitter la version affichée.
 
 ### Partager le Gantt par un lien
 
