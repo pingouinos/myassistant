@@ -286,7 +286,7 @@ A template is a card, or a branch of tasks, reusable in the same project: a deci
 - **Using a template**: in **+ New card**, pick it in the **Template** list at the top. The form is pre-filled (title, tags, owners, custom fields, description) and you can adjust everything before **Create**. The template's subtasks are created with the card, under the chosen parent card.
 - A template also keeps its **shown fields**: remove with **×** those that are not needed (for example, for a decision, keep only Type, Decision status and Decided by). Cards created from it only show those, and **Show a field…** brings one back if needed.
 - The copy is reset to "To do" and keeps neither the recurrence nor the Google Tasks link. If the template has dates, they are shifted in working days to start on the **start** (or **due date**) you entered, otherwise today.
-- A template is not edited in place: create a card from it, edit it, save it as a new template, then pick the old one in the list and click **Remove this template**. Cards already created do not change.
+- **Editing a template**: the **Templates** button in the toolbar (editors and admins) switches the Kanban, the Gantt and the graph to the project's templates, under an amber banner. You work there as in the project: open a card, add or move subtasks over several levels, set dates and dependencies, delete a branch. **+ New template** creates an empty template there, to which you then add its subtasks. These tasks stay out of the project and of Google Tasks, notify nobody by e-mail and cannot be recurring; versions are not offered there. **Back to the project** (in the banner) or another click on **Templates** returns to the project. Cards already created from a template do not change.
 
 ## Google Tasks
 

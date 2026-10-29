@@ -559,6 +559,53 @@ describe('tasks', () => {
     expect(getBoard(code).tasks).toHaveLength(12);
   });
 
+  it('edits templates in their own space, like tasks, without touching the project', () => {
+    const code = setUpProject();
+    everyDay(code);
+    gas.as(PAUL);
+    const T = 'templates' as const;
+    // Un modèle se crée et se remplit directement dans l'espace des modèles.
+    const root = createTask(code, { title: 'Recette', inPlanning: true }, T);
+    const a = createTask(code, { title: 'Préparer', parentId: root.id, inPlanning: true, start: '2026-11-02', end: '2026-11-06' }, T);
+    const b = createTask(code, { title: 'Exécuter', parentId: root.id, inPlanning: true, start: '2026-11-03', end: '2026-11-03' }, T);
+    const deep = createTask(code, { title: 'Vérifier', parentId: root.id }, T);
+    expect(getBoard(code).tasks).toEqual([]);
+    expect(getBoard(code, T).tasks.map(t => t.title)).toEqual(['Recette', 'Préparer', 'Exécuter', 'Vérifier']);
+    expect(listTemplates(code)).toMatchObject([{ id: root.id, title: 'Recette', count: 4 }]);
+
+    // Liens et report comme dans le projet, entre tâches du modèle seulement : « Exécuter » passe après « Préparer ».
+    const res = updateTask(code, b.id, { dependencies: [a.id] }, T);
+    expect(res.task.dependencies).toEqual([a.id]);
+    expect(getBoard(code, T).tasks.find(t => t.id === b.id)!.start).toBe('2026-11-07');
+    moveTask(code, deep.id, a.id, null, T);
+    expect(getBoard(code, T).tasks.find(t => t.id === deep.id)!.parentId).toBe(a.id);
+
+    // Un modèle ne prévient personne et ne porte pas de récurrence.
+    gas.mails = [];
+    updateTask(code, a.id, { owners: [{ name: 'Ann', email: ANN }] }, T);
+    expect(gas.mails).toEqual([]);
+    expect(() => updateTask(code, a.id, { recurrence: { pattern: 'weekly' } as never }, T)).toThrow(/récurrent/);
+
+    // Les deux espaces ne se voient pas.
+    const task = createTask(code, { title: 'Vraie tâche' });
+    expect(() => updateTask(code, task.id, { title: 'x' }, T)).toThrow(/introuvable/);
+    expect(() => updateTask(code, a.id, { title: 'x' })).toThrow(/introuvable/);
+    expect(() => moveTask(code, a.id, task.id)).toThrow(/introuvable/);
+    expect(() => createTask(code, { title: 'x', parentId: task.id }, T)).toThrow(/introuvable/);
+    gas.as(VERA);
+    expect(() => createTask(code, { title: 'x' }, T)).toThrow(/Lecture seule/);
+    gas.as(PAUL);
+
+    // La copie reprend le modèle modifié ; retirer une sous-tâche la retire du modèle.
+    deleteTask(code, deep.id, false, T);
+    const created = createFromTemplate(code, root.id, { start: '2026-12-07' });
+    expect(created.map(t => [t.title, t.start, t.end])).toEqual([
+      ['Recette', '', ''], ['Préparer', '2026-12-07', '2026-12-11'], ['Exécuter', '2026-12-12', '2026-12-12']
+    ]);
+    expect(getBoard(code).tasks.map(t => t.title).sort()).toEqual(['Exécuter', 'Préparer', 'Recette', 'Vraie tâche']);
+    expect(listTemplates(code)).toMatchObject([{ id: root.id, count: 3 }]);
+  });
+
   it('creates a template straight from the new-card form, with no card in the project', () => {
     const code = setUpProject();
     gas.as(VERA);

@@ -111,6 +111,11 @@ const STRINGS = {
     'template.confirmRemove': 'Retirer le modèle « {title} » ? Les cartes déjà créées depuis lui ne changent pas.',
     'template.removed': 'Modèle « {title} » retiré.',
     'template.created': '« {title} » créé depuis le modèle ({n} tâche(s)).',
+    'templates.space': 'Modèles',
+    'templates.spaceTitle': 'Modifier les modèles de tâches de ce projet : sous-tâches, dates, liens',
+    'templates.banner': 'Tu modifies les modèles de ce projet. Ces tâches ne sont ni dans le projet ni dans Google Tasks : « Modèle » sur une nouvelle carte en crée une copie.',
+    'templates.back': 'Revenir au projet',
+    'templates.new': '+ Nouveau modèle',
     'task.newTitle': 'Nouvelle carte',
     'task.created': 'Carte créée.',
     'task.saved': 'Carte enregistrée.',
@@ -423,6 +428,11 @@ const STRINGS = {
     'template.confirmRemove': 'Remove the template "{title}"? Cards already created from it do not change.',
     'template.removed': 'Template "{title}" removed.',
     'template.created': '"{title}" created from the template ({n} task(s)).',
+    'templates.space': 'Templates',
+    'templates.spaceTitle': 'Edit this project\'s task templates: subtasks, dates, links',
+    'templates.banner': 'You are editing this project\'s templates. These tasks are neither in the project nor in Google Tasks: "Template" on a new card makes a copy.',
+    'templates.back': 'Back to the project',
+    'templates.new': '+ New template',
     'task.newTitle': 'New card',
     'task.created': 'Card created.',
     'task.saved': 'Card saved.',
@@ -666,7 +676,7 @@ function setLang(lang) {
   fillStateSelect();
   if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
   if (networkMounted) unmountNetwork(); // le graphe aussi
-  if (board) { renderFilters(); render(); }
+  if (board) { renderSpace(); renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }
 
@@ -775,6 +785,8 @@ let currentCode = '';
 let board = null;
 let tree = { byId: new Map(), children: new Map(), roots: [] };
 let currentView = 'kanban';
+/** Espace « Modèles » : les vues et la fiche travaillent sur les modèles du projet (D-034). */
+let templateSpace = false;
 let ganttMounted = false;
 let networkMounted = false;
 let draggedId = null;
@@ -815,6 +827,11 @@ function savePrefs() {
 
 function canEdit() {
   return !EMBED && !!(board && board.project && board.project.role !== 'viewer');
+}
+
+/** Dernier argument des appels sur les tâches : l'espace où ils s'appliquent. */
+function space() {
+  return templateSpace ? 'templates' : '';
 }
 
 // --- Arbre (mêmes règles que model/tree.ts) -------------------------------------
@@ -1072,6 +1089,7 @@ function fillProjectSelect() {
 
 function openProject(code) {
   currentCode = code;
+  templateSpace = false;
   prefs.project = code;
   savePrefs();
   document.getElementById('projectSelect').value = code;
@@ -1103,7 +1121,7 @@ function loadBoard(showSpinner) {
   if (showSpinner) setLoading(true);
   const code = currentCode;
   const request = ++boardRequest;
-  return run('getBoard', code).then(b => {
+  return run('getBoard', code, space()).then(b => {
     if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
@@ -1122,6 +1140,7 @@ function setBoard(b) {
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;
   document.getElementById('btnNewTask').hidden = !canEdit();
+  renderSpace();
   const badge = document.getElementById('roleBadge');
   badge.textContent = t('role.' + board.project.role);
   badge.className = 'role-badge role-' + board.project.role;
@@ -1129,6 +1148,33 @@ function setBoard(b) {
   badge.hidden = false;
   renderFilters();
   switchView(EMBED ? URL_VIEW || 'gantt' : prefs.view, true);
+}
+
+/** Bouton « Modèles », bandeau et réglages propres à l'espace ouvert. */
+function renderSpace() {
+  if (templateSpace && !canEdit()) templateSpace = false;
+  document.body.classList.toggle('templates-space', templateSpace);
+  const btn = document.getElementById('btnTemplatesSpace');
+  btn.hidden = !canEdit();
+  btn.classList.toggle('active', templateSpace);
+  btn.setAttribute('aria-pressed', String(templateSpace));
+  document.getElementById('templatesBanner').hidden = !templateSpace;
+  document.getElementById('btnNewTask').textContent = t(templateSpace ? 'templates.new' : 'task.new');
+}
+
+/** Passe du projet à ses modèles et retour : mêmes vues, mêmes fiches, autre jeu de tâches. */
+function setTemplateSpace(on) {
+  if (on === templateSpace || (on && !canEdit())) return;
+  templateSpace = on;
+  if (ganttMounted) unmountGantt();
+  if (networkMounted) unmountNetwork();
+  viewedVersion = null;
+  comparedVersion = null;
+  vh.open = false;
+  clearFilters();
+  openedCards.clear();
+  renderSpace();
+  loadBoard(true);
 }
 
 function setLoading(on) {
@@ -1727,7 +1773,7 @@ function changeState(id, state) {
   task.state = state;
   render();
   showToast(t('task.moved', { title: task.title, state: t('state.' + state) }));
-  run('updateTask', currentCode, id, { state }).then(res => {
+  run('updateTask', currentCode, id, { state }, space()).then(res => {
     const out = unwrapUpdate(res);
     patchLocal(out.task);
     refreshRollups();
@@ -1770,11 +1816,11 @@ function renderGantt() {
       canEdit: canEdit(),
       level: first.level,
       zoom: first.zoom,
-      onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch)).then(res => {
+      onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId, order) => ganttWrite(run('moveTask', currentCode, id, parentId, order)).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => ganttWrite(run('moveTask', currentCode, id, parentId, order, space())).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
@@ -1824,7 +1870,7 @@ function renderNetwork() {
       lang: currentLang,
       canEdit: canEdit(),
       onOpen: (id, opts) => openTask(id, opts),
-      onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps })).then(res => {
+      onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps }, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       })
@@ -2294,7 +2340,7 @@ function fillTaskForm(task) {
   renderCustomFields(task);
   setFormDeps(task);
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
-  document.getElementById('btnSaveTemplate').hidden = !editing || ro;
+  document.getElementById('btnSaveTemplate').hidden = !editing || ro || templateSpace;
   // Une tâche venue de Google Tasks qui n'a rien à faire dans ce projet : on la retire sans la supprimer dans Google.
   document.getElementById('btnRemoveTask').hidden = !editing || ro || !task.googleTaskLinked || descendantsOf(task.id).length > 0;
   document.getElementById('btnSaveTask').hidden = ro;
@@ -2785,7 +2831,7 @@ function addSubtask() {
   if (!title || !parentId) return;
   input.value = '';
   input.disabled = true;
-  run('createTask', currentCode, { title, parentId, origin: 'kanban' }).then(task => {
+  run('createTask', currentCode, { title, parentId, origin: 'kanban' }, space()).then(task => {
     patchLocal(task);
     input.disabled = false;
     input.focus();
@@ -2864,7 +2910,8 @@ function fillRecurrence(task) {
   // Une occurrence ne se répète pas elle-même ; une tâche au dernier niveau ne peut pas porter d'occurrences.
   const parent = task.parentId ? tree.byId.get(task.parentId) : null;
   const depth = task.id ? depthOf(task) : (parent ? depthOf(parent) + 1 : 1);
-  document.getElementById('recurrenceGroup').hidden = !!task.occurrence || (!rule && depth >= board.maxDepth);
+  // Un modèle n'est pas récurrent : sa copie ne reprendrait pas la règle.
+  document.getElementById('recurrenceGroup').hidden = templateSpace || !!task.occurrence || (!rule && depth >= board.maxDepth);
   const note = document.getElementById('recurrenceNote');
   const series = task.occurrence ? tree.byId.get(task.occurrence.series) : null;
   note.textContent = task.occurrence
@@ -2988,6 +3035,7 @@ async function saveTask() {
   const task = currentTask;
   const id = task.id;
   const code = currentCode;
+  const where = space();
   const planningChanged = inPlanning !== !!task.inPlanning;
   if (planningChanged) {
     const others = planningCascade(task, inPlanning);
@@ -3002,11 +3050,11 @@ async function saveTask() {
   render();
   try {
     await createMissingTags(input.tags);
-    const res = unwrapUpdate(await run('updateTask', code, id, input));
-    if (parentChanged) await run('moveTask', code, id, parentId);
-    if (planningChanged) await run('setInPlanning', code, id, inPlanning);
+    const res = unwrapUpdate(await run('updateTask', code, id, input, where));
+    if (parentChanged) await run('moveTask', code, id, parentId, null, where);
+    if (planningChanged) await run('setInPlanning', code, id, inPlanning, where);
     let moved = res.rescheduled || 0;
-    for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies })).rescheduled || 0;
+    for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies }, where)).rescheduled || 0;
     showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved })
       : res.notified ? t('task.notified', { list: res.notified.join(', ') }) : t('task.saved'));
     reportUnsentMails(res);
@@ -3037,7 +3085,7 @@ async function createFromForm(input, parentId, inPlanning) {
       loadBoard(false);
       return;
     }
-    const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }));
+    const created = await run('createTask', currentCode, Object.assign(input, { parentId, inPlanning, origin: createContext.origin }), space());
     patchLocal(created);
     closeTask();
     render();
@@ -3070,7 +3118,7 @@ async function deleteCurrentTask(keepGoogle) {
   tree = buildTree(board.tasks);
   render();
   try {
-    const res = await run('deleteTask', currentCode, id, !!keepGoogle);
+    const res = await run('deleteTask', currentCode, id, !!keepGoogle, space());
     if (keepGoogle) { showToast(t('task.removed')); refreshRollups(); return; }
     const extra = [];
     if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
@@ -3164,7 +3212,7 @@ function addComment() {
   const btn = document.getElementById('btnAddComment');
   if (btn.disabled) return; // Ctrl+Entrée passe outre le bouton désactivé
   setBusy(btn, true);
-  run('addComment', currentCode, currentTask.id, text).then(item => {
+  run('addComment', currentCode, currentTask.id, text, space()).then(item => {
     box.value = '';
     setBusy(btn, false);
     activityItems.unshift(item);
@@ -3647,7 +3695,7 @@ async function saveCurrentAsTemplate() {
 
 /** Liste « Modèle » en tête d'une nouvelle carte (à la ClickUp) ; cachée sur une carte existante. */
 function fillTemplatePick(editing) {
-  const show = !editing && canEdit();
+  const show = !editing && canEdit() && !templateSpace;
   document.getElementById('templatePickRow').hidden = !show;
   document.getElementById('templateOnlyRow').hidden = !show;
   document.getElementById('inputTemplateOnly').checked = false;
@@ -4156,6 +4204,8 @@ function wireEvents() {
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
   document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
+  document.getElementById('btnTemplatesSpace').addEventListener('click', () => setTemplateSpace(!templateSpace));
+  document.getElementById('btnTemplatesBack').addEventListener('click', () => setTemplateSpace(false));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
   document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
   document.getElementById('btnCfHideEmpty').addEventListener('click', toggleCfHideEmpty);

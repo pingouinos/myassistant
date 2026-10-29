@@ -21,6 +21,16 @@ describe('api footer', () => {
     methods.map(m => m.trim().slice(0, -1)).forEach(name => expect(exposed.has(name), name).toBe(true));
   });
 
+  it('passes every argument of an api method through', () => {
+    const block = String(mainSource).match(/export const api = \{[\s\S]*?\n\};/);
+    const count = (params: string) => params.split(',').filter(x => x.trim()).length;
+    (((block && block[0]) || '').match(/^  \w+\([^)]*\)/gm) || []).forEach(sig => {
+      const [, name, params] = sig.trim().match(/^(\w+)\(([^)]*)\)/) as string[];
+      const line = String(buildSource).match(new RegExp(`function api_${name}\\(([^)]*)\\)`));
+      expect(line && count(line[1]), name).toBe(count(params));
+    });
+  });
+
   it('only calls exposed functions from the pages', () => {
     const called = (src: string) => (String(src).match(/\brun\('(\w+)'/g) || []).map(m => m.slice(5, -1));
     [...called(clientSource), ...called(adminSource)].forEach(name => expect(exposed.has(name), name).toBe(true));
