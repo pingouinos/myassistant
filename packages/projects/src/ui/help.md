@@ -204,7 +204,7 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 
 ### Versions et dérive
 
-**🕓 Versions** ouvre, à droite du Gantt, le panneau **Versions et historique**, sur le modèle d'Onshape. Un graphe vertical montre le **planning actuel** en tête (pastille creuse, en italique), puis les versions figées (pastilles pleines), de la plus récente à la plus ancienne. La colonne **Modifié** indique qui a figé la version et quand. L'entrée affichée dans le Gantt est surlignée en bleu.
+**🕓 Versions** ouvre, à droite du Gantt, le panneau **Versions et historique**. Un graphe vertical montre le **planning actuel** en tête (pastille creuse, en italique), puis les versions figées (pastilles pleines), de la plus récente à la plus ancienne. La colonne **Modifié** indique qui a figé la version et quand. L'entrée affichée dans le Gantt est surlignée en bleu.
 
 - **＋ Créer une version** : donne un nom (par exemple « Baseline COPIL ») et une description facultative. Les dates, l'avancement, les liens et l'ordre des tâches au planning sont enregistrés dans l'onglet « Versions » du classeur.
 - **Clic sur une entrée** : le Gantt affiche cette version telle qu'elle était au figeage, en lecture seule, avec un bandeau violet. Un clic sur **Planning actuel** (ou **Revenir au planning actuel** dans le bandeau) retrouve le planning modifiable. Une version figée avant le 29 octobre 2026 s'affiche sans les flèches des liens.

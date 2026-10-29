@@ -465,7 +465,7 @@ describe('versionBoard (version figée affichée dans le Gantt)', () => {
   });
 });
 
-describe('compareEntries (liste des différences façon Onshape)', () => {
+describe('compareEntries (liste des différences)', () => {
   const live = { today: '2026-03-01', maxDepth: 6, project: { workingDays: [1, 2, 3, 4, 5] }, tags: [], tasks: [], rollups: {} };
   const t = (id: string, parentId: string, start: string, end: string, order: number) =>
     ({ id, title: id, parentId, start, end, progress: 0, milestone: false, dependencies: [], order });

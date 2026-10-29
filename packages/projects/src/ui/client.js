@@ -1843,13 +1843,13 @@ function unmountNetwork() {
   networkMounted = false;
 }
 
-// --- Versions et historique du planning (D-027), à la façon d'Onshape --------------
+// --- Versions et historique du planning (D-027) -------------------------------------
 //
 // Panneau à droite du Gantt (ProjectsGantt.side()) : un graphe vertical, le
 // planning actuel en tête (pastille creuse, comme un espace de travail
-// Onshape), les versions figées dessous (pastilles pleines), la plus récente
+// modifiable), les versions figées dessous (pastilles pleines), la plus récente
 // en haut. Un clic ouvre une entrée ; « Comparer » (ou le clic droit) compare
-// deux entrées : la Base en bleu, la Cible en rouge, comme dans Onshape.
+// deux entrées : la Base en bleu, la Cible en rouge.
 
 /** Identifiant du planning actuel dans le panneau (une version a un id `V<n>`). */
 const CURRENT_ID = '~current';
@@ -2037,7 +2037,7 @@ function renderVersionsPanel() {
     </div>`;
 }
 
-/** Section « Comparer » : Base / Cible, options et liste des différences (comme le panneau Compare d'Onshape). */
+/** Section « Comparer » : Base / Cible, options et liste des différences. */
 function compareSection(baseId, targetId) {
   const base = comparedVersion.detail;
   const target = targetId === CURRENT_ID ? currentDetail() : viewedVersion.detail;
@@ -2130,7 +2130,7 @@ function freezeVersion(form) {
   }, err => { setBusy(btn, false); failure(err); });
 }
 
-/** Menu du clic droit : Ouvrir, ou Comparer (Base = ce qui est affiché, Cible = l'entrée cliquée, comme Onshape). */
+/** Menu du clic droit : Ouvrir, ou Comparer (Base = ce qui est affiché, Cible = l'entrée cliquée). */
 function showVersionMenu(side, id, e) {
   const menu = side.querySelector('.vh-menu');
   const shown = displayedId();

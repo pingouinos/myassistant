@@ -2,8 +2,8 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 29 octobre 2026
 
-- **Versions et historique façon Onshape** : le bouton « Versions » ouvre un panneau à côté du Gantt, avec le graphe des versions. Un clic ouvre une version, « Comparer » (ou le clic droit) compare une Base en bleu à une Cible en rouge, avec la liste des différences, et « Voir les changements » résume chaque version. (#256)
-- **Versions du planning façon Onshape** : « Afficher » ouvre une version figée dans le Gantt, en lecture seule, et le bas de la fenêtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre tâches sont désormais figés eux aussi. (#255)
+- **Panneau Versions et historique** : le bouton « Versions » ouvre un panneau à côté du Gantt, avec le graphe des versions. Un clic ouvre une version, « Comparer » (ou le clic droit) compare une Base en bleu à une Cible en rouge, avec la liste des différences, et « Voir les changements » résume chaque version. (#256)
+- **Consulter et comparer les versions du planning** : « Afficher » ouvre une version figée dans le Gantt, en lecture seule, et le bas de la fenêtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre tâches sont désormais figés eux aussi. (#255)
 
 ## 28 octobre 2026
 

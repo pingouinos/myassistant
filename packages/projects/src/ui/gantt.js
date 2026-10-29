@@ -465,7 +465,7 @@
       byTask[r.id] = {
         baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift,
         status: startShift || endShift ? 'moved' : 'same',
-        // Rattachée ailleurs dans l'arbre (le ⇅ d'Onshape : présente des deux côtés, pas à la même place).
+        // Rattachée ailleurs dans l'arbre (⇅ : présente des deux côtés, pas à la même place).
         reparented: (b.parentId || '') !== (r.parent || '')
       };
     });
@@ -527,7 +527,7 @@
   }
 
   /**
-   * Liste des différences, comme le panneau Compare d'Onshape : `changed`
+   * Liste des différences de la section « Comparer » : `changed`
    * (≠, dates différentes), `base` (<, seulement dans la Base), `target` (>,
    * seulement dans la Cible), `same` (identique, listée seulement avec
    * `all`), et `reparented` (⇅) en plus. Dans l'ordre du Gantt de la Cible,
@@ -1991,7 +1991,7 @@
 
   // ----------------------------------------------------------------------
   // Version figée affichée à la place du planning courant (lecture seule) :
-  // la cliquer dans l'arbre des versions l'ouvre, comme dans Onshape. Avec
+  // la cliquer dans l'arbre des versions l'ouvre. Avec
   // setBaseline, on compare ainsi deux versions quelconques.
   // ----------------------------------------------------------------------
   function renderViewBar() {
