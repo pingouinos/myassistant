@@ -16,11 +16,18 @@
   <article class="help-doc" id="helpDoc">/*__HELP__*/</article>
 </div>
 <script>
+  // Langue de l'appli (même réglage que client.js), sinon celle du navigateur.
+  var lang = 'fr';
+  try { lang = localStorage.getItem('myassistant_lang') || ''; } catch (e) { lang = ''; }
+  if (lang !== 'fr' && lang !== 'en') lang = navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en';
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-help-lang]').forEach(function (el) { el.hidden = el.getAttribute('data-help-lang') !== lang; });
+  document.title = lang === 'fr' ? 'MyAssistant-Projects · Aide' : 'MyAssistant-Projects · Help';
   // Ancres du guide : défilement dans la page (la base target=_top quitterait l'appli).
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-help-anchor]');
     if (!a) return;
-    var target = document.getElementById(a.getAttribute('data-help-anchor'));
+    var target = document.querySelector('.help-doc > [data-help-lang]:not([hidden]) [id="' + a.getAttribute('data-help-anchor') + '"]');
     if (!target) return;
     e.preventDefault();
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });

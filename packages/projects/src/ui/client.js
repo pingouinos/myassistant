@@ -614,8 +614,8 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
-    'help.tooltip': 'Help: user guide (in French)',
-    'help.title': 'User guide (in French)',
+    'help.tooltip': 'Help: user guide',
+    'help.title': 'User guide',
     'help.newTab': 'Open in a new tab',
     'releases.title': 'What\'s new (in French)',
     'releases.badge': 'New since your last visit',
@@ -656,6 +656,7 @@ function applyTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
   document.querySelectorAll('.lang-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-lang') === currentLang));
+  applyHelpLang();
 }
 
 function setLang(lang) {
@@ -4041,8 +4042,15 @@ function markHelpSection() {
   const doc = document.getElementById('helpDoc');
   const top = doc.getBoundingClientRect().top + 24;
   let current = '';
-  doc.querySelectorAll('h2[id]').forEach(h => { if (h.getBoundingClientRect().top <= top) current = h.id; });
-  document.querySelectorAll('#helpToc a').forEach(a => a.classList.toggle('active', a.getAttribute('data-help-anchor') === current));
+  doc.querySelectorAll('[data-help-lang]:not([hidden]) h2[id]').forEach(h => { if (h.getBoundingClientRect().top <= top) current = h.id; });
+  document.querySelectorAll('#helpToc [data-help-lang]:not([hidden]) a').forEach(a => a.classList.toggle('active', a.getAttribute('data-help-anchor') === current));
+}
+
+/** Le guide existe en français et en anglais (main.ts, helpParts) : on montre celui de la langue choisie. */
+function applyHelpLang() {
+  document.querySelectorAll('#helpToc [data-help-lang], #helpDoc [data-help-lang]').forEach(el => {
+    el.hidden = el.getAttribute('data-help-lang') !== currentLang;
+  });
 }
 
 function wireHelp() {
@@ -4062,7 +4070,8 @@ function wireHelp() {
     const a = e.target.closest('[data-help-anchor]');
     if (!a) return;
     e.preventDefault();
-    const target = document.getElementById(a.getAttribute('data-help-anchor'));
+    // Les deux langues ont des titres en commun (« Google Tasks »…) : on cherche dans celle affichée.
+    const target = document.querySelector('#helpDoc [data-help-lang]:not([hidden]) [id="' + a.getAttribute('data-help-anchor') + '"]');
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('helpDoc').addEventListener('scroll', markHelpSection);
