@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 29 octobre 2026
 
+- **Modèles dans le menu ⋯ de la carte** : le bouton « Modèles » quitte la barre d'outils. Le menu **⋯** d'une carte permet de l'enregistrer comme nouveau modèle ou de remplacer un modèle existant, d'appliquer les sous-tâches d'un modèle sous elle, et d'ouvrir la liste des modèles, avec une recherche ; « Modifier » y ouvre le modèle. « Choisir un modèle… » remplace la liste déroulante des nouvelles cartes. (#260)
 - **Modifier les modèles de tâches** : le bouton « Modèles » de la barre d'outils ouvre le Kanban et le Gantt sur les modèles du projet. On y ajoute des sous-tâches sur plusieurs niveaux, on règle les dates et les liens, comme dans le projet ; « + Nouveau modèle » crée un modèle vide à compléter. (#259)
 - **Aide en anglais** : le guide d'utilisation (bouton « ? ») s'affiche dans la langue choisie dans le menu de ton avatar, en français ou en anglais. (#258)
 - **Panneau Versions et historique** : le bouton « Versions » ouvre un panneau à côté du Gantt, avec le graphe des versions. Un clic ouvre une version, « Comparer » (ou le clic droit) compare une Base en bleu à une Cible en rouge, avec la liste des différences, et « Voir les changements » résume chaque version. (#256)
