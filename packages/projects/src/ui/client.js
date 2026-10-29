@@ -166,24 +166,47 @@ const STRINGS = {
     'form.start': 'Début',
     'menu.language': 'Langue',
     'gantt.rescheduled': '{count} tâche(s) dépendante(s) reportée(s).',
-    'versions.title': 'Versions du planning',
-    'versions.freezeHint': "Figer enregistre les dates et l'avancement des tâches au planning dans l'onglet « Versions » du classeur. « Afficher » rouvre ensuite une version dans le Gantt, et le bas de la fenêtre compare deux versions quelconques.",
+    'versions.title': 'Versions et historique',
+    'versions.freezeHint': "Enregistre les dates, l'avancement et les liens des tâches au planning dans l'onglet « Versions » du classeur.",
     'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
-    'versions.notePlaceholder': 'Note (facultatif)',
-    'versions.freeze': 'Figer maintenant',
+    'versions.notePlaceholder': 'Description (facultatif)',
+    'versions.freeze': 'Créer la version',
+    'versions.create': 'Créer une version',
+    'versions.cancel': 'Annuler',
+    'versions.close': 'Fermer',
     'versions.none': 'Aucune version figée pour l\'instant.',
     'versions.loading': 'Chargement…',
-    'versions.compare': 'Comparer',
-    'versions.view': 'Afficher',
-    'versions.viewing': 'Affichée',
+    'versions.colName': 'Nom',
+    'versions.colModified': 'Modifié',
     'versions.current': 'Planning actuel',
-    'versions.currentMeta': 'Le planning modifiable',
-    'versions.compareHint': 'Le Gantt affiche la seconde, avec les dates de la première en barres grises et l\'écart de fin par tâche.',
-    'versions.compareFrom': 'Référence',
-    'versions.compareTo': 'Comparée à',
-    'versions.sameVersion': 'Choisis deux versions différentes.',
-    'versions.meta': '{id} · {date} · {by} · {count} tâches',
-    'versions.frozen': 'Version « {name} » figée ({count} tâches).',
+    'versions.currentMeta': 'modifiable',
+    'versions.showChanges': 'Voir les changements',
+    'versions.since': 'Depuis « {name} »',
+    'versions.more': '… et {n} autre(s)',
+    'versions.compareDetail': 'Comparer en détail',
+    'versions.compare': 'Comparer',
+    'versions.compareTitle': 'Choisir deux entrées à comparer : la Base, puis la Cible',
+    'versions.pickBase': 'Clique la Base (en bleu).',
+    'versions.pickTarget': 'Clique la Cible (en rouge).',
+    'versions.open': 'Ouvrir',
+    'versions.compareWith': 'Comparer (Base : « {name} »)',
+    'versions.base': 'Base',
+    'versions.target': 'Cible',
+    'versions.swap': 'Inverser',
+    'versions.swapTitle': 'Échanger la Base et la Cible',
+    'versions.stop': 'Arrêter la comparaison',
+    'versions.listAll': 'Lister toutes les tâches',
+    'versions.summary': 'Fin du projet {shift} j · {slipped} finissent plus tard · {added} ajoutée(s) · {removed} retirée(s)',
+    'versions.noDiff': 'Aucune différence.',
+    'versions.diff.changed': 'dates différentes',
+    'versions.diff.base': 'dans la Base seulement',
+    'versions.diff.target': 'dans la Cible seulement',
+    'versions.diff.same': 'identique',
+    'versions.diff.moved': 'rattachée ailleurs',
+    'versions.days': 'j',
+    'versions.notShown': 'Cette tâche n\'est pas dans le Gantt affiché.',
+    'versions.sameVersion': 'Choisis deux entrées différentes.',
+    'versions.frozen': 'Version « {name} » créée ({count} tâches).',
     'form.end': 'Fin (échéance)',
     'form.duration': 'Durée (j)',
     'form.durationTitle': 'Jours travaillés du projet, début et fin compris, comme la colonne « Jours » du Gantt. Changer la durée recalcule la fin, et inversement.',
@@ -455,24 +478,47 @@ const STRINGS = {
     'form.start': 'Start',
     'menu.language': 'Language',
     'gantt.rescheduled': '{count} dependent task(s) pushed back.',
-    'versions.title': 'Planning versions',
-    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\'s "Versions" tab. Then "Show" opens a version in the Gantt, and the bottom of this window compares any two versions.',
+    'versions.title': 'Versions and history',
+    'versions.freezeHint': 'Saves the dates, progress and links of the planned tasks in the workbook\'s "Versions" tab.',
     'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
-    'versions.notePlaceholder': 'Note (optional)',
-    'versions.freeze': 'Freeze now',
+    'versions.notePlaceholder': 'Description (optional)',
+    'versions.freeze': 'Create version',
+    'versions.create': 'Create a version',
+    'versions.cancel': 'Cancel',
+    'versions.close': 'Close',
     'versions.none': 'No frozen version yet.',
     'versions.loading': 'Loading…',
-    'versions.compare': 'Compare',
-    'versions.view': 'Show',
-    'versions.viewing': 'Shown',
+    'versions.colName': 'Name',
+    'versions.colModified': 'Modified',
     'versions.current': 'Current planning',
-    'versions.currentMeta': 'The editable planning',
-    'versions.compareHint': 'The Gantt shows the second one, with the dates of the first as grey bars and the end drift per task.',
-    'versions.compareFrom': 'Reference',
-    'versions.compareTo': 'Compared with',
-    'versions.sameVersion': 'Pick two different versions.',
-    'versions.meta': '{id} · {date} · {by} · {count} tasks',
-    'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
+    'versions.currentMeta': 'editable',
+    'versions.showChanges': 'Show changes',
+    'versions.since': 'Since "{name}"',
+    'versions.more': '… and {n} more',
+    'versions.compareDetail': 'Compare in detail',
+    'versions.compare': 'Compare',
+    'versions.compareTitle': 'Pick two entries to compare: the Base, then the Target',
+    'versions.pickBase': 'Click the Base (blue).',
+    'versions.pickTarget': 'Click the Target (red).',
+    'versions.open': 'Open',
+    'versions.compareWith': 'Compare (Base: "{name}")',
+    'versions.base': 'Base',
+    'versions.target': 'Target',
+    'versions.swap': 'Reverse',
+    'versions.swapTitle': 'Swap Base and Target',
+    'versions.stop': 'Stop comparing',
+    'versions.listAll': 'List all tasks',
+    'versions.summary': 'Project end {shift} d · {slipped} finishing later · {added} added · {removed} removed',
+    'versions.noDiff': 'No difference.',
+    'versions.diff.changed': 'different dates',
+    'versions.diff.base': 'only in the Base',
+    'versions.diff.target': 'only in the Target',
+    'versions.diff.same': 'identical',
+    'versions.diff.moved': 'moved in the tree',
+    'versions.days': 'd',
+    'versions.notShown': 'This task is not in the Gantt shown.',
+    'versions.sameVersion': 'Pick two different entries.',
+    'versions.frozen': 'Version "{name}" created ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
     'form.durationTitle': 'The project\'s working days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
@@ -1731,15 +1777,17 @@ function renderGantt() {
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
-      onStopCompare: () => { comparedVersion = null; },
-      onStopView: () => { viewedVersion = null; }
+      onStopCompare: () => { comparedVersion = null; renderVersionsPanel(); },
+      onStopView: () => { viewedVersion = null; renderVersionsPanel(); }
     });
     ganttMounted = true;
-    // Remonté (langue, projet…) : la version affichée et la comparaison en cours restent.
+    wireVersionsPanel(G.side());
+    // Remonté (langue, projet…) : la version affichée, la comparaison et le panneau restent.
     if (viewedVersion && viewedVersion.code === currentCode) G.setView(viewedVersion.detail);
     else viewedVersion = null;
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
+    if (vh.open) { vh.open = false; openVersions(); }
   }
   // Les ancêtres des tâches trouvées restent affichés : ils situent la branche
   // et gardent la couleur de son lot.
@@ -1751,6 +1799,13 @@ function renderGantt() {
   }
   const visible = Object.assign({}, board, { tasks });
   G.render(visible);
+  // Base = planning actuel : elle suit ses modifications, comme la liste des différences.
+  if (comparedVersion && comparedVersion.code === currentCode && comparedVersion.id === CURRENT_ID) {
+    comparedVersion.detail = currentDetail();
+    G.setBaseline(comparedVersion.detail);
+  }
+  // Liste des différences recalculée ; pas pendant une saisie (le panneau est redessiné en entier).
+  if (vh.open && !vh.loading && comparedId() && !vh.freezeOpen) renderVersionsPanel();
 }
 
 // --- Graphe des dépendances ------------------------------------------------------
@@ -1788,29 +1843,54 @@ function unmountNetwork() {
   networkMounted = false;
 }
 
-// --- Versions figées du planning (D-027) ------------------------------------------
+// --- Versions et historique du planning (D-027), à la façon d'Onshape --------------
+//
+// Panneau à droite du Gantt (ProjectsGantt.side()) : un graphe vertical, le
+// planning actuel en tête (pastille creuse, comme un espace de travail
+// Onshape), les versions figées dessous (pastilles pleines), la plus récente
+// en haut. Un clic ouvre une entrée ; « Comparer » (ou le clic droit) compare
+// deux entrées : la Base en bleu, la Cible en rouge, comme dans Onshape.
 
-/** Version comparée dans le Gantt (barres grises) : { code, detail } ; null sans comparaison. */
+/** Identifiant du planning actuel dans le panneau (une version a un id `V<n>`). */
+const CURRENT_ID = '~current';
+/** Version comparée dans le Gantt (Base, barres bleues) : { code, id, detail } ; null sans comparaison. */
 let comparedVersion = null;
 /** Version affichée dans le Gantt à la place du planning courant : { code, detail } ; null = planning courant. */
 let viewedVersion = null;
 let versionsList = [];
+/** Versions déjà lues, par projet puis par id. */
+let versionCache = {};
+/** État du panneau, gardé quand le Gantt est remonté. */
+let vh = { open: false, loading: false, freezeOpen: false, picking: false, picks: [], showAll: false, expanded: {}, changes: {} };
+
+function vhSide() {
+  return window.ProjectsGantt && ganttMounted ? window.ProjectsGantt.side() : null;
+}
 
 function openVersions() {
-  document.getElementById('freezeForm').hidden = !canEdit();
-  document.getElementById('versionsModal').classList.add('active');
-  const box = document.getElementById('versionsTree');
-  box.innerHTML = `<div class="version-empty">${escapeHtml(t('versions.loading'))}</div>`;
+  if (vh.open) { closeVersions(); return; }
+  vh.open = true;
+  vh.expanded = {};
+  vh.changes = {};
+  vh.picking = false;
+  vh.picks = [];
+  vh.loading = true;
+  renderVersionsPanel();
   const code = currentCode;
   run('listVersions', code).then(list => {
     if (code !== currentCode) return;
     versionsList = list || [];
-    renderVersions();
-  }, failure);
+    vh.loading = false;
+    renderVersionsPanel();
+  }, err => { vh.loading = false; renderVersionsPanel(); failure(err); });
 }
 
 function closeVersions() {
-  document.getElementById('versionsModal').classList.remove('active');
+  vh.open = false;
+  vh.picking = false;
+  vh.picks = [];
+  const side = vhSide();
+  if (side) { side.hidden = true; side.innerHTML = ''; }
 }
 
 function shortIsoDate(iso) {
@@ -1818,128 +1898,309 @@ function shortIsoDate(iso) {
   return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
 }
 
-/**
- * Versions en arbre, comme dans Onshape : chaque version sous sa parente, dans
- * l'ordre de figeage, le planning actuel en tête. « Afficher » ouvre une
- * version dans le Gantt (lecture seule) ; le formulaire du bas compare deux
- * versions quelconques.
- */
-function renderVersions() {
-  const box = document.getElementById('versionsTree');
-  const form = document.getElementById('compareForm');
-  form.hidden = !versionsList.length;
-  const viewedId = viewedVersion && viewedVersion.code === currentCode ? viewedVersion.detail.version.id : '';
-  const comparedId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
-  const viewButton = (id, active) =>
-    `<button type="button" class="${active ? 'btn-primary' : 'btn-secondary'}" data-view="${escapeHtml(id)}">${escapeHtml(t(active ? 'versions.viewing' : 'versions.view'))}</button>`;
-  const current = `<div class="version-node version-current${viewedId ? '' : ' active'}">
-      <div class="version-main">
-        <div class="version-name">● ${escapeHtml(t('versions.current'))}</div>
-        <div class="version-meta">${escapeHtml(t('versions.currentMeta'))}</div>
-      </div>
-      ${viewButton('', !viewedId)}
-    </div>`;
-  if (!versionsList.length) {
-    box.innerHTML = current + `<div class="version-empty">${escapeHtml(t('versions.none'))}</div>`;
-    return;
-  }
-  const known = new Set(versionsList.map(v => v.id));
-  const children = {};
-  versionsList.forEach(v => {
-    const key = v.parentId && known.has(v.parentId) ? v.parentId : '';
-    (children[key] = children[key] || []).push(v);
-  });
-  const render = (parentId, depth) => (children[parentId] || []).map(v => {
-    const active = v.id === viewedId;
-    return `<div class="version-node${active ? ' active' : ''}${v.id === comparedId ? ' compared' : ''}" style="margin-left:${depth * 22}px">
-      <div class="version-main">
-        <div class="version-name">${depth ? '└ ' : ''}${escapeHtml(v.name)}</div>
-        <div class="version-meta">${escapeHtml(t('versions.meta', { id: v.id, date: shortIsoDate(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount }))}</div>
-        ${v.note ? `<div class="version-note">${escapeHtml(v.note)}</div>` : ''}
-      </div>
-      ${viewButton(v.id, active)}
-    </div>` + render(v.id, depth + 1);
-  }).join('');
-  box.innerHTML = current + render('', 0);
-
-  // Par défaut : la version comparée (sinon la dernière) contre ce qui est affiché.
-  const newestFirst = versionsList.slice().reverse();
-  const option = (v, selected) => `<option value="${escapeHtml(v.id)}"${selected ? ' selected' : ''}>${escapeHtml(v.name)}</option>`;
-  const fromId = comparedId || (newestFirst.find(v => v.id !== viewedId) || newestFirst[0]).id;
-  document.getElementById('compareFrom').innerHTML = newestFirst.map(v => option(v, v.id === fromId)).join('');
-  document.getElementById('compareTo').innerHTML =
-    `<option value=""${viewedId ? '' : ' selected'}>${escapeHtml(t('versions.current'))}</option>` +
-    newestFirst.map(v => option(v, v.id === viewedId)).join('');
+function shortIsoDateTime(iso) {
+  const m = /T(\d{2}):(\d{2})/.exec(iso || '');
+  return shortIsoDate(iso) + (m ? ' ' + m[1] + ':' + m[2] : '');
 }
 
-/** Affiche une version dans le Gantt ('' = le planning courant). */
-function viewVersion(id) {
+/** Ce que montre le Gantt : une version, ou le planning actuel. */
+function displayedId() {
+  return viewedVersion && viewedVersion.code === currentCode ? viewedVersion.detail.version.id : CURRENT_ID;
+}
+
+function comparedId() {
+  return comparedVersion && comparedVersion.code === currentCode ? comparedVersion.id : '';
+}
+
+function entryName(id) {
+  if (id === CURRENT_ID) return t('versions.current');
+  const v = versionsList.find(x => x.id === id);
+  return v ? v.name : id;
+}
+
+/** Le planning actuel vu comme une version (comparable dans les deux sens). */
+function currentDetail() {
+  return {
+    version: { id: CURRENT_ID, name: t('versions.current'), parentId: '', frozenAt: '', frozenBy: '', note: '', taskCount: 0 },
+    tasks: window.ProjectsGanttMap.baselineFromBoard(board)
+  };
+}
+
+/** Détail d'une entrée du panneau, lu une fois par version. */
+function versionDetail(id) {
+  if (id === CURRENT_ID) return Promise.resolve(currentDetail());
   const code = currentCode;
+  const cache = versionCache[code] = versionCache[code] || {};
+  if (cache[id]) return Promise.resolve(cache[id]);
+  return run('getVersion', code, id).then(d => { cache[id] = d; return d; });
+}
+
+/** Entrée précédente (plus ancienne) dans le graphe : la base de « Voir les changements ». */
+function previousEntry(id) {
+  if (id === CURRENT_ID) return versionsList.length ? versionsList[versionsList.length - 1].id : '';
+  const i = versionsList.findIndex(v => v.id === id);
+  return i > 0 ? versionsList[i - 1].id : '';
+}
+
+/** Différences de `target` par rapport à `base` (détails de version), dans l'ordre du Gantt de la Cible. */
+function diffEntries(base, target, all) {
+  const M = window.ProjectsGanttMap;
+  const shown = target.version.id === CURRENT_ID ? board : M.versionBoard(target, board);
+  return M.compareEntries(M.mapBoard(shown).rows, base.tasks, all);
+}
+
+const DIFF_ICONS = { changed: '≠', base: '<', target: '>', same: '' };
+
+function diffLine(e, compact) {
+  const dates = (s, en) => s ? (en && en !== s ? shortIsoDate(s) + ' → ' + shortIsoDate(en) : shortIsoDate(s)) : '—';
+  const shift = e.kind === 'changed' && e.endShift ? `<span class="vh-shift ${e.endShift > 0 ? 'late' : 'early'}">${e.endShift > 0 ? '+' : '−'}${Math.abs(e.endShift)} ${escapeHtml(t('versions.days'))}</span>` : '';
+  const icon = `<span class="vh-diff-icon ${e.kind}" title="${escapeHtml(t('versions.diff.' + e.kind))}">${DIFF_ICONS[e.kind]}</span>` +
+    (e.reparented ? `<span class="vh-diff-icon moved" title="${escapeHtml(t('versions.diff.moved'))}">⇅</span>` : '');
+  const detail = compact ? '' : `<div class="vh-diff-dates"><span class="vh-base-txt">${escapeHtml(dates(e.baseStart, e.baseEnd))}</span><span class="vh-target-txt">${escapeHtml(dates(e.start, e.end))}</span></div>`;
+  return `<div class="vh-diff ${e.kind}" data-vh-task="${escapeHtml(e.id)}">
+      <div class="vh-diff-icons">${icon}</div>
+      <div class="vh-diff-main"><div class="vh-diff-title">${escapeHtml(e.title)} ${shift}</div>${detail}</div>
+    </div>`;
+}
+
+function summaryText(s) {
+  return t('versions.summary', {
+    shift: (s.endShift > 0 ? '+' : s.endShift < 0 ? '−' : '±') + Math.abs(s.endShift),
+    slipped: s.slipped, added: s.added, removed: s.removed
+  });
+}
+
+function renderVersionsPanel() {
+  const side = vhSide();
+  if (!side) return;
+  if (!vh.open) { side.hidden = true; return; }
+  side.hidden = false;
+  const shownId = displayedId();
+  const baseId = comparedId();
+  const targetId = baseId ? shownId : '';
+  const entries = [{ id: CURRENT_ID, current: true }].concat(versionsList.slice().reverse().map(v => ({ id: v.id, v })));
+  const rows = entries.map((e, i) => {
+    const v = e.v;
+    const classes = ['vh-row'];
+    if (e.id === shownId) classes.push('active');
+    if (vh.picking && vh.picks[0] === e.id) classes.push('base');
+    else if (!vh.picking && e.id === baseId) classes.push('base');
+    if (!vh.picking && e.id === targetId) classes.push('target');
+    if (i === 0) classes.push('first');
+    if (i === entries.length - 1) classes.push('last');
+    const name = e.current ? t('versions.current') : v.name;
+    const by = e.current ? '' : (v.frozenBy || '').split('@')[0];
+    const when = e.current ? t('versions.currentMeta') : shortIsoDateTime(v.frozenAt);
+    const role = classes.includes('base') ? `<span class="vh-chip base">${escapeHtml(t('versions.base'))}</span>` :
+      classes.includes('target') ? `<span class="vh-chip target">${escapeHtml(t('versions.target'))}</span>` : '';
+    const prev = previousEntry(e.id);
+    const open = !!vh.expanded[e.id];
+    const changes = open ? (vh.changes[e.id] || `<div class="vh-muted">${escapeHtml(t('versions.loading'))}</div>`) : '';
+    const toggle = prev ? `<button type="button" class="vh-changes-toggle" data-vh-changes="${escapeHtml(e.id)}" aria-expanded="${open}">${open ? '⌄' : '›'} ${escapeHtml(t('versions.showChanges'))}</button>` : '';
+    return `<div class="${classes.join(' ')}" data-vh-row="${escapeHtml(e.id)}" title="${escapeHtml(v && v.note ? v.note : '')}">
+        <div class="vh-rail"><span class="vh-dot${e.current ? ' open' : ''}"></span></div>
+        <div class="vh-name">
+          <div class="vh-title${e.current ? ' current' : ''}">${escapeHtml(name)} ${role}</div>
+          ${v && v.note ? `<div class="vh-note">${escapeHtml(v.note)}</div>` : ''}
+          ${toggle}
+          ${open ? `<div class="vh-changes">${changes}</div>` : ''}
+        </div>
+        <div class="vh-mod"><div>${escapeHtml(by)}</div><div class="vh-muted">${escapeHtml(when)}</div></div>
+      </div>`;
+  }).join('');
+
+  const freeze = canEdit() ? `
+      <form class="vh-freeze" data-vh-form="freeze"${vh.freezeOpen ? '' : ' hidden'}>
+        <input type="text" name="name" placeholder="${escapeHtml(t('versions.namePlaceholder'))}" autocomplete="off">
+        <input type="text" name="note" placeholder="${escapeHtml(t('versions.notePlaceholder'))}" autocomplete="off">
+        <p class="hint">${escapeHtml(t('versions.freezeHint'))}</p>
+        <div class="vh-actions"><button type="button" class="btn-secondary" data-vh="freeze-cancel">${escapeHtml(t('versions.cancel'))}</button>
+          <button type="submit" class="btn-primary" data-vh-submit>${escapeHtml(t('versions.freeze'))}</button></div>
+      </form>` : '';
+  const picking = vh.picking ? `<div class="vh-picking">${escapeHtml(t(vh.picks.length ? 'versions.pickTarget' : 'versions.pickBase'))}
+      <button type="button" class="btn-secondary" data-vh="pick-cancel">${escapeHtml(t('versions.cancel'))}</button></div>` : '';
+
+  side.innerHTML = `<div class="vh">
+      <div class="vh-head">
+        <h3>${escapeHtml(t('versions.title'))}</h3>
+        ${canEdit() ? `<button type="button" class="vh-icon" data-vh="freeze" title="${escapeHtml(t('versions.create'))}" aria-label="${escapeHtml(t('versions.create'))}">＋</button>` : ''}
+        <button type="button" class="vh-icon${vh.picking ? ' on' : ''}" data-vh="pick" title="${escapeHtml(t('versions.compareTitle'))}" aria-pressed="${vh.picking}">⇄ ${escapeHtml(t('versions.compare'))}</button>
+        <button type="button" class="vh-icon" data-vh="close" title="${escapeHtml(t('versions.close'))}" aria-label="${escapeHtml(t('versions.close'))}">×</button>
+      </div>
+      ${freeze}
+      ${picking}
+      <div class="vh-cols"><span></span><span>${escapeHtml(t('versions.colName'))}</span><span>${escapeHtml(t('versions.colModified'))}</span></div>
+      <div class="vh-list">${rows}${vh.loading ? `<div class="vh-muted vh-pad">${escapeHtml(t('versions.loading'))}</div>` :
+        versionsList.length ? '' : `<div class="vh-muted vh-pad">${escapeHtml(t('versions.none'))}</div>`}</div>
+      ${baseId ? compareSection(baseId, targetId) : ''}
+      <div class="vh-menu" hidden></div>
+    </div>`;
+}
+
+/** Section « Comparer » : Base / Cible, options et liste des différences (comme le panneau Compare d'Onshape). */
+function compareSection(baseId, targetId) {
+  const base = comparedVersion.detail;
+  const target = targetId === CURRENT_ID ? currentDetail() : viewedVersion.detail;
+  const res = diffEntries(base, target, vh.showAll);
+  const list = res.entries.length ? res.entries.map(e => diffLine(e, false)).join('') : `<div class="vh-muted vh-pad">${escapeHtml(t('versions.noDiff'))}</div>`;
+  return `<div class="vh-compare">
+      <div class="vh-compare-head">
+        <h4>${escapeHtml(t('versions.compare'))}</h4>
+        <button type="button" class="vh-icon" data-vh="swap" title="${escapeHtml(t('versions.swapTitle'))}">⇅ ${escapeHtml(t('versions.swap'))}</button>
+        <button type="button" class="vh-icon" data-vh="stop" title="${escapeHtml(t('versions.stop'))}">×</button>
+      </div>
+      <div class="vh-pair">
+        <div><span class="vh-chip base">${escapeHtml(t('versions.base'))}</span> ${escapeHtml(entryName(baseId))}</div>
+        <div><span class="vh-chip target">${escapeHtml(t('versions.target'))}</span> ${escapeHtml(entryName(targetId))}</div>
+      </div>
+      <div class="vh-summary">${escapeHtml(summaryText(res.summary))}</div>
+      <label class="vh-all"><input type="checkbox" data-vh="all"${vh.showAll ? ' checked' : ''}> ${escapeHtml(t('versions.listAll'))}</label>
+      <div class="vh-legend">≠ ${escapeHtml(t('versions.diff.changed'))} · &lt; ${escapeHtml(t('versions.diff.base'))} · &gt; ${escapeHtml(t('versions.diff.target'))} · ⇅ ${escapeHtml(t('versions.diff.moved'))}</div>
+      <div class="vh-diffs">${list}</div>
+    </div>`;
+}
+
+/** Ouvre une entrée dans le Gantt (le planning actuel, ou une version en lecture seule). */
+function viewVersion(id) {
   const G = window.ProjectsGantt;
-  if (!id) {
+  const code = currentCode;
+  if (id === CURRENT_ID) {
     viewedVersion = null;
-    closeVersions();
     if (G && ganttMounted) G.setView(null);
+    renderVersionsPanel();
     return;
   }
-  run('getVersion', code, id).then(detail => {
+  versionDetail(id).then(detail => {
     if (code !== currentCode) return;
     viewedVersion = { code, detail };
-    closeVersions();
     if (G && ganttMounted) G.setView(detail);
+    renderVersionsPanel();
   }, failure);
 }
 
-/** Compare deux versions : la référence en barres grises, l'autre (ou le planning courant) affichée. */
-function compareVersions(e) {
-  e.preventDefault();
+/** Compare deux entrées : la Base en barres bleues, la Cible affichée dans le Gantt. */
+function compareVersions(baseId, targetId) {
+  if (baseId === targetId) { showToast(t('versions.sameVersion')); return; }
   const code = currentCode;
-  const fromId = document.getElementById('compareFrom').value;
-  const toId = document.getElementById('compareTo').value;
-  if (!fromId) return;
-  if (fromId === toId) { showToast(t('versions.sameVersion')); return; }
-  const btn = document.getElementById('btnCompare');
-  if (btn.disabled) return;
-  setBusy(btn, true);
-  Promise.all([run('getVersion', code, fromId), toId ? run('getVersion', code, toId) : null]).then(([from, to]) => {
-    setBusy(btn, false);
+  Promise.all([versionDetail(baseId), targetId === CURRENT_ID ? null : versionDetail(targetId)]).then(([base, target]) => {
     if (code !== currentCode) return;
-    viewedVersion = to ? { code, detail: to } : null;
-    comparedVersion = { code, detail: from };
-    closeVersions();
+    viewedVersion = target ? { code, detail: target } : null;
+    comparedVersion = { code, id: baseId, detail: base };
     const G = window.ProjectsGantt;
     if (G && ganttMounted) {
-      G.setView(to);
-      G.setBaseline(from);
+      G.setView(target);
+      G.setBaseline(base);
     }
-  }, err => { setBusy(btn, false); failure(err); });
+    renderVersionsPanel();
+    const section = vhSide() && vhSide().querySelector('.vh-compare');
+    if (section) section.scrollIntoView({ block: 'nearest' });
+  }, failure);
 }
 
-function freezeVersion(e) {
-  e.preventDefault();
-  const btn = document.getElementById('btnFreeze');
+/** « Voir les changements » : différences d'une entrée avec la précédente, chargées à l'ouverture. */
+function toggleChanges(id) {
+  if (vh.expanded[id]) { delete vh.expanded[id]; renderVersionsPanel(); return; }
+  vh.expanded[id] = true;
+  delete vh.changes[id];
+  renderVersionsPanel();
+  const prev = previousEntry(id);
+  const code = currentCode;
+  Promise.all([versionDetail(prev), versionDetail(id)]).then(([base, target]) => {
+    if (code !== currentCode) return;
+    const res = diffEntries(base, target, false);
+    const shown = res.entries.slice(0, 6).map(e => diffLine(e, true)).join('');
+    const more = res.entries.length > 6 ? `<div class="vh-muted">${escapeHtml(t('versions.more', { n: res.entries.length - 6 }))}</div>` : '';
+    vh.changes[id] = `<div class="vh-muted">${escapeHtml(t('versions.since', { name: entryName(prev) }))} · ${escapeHtml(summaryText(res.summary))}</div>` +
+      (res.entries.length ? shown + more : `<div class="vh-muted">${escapeHtml(t('versions.noDiff'))}</div>`) +
+      `<button type="button" class="vh-link" data-vh-compare="${escapeHtml(prev)}|${escapeHtml(id)}">${escapeHtml(t('versions.compareDetail'))}</button>`;
+    renderVersionsPanel();
+  }, err => { delete vh.expanded[id]; renderVersionsPanel(); failure(err); });
+}
+
+function freezeVersion(form) {
+  const btn = form.querySelector('[data-vh-submit]');
   if (btn.disabled) return;
   setBusy(btn, true);
-  const name = document.getElementById('freezeName');
-  const note = document.getElementById('freezeNote');
-  run('freezeVersion', currentCode, { name: name.value, note: note.value }).then(v => {
+  run('freezeVersion', currentCode, { name: form.elements.name.value, note: form.elements.note.value }).then(v => {
     setBusy(btn, false);
-    name.value = '';
-    note.value = '';
     showToast(t('versions.frozen', { name: v.name, count: v.taskCount }));
     versionsList.push(v);
-    renderVersions();
+    vh.freezeOpen = false;
+    renderVersionsPanel();
   }, err => { setBusy(btn, false); failure(err); });
 }
 
-function wireVersions() {
-  document.getElementById('btnCloseVersions').addEventListener('click', closeVersions);
-  document.getElementById('versionsModal').addEventListener('mousedown', e => { if (e.target.id === 'versionsModal') closeVersions(); });
-  document.getElementById('freezeForm').addEventListener('submit', freezeVersion);
-  document.getElementById('compareForm').addEventListener('submit', compareVersions);
-  document.getElementById('versionsTree').addEventListener('click', e => {
-    const btn = e.target.closest('[data-view]');
-    if (btn) viewVersion(btn.getAttribute('data-view'));
+/** Menu du clic droit : Ouvrir, ou Comparer (Base = ce qui est affiché, Cible = l'entrée cliquée, comme Onshape). */
+function showVersionMenu(side, id, e) {
+  const menu = side.querySelector('.vh-menu');
+  const shown = displayedId();
+  const items = [`<button type="button" data-vh-open="${escapeHtml(id)}">${escapeHtml(t('versions.open'))}</button>`];
+  if (id !== shown) items.push(`<button type="button" data-vh-compare="${escapeHtml(shown)}|${escapeHtml(id)}">${escapeHtml(t('versions.compareWith', { name: entryName(shown) }))}</button>`);
+  menu.innerHTML = items.join('');
+  const box = side.getBoundingClientRect();
+  menu.style.left = Math.min(e.clientX - box.left, box.width - 220) + 'px';
+  menu.style.top = (e.clientY - box.top + side.scrollTop) + 'px';
+  menu.hidden = false;
+}
+
+/** Événements du panneau, branchés une fois par montage du Gantt. */
+function wireVersionsPanel(side) {
+  side.addEventListener('click', e => {
+    const menu = side.querySelector('.vh-menu');
+    if (menu && !menu.hidden && !e.target.closest('.vh-menu')) menu.hidden = true;
+    const action = e.target.closest('[data-vh]');
+    if (action && action.tagName !== 'INPUT') {
+      const a = action.getAttribute('data-vh');
+      if (a === 'close') closeVersions();
+      else if (a === 'freeze') { vh.freezeOpen = !vh.freezeOpen; renderVersionsPanel(); }
+      else if (a === 'freeze-cancel') { vh.freezeOpen = false; renderVersionsPanel(); }
+      else if (a === 'pick') { vh.picking = !vh.picking; vh.picks = []; renderVersionsPanel(); }
+      else if (a === 'pick-cancel') { vh.picking = false; vh.picks = []; renderVersionsPanel(); }
+      else if (a === 'swap') compareVersions(displayedId(), comparedId());
+      else if (a === 'stop' && window.ProjectsGantt) window.ProjectsGantt.setBaseline(null);
+      return;
+    }
+    const cmp = e.target.closest('[data-vh-compare]');
+    if (cmp) { const [b, tg] = cmp.getAttribute('data-vh-compare').split('|'); compareVersions(b, tg); return; }
+    const open = e.target.closest('[data-vh-open]');
+    if (open) { viewVersion(open.getAttribute('data-vh-open')); return; }
+    const changes = e.target.closest('[data-vh-changes]');
+    if (changes) { toggleChanges(changes.getAttribute('data-vh-changes')); return; }
+    const task = e.target.closest('[data-vh-task]');
+    if (task) {
+      if (!window.ProjectsGantt.showTask(task.getAttribute('data-vh-task'))) showToast(t('versions.notShown'));
+      return;
+    }
+    const row = e.target.closest('[data-vh-row]');
+    if (!row) return;
+    const id = row.getAttribute('data-vh-row');
+    if (vh.picking) {
+      vh.picks.push(id);
+      if (vh.picks.length < 2) { renderVersionsPanel(); return; }
+      const [b, tg] = vh.picks;
+      vh.picking = false;
+      vh.picks = [];
+      if (b === tg) { showToast(t('versions.sameVersion')); renderVersionsPanel(); return; }
+      compareVersions(b, tg);
+      return;
+    }
+    viewVersion(id);
+  });
+  side.addEventListener('contextmenu', e => {
+    const row = e.target.closest('[data-vh-row]');
+    if (!row) return;
+    e.preventDefault();
+    showVersionMenu(side, row.getAttribute('data-vh-row'), e);
+  });
+  side.addEventListener('change', e => {
+    if (e.target.matches('[data-vh="all"]')) { vh.showAll = e.target.checked; renderVersionsPanel(); }
+  });
+  side.addEventListener('submit', e => {
+    e.preventDefault();
+    if (e.target.matches('[data-vh-form="freeze"]')) freezeVersion(e.target);
+  });
+  side.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && vh.picking) { vh.picking = false; vh.picks = []; renderVersionsPanel(); }
   });
 }
 
@@ -3912,7 +4173,6 @@ function wireEvents() {
   wireDuration();
   wireRecurrence();
   wireDeps();
-  wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));

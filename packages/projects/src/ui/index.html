@@ -320,35 +320,6 @@
   </div>
 </div>
 
-<!-- Versions figées du planning (D-027) : figer, afficher une version, comparer deux versions dans le Gantt. -->
-<div class="modal-overlay" id="versionsModal">
-  <div class="modal modal-versions">
-    <div class="modal-header">
-      <h2 data-i18n="versions.title"></h2>
-      <button type="button" class="modal-close" id="btnCloseVersions">&times;</button>
-    </div>
-    <div class="modal-body">
-      <form id="freezeForm" class="freeze-form">
-        <p class="hint" data-i18n="versions.freezeHint"></p>
-        <div class="freeze-row">
-          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder">
-          <button type="submit" class="btn-primary" id="btnFreeze" data-i18n="versions.freeze"></button>
-        </div>
-        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
-      </form>
-      <div id="versionsTree" class="versions-tree"></div>
-      <form id="compareForm" class="compare-form" hidden>
-        <p class="hint" data-i18n="versions.compareHint"></p>
-        <div class="compare-row">
-          <label><span data-i18n="versions.compareFrom"></span><select id="compareFrom"></select></label>
-          <label><span data-i18n="versions.compareTo"></span><select id="compareTo"></select></label>
-          <button type="submit" class="btn-primary" id="btnCompare" data-i18n="versions.compare"></button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
 <!-- Guide d'utilisation (ui/help.md, rendu au doGet) : sommaire à gauche, texte à droite. -->
 <div class="modal-overlay" id="helpModal">
   <div class="modal modal-help" role="dialog" aria-labelledby="helpTitle">
