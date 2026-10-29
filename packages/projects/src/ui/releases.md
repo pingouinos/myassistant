@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 29 octobre 2026
 
+- **Modifier les modèles de tâches** : le bouton « Modèles » de la barre d'outils ouvre le Kanban et le Gantt sur les modèles du projet. On y ajoute des sous-tâches sur plusieurs niveaux, on règle les dates et les liens, comme dans le projet ; « + Nouveau modèle » crée un modèle vide à compléter. (#259)
 - **Aide en anglais** : le guide d'utilisation (bouton « ? ») s'affiche dans la langue choisie dans le menu de ton avatar, en français ou en anglais. (#258)
 - **Panneau Versions et historique** : le bouton « Versions » ouvre un panneau à côté du Gantt, avec le graphe des versions. Un clic ouvre une version, « Comparer » (ou le clic droit) compare une Base en bleu à une Cible en rouge, avec la liste des différences, et « Voir les changements » résume chaque version. (#256)
 - **Consulter et comparer les versions du planning** : « Afficher » ouvre une version figée dans le Gantt, en lecture seule, et le bas de la fenêtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre tâches sont désormais figés eux aussi. (#255)
