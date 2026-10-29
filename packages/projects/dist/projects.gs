@@ -1,9 +1,9 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
  * Source : github.com/pingouinos/myassistant (packages/projects)
- * Build   : e6d0971 — 2026-10-29T08:02:51.154Z
+ * Build   : b6ce75c — 2026-10-29T08:50:27.410Z
  */
-var BUILD_INFO = { sha: 'e6d0971', date: '2026-10-29T08:02:51.154Z' };
+var BUILD_INFO = { sha: 'b6ce75c', date: '2026-10-29T08:50:27.410Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -351,35 +351,6 @@ var App = (() => {
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Versions fig\xE9es du planning (D-027) : figer, afficher une version, comparer deux versions dans le Gantt. -->
-<div class="modal-overlay" id="versionsModal">
-  <div class="modal modal-versions">
-    <div class="modal-header">
-      <h2 data-i18n="versions.title"></h2>
-      <button type="button" class="modal-close" id="btnCloseVersions">&times;</button>
-    </div>
-    <div class="modal-body">
-      <form id="freezeForm" class="freeze-form">
-        <p class="hint" data-i18n="versions.freezeHint"></p>
-        <div class="freeze-row">
-          <input type="text" id="freezeName" data-i18n-placeholder="versions.namePlaceholder">
-          <button type="submit" class="btn-primary" id="btnFreeze" data-i18n="versions.freeze"></button>
-        </div>
-        <input type="text" id="freezeNote" data-i18n-placeholder="versions.notePlaceholder">
-      </form>
-      <div id="versionsTree" class="versions-tree"></div>
-      <form id="compareForm" class="compare-form" hidden>
-        <p class="hint" data-i18n="versions.compareHint"></p>
-        <div class="compare-row">
-          <label><span data-i18n="versions.compareFrom"></span><select id="compareFrom"></select></label>
-          <label><span data-i18n="versions.compareTo"></span><select id="compareTo"></select></label>
-          <button type="submit" class="btn-primary" id="btnCompare" data-i18n="versions.compare"></button>
-        </div>
-      </form>
     </div>
   </div>
 </div>
@@ -2205,26 +2176,73 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .modal.modal-inbox { max-width: 900px; width: 96vw; max-height: 90vh; display: flex; flex-direction: column; }
 /* Seul le contenu d\xE9file : l'en-t\xEAte et sa croix restent visibles. */
 .modal-inbox .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 0 0; }
-.modal-versions { max-width: 640px; width: 100%; }
-.freeze-form { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid #dcdfe4; }
-.freeze-row { display: flex; gap: 8px; }
-.freeze-row input { flex: 1; }
-.freeze-form input { padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 6px; font: inherit; }
-.versions-tree { display: flex; flex-direction: column; gap: 6px; }
-.version-node { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
-.version-node.active { border-color: #0c66e4; background: #e9f2ff; }
-.version-main { flex: 1; min-width: 0; }
-.version-name { font-weight: 600; font-size: 14px; }
-.version-meta { font-size: 12px; color: #626f86; }
-.version-note { font-size: 12px; color: #44546f; margin-top: 2px; }
-.version-empty { font-size: 13px; color: #626f86; font-style: italic; }
-.version-node.compared { border-style: dashed; border-color: #8590a2; }
-.version-current .version-name { color: #1f845a; }
-.compare-form { margin-top: 16px; padding-top: 12px; border-top: 1px solid #dcdfe4; }
-.compare-form[hidden] { display: none; }
-.compare-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.compare-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #44546f; flex: 1; min-width: 160px; }
-.compare-row select { padding: 6px 8px; border: 1px solid #dcdfe4; border-radius: 6px; font-size: 14px; }
+.vh { position: relative; font-size: 13px; color: #172b4d; }
+.vh-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #dcdfe4; position: sticky; top: 0; background: #fff; z-index: 2; }
+.vh-head h3 { flex: 1; margin: 0; font-size: 14px; }
+.vh-icon { border: 1px solid #dcdfe4; background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 13px; cursor: pointer; color: #44546f; }
+.vh-icon:hover { background: #f1f2f4; }
+.vh-icon.on { background: #e9f2ff; border-color: #0c66e4; color: #0c66e4; }
+.vh-freeze { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #dcdfe4; background: #f7f8f9; }
+.vh-freeze[hidden] { display: none; }
+.vh-freeze input { padding: 6px 8px; border: 1px solid #dcdfe4; border-radius: 6px; font-size: 13px; }
+.vh-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.vh-picking { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 8px 12px; background: #e9f2ff; color: #0c66e4; font-weight: 600; }
+.vh-cols, .vh-row { display: grid; grid-template-columns: 34px 1fr 108px; column-gap: 4px; }
+.vh-cols { padding: 6px 12px 4px 0; font-weight: 700; font-size: 12px; color: #44546f; border-bottom: 1px solid #f1f2f4; }
+.vh-row { padding: 0 12px 0 0; cursor: pointer; border-left: 3px solid transparent; }
+.vh-row:hover { background: #f7f8f9; }
+.vh-row.active { background: #e9f2ff; border-left-color: #0c66e4; }
+.vh-row.base { box-shadow: inset 0 0 0 2px #0c66e4; }
+.vh-row.target { box-shadow: inset 0 0 0 2px #e34948; }
+.vh-rail { position: relative; }
+.vh-rail::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #1d4ed8; }
+.vh-row.first .vh-rail::before { top: 17px; }
+.vh-row.last .vh-rail::before { bottom: calc(100% - 17px); }
+.vh-row.first.last .vh-rail::before { display: none; }
+.vh-dot { position: absolute; left: 50%; top: 11px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #1d4ed8; border: 2px solid #1d4ed8; box-sizing: border-box; }
+.vh-dot.open { width: 16px; height: 16px; margin-left: -8px; top: 9px; background: #fff; }
+.vh-name { padding: 8px 0; min-width: 0; }
+.vh-title { font-weight: 600; overflow-wrap: anywhere; }
+.vh-title.current { font-weight: 700; font-style: italic; }
+.vh-note { font-size: 12px; color: #44546f; }
+.vh-mod { padding: 8px 0; font-size: 12px; text-align: left; }
+.vh-muted { color: #626f86; font-size: 12px; }
+.vh-pad { padding: 10px 12px 10px 40px; }
+.vh-changes-toggle, .vh-link { border: 0; background: none; padding: 2px 0; color: #626f86; font-size: 12px; cursor: pointer; }
+.vh-changes-toggle:hover, .vh-link:hover { color: #0c66e4; text-decoration: underline; }
+.vh-link { color: #0c66e4; }
+.vh-changes { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 2px; cursor: default; }
+.vh-chip { display: inline-block; padding: 0 6px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #fff; vertical-align: 1px; }
+.vh-chip.base { background: #0c66e4; }
+.vh-chip.target { background: #e34948; }
+.vh-compare { border-top: 1px solid #dcdfe4; padding: 10px 12px 14px; }
+.vh-compare-head { display: flex; align-items: center; gap: 6px; }
+.vh-compare-head h4 { flex: 1; margin: 0; font-size: 14px; }
+.vh-pair { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.vh-summary { font-weight: 600; margin-bottom: 6px; }
+.vh-all { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #44546f; }
+.vh-legend { font-size: 11px; color: #626f86; margin: 4px 0 6px; }
+.vh-diffs { display: flex; flex-direction: column; }
+.vh-diff { display: flex; gap: 8px; padding: 5px 4px; border-radius: 6px; cursor: pointer; }
+.vh-diff:hover { background: #f1f2f4; }
+.vh-diff-icons { width: 30px; flex: none; display: flex; gap: 2px; }
+.vh-diff-icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 4px; font-size: 12px; font-weight: 700; background: #f1f2f4; color: #44546f; }
+.vh-diff-icon.changed { background: #fff3e0; color: #a54800; }
+.vh-diff-icon.base { background: #e9f2ff; color: #0c66e4; }
+.vh-diff-icon.target { background: #fdecec; color: #c9372c; }
+.vh-diff-icon.same { visibility: hidden; }
+.vh-diff-main { min-width: 0; flex: 1; }
+.vh-diff-title { overflow-wrap: anywhere; }
+.vh-diff-dates { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
+.vh-base-txt { color: #0c66e4; }
+.vh-target-txt { color: #c9372c; }
+.vh-shift { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 8px; }
+.vh-shift.late { background: #fdecec; color: #c9372c; }
+.vh-shift.early { background: #e6f4ea; color: #1f845a; }
+.vh-menu { position: absolute; z-index: 10; min-width: 200px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 8px 16px #091e4226; padding: 4px; display: flex; flex-direction: column; }
+.vh-menu[hidden] { display: none; }
+.vh-menu button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.vh-menu button:hover { background: #f1f2f4; }
 .inbox-list { display: flex; flex-direction: column; gap: 8px; }
 /* Titre sur toute la largeur, actions en dessous : un long titre n'est plus \xE9cras\xE9 en colonne. */
 .inbox-item { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 10px 12px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; }
@@ -2515,24 +2533,47 @@ const STRINGS = {
     'form.start': 'D\xE9but',
     'menu.language': 'Langue',
     'gantt.rescheduled': '{count} t\xE2che(s) d\xE9pendante(s) report\xE9e(s).',
-    'versions.title': 'Versions du planning',
-    'versions.freezeHint': "Figer enregistre les dates et l'avancement des t\xE2ches au planning dans l'onglet \xAB Versions \xBB du classeur. \xAB Afficher \xBB rouvre ensuite une version dans le Gantt, et le bas de la fen\xEAtre compare deux versions quelconques.",
+    'versions.title': 'Versions et historique',
+    'versions.freezeHint': "Enregistre les dates, l'avancement et les liens des t\xE2ches au planning dans l'onglet \xAB Versions \xBB du classeur.",
     'versions.namePlaceholder': 'Nom de la version (ex. Baseline COPIL)',
-    'versions.notePlaceholder': 'Note (facultatif)',
-    'versions.freeze': 'Figer maintenant',
+    'versions.notePlaceholder': 'Description (facultatif)',
+    'versions.freeze': 'Cr\xE9er la version',
+    'versions.create': 'Cr\xE9er une version',
+    'versions.cancel': 'Annuler',
+    'versions.close': 'Fermer',
     'versions.none': 'Aucune version fig\xE9e pour l\\'instant.',
     'versions.loading': 'Chargement\u2026',
-    'versions.compare': 'Comparer',
-    'versions.view': 'Afficher',
-    'versions.viewing': 'Affich\xE9e',
+    'versions.colName': 'Nom',
+    'versions.colModified': 'Modifi\xE9',
     'versions.current': 'Planning actuel',
-    'versions.currentMeta': 'Le planning modifiable',
-    'versions.compareHint': 'Le Gantt affiche la seconde, avec les dates de la premi\xE8re en barres grises et l\\'\xE9cart de fin par t\xE2che.',
-    'versions.compareFrom': 'R\xE9f\xE9rence',
-    'versions.compareTo': 'Compar\xE9e \xE0',
-    'versions.sameVersion': 'Choisis deux versions diff\xE9rentes.',
-    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} t\xE2ches',
-    'versions.frozen': 'Version \xAB {name} \xBB fig\xE9e ({count} t\xE2ches).',
+    'versions.currentMeta': 'modifiable',
+    'versions.showChanges': 'Voir les changements',
+    'versions.since': 'Depuis \xAB {name} \xBB',
+    'versions.more': '\u2026 et {n} autre(s)',
+    'versions.compareDetail': 'Comparer en d\xE9tail',
+    'versions.compare': 'Comparer',
+    'versions.compareTitle': 'Choisir deux entr\xE9es \xE0 comparer : la Base, puis la Cible',
+    'versions.pickBase': 'Clique la Base (en bleu).',
+    'versions.pickTarget': 'Clique la Cible (en rouge).',
+    'versions.open': 'Ouvrir',
+    'versions.compareWith': 'Comparer (Base : \xAB {name} \xBB)',
+    'versions.base': 'Base',
+    'versions.target': 'Cible',
+    'versions.swap': 'Inverser',
+    'versions.swapTitle': '\xC9changer la Base et la Cible',
+    'versions.stop': 'Arr\xEAter la comparaison',
+    'versions.listAll': 'Lister toutes les t\xE2ches',
+    'versions.summary': 'Fin du projet {shift} j \xB7 {slipped} finissent plus tard \xB7 {added} ajout\xE9e(s) \xB7 {removed} retir\xE9e(s)',
+    'versions.noDiff': 'Aucune diff\xE9rence.',
+    'versions.diff.changed': 'dates diff\xE9rentes',
+    'versions.diff.base': 'dans la Base seulement',
+    'versions.diff.target': 'dans la Cible seulement',
+    'versions.diff.same': 'identique',
+    'versions.diff.moved': 'rattach\xE9e ailleurs',
+    'versions.days': 'j',
+    'versions.notShown': 'Cette t\xE2che n\\'est pas dans le Gantt affich\xE9.',
+    'versions.sameVersion': 'Choisis deux entr\xE9es diff\xE9rentes.',
+    'versions.frozen': 'Version \xAB {name} \xBB cr\xE9\xE9e ({count} t\xE2ches).',
     'form.end': 'Fin (\xE9ch\xE9ance)',
     'form.duration': 'Dur\xE9e (j)',
     'form.durationTitle': 'Jours travaill\xE9s du projet, d\xE9but et fin compris, comme la colonne \xAB Jours \xBB du Gantt. Changer la dur\xE9e recalcule la fin, et inversement.',
@@ -2804,24 +2845,47 @@ const STRINGS = {
     'form.start': 'Start',
     'menu.language': 'Language',
     'gantt.rescheduled': '{count} dependent task(s) pushed back.',
-    'versions.title': 'Planning versions',
-    'versions.freezeHint': 'Freezing saves the dates and progress of the planned tasks in the workbook\\'s "Versions" tab. Then "Show" opens a version in the Gantt, and the bottom of this window compares any two versions.',
+    'versions.title': 'Versions and history',
+    'versions.freezeHint': 'Saves the dates, progress and links of the planned tasks in the workbook\\'s "Versions" tab.',
     'versions.namePlaceholder': 'Version name (e.g. Steering baseline)',
-    'versions.notePlaceholder': 'Note (optional)',
-    'versions.freeze': 'Freeze now',
+    'versions.notePlaceholder': 'Description (optional)',
+    'versions.freeze': 'Create version',
+    'versions.create': 'Create a version',
+    'versions.cancel': 'Cancel',
+    'versions.close': 'Close',
     'versions.none': 'No frozen version yet.',
     'versions.loading': 'Loading\u2026',
-    'versions.compare': 'Compare',
-    'versions.view': 'Show',
-    'versions.viewing': 'Shown',
+    'versions.colName': 'Name',
+    'versions.colModified': 'Modified',
     'versions.current': 'Current planning',
-    'versions.currentMeta': 'The editable planning',
-    'versions.compareHint': 'The Gantt shows the second one, with the dates of the first as grey bars and the end drift per task.',
-    'versions.compareFrom': 'Reference',
-    'versions.compareTo': 'Compared with',
-    'versions.sameVersion': 'Pick two different versions.',
-    'versions.meta': '{id} \xB7 {date} \xB7 {by} \xB7 {count} tasks',
-    'versions.frozen': 'Version "{name}" frozen ({count} tasks).',
+    'versions.currentMeta': 'editable',
+    'versions.showChanges': 'Show changes',
+    'versions.since': 'Since "{name}"',
+    'versions.more': '\u2026 and {n} more',
+    'versions.compareDetail': 'Compare in detail',
+    'versions.compare': 'Compare',
+    'versions.compareTitle': 'Pick two entries to compare: the Base, then the Target',
+    'versions.pickBase': 'Click the Base (blue).',
+    'versions.pickTarget': 'Click the Target (red).',
+    'versions.open': 'Open',
+    'versions.compareWith': 'Compare (Base: "{name}")',
+    'versions.base': 'Base',
+    'versions.target': 'Target',
+    'versions.swap': 'Reverse',
+    'versions.swapTitle': 'Swap Base and Target',
+    'versions.stop': 'Stop comparing',
+    'versions.listAll': 'List all tasks',
+    'versions.summary': 'Project end {shift} d \xB7 {slipped} finishing later \xB7 {added} added \xB7 {removed} removed',
+    'versions.noDiff': 'No difference.',
+    'versions.diff.changed': 'different dates',
+    'versions.diff.base': 'only in the Base',
+    'versions.diff.target': 'only in the Target',
+    'versions.diff.same': 'identical',
+    'versions.diff.moved': 'moved in the tree',
+    'versions.days': 'd',
+    'versions.notShown': 'This task is not in the Gantt shown.',
+    'versions.sameVersion': 'Pick two different entries.',
+    'versions.frozen': 'Version "{name}" created ({count} tasks).',
     'form.end': 'End (deadline)',
     'form.duration': 'Duration (d)',
     'form.durationTitle': 'The project\\'s working days, start and end included, like the Gantt "Days" column. Changing the duration recomputes the end, and the other way round.',
@@ -4080,15 +4144,17 @@ function renderGantt() {
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
-      onStopCompare: () => { comparedVersion = null; },
-      onStopView: () => { viewedVersion = null; }
+      onStopCompare: () => { comparedVersion = null; renderVersionsPanel(); },
+      onStopView: () => { viewedVersion = null; renderVersionsPanel(); }
     });
     ganttMounted = true;
-    // Remont\xE9 (langue, projet\u2026) : la version affich\xE9e et la comparaison en cours restent.
+    wireVersionsPanel(G.side());
+    // Remont\xE9 (langue, projet\u2026) : la version affich\xE9e, la comparaison et le panneau restent.
     if (viewedVersion && viewedVersion.code === currentCode) G.setView(viewedVersion.detail);
     else viewedVersion = null;
     if (comparedVersion && comparedVersion.code === currentCode) G.setBaseline(comparedVersion.detail);
     else comparedVersion = null;
+    if (vh.open) { vh.open = false; openVersions(); }
   }
   // Les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s : ils situent la branche
   // et gardent la couleur de son lot.
@@ -4100,6 +4166,13 @@ function renderGantt() {
   }
   const visible = Object.assign({}, board, { tasks });
   G.render(visible);
+  // Base = planning actuel : elle suit ses modifications, comme la liste des diff\xE9rences.
+  if (comparedVersion && comparedVersion.code === currentCode && comparedVersion.id === CURRENT_ID) {
+    comparedVersion.detail = currentDetail();
+    G.setBaseline(comparedVersion.detail);
+  }
+  // Liste des diff\xE9rences recalcul\xE9e ; pas pendant une saisie (le panneau est redessin\xE9 en entier).
+  if (vh.open && !vh.loading && comparedId() && !vh.freezeOpen) renderVersionsPanel();
 }
 
 // --- Graphe des d\xE9pendances ------------------------------------------------------
@@ -4137,29 +4210,54 @@ function unmountNetwork() {
   networkMounted = false;
 }
 
-// --- Versions fig\xE9es du planning (D-027) ------------------------------------------
+// --- Versions et historique du planning (D-027), \xE0 la fa\xE7on d'Onshape --------------
+//
+// Panneau \xE0 droite du Gantt (ProjectsGantt.side()) : un graphe vertical, le
+// planning actuel en t\xEAte (pastille creuse, comme un espace de travail
+// Onshape), les versions fig\xE9es dessous (pastilles pleines), la plus r\xE9cente
+// en haut. Un clic ouvre une entr\xE9e ; \xAB Comparer \xBB (ou le clic droit) compare
+// deux entr\xE9es : la Base en bleu, la Cible en rouge, comme dans Onshape.
 
-/** Version compar\xE9e dans le Gantt (barres grises) : { code, detail } ; null sans comparaison. */
+/** Identifiant du planning actuel dans le panneau (une version a un id \`V<n>\`). */
+const CURRENT_ID = '~current';
+/** Version compar\xE9e dans le Gantt (Base, barres bleues) : { code, id, detail } ; null sans comparaison. */
 let comparedVersion = null;
 /** Version affich\xE9e dans le Gantt \xE0 la place du planning courant : { code, detail } ; null = planning courant. */
 let viewedVersion = null;
 let versionsList = [];
+/** Versions d\xE9j\xE0 lues, par projet puis par id. */
+let versionCache = {};
+/** \xC9tat du panneau, gard\xE9 quand le Gantt est remont\xE9. */
+let vh = { open: false, loading: false, freezeOpen: false, picking: false, picks: [], showAll: false, expanded: {}, changes: {} };
+
+function vhSide() {
+  return window.ProjectsGantt && ganttMounted ? window.ProjectsGantt.side() : null;
+}
 
 function openVersions() {
-  document.getElementById('freezeForm').hidden = !canEdit();
-  document.getElementById('versionsModal').classList.add('active');
-  const box = document.getElementById('versionsTree');
-  box.innerHTML = \`<div class="version-empty">\${escapeHtml(t('versions.loading'))}</div>\`;
+  if (vh.open) { closeVersions(); return; }
+  vh.open = true;
+  vh.expanded = {};
+  vh.changes = {};
+  vh.picking = false;
+  vh.picks = [];
+  vh.loading = true;
+  renderVersionsPanel();
   const code = currentCode;
   run('listVersions', code).then(list => {
     if (code !== currentCode) return;
     versionsList = list || [];
-    renderVersions();
-  }, failure);
+    vh.loading = false;
+    renderVersionsPanel();
+  }, err => { vh.loading = false; renderVersionsPanel(); failure(err); });
 }
 
 function closeVersions() {
-  document.getElementById('versionsModal').classList.remove('active');
+  vh.open = false;
+  vh.picking = false;
+  vh.picks = [];
+  const side = vhSide();
+  if (side) { side.hidden = true; side.innerHTML = ''; }
 }
 
 function shortIsoDate(iso) {
@@ -4167,128 +4265,309 @@ function shortIsoDate(iso) {
   return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
 }
 
-/**
- * Versions en arbre, comme dans Onshape : chaque version sous sa parente, dans
- * l'ordre de figeage, le planning actuel en t\xEAte. \xAB Afficher \xBB ouvre une
- * version dans le Gantt (lecture seule) ; le formulaire du bas compare deux
- * versions quelconques.
- */
-function renderVersions() {
-  const box = document.getElementById('versionsTree');
-  const form = document.getElementById('compareForm');
-  form.hidden = !versionsList.length;
-  const viewedId = viewedVersion && viewedVersion.code === currentCode ? viewedVersion.detail.version.id : '';
-  const comparedId = comparedVersion && comparedVersion.code === currentCode ? comparedVersion.detail.version.id : '';
-  const viewButton = (id, active) =>
-    \`<button type="button" class="\${active ? 'btn-primary' : 'btn-secondary'}" data-view="\${escapeHtml(id)}">\${escapeHtml(t(active ? 'versions.viewing' : 'versions.view'))}</button>\`;
-  const current = \`<div class="version-node version-current\${viewedId ? '' : ' active'}">
-      <div class="version-main">
-        <div class="version-name">\u25CF \${escapeHtml(t('versions.current'))}</div>
-        <div class="version-meta">\${escapeHtml(t('versions.currentMeta'))}</div>
-      </div>
-      \${viewButton('', !viewedId)}
-    </div>\`;
-  if (!versionsList.length) {
-    box.innerHTML = current + \`<div class="version-empty">\${escapeHtml(t('versions.none'))}</div>\`;
-    return;
-  }
-  const known = new Set(versionsList.map(v => v.id));
-  const children = {};
-  versionsList.forEach(v => {
-    const key = v.parentId && known.has(v.parentId) ? v.parentId : '';
-    (children[key] = children[key] || []).push(v);
-  });
-  const render = (parentId, depth) => (children[parentId] || []).map(v => {
-    const active = v.id === viewedId;
-    return \`<div class="version-node\${active ? ' active' : ''}\${v.id === comparedId ? ' compared' : ''}" style="margin-left:\${depth * 22}px">
-      <div class="version-main">
-        <div class="version-name">\${depth ? '\u2514 ' : ''}\${escapeHtml(v.name)}</div>
-        <div class="version-meta">\${escapeHtml(t('versions.meta', { id: v.id, date: shortIsoDate(v.frozenAt), by: (v.frozenBy || '').split('@')[0], count: v.taskCount }))}</div>
-        \${v.note ? \`<div class="version-note">\${escapeHtml(v.note)}</div>\` : ''}
-      </div>
-      \${viewButton(v.id, active)}
-    </div>\` + render(v.id, depth + 1);
-  }).join('');
-  box.innerHTML = current + render('', 0);
-
-  // Par d\xE9faut : la version compar\xE9e (sinon la derni\xE8re) contre ce qui est affich\xE9.
-  const newestFirst = versionsList.slice().reverse();
-  const option = (v, selected) => \`<option value="\${escapeHtml(v.id)}"\${selected ? ' selected' : ''}>\${escapeHtml(v.name)}</option>\`;
-  const fromId = comparedId || (newestFirst.find(v => v.id !== viewedId) || newestFirst[0]).id;
-  document.getElementById('compareFrom').innerHTML = newestFirst.map(v => option(v, v.id === fromId)).join('');
-  document.getElementById('compareTo').innerHTML =
-    \`<option value=""\${viewedId ? '' : ' selected'}>\${escapeHtml(t('versions.current'))}</option>\` +
-    newestFirst.map(v => option(v, v.id === viewedId)).join('');
+function shortIsoDateTime(iso) {
+  const m = /T(\\d{2}):(\\d{2})/.exec(iso || '');
+  return shortIsoDate(iso) + (m ? ' ' + m[1] + ':' + m[2] : '');
 }
 
-/** Affiche une version dans le Gantt ('' = le planning courant). */
-function viewVersion(id) {
+/** Ce que montre le Gantt : une version, ou le planning actuel. */
+function displayedId() {
+  return viewedVersion && viewedVersion.code === currentCode ? viewedVersion.detail.version.id : CURRENT_ID;
+}
+
+function comparedId() {
+  return comparedVersion && comparedVersion.code === currentCode ? comparedVersion.id : '';
+}
+
+function entryName(id) {
+  if (id === CURRENT_ID) return t('versions.current');
+  const v = versionsList.find(x => x.id === id);
+  return v ? v.name : id;
+}
+
+/** Le planning actuel vu comme une version (comparable dans les deux sens). */
+function currentDetail() {
+  return {
+    version: { id: CURRENT_ID, name: t('versions.current'), parentId: '', frozenAt: '', frozenBy: '', note: '', taskCount: 0 },
+    tasks: window.ProjectsGanttMap.baselineFromBoard(board)
+  };
+}
+
+/** D\xE9tail d'une entr\xE9e du panneau, lu une fois par version. */
+function versionDetail(id) {
+  if (id === CURRENT_ID) return Promise.resolve(currentDetail());
   const code = currentCode;
+  const cache = versionCache[code] = versionCache[code] || {};
+  if (cache[id]) return Promise.resolve(cache[id]);
+  return run('getVersion', code, id).then(d => { cache[id] = d; return d; });
+}
+
+/** Entr\xE9e pr\xE9c\xE9dente (plus ancienne) dans le graphe : la base de \xAB Voir les changements \xBB. */
+function previousEntry(id) {
+  if (id === CURRENT_ID) return versionsList.length ? versionsList[versionsList.length - 1].id : '';
+  const i = versionsList.findIndex(v => v.id === id);
+  return i > 0 ? versionsList[i - 1].id : '';
+}
+
+/** Diff\xE9rences de \`target\` par rapport \xE0 \`base\` (d\xE9tails de version), dans l'ordre du Gantt de la Cible. */
+function diffEntries(base, target, all) {
+  const M = window.ProjectsGanttMap;
+  const shown = target.version.id === CURRENT_ID ? board : M.versionBoard(target, board);
+  return M.compareEntries(M.mapBoard(shown).rows, base.tasks, all);
+}
+
+const DIFF_ICONS = { changed: '\u2260', base: '<', target: '>', same: '' };
+
+function diffLine(e, compact) {
+  const dates = (s, en) => s ? (en && en !== s ? shortIsoDate(s) + ' \u2192 ' + shortIsoDate(en) : shortIsoDate(s)) : '\u2014';
+  const shift = e.kind === 'changed' && e.endShift ? \`<span class="vh-shift \${e.endShift > 0 ? 'late' : 'early'}">\${e.endShift > 0 ? '+' : '\u2212'}\${Math.abs(e.endShift)} \${escapeHtml(t('versions.days'))}</span>\` : '';
+  const icon = \`<span class="vh-diff-icon \${e.kind}" title="\${escapeHtml(t('versions.diff.' + e.kind))}">\${DIFF_ICONS[e.kind]}</span>\` +
+    (e.reparented ? \`<span class="vh-diff-icon moved" title="\${escapeHtml(t('versions.diff.moved'))}">\u21C5</span>\` : '');
+  const detail = compact ? '' : \`<div class="vh-diff-dates"><span class="vh-base-txt">\${escapeHtml(dates(e.baseStart, e.baseEnd))}</span><span class="vh-target-txt">\${escapeHtml(dates(e.start, e.end))}</span></div>\`;
+  return \`<div class="vh-diff \${e.kind}" data-vh-task="\${escapeHtml(e.id)}">
+      <div class="vh-diff-icons">\${icon}</div>
+      <div class="vh-diff-main"><div class="vh-diff-title">\${escapeHtml(e.title)} \${shift}</div>\${detail}</div>
+    </div>\`;
+}
+
+function summaryText(s) {
+  return t('versions.summary', {
+    shift: (s.endShift > 0 ? '+' : s.endShift < 0 ? '\u2212' : '\xB1') + Math.abs(s.endShift),
+    slipped: s.slipped, added: s.added, removed: s.removed
+  });
+}
+
+function renderVersionsPanel() {
+  const side = vhSide();
+  if (!side) return;
+  if (!vh.open) { side.hidden = true; return; }
+  side.hidden = false;
+  const shownId = displayedId();
+  const baseId = comparedId();
+  const targetId = baseId ? shownId : '';
+  const entries = [{ id: CURRENT_ID, current: true }].concat(versionsList.slice().reverse().map(v => ({ id: v.id, v })));
+  const rows = entries.map((e, i) => {
+    const v = e.v;
+    const classes = ['vh-row'];
+    if (e.id === shownId) classes.push('active');
+    if (vh.picking && vh.picks[0] === e.id) classes.push('base');
+    else if (!vh.picking && e.id === baseId) classes.push('base');
+    if (!vh.picking && e.id === targetId) classes.push('target');
+    if (i === 0) classes.push('first');
+    if (i === entries.length - 1) classes.push('last');
+    const name = e.current ? t('versions.current') : v.name;
+    const by = e.current ? '' : (v.frozenBy || '').split('@')[0];
+    const when = e.current ? t('versions.currentMeta') : shortIsoDateTime(v.frozenAt);
+    const role = classes.includes('base') ? \`<span class="vh-chip base">\${escapeHtml(t('versions.base'))}</span>\` :
+      classes.includes('target') ? \`<span class="vh-chip target">\${escapeHtml(t('versions.target'))}</span>\` : '';
+    const prev = previousEntry(e.id);
+    const open = !!vh.expanded[e.id];
+    const changes = open ? (vh.changes[e.id] || \`<div class="vh-muted">\${escapeHtml(t('versions.loading'))}</div>\`) : '';
+    const toggle = prev ? \`<button type="button" class="vh-changes-toggle" data-vh-changes="\${escapeHtml(e.id)}" aria-expanded="\${open}">\${open ? '\u2304' : '\u203A'} \${escapeHtml(t('versions.showChanges'))}</button>\` : '';
+    return \`<div class="\${classes.join(' ')}" data-vh-row="\${escapeHtml(e.id)}" title="\${escapeHtml(v && v.note ? v.note : '')}">
+        <div class="vh-rail"><span class="vh-dot\${e.current ? ' open' : ''}"></span></div>
+        <div class="vh-name">
+          <div class="vh-title\${e.current ? ' current' : ''}">\${escapeHtml(name)} \${role}</div>
+          \${v && v.note ? \`<div class="vh-note">\${escapeHtml(v.note)}</div>\` : ''}
+          \${toggle}
+          \${open ? \`<div class="vh-changes">\${changes}</div>\` : ''}
+        </div>
+        <div class="vh-mod"><div>\${escapeHtml(by)}</div><div class="vh-muted">\${escapeHtml(when)}</div></div>
+      </div>\`;
+  }).join('');
+
+  const freeze = canEdit() ? \`
+      <form class="vh-freeze" data-vh-form="freeze"\${vh.freezeOpen ? '' : ' hidden'}>
+        <input type="text" name="name" placeholder="\${escapeHtml(t('versions.namePlaceholder'))}" autocomplete="off">
+        <input type="text" name="note" placeholder="\${escapeHtml(t('versions.notePlaceholder'))}" autocomplete="off">
+        <p class="hint">\${escapeHtml(t('versions.freezeHint'))}</p>
+        <div class="vh-actions"><button type="button" class="btn-secondary" data-vh="freeze-cancel">\${escapeHtml(t('versions.cancel'))}</button>
+          <button type="submit" class="btn-primary" data-vh-submit>\${escapeHtml(t('versions.freeze'))}</button></div>
+      </form>\` : '';
+  const picking = vh.picking ? \`<div class="vh-picking">\${escapeHtml(t(vh.picks.length ? 'versions.pickTarget' : 'versions.pickBase'))}
+      <button type="button" class="btn-secondary" data-vh="pick-cancel">\${escapeHtml(t('versions.cancel'))}</button></div>\` : '';
+
+  side.innerHTML = \`<div class="vh">
+      <div class="vh-head">
+        <h3>\${escapeHtml(t('versions.title'))}</h3>
+        \${canEdit() ? \`<button type="button" class="vh-icon" data-vh="freeze" title="\${escapeHtml(t('versions.create'))}" aria-label="\${escapeHtml(t('versions.create'))}">\uFF0B</button>\` : ''}
+        <button type="button" class="vh-icon\${vh.picking ? ' on' : ''}" data-vh="pick" title="\${escapeHtml(t('versions.compareTitle'))}" aria-pressed="\${vh.picking}">\u21C4 \${escapeHtml(t('versions.compare'))}</button>
+        <button type="button" class="vh-icon" data-vh="close" title="\${escapeHtml(t('versions.close'))}" aria-label="\${escapeHtml(t('versions.close'))}">\xD7</button>
+      </div>
+      \${freeze}
+      \${picking}
+      <div class="vh-cols"><span></span><span>\${escapeHtml(t('versions.colName'))}</span><span>\${escapeHtml(t('versions.colModified'))}</span></div>
+      <div class="vh-list">\${rows}\${vh.loading ? \`<div class="vh-muted vh-pad">\${escapeHtml(t('versions.loading'))}</div>\` :
+        versionsList.length ? '' : \`<div class="vh-muted vh-pad">\${escapeHtml(t('versions.none'))}</div>\`}</div>
+      \${baseId ? compareSection(baseId, targetId) : ''}
+      <div class="vh-menu" hidden></div>
+    </div>\`;
+}
+
+/** Section \xAB Comparer \xBB : Base / Cible, options et liste des diff\xE9rences (comme le panneau Compare d'Onshape). */
+function compareSection(baseId, targetId) {
+  const base = comparedVersion.detail;
+  const target = targetId === CURRENT_ID ? currentDetail() : viewedVersion.detail;
+  const res = diffEntries(base, target, vh.showAll);
+  const list = res.entries.length ? res.entries.map(e => diffLine(e, false)).join('') : \`<div class="vh-muted vh-pad">\${escapeHtml(t('versions.noDiff'))}</div>\`;
+  return \`<div class="vh-compare">
+      <div class="vh-compare-head">
+        <h4>\${escapeHtml(t('versions.compare'))}</h4>
+        <button type="button" class="vh-icon" data-vh="swap" title="\${escapeHtml(t('versions.swapTitle'))}">\u21C5 \${escapeHtml(t('versions.swap'))}</button>
+        <button type="button" class="vh-icon" data-vh="stop" title="\${escapeHtml(t('versions.stop'))}">\xD7</button>
+      </div>
+      <div class="vh-pair">
+        <div><span class="vh-chip base">\${escapeHtml(t('versions.base'))}</span> \${escapeHtml(entryName(baseId))}</div>
+        <div><span class="vh-chip target">\${escapeHtml(t('versions.target'))}</span> \${escapeHtml(entryName(targetId))}</div>
+      </div>
+      <div class="vh-summary">\${escapeHtml(summaryText(res.summary))}</div>
+      <label class="vh-all"><input type="checkbox" data-vh="all"\${vh.showAll ? ' checked' : ''}> \${escapeHtml(t('versions.listAll'))}</label>
+      <div class="vh-legend">\u2260 \${escapeHtml(t('versions.diff.changed'))} \xB7 &lt; \${escapeHtml(t('versions.diff.base'))} \xB7 &gt; \${escapeHtml(t('versions.diff.target'))} \xB7 \u21C5 \${escapeHtml(t('versions.diff.moved'))}</div>
+      <div class="vh-diffs">\${list}</div>
+    </div>\`;
+}
+
+/** Ouvre une entr\xE9e dans le Gantt (le planning actuel, ou une version en lecture seule). */
+function viewVersion(id) {
   const G = window.ProjectsGantt;
-  if (!id) {
+  const code = currentCode;
+  if (id === CURRENT_ID) {
     viewedVersion = null;
-    closeVersions();
     if (G && ganttMounted) G.setView(null);
+    renderVersionsPanel();
     return;
   }
-  run('getVersion', code, id).then(detail => {
+  versionDetail(id).then(detail => {
     if (code !== currentCode) return;
     viewedVersion = { code, detail };
-    closeVersions();
     if (G && ganttMounted) G.setView(detail);
+    renderVersionsPanel();
   }, failure);
 }
 
-/** Compare deux versions : la r\xE9f\xE9rence en barres grises, l'autre (ou le planning courant) affich\xE9e. */
-function compareVersions(e) {
-  e.preventDefault();
+/** Compare deux entr\xE9es : la Base en barres bleues, la Cible affich\xE9e dans le Gantt. */
+function compareVersions(baseId, targetId) {
+  if (baseId === targetId) { showToast(t('versions.sameVersion')); return; }
   const code = currentCode;
-  const fromId = document.getElementById('compareFrom').value;
-  const toId = document.getElementById('compareTo').value;
-  if (!fromId) return;
-  if (fromId === toId) { showToast(t('versions.sameVersion')); return; }
-  const btn = document.getElementById('btnCompare');
-  if (btn.disabled) return;
-  setBusy(btn, true);
-  Promise.all([run('getVersion', code, fromId), toId ? run('getVersion', code, toId) : null]).then(([from, to]) => {
-    setBusy(btn, false);
+  Promise.all([versionDetail(baseId), targetId === CURRENT_ID ? null : versionDetail(targetId)]).then(([base, target]) => {
     if (code !== currentCode) return;
-    viewedVersion = to ? { code, detail: to } : null;
-    comparedVersion = { code, detail: from };
-    closeVersions();
+    viewedVersion = target ? { code, detail: target } : null;
+    comparedVersion = { code, id: baseId, detail: base };
     const G = window.ProjectsGantt;
     if (G && ganttMounted) {
-      G.setView(to);
-      G.setBaseline(from);
+      G.setView(target);
+      G.setBaseline(base);
     }
-  }, err => { setBusy(btn, false); failure(err); });
+    renderVersionsPanel();
+    const section = vhSide() && vhSide().querySelector('.vh-compare');
+    if (section) section.scrollIntoView({ block: 'nearest' });
+  }, failure);
 }
 
-function freezeVersion(e) {
-  e.preventDefault();
-  const btn = document.getElementById('btnFreeze');
+/** \xAB Voir les changements \xBB : diff\xE9rences d'une entr\xE9e avec la pr\xE9c\xE9dente, charg\xE9es \xE0 l'ouverture. */
+function toggleChanges(id) {
+  if (vh.expanded[id]) { delete vh.expanded[id]; renderVersionsPanel(); return; }
+  vh.expanded[id] = true;
+  delete vh.changes[id];
+  renderVersionsPanel();
+  const prev = previousEntry(id);
+  const code = currentCode;
+  Promise.all([versionDetail(prev), versionDetail(id)]).then(([base, target]) => {
+    if (code !== currentCode) return;
+    const res = diffEntries(base, target, false);
+    const shown = res.entries.slice(0, 6).map(e => diffLine(e, true)).join('');
+    const more = res.entries.length > 6 ? \`<div class="vh-muted">\${escapeHtml(t('versions.more', { n: res.entries.length - 6 }))}</div>\` : '';
+    vh.changes[id] = \`<div class="vh-muted">\${escapeHtml(t('versions.since', { name: entryName(prev) }))} \xB7 \${escapeHtml(summaryText(res.summary))}</div>\` +
+      (res.entries.length ? shown + more : \`<div class="vh-muted">\${escapeHtml(t('versions.noDiff'))}</div>\`) +
+      \`<button type="button" class="vh-link" data-vh-compare="\${escapeHtml(prev)}|\${escapeHtml(id)}">\${escapeHtml(t('versions.compareDetail'))}</button>\`;
+    renderVersionsPanel();
+  }, err => { delete vh.expanded[id]; renderVersionsPanel(); failure(err); });
+}
+
+function freezeVersion(form) {
+  const btn = form.querySelector('[data-vh-submit]');
   if (btn.disabled) return;
   setBusy(btn, true);
-  const name = document.getElementById('freezeName');
-  const note = document.getElementById('freezeNote');
-  run('freezeVersion', currentCode, { name: name.value, note: note.value }).then(v => {
+  run('freezeVersion', currentCode, { name: form.elements.name.value, note: form.elements.note.value }).then(v => {
     setBusy(btn, false);
-    name.value = '';
-    note.value = '';
     showToast(t('versions.frozen', { name: v.name, count: v.taskCount }));
     versionsList.push(v);
-    renderVersions();
+    vh.freezeOpen = false;
+    renderVersionsPanel();
   }, err => { setBusy(btn, false); failure(err); });
 }
 
-function wireVersions() {
-  document.getElementById('btnCloseVersions').addEventListener('click', closeVersions);
-  document.getElementById('versionsModal').addEventListener('mousedown', e => { if (e.target.id === 'versionsModal') closeVersions(); });
-  document.getElementById('freezeForm').addEventListener('submit', freezeVersion);
-  document.getElementById('compareForm').addEventListener('submit', compareVersions);
-  document.getElementById('versionsTree').addEventListener('click', e => {
-    const btn = e.target.closest('[data-view]');
-    if (btn) viewVersion(btn.getAttribute('data-view'));
+/** Menu du clic droit : Ouvrir, ou Comparer (Base = ce qui est affich\xE9, Cible = l'entr\xE9e cliqu\xE9e, comme Onshape). */
+function showVersionMenu(side, id, e) {
+  const menu = side.querySelector('.vh-menu');
+  const shown = displayedId();
+  const items = [\`<button type="button" data-vh-open="\${escapeHtml(id)}">\${escapeHtml(t('versions.open'))}</button>\`];
+  if (id !== shown) items.push(\`<button type="button" data-vh-compare="\${escapeHtml(shown)}|\${escapeHtml(id)}">\${escapeHtml(t('versions.compareWith', { name: entryName(shown) }))}</button>\`);
+  menu.innerHTML = items.join('');
+  const box = side.getBoundingClientRect();
+  menu.style.left = Math.min(e.clientX - box.left, box.width - 220) + 'px';
+  menu.style.top = (e.clientY - box.top + side.scrollTop) + 'px';
+  menu.hidden = false;
+}
+
+/** \xC9v\xE9nements du panneau, branch\xE9s une fois par montage du Gantt. */
+function wireVersionsPanel(side) {
+  side.addEventListener('click', e => {
+    const menu = side.querySelector('.vh-menu');
+    if (menu && !menu.hidden && !e.target.closest('.vh-menu')) menu.hidden = true;
+    const action = e.target.closest('[data-vh]');
+    if (action && action.tagName !== 'INPUT') {
+      const a = action.getAttribute('data-vh');
+      if (a === 'close') closeVersions();
+      else if (a === 'freeze') { vh.freezeOpen = !vh.freezeOpen; renderVersionsPanel(); }
+      else if (a === 'freeze-cancel') { vh.freezeOpen = false; renderVersionsPanel(); }
+      else if (a === 'pick') { vh.picking = !vh.picking; vh.picks = []; renderVersionsPanel(); }
+      else if (a === 'pick-cancel') { vh.picking = false; vh.picks = []; renderVersionsPanel(); }
+      else if (a === 'swap') compareVersions(displayedId(), comparedId());
+      else if (a === 'stop' && window.ProjectsGantt) window.ProjectsGantt.setBaseline(null);
+      return;
+    }
+    const cmp = e.target.closest('[data-vh-compare]');
+    if (cmp) { const [b, tg] = cmp.getAttribute('data-vh-compare').split('|'); compareVersions(b, tg); return; }
+    const open = e.target.closest('[data-vh-open]');
+    if (open) { viewVersion(open.getAttribute('data-vh-open')); return; }
+    const changes = e.target.closest('[data-vh-changes]');
+    if (changes) { toggleChanges(changes.getAttribute('data-vh-changes')); return; }
+    const task = e.target.closest('[data-vh-task]');
+    if (task) {
+      if (!window.ProjectsGantt.showTask(task.getAttribute('data-vh-task'))) showToast(t('versions.notShown'));
+      return;
+    }
+    const row = e.target.closest('[data-vh-row]');
+    if (!row) return;
+    const id = row.getAttribute('data-vh-row');
+    if (vh.picking) {
+      vh.picks.push(id);
+      if (vh.picks.length < 2) { renderVersionsPanel(); return; }
+      const [b, tg] = vh.picks;
+      vh.picking = false;
+      vh.picks = [];
+      if (b === tg) { showToast(t('versions.sameVersion')); renderVersionsPanel(); return; }
+      compareVersions(b, tg);
+      return;
+    }
+    viewVersion(id);
+  });
+  side.addEventListener('contextmenu', e => {
+    const row = e.target.closest('[data-vh-row]');
+    if (!row) return;
+    e.preventDefault();
+    showVersionMenu(side, row.getAttribute('data-vh-row'), e);
+  });
+  side.addEventListener('change', e => {
+    if (e.target.matches('[data-vh="all"]')) { vh.showAll = e.target.checked; renderVersionsPanel(); }
+  });
+  side.addEventListener('submit', e => {
+    e.preventDefault();
+    if (e.target.matches('[data-vh-form="freeze"]')) freezeVersion(e.target);
+  });
+  side.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && vh.picking) { vh.picking = false; vh.picks = []; renderVersionsPanel(); }
   });
 }
 
@@ -6261,7 +6540,6 @@ function wireEvents() {
   wireDuration();
   wireRecurrence();
   wireDeps();
-  wireVersions();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
@@ -6433,7 +6711,7 @@ boot();
 .pg-drift.late { background: #fdecec; color: #c9372c; }
 .pg-drift.early { background: #e6f4ea; color: #1f845a; }
 .pg-drift.added { background: #f1f2f4; color: #626f86; }
-.pg-baseline { position: absolute; height: 5px; border-radius: 3px; background: #8590a2; opacity: 0.55; pointer-events: none; z-index: 1; }
+.pg-baseline { position: absolute; height: 5px; border-radius: 3px; background: #0c66e4; opacity: 0.6; pointer-events: none; z-index: 1; }
 
 .pg-notice {
   margin-left: auto;
@@ -6446,7 +6724,12 @@ boot();
 }
 .pg-notice[hidden] { display: none; }
 
-.pg-chart { flex: 1; min-height: 240px; position: relative; }
+.pg-body { flex: 1; min-height: 0; display: flex; position: relative; }
+.pg-chart { flex: 1; min-width: 0; min-height: 240px; position: relative; }
+.pg-side { width: 380px; flex: none; border-left: 1px solid #dcdfe4; overflow-y: auto; background: #fff; }
+.pg-side[hidden], .pg-exporting .pg-side { display: none; }
+@media (max-width: 760px) { .pg-side { position: absolute; right: 0; top: 0; bottom: 0; width: min(380px, 100%); z-index: 5; box-shadow: -4px 0 12px #091e4226; } }
+.pg-host .gantt_task_line.pg-diff { box-shadow: 0 0 0 2px #e34948; }
 
 .pg-empty {
   position: absolute;
@@ -6593,6 +6876,8 @@ boot();
 //   window.ProjectsGantt.setBaseline(v);  // v = api_getVersion (version + t\xE2ches fig\xE9es), null = fin de la comparaison
 //   window.ProjectsGantt.setView(v);      // affiche la version v (lecture seule) au lieu du planning courant, null = retour
 //                                         //   (opts.onStopView pr\xE9venu) ; avec setBaseline, compare deux versions quelconques
+//   window.ProjectsGantt.side();          // panneau lat\xE9ral (\xE0 droite du Gantt) que client.js remplit : versions et historique
+//   window.ProjectsGantt.showTask(id);    // fait d\xE9filer jusqu'\xE0 la t\xE2che et la s\xE9lectionne
 //   window.ProjectsGantt.unmount();
 //
 // R\xE8gles (D-030) : seules les t\xE2ches \xAB Au planning \xBB sont montr\xE9es, en arbre.
@@ -7037,7 +7322,12 @@ boot();
       var endShift = shiftDays(b.end, end);
       if (endShift > 0) slipped++;
       if (endShift < 0) advanced++;
-      byTask[r.id] = { baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift, status: startShift || endShift ? 'moved' : 'same' };
+      byTask[r.id] = {
+        baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift,
+        status: startShift || endShift ? 'moved' : 'same',
+        // Rattach\xE9e ailleurs dans l'arbre (le \u21C5 d'Onshape : pr\xE9sente des deux c\xF4t\xE9s, pas \xE0 la m\xEAme place).
+        reparented: (b.parentId || '') !== (r.parent || '')
+      };
     });
     var removed = (baseline || []).filter(function (b) { return !seen[b.id]; });
     var baselineEnd = (baseline || []).reduce(function (m, b) { return b.end && b.end > m ? b.end : m; }, '');
@@ -7082,6 +7372,44 @@ boot();
       project: board && board.project,
       tags: (board && board.tags) || []
     };
+  }
+
+  /**
+   * Le planning courant vu comme une version (t\xE2ches fig\xE9es) : pour le
+   * comparer \xE0 une version, dans un sens ou dans l'autre. M\xEAmes dates que
+   * le Gantt (mapBoard), parent = parent dans le Gantt.
+   */
+  function baselineFromBoard(board) {
+    return mapBoard(board).rows.map(function (r) {
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      return { id: r.id, title: r.text, parentId: r.parent || '', start: r.start, end: end, progress: r.progress, milestone: r.kind === 'milestone' };
+    });
+  }
+
+  /**
+   * Liste des diff\xE9rences, comme le panneau Compare d'Onshape : \`changed\`
+   * (\u2260, dates diff\xE9rentes), \`base\` (<, seulement dans la Base), \`target\` (>,
+   * seulement dans la Cible), \`same\` (identique, list\xE9e seulement avec
+   * \`all\`), et \`reparented\` (\u21C5) en plus. Dans l'ordre du Gantt de la Cible,
+   * les t\xE2ches retir\xE9es \xE0 la fin.
+   */
+  function compareEntries(rows, baseline, all) {
+    var drift = computeDrift(rows, baseline);
+    var out = [];
+    rows.forEach(function (r) {
+      var d = drift.byTask[r.id];
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      var kind = d.status === 'added' ? 'target' : d.status === 'moved' ? 'changed' : 'same';
+      if (kind === 'same' && !d.reparented && !all) return;
+      out.push({
+        id: r.id, title: r.text, kind: kind, reparented: !!d.reparented,
+        baseStart: d.baseStart, baseEnd: d.baseEnd, start: r.start, end: end, endShift: d.endShift
+      });
+    });
+    drift.removed.forEach(function (b) {
+      out.push({ id: b.id, title: b.title, kind: 'base', reparented: false, baseStart: b.start, baseEnd: b.end, start: '', end: '', endShift: 0 });
+    });
+    return { entries: out, summary: drift.summary };
   }
 
   /**
@@ -7300,10 +7628,11 @@ boot();
       colDrift: '\xC9cart',
       driftDays: '{n} j',
       driftNew: 'nouv.',
-      driftNewTitle: 'T\xE2che absente de la version',
-      driftShiftTitle: 'Version : {start} \u2192 {end}',
-      driftSummary: 'Compar\xE9 \xE0 \xAB {name} \xBB : fin du projet {shift} ({from} \u2192 {to}) \xB7 {slipped} t\xE2che(s) qui finissent plus tard \xB7 {added} ajout\xE9e(s) \xB7 {removed} retir\xE9e(s)',
-      driftRemovedTitle: 'Plus au planning depuis la version : {list}',
+      driftNewTitle: 'T\xE2che absente de la Base',
+      driftShiftTitle: 'Base : {start} \u2192 {end}',
+      driftCurrent: 'planning actuel',
+      driftSummary: 'Base \xAB {name} \xBB (bleu) \u2192 Cible \xAB {target} \xBB (rouge) : fin du projet {shift} ({from} \u2192 {to}) \xB7 {slipped} t\xE2che(s) qui finissent plus tard \xB7 {added} ajout\xE9e(s) \xB7 {removed} retir\xE9e(s)',
+      driftRemovedTitle: 'Dans la Base seulement : {list}',
       driftStop: 'Arr\xEAter la comparaison',
       empty: 'Aucune t\xE2che au planning.',
       emptyHint: 'Coche \xAB Au planning \xBB sur une carte du Kanban, ou cr\xE9e une t\xE2che ici.',
@@ -7397,10 +7726,11 @@ boot();
       colDrift: 'Drift',
       driftDays: '{n} d',
       driftNew: 'new',
-      driftNewTitle: 'Task not in the version',
-      driftShiftTitle: 'Version: {start} \u2192 {end}',
-      driftSummary: 'Compared with "{name}": project end {shift} ({from} \u2192 {to}) \xB7 {slipped} task(s) finishing later \xB7 {added} added \xB7 {removed} removed',
-      driftRemovedTitle: 'No longer in the planning since the version: {list}',
+      driftNewTitle: 'Task not in the Base',
+      driftShiftTitle: 'Base: {start} \u2192 {end}',
+      driftCurrent: 'current planning',
+      driftSummary: 'Base "{name}" (blue) \u2192 Target "{target}" (red): project end {shift} ({from} \u2192 {to}) \xB7 {slipped} task(s) finishing later \xB7 {added} added \xB7 {removed} removed',
+      driftRemovedTitle: 'Only in the Base: {list}',
       driftStop: 'Stop comparing',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
@@ -7555,6 +7885,8 @@ boot();
     counterText: counterText,
     computeDrift: computeDrift,
     versionBoard: versionBoard,
+    baselineFromBoard: baselineFromBoard,
+    compareEntries: compareEntries,
     computeCriticalPath: computeCriticalPath,
     workCalendar: workCalendar,
     parseDep: parseDep,
@@ -7884,6 +8216,8 @@ boot();
       if (state.criticalPath && state.criticalPath.tasks[task.id]) c.push('pg-critical');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
+      var d = state.drift && state.drift.byTask[task.id];
+      if (d && (d.status !== 'same' || d.reparented)) c.push('pg-diff');
       return c.join(' ');
     };
     gantt.templates.link_class = function (link) {
@@ -8354,7 +8688,7 @@ boot();
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-view">' + esc(t('viewStop')) + '</button></div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
-      '<div class="pg-chart"></div>' +
+      '<div class="pg-body"><div class="pg-chart"></div><aside class="pg-side" hidden></aside></div>' +
       '<div class="pg-empty" hidden>' +
         '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
         '<p class="pg-empty-hint">' + esc(t('emptyHint')) + '</p>' +
@@ -8417,6 +8751,7 @@ boot();
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
     state.root = container.querySelector('.pg-root');
     state.chart = container.querySelector('.pg-chart');
+    state.side = container.querySelector('.pg-side');
     state.noticeEl = container.querySelector('.pg-notice');
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
@@ -8467,7 +8802,7 @@ boot();
     var s = state.drift.summary;
     var text = bar.querySelector('.pg-drift-summary');
     text.textContent = t('driftSummary', {
-      name: state.baseline.version.name, shift: signedDays(s.endShift),
+      name: state.baseline.version.name, target: state.view ? state.view.version.name : t('driftCurrent'), shift: signedDays(s.endShift),
       from: shortDate(s.baselineEnd), to: shortDate(s.currentEnd),
       slipped: s.slipped, added: s.added, removed: s.removed
     });
@@ -8855,7 +9190,15 @@ boot();
     });
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView };
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView,
+    side: function () { return state ? state.side : null; },
+    showTask: function (id) {
+      if (!state || !gantt.isTaskExists(id)) return false;
+      gantt.showTask(id);
+      gantt.selectTask(id);
+      return true;
+    }
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
 `;
 
@@ -10789,7 +11132,7 @@ boot();
 `;
 
   // src/ui/help.md
-  var help_default = "# Guide d'utilisation\n\nMyAssistant Projects r\xE9unit le suivi des actions et le planning d'un projet dans une seule liste de t\xE2ches. Les m\xEAmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des d\xE9pendances**, et tes t\xE2ches se synchronisent avec **Google Tasks**.\n\n> Ce guide s'ouvre depuis le bouton **?** en haut \xE0 droite. Il est livr\xE9 avec l'application : il d\xE9crit la version que tu utilises.\n\n## Prise en main\n\n### Ouvrir un projet\n\n- **Premi\xE8re ouverture** : Google te demande d'autoriser l'appli \xE0 acc\xE9der \xE0 ton compte (Drive et Sheets, Google Tasks, annuaire, envoi d'e-mails), m\xEAme si tu n'es que lecteur. C'est normal : l'appli s'ex\xE9cute avec ton propre compte, et ne s'en sert que pour les classeurs des projets, tes Google Tasks et ses propres e-mails. Si l'ouverture \xE9choue juste apr\xE8s l'acceptation, l'appli r\xE9essaie seule quelques secondes, puis propose **Recharger l'application**.\n- Le menu d\xE9roulant \xE0 c\xF4t\xE9 du logo change de projet. Tu ne vois que les projets o\xF9 tu es inscrit (un administrateur de l'application les voit tous).\n- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.\n- Ajoute `&vue=gantt` (ou `kanban`, `graphe`) \xE0 l'adresse pour ouvrir directement sur cette vue. Tous les param\xE8tres du lien sont d\xE9crits dans **Partager le Gantt par un lien**.\n- `&carte=ID` ouvre directement la fiche d'une carte : c'est le lien de l'e-mail envoy\xE9 \xE0 un nouveau porteur.\n- La pastille \xE0 c\xF4t\xE9 du projet indique ton r\xF4le : **Admin**, **\xC9diteur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.\n\n### L'en-t\xEAte\n\n| \xC9l\xE9ment | R\xF4le |\n|---|---|\n| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |\n| Loupe | Ouvre la recherche avanc\xE9e (conditions combin\xE9es par ET / OU). |\n| Affichage des sous-t\xE2ches | Kanban seulement : repli\xE9es, d\xE9pli\xE9es ou en cartes s\xE9par\xE9es. |\n| Tri | Kanban seulement : par priorit\xE9, par \xE9ch\xE9ance ou dans l'ordre manuel. |\n| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |\n| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es \xE9diteur d'aucun projet. |\n| + Nouvelle carte | Cr\xE9e une carte. |\n| \u{1F4E5} \xC0 trier | T\xE2ches Google Tasks qui n'ont pas encore de projet. |\n| \u2699 Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |\n| ? | Ce guide. |\n| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |\n\n### Chargement et enregistrement\n\nLe classeur Google Sheets r\xE9pond parfois en quelques secondes. Une pastille en bas de l'\xE9cran indique \xAB Chargement\u2026 \xBB ou \xAB Enregistrement\u2026 \xBB tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arri\xE8re-plan ; en cas d'\xE9chec, un message s'affiche et l'\xE9cran revient en arri\xE8re.\n\n## Les cartes\n\nUne carte est une t\xE2che du projet. Les cartes s'embo\xEEtent sur **six niveaux au plus** (par exemple lot \u203A t\xE2che \u203A sous-t\xE2che \u203A action, avec deux niveaux de marge). Au-del\xE0, mieux vaut d\xE9couper le travail en un projet s\xE9par\xE9.\n\n### Cr\xE9er une carte\n\n- **+ Nouvelle carte** dans l'en-t\xEAte cr\xE9e une carte au premier niveau, ou sous une autre si tu choisis une carte parente.\n- Dans une carte enregistr\xE9e, le champ **+ Ajouter une sous-t\xE2che** (puis Entr\xE9e) cr\xE9e une sous-t\xE2che.\n- Dans le Gantt, le **+** d'une ligne ajoute une sous-t\xE2che d\xE9j\xE0 au planning.\n- La liste **Mod\xE8le**, en haut d'une nouvelle carte, la pr\xE9-remplit \xE0 partir d'un mod\xE8le du projet et cr\xE9e ses sous-t\xE2ches avec elle (voir [Mod\xE8les de t\xE2ches](#modeles-de-taches)).\n\n### La fiche d'une carte\n\nUn clic sur une carte ouvre sa fiche : les champs \xE0 gauche, l'**Activit\xE9** \xE0 droite.\n\n| Champ | Usage |\n|---|---|\n| Titre | Entr\xE9e enregistre la carte. |\n| Statut | \xC0 faire, En cours, En attente, Bloqu\xE9, Termin\xE9 : les colonnes du Kanban. |\n| Priorit\xE9 | P0 critique, P1 haute, P2 normale (par d\xE9faut), P3 basse. |\n| \xC9ch\xE9ance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'\xE9ch\xE9ance. |\n| Porteurs | Une ou plusieurs personnes, cherch\xE9es dans l'annuaire Google (nom ou email). Un nom inconnu peut \xEAtre ajout\xE9 en texte libre avec Entr\xE9e. Une personne que tu ajoutes re\xE7oit un e-mail (voir plus bas). |\n| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajout\xE9 au projet. |\n| Carte parente | D\xE9place la carte (et ses sous-t\xE2ches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont propos\xE9s. |\n| R\xE9currence | R\xE9p\xE8te la t\xE2che (voir [T\xE2ches r\xE9currentes](#taches-recurrentes)). |\n| Nature | Une ou plusieurs natures pour qualifier la carte. |\n| Au planning | Fait appara\xEEtre la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |\n| D\xE9pendances | Section repliable sous les dates d'une carte au planning : ses **Pr\xE9d\xE9cesseurs** et **Successeurs**, \xE0 ajouter, modifier ou supprimer (voir [D\xE9pendances](#dependances)). |\n| Champs personnalis\xE9s | Les champs propres au projet, un par ligne : nom \xE0 gauche, valeur \xE0 droite. La section se replie, \xAB Masquer les vides \xBB cache les champs sans valeur (retenu par le navigateur), et le **+** permet \xE0 un admin du projet de cr\xE9er un champ sans quitter la fiche. Le **\xD7** au survol d'une ligne retire ce champ de la carte (sa valeur est effac\xE9e) ; **Afficher un champ\u2026** le remet. Une carte cr\xE9\xE9e depuis un mod\xE8le n'affiche que les champs du mod\xE8le. |\n| Description | Contexte, objectif, crit\xE8res de fin. |\n| Liens | Documents, mails ou pages web li\xE9s \xE0 la carte, affich\xE9s en vignettes. Un lien peut \xEAtre renomm\xE9 ou retir\xE9. |\n| Sous-t\xE2ches | Les sous-t\xE2ches directes, avec une case pour les terminer. |\n\n\xC9chap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a cr\xE9\xE9e.\n\n### Confier une carte \xE0 quelqu'un\n\nGoogle Tasks ne permet pas d'assigner une t\xE2che \xE0 une autre personne : l'application la pr\xE9vient donc par e-mail. Quand tu enregistres une carte (ou en cr\xE9es une) avec un **nouveau porteur** choisi dans l'annuaire, il re\xE7oit depuis ton compte un court message \xAB *Ton nom* vous a confi\xE9 la carte \u2026 \xBB, avec le projet, l'\xE9ch\xE9ance et un bouton **Ouvrir la carte**.\n\n- Seuls les porteurs **ajout\xE9s** sont pr\xE9venus : r\xE9enregistrer la carte, ou modifier autre chose, n'envoie rien.\n- Tu n'es jamais pr\xE9venu pour toi-m\xEAme, et un porteur saisi en texte libre (sans email) non plus.\n- Si la personne n'est pas membre du projet, l'e-mail le lui dit : ajoute-la depuis l'Administration pour qu'elle puisse ouvrir la carte.\n- Les occurrences d'une t\xE2che r\xE9currente reprennent les porteurs de la s\xE9rie sans e-mail : seul celui de la s\xE9rie part.\n- Le message \xAB e-mail envoy\xE9 \xE0 \u2026 \xBB confirme l'envoi. Un envoi qui \xE9choue n'emp\xEAche pas l'enregistrement.\n- La premi\xE8re fois, Google peut demander ton accord pour que l'application envoie des e-mails depuis ton compte. Un bandeau jaune appara\xEEt alors avec le bouton **Autoriser l'envoi d'e-mails** : il ouvre l'\xE9cran Google dans un nouvel onglet. Accepte, puis enregistre de nouveau la carte (retire le porteur puis remets-le) pour que l'e-mail parte. Pas besoin d'\xEAtre \xE9diteur du script.\n\n### L'Activit\xE9\n\nLe panneau de droite garde l'historique de la carte :\n\n- les **commentaires** (Ctrl+Entr\xE9e pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;\n- les **changements automatiques** : cr\xE9ation, statut, priorit\xE9, porteurs, dates, parent, \xAB au planning \xBB\u2026 avec l'avant et l'apr\xE8s.\n\n### Terminer, supprimer ou retirer\n\n- Glisser la carte dans la colonne **Termin\xE9**, ou cocher sa case dans la liste des sous-t\xE2ches de son parent.\n- Quand la derni\xE8re sous-t\xE2che d'une carte est termin\xE9e, l'application propose de terminer la carte parente aussi.\n- **Supprimer** retire la carte et toutes ses sous-t\xE2ches du projet. Les t\xE2ches Google Tasks li\xE9es sont supprim\xE9es aussi, sauf celles d'un autre compte : leur propri\xE9taire doit les supprimer lui-m\xEAme.\n- **Retirer du projet** (cartes venues de Google Tasks) enl\xE8ve la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.\n\n## Le Kanban\n\nUne colonne par statut. **Glisse une carte** d'une colonne \xE0 l'autre pour changer son statut.\n\n### Sous-t\xE2ches\n\nLe s\xE9lecteur d'affichage r\xE8gle la place des sous-t\xE2ches :\n\n- **Sous-t\xE2ches repli\xE9es** : une carte par t\xE2che de premier niveau ; le compteur \u2610 2/5 d\xE9plie ses sous-t\xE2ches au clic.\n- **Sous-t\xE2ches d\xE9pli\xE9es** : chaque carte montre la liste de ses sous-t\xE2ches.\n- **Sous-t\xE2ches en cartes** : chaque t\xE2che, \xE0 tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.\n\nPour **entrer dans une t\xE2che** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule t\xE2che avec la condition \xAB T\xE2che parente est sous \xBB de la recherche avanc\xE9e.\n\n### Les badges d'une carte\n\n| Badge | Signification |\n|---|---|\n| Date | \xC9ch\xE9ance : rouge si d\xE9pass\xE9e, orange dans les deux jours, verte si la carte est termin\xE9e. |\n| P0 \u2026 P3 | Priorit\xE9. |\n| \u2610 2/5 | Sous-t\xE2ches termin\xE9es sur le total. |\n| \u25A4 | Au planning ; \u25C6 pour un jalon. |\n| \u26A0 2 | Sous-t\xE2ches hors planning en retard. |\n| \u21BB | T\xE2che r\xE9currente. |\n| \u2261 | La carte a une description. |\n| Champs | Valeurs des champs personnalis\xE9s affich\xE9s \xAB sur la carte \xBB. |\n| Avatars | Porteurs de la carte. |\n\n### Tri\n\n- **Priorit\xE9** : P0 en haut.\n- **\xC9ch\xE9ance** : la plus proche en haut.\n- **Ordre manuel** : l'ordre des t\xE2ches dans le projet, le m\xEAme que dans la grille du Gantt, o\xF9 on le change en glissant les lignes.\n\n## Rechercher et filtrer\n\n- La **barre de recherche** filtre sur le texte des cartes.\n- La **recherche avanc\xE9e** (loupe) combine des conditions \xAB champ, op\xE9rateur, valeur \xBB : titre, description, t\xE2che parente, tag, priorit\xE9, porteur, statut, dates, au planning, jalon et champs personnalis\xE9s. Le nombre de t\xE2ches trouv\xE9es s'affiche sous les conditions.\n- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.\n- Une sous-t\xE2che trouv\xE9e garde sa carte parente visible. Dans le Gantt, les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s pour situer la branche.\n- **Tout effacer** remet les filtres \xE0 z\xE9ro. Le chiffre sur la loupe rappelle le nombre de conditions actives.\n\nLes filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.\n\n## Planifier\n\nUne carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.\n\n### R\xE8gles\n\n- Cocher \xAB Au planning \xBB y fait aussi entrer les t\xE2ches parentes ; le d\xE9cocher en retire les sous-t\xE2ches. L'application demande confirmation et liste les cartes concern\xE9es.\n- Une carte au planning a un **D\xE9but**, une **Dur\xE9e** et une **Fin**. Changer la dur\xE9e recalcule la fin, et inversement. La fin sert d'\xE9ch\xE9ance.\n- Les dur\xE9es se comptent en **jours travaill\xE9s** du projet, d\xE9but et fin compris (r\xE9gl\xE9s par un administrateur du projet, du lundi au vendredi par d\xE9faut).\n- Une t\xE2che parente ne se date pas \xE0 la main : ses dates et son avancement sont **calcul\xE9s depuis ses sous-t\xE2ches au planning**. La fiche signale les sous-t\xE2ches hors planning non termin\xE9es.\n- Un **jalon** dure 0 jour : sa fin est son d\xE9but. Il s'affiche en losange.\n- **\u{1F512} Verrouill\xE9e dans le Gantt** emp\xEAche de d\xE9placer ou d'\xE9tirer la barre ; l'avancement reste modifiable. Une t\xE2che verrouill\xE9e ne suit plus ses liens.\n- **Avancement %** : de 0 \xE0 100, saisi dans la fiche ou en tirant la poign\xE9e de la barre.\n\n## Le Gantt\n\n### Barre d'outils\n\n| Bouton | R\xF4le |\n|---|---|\n| \u25E7 | Masque ou affiche les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but) pour donner toute la largeur au planning. |\n| \u2212 / + | Zoom : jour, semaine, mois, trimestre, ann\xE9e. |\n| Aujourd'hui | Revient \xE0 la date du jour. |\n| \u{1F553} Versions | Fige le planning, affiche une version fig\xE9e ou compare deux versions (voir [Versions et d\xE9rive](#versions-et-derive)). |\n| Chemin critique | Met en \xE9vidence les t\xE2ches dont le moindre retard repousse la fin du projet. |\n| Niveaux | N'affiche que les N premiers niveaux : les t\xE2ches plus profondes sont r\xE9sum\xE9es dans la barre de leur parent. Pratique pour un export vers des slides. |\n| Couleur | Colore les barres par lot, tag, responsable, statut ou criticit\xE9. |\n| \u2913 Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affich\xE9e (niveaux, comparaison, chemin critique). |\n\nLes r\xE9glages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.\n\n### Modifier au glisser\n\n- **Glisser une barre** change ses dates ; **\xE9tirer son bord droit** change sa dur\xE9e.\n- **Tirer la poign\xE9e d'avancement** change le pourcentage.\n- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux t\xE2ches pour changer l'ordre, ou sous une autre t\xE2che pour changer de parent (six niveaux au plus).\n- **Double-cliquer une barre** ouvre la fiche de la carte.\n- Le **+** d'une ligne ajoute une sous-t\xE2che au planning.\n\n### D\xE9pendances\n\nPour lier deux t\xE2ches, **tire un trait depuis le rond au bout d'une barre** jusqu'au d\xE9but ou \xE0 la fin d'une autre. **Double-clique une fl\xE8che** pour choisir son type et son d\xE9calage, ou la supprimer.\n\nTu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **D\xE9pendances** regroupe les **Pr\xE9d\xE9cesseurs** et les **Successeurs** de la t\xE2che, comme les onglets de MS Project.\n\n- Chaque lien s'affiche sur une ligne : la t\xE2che, puis son type et son d\xE9calage. **\u270E** ouvre le type et le d\xE9calage pour les modifier, **\u{1F5D1}** supprime ce lien seul.\n- **+** au bout de \xAB Pr\xE9d\xE9cesseurs \xBB ou \xAB Successeurs \xBB ajoute un lien : choisis son type, puis tape une partie du nom de la t\xE2che et choisis-la dans la liste (ou Entr\xE9e). Le d\xE9calage se r\xE8gle ensuite avec \u270E.\n- Les changements partent avec **Enregistrer**, et le planning est recal\xE9 comme depuis le Gantt.\n- Un lien pos\xE9 sur une **t\xE2che parente** s'applique aussi \xE0 ses sous-t\xE2ches : il appara\xEEt dans leur fiche sous \xAB Liens pos\xE9s sur une t\xE2che parente \xBB, en lecture. Pour le retirer, clique sur \xAB via \u2026 \xBB et supprime-le dans la fiche du parent.\n- Seules les t\xE2ches au planning sont propos\xE9es : ni la t\xE2che elle-m\xEAme, ni sa t\xE2che parente ou ses sous-t\xE2ches, ni une t\xE2che qui cr\xE9erait une boucle.\n\n| Type | La t\xE2che suivante\u2026 |\n|---|---|\n| Fin \u2192 d\xE9but (FD) | commence apr\xE8s la fin de la pr\xE9c\xE9dente (le cas courant). |\n| D\xE9but \u2192 d\xE9but (DD) | commence au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| Fin \u2192 fin (FF) | finit au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| D\xE9but \u2192 fin (DF) | finit au plus t\xF4t au d\xE9but de la pr\xE9c\xE9dente. |\n\n- Le **d\xE9calage** se compte en jours travaill\xE9s : positif pour une attente, n\xE9gatif pour un chevauchement.\n- Comme dans MS Project, une t\xE2che li\xE9e d\xE9marre **d\xE8s que possible** : quand une pr\xE9c\xE9dente bouge, les suivantes sont recal\xE9es d'autant, \xE0 dur\xE9e \xE9gale. Un message indique combien de t\xE2ches ont \xE9t\xE9 report\xE9es.\n- Un lien qui cr\xE9erait une boucle est refus\xE9, comme un lien entre une t\xE2che et sa t\xE2che parente ou ses sous-t\xE2ches.\n- Une t\xE2che verrouill\xE9e ne bouge pas : si elle commence avant la fin d'une t\xE2che dont elle d\xE9pend, elle s'affiche en **conflit** \u26A0. D\xE9cale-la ou d\xE9verrouille-la.\n\n### Versions et d\xE9rive\n\n**\u{1F553} Versions** ouvre l'arbre des versions du planning, comme dans Onshape : le **planning actuel** en t\xEAte, puis chaque version fig\xE9e sous celle qui la pr\xE9c\xE8de.\n\n1. Donne un nom (par exemple \xAB Baseline COPIL \xBB), \xE9ventuellement une note, puis **Figer maintenant** : les dates, l'avancement, les liens et l'ordre des t\xE2ches au planning sont enregistr\xE9s dans l'onglet \xAB Versions \xBB du classeur.\n2. **Afficher** une version ouvre son Gantt tel qu'il \xE9tait au figeage, en lecture seule, avec un bandeau violet. **Revenir au planning actuel** (dans le bandeau, ou **Afficher** sur \xAB Planning actuel \xBB) retrouve le planning modifiable. Une version fig\xE9e avant le 29 octobre 2026 s'affiche sans les fl\xE8ches des liens.\n3. **Comparer**, en bas de la fen\xEAtre : choisis la **r\xE9f\xE9rence** et la version **compar\xE9e** (n'importe laquelle, ou le planning actuel). Le Gantt affiche la version compar\xE9e, avec les dates de la r\xE9f\xE9rence en barres grises, la colonne **\xC9cart** (en jours, \xAB nouv. \xBB pour une t\xE2che ajout\xE9e depuis) et un r\xE9sum\xE9 : d\xE9calage de la fin du projet, t\xE2ches qui finissent plus tard, t\xE2ches ajout\xE9es et retir\xE9es.\n4. **Arr\xEAter la comparaison** retire les barres grises et l'\xE9cart, sans quitter la version affich\xE9e.\n\n### Partager le Gantt par un lien\n\nUn lien vers l'appli peut ouvrir directement un projet, sur la vue et avec le r\xE9glage du Gantt de ton choix. Il sert \xE0 envoyer un planning par e-mail ou dans un chat, ou \xE0 l'int\xE9grer dans un Google Site.\n\n**1. R\xE9cup\xE9rer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affich\xE9 dans le menu d\xE9roulant des projets.\n\n**2. Ajouter les param\xE8tres** \xE0 la suite, chacun pr\xE9c\xE9d\xE9 de `&` :\n\n| Param\xE8tre | Valeurs | Effet |\n|---|---|---|\n| `projet` | code du projet, par exemple `MIGR` | Projet ouvert. D\xE9j\xE0 pr\xE9sent dans l'adresse copi\xE9e. |\n| `vue` | `gantt`, `graphe` ou `kanban` | Vue affich\xE9e \xE0 l'ouverture. |\n| `embed` | `1` | Affiche la vue seule, en lecture : pas d'en-t\xEAte, ni glisser, ni cr\xE9ation. Pour un Google Site. |\n| `niveaux` | `1` \xE0 `6`, ou `tous` | Niveaux d\xE9pli\xE9s dans le Gantt : `1` = lots seuls. |\n| `zoom` | `jour`, `semaine`, `mois`, `trimestre` ou `annee` | \xC9chelle de temps du Gantt. |\n| `carte` | identifiant d'une carte | Ouvre directement la fiche de cette carte. C'est le lien de l'e-mail \xAB carte confi\xE9e \xBB. |\n\n`niveaux` et `zoom` valent \xE0 l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom, et ses propres r\xE9glages ne sont pas modifi\xE9s. L'ordre des param\xE8tres n'a pas d'importance. Exemples :\n\n- planning des lots sur l'ann\xE9e, \xE0 envoyer par e-mail : `\u2026/exec?projet=MIGR&vue=gantt&niveaux=1&zoom=annee` ;\n- Gantt \xE0 int\xE9grer dans un Google Site : `\u2026/exec?projet=MIGR&vue=gantt&embed=1&niveaux=2&zoom=trimestre` ;\n- graphe des d\xE9pendances int\xE9gr\xE9 : `\u2026/exec?projet=MIGR&vue=graphe&embed=1`.\n\n**3. L'int\xE9grer dans un Google Site**\n\n1. Dans Google Sites, **Ins\xE9rer \u203A Int\xE9grer \u203A Par URL**, colle le lien avec `&embed=1`, puis **Ins\xE9rer**.\n2. Agrandis le cadre aux poign\xE9es : le Gantt prend toute la place disponible.\n3. Pour un bouton plein \xE9cran, **Ins\xE9rer \u203A Bouton**, avec le m\xEAme lien **sans** `&embed=1` (l'appli compl\xE8te, sur le Gantt) ou avec (le Gantt seul, en grand). Il s'ouvre dans un nouvel onglet.\n\nDans le cadre, un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant \u2197** ouvre l'appli compl\xE8te dans un onglet.\n\n**Qui voit le planning ?**\n\n- Le planning est \xE0 jour \xE0 chaque affichage : l'appli lit le classeur du projet avec le compte de la personne qui regarde. Il faut donc \xEAtre connect\xE9 \xE0 son compte Google professionnel.\n- Par d\xE9faut, seuls les **membres du projet** le voient. Les autres voient un cadre qui indique qu'ils n'ont acc\xE8s \xE0 aucun projet.\n- Pour que tout le domaine le voie, y compris des personnes non inscrites, un administrateur de l'application coche **Lecture par tout le domaine** dans l'administration du projet (voir **Projets** plus bas). Le lien n'ouvre alors jamais que de la lecture : `embed=1` ou non, un non-membre ne peut rien modifier.\n- La premi\xE8re fois, Google demande \xE0 chacun d'autoriser l'appli. Dans un cadre, cet \xE9cran peut ne pas s'afficher : ouvre une fois l'appli dans un onglet (lien **Ouvrir dans MyAssistant \u2197** ou bouton plein \xE9cran), accepte, puis recharge la page du Site.\n- Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fen\xEAtre o\xF9 seul le compte professionnel est connect\xE9.\n\n## Le graphe des d\xE9pendances\n\nLa vue **Graphe** montre les t\xE2ches au planning et leurs liens, comme le diagramme de r\xE9seau de MS Project. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.\n\n- Chaque n\u0153ud montre le titre, les dates, la dur\xE9e, le porteur et l'avancement. Les jalons ont leur propre forme. Les t\xE2ches parentes sont masqu\xE9es ; un lien pos\xE9 sur une t\xE2che parente est dessin\xE9 \xE0 part.\n- Le **chemin critique** est en rouge, avec le nombre de t\xE2ches critiques.\n- **Extr\xE9mit\xE9s ouvertes** entoure les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante : c'est l'outil pour v\xE9rifier la logique du planning. Les compteurs indiquent les t\xE2ches sans pr\xE9c\xE9dente, sans suivante et sans aucun lien.\n- **Disposition** : *Rangs* aligne les t\xE2ches en colonnes dans l'ordre des d\xE9pendances ; *Libre* laisse les n\u0153uds se placer d'eux-m\xEAmes, et on peut les d\xE9placer \xE0 la souris.\n- **Ajuster** montre tout le graphe ; la molette zoome, le glisser d\xE9place la vue.\n- Avec un filtre, une pr\xE9c\xE9dente ou une suivante hors filtre reste visible, gris\xE9e.\n- **Image PNG** enregistre le graphe tel qu'il est affich\xE9.\n- Un clic sur un n\u0153ud ouvre la fiche de la carte.\n- **Tracer un lien** (si tu modifies le projet) : glisse d'une t\xE2che vers sa t\xE2che suivante, puis choisis le type et le d\xE9calage, comme dans le Gantt. Les liens en double, les boucles et les liens entre une t\xE2che et sa parente sont refus\xE9s. On peut encha\xEEner plusieurs liens ; **\xC9chap** ou un nouveau clic sur le bouton arr\xEAte le trac\xE9.\n- Un clic sur une **fl\xE8che** ouvre la fiche de la t\xE2che suivante, rubrique **D\xE9pendances** d\xE9pli\xE9e : c'est l\xE0 qu'on change le type ou le d\xE9calage, ou qu'on retire le lien. Pour un lien en pointill\xE9, c'est la fiche de la t\xE2che qui porte le lien, parfois la t\xE2che parente.\n\n## T\xE2ches r\xE9currentes\n\nLe champ **R\xE9currence** d'une carte cr\xE9e une s\xE9rie, comme dans MS Project : chaque occurrence devient une **sous-t\xE2che dat\xE9e** (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026).\n\n- Rythme : **quotidien** (tous les N jours travaill\xE9s), **hebdomadaire** (toutes les N semaines, les jours coch\xE9s) ou **mensuel** (tous les N mois).\n- **\xC0 partir du** : date de la premi\xE8re occurrence ; **Dur\xE9e de chaque occurrence** en jours.\n- Fin obligatoire : **apr\xE8s N occurrences** ou **le** une date donn\xE9e ; 100 occurrences au plus.\n- Modifier la s\xE9rie r\xE9g\xE9n\xE8re les occurrences pas encore commenc\xE9es ; celles commenc\xE9es ou termin\xE9es sont gard\xE9es.\n- Google Tasks ne re\xE7oit que les occurrences des 7 prochains jours.\n- Une t\xE2che au sixi\xE8me et dernier niveau ne peut pas porter de r\xE9currence (ses occurrences seraient un septi\xE8me niveau).\n\n## Mod\xE8les de t\xE2ches\n\nUn mod\xE8le est une carte, ou une branche de t\xE2ches, r\xE9utilisable dans le m\xEAme projet : une d\xE9cision, un risque, la checklist d'une mise en production\u2026\n\n- **Cr\xE9er un mod\xE8le** : dans **+ Nouvelle carte**, remplis la carte puis coche **Enregistrer seulement comme mod\xE8le** en bas : aucune carte n'est ajout\xE9e au projet. Pour une branche avec ses sous-t\xE2ches, ouvre une carte existante et clique sur **Enregistrer comme mod\xE8le** en bas de sa fiche.\n- **Utiliser un mod\xE8le** : dans **+ Nouvelle carte**, choisis-le dans la liste **Mod\xE8le** en haut. Le formulaire se pr\xE9-remplit (titre, tags, porteurs, champs personnalis\xE9s, description) et tu peux tout retoucher avant **Cr\xE9er**. Les sous-t\xE2ches du mod\xE8le sont cr\xE9\xE9es avec la carte, sous la carte parente choisie.\n- Un mod\xE8le retient aussi ses **champs affich\xE9s** : retire avec **\xD7** ceux qui ne servent pas (par exemple, pour une d\xE9cision, ne garder que Type, Statut d\xE9cision et D\xE9cid\xE9 par). Les cartes cr\xE9\xE9es depuis lui n'affichent que ceux-l\xE0, et **Afficher un champ\u2026** en remet un au besoin.\n- La copie est remise \xE0 \xAB \xC0 faire \xBB et ne reprend ni la r\xE9currence ni le lien Google Tasks. Si le mod\xE8le a des dates, elles sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer au **d\xE9but** (ou \xE0 l'**\xE9ch\xE9ance**) saisi, sinon aujourd'hui.\n- Un mod\xE8le ne se modifie pas en place : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme nouveau mod\xE8le, puis choisis l'ancien dans la liste et clique sur **Retirer ce mod\xE8le**. Les cartes d\xE9j\xE0 cr\xE9\xE9es ne changent pas.\n\n## Google Tasks\n\nChacun synchronise **ses propres** listes Google Tasks avec les projets o\xF9 il est \xE9diteur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni \xAB \xC0 trier \xBB, ni la synchro automatique : il ne pourrait rien \xE9crire dans un projet. S'il perd ses derniers droits d'\xE9diteur, sa synchro automatique se coupe d'elle-m\xEAme.\n\n### Synchroniser\n\n- Le bouton **Google Tasks** de l'en-t\xEAte lance une synchro, puis affiche ce qui est arriv\xE9.\n- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 30 minutes, du lundi au vendredi de 7 h \xE0 20 h, m\xEAme navigateur ferm\xE9. Le bouton, lui, marche \xE0 toute heure.\n\n### Ce qui est synchronis\xE9\n\n- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rang\xE9e dans ce projet : chaque t\xE2che ouverte y devient une carte. Une liste qui correspond \xE0 plusieurs projets est ignor\xE9e.\n- **Tes cartes ouvertes sans sous-t\xE2che** sont envoy\xE9es dans une seule liste Google, **\xAB MyAssistant \xBB**, avec le code du projet devant le titre (`[MIGR] Relancer Fran\xE7ois`). L'application reste ma\xEEtre du titre et de l'\xE9ch\xE9ance.\n- **Termin\xE9 / pas termin\xE9** se synchronise dans les deux sens : le c\xF4t\xE9 modifi\xE9 en dernier l'emporte.\n- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).\n- Une carte supprim\xE9e dans l'application n'est jamais r\xE9import\xE9e.\n\n### \u{1F4E5} \xC0 trier\n\nLes t\xE2ches ouvertes de tes autres listes Google attendent dans **\xC0 trier** (le compteur s'affiche dans l'en-t\xEAte). Pour chacune :\n\n- **Ranger** : choisis un projet et, si tu veux, un lot ; la t\xE2che devient une carte li\xE9e \xE0 Google Tasks.\n- **Rattacher\u2026** : lie la t\xE2che Google \xE0 une carte qui existe d\xE9j\xE0. L'application garde son titre et son \xE9ch\xE9ance ; les notes de la t\xE2che Google deviennent un commentaire.\n- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).\n\nApr\xE8s une synchro, la section **Import\xE9es dans un projet** liste les t\xE2ches rang\xE9es d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9es ailleurs.\n\n## Administration\n\nLe bouton **\u2699 Administration** appara\xEEt pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les r\xE9glages de l'application.\n\n### R\xF4les\n\n| R\xF4le | Peut\u2026 |\n|---|---|\n| Administrateur de l'application | Tout g\xE9rer : cr\xE9er des projets, inscrire des utilisateurs, mettre \xE0 jour les classeurs. Voit tous les projets. |\n| Admin du projet | G\xE9rer les membres, tags, champs personnalis\xE9s et jours travaill\xE9s du projet, et modifier ses cartes. |\n| \xC9diteur | Cr\xE9er et modifier les cartes du projet, y ranger ses Google Tasks. |\n| Lecteur | Consulter le projet, sans rien modifier. Sur un projet ouvert \xE0 tout le domaine, toute personne du domaine est lectrice, m\xEAme non inscrite. |\n\nLes droits r\xE9els sont des **partages Drive** : chaque projet est un classeur Google Sheets, partag\xE9 en modification avec ses admins et \xE9diteurs, en lecture avec ses lecteurs.\n\n### Projets\n\n- **Cr\xE9er le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est cr\xE9\xE9 dans le m\xEAme dossier que le classeur central.\n- **Membres** : inscris un utilisateur actif avec son r\xF4le. Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur ; retirer un membre retire le partage. Google n'envoie plus son e-mail de partage : coche **Envoyer une invitation** pour que le nouveau membre re\xE7oive, de ta part, un e-mail avec le projet, son r\xF4le et le lien direct vers l'appli (en fran\xE7ais et en anglais). Case d\xE9coch\xE9e, aucun e-mail ne part ; un changement de r\xF4le n'en envoie pas. Si ton compte n'a pas encore autoris\xE9 l'envoi d'e-mails, le membre n'est pas inscrit : un bandeau propose **Autoriser l'envoi d'e-mails**, accepte l'\xE9cran Google puis clique de nouveau sur **Ajouter**.\n- **Tags** : les tags propos\xE9s sur les cartes, avec leur couleur. Un tag retir\xE9 reste sur les cartes qui l'ont d\xE9j\xE0.\n- **Champs personnalis\xE9s** : texte, nombre, date, liste ou case \xE0 cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ cr\xE9\xE9 ; un champ retir\xE9 garde ses valeurs dans le classeur mais n'est plus affich\xE9.\n- **Jours travaill\xE9s** : les jours de la semaine qui comptent dans les dur\xE9es et les d\xE9calages. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.\n- **Lecture par tout le domaine** (administrateur de l'application) : toute personne du domaine peut consulter le projet en lecture, sans \xEAtre inscrite, par exemple dans un Gantt int\xE9gr\xE9 \xE0 un Google Site. Le classeur du projet et le classeur central passent en \xAB Toute personne du domaine disposant du lien \xBB, en lecture : personne ne re\xE7oit d'e-mail, mais qui a le lien peut aussi ouvrir le classeur brut. Un utilisateur d\xE9sactiv\xE9 reste exclu. D\xE9cocher remet le partage \xAB Restreint \xBB.\n- **Ouvrir le classeur** et **Ouvrir le tableau** m\xE8nent au Google Sheet et au Kanban du projet.\n\n### Application\n\n- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur r\xF4le (Administrateur ou Membre) et leur \xE9tat (actif ou non). Un membre ne voit que les projets o\xF9 il est inscrit.\n- **Mod\xE8le des classeurs** : apr\xE8s une mise \xE0 jour de l'application, **V\xE9rifier les classeurs** liste ceux qui ont du retard et **Tout mettre \xE0 jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprim\xE9. Un classeur est aussi mis \xE0 jour \xE0 son ouverture.\n\n### Premi\xE8re installation\n\nAu tout premier lancement, la personne qui a d\xE9ploy\xE9 l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en cr\xE9er un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partag\xE9. Elle devient administratrice de l'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es comme utilisateurs ; rien n'est partag\xE9 avant.\n\n## Astuces et d\xE9pannage\n\n- **Je ne vois aucun projet** : demande \xE0 un administrateur de t'inscrire comme membre d'un projet.\n- **Une modification n'appara\xEEt pas** : attends la fin de la pastille \xAB Enregistrement\u2026 \xBB, puis recharge la page.\n- **Apr\xE8s une mise \xE0 jour de l'application**, si l'\xE9cran semble ancien : patiente une \xE0 deux minutes, puis recharge avec **Ctrl+F5**. Le num\xE9ro de build (commit et date) est affich\xE9 en bas du menu de ton avatar, et \xE0 c\xF4t\xE9 du titre de l'administration : compare-le au dernier commit de la branche principale pour savoir si la bonne version est d\xE9ploy\xE9e.\n- **Ce qui a chang\xE9** : l'entr\xE9e \xAB Nouveaut\xE9s \xBB du menu de ton avatar liste les \xE9volutions r\xE9centes, jour par jour. Un point bleu sur l'avatar signale qu'il y en a depuis ta derni\xE8re visite ; les lignes concern\xE9es sont surlign\xE9es.\n- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une biblioth\xE8que depuis Internet ; un bloqueur de publicit\xE9 ou le r\xE9seau peut l'emp\xEAcher.\n- **Les donn\xE9es sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). \xC9vite de le modifier \xE0 la main pendant que l'application travaille.\n- Les pr\xE9f\xE9rences d'affichage (vue, tri, sous-t\xE2ches, zoom, couleur, niveaux) sont propres \xE0 chaque navigateur.\n";
+  var help_default = "# Guide d'utilisation\n\nMyAssistant Projects r\xE9unit le suivi des actions et le planning d'un projet dans une seule liste de t\xE2ches. Les m\xEAmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des d\xE9pendances**, et tes t\xE2ches se synchronisent avec **Google Tasks**.\n\n> Ce guide s'ouvre depuis le bouton **?** en haut \xE0 droite. Il est livr\xE9 avec l'application : il d\xE9crit la version que tu utilises.\n\n## Prise en main\n\n### Ouvrir un projet\n\n- **Premi\xE8re ouverture** : Google te demande d'autoriser l'appli \xE0 acc\xE9der \xE0 ton compte (Drive et Sheets, Google Tasks, annuaire, envoi d'e-mails), m\xEAme si tu n'es que lecteur. C'est normal : l'appli s'ex\xE9cute avec ton propre compte, et ne s'en sert que pour les classeurs des projets, tes Google Tasks et ses propres e-mails. Si l'ouverture \xE9choue juste apr\xE8s l'acceptation, l'appli r\xE9essaie seule quelques secondes, puis propose **Recharger l'application**.\n- Le menu d\xE9roulant \xE0 c\xF4t\xE9 du logo change de projet. Tu ne vois que les projets o\xF9 tu es inscrit (un administrateur de l'application les voit tous).\n- L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.\n- Ajoute `&vue=gantt` (ou `kanban`, `graphe`) \xE0 l'adresse pour ouvrir directement sur cette vue. Tous les param\xE8tres du lien sont d\xE9crits dans **Partager le Gantt par un lien**.\n- `&carte=ID` ouvre directement la fiche d'une carte : c'est le lien de l'e-mail envoy\xE9 \xE0 un nouveau porteur.\n- La pastille \xE0 c\xF4t\xE9 du projet indique ton r\xF4le : **Admin**, **\xC9diteur** ou **Lecteur**. Un lecteur voit tout mais ne peut rien modifier.\n\n### L'en-t\xEAte\n\n| \xC9l\xE9ment | R\xF4le |\n|---|---|\n| Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |\n| Loupe | Ouvre la recherche avanc\xE9e (conditions combin\xE9es par ET / OU). |\n| Affichage des sous-t\xE2ches | Kanban seulement : repli\xE9es, d\xE9pli\xE9es ou en cartes s\xE9par\xE9es. |\n| Tri | Kanban seulement : par priorit\xE9, par \xE9ch\xE9ance ou dans l'ordre manuel. |\n| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |\n| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es \xE9diteur d'aucun projet. |\n| + Nouvelle carte | Cr\xE9e une carte. |\n| \u{1F4E5} \xC0 trier | T\xE2ches Google Tasks qui n'ont pas encore de projet. |\n| \u2699 Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |\n| ? | Ce guide. |\n| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |\n\n### Chargement et enregistrement\n\nLe classeur Google Sheets r\xE9pond parfois en quelques secondes. Une pastille en bas de l'\xE9cran indique \xAB Chargement\u2026 \xBB ou \xAB Enregistrement\u2026 \xBB tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arri\xE8re-plan ; en cas d'\xE9chec, un message s'affiche et l'\xE9cran revient en arri\xE8re.\n\n## Les cartes\n\nUne carte est une t\xE2che du projet. Les cartes s'embo\xEEtent sur **six niveaux au plus** (par exemple lot \u203A t\xE2che \u203A sous-t\xE2che \u203A action, avec deux niveaux de marge). Au-del\xE0, mieux vaut d\xE9couper le travail en un projet s\xE9par\xE9.\n\n### Cr\xE9er une carte\n\n- **+ Nouvelle carte** dans l'en-t\xEAte cr\xE9e une carte au premier niveau, ou sous une autre si tu choisis une carte parente.\n- Dans une carte enregistr\xE9e, le champ **+ Ajouter une sous-t\xE2che** (puis Entr\xE9e) cr\xE9e une sous-t\xE2che.\n- Dans le Gantt, le **+** d'une ligne ajoute une sous-t\xE2che d\xE9j\xE0 au planning.\n- La liste **Mod\xE8le**, en haut d'une nouvelle carte, la pr\xE9-remplit \xE0 partir d'un mod\xE8le du projet et cr\xE9e ses sous-t\xE2ches avec elle (voir [Mod\xE8les de t\xE2ches](#modeles-de-taches)).\n\n### La fiche d'une carte\n\nUn clic sur une carte ouvre sa fiche : les champs \xE0 gauche, l'**Activit\xE9** \xE0 droite.\n\n| Champ | Usage |\n|---|---|\n| Titre | Entr\xE9e enregistre la carte. |\n| Statut | \xC0 faire, En cours, En attente, Bloqu\xE9, Termin\xE9 : les colonnes du Kanban. |\n| Priorit\xE9 | P0 critique, P1 haute, P2 normale (par d\xE9faut), P3 basse. |\n| \xC9ch\xE9ance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'\xE9ch\xE9ance. |\n| Porteurs | Une ou plusieurs personnes, cherch\xE9es dans l'annuaire Google (nom ou email). Un nom inconnu peut \xEAtre ajout\xE9 en texte libre avec Entr\xE9e. Une personne que tu ajoutes re\xE7oit un e-mail (voir plus bas). |\n| Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajout\xE9 au projet. |\n| Carte parente | D\xE9place la carte (et ses sous-t\xE2ches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont propos\xE9s. |\n| R\xE9currence | R\xE9p\xE8te la t\xE2che (voir [T\xE2ches r\xE9currentes](#taches-recurrentes)). |\n| Nature | Une ou plusieurs natures pour qualifier la carte. |\n| Au planning | Fait appara\xEEtre la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |\n| D\xE9pendances | Section repliable sous les dates d'une carte au planning : ses **Pr\xE9d\xE9cesseurs** et **Successeurs**, \xE0 ajouter, modifier ou supprimer (voir [D\xE9pendances](#dependances)). |\n| Champs personnalis\xE9s | Les champs propres au projet, un par ligne : nom \xE0 gauche, valeur \xE0 droite. La section se replie, \xAB Masquer les vides \xBB cache les champs sans valeur (retenu par le navigateur), et le **+** permet \xE0 un admin du projet de cr\xE9er un champ sans quitter la fiche. Le **\xD7** au survol d'une ligne retire ce champ de la carte (sa valeur est effac\xE9e) ; **Afficher un champ\u2026** le remet. Une carte cr\xE9\xE9e depuis un mod\xE8le n'affiche que les champs du mod\xE8le. |\n| Description | Contexte, objectif, crit\xE8res de fin. |\n| Liens | Documents, mails ou pages web li\xE9s \xE0 la carte, affich\xE9s en vignettes. Un lien peut \xEAtre renomm\xE9 ou retir\xE9. |\n| Sous-t\xE2ches | Les sous-t\xE2ches directes, avec une case pour les terminer. |\n\n\xC9chap ferme la fiche ; **Enregistrer** l'enregistre. Une carte venue de Google Tasks affiche en haut un lien **Origine** vers le mail ou le document qui l'a cr\xE9\xE9e.\n\n### Confier une carte \xE0 quelqu'un\n\nGoogle Tasks ne permet pas d'assigner une t\xE2che \xE0 une autre personne : l'application la pr\xE9vient donc par e-mail. Quand tu enregistres une carte (ou en cr\xE9es une) avec un **nouveau porteur** choisi dans l'annuaire, il re\xE7oit depuis ton compte un court message \xAB *Ton nom* vous a confi\xE9 la carte \u2026 \xBB, avec le projet, l'\xE9ch\xE9ance et un bouton **Ouvrir la carte**.\n\n- Seuls les porteurs **ajout\xE9s** sont pr\xE9venus : r\xE9enregistrer la carte, ou modifier autre chose, n'envoie rien.\n- Tu n'es jamais pr\xE9venu pour toi-m\xEAme, et un porteur saisi en texte libre (sans email) non plus.\n- Si la personne n'est pas membre du projet, l'e-mail le lui dit : ajoute-la depuis l'Administration pour qu'elle puisse ouvrir la carte.\n- Les occurrences d'une t\xE2che r\xE9currente reprennent les porteurs de la s\xE9rie sans e-mail : seul celui de la s\xE9rie part.\n- Le message \xAB e-mail envoy\xE9 \xE0 \u2026 \xBB confirme l'envoi. Un envoi qui \xE9choue n'emp\xEAche pas l'enregistrement.\n- La premi\xE8re fois, Google peut demander ton accord pour que l'application envoie des e-mails depuis ton compte. Un bandeau jaune appara\xEEt alors avec le bouton **Autoriser l'envoi d'e-mails** : il ouvre l'\xE9cran Google dans un nouvel onglet. Accepte, puis enregistre de nouveau la carte (retire le porteur puis remets-le) pour que l'e-mail parte. Pas besoin d'\xEAtre \xE9diteur du script.\n\n### L'Activit\xE9\n\nLe panneau de droite garde l'historique de la carte :\n\n- les **commentaires** (Ctrl+Entr\xE9e pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;\n- les **changements automatiques** : cr\xE9ation, statut, priorit\xE9, porteurs, dates, parent, \xAB au planning \xBB\u2026 avec l'avant et l'apr\xE8s.\n\n### Terminer, supprimer ou retirer\n\n- Glisser la carte dans la colonne **Termin\xE9**, ou cocher sa case dans la liste des sous-t\xE2ches de son parent.\n- Quand la derni\xE8re sous-t\xE2che d'une carte est termin\xE9e, l'application propose de terminer la carte parente aussi.\n- **Supprimer** retire la carte et toutes ses sous-t\xE2ches du projet. Les t\xE2ches Google Tasks li\xE9es sont supprim\xE9es aussi, sauf celles d'un autre compte : leur propri\xE9taire doit les supprimer lui-m\xEAme.\n- **Retirer du projet** (cartes venues de Google Tasks) enl\xE8ve la carte sans toucher \xE0 la t\xE2che dans Google Tasks ; elle ne sera plus import\xE9e.\n\n## Le Kanban\n\nUne colonne par statut. **Glisse une carte** d'une colonne \xE0 l'autre pour changer son statut.\n\n### Sous-t\xE2ches\n\nLe s\xE9lecteur d'affichage r\xE8gle la place des sous-t\xE2ches :\n\n- **Sous-t\xE2ches repli\xE9es** : une carte par t\xE2che de premier niveau ; le compteur \u2610 2/5 d\xE9plie ses sous-t\xE2ches au clic.\n- **Sous-t\xE2ches d\xE9pli\xE9es** : chaque carte montre la liste de ses sous-t\xE2ches.\n- **Sous-t\xE2ches en cartes** : chaque t\xE2che, \xE0 tous les niveaux, a sa propre carte, avec le chemin de ses parents au-dessus du titre.\n\nPour **entrer dans une t\xE2che** (voir ses enfants directs en cartes, comme une liste), filtre sur cette seule t\xE2che avec la condition \xAB T\xE2che parente est sous \xBB de la recherche avanc\xE9e.\n\n### Les badges d'une carte\n\n| Badge | Signification |\n|---|---|\n| Date | \xC9ch\xE9ance : rouge si d\xE9pass\xE9e, orange dans les deux jours, verte si la carte est termin\xE9e. |\n| P0 \u2026 P3 | Priorit\xE9. |\n| \u2610 2/5 | Sous-t\xE2ches termin\xE9es sur le total. |\n| \u25A4 | Au planning ; \u25C6 pour un jalon. |\n| \u26A0 2 | Sous-t\xE2ches hors planning en retard. |\n| \u21BB | T\xE2che r\xE9currente. |\n| \u2261 | La carte a une description. |\n| Champs | Valeurs des champs personnalis\xE9s affich\xE9s \xAB sur la carte \xBB. |\n| Avatars | Porteurs de la carte. |\n\n### Tri\n\n- **Priorit\xE9** : P0 en haut.\n- **\xC9ch\xE9ance** : la plus proche en haut.\n- **Ordre manuel** : l'ordre des t\xE2ches dans le projet, le m\xEAme que dans la grille du Gantt, o\xF9 on le change en glissant les lignes.\n\n## Rechercher et filtrer\n\n- La **barre de recherche** filtre sur le texte des cartes.\n- La **recherche avanc\xE9e** (loupe) combine des conditions \xAB champ, op\xE9rateur, valeur \xBB : titre, description, t\xE2che parente, tag, priorit\xE9, porteur, statut, dates, au planning, jalon et champs personnalis\xE9s. Le nombre de t\xE2ches trouv\xE9es s'affiche sous les conditions.\n- Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.\n- Une sous-t\xE2che trouv\xE9e garde sa carte parente visible. Dans le Gantt, les anc\xEAtres des t\xE2ches trouv\xE9es restent affich\xE9s pour situer la branche.\n- **Tout effacer** remet les filtres \xE0 z\xE9ro. Le chiffre sur la loupe rappelle le nombre de conditions actives.\n\nLes filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.\n\n## Planifier\n\nUne carte entre dans le Gantt quand on coche **Au planning (visible dans le Gantt)**. Les autres restent de simples actions du Kanban.\n\n### R\xE8gles\n\n- Cocher \xAB Au planning \xBB y fait aussi entrer les t\xE2ches parentes ; le d\xE9cocher en retire les sous-t\xE2ches. L'application demande confirmation et liste les cartes concern\xE9es.\n- Une carte au planning a un **D\xE9but**, une **Dur\xE9e** et une **Fin**. Changer la dur\xE9e recalcule la fin, et inversement. La fin sert d'\xE9ch\xE9ance.\n- Les dur\xE9es se comptent en **jours travaill\xE9s** du projet, d\xE9but et fin compris (r\xE9gl\xE9s par un administrateur du projet, du lundi au vendredi par d\xE9faut).\n- Une t\xE2che parente ne se date pas \xE0 la main : ses dates et son avancement sont **calcul\xE9s depuis ses sous-t\xE2ches au planning**. La fiche signale les sous-t\xE2ches hors planning non termin\xE9es.\n- Un **jalon** dure 0 jour : sa fin est son d\xE9but. Il s'affiche en losange.\n- **\u{1F512} Verrouill\xE9e dans le Gantt** emp\xEAche de d\xE9placer ou d'\xE9tirer la barre ; l'avancement reste modifiable. Une t\xE2che verrouill\xE9e ne suit plus ses liens.\n- **Avancement %** : de 0 \xE0 100, saisi dans la fiche ou en tirant la poign\xE9e de la barre.\n\n## Le Gantt\n\n### Barre d'outils\n\n| Bouton | R\xF4le |\n|---|---|\n| \u25E7 | Masque ou affiche les colonnes de gauche (T\xE2che, Jours, Responsable, D\xE9but) pour donner toute la largeur au planning. |\n| \u2212 / + | Zoom : jour, semaine, mois, trimestre, ann\xE9e. |\n| Aujourd'hui | Revient \xE0 la date du jour. |\n| \u{1F553} Versions | Ouvre le panneau Versions et historique : figer, afficher une version, comparer deux entr\xE9es (voir [Versions et d\xE9rive](#versions-et-derive)). |\n| Chemin critique | Met en \xE9vidence les t\xE2ches dont le moindre retard repousse la fin du projet. |\n| Niveaux | N'affiche que les N premiers niveaux : les t\xE2ches plus profondes sont r\xE9sum\xE9es dans la barre de leur parent. Pratique pour un export vers des slides. |\n| Couleur | Colore les barres par lot, tag, responsable, statut ou criticit\xE9. |\n| \u2913 Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affich\xE9e (niveaux, comparaison, chemin critique). |\n\nLes r\xE9glages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.\n\n### Modifier au glisser\n\n- **Glisser une barre** change ses dates ; **\xE9tirer son bord droit** change sa dur\xE9e.\n- **Tirer la poign\xE9e d'avancement** change le pourcentage.\n- **Glisser une ligne dans la grille** de gauche la range ailleurs : entre deux t\xE2ches pour changer l'ordre, ou sous une autre t\xE2che pour changer de parent (six niveaux au plus).\n- **Double-cliquer une barre** ouvre la fiche de la carte.\n- Le **+** d'une ligne ajoute une sous-t\xE2che au planning.\n\n### D\xE9pendances\n\nPour lier deux t\xE2ches, **tire un trait depuis le rond au bout d'une barre** jusqu'au d\xE9but ou \xE0 la fin d'une autre. **Double-clique une fl\xE8che** pour choisir son type et son d\xE9calage, ou la supprimer.\n\nTu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **D\xE9pendances** regroupe les **Pr\xE9d\xE9cesseurs** et les **Successeurs** de la t\xE2che, comme les onglets de MS Project.\n\n- Chaque lien s'affiche sur une ligne : la t\xE2che, puis son type et son d\xE9calage. **\u270E** ouvre le type et le d\xE9calage pour les modifier, **\u{1F5D1}** supprime ce lien seul.\n- **+** au bout de \xAB Pr\xE9d\xE9cesseurs \xBB ou \xAB Successeurs \xBB ajoute un lien : choisis son type, puis tape une partie du nom de la t\xE2che et choisis-la dans la liste (ou Entr\xE9e). Le d\xE9calage se r\xE8gle ensuite avec \u270E.\n- Les changements partent avec **Enregistrer**, et le planning est recal\xE9 comme depuis le Gantt.\n- Un lien pos\xE9 sur une **t\xE2che parente** s'applique aussi \xE0 ses sous-t\xE2ches : il appara\xEEt dans leur fiche sous \xAB Liens pos\xE9s sur une t\xE2che parente \xBB, en lecture. Pour le retirer, clique sur \xAB via \u2026 \xBB et supprime-le dans la fiche du parent.\n- Seules les t\xE2ches au planning sont propos\xE9es : ni la t\xE2che elle-m\xEAme, ni sa t\xE2che parente ou ses sous-t\xE2ches, ni une t\xE2che qui cr\xE9erait une boucle.\n\n| Type | La t\xE2che suivante\u2026 |\n|---|---|\n| Fin \u2192 d\xE9but (FD) | commence apr\xE8s la fin de la pr\xE9c\xE9dente (le cas courant). |\n| D\xE9but \u2192 d\xE9but (DD) | commence au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| Fin \u2192 fin (FF) | finit au plus t\xF4t avec la pr\xE9c\xE9dente. |\n| D\xE9but \u2192 fin (DF) | finit au plus t\xF4t au d\xE9but de la pr\xE9c\xE9dente. |\n\n- Le **d\xE9calage** se compte en jours travaill\xE9s : positif pour une attente, n\xE9gatif pour un chevauchement.\n- Comme dans MS Project, une t\xE2che li\xE9e d\xE9marre **d\xE8s que possible** : quand une pr\xE9c\xE9dente bouge, les suivantes sont recal\xE9es d'autant, \xE0 dur\xE9e \xE9gale. Un message indique combien de t\xE2ches ont \xE9t\xE9 report\xE9es.\n- Un lien qui cr\xE9erait une boucle est refus\xE9, comme un lien entre une t\xE2che et sa t\xE2che parente ou ses sous-t\xE2ches.\n- Une t\xE2che verrouill\xE9e ne bouge pas : si elle commence avant la fin d'une t\xE2che dont elle d\xE9pend, elle s'affiche en **conflit** \u26A0. D\xE9cale-la ou d\xE9verrouille-la.\n\n### Versions et d\xE9rive\n\n**\u{1F553} Versions** ouvre, \xE0 droite du Gantt, le panneau **Versions et historique**, sur le mod\xE8le d'Onshape. Un graphe vertical montre le **planning actuel** en t\xEAte (pastille creuse, en italique), puis les versions fig\xE9es (pastilles pleines), de la plus r\xE9cente \xE0 la plus ancienne. La colonne **Modifi\xE9** indique qui a fig\xE9 la version et quand. L'entr\xE9e affich\xE9e dans le Gantt est surlign\xE9e en bleu.\n\n- **\uFF0B Cr\xE9er une version** : donne un nom (par exemple \xAB Baseline COPIL \xBB) et une description facultative. Les dates, l'avancement, les liens et l'ordre des t\xE2ches au planning sont enregistr\xE9s dans l'onglet \xAB Versions \xBB du classeur.\n- **Clic sur une entr\xE9e** : le Gantt affiche cette version telle qu'elle \xE9tait au figeage, en lecture seule, avec un bandeau violet. Un clic sur **Planning actuel** (ou **Revenir au planning actuel** dans le bandeau) retrouve le planning modifiable. Une version fig\xE9e avant le 29 octobre 2026 s'affiche sans les fl\xE8ches des liens.\n- **\u203A Voir les changements** sous une entr\xE9e : ce qui a chang\xE9 depuis l'entr\xE9e pr\xE9c\xE9dente (fin du projet, t\xE2ches d\xE9cal\xE9es, ajout\xE9es, retir\xE9es), avec un lien **Comparer en d\xE9tail**.\n- **\u21C4 Comparer** : clique la **Base** (encadr\xE9e en bleu), puis la **Cible** (encadr\xE9e en rouge), n'importe lesquelles, planning actuel compris. Tu peux aussi faire un **clic droit** sur une entr\xE9e puis **Comparer** : la Base est alors ce qui est affich\xE9, et la Cible l'entr\xE9e cliqu\xE9e.\n- Pendant une comparaison, le Gantt affiche la Cible. Les dates de la Base y apparaissent en barres bleues, les t\xE2ches qui diff\xE8rent sont entour\xE9es de rouge, et la colonne **\xC9cart** donne le d\xE9calage de fin. En bas du panneau, la section **Comparer** liste les diff\xE9rences : **\u2260** dates diff\xE9rentes, **<** dans la Base seulement, **>** dans la Cible seulement, **\u21C5** rattach\xE9e ailleurs dans l'arbre. Un clic sur une ligne am\xE8ne le Gantt sur la t\xE2che. **Lister toutes les t\xE2ches** ajoute les t\xE2ches identiques, et **Inverser** \xE9change la Base et la Cible.\n- **Arr\xEAter la comparaison** (dans le bandeau ou par le \xD7 de la section) retire les barres bleues et l'\xE9cart, sans quitter l'entr\xE9e affich\xE9e.\n\n### Partager le Gantt par un lien\n\nUn lien vers l'appli peut ouvrir directement un projet, sur la vue et avec le r\xE9glage du Gantt de ton choix. Il sert \xE0 envoyer un planning par e-mail ou dans un chat, ou \xE0 l'int\xE9grer dans un Google Site.\n\n**1. R\xE9cup\xE9rer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affich\xE9 dans le menu d\xE9roulant des projets.\n\n**2. Ajouter les param\xE8tres** \xE0 la suite, chacun pr\xE9c\xE9d\xE9 de `&` :\n\n| Param\xE8tre | Valeurs | Effet |\n|---|---|---|\n| `projet` | code du projet, par exemple `MIGR` | Projet ouvert. D\xE9j\xE0 pr\xE9sent dans l'adresse copi\xE9e. |\n| `vue` | `gantt`, `graphe` ou `kanban` | Vue affich\xE9e \xE0 l'ouverture. |\n| `embed` | `1` | Affiche la vue seule, en lecture : pas d'en-t\xEAte, ni glisser, ni cr\xE9ation. Pour un Google Site. |\n| `niveaux` | `1` \xE0 `6`, ou `tous` | Niveaux d\xE9pli\xE9s dans le Gantt : `1` = lots seuls. |\n| `zoom` | `jour`, `semaine`, `mois`, `trimestre` ou `annee` | \xC9chelle de temps du Gantt. |\n| `carte` | identifiant d'une carte | Ouvre directement la fiche de cette carte. C'est le lien de l'e-mail \xAB carte confi\xE9e \xBB. |\n\n`niveaux` et `zoom` valent \xE0 l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom, et ses propres r\xE9glages ne sont pas modifi\xE9s. L'ordre des param\xE8tres n'a pas d'importance. Exemples :\n\n- planning des lots sur l'ann\xE9e, \xE0 envoyer par e-mail : `\u2026/exec?projet=MIGR&vue=gantt&niveaux=1&zoom=annee` ;\n- Gantt \xE0 int\xE9grer dans un Google Site : `\u2026/exec?projet=MIGR&vue=gantt&embed=1&niveaux=2&zoom=trimestre` ;\n- graphe des d\xE9pendances int\xE9gr\xE9 : `\u2026/exec?projet=MIGR&vue=graphe&embed=1`.\n\n**3. L'int\xE9grer dans un Google Site**\n\n1. Dans Google Sites, **Ins\xE9rer \u203A Int\xE9grer \u203A Par URL**, colle le lien avec `&embed=1`, puis **Ins\xE9rer**.\n2. Agrandis le cadre aux poign\xE9es : le Gantt prend toute la place disponible.\n3. Pour un bouton plein \xE9cran, **Ins\xE9rer \u203A Bouton**, avec le m\xEAme lien **sans** `&embed=1` (l'appli compl\xE8te, sur le Gantt) ou avec (le Gantt seul, en grand). Il s'ouvre dans un nouvel onglet.\n\nDans le cadre, un clic sur une barre ouvre la fiche en lecture, et le lien **Ouvrir dans MyAssistant \u2197** ouvre l'appli compl\xE8te dans un onglet.\n\n**Qui voit le planning ?**\n\n- Le planning est \xE0 jour \xE0 chaque affichage : l'appli lit le classeur du projet avec le compte de la personne qui regarde. Il faut donc \xEAtre connect\xE9 \xE0 son compte Google professionnel.\n- Par d\xE9faut, seuls les **membres du projet** le voient. Les autres voient un cadre qui indique qu'ils n'ont acc\xE8s \xE0 aucun projet.\n- Pour que tout le domaine le voie, y compris des personnes non inscrites, un administrateur de l'application coche **Lecture par tout le domaine** dans l'administration du projet (voir **Projets** plus bas). Le lien n'ouvre alors jamais que de la lecture : `embed=1` ou non, un non-membre ne peut rien modifier.\n- La premi\xE8re fois, Google demande \xE0 chacun d'autoriser l'appli. Dans un cadre, cet \xE9cran peut ne pas s'afficher : ouvre une fois l'appli dans un onglet (lien **Ouvrir dans MyAssistant \u2197** ou bouton plein \xE9cran), accepte, puis recharge la page du Site.\n- Si le cadre reste vide ou demande une connexion, c'est souvent qu'il y a plusieurs comptes Google ouverts dans le navigateur : ouvre le Site dans une fen\xEAtre o\xF9 seul le compte professionnel est connect\xE9.\n\n## Le graphe des d\xE9pendances\n\nLa vue **Graphe** montre les t\xE2ches au planning et leurs liens, comme le diagramme de r\xE9seau de MS Project. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.\n\n- Chaque n\u0153ud montre le titre, les dates, la dur\xE9e, le porteur et l'avancement. Les jalons ont leur propre forme. Les t\xE2ches parentes sont masqu\xE9es ; un lien pos\xE9 sur une t\xE2che parente est dessin\xE9 \xE0 part.\n- Le **chemin critique** est en rouge, avec le nombre de t\xE2ches critiques.\n- **Extr\xE9mit\xE9s ouvertes** entoure les t\xE2ches sans pr\xE9c\xE9dente ou sans suivante : c'est l'outil pour v\xE9rifier la logique du planning. Les compteurs indiquent les t\xE2ches sans pr\xE9c\xE9dente, sans suivante et sans aucun lien.\n- **Disposition** : *Rangs* aligne les t\xE2ches en colonnes dans l'ordre des d\xE9pendances ; *Libre* laisse les n\u0153uds se placer d'eux-m\xEAmes, et on peut les d\xE9placer \xE0 la souris.\n- **Ajuster** montre tout le graphe ; la molette zoome, le glisser d\xE9place la vue.\n- Avec un filtre, une pr\xE9c\xE9dente ou une suivante hors filtre reste visible, gris\xE9e.\n- **Image PNG** enregistre le graphe tel qu'il est affich\xE9.\n- Un clic sur un n\u0153ud ouvre la fiche de la carte.\n- **Tracer un lien** (si tu modifies le projet) : glisse d'une t\xE2che vers sa t\xE2che suivante, puis choisis le type et le d\xE9calage, comme dans le Gantt. Les liens en double, les boucles et les liens entre une t\xE2che et sa parente sont refus\xE9s. On peut encha\xEEner plusieurs liens ; **\xC9chap** ou un nouveau clic sur le bouton arr\xEAte le trac\xE9.\n- Un clic sur une **fl\xE8che** ouvre la fiche de la t\xE2che suivante, rubrique **D\xE9pendances** d\xE9pli\xE9e : c'est l\xE0 qu'on change le type ou le d\xE9calage, ou qu'on retire le lien. Pour un lien en pointill\xE9, c'est la fiche de la t\xE2che qui porte le lien, parfois la t\xE2che parente.\n\n## T\xE2ches r\xE9currentes\n\nLe champ **R\xE9currence** d'une carte cr\xE9e une s\xE9rie, comme dans MS Project : chaque occurrence devient une **sous-t\xE2che dat\xE9e** (\xAB Titre 1 \xBB, \xAB Titre 2 \xBB\u2026).\n\n- Rythme : **quotidien** (tous les N jours travaill\xE9s), **hebdomadaire** (toutes les N semaines, les jours coch\xE9s) ou **mensuel** (tous les N mois).\n- **\xC0 partir du** : date de la premi\xE8re occurrence ; **Dur\xE9e de chaque occurrence** en jours.\n- Fin obligatoire : **apr\xE8s N occurrences** ou **le** une date donn\xE9e ; 100 occurrences au plus.\n- Modifier la s\xE9rie r\xE9g\xE9n\xE8re les occurrences pas encore commenc\xE9es ; celles commenc\xE9es ou termin\xE9es sont gard\xE9es.\n- Google Tasks ne re\xE7oit que les occurrences des 7 prochains jours.\n- Une t\xE2che au sixi\xE8me et dernier niveau ne peut pas porter de r\xE9currence (ses occurrences seraient un septi\xE8me niveau).\n\n## Mod\xE8les de t\xE2ches\n\nUn mod\xE8le est une carte, ou une branche de t\xE2ches, r\xE9utilisable dans le m\xEAme projet : une d\xE9cision, un risque, la checklist d'une mise en production\u2026\n\n- **Cr\xE9er un mod\xE8le** : dans **+ Nouvelle carte**, remplis la carte puis coche **Enregistrer seulement comme mod\xE8le** en bas : aucune carte n'est ajout\xE9e au projet. Pour une branche avec ses sous-t\xE2ches, ouvre une carte existante et clique sur **Enregistrer comme mod\xE8le** en bas de sa fiche.\n- **Utiliser un mod\xE8le** : dans **+ Nouvelle carte**, choisis-le dans la liste **Mod\xE8le** en haut. Le formulaire se pr\xE9-remplit (titre, tags, porteurs, champs personnalis\xE9s, description) et tu peux tout retoucher avant **Cr\xE9er**. Les sous-t\xE2ches du mod\xE8le sont cr\xE9\xE9es avec la carte, sous la carte parente choisie.\n- Un mod\xE8le retient aussi ses **champs affich\xE9s** : retire avec **\xD7** ceux qui ne servent pas (par exemple, pour une d\xE9cision, ne garder que Type, Statut d\xE9cision et D\xE9cid\xE9 par). Les cartes cr\xE9\xE9es depuis lui n'affichent que ceux-l\xE0, et **Afficher un champ\u2026** en remet un au besoin.\n- La copie est remise \xE0 \xAB \xC0 faire \xBB et ne reprend ni la r\xE9currence ni le lien Google Tasks. Si le mod\xE8le a des dates, elles sont d\xE9cal\xE9es en jours travaill\xE9s pour commencer au **d\xE9but** (ou \xE0 l'**\xE9ch\xE9ance**) saisi, sinon aujourd'hui.\n- Un mod\xE8le ne se modifie pas en place : cr\xE9e une carte depuis lui, modifie-la, enregistre-la comme nouveau mod\xE8le, puis choisis l'ancien dans la liste et clique sur **Retirer ce mod\xE8le**. Les cartes d\xE9j\xE0 cr\xE9\xE9es ne changent pas.\n\n## Google Tasks\n\nChacun synchronise **ses propres** listes Google Tasks avec les projets o\xF9 il est \xE9diteur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni \xAB \xC0 trier \xBB, ni la synchro automatique : il ne pourrait rien \xE9crire dans un projet. S'il perd ses derniers droits d'\xE9diteur, sa synchro automatique se coupe d'elle-m\xEAme.\n\n### Synchroniser\n\n- Le bouton **Google Tasks** de l'en-t\xEAte lance une synchro, puis affiche ce qui est arriv\xE9.\n- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 30 minutes, du lundi au vendredi de 7 h \xE0 20 h, m\xEAme navigateur ferm\xE9. Le bouton, lui, marche \xE0 toute heure.\n\n### Ce qui est synchronis\xE9\n\n- **Une liste Google au nom d'un projet** (son nom ou son code, sans tenir compte des majuscules ni des accents) est rang\xE9e dans ce projet : chaque t\xE2che ouverte y devient une carte. Une liste qui correspond \xE0 plusieurs projets est ignor\xE9e.\n- **Tes cartes ouvertes sans sous-t\xE2che** sont envoy\xE9es dans une seule liste Google, **\xAB MyAssistant \xBB**, avec le code du projet devant le titre (`[MIGR] Relancer Fran\xE7ois`). L'application reste ma\xEEtre du titre et de l'\xE9ch\xE9ance.\n- **Termin\xE9 / pas termin\xE9** se synchronise dans les deux sens : le c\xF4t\xE9 modifi\xE9 en dernier l'emporte.\n- Une carte venue d'un mail Gmail garde le lien vers ce mail (**Origine**).\n- Une carte supprim\xE9e dans l'application n'est jamais r\xE9import\xE9e.\n\n### \u{1F4E5} \xC0 trier\n\nLes t\xE2ches ouvertes de tes autres listes Google attendent dans **\xC0 trier** (le compteur s'affiche dans l'en-t\xEAte). Pour chacune :\n\n- **Ranger** : choisis un projet et, si tu veux, un lot ; la t\xE2che devient une carte li\xE9e \xE0 Google Tasks.\n- **Rattacher\u2026** : lie la t\xE2che Google \xE0 une carte qui existe d\xE9j\xE0. L'application garde son titre et son \xE9ch\xE9ance ; les notes de la t\xE2che Google deviennent un commentaire.\n- **Ignorer** : ne plus la proposer (elle reste dans Google Tasks).\n\nApr\xE8s une synchro, la section **Import\xE9es dans un projet** liste les t\xE2ches rang\xE9es d'office. **Ignorer** les retire du projet sans les toucher dans Google ; elles passent alors dans \xAB \xC0 trier \xBB pour \xEAtre rang\xE9es ailleurs.\n\n## Administration\n\nLe bouton **\u2699 Administration** appara\xEEt pour un administrateur de l'application ou d'au moins un projet. Le menu de gauche liste tes projets, puis les r\xE9glages de l'application.\n\n### R\xF4les\n\n| R\xF4le | Peut\u2026 |\n|---|---|\n| Administrateur de l'application | Tout g\xE9rer : cr\xE9er des projets, inscrire des utilisateurs, mettre \xE0 jour les classeurs. Voit tous les projets. |\n| Admin du projet | G\xE9rer les membres, tags, champs personnalis\xE9s et jours travaill\xE9s du projet, et modifier ses cartes. |\n| \xC9diteur | Cr\xE9er et modifier les cartes du projet, y ranger ses Google Tasks. |\n| Lecteur | Consulter le projet, sans rien modifier. Sur un projet ouvert \xE0 tout le domaine, toute personne du domaine est lectrice, m\xEAme non inscrite. |\n\nLes droits r\xE9els sont des **partages Drive** : chaque projet est un classeur Google Sheets, partag\xE9 en modification avec ses admins et \xE9diteurs, en lecture avec ses lecteurs.\n\n### Projets\n\n- **Cr\xE9er le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est cr\xE9\xE9 dans le m\xEAme dossier que le classeur central.\n- **Membres** : inscris un utilisateur actif avec son r\xF4le. Le r\xF4le est aussi appliqu\xE9 au partage Drive du classeur ; retirer un membre retire le partage. Google n'envoie plus son e-mail de partage : coche **Envoyer une invitation** pour que le nouveau membre re\xE7oive, de ta part, un e-mail avec le projet, son r\xF4le et le lien direct vers l'appli (en fran\xE7ais et en anglais). Case d\xE9coch\xE9e, aucun e-mail ne part ; un changement de r\xF4le n'en envoie pas. Si ton compte n'a pas encore autoris\xE9 l'envoi d'e-mails, le membre n'est pas inscrit : un bandeau propose **Autoriser l'envoi d'e-mails**, accepte l'\xE9cran Google puis clique de nouveau sur **Ajouter**.\n- **Tags** : les tags propos\xE9s sur les cartes, avec leur couleur. Un tag retir\xE9 reste sur les cartes qui l'ont d\xE9j\xE0.\n- **Champs personnalis\xE9s** : texte, nombre, date, liste ou case \xE0 cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ cr\xE9\xE9 ; un champ retir\xE9 garde ses valeurs dans le classeur mais n'est plus affich\xE9.\n- **Jours travaill\xE9s** : les jours de la semaine qui comptent dans les dur\xE9es et les d\xE9calages. Les dates d\xE9j\xE0 pos\xE9es ne bougent pas ; le changement compte \xE0 la prochaine modification du planning.\n- **Lecture par tout le domaine** (administrateur de l'application) : toute personne du domaine peut consulter le projet en lecture, sans \xEAtre inscrite, par exemple dans un Gantt int\xE9gr\xE9 \xE0 un Google Site. Le classeur du projet et le classeur central passent en \xAB Toute personne du domaine disposant du lien \xBB, en lecture : personne ne re\xE7oit d'e-mail, mais qui a le lien peut aussi ouvrir le classeur brut. Un utilisateur d\xE9sactiv\xE9 reste exclu. D\xE9cocher remet le partage \xAB Restreint \xBB.\n- **Ouvrir le classeur** et **Ouvrir le tableau** m\xE8nent au Google Sheet et au Kanban du projet.\n\n### Application\n\n- **Utilisateurs** : les personnes qui peuvent utiliser l'application, avec leur r\xF4le (Administrateur ou Membre) et leur \xE9tat (actif ou non). Un membre ne voit que les projets o\xF9 il est inscrit.\n- **Mod\xE8le des classeurs** : apr\xE8s une mise \xE0 jour de l'application, **V\xE9rifier les classeurs** liste ceux qui ont du retard et **Tout mettre \xE0 jour** ajoute les colonnes et onglets manquants. Rien n'est jamais supprim\xE9. Un classeur est aussi mis \xE0 jour \xE0 son ouverture.\n\n### Premi\xE8re installation\n\nAu tout premier lancement, la personne qui a d\xE9ploy\xE9 l'application choisit le **classeur central** (liste des utilisateurs et registre des projets) : en cr\xE9er un nouveau, ou reprendre un Google Sheet existant, par exemple dans le Drive partag\xE9. Elle devient administratrice de l'application. Les autres personnes y acc\xE8dent une fois ajout\xE9es comme utilisateurs ; rien n'est partag\xE9 avant.\n\n## Astuces et d\xE9pannage\n\n- **Je ne vois aucun projet** : demande \xE0 un administrateur de t'inscrire comme membre d'un projet.\n- **Une modification n'appara\xEEt pas** : attends la fin de la pastille \xAB Enregistrement\u2026 \xBB, puis recharge la page.\n- **Apr\xE8s une mise \xE0 jour de l'application**, si l'\xE9cran semble ancien : patiente une \xE0 deux minutes, puis recharge avec **Ctrl+F5**. Le num\xE9ro de build (commit et date) est affich\xE9 en bas du menu de ton avatar, et \xE0 c\xF4t\xE9 du titre de l'administration : compare-le au dernier commit de la branche principale pour savoir si la bonne version est d\xE9ploy\xE9e.\n- **Ce qui a chang\xE9** : l'entr\xE9e \xAB Nouveaut\xE9s \xBB du menu de ton avatar liste les \xE9volutions r\xE9centes, jour par jour. Un point bleu sur l'avatar signale qu'il y en a depuis ta derni\xE8re visite ; les lignes concern\xE9es sont surlign\xE9es.\n- **Le Gantt ou le graphe ne s'affiche pas** : ces vues chargent une biblioth\xE8que depuis Internet ; un bloqueur de publicit\xE9 ou le r\xE9seau peut l'emp\xEAcher.\n- **Les donn\xE9es sont dans Google Sheets** : chaque projet a son classeur (onglets Tasks, Members, Tags, Activity, Versions, Fields). \xC9vite de le modifier \xE0 la main pendant que l'application travaille.\n- Les pr\xE9f\xE9rences d'affichage (vue, tri, sous-t\xE2ches, zoom, couleur, niveaux) sont propres \xE0 chaque navigateur.\n";
 
   // src/ui/help.css
   var help_default2 = "/* Guide d'utilisation (help.md) : panneau dans l'appli et page ?page=aide. */\n.help-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 16px; font-weight: 700; text-decoration: none; }\n.modal.modal-help { max-width: 1060px; width: 96vw; height: 90vh; display: flex; flex-direction: column; }\n.modal-help .modal-header h2 { font-size: 18px; margin: 0; }\n.help-head-actions { display: flex; align-items: center; gap: 14px; }\n.help-head-actions a { color: #0c66e4; font-size: 13px; text-decoration: none; }\n.help-head-actions a:hover { text-decoration: underline; }\n.help-layout { flex: 1; min-height: 0; display: flex; gap: 24px; }\n.help-toc { flex: 0 0 210px; overflow-y: auto; border-right: 1px solid #dcdfe4; padding-right: 12px; display: flex; flex-direction: column; gap: 2px; }\n.help-toc a { display: block; padding: 5px 8px; border-radius: 6px; color: #44546f; font-size: 13px; text-decoration: none; }\n.help-toc a:hover { background: #f1f2f4; color: #172b4d; }\n.help-toc a.active { background: #e9f2ff; color: #0c66e4; font-weight: 600; }\n.help-doc { flex: 1; min-width: 0; overflow-y: auto; padding-right: 8px; color: #172b4d; font-size: 14px; line-height: 1.55; }\n.help-doc h1 { font-size: 22px; margin: 0 0 10px; }\n.help-doc h2 { font-size: 18px; margin: 28px 0 8px; padding-top: 12px; border-top: 1px solid #dcdfe4; }\n.help-doc h3 { font-size: 15px; margin: 18px 0 6px; }\n.help-doc h4 { font-size: 14px; margin: 14px 0 4px; }\n.help-doc p { margin: 0 0 10px; }\n.help-doc ul, .help-doc ol { margin: 0 0 10px; padding-left: 22px; }\n.help-doc li { margin: 3px 0; }\n.help-doc li > ul, .help-doc li > ol { margin: 3px 0 0; }\n.help-doc code { background: #f1f2f4; border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }\n.help-doc a { color: #0c66e4; }\n.help-doc table { border-collapse: collapse; width: 100%; margin: 4px 0 14px; font-size: 13px; }\n.help-doc th, .help-doc td { border: 1px solid #dcdfe4; padding: 6px 10px; text-align: left; vertical-align: top; }\n.help-doc th { background: #f7f8f9; font-weight: 600; }\n.help-doc td:first-child { white-space: nowrap; font-weight: 500; }\n.help-tip { background: #e9f2ff; border-left: 3px solid #0c66e4; border-radius: 4px; padding: 8px 12px; margin: 0 0 12px; }\n@media (max-width: 760px) {\n  .help-toc { display: none; }\n  .help-doc td:first-child { white-space: normal; }\n}\n\n/* Page autonome (?page=aide), ouverte dans un onglet. */\n.help-page { height: 100vh; display: flex; flex-direction: column; }\n.help-page header { display: flex; align-items: center; justify-content: space-between; }\n.help-page .help-layout { flex: 1; min-height: 0; max-width: 1100px; width: calc(100% - 32px); margin: 16px auto; padding: 20px; box-sizing: border-box; background: #fff; border-radius: 12px; }\n/* Nouveaut\xE9s (ui/releases.md) : une colonne, lignes arriv\xE9es depuis la derni\xE8re visite marqu\xE9es. */\n.modal.modal-releases { max-width: 760px; }\n.modal-releases .help-doc h2:first-of-type { border-top: none; margin-top: 12px; }\n.help-doc li.release-new { background: #e9f2ff; border-radius: 4px; padding: 2px 6px; margin-left: -6px; }\n.user-menu-releases { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 8px; padding: 6px 0; border: none; background: none; color: #0c66e4; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }\n.user-menu-releases:hover { text-decoration: underline; }\n.releases-dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: #0c66e4; }\n.user-menu-releases.has-news .releases-dot { display: inline-block; }\n.user-anchor.has-news::after { content: ''; position: absolute; top: -1px; right: -1px; width: 10px; height: 10px; border-radius: 50%; background: #0c66e4; box-shadow: 0 0 0 2px #fff; pointer-events: none; }\n";
@@ -10828,7 +11171,7 @@ boot();
 `;
 
   // src/ui/releases.md
-  var releases_default = "Ce qui a chang\xE9 dans l'application, du plus r\xE9cent au plus ancien, avec entre parenth\xE8ses le num\xE9ro de chaque modification. Les lignes surlign\xE9es sont arriv\xE9es depuis ta derni\xE8re visite.\n\n## 29 octobre 2026\n\n- **Versions du planning fa\xE7on Onshape** : \xAB Afficher \xBB ouvre une version fig\xE9e dans le Gantt, en lecture seule, et le bas de la fen\xEAtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre t\xE2ches sont d\xE9sormais fig\xE9s eux aussi. (#255)\n\n## 28 octobre 2026\n\n- **Premi\xE8re ouverture plus simple** : l'e-mail d'invitation pr\xE9vient que Google demandera des autorisations et explique pourquoi ; juste apr\xE8s les avoir accept\xE9es, l'appli r\xE9essaie seule au lieu d'obliger \xE0 recharger la page. (#254)\n- **Aide : partager le Gantt par un lien** : tous les param\xE8tres du lien (projet, vue, niveaux, zoom, carte, int\xE9gration), l'int\xE9gration dans un Google Site avec un bouton plein \xE9cran, et qui peut voir le planning. (#253)\n- **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autoris\xE9 l'appli \xE0 envoyer des e-mails (invitation, carte confi\xE9e), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)\n- **Nouveaut\xE9s** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arriv\xE9 depuis ta derni\xE8re visite. (#251)\n- **E-mails mis en forme** : l'invitation et le message \xAB carte confi\xE9e \xBB ont une pr\xE9sentation soign\xE9e (couleur du projet, \xE9ch\xE9ance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)\n- **Carte confi\xE9e \xE0 quelqu'un** : quand tu d\xE9signes un nouveau responsable depuis l'annuaire, il re\xE7oit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)\n- **Num\xE9ro de build** affich\xE9 en bas du menu de ton avatar et \xE0 c\xF4t\xE9 du titre de l'administration, pour v\xE9rifier que la bonne version est d\xE9ploy\xE9e. (#248)\n- **Partage sans e-mail de Google** : ajouter un membre ne d\xE9clenche plus le message de partage de Google ; l'administrateur peut \xE0 la place envoyer une invitation avec le lien direct vers l'application. (#247)\n- **Projet ouvert en lecture \xE0 tout le domaine** : un administrateur peut rendre un projet consultable par tous, par exemple pour un Gantt int\xE9gr\xE9 dans un Google Site. (#246)\n- **Gantt int\xE9gr\xE9** : `&niveaux=` et `&zoom=` dans le lien fixent les niveaux d\xE9pli\xE9s et le zoom \xE0 l'ouverture. (#245)\n- **Int\xE9gration dans Google Sites** : `?vue=gantt&embed=1` affiche le Gantt seul, en lecture, avec un lien vers l'application compl\xE8te. (#244)\n- **Synchro Google Tasks plus l\xE9g\xE8re** : automatique toutes les 30 minutes, en semaine de 7 h \xE0 20 h ; deux projets ne s'attendent plus l'un l'autre pendant un enregistrement. (#243)\n- **Correctif** : le tableau restait bloqu\xE9 sur \xAB Chargement\u2026 \xBB apr\xE8s la version pr\xE9c\xE9dente. (#241)\n\n## 27 octobre 2026\n\n- **Champs affich\xE9s par carte** : un \xD7 retire un champ personnalis\xE9 d'une carte, \xAB Afficher un champ\u2026 \xBB le remet ; un mod\xE8le garde sa liste et la transmet aux cartes cr\xE9\xE9es depuis lui. (#240)\n- **Mod\xE8le dans le formulaire de nouvelle carte** : la liste \xAB Mod\xE8le \xBB pr\xE9remplit la carte, et \xAB Enregistrer seulement comme mod\xE8le \xBB cr\xE9e un mod\xE8le sans carte. (#239)\n- **Six niveaux** de sous-t\xE2ches au lieu de quatre. (#238)\n- **Graphe** : \xAB Tracer un lien \xBB relie deux t\xE2ches \xE0 la souris ; un clic sur une fl\xE8che ouvre la carte qui porte le lien. (#237)\n- **Champs personnalis\xE9s dans la carte** : section repliable, compteur de champs remplis, \xAB Masquer les vides \xBB. (#236)\n- **D\xE9pendances dans la carte** : une section avec les pr\xE9d\xE9cesseurs et les successeurs, chacun modifiable (\u270E) ou supprimable (\u{1F5D1}). (#233, #235)\n- **Liens h\xE9rit\xE9s d'une t\xE2che parente** affich\xE9s dans la carte, avec un lien vers la carte parente pour les retirer. (#234)\n- **Graphe** : au survol, un lien indique la t\xE2che parente dont il vient. (#232)\n- **Google Tasks** masqu\xE9 pour qui ne modifie aucun projet (bouton, synchro automatique et \xAB \xC0 trier \xBB). (#231)\n- **Aide** : guide d'utilisation derri\xE8re le bouton \xAB ? \xBB. (#230)\n\n## 26 octobre 2026\n\n- **Vue Graphe** des d\xE9pendances, \xE0 c\xF4t\xE9 du Kanban et du Gantt : chemin critique en rouge, disposition en rangs ou libre, filtres appliqu\xE9s comme dans le Gantt. (#226, #227, #229)\n- **Mod\xE8les de t\xE2ches** : enregistrer une carte et ses sous-t\xE2ches comme mod\xE8le, puis en cr\xE9er des copies avec les dates d\xE9cal\xE9es. (#225)\n- **Champs personnalis\xE9s** par projet (texte, nombre, date, liste, case \xE0 cocher), d\xE9finis dans l'administration et utilisables dans la recherche avanc\xE9e. (#223)\n- **Gantt** : bouton pour masquer les colonnes de gauche. (#222)\n- **Correctif** : Ctrl + molette zoome le Gantt tout de suite. (#221)\n- **\xAB \xC0 trier \xBB** d\xE9file et affiche les titres en entier. (#220)\n- **\xAB \xC0 trier \xBB** : \xAB Rattacher\u2026 \xBB lie une t\xE2che Google \xE0 une t\xE2che existante du projet ; \xAB Ignorer \xBB sur une t\xE2che import\xE9e la renvoie dans \xAB \xC0 trier \xBB. (#219)\n";
+  var releases_default = "Ce qui a chang\xE9 dans l'application, du plus r\xE9cent au plus ancien, avec entre parenth\xE8ses le num\xE9ro de chaque modification. Les lignes surlign\xE9es sont arriv\xE9es depuis ta derni\xE8re visite.\n\n## 29 octobre 2026\n\n- **Versions et historique fa\xE7on Onshape** : le bouton \xAB Versions \xBB ouvre un panneau \xE0 c\xF4t\xE9 du Gantt, avec le graphe des versions. Un clic ouvre une version, \xAB Comparer \xBB (ou le clic droit) compare une Base en bleu \xE0 une Cible en rouge, avec la liste des diff\xE9rences, et \xAB Voir les changements \xBB r\xE9sume chaque version. (#256)\n- **Versions du planning fa\xE7on Onshape** : \xAB Afficher \xBB ouvre une version fig\xE9e dans le Gantt, en lecture seule, et le bas de la fen\xEAtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre t\xE2ches sont d\xE9sormais fig\xE9s eux aussi. (#255)\n\n## 28 octobre 2026\n\n- **Premi\xE8re ouverture plus simple** : l'e-mail d'invitation pr\xE9vient que Google demandera des autorisations et explique pourquoi ; juste apr\xE8s les avoir accept\xE9es, l'appli r\xE9essaie seule au lieu d'obliger \xE0 recharger la page. (#254)\n- **Aide : partager le Gantt par un lien** : tous les param\xE8tres du lien (projet, vue, niveaux, zoom, carte, int\xE9gration), l'int\xE9gration dans un Google Site avec un bouton plein \xE9cran, et qui peut voir le planning. (#253)\n- **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autoris\xE9 l'appli \xE0 envoyer des e-mails (invitation, carte confi\xE9e), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)\n- **Nouveaut\xE9s** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arriv\xE9 depuis ta derni\xE8re visite. (#251)\n- **E-mails mis en forme** : l'invitation et le message \xAB carte confi\xE9e \xBB ont une pr\xE9sentation soign\xE9e (couleur du projet, \xE9ch\xE9ance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)\n- **Carte confi\xE9e \xE0 quelqu'un** : quand tu d\xE9signes un nouveau responsable depuis l'annuaire, il re\xE7oit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)\n- **Num\xE9ro de build** affich\xE9 en bas du menu de ton avatar et \xE0 c\xF4t\xE9 du titre de l'administration, pour v\xE9rifier que la bonne version est d\xE9ploy\xE9e. (#248)\n- **Partage sans e-mail de Google** : ajouter un membre ne d\xE9clenche plus le message de partage de Google ; l'administrateur peut \xE0 la place envoyer une invitation avec le lien direct vers l'application. (#247)\n- **Projet ouvert en lecture \xE0 tout le domaine** : un administrateur peut rendre un projet consultable par tous, par exemple pour un Gantt int\xE9gr\xE9 dans un Google Site. (#246)\n- **Gantt int\xE9gr\xE9** : `&niveaux=` et `&zoom=` dans le lien fixent les niveaux d\xE9pli\xE9s et le zoom \xE0 l'ouverture. (#245)\n- **Int\xE9gration dans Google Sites** : `?vue=gantt&embed=1` affiche le Gantt seul, en lecture, avec un lien vers l'application compl\xE8te. (#244)\n- **Synchro Google Tasks plus l\xE9g\xE8re** : automatique toutes les 30 minutes, en semaine de 7 h \xE0 20 h ; deux projets ne s'attendent plus l'un l'autre pendant un enregistrement. (#243)\n- **Correctif** : le tableau restait bloqu\xE9 sur \xAB Chargement\u2026 \xBB apr\xE8s la version pr\xE9c\xE9dente. (#241)\n\n## 27 octobre 2026\n\n- **Champs affich\xE9s par carte** : un \xD7 retire un champ personnalis\xE9 d'une carte, \xAB Afficher un champ\u2026 \xBB le remet ; un mod\xE8le garde sa liste et la transmet aux cartes cr\xE9\xE9es depuis lui. (#240)\n- **Mod\xE8le dans le formulaire de nouvelle carte** : la liste \xAB Mod\xE8le \xBB pr\xE9remplit la carte, et \xAB Enregistrer seulement comme mod\xE8le \xBB cr\xE9e un mod\xE8le sans carte. (#239)\n- **Six niveaux** de sous-t\xE2ches au lieu de quatre. (#238)\n- **Graphe** : \xAB Tracer un lien \xBB relie deux t\xE2ches \xE0 la souris ; un clic sur une fl\xE8che ouvre la carte qui porte le lien. (#237)\n- **Champs personnalis\xE9s dans la carte** : section repliable, compteur de champs remplis, \xAB Masquer les vides \xBB. (#236)\n- **D\xE9pendances dans la carte** : une section avec les pr\xE9d\xE9cesseurs et les successeurs, chacun modifiable (\u270E) ou supprimable (\u{1F5D1}). (#233, #235)\n- **Liens h\xE9rit\xE9s d'une t\xE2che parente** affich\xE9s dans la carte, avec un lien vers la carte parente pour les retirer. (#234)\n- **Graphe** : au survol, un lien indique la t\xE2che parente dont il vient. (#232)\n- **Google Tasks** masqu\xE9 pour qui ne modifie aucun projet (bouton, synchro automatique et \xAB \xC0 trier \xBB). (#231)\n- **Aide** : guide d'utilisation derri\xE8re le bouton \xAB ? \xBB. (#230)\n\n## 26 octobre 2026\n\n- **Vue Graphe** des d\xE9pendances, \xE0 c\xF4t\xE9 du Kanban et du Gantt : chemin critique en rouge, disposition en rangs ou libre, filtres appliqu\xE9s comme dans le Gantt. (#226, #227, #229)\n- **Mod\xE8les de t\xE2ches** : enregistrer une carte et ses sous-t\xE2ches comme mod\xE8le, puis en cr\xE9er des copies avec les dates d\xE9cal\xE9es. (#225)\n- **Champs personnalis\xE9s** par projet (texte, nombre, date, liste, case \xE0 cocher), d\xE9finis dans l'administration et utilisables dans la recherche avanc\xE9e. (#223)\n- **Gantt** : bouton pour masquer les colonnes de gauche. (#222)\n- **Correctif** : Ctrl + molette zoome le Gantt tout de suite. (#221)\n- **\xAB \xC0 trier \xBB** d\xE9file et affiche les titres en entier. (#220)\n- **\xAB \xC0 trier \xBB** : \xAB Rattacher\u2026 \xBB lie une t\xE2che Google \xE0 une t\xE2che existante du projet ; \xAB Ignorer \xBB sur une t\xE2che import\xE9e la renvoie dans \xAB \xC0 trier \xBB. (#219)\n";
 
   // src/shared/markdown.ts
   function escapeHtml(s3) {
