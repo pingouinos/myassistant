@@ -98,11 +98,9 @@ const STRINGS = {
     'sort.due': 'Tri : échéance',
     'sort.order': 'Tri : ordre manuel',
     'task.new': '+ Nouvelle carte',
-    'template.save': 'Enregistrer comme modèle',
     'template.saveTitle': 'Copier cette carte et ses sous-tâches en modèle, réutilisable dans ce projet',
     'template.saved': 'Modèle « {title} » enregistré ({n} tâche(s)).',
     'template.pick': 'Modèle',
-    'template.blank': '(aucun)',
     'template.option': '{title} ({n} tâches)',
     'template.only': 'Enregistrer seulement comme modèle (sans créer de carte)',
     'template.onlyTitle': 'Le modèle apparaîtra dans la liste « Modèle » des prochaines cartes ; aucune carte n\'est ajoutée au projet.',
@@ -111,8 +109,32 @@ const STRINGS = {
     'template.confirmRemove': 'Retirer le modèle « {title} » ? Les cartes déjà créées depuis lui ne changent pas.',
     'template.removed': 'Modèle « {title} » retiré.',
     'template.created': '« {title} » créé depuis le modèle ({n} tâche(s)).',
-    'templates.space': 'Modèles',
-    'templates.spaceTitle': 'Modifier les modèles de tâches de ce projet : sous-tâches, dates, liens',
+    'template.choose': 'Choisir un modèle…',
+    'template.clear': 'Sans modèle',
+    'template.search': 'Rechercher un modèle…',
+    'taskMenu.title': 'Plus d\'actions',
+    'taskMenu.save': 'Enregistrer comme modèle…',
+    'taskMenu.apply': 'Appliquer un modèle…',
+    'taskMenu.manage': 'Modèles du projet…',
+    'templates.title.pick': 'Partir d\'un modèle',
+    'templates.title.apply': 'Appliquer un modèle',
+    'templates.title.save': 'Enregistrer comme modèle',
+    'templates.title.manage': 'Modèles du projet',
+    'templates.hint.pick': 'Le modèle pré-remplit la carte ; ses sous-tâches sont créées avec elle.',
+    'templates.hint.apply': 'Les sous-tâches du modèle sont ajoutées sous cette carte, datées à partir de son début.',
+    'templates.hint.save': '« {title} » et ses sous-tâches deviennent un nouveau modèle, ou remplacent un modèle existant.',
+    'templates.hint.manage': '« Modifier » ouvre le modèle dans l\'espace Modèles : Kanban, Gantt et fiches, comme dans le projet.',
+    'templates.saveNew': '+ Nouveau modèle « {title} »',
+    'templates.replace': 'Remplacer',
+    'templates.edit': 'Modifier',
+    'templates.count': '{n} tâches',
+    'templates.single': '1 tâche',
+    'templates.none': 'Aucun modèle dans ce projet pour l\'instant.',
+    'templates.noMatch': 'Aucun modèle ne correspond.',
+    'templates.confirmReplace': 'Remplacer le contenu du modèle « {template} » par « {title} » et ses sous-tâches ? Les cartes déjà créées depuis lui ne changent pas.',
+    'templates.replaced': 'Modèle « {template} » remplacé ({n} tâche(s)).',
+    'templates.applied': '{n} sous-tâche(s) ajoutée(s) sous « {title} ».',
+    'templates.noChildren': '« {title} » n\'a pas de sous-tâches à ajouter.',
     'templates.banner': 'Tu modifies les modèles de ce projet. Ces tâches ne sont ni dans le projet ni dans Google Tasks : « Modèle » sur une nouvelle carte en crée une copie.',
     'templates.back': 'Revenir au projet',
     'templates.new': '+ Nouveau modèle',
@@ -415,11 +437,9 @@ const STRINGS = {
     'sort.due': 'Sort: due date',
     'sort.order': 'Sort: manual order',
     'task.new': '+ New card',
-    'template.save': 'Save as template',
     'template.saveTitle': 'Copy this card and its subtasks as a template, reusable in this project',
     'template.saved': 'Template "{title}" saved ({n} task(s)).',
     'template.pick': 'Template',
-    'template.blank': '(none)',
     'template.option': '{title} ({n} tasks)',
     'template.only': 'Save only as a template (no card created)',
     'template.onlyTitle': 'The template will show in the "Template" list of the next cards; no card is added to the project.',
@@ -428,8 +448,32 @@ const STRINGS = {
     'template.confirmRemove': 'Remove the template "{title}"? Cards already created from it do not change.',
     'template.removed': 'Template "{title}" removed.',
     'template.created': '"{title}" created from the template ({n} task(s)).',
-    'templates.space': 'Templates',
-    'templates.spaceTitle': 'Edit this project\'s task templates: subtasks, dates, links',
+    'template.choose': 'Choose a template…',
+    'template.clear': 'No template',
+    'template.search': 'Search templates…',
+    'taskMenu.title': 'More actions',
+    'taskMenu.save': 'Save as template…',
+    'taskMenu.apply': 'Apply a template…',
+    'taskMenu.manage': 'Project templates…',
+    'templates.title.pick': 'Start from a template',
+    'templates.title.apply': 'Apply a template',
+    'templates.title.save': 'Save as template',
+    'templates.title.manage': 'Project templates',
+    'templates.hint.pick': 'The template pre-fills the card; its subtasks are created with it.',
+    'templates.hint.apply': 'The template\'s subtasks are added under this card, dated from its start.',
+    'templates.hint.save': '"{title}" and its subtasks become a new template, or replace an existing one.',
+    'templates.hint.manage': '"Edit" opens the template in the Templates space: Kanban, Gantt and cards, as in the project.',
+    'templates.saveNew': '+ New template "{title}"',
+    'templates.replace': 'Replace',
+    'templates.edit': 'Edit',
+    'templates.count': '{n} tasks',
+    'templates.single': '1 task',
+    'templates.none': 'No template in this project yet.',
+    'templates.noMatch': 'No template matches.',
+    'templates.confirmReplace': 'Replace the content of the template "{template}" with "{title}" and its subtasks? Cards already created from it do not change.',
+    'templates.replaced': 'Template "{template}" replaced ({n} task(s)).',
+    'templates.applied': '{n} subtask(s) added under "{title}".',
+    'templates.noChildren': '"{title}" has no subtasks to add.',
     'templates.banner': 'You are editing this project\'s templates. These tasks are neither in the project nor in Google Tasks: "Template" on a new card makes a copy.',
     'templates.back': 'Back to the project',
     'templates.new': '+ New template',
@@ -1154,17 +1198,13 @@ function setBoard(b) {
 function renderSpace() {
   if (templateSpace && !canEdit()) templateSpace = false;
   document.body.classList.toggle('templates-space', templateSpace);
-  const btn = document.getElementById('btnTemplatesSpace');
-  btn.hidden = !canEdit();
-  btn.classList.toggle('active', templateSpace);
-  btn.setAttribute('aria-pressed', String(templateSpace));
   document.getElementById('templatesBanner').hidden = !templateSpace;
   document.getElementById('btnNewTask').textContent = t(templateSpace ? 'templates.new' : 'task.new');
 }
 
 /** Passe du projet à ses modèles et retour : mêmes vues, mêmes fiches, autre jeu de tâches. */
 function setTemplateSpace(on) {
-  if (on === templateSpace || (on && !canEdit())) return;
+  if (on === templateSpace || (on && !canEdit())) return Promise.resolve();
   templateSpace = on;
   if (ganttMounted) unmountGantt();
   if (networkMounted) unmountNetwork();
@@ -1174,7 +1214,7 @@ function setTemplateSpace(on) {
   clearFilters();
   openedCards.clear();
   renderSpace();
-  loadBoard(true);
+  return loadBoard(true);
 }
 
 function setLoading(on) {
@@ -2340,7 +2380,7 @@ function fillTaskForm(task) {
   renderCustomFields(task);
   setFormDeps(task);
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
-  document.getElementById('btnSaveTemplate').hidden = !editing || ro || templateSpace;
+  renderTaskMenu(task);
   // Une tâche venue de Google Tasks qui n'a rien à faire dans ce projet : on la retire sans la supprimer dans Google.
   document.getElementById('btnRemoveTask').hidden = !editing || ro || !task.googleTaskLinked || descendantsOf(task.id).length > 0;
   document.getElementById('btnSaveTask').hidden = ro;
@@ -3678,19 +3718,168 @@ function renderImported() {
 
 // --- Modèles (D-034) ---------------------------------------------------------------
 
-async function saveCurrentAsTemplate() {
-  if (!currentTask || !canEdit()) return;
-  const btn = document.getElementById('btnSaveTemplate');
-  const n = 1 + descendantsOf(currentTask.id).length;
-  btn.disabled = true;
+/**
+ * Fenêtre des modèles, ouverte depuis le menu « ⋯ » d'une carte ou la liste
+ * « Modèle » d'une nouvelle carte (à la ClickUp). `mode` : 'pick' (nouvelle
+ * carte), 'apply' (sous-tâches d'un modèle sous la carte), 'save' (nouveau
+ * modèle ou remplacement d'un existant), 'manage' (modifier, retirer).
+ */
+let templateMode = 'manage';
+
+function openTemplates(mode) {
+  if (!canEdit()) return;
+  templateMode = mode;
+  closeTaskMenu();
+  document.getElementById('templateModalTitle').textContent = t('templates.title.' + mode);
+  const hint = mode === 'save' && currentTask ? t('templates.hint.save', { title: currentTask.title }) : t('templates.hint.' + mode);
+  document.getElementById('templateHint').textContent = hint;
+  const search = document.getElementById('templateSearch');
+  search.value = '';
+  renderTemplateList();
+  document.getElementById('templateModal').classList.add('active');
+  search.focus();
+}
+
+function closeTemplates() {
+  document.getElementById('templateModal').classList.remove('active');
+}
+
+function renderTemplateList() {
+  const q = document.getElementById('templateSearch').value.trim().toLowerCase();
+  const items = (board.templates || []).filter(x => !q || x.title.toLowerCase().indexOf(q) >= 0);
+  const box = document.getElementById('templateList');
+  const rows = [];
+  if (templateMode === 'save' && currentTask) {
+    rows.push(`<button type="button" class="tpl-row tpl-new" data-tpl-new="1"><span class="tpl-title">${escapeHtml(t('templates.saveNew', { title: currentTask.title }))}</span></button>`);
+  }
+  items.forEach(x => {
+    const count = x.count > 1 ? t('templates.count', { n: x.count }) : t('templates.single');
+    rows.push(`<div class="tpl-row" data-tpl="${escapeHtml(x.id)}">` +
+      `<button type="button" class="tpl-main" data-tpl-use="${escapeHtml(x.id)}"><span class="tpl-title">${escapeHtml(x.title)}</span><span class="tpl-count">${escapeHtml(count)}</span>` +
+      (templateMode === 'save' ? `<span class="tpl-action-hint">${escapeHtml(t('templates.replace'))}</span>` : '') + '</button>' +
+      `<button type="button" class="link-btn" data-tpl-edit="${escapeHtml(x.id)}">${escapeHtml(t('templates.edit'))}</button>` +
+      `<button type="button" class="link-btn tpl-del" data-tpl-del="${escapeHtml(x.id)}" title="${escapeHtml(t('template.removeThis'))}">×</button>` +
+      '</div>');
+  });
+  if (!items.length) rows.push(`<p class="tpl-empty">${escapeHtml(t((board.templates || []).length ? 'templates.noMatch' : 'templates.none'))}</p>`);
+  box.innerHTML = rows.join('');
+}
+
+/** Clic sur un modèle : son usage dépend de la façon dont la fenêtre a été ouverte. */
+async function useTemplate(id) {
+  const x = (board.templates || []).find(tpl => tpl.id === id);
+  if (!x) return;
+  if (templateMode === 'pick') { closeTemplates(); setPickedTemplate(x); return; }
+  if (templateMode === 'manage') { editTemplate(id); return; }
+  if (!currentTask) return;
+  const task = currentTask;
+  if (templateMode === 'save') {
+    if (!confirm(t('templates.confirmReplace', { template: x.title, title: task.title }))) return;
+    closeTemplates();
+    try {
+      board.templates = await run('replaceTemplate', currentCode, x.id, task.id);
+      showToast(t('templates.replaced', { template: x.title, n: 1 + descendantsOf(task.id).length }));
+    } catch (err) {
+      failure(err);
+    }
+    return;
+  }
+  // 'apply'
+  if (x.count < 2) { showToast(t('templates.noChildren', { title: x.title }), true); return; }
+  closeTemplates();
+  closeTask();
   try {
-    board.templates = await run('saveAsTemplate', currentCode, currentTask.id);
-    showToast(t('template.saved', { title: currentTask.title, n }));
+    const created = await run('applyTemplate', currentCode, x.id, task.id);
+    showToast(t('templates.applied', { n: created.filter(c => c.parentId && c.id !== task.id).length, title: task.title }));
+    loadBoard(false);
   } catch (err) {
     failure(err);
-  } finally {
-    btn.disabled = false;
   }
+}
+
+async function saveCurrentAsNewTemplate() {
+  if (!currentTask) return;
+  const task = currentTask;
+  closeTemplates();
+  try {
+    board.templates = await run('saveAsTemplate', currentCode, task.id);
+    showToast(t('template.saved', { title: task.title, n: 1 + descendantsOf(task.id).length }));
+  } catch (err) {
+    failure(err);
+  }
+}
+
+/** « Modifier » : l'espace Modèles, sur la fiche du modèle. */
+function editTemplate(id) {
+  closeTemplates();
+  closeTask();
+  if (templateSpace) { openTask(id); return; }
+  setTemplateSpace(true).then(() => openTask(id));
+}
+
+async function removeTemplate(id) {
+  const x = (board.templates || []).find(tpl => tpl.id === id);
+  if (!x || !confirm(t('template.confirmRemove', { title: x.title }))) return;
+  try {
+    board.templates = await run('deleteTemplate', currentCode, x.id);
+    if (document.getElementById('inputTemplate').value === x.id) setPickedTemplate(null);
+    renderTemplateList();
+    showToast(t('template.removed', { title: x.title }));
+  } catch (err) {
+    failure(err);
+  }
+}
+
+function wireTemplates() {
+  document.getElementById('btnCloseTemplates').addEventListener('click', closeTemplates);
+  document.getElementById('templateModal').addEventListener('click', e => { if (e.target.id === 'templateModal') closeTemplates(); });
+  document.getElementById('templateSearch').addEventListener('input', renderTemplateList);
+  document.getElementById('templateSearch').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const first = document.querySelector('#templateList [data-tpl-use]');
+    if (first) { e.preventDefault(); useTemplate(first.getAttribute('data-tpl-use')); }
+  });
+  document.getElementById('templateList').addEventListener('click', e => {
+    const el = e.target.closest('[data-tpl-new],[data-tpl-use],[data-tpl-edit],[data-tpl-del]');
+    if (!el) return;
+    if (el.hasAttribute('data-tpl-new')) saveCurrentAsNewTemplate();
+    else if (el.hasAttribute('data-tpl-edit')) editTemplate(el.getAttribute('data-tpl-edit'));
+    else if (el.hasAttribute('data-tpl-del')) removeTemplate(el.getAttribute('data-tpl-del'));
+    else useTemplate(el.getAttribute('data-tpl-use'));
+  });
+  document.getElementById('btnTaskMenu').addEventListener('click', e => {
+    e.stopPropagation();
+    const menu = document.getElementById('taskMenu');
+    if (menu.hidden) openTaskMenu(); else closeTaskMenu();
+  });
+  document.getElementById('taskMenu').addEventListener('click', e => {
+    const item = e.target.closest('[data-task-menu]');
+    if (item) openTemplates(item.getAttribute('data-task-menu'));
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#taskMenuWrap')) closeTaskMenu(); });
+  document.getElementById('btnPickTemplate').addEventListener('click', () => openTemplates('pick'));
+  document.getElementById('btnClearTemplate').addEventListener('click', () => setPickedTemplate(null));
+}
+
+/** Menu « ⋯ » : sur une carte existante, pour un éditeur, hors de l'espace Modèles. */
+function renderTaskMenu(task) {
+  document.getElementById('taskMenuWrap').hidden = !task.id || !canEdit() || templateSpace;
+  closeTaskMenu();
+}
+
+function openTaskMenu() {
+  const menu = document.getElementById('taskMenu');
+  const hasChildren = !!(currentTask && descendantsOf(currentTask.id).length);
+  // Appliquer ajoute des sous-tâches : il faut un modèle qui en a.
+  menu.querySelector('[data-task-menu="apply"]').disabled = !(board.templates || []).some(x => x.count > 1);
+  menu.querySelector('[data-task-menu="save"]').title = hasChildren ? t('template.saveTitle') : '';
+  menu.hidden = false;
+  document.getElementById('btnTaskMenu').setAttribute('aria-expanded', 'true');
+}
+
+function closeTaskMenu() {
+  document.getElementById('taskMenu').hidden = true;
+  document.getElementById('btnTaskMenu').setAttribute('aria-expanded', 'false');
 }
 
 /** Liste « Modèle » en tête d'une nouvelle carte (à la ClickUp) ; cachée sur une carte existante. */
@@ -3699,14 +3888,18 @@ function fillTemplatePick(editing) {
   document.getElementById('templatePickRow').hidden = !show;
   document.getElementById('templateOnlyRow').hidden = !show;
   document.getElementById('inputTemplateOnly').checked = false;
-  document.getElementById('btnRemoveTemplate').hidden = true;
   if (!show) return;
-  const items = board.templates || [];
-  const select = document.getElementById('inputTemplate');
-  select.innerHTML = `<option value="">${escapeHtml(t('template.blank'))}</option>` + items.map(x =>
-    `<option value="${escapeHtml(x.id)}">${escapeHtml(x.count > 1 ? t('template.option', { title: x.title, n: x.count }) : x.title)}</option>`).join('');
-  select.value = '';
-  select.disabled = !items.length;
+  document.getElementById('inputTemplate').value = '';
+  renderTemplatePick();
+}
+
+function renderTemplatePick() {
+  const x = pickedTemplate();
+  const btn = document.getElementById('btnPickTemplate');
+  btn.textContent = x ? (x.count > 1 ? t('template.option', { title: x.title, n: x.count }) : x.title) : t('template.choose');
+  btn.disabled = !(board.templates || []).length;
+  btn.title = btn.disabled ? t('templates.none') : '';
+  document.getElementById('btnClearTemplate').hidden = !x;
 }
 
 function pickedTemplate() {
@@ -3715,9 +3908,8 @@ function pickedTemplate() {
   return id ? (board.templates || []).find(x => x.id === id) || null : null;
 }
 
-/** Choisir un modèle pré-remplit le formulaire avec sa tâche racine ; « (aucun) » le vide. */
-function applyTemplatePick() {
-  const x = pickedTemplate();
+/** Choisir un modèle pré-remplit le formulaire avec sa tâche racine ; l'enlever le vide. */
+function setPickedTemplate(x) {
   const parentId = document.getElementById('inputParent').value;
   const base = x ? Object.assign({}, x.task, {
     id: '', state: 'Not started', progress: 0, series: null, occurrence: null, dependencies: [], googleTaskLinked: false
@@ -3725,21 +3917,8 @@ function applyTemplatePick() {
   base.parentId = parentId;
   fillTaskForm(base);
   document.getElementById('inputTemplate').value = x ? x.id : '';
-  document.getElementById('btnRemoveTemplate').hidden = !x;
+  renderTemplatePick();
   document.getElementById('inputTitle').focus();
-}
-
-async function removePickedTemplate() {
-  const x = pickedTemplate();
-  if (!x || !confirm(t('template.confirmRemove', { title: x.title }))) return;
-  try {
-    board.templates = await run('deleteTemplate', currentCode, x.id);
-    fillTemplatePick(false);
-    applyTemplatePick();
-    showToast(t('template.removed', { title: x.title }));
-  } catch (err) {
-    failure(err);
-  }
 }
 
 /**
@@ -4204,10 +4383,9 @@ function wireEvents() {
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
   document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
-  document.getElementById('btnTemplatesSpace').addEventListener('click', () => setTemplateSpace(!templateSpace));
+  wireTemplates();
   document.getElementById('btnTemplatesBack').addEventListener('click', () => setTemplateSpace(false));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));
-  document.getElementById('btnSaveTemplate').addEventListener('click', saveCurrentAsTemplate);
   document.getElementById('btnCfHideEmpty').addEventListener('click', toggleCfHideEmpty);
   document.getElementById('btnCfAdd').addEventListener('click', toggleCfAddRow);
   document.getElementById('inputCfShow').addEventListener('change', e => { const id = e.target.value; if (id) setFieldActive(id, true); });
@@ -4221,8 +4399,6 @@ function wireEvents() {
     prefs.cfClosed = !e.target.open;
     savePrefs();
   });
-  document.getElementById('inputTemplate').addEventListener('change', applyTemplatePick);
-  document.getElementById('btnRemoveTemplate').addEventListener('click', removePickedTemplate);
   document.getElementById('inputTemplateOnly').addEventListener('change', e => {
     document.getElementById('btnSaveTask').textContent = t(e.target.checked ? 'template.create' : 'action.create');
   });
@@ -4260,7 +4436,11 @@ function wireEvents() {
   }));
   document.getElementById('inputTitle').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveTask(); } });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.getElementById('taskModal').classList.contains('active')) closeTask();
+    if (e.key !== 'Escape') return;
+    // La fenêtre des modèles et le menu « ⋯ » passent devant la fiche : Échap les ferme d'abord.
+    if (document.getElementById('templateModal').classList.contains('active')) closeTemplates();
+    else if (!document.getElementById('taskMenu').hidden) closeTaskMenu();
+    else if (document.getElementById('taskModal').classList.contains('active')) closeTask();
   });
 }
 

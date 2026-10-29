@@ -840,6 +840,12 @@ sont moins lisibles directement dans le Sheet.
   (`'templates'`) qui ouvre `TaskRepository` sur les lignes `template` au lieu des autres :
   les deux espaces ne se voient jamais. Dans l'espace des modèles, pas d'e-mail aux porteurs
   ni de récurrence (refusée) ; versions et Google Tasks sont masqués.
+- Accès aux modèles à la ClickUp (2026-10-29, même jour) : plus de bouton dans la barre
+  d'outils. Un menu « ⋯ » dans la fiche ouvre une fenêtre de recherche des modèles pour
+  « Enregistrer comme modèle » (nouveau, ou `replaceTemplate` : le modèle garde son nom et
+  sa place), « Appliquer un modèle » (`applyTemplate` : les sous-tâches du modèle sous la
+  carte, datées depuis son début) et « Modèles du projet ». Dans cette liste, « Modifier »
+  ouvre l'espace Modèles sur la fiche du modèle ; c'est sa seule entrée.
 - Le modèle se choisit dans le formulaire de nouvelle carte, à la ClickUp (#239) : la liste
   « Modèle » pré-remplit le formulaire, la case « Enregistrer seulement comme modèle » crée un
   modèle sans carte ; le bouton « Depuis un modèle » de l'en-tête a disparu.

@@ -69,6 +69,25 @@ export interface CopyOptions {
 }
 
 /**
+ * Sous-tâches d'un modèle copiées sous une carte existante (« Appliquer un
+ * modèle ») : la copie de la branche sans sa racine, ses enfants directs
+ * rattachés à `opts.parentId` et rangés à partir de `opts.order`. Les dates
+ * suivent le même décalage que la branche entière.
+ */
+export function copyChildren(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[] {
+  const copy = copyBranch(branch, opts);
+  if (copy.length < 2) return [];
+  const rootId = copy[0].id;
+  let rank = opts.order;
+  return copy.slice(1).map(t => (t.parentId === rootId ? { ...t, parentId: opts.parentId, order: rank++ } : t));
+}
+
+/** Hauteur des sous-tâches d'une branche, sans sa racine (0 = aucune). */
+export function childrenHeight(branch: TaskEntity[]): number {
+  return Math.max(0, branchHeight(branch) - 1);
+}
+
+/**
  * Copie d'une branche : nouveaux IDs, liens remappés (ceux qui sortent de la
  * branche sont abandonnés), état remis à « Not started », sans lien Google ni
  * récurrence. Porteurs, tags, priorité, nature, description, liens, champs

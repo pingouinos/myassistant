@@ -46,8 +46,6 @@
       <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
     </div>
 
-    <button type="button" class="btn-filter btn-templates" id="btnTemplatesSpace" hidden aria-pressed="false" data-i18n-title="templates.spaceTitle"><span class="filter-icon">⧉</span><span data-i18n="templates.space"></span></button>
-
     <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
@@ -117,6 +115,15 @@
         <input type="text" id="inputTitle" class="title-input" maxlength="300" data-i18n-placeholder="placeholder.title">
         <a id="taskSourceLink" class="source-link-row" target="_blank" rel="noopener" hidden></a>
       </div>
+      <!-- Menu « ⋯ » de la fiche, à la ClickUp : modèles (D-034). -->
+      <div class="task-menu-wrap" id="taskMenuWrap" hidden>
+        <button type="button" class="modal-close task-menu-btn" id="btnTaskMenu" aria-haspopup="true" aria-expanded="false" data-i18n-title="taskMenu.title">⋯</button>
+        <div class="task-menu" id="taskMenu" role="menu" hidden>
+          <button type="button" role="menuitem" data-task-menu="save" data-i18n="taskMenu.save"></button>
+          <button type="button" role="menuitem" data-task-menu="apply" data-i18n="taskMenu.apply"></button>
+          <button type="button" role="menuitem" data-task-menu="manage" data-i18n="taskMenu.manage"></button>
+        </div>
+      </div>
       <button type="button" class="modal-close" id="btnCloseTask">&times;</button>
     </div>
     <div class="task-body modal-body">
@@ -124,9 +131,10 @@
         <input type="hidden" id="editTaskId" value="">
         <!-- Nouvelle carte : partir d'un modèle du projet, à la ClickUp (D-034). -->
         <div class="template-pick" id="templatePickRow" hidden>
-          <label for="inputTemplate" data-i18n="template.pick"></label>
-          <select id="inputTemplate"></select>
-          <button type="button" class="link-btn" id="btnRemoveTemplate" data-i18n="template.removeThis" hidden></button>
+          <label for="btnPickTemplate" data-i18n="template.pick"></label>
+          <input type="hidden" id="inputTemplate" value="">
+          <button type="button" class="btn-secondary template-pick-btn" id="btnPickTemplate"></button>
+          <button type="button" class="link-btn" id="btnClearTemplate" data-i18n="template.clear" hidden></button>
         </div>
         <div class="form-row form-row-3">
           <div class="form-group">
@@ -299,7 +307,6 @@
       <label class="check-row template-only" id="templateOnlyRow" data-i18n-title="template.onlyTitle" hidden><input type="checkbox" id="inputTemplateOnly"> <span data-i18n="template.only"></span></label>
       <button type="button" class="btn-secondary" id="btnRemoveTask" data-i18n="action.removeFromProject" data-i18n-title="action.removeFromProjectTitle" hidden></button>
       <button type="button" class="btn-danger" id="btnDeleteTask" data-i18n="action.delete" hidden></button>
-      <button type="button" class="btn-secondary" id="btnSaveTemplate" data-i18n="template.save" data-i18n-title="template.saveTitle" hidden></button>
       <button type="button" class="btn-secondary" id="btnCancelTask" data-i18n="action.cancel"></button>
       <button type="button" class="btn-primary" id="btnSaveTask" data-i18n="action.save"></button>
     </div>
@@ -323,6 +330,21 @@
       <h3 class="inbox-heading" data-i18n="inbox.title"></h3>
       <p class="hint" data-i18n="inbox.hint"></p>
       <div id="inboxBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modèles du projet : recherche, puis choisir, appliquer, remplacer, modifier ou retirer (D-034). -->
+<div class="modal-overlay" id="templateModal">
+  <div class="modal modal-templates" role="dialog" aria-labelledby="templateModalTitle">
+    <div class="modal-header">
+      <h2 id="templateModalTitle"></h2>
+      <button type="button" class="modal-close" id="btnCloseTemplates">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="templateSearch" class="tpl-search" data-i18n-placeholder="template.search" autocomplete="off">
+      <p class="tpl-hint" id="templateHint"></p>
+      <div class="tpl-list" id="templateList"></div>
     </div>
   </div>
 </div>

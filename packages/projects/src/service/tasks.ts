@@ -27,7 +27,7 @@ import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDa
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
 import { readFields } from './fields';
-import { NewTaskRow, branchOf, branchStart, copyBranch, fitsUnder } from '../model/templates';
+import { NewTaskRow, branchOf, branchStart, childrenHeight, copyBranch, copyChildren, fitsUnder } from '../model/templates';
 import { OwnerPerson, addedOwners } from '../shared/owners';
 import { projectRoleOf } from '../model/access';
 import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } from './notify';
@@ -684,6 +684,64 @@ export function saveAsTemplate(code: unknown, taskId: string): TemplateInfo[] {
       parentId: '', template: true, order: templates.filter(t => !t.parentId).length, by, newId: () => shortId('T'), cal
     }));
     return templateInfos(repo.findTemplates());
+  });
+}
+
+/**
+ * Remplace le contenu d'un modèle par une copie de la carte et de sa branche
+ * (« Remplacer un modèle existant », à la ClickUp) : le modèle garde son nom
+ * et sa place dans la liste, l'ancienne branche est retirée. Les cartes déjà créées
+ * depuis lui ne changent pas.
+ */
+export function replaceTemplate(code: unknown, templateId: string, taskId: string): TemplateInfo[] {
+  const { workbookId, cal } = editable(code);
+  return withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const old = branchOf(repo.findTemplates(), String(templateId || ''));
+    if (!old.length || old[0].parentId) throw new Error('Modèle introuvable.');
+    const branch = branchOf(repo.findAll(), String(taskId || ''));
+    if (!branch.length) throw new Error('Tâche introuvable.');
+    const by = me();
+    repo.updateMany(old.map(t => ({ id: t.id, status: 'deleted' as const, updatedBy: by })));
+    const rows = copyBranch(branch, { parentId: '', template: true, order: Number(old[0].order || 0), by, newId: () => shortId('T'), cal });
+    rows[0].title = old[0].title;
+    repo.insertManyWithId(rows);
+    return templateInfos(repo.findTemplates());
+  });
+}
+
+/**
+ * Ajoute sous une carte existante les sous-tâches d'un modèle (« Appliquer un
+ * modèle », à la ClickUp), dates décalées pour commencer au début (ou à
+ * l'échéance) de la carte, sinon aujourd'hui. La carte elle-même ne change
+ * pas, sauf « Au planning » si la branche ajoutée y est. Renvoie les tâches
+ * créées et celles mises au planning.
+ */
+export function applyTemplate(code: unknown, templateId: string, taskId: string): TaskPayload[] {
+  const { workbookId, cal } = editable(code);
+  return withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const branch = branchOf(repo.findTemplates(), String(templateId || ''));
+    if (!branch.length || branch[0].parentId) throw new Error('Modèle introuvable.');
+    if (branch.length < 2) throw new Error('Ce modèle n\'a pas de sous-tâches à ajouter.');
+    const { tasks, tree } = loadTree(repo);
+    const target = tree.byId.get(String(taskId || ''));
+    if (!target) throw new Error('Tâche introuvable.');
+    if (depthOf(tree, target.id) + childrenHeight(branch) > MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : les sous-tâches de ce modèle ne tiennent pas sous cette carte.`);
+    const host = tasks.find(t => t.id === target.id) as TaskEntity;
+    const start = branchStart(branch) ? host.start || host.due || today() : '';
+    const by = me();
+    const created = repo.insertManyWithId(copyChildren(branch, {
+      parentId: target.id, template: false, order: (tree.children.get(target.id) || []).length, by, newId: () => shortId('T'), cal, start
+    }));
+    const log = created.map(t => ({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+    if (created.some(t => t.parentId === target.id && t.inPlanning)) {
+      const after = buildTree(tasks.concat(created).map(t => toNode(toPayload(t))));
+      log.push(...applyPlanning(repo, tasks, planningChanges(after, target.id, true), by));
+    }
+    logChanges(workbookId, log);
+    const ids = new Set(created.map(t => t.id).concat(log.filter(l => l.change.field === 'inPlanning').map(l => l.taskId)));
+    return repo.findAll().filter(t => ids.has(t.id)).map(toPayload);
   });
 }
 
