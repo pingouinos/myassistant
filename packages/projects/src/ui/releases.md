@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 29 octobre 2026
+
+- **Versions du planning façon Onshape** : « Afficher » ouvre une version figée dans le Gantt, en lecture seule, et le bas de la fenêtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre tâches sont désormais figés eux aussi. (#255)
+
 ## 28 octobre 2026
 
 - **Première ouverture plus simple** : l'e-mail d'invitation prévient que Google demandera des autorisations et explique pourquoi ; juste après les avoir acceptées, l'appli réessaie seule au lieu d'obliger à recharger la page. (#254)
