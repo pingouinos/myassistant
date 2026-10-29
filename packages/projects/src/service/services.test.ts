@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session } from './workspace';
 import {
-  addComment, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, createTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
+  moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -604,6 +604,36 @@ describe('tasks', () => {
     ]);
     expect(getBoard(code).tasks.map(t => t.title).sort()).toEqual(['Exécuter', 'Préparer', 'Recette', 'Vraie tâche']);
     expect(listTemplates(code)).toMatchObject([{ id: root.id, count: 3 }]);
+  });
+
+  it('replaces a template from a card and applies its subtasks to an existing card, ClickUp style', () => {
+    const code = setUpProject();
+    everyDay(code);
+    gas.as(PAUL);
+    const T = 'templates' as const;
+    const first = createTemplate(code, { title: 'Décision' })[0];
+    const other = createTemplate(code, { title: 'Risque' })[1];
+    const lot = createTask(code, { title: 'Recette', inPlanning: true });
+    createTask(code, { title: 'Préparer', parentId: lot.id, inPlanning: true, start: '2026-11-02', end: '2026-11-03' });
+    createTask(code, { title: 'Exécuter', parentId: lot.id, inPlanning: true, start: '2026-11-04', end: '2026-11-04' });
+
+    // « Remplacer » : même nom, même place dans la liste, nouveau contenu, l'ancien retiré.
+    const list = replaceTemplate(code, first.id, lot.id);
+    expect(list.map(x => [x.title, x.count])).toEqual([['Décision', 3], ['Risque', 1]]);
+    expect(getBoard(code, T).tasks.map(t => t.title).sort()).toEqual(['Décision', 'Exécuter', 'Préparer', 'Risque']);
+    expect(() => replaceTemplate(code, 'nope', lot.id)).toThrow(/Modèle introuvable/);
+    expect(() => applyTemplate(code, other.id, lot.id)).toThrow(/pas de sous-tâches/);
+
+    // « Appliquer » : les sous-tâches sous la carte, datées à partir de son début.
+    const host = createTask(code, { title: 'Recette lot 2', start: '2026-12-07' });
+    const added = applyTemplate(code, list[0].id, host.id);
+    expect(added.filter(t => t.id !== host.id).map(t => [t.title, t.parentId, t.start, t.end])).toEqual([
+      ['Préparer', host.id, '2026-12-07', '2026-12-08'], ['Exécuter', host.id, '2026-12-09', '2026-12-09']
+    ]);
+    // Une branche au planning y emmène la carte.
+    expect(getBoard(code).tasks.find(t => t.id === host.id)).toMatchObject({ title: 'Recette lot 2', inPlanning: true });
+    gas.as(VERA);
+    expect(() => applyTemplate(code, list[0].id, host.id)).toThrow(/Lecture seule/);
   });
 
   it('creates a template straight from the new-card form, with no card in the project', () => {

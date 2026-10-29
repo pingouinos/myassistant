@@ -48,8 +48,8 @@ import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
-  addComment, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
-  listTemplates, moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
+  addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
+  listTemplates, moveTask, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
@@ -250,6 +250,12 @@ export const api = {
   },
   deleteTemplate(code: string, templateId: string): TemplateInfo[] {
     return deleteTemplate(code, templateId);
+  },
+  replaceTemplate(code: string, templateId: string, taskId: string): TemplateInfo[] {
+    return replaceTemplate(code, templateId, taskId);
+  },
+  applyTemplate(code: string, templateId: string, taskId: string): TaskPayload[] {
+    return applyTemplate(code, templateId, taskId);
   },
   listFields(code: string): FieldDef[] {
     return listFields(code);
