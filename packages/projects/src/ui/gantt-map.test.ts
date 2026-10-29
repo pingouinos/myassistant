@@ -30,6 +30,11 @@ interface GanttMap {
     summary: { baselineEnd: string; currentEnd: string; endShift: number; slipped: number; advanced: number; added: number; removed: number };
   };
   versionBoard(detail: unknown, board: unknown): unknown;
+  baselineFromBoard(board: unknown): Array<{ id: string; title: string; parentId: string; start: string; end: string; progress: number; milestone: boolean }>;
+  compareEntries(rows: Row[], baseline: unknown[], all: boolean): {
+    entries: Array<{ id: string; kind: string; reparented: boolean; baseEnd: string; end: string; endShift: number }>;
+    summary: { endShift: number; added: number; removed: number };
+  };
   computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
   levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
   addDaysIso(iso: string, n: number): string;
@@ -457,5 +462,36 @@ describe('versionBoard (version figée affichée dans le Gantt)', () => {
     expect(drift.byTask.B.endShift).toBe(4);
     expect(drift.byTask.A.status).toBe('same');
     expect(drift.summary.endShift).toBe(4);
+  });
+});
+
+describe('compareEntries (liste des différences façon Onshape)', () => {
+  const live = { today: '2026-03-01', maxDepth: 6, project: { workingDays: [1, 2, 3, 4, 5] }, tags: [], tasks: [], rollups: {} };
+  const t = (id: string, parentId: string, start: string, end: string, order: number) =>
+    ({ id, title: id, parentId, start, end, progress: 0, milestone: false, dependencies: [], order });
+  const v = (tasks: unknown[]) => ({ version: { id: 'V', name: 'V' }, tasks });
+  const base = [t('L', '', '2026-03-02', '2026-03-13', 1), t('A', 'L', '2026-03-02', '2026-03-06', 1), t('B', 'L', '2026-03-09', '2026-03-13', 2), t('X', '', '2026-03-02', '2026-03-03', 3)];
+  const target = [t('L', '', '2026-03-02', '2026-03-16', 1), t('A', 'L', '2026-03-02', '2026-03-06', 1), t('B', '', '2026-03-09', '2026-03-16', 2), t('N', 'L', '2026-03-02', '2026-03-02', 3)];
+
+  it('marque ≠, >, <, ⇅ et ne liste les identiques qu\'avec « tout lister »', () => {
+    const rows = M.mapBoard(M.versionBoard(v(target), live)).rows;
+    const res = M.compareEntries(rows, base, false);
+    const by = Object.fromEntries(res.entries.map(e => [e.id, e]));
+    expect(by.A).toBeUndefined();
+    expect(by.B.kind).toBe('changed');
+    expect(by.B.reparented).toBe(true);
+    expect(by.B.endShift).toBe(3);
+    expect(by.N.kind).toBe('target');
+    expect(by.X.kind).toBe('base');
+    expect(res.entries[res.entries.length - 1].id).toBe('X');
+    expect(M.compareEntries(rows, base, true).entries.find(e => e.id === 'A')!.kind).toBe('same');
+  });
+
+  it('prend le planning courant comme Base ou Cible', () => {
+    const board = { ...live, tasks: [{ id: 'A', parentId: '', title: 'A', inPlanning: true, start: '2026-03-02', end: '2026-03-06', order: 1, milestone: false }] };
+    const asBase = M.baselineFromBoard(board);
+    expect(asBase).toEqual([{ id: 'A', title: 'A', parentId: '', start: '2026-03-02', end: '2026-03-06', progress: 0, milestone: false }]);
+    const rows = M.mapBoard(M.versionBoard(v([t('A', '', '2026-03-02', '2026-03-09', 1)]), live)).rows;
+    expect(M.compareEntries(rows, asBase, false).entries[0].endShift).toBe(3);
   });
 });

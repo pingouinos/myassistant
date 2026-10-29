@@ -16,6 +16,8 @@
 //   window.ProjectsGantt.setBaseline(v);  // v = api_getVersion (version + tâches figées), null = fin de la comparaison
 //   window.ProjectsGantt.setView(v);      // affiche la version v (lecture seule) au lieu du planning courant, null = retour
 //                                         //   (opts.onStopView prévenu) ; avec setBaseline, compare deux versions quelconques
+//   window.ProjectsGantt.side();          // panneau latéral (à droite du Gantt) que client.js remplit : versions et historique
+//   window.ProjectsGantt.showTask(id);    // fait défiler jusqu'à la tâche et la sélectionne
 //   window.ProjectsGantt.unmount();
 //
 // Règles (D-030) : seules les tâches « Au planning » sont montrées, en arbre.
@@ -460,7 +462,12 @@
       var endShift = shiftDays(b.end, end);
       if (endShift > 0) slipped++;
       if (endShift < 0) advanced++;
-      byTask[r.id] = { baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift, status: startShift || endShift ? 'moved' : 'same' };
+      byTask[r.id] = {
+        baseStart: b.start, baseEnd: b.end, startShift: startShift, endShift: endShift,
+        status: startShift || endShift ? 'moved' : 'same',
+        // Rattachée ailleurs dans l'arbre (le ⇅ d'Onshape : présente des deux côtés, pas à la même place).
+        reparented: (b.parentId || '') !== (r.parent || '')
+      };
     });
     var removed = (baseline || []).filter(function (b) { return !seen[b.id]; });
     var baselineEnd = (baseline || []).reduce(function (m, b) { return b.end && b.end > m ? b.end : m; }, '');
@@ -505,6 +512,44 @@
       project: board && board.project,
       tags: (board && board.tags) || []
     };
+  }
+
+  /**
+   * Le planning courant vu comme une version (tâches figées) : pour le
+   * comparer à une version, dans un sens ou dans l'autre. Mêmes dates que
+   * le Gantt (mapBoard), parent = parent dans le Gantt.
+   */
+  function baselineFromBoard(board) {
+    return mapBoard(board).rows.map(function (r) {
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      return { id: r.id, title: r.text, parentId: r.parent || '', start: r.start, end: end, progress: r.progress, milestone: r.kind === 'milestone' };
+    });
+  }
+
+  /**
+   * Liste des différences, comme le panneau Compare d'Onshape : `changed`
+   * (≠, dates différentes), `base` (<, seulement dans la Base), `target` (>,
+   * seulement dans la Cible), `same` (identique, listée seulement avec
+   * `all`), et `reparented` (⇅) en plus. Dans l'ordre du Gantt de la Cible,
+   * les tâches retirées à la fin.
+   */
+  function compareEntries(rows, baseline, all) {
+    var drift = computeDrift(rows, baseline);
+    var out = [];
+    rows.forEach(function (r) {
+      var d = drift.byTask[r.id];
+      var end = r.unscheduled ? '' : (r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1));
+      var kind = d.status === 'added' ? 'target' : d.status === 'moved' ? 'changed' : 'same';
+      if (kind === 'same' && !d.reparented && !all) return;
+      out.push({
+        id: r.id, title: r.text, kind: kind, reparented: !!d.reparented,
+        baseStart: d.baseStart, baseEnd: d.baseEnd, start: r.start, end: end, endShift: d.endShift
+      });
+    });
+    drift.removed.forEach(function (b) {
+      out.push({ id: b.id, title: b.title, kind: 'base', reparented: false, baseStart: b.start, baseEnd: b.end, start: '', end: '', endShift: 0 });
+    });
+    return { entries: out, summary: drift.summary };
   }
 
   /**
@@ -723,10 +768,11 @@
       colDrift: 'Écart',
       driftDays: '{n} j',
       driftNew: 'nouv.',
-      driftNewTitle: 'Tâche absente de la version',
-      driftShiftTitle: 'Version : {start} → {end}',
-      driftSummary: 'Comparé à « {name} » : fin du projet {shift} ({from} → {to}) · {slipped} tâche(s) qui finissent plus tard · {added} ajoutée(s) · {removed} retirée(s)',
-      driftRemovedTitle: 'Plus au planning depuis la version : {list}',
+      driftNewTitle: 'Tâche absente de la Base',
+      driftShiftTitle: 'Base : {start} → {end}',
+      driftCurrent: 'planning actuel',
+      driftSummary: 'Base « {name} » (bleu) → Cible « {target} » (rouge) : fin du projet {shift} ({from} → {to}) · {slipped} tâche(s) qui finissent plus tard · {added} ajoutée(s) · {removed} retirée(s)',
+      driftRemovedTitle: 'Dans la Base seulement : {list}',
       driftStop: 'Arrêter la comparaison',
       empty: 'Aucune tâche au planning.',
       emptyHint: 'Coche « Au planning » sur une carte du Kanban, ou crée une tâche ici.',
@@ -820,10 +866,11 @@
       colDrift: 'Drift',
       driftDays: '{n} d',
       driftNew: 'new',
-      driftNewTitle: 'Task not in the version',
-      driftShiftTitle: 'Version: {start} → {end}',
-      driftSummary: 'Compared with "{name}": project end {shift} ({from} → {to}) · {slipped} task(s) finishing later · {added} added · {removed} removed',
-      driftRemovedTitle: 'No longer in the planning since the version: {list}',
+      driftNewTitle: 'Task not in the Base',
+      driftShiftTitle: 'Base: {start} → {end}',
+      driftCurrent: 'current planning',
+      driftSummary: 'Base "{name}" (blue) → Target "{target}" (red): project end {shift} ({from} → {to}) · {slipped} task(s) finishing later · {added} added · {removed} removed',
+      driftRemovedTitle: 'Only in the Base: {list}',
       driftStop: 'Stop comparing',
       empty: 'No task in the planning.',
       emptyHint: 'Tick "In planning" on a Kanban card, or create a task here.',
@@ -978,6 +1025,8 @@
     counterText: counterText,
     computeDrift: computeDrift,
     versionBoard: versionBoard,
+    baselineFromBoard: baselineFromBoard,
+    compareEntries: compareEntries,
     computeCriticalPath: computeCriticalPath,
     workCalendar: workCalendar,
     parseDep: parseDep,
@@ -1307,6 +1356,8 @@
       if (state.criticalPath && state.criticalPath.tasks[task.id]) c.push('pg-critical');
       if (row.lateOutside > 0) c.push('pg-late');
       if (row.done) c.push('pg-done');
+      var d = state.drift && state.drift.byTask[task.id];
+      if (d && (d.status !== 'same' || d.reparented)) c.push('pg-diff');
       return c.join(' ');
     };
     gantt.templates.link_class = function (link) {
@@ -1777,7 +1828,7 @@
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-view">' + esc(t('viewStop')) + '</button></div>' +
       '<div class="pg-drift-bar" hidden><span class="pg-drift-summary"></span>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="stop-compare">' + esc(t('driftStop')) + '</button></div>' +
-      '<div class="pg-chart"></div>' +
+      '<div class="pg-body"><div class="pg-chart"></div><aside class="pg-side" hidden></aside></div>' +
       '<div class="pg-empty" hidden>' +
         '<p class="pg-empty-title">' + esc(t('empty')) + '</p>' +
         '<p class="pg-empty-hint">' + esc(t('emptyHint')) + '</p>' +
@@ -1840,6 +1891,7 @@
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
     state.root = container.querySelector('.pg-root');
     state.chart = container.querySelector('.pg-chart');
+    state.side = container.querySelector('.pg-side');
     state.noticeEl = container.querySelector('.pg-notice');
     state.emptyEl = container.querySelector('.pg-empty');
     state.zoomLabel = container.querySelector('.pg-zoom-label');
@@ -1890,7 +1942,7 @@
     var s = state.drift.summary;
     var text = bar.querySelector('.pg-drift-summary');
     text.textContent = t('driftSummary', {
-      name: state.baseline.version.name, shift: signedDays(s.endShift),
+      name: state.baseline.version.name, target: state.view ? state.view.version.name : t('driftCurrent'), shift: signedDays(s.endShift),
       from: shortDate(s.baselineEnd), to: shortDate(s.currentEnd),
       slipped: s.slipped, added: s.added, removed: s.removed
     });
@@ -2278,5 +2330,13 @@
     });
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView };
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView,
+    side: function () { return state ? state.side : null; },
+    showTask: function (id) {
+      if (!state || !gantt.isTaskExists(id)) return false;
+      gantt.showTask(id);
+      gantt.selectTask(id);
+      return true;
+    }
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
