@@ -1945,3 +1945,32 @@ body.embed main { height: 100vh; padding: 6px; }
 .mail-auth-go { background: #0c66e4; color: #fff; border: none; }
 .mail-auth-go:hover { background: #0055cc; }
 .mail-auth-close { background: transparent; color: #533f04; border: 1px solid #d4b24a; }
+
+/* Espace « Modèles » (D-034) : bandeau ambre, et rien de ce qui ne vaut que pour le projet. */
+.btn-filter.btn-templates.active {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 600;
+}
+
+.templates-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: #fef3c7;
+  border-bottom: 1px solid #fcd34d;
+  color: #78350f;
+  font-size: 13px;
+}
+
+.templates-banner[hidden] { display: none; }
+
+.templates-banner .link-btn { color: #92400e; font-weight: 600; }
+
+body.templates-space #btnSyncToolbar,
+body.templates-space #inboxButton,
+body.templates-space .pg-btn[data-pg-action="versions"] {
+  display: none !important;
+}

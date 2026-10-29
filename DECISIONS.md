@@ -832,8 +832,14 @@ sont moins lisibles directement dans le Sheet.
   copie une carte et ses sous-tâches ; « Depuis un modèle » (en-tête) recrée la branche sous
   la tâche choisie, état « À faire », sans lien Google ni récurrence (les occurrences d'une
   série ne sont pas copiées), liens internes remappés, dates décalées en jours travaillés
-  pour commencer le jour choisi. Éditeurs et admins. Un modèle ne se modifie pas en place :
-  on le recrée depuis une carte et on retire l'ancien.
+  pour commencer le jour choisi. Éditeurs et admins. ~~Un modèle ne se modifie pas en place :
+  on le recrée depuis une carte et on retire l'ancien.~~ Remplacé le 2026-10-29 : un espace
+  « Modèles » (bouton de la barre d'outils) ouvre les mêmes vues et la même fiche sur les
+  modèles. Les appels sur les tâches (`getBoard`, `createTask`, `updateTask`, `moveTask`,
+  `setInPlanning`, `deleteTask`, `addComment`) prennent un dernier argument `space`
+  (`'templates'`) qui ouvre `TaskRepository` sur les lignes `template` au lieu des autres :
+  les deux espaces ne se voient jamais. Dans l'espace des modèles, pas d'e-mail aux porteurs
+  ni de récurrence (refusée) ; versions et Google Tasks sont masqués.
 - Le modèle se choisit dans le formulaire de nouvelle carte, à la ClickUp (#239) : la liste
   « Modèle » pré-remplit le formulaire, la case « Enregistrer seulement comme modèle » crée un
   modèle sans carte ; le bouton « Depuis un modèle » de l'en-tête a disparu.

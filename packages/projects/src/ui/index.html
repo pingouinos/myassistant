@@ -46,6 +46,8 @@
       <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
     </div>
 
+    <button type="button" class="btn-filter btn-templates" id="btnTemplatesSpace" hidden aria-pressed="false" data-i18n-title="templates.spaceTitle"><span class="filter-icon">⧉</span><span data-i18n="templates.space"></span></button>
+
     <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
@@ -89,6 +91,11 @@
   <div class="q-hint" data-i18n="query.hint"></div>
 </div>
 <div class="query-picker" id="queryPicker"></div>
+
+<div class="templates-banner" id="templatesBanner" hidden>
+  <span data-i18n="templates.banner"></span>
+  <button type="button" class="link-btn" id="btnTemplatesBack" data-i18n="templates.back"></button>
+</div>
 
 <main>
   <div id="loadingOverlay" class="loading-overlay visible" role="status">

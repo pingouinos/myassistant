@@ -47,7 +47,7 @@ import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, FromTemplateInput, NewTaskInput, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
+  Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
   addComment, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
   listTemplates, moveTask, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
@@ -197,29 +197,29 @@ export const api = {
   checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
     return checkWorkbooks(!!apply);
   },
-  getBoard(code: string): Board {
-    return getBoard(code);
+  getBoard(code: string, space?: Space): Board {
+    return getBoard(code, space);
   },
-  createTask(code: string, input: NewTaskInput): CreatedTask {
-    return createTask(code, input);
+  createTask(code: string, input: NewTaskInput, space?: Space): CreatedTask {
+    return createTask(code, input, space);
   },
-  updateTask(code: string, id: string, input: TaskInput): TaskUpdate {
-    return updateTask(code, id, input);
+  updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
+    return updateTask(code, id, input, space);
   },
-  moveTask(code: string, id: string, parentId: string, order?: number): TaskPayload[] {
-    return moveTask(code, id, parentId, order);
+  moveTask(code: string, id: string, parentId: string, order?: number | null, space?: Space): TaskPayload[] {
+    return moveTask(code, id, parentId, order, space);
   },
-  setInPlanning(code: string, id: string, value: boolean): TaskPayload[] {
-    return setInPlanning(code, id, value);
+  setInPlanning(code: string, id: string, value: boolean, space?: Space): TaskPayload[] {
+    return setInPlanning(code, id, value, space);
   },
-  deleteTask(code: string, id: string, keepGoogle?: boolean): TaskDeletion {
-    return deleteTask(code, id, !!keepGoogle);
+  deleteTask(code: string, id: string, keepGoogle?: boolean, space?: Space): TaskDeletion {
+    return deleteTask(code, id, !!keepGoogle, space);
   },
   listActivity(code: string, taskId: string): ActivityItem[] {
     return listActivity(code, taskId);
   },
-  addComment(code: string, taskId: string, text: string): ActivityItem {
-    return addComment(code, taskId, text);
+  addComment(code: string, taskId: string, text: string, space?: Space): ActivityItem {
+    return addComment(code, taskId, text, space);
   },
   editComment(code: string, id: string, text: string): ActivityItem {
     return editComment(code, id, text);

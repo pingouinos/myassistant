@@ -35,21 +35,39 @@ import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
 /**
+ * Espace de travail des appels sur les tâches : le projet, ou ses modèles
+ * (« Modèles », D-034). Dans l'espace des modèles, les mêmes appels lisent et
+ * modifient les branches modèles comme des tâches, sans e-mail ni récurrence.
+ */
+export type Space = 'tasks' | 'templates';
+
+function inTemplates(space: unknown): boolean {
+  return space === 'templates';
+}
+
+/**
  * Une date ISO écrite dans la feuille y devient une vraie date, relue
  * « Tue Dec 22 2026 00:00:00 GMT+0100 … » : les dates sont remises en ISO à la
  * lecture, sinon les comparer (fin avant début, report, Activité) donne n'importe quoi.
  */
 class TaskRepository extends SheetRepository<TaskEntity> {
-  /** Tâches du projet, sans les modèles : aucune vue, synchro ni calcul ne les voit (model/templates.ts). */
+  constructor(workbookId: string, private readonly templates = false) {
+    super(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
+  }
+
+  /**
+   * Tâches du projet, sans les modèles : aucune vue, synchro ni calcul ne les
+   * voit (model/templates.ts). Ouvert sur l'espace des modèles, l'inverse.
+   */
   findAll(includeDeleted = false): TaskEntity[] {
-    return super.findAll(includeDeleted).filter(t => !t.template).map(withIsoDates);
+    return super.findAll(includeDeleted).filter(t => !!t.template === this.templates).map(withIsoDates);
   }
 
   findAllBackfilled(includeDeleted = false): TaskEntity[] {
-    return super.findAllBackfilled(includeDeleted).filter(t => !t.template);
+    return super.findAllBackfilled(includeDeleted).filter(t => !!t.template === this.templates);
   }
 
-  /** Lignes des modèles seulement. */
+  /** Lignes des modèles seulement, quel que soit l'espace ouvert. */
   findTemplates(): TaskEntity[] {
     return super.findAll(false).filter(t => !!t.template).map(withIsoDates);
   }
@@ -63,8 +81,8 @@ function withIsoDates(t: TaskEntity): TaskEntity {
   return { ...t, start: normalizeDueDate(t.start), end: normalizeDueDate(t.end), due: normalizeDueDate(t.due) };
 }
 
-export function tasksRepo(workbookId: string): TaskRepository {
-  return new TaskRepository(workbookId, TASKS_SHEET, TASKS_SCHEMA, () => shortId('T'));
+export function tasksRepo(workbookId: string, templates = false): TaskRepository {
+  return new TaskRepository(workbookId, templates);
 }
 
 function activityRepo(workbookId: string): SheetRepository<ActivityEntity> {
@@ -176,10 +194,10 @@ export function today(): string {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 }
 
-export function getBoard(code: unknown): Board {
+export function getBoard(code: unknown, space?: Space): Board {
   const p = openProject(code);
   const project = info(p);
-  const repo = tasksRepo(p.entry.workbookId);
+  const repo = tasksRepo(p.entry.workbookId, inTemplates(space));
   const tasks = repo.findAllBackfilled().map(toPayload);
   const tree = buildTree(tasks.map(toNode));
   const day = today();
@@ -217,11 +235,13 @@ export interface NewTaskInput extends TaskInput {
   origin?: TaskOrigin;
 }
 
-export function createTask(code: unknown, input: NewTaskInput): CreatedTask {
+export function createTask(code: unknown, input: NewTaskInput, space?: Space): CreatedTask {
   // Ouvrir le projet (plusieurs lectures) hors du verrou : il est partagé par tous les utilisateurs.
   const { p, workbookId, ss, cal } = editable(code);
+  const template = inTemplates(space);
+  if (template && input.recurrence) throw new Error(NO_TEMPLATE_RECURRENCE);
   const saved = withLock(workbookId, () => {
-    const repo = tasksRepo(workbookId);
+    const repo = tasksRepo(workbookId, template);
     const { tasks, tree } = loadTree(repo);
     const parentId = String(input.parentId || '').trim();
     const parent = parentId ? tree.byId.get(parentId) : undefined;
@@ -242,6 +262,7 @@ export function createTask(code: unknown, input: NewTaskInput): CreatedTask {
       inPlanning,
       tags: patch.tags || (parentEntity ? parentEntity.tags || [] : []),
       order: patch.order !== undefined ? patch.order : siblings.length,
+      template,
       createdBy: by,
       updatedBy: by,
       status: 'active'
@@ -257,7 +278,8 @@ export function createTask(code: unknown, input: NewTaskInput): CreatedTask {
   });
   // Hors du verrou : l'envoi des e-mails ne bloque pas les autres utilisateurs.
   const created: CreatedTask = toPayload(saved);
-  reportMails(created, notifyNewOwners(p, [], saved));
+  // Un modèle ne confie rien à personne : les porteurs ne sont prévenus que sur les cartes créées depuis lui.
+  if (!template) reportMails(created, notifyNewOwners(p, [], saved));
   return created;
 }
 
@@ -284,12 +306,14 @@ export type CreatedTask = TaskPayload & Pick<TaskUpdate, 'notified' | 'unnotifie
  * (ou reste) une série et ses occurrences suivent sa règle ; `null` la rend
  * ordinaire, ses sous-tâches restent.
  */
-export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpdate {
+export function updateTask(code: unknown, id: string, input: TaskInput, space?: Space): TaskUpdate {
   const { p, workbookId, ss, cal } = editable(code);
+  const template = inTemplates(space);
+  if (template && input.recurrence) throw new Error(NO_TEMPLATE_RECURRENCE);
   let ownersBefore: OwnerPerson[] = [];
   let saved: TaskEntity | null = null;
   const res = withLock(workbookId, (): TaskUpdate => {
-    const repo = tasksRepo(workbookId);
+    const repo = tasksRepo(workbookId, template);
     const current = repo.findById(id);
     if (!current || current.status === 'deleted') throw new Error('Tâche introuvable.');
     ownersBefore = ownersOf(current);
@@ -344,7 +368,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
     const res: TaskUpdate = { task: toPayload(updated) };
     if (rule) res.occurrences = repo.findAll().filter(t => isOccurrenceMark(t.recurrence) && t.recurrence.series === id).length;
     if (pushed.count) res.rescheduled = pushed.count;
-    if (Object.prototype.hasOwnProperty.call(input, 'owners')) saved = updated;
+    if (!template && Object.prototype.hasOwnProperty.call(input, 'owners')) saved = updated;
     return res;
   });
   if (saved) reportMails(res, notifyNewOwners(p, ownersBefore, saved));
@@ -352,6 +376,9 @@ export function updateTask(code: unknown, id: string, input: TaskInput): TaskUpd
 }
 
 // --- Séries (tâches récurrentes, D-033) ----------------------------------------
+
+/** La copie d'un modèle ne reprend pas la récurrence (model/templates.ts) : un modèle n'en porte pas. */
+const NO_TEMPLATE_RECURRENCE = 'Un modèle ne peut pas être récurrent : rends récurrente la carte créée depuis lui.';
 
 function depthFor(all: TaskEntity[], id: string): number {
   return depthOf(buildTree(all.map(t => toNode(toPayload(t)))), id);
@@ -454,10 +481,10 @@ function reschedule(
 }
 
 /** Change le parent (`''` = racine) en respectant la profondeur ; une tâche au planning y fait entrer son nouveau parent. */
-export function moveTask(code: unknown, id: string, newParentId: string, order?: number): TaskPayload[] {
+export function moveTask(code: unknown, id: string, newParentId: string, order?: number | null, space?: Space): TaskPayload[] {
   const { workbookId } = editable(code);
   return withLock(workbookId, () => {
-    const repo = tasksRepo(workbookId);
+    const repo = tasksRepo(workbookId, inTemplates(space));
     const { tasks, tree } = loadTree(repo);
     const target = String(newParentId || '').trim();
     const check = canMove(tree, id, target);
@@ -472,7 +499,7 @@ export function moveTask(code: unknown, id: string, newParentId: string, order?:
     const by = me();
     const current = tasks.find(t => t.id === id) as TaskEntity;
     const patch: Partial<TaskEntity> = { parentId: target, updatedBy: by };
-    if (order !== undefined) patch.order = Number(order);
+    if (order !== undefined && order !== null) patch.order = Number(order);
     repo.update(id, patch);
     const log = [{ taskId: id, change: { field: 'parentId', before: current.parentId || '', after: target } }].filter(l => l.change.before !== l.change.after);
     if (target && current.inPlanning) {
@@ -485,10 +512,10 @@ export function moveTask(code: unknown, id: string, newParentId: string, order?:
 }
 
 /** Coche ou décoche « Au planning » avec la cascade de l'arbre ; renvoie les tâches modifiées. */
-export function setInPlanning(code: unknown, id: string, value: boolean): TaskPayload[] {
+export function setInPlanning(code: unknown, id: string, value: boolean, space?: Space): TaskPayload[] {
   const { workbookId } = editable(code);
   return withLock(workbookId, () => {
-    const repo = tasksRepo(workbookId);
+    const repo = tasksRepo(workbookId, inTemplates(space));
     const { tasks, tree } = loadTree(repo);
     const changes = planningChanges(tree, id, !!value);
     // Une série mise au planning y emmène ses occurrences : sa barre est faite des leurs.
@@ -519,10 +546,10 @@ export interface TaskDeletion {
  * été retirée ; si elle existe encore, elle revient dans « À trier », d'où on
  * peut la ranger dans un autre projet.
  */
-export function deleteTask(code: unknown, id: string, keepGoogle = false): TaskDeletion {
+export function deleteTask(code: unknown, id: string, keepGoogle = false, space?: Space): TaskDeletion {
   const { workbookId } = editable(code);
   return withLock(workbookId, () => {
-    const repo = tasksRepo(workbookId);
+    const repo = tasksRepo(workbookId, inTemplates(space));
     const { tasks, tree } = loadTree(repo);
     if (!tree.byId.has(id)) throw new Error('Tâche introuvable.');
     const ids = [id].concat(descendants(tree, id).map(d => d.id));
@@ -542,12 +569,12 @@ export function listActivity(code: unknown, taskId: string): ActivityItem[] {
   return sortActivity(activityRepo(p.entry.workbookId).findBy(a => a.taskId === taskId).map(toItem));
 }
 
-export function addComment(code: unknown, taskId: string, text: string): ActivityItem {
+export function addComment(code: unknown, taskId: string, text: string, space?: Space): ActivityItem {
   const body = String(text || '').trim();
   if (!body) throw new Error('Le commentaire est vide.');
   const { workbookId } = editable(code);
   return withLock(workbookId, () => {
-    if (!tasksRepo(workbookId).findById(taskId)) throw new Error('Tâche introuvable.');
+    if (!tasksRepo(workbookId, inTemplates(space)).findById(taskId)) throw new Error('Tâche introuvable.');
     const entry = activityRepo(workbookId).insert({
       taskId, at: new Date().toISOString(), by: me(), kind: 'comment', field: '', before: '', after: '', text: body, status: 'active'
     });
