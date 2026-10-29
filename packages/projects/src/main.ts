@@ -28,6 +28,8 @@ import adminJs from './ui/admin.js';
 // @ts-ignore
 import helpMd from './ui/help.md';
 // @ts-ignore
+import helpEnMd from './ui/help.en.md';
+// @ts-ignore
 import helpCss from './ui/help.css';
 // @ts-ignore
 import helpPageHtml from './ui/help.html';
@@ -62,12 +64,24 @@ declare const BUILD_INFO: { sha: string; date: string };
 
 let helpCache: { doc: string; toc: string } | null = null;
 
-/** Guide d'utilisation (ui/help.md) rendu en HTML, avec son sommaire ; une fois par exécution. */
+/**
+ * Guide d'utilisation rendu en HTML, avec son sommaire ; une fois par
+ * exécution. Les deux langues (ui/help.md, ui/help.en.md) sont dans la page,
+ * chacune dans un bloc `data-help-lang` : la page montre celle de l'appli.
+ */
 function helpParts(): { doc: string; toc: string } {
   if (!helpCache) {
-    const { html, sections } = renderMarkdown(String(helpMd));
-    const toc = sections.map(s => '<a href="#' + s.id + '" data-help-anchor="' + s.id + '">' + s.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a>').join('');
-    helpCache = { doc: html, toc };
+    const langs: Array<[string, string]> = [['fr', String(helpMd)], ['en', String(helpEnMd)]];
+    let doc = '';
+    let toc = '';
+    langs.forEach(([lang, md], i) => {
+      const { html, sections } = renderMarkdown(md);
+      const hidden = i ? ' hidden' : '';
+      doc += '<div data-help-lang="' + lang + '" lang="' + lang + '"' + hidden + '>' + html + '</div>';
+      toc += '<div data-help-lang="' + lang + '"' + hidden + '>' +
+        sections.map(s => '<a href="#' + s.id + '" data-help-anchor="' + s.id + '">' + s.title.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</a>').join('') + '</div>';
+    });
+    helpCache = { doc, toc };
   }
   return helpCache;
 }
