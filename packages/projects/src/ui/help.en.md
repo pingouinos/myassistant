@@ -44,7 +44,7 @@ A card is a task of the project. Cards nest up to **six levels** (for example lo
 - **+ New card** in the header creates a top-level card, or one under another card if you pick a parent card.
 - In a saved card, the **+ Add a subtask** field (then Enter) creates a subtask.
 - In the Gantt, the **+** on a row adds a subtask that is already in the plan.
-- **Choose a template…**, at the top of a new card, pre-fills it from a project template and creates its subtasks with it (see [Task templates](#task-templates)).
+- **⋯ › Start from a template…**, at the top of a new card, pre-fills it from a project template and creates its subtasks with it (see [Task templates](#task-templates)).
 
 ### A card's details
 
@@ -283,11 +283,11 @@ A card's **Recurrence** field creates a series, as in MS Project: each occurrenc
 A template is a card, or a branch of tasks, reusable in the same project: a decision, a risk, a go-live checklist…
 
 - **Creating a template**: open a card, click **⋯** at the top right of its details, then **Save as template…**, and choose **+ New template**: the card and all its subtasks become a template. For a template with no card in the project, fill in **+ New card** and tick **Save only as a template** at the bottom.
-- **Using a template**: in **+ New card**, click **Choose a template…** at the top (or **⋯ › Start from a template…**) and search for it by name. The form is pre-filled (title, tags, owners, custom fields, description) and you can adjust everything before **Create**. The template's subtasks are created with the card, under the chosen parent card. **No template** cancels the choice.
+- **Using a template**: in **+ New card**, click **⋯ › Start from a template…** at the top right and search for it by name. The form is pre-filled (title, tags, owners, custom fields, description) and you can adjust everything before **Create**. The template's subtasks are created with the card, under the chosen parent card. The chosen template is shown at the top of the form, where **No template** cancels the choice.
 - **Applying a template to an existing card**: **⋯ › Apply a template…** adds the template's subtasks under the open card, dated from its start (or due date), otherwise from today. The card itself does not change.
 - A template also keeps its **shown fields**: remove with **×** those that are not needed (for example, for a decision, keep only Type, Decision status and Decided by). Cards created from it only show those, and **Show a field…** brings one back if needed.
 - The copy is reset to "To do" and keeps neither the recurrence nor the Google Tasks link. If the template has dates, they are shifted in working days to start on the **start** (or **due date**) you entered, otherwise today.
-- **Editing a template**: in the template list (**⋯ › Project templates…**, or **Choose a template…** on a new card), **Edit** opens the Templates space on that template: the Kanban, the Gantt and the graph show the project's templates, under an amber banner. You work there as in the project: open a card, add or move subtasks over several levels, set dates and dependencies, delete a branch; **+ New template** creates an empty template to fill in. These tasks stay out of the project and of Google Tasks, notify nobody by e-mail and cannot be recurring; versions are not offered there. **Back to the project**, in the banner, leaves it.
+- **Editing a template**: in the template list (**⋯ › Project templates…**), **Edit** opens the Templates space on that template: the Kanban, the Gantt and the graph show the project's templates, under an amber banner. You work there as in the project: open a card, add or move subtasks over several levels, set dates and dependencies, delete a branch; **+ New template** creates an empty template to fill in. These tasks stay out of the project and of Google Tasks, notify nobody by e-mail and cannot be recurring; versions are not offered there. **Back to the project**, in the banner, leaves it.
 - **Replacing a template**, the ClickUp way: adjust a card in the project, then **⋯ › Save as template…** and click the template to replace. It keeps its name and place; its content becomes the card's. The **×** on a row removes a template. Cards already created from a template never change.
 
 ## Google Tasks
