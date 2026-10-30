@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 30 October 2026
 
+- **Dates in one click**: the card now has a single **Dates, Start → Due date** row that opens a calendar: click the start then the due date, or use a shortcut (Tomorrow, Next week, End of month…). Non-working days are greyed out and the duration shows in working days. The right-hand panel also separates **Comments** from the automatic **Activity**, with an **All** tab. (#268)
 - **Help in the avatar menu**: the « ? » button leaves the toolbar; the guide opens from the **Help** entry of your avatar menu, or with the **?** key. The menu shows your name and a small icon before each entry. (#266)
 - **Rename a project**: an application administrator changes a project's name and colour in Administration, "Name and colour" section. The project code stays the same. (#265)
 - **What's new in English**: this page shows in the language chosen in your avatar menu, French or English. (#264)
