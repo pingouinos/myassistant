@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
+import { stripSourcePaths } from '../../scripts/lib/strip-source-paths.mjs';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
 const buildDate = new Date().toISOString();
@@ -68,13 +69,14 @@ await build({
   banner: {
     js: `/**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/pingouinos/myassistant (packages/projects)
  * Build   : ${gitSha} — ${buildDate}
  */
 var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
   },
   footer: { js: footerFunctions.join('\n') }
 });
+
+stripSourcePaths('dist/projects.gs');
 
 // Pour `clasp push` (déploiement de test, DECISIONS.md D-011) ; le flux manuel
 // recopie appsscript.json à la main.
