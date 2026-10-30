@@ -47,10 +47,11 @@ import {
 import { AppUser, Member, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
+import { SlipFacts } from './model/slips';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
-  addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTags,
+  addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listSlipFacts, listTags,
   listTemplates, moveTask, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
@@ -237,6 +238,9 @@ export const api = {
   },
   listActivity(code: string, taskId: string): ActivityItem[] {
     return listActivity(code, taskId);
+  },
+  listSlipFacts(code: string, since: string, until: string): Record<string, SlipFacts> {
+    return listSlipFacts(code, since, until);
   },
   addComment(code: string, taskId: string, text: string, space?: Space): ActivityItem {
     return addComment(code, taskId, text, space);

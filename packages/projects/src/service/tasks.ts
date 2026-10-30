@@ -11,6 +11,7 @@ import {
   inputToPatch, isDone, isLocked, ownersOf, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
 import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
+import { SlipFacts, slipFacts } from '../model/slips';
 import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
@@ -567,6 +568,12 @@ export function deleteTask(code: unknown, id: string, keepGoogle = false, space?
 export function listActivity(code: unknown, taskId: string): ActivityItem[] {
   const p = openProject(code);
   return sortActivity(activityRepo(p.entry.workbookId).findBy(a => a.taskId === taskId).map(toItem));
+}
+
+/** Reports, temps bloqué ou en attente et dernier commentaire par tâche, entre deux instants (onglet « Glissements »). */
+export function listSlipFacts(code: unknown, since: string, until: string): Record<string, SlipFacts> {
+  const p = openProject(code);
+  return slipFacts(activityRepo(p.entry.workbookId).findAll().map(toItem), String(since || ''), String(until || ''), new Date().toISOString());
 }
 
 export function addComment(code: unknown, taskId: string, text: string, space?: Space): ActivityItem {

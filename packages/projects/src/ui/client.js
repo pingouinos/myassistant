@@ -236,6 +236,19 @@ const STRINGS = {
     'versions.listAll': 'Lister toutes les tâches',
     'versions.summary': 'Fin du projet {shift} j · {slipped} finissent plus tard · {added} ajoutée(s) · {removed} retirée(s)',
     'versions.noDiff': 'Aucune différence.',
+    'versions.tabDiff': 'Différences',
+    'versions.tabSlips': 'Glissements',
+    'slips.summary': 'Fin du projet {shift} j · {count} tâche(s) finissent plus tard · {own} j propres, {inherited} j subis',
+    'slips.own': '{n} j propres',
+    'slips.inherited': '{n} j subis',
+    'slips.pushedBy': 'poussée par « {name} »',
+    'slips.postponed': '{n} report(s)',
+    'slips.blocked': 'bloquée {n} j',
+    'slips.waiting': 'en attente {n} j',
+    'slips.none': 'Aucune tâche ne finit plus tard que dans la Base.',
+    'slips.loading': 'Lecture de l\u2019activité…',
+    'slips.legend': 'Plein : glissement propre · hachuré : subi (poussée par une précédente)',
+    'slips.hint': 'Clic : situe la tâche dans le Gantt · double-clic : ouvre la carte',
     'versions.diff.changed': 'dates différentes',
     'versions.diff.base': 'dans la Base seulement',
     'versions.diff.target': 'dans la Cible seulement',
@@ -589,6 +602,19 @@ const STRINGS = {
     'versions.listAll': 'List all tasks',
     'versions.summary': 'Project end {shift} d · {slipped} finishing later · {added} added · {removed} removed',
     'versions.noDiff': 'No difference.',
+    'versions.tabDiff': 'Differences',
+    'versions.tabSlips': 'Slips',
+    'slips.summary': 'Project end {shift} d · {count} task(s) finishing later · {own} d own, {inherited} d knock-on',
+    'slips.own': '{n} d own',
+    'slips.inherited': '{n} d knock-on',
+    'slips.pushedBy': 'pushed by "{name}"',
+    'slips.postponed': '{n} postponement(s)',
+    'slips.blocked': 'blocked {n} d',
+    'slips.waiting': 'waiting {n} d',
+    'slips.none': 'No task finishes later than in the Base.',
+    'slips.loading': 'Reading the activity…',
+    'slips.legend': 'Solid: own slip · hatched: knock-on (pushed by a predecessor)',
+    'slips.hint': 'Click: locate the task in the Gantt · double-click: open the card',
     'versions.diff.changed': 'different dates',
     'versions.diff.base': 'only in the Base',
     'versions.diff.target': 'only in the Target',
@@ -2044,7 +2070,7 @@ let versionsList = [];
 /** Versions déjà lues, par projet puis par id. */
 let versionCache = {};
 /** État du panneau, gardé quand le Gantt est remonté. */
-let vh = { open: false, loading: false, freezeOpen: false, picking: false, picks: [], showAll: false, expanded: {}, changes: {} };
+let vh = { open: false, loading: false, freezeOpen: false, picking: false, picks: [], showAll: false, expanded: {}, changes: {}, tab: 'diff', facts: null };
 
 function vhSide() {
   return window.ProjectsGantt && ganttMounted ? window.ProjectsGantt.side() : null;
@@ -2224,8 +2250,22 @@ function renderVersionsPanel() {
 function compareSection(baseId, targetId) {
   const base = comparedVersion.detail;
   const target = targetId === CURRENT_ID ? currentDetail() : viewedVersion.detail;
+  // Glissements : seulement par rapport à une version figée (le planning actuel n'a pas d'avant).
+  const slips = baseId !== CURRENT_ID && vh.tab === 'slips';
+  const tabs = baseId === CURRENT_ID ? '' : `<div class="vh-tabs" role="tablist">
+        <button type="button" role="tab" data-vh="tab-diff" aria-selected="${!slips}" class="${slips ? '' : 'on'}">${escapeHtml(t('versions.tabDiff'))}</button>
+        <button type="button" role="tab" data-vh="tab-slips" aria-selected="${slips}" class="${slips ? 'on' : ''}">${escapeHtml(t('versions.tabSlips'))}</button>
+      </div>`;
+  if (slips) return compareShell(baseId, targetId, tabs, slipsSection(base, target));
   const res = diffEntries(base, target, vh.showAll);
   const list = res.entries.length ? res.entries.map(e => diffLine(e, false)).join('') : `<div class="vh-muted vh-pad">${escapeHtml(t('versions.noDiff'))}</div>`;
+  return compareShell(baseId, targetId, tabs, `<div class="vh-summary">${escapeHtml(summaryText(res.summary))}</div>
+      <label class="vh-all"><input type="checkbox" data-vh="all"${vh.showAll ? ' checked' : ''}> ${escapeHtml(t('versions.listAll'))}</label>
+      <div class="vh-legend">≠ ${escapeHtml(t('versions.diff.changed'))} · &lt; ${escapeHtml(t('versions.diff.base'))} · &gt; ${escapeHtml(t('versions.diff.target'))} · ⇅ ${escapeHtml(t('versions.diff.moved'))}</div>
+      <div class="vh-diffs">${list}</div>`);
+}
+
+function compareShell(baseId, targetId, tabs, body) {
   return `<div class="vh-compare">
       <div class="vh-compare-head">
         <h4>${escapeHtml(t('versions.compare'))}</h4>
@@ -2236,11 +2276,69 @@ function compareSection(baseId, targetId) {
         <div><span class="vh-chip base">${escapeHtml(t('versions.base'))}</span> ${escapeHtml(entryName(baseId))}</div>
         <div><span class="vh-chip target">${escapeHtml(t('versions.target'))}</span> ${escapeHtml(entryName(targetId))}</div>
       </div>
-      <div class="vh-summary">${escapeHtml(summaryText(res.summary))}</div>
-      <label class="vh-all"><input type="checkbox" data-vh="all"${vh.showAll ? ' checked' : ''}> ${escapeHtml(t('versions.listAll'))}</label>
-      <div class="vh-legend">≠ ${escapeHtml(t('versions.diff.changed'))} · &lt; ${escapeHtml(t('versions.diff.base'))} · &gt; ${escapeHtml(t('versions.diff.target'))} · ⇅ ${escapeHtml(t('versions.diff.moved'))}</div>
-      <div class="vh-diffs">${list}</div>
+      ${tabs}
+      ${body}
     </div>`;
+}
+
+/**
+ * Onglet « Glissements » : tâches qui finissent plus tard que dans la Base,
+ * part propre / part subie (ProjectsGanttMap.slipEntries), et ce que
+ * l'Activité en dit entre le figeage de la Base et la Cible (lu une fois par paire).
+ */
+function slipsSection(base, target) {
+  const M = window.ProjectsGanttMap;
+  const shown = target.version.id === CURRENT_ID ? board : M.versionBoard(target, board);
+  const res = M.slipEntries(M.mapBoard(shown), base.tasks);
+  const facts = slipFactsFor(base, target);
+  const title = id => { const x = (shown.tasks || []).find(k => k.id === id); return x ? x.title : id; };
+  const max = res.entries.reduce((m, e) => Math.max(m, e.endShift), 1);
+  const day = escapeHtml(t('versions.days'));
+  const list = res.entries.map(e => {
+    const f = facts.data && facts.data[e.id];
+    const meta = [];
+    if (e.inherited) {
+      if (e.own) meta.push(`<b>${escapeHtml(t('slips.own', { n: e.own }))}</b>`);
+      meta.push(escapeHtml(t('slips.inherited', { n: e.inherited })));
+    }
+    if (f && f.postponed) meta.push(escapeHtml(t('slips.postponed', { n: f.postponed })));
+    if (f && f.blockedDays) meta.push(escapeHtml(t('slips.blocked', { n: f.blockedDays })));
+    if (f && f.waitingDays) meta.push(escapeHtml(t('slips.waiting', { n: f.waitingDays })));
+    const pushed = e.pushedBy ? `<div class="vh-slip-pushed">⇠ ${escapeHtml(t('slips.pushedBy', { name: title(e.pushedBy) }))}</div>` : '';
+    const comment = f && f.lastComment ? `<div class="vh-slip-comment" title="${escapeHtml(f.lastComment.text)}"><span class="vh-muted">${escapeHtml(shortIsoDate(f.lastComment.at))} · ${escapeHtml((f.lastComment.by || '').split('@')[0])} :</span> ${escapeHtml(f.lastComment.text)}</div>` : '';
+    return `<div class="vh-slip${e.done ? ' done' : ''}" data-vh-task="${escapeHtml(e.id)}">
+        <div class="vh-slip-title"><span>${escapeHtml(e.title)}</span><span class="vh-shift late">+${e.endShift} ${day}</span></div>
+        <div class="vh-slip-bar"><span class="own" style="width:${(100 * e.own / max).toFixed(1)}%"></span><span class="inherited" style="width:${(100 * e.inherited / max).toFixed(1)}%"></span></div>
+        <div class="vh-slip-meta"><span class="vh-base-txt">${escapeHtml(shortIsoDate(e.baseEnd))}</span> → <span class="vh-target-txt">${escapeHtml(shortIsoDate(e.end))}</span>${meta.length ? ' · ' + meta.join(' · ') : ''}</div>
+        ${pushed}${comment}
+      </div>`;
+  }).join('');
+  const s = res.summary;
+  return `<div class="vh-summary">${escapeHtml(t('slips.summary', {
+      shift: (s.endShift > 0 ? '+' : s.endShift < 0 ? '−' : '±') + Math.abs(s.endShift), count: s.slipped, own: s.own, inherited: s.inherited
+    }))}</div>
+      <div class="vh-legend">${escapeHtml(t('slips.legend'))}${facts.loading ? ' · ' + escapeHtml(t('slips.loading')) : ''}</div>
+      <div class="vh-diffs">${list || `<div class="vh-muted vh-pad">${escapeHtml(t('slips.none'))}</div>`}</div>
+      ${list ? `<div class="vh-legend">${escapeHtml(t('slips.hint'))}</div>` : ''}`;
+}
+
+/** Faits de l'Activité pour la paire Base / Cible : lus au premier affichage, puis gardés. */
+function slipFactsFor(base, target) {
+  const since = base.version.frozenAt || '';
+  const until = target.version.id === CURRENT_ID ? '' : (target.version.frozenAt || '');
+  const key = currentCode + '|' + since + '|' + until;
+  if (vh.facts && vh.facts.key === key) return vh.facts;
+  const facts = vh.facts = { key, loading: true, data: null };
+  run('listSlipFacts', currentCode, since, until).then(data => {
+    facts.loading = false;
+    facts.data = data || {};
+    if (vh.facts === facts && vh.tab === 'slips') renderVersionsPanel();
+  }, err => {
+    facts.loading = false;
+    if (vh.facts === facts) vh.facts = null;
+    failure(err);
+  });
+  return facts;
 }
 
 /** Ouvre une entrée dans le Gantt (le planning actuel, ou une version en lecture seule). */
@@ -2341,6 +2439,7 @@ function wireVersionsPanel(side) {
       else if (a === 'pick-cancel') { vh.picking = false; vh.picks = []; renderVersionsPanel(); }
       else if (a === 'swap') compareVersions(displayedId(), comparedId());
       else if (a === 'stop' && window.ProjectsGantt) window.ProjectsGantt.setBaseline(null);
+      else if (a === 'tab-diff' || a === 'tab-slips') { vh.tab = a === 'tab-slips' ? 'slips' : 'diff'; renderVersionsPanel(); }
       return;
     }
     const cmp = e.target.closest('[data-vh-compare]');
@@ -2368,6 +2467,10 @@ function wireVersionsPanel(side) {
       return;
     }
     viewVersion(id);
+  });
+  side.addEventListener('dblclick', e => {
+    const slip = e.target.closest('.vh-slip[data-vh-task]');
+    if (slip) openTask(slip.getAttribute('data-vh-task'));
   });
   side.addEventListener('contextmenu', e => {
     const row = e.target.closest('[data-vh-row]');
