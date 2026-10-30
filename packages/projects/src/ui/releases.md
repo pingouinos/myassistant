@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 30 octobre 2026
 
+- **Aide dans le menu de l'avatar** : le bouton « ? » quitte la barre d'outils ; le guide s'ouvre depuis l'entrée **Aide** du menu de ton avatar, ou avec la touche **?** du clavier. Le menu affiche ton nom et une petite icône devant chaque entrée. (#266)
 - **Nouveautés en anglais** : cette page s'affiche dans la langue choisie dans le menu de ton avatar, en français ou en anglais. (#264)
 - **Nouvelle carte plus simple** : on part d'un modèle seulement par le menu **⋯** ; le bandeau « Modèle » n'apparaît qu'une fois un modèle choisi, avec « Sans modèle » pour l'enlever. (#262)
 - **Menu ⋯ sur une nouvelle carte** : il propose « Partir d'un modèle… » et « Modèles du projet… ». (#261)
