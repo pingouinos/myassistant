@@ -553,6 +553,48 @@
   }
 
   /**
+   * Onglet « Glissements » de la section « Comparer » : les tâches (pas les
+   * lots) qui finissent plus tard que dans la Base, l'écart de fin découpé en
+   * part subie (poussée par une précédente) et part propre. Subi = le début a
+   * glissé, au plus d'autant que la plus en retard de ses précédentes (sa fin
+   * pour un lien fin → début ou fin → fin, son début pour les deux autres), et
+   * jamais plus que l'écart de fin ; le reste est propre. Calculé sur les
+   * dates seules, sans l'Activité : vaut aussi pour l'historique ancien.
+   * Triées par part propre, puis par écart total.
+   */
+  function slipEntries(mapped, baseline) {
+    var rows = (mapped && mapped.rows) || [];
+    var drift = computeDrift(rows, baseline);
+    var preds = {};
+    ((mapped && mapped.links) || []).forEach(function (l) {
+      (preds[l.target] = preds[l.target] || []).push(l);
+    });
+    var out = [];
+    rows.forEach(function (r) {
+      var d = drift.byTask[r.id];
+      if (r.kind === 'parent' || !d || d.status === 'added' || d.endShift <= 0) return;
+      var pushed = 0;
+      var by = '';
+      (preds[r.id] || []).forEach(function (l) {
+        var p = drift.byTask[l.source];
+        if (!p || p.status === 'added') return;
+        var type = LINK_TYPES[Number(l.type)] || 'FS';
+        var shift = type === 'FS' || type === 'FF' ? p.endShift : p.startShift;
+        if (shift > pushed) { pushed = shift; by = l.source; }
+      });
+      var inherited = Math.max(0, Math.min(d.startShift, pushed, d.endShift));
+      var end = r.kind === 'milestone' ? r.start : addDaysIso(r.endExclusive, -1);
+      out.push({
+        id: r.id, title: r.text, baseEnd: d.baseEnd, end: end, done: !!r.done, owners: r.owners || [],
+        endShift: d.endShift, inherited: inherited, own: d.endShift - inherited, pushedBy: inherited ? by : ''
+      });
+    });
+    out.sort(function (a, b) { return b.own - a.own || b.endShift - a.endShift; });
+    var own = out.reduce(function (s, e) { return s + e.own; }, 0);
+    return { entries: out, summary: { endShift: drift.summary.endShift, slipped: out.length, own: own, inherited: out.reduce(function (s, e) { return s + e.inherited; }, 0) } };
+  }
+
+  /**
    * Chemin critique (méthode du chemin critique, repris de planner,
    * scheduling.computeCriticalPath). Comme dans planner, chaque tâche sans
    * précédente part de son début réel, et chaque suivante est recalée au
@@ -1045,6 +1087,7 @@
     versionBoard: versionBoard,
     baselineFromBoard: baselineFromBoard,
     compareEntries: compareEntries,
+    slipEntries: slipEntries,
     computeCriticalPath: computeCriticalPath,
     workCalendar: workCalendar,
     parseDep: parseDep,
