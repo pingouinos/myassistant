@@ -86,6 +86,34 @@ const STRINGS = {
     'admin.missing': 'Manque : {list}',
     'admin.behind': 'Version {version} → {target}',
     'admin.applied': 'Mis à jour : {list}',
+    'admin.backups': 'Sauvegardes',
+    'admin.backupsHint': 'Une copie du classeur central et de chaque classeur projet, dans un dossier daté. Les plus anciennes vont à la corbeille de Drive.',
+    'admin.backupNightly': 'Sauvegarder chaque nuit',
+    'admin.backupKeep': 'Garder les',
+    'admin.backupKeepSuffix': 'dernières',
+    'admin.backupNow': 'Sauvegarder maintenant',
+    'admin.backupOn': 'Sauvegarde automatique : chaque nuit vers {hour} h, par le compte {owner}.',
+    'admin.backupOnMine': 'Sauvegarde automatique : chaque nuit vers {hour} h, par ton compte.',
+    'admin.backupOff': 'Sauvegarde automatique : coupée.',
+    'admin.backupFolder': 'Dossier des sauvegardes :',
+    'admin.backupFolderNone': 'créé à côté du classeur central à la première sauvegarde',
+    'admin.backupFolderPlaceholder': 'Lien d\'un autre dossier Drive (vide : à côté du classeur central)',
+    'admin.backupFolderSave': 'Changer de dossier',
+    'admin.backupFolderHint': 'Mieux vaut un dossier hors du Drive partagé des classeurs : une sauvegarde rangée au même endroit disparaît avec lui. Les sauvegardes déjà faites restent dans l\'ancien dossier. Ce dossier contient les données de tous les projets : ne le partage qu\'aux administrateurs.',
+    'admin.backupLast': 'Dernière sauvegarde : {date} par {by}, {count} classeurs copiés.',
+    'admin.backupLastErrors': 'Dernière sauvegarde incomplète ({date}) : {errors}',
+    'admin.backupDone': 'Sauvegarde faite : {count} classeurs copiés.',
+    'admin.backupList': 'Sauvegardes gardées',
+    'admin.restoreHint': 'Restaurer remet les tâches, tags, activité, versions, champs et réglages du projet tels qu\'ils étaient, dans le même classeur : les liens, les partages et les membres ne changent pas. L\'état d\'avant est d\'abord copié dans le dossier des sauvegardes.',
+    'admin.backupDate': 'Date',
+    'admin.backupComplete': 'Complète',
+    'admin.backupPartial': 'Incomplète',
+    'admin.restore': 'Restaurer un projet',
+    'admin.restoreBtn': 'Restaurer',
+    'admin.restorePick': 'Projet…',
+    'admin.confirmRestore': 'Remettre le projet {code} tel qu\'il était le {date} ? Tout ce qui a été fait depuis dans ce projet (cartes, commentaires, versions) sera remplacé. Une copie de l\'état actuel est gardée dans le dossier des sauvegardes.',
+    'admin.restored': 'Projet {code} restauré. Copie de l\'état d\'avant : {url}',
+    'admin.noBackups': 'Aucune sauvegarde pour l\'instant.',
     'admin.saved': 'Enregistré.',
     'mailAuth.memberAdded': 'Membre inscrit, mais l\'invitation n\'est pas partie : retire-le puis réajoute-le une fois l\'envoi autorisé.',
     'mailAuth.text': 'Ton compte n\'a pas encore autorisé MyAssistant à envoyer des e-mails. Clique sur « Autoriser l\'envoi d\'e-mails », accepte l\'écran Google (tu peux tout cocher), puis recommence.',
@@ -180,6 +208,34 @@ const STRINGS = {
     'admin.missing': 'Missing: {list}',
     'admin.behind': 'Version {version} → {target}',
     'admin.applied': 'Updated: {list}',
+    'admin.backups': 'Backups',
+    'admin.backupsHint': 'A copy of the central workbook and of every project workbook, in a dated folder. The oldest go to the Drive trash.',
+    'admin.backupNightly': 'Back up every night',
+    'admin.backupKeep': 'Keep the last',
+    'admin.backupKeepSuffix': '',
+    'admin.backupNow': 'Back up now',
+    'admin.backupOn': 'Automatic backup: every night around {hour}:00, by the account {owner}.',
+    'admin.backupOnMine': 'Automatic backup: every night around {hour}:00, by your account.',
+    'admin.backupOff': 'Automatic backup: off.',
+    'admin.backupFolder': 'Backup folder:',
+    'admin.backupFolderNone': 'created next to the central workbook on the first backup',
+    'admin.backupFolderPlaceholder': 'Link to another Drive folder (empty: next to the central workbook)',
+    'admin.backupFolderSave': 'Change folder',
+    'admin.backupFolderHint': 'A folder outside the workbooks\' shared drive is safer: a backup stored in the same place disappears with it. Backups already made stay in the old folder. This folder holds every project\'s data: share it with admins only.',
+    'admin.backupLast': 'Last backup: {date} by {by}, {count} workbooks copied.',
+    'admin.backupLastErrors': 'Last backup incomplete ({date}): {errors}',
+    'admin.backupDone': 'Backup done: {count} workbooks copied.',
+    'admin.backupList': 'Backups kept',
+    'admin.restoreHint': 'Restoring puts the project\'s tasks, tags, activity, versions, fields and settings back as they were, in the same workbook: links, sharing and members do not change. The current state is first copied into the backup folder.',
+    'admin.backupDate': 'Date',
+    'admin.backupComplete': 'Complete',
+    'admin.backupPartial': 'Incomplete',
+    'admin.restore': 'Restore a project',
+    'admin.restoreBtn': 'Restore',
+    'admin.restorePick': 'Project…',
+    'admin.confirmRestore': 'Put project {code} back as it was on {date}? Everything done in this project since then (cards, comments, versions) will be replaced. A copy of the current state is kept in the backup folder.',
+    'admin.restored': 'Project {code} restored. Copy of the previous state: {url}',
+    'admin.noBackups': 'No backup yet.',
     'admin.saved': 'Saved.',
     'mailAuth.memberAdded': 'Member added, but the invitation was not sent: remove and add them again once sending is allowed.',
     'mailAuth.text': 'Your account has not yet allowed MyAssistant to send e-mails. Click « Allow sending e-mails », accept Google\'s screen (you can tick everything), then try again.',
@@ -370,12 +426,13 @@ function showError(message) {
 let currentView = '';
 function showView(name) {
   currentView = name;
-  ['newProject', 'project', 'users', 'workbooks', 'empty'].forEach(v => {
+  ['newProject', 'project', 'users', 'workbooks', 'backups', 'empty'].forEach(v => {
     document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;
   });
   document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');
   if (name !== 'project') { selected = null; renderProjectList(); }
+  if (name === 'backups') loadBackups();
 }
 
 function renderProjectList() {
@@ -796,6 +853,90 @@ function checkWorkbooks(apply) {
   }, err => { buttons.forEach(b => setBusy(b, false)); failure(err); });
 }
 
+// --- Sauvegardes ----------------------------------------------------------------
+
+let backupStatus = null;
+
+function formatStamp(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso || '');
+  return d.toLocaleString(currentLang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function loadBackups() {
+  run('getBackupStatus').then(renderBackups, failure);
+}
+
+function renderBackups(status) {
+  if (status) backupStatus = status;
+  const s = backupStatus;
+  if (!s) return;
+  document.getElementById('backupState').textContent = !s.owner ? t('admin.backupOff')
+    : t(s.mine ? 'admin.backupOnMine' : 'admin.backupOn', { hour: s.hour, owner: s.owner });
+  document.getElementById('backupEnabled').checked = !!s.owner;
+  document.getElementById('backupKeep').value = s.keep;
+  const link = document.getElementById('backupFolderLink');
+  link.textContent = s.folderUrl ? s.folderName : t('admin.backupFolderNone');
+  if (s.folderUrl) link.href = s.folderUrl; else link.removeAttribute('href');
+  const last = document.getElementById('backupLast');
+  last.className = 'admin-hint' + (s.last && !s.last.complete ? ' admin-bad' : '');
+  last.textContent = !s.last ? '' : s.last.complete
+    ? t('admin.backupLast', { date: formatStamp(s.last.at), by: s.last.by, count: s.last.copied })
+    : t('admin.backupLastErrors', { date: formatStamp(s.last.at), errors: s.last.errors.join(' ; ') });
+  document.getElementById('backupsTable').hidden = !s.sets.length;
+  document.getElementById('backupsEmpty').hidden = !!s.sets.length;
+  document.getElementById('backupsBody').innerHTML = s.sets.map(set => `<tr data-set="${escapeHtml(set.id)}" data-at="${escapeHtml(set.at)}">
+      <td><a class="admin-link-out" href="${escapeHtml(set.url)}" target="_blank" rel="noopener">${escapeHtml(formatStamp(set.at))}</a></td>
+      <td>${set.complete ? escapeHtml(t('admin.backupComplete')) : `<span class="admin-bad">${escapeHtml(t('admin.backupPartial'))}</span>`}</td>
+      <td><select class="restore-code"><option value="">${escapeHtml(t('admin.restorePick'))}</option>${set.projects.map(p =>
+        `<option value="${escapeHtml(p.code)}">${escapeHtml(p.name)} (${escapeHtml(p.code)})</option>`).join('')}</select>
+        <button type="button" class="btn-secondary restore-btn">${escapeHtml(t('admin.restoreBtn'))}</button></td>
+    </tr>`).join('');
+  document.querySelectorAll('#backupsBody .restore-btn').forEach(btn => btn.addEventListener('click', () => {
+    const row = btn.closest('tr');
+    const code = row.querySelector('.restore-code').value;
+    if (!code || !confirm(t('admin.confirmRestore', { code, date: formatStamp(row.dataset.at) }))) return;
+    setBusy(btn, true);
+    run('restoreProject', code, row.dataset.set).then(res => {
+      setBusy(btn, false);
+      showToast(t('admin.restored', { code: res.code, url: res.beforeUrl }));
+      if (selected && selected.code === res.code) openProject(res.code);
+      loadBackups();
+    }, err => { setBusy(btn, false); failure(err); });
+  }));
+}
+
+function saveBackupSchedule(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  setBusy(btn, true);
+  run('setBackupSchedule', document.getElementById('backupEnabled').checked, Number(document.getElementById('backupKeep').value))
+    .then(status => { setBusy(btn, false); renderBackups(status); showToast(t('admin.saved')); }, err => { setBusy(btn, false); failure(err); });
+}
+
+function saveBackupFolder(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  const input = document.getElementById('backupFolderInput');
+  setBusy(btn, true);
+  run('setBackupFolder', input.value).then(status => {
+    setBusy(btn, false);
+    input.value = '';
+    renderBackups(status);
+    showToast(t('admin.saved'));
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
+function backupNow() {
+  const btn = document.getElementById('btnBackupNow');
+  setBusy(btn, true);
+  run('runBackup').then(res => {
+    setBusy(btn, false);
+    showToast(res.complete ? t('admin.backupDone', { count: res.copied }) : t('admin.backupLastErrors', { date: formatStamp(res.at), errors: res.errors.join(' ; ') }), !res.complete);
+    loadBackups();
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
 // --- Sections repliables ------------------------------------------------------
 
 // L'état ouvert/fermé de chaque section de la fiche projet est retenu par navigateur,
@@ -822,6 +963,7 @@ function wire() {
     try { localStorage.setItem(LANG_STORAGE_KEY, currentLang); } catch (e) { /* stockage indisponible */ }
     applyTranslations();
     if (sessionInfo) { renderProjectList(); renderUsers(); }
+    if (currentView === 'backups') renderBackups();
     fillFieldTypes();
     if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); renderDomainRead(); }
   }));
@@ -849,6 +991,9 @@ function wire() {
   document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));
   document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));
   document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));
+  document.getElementById('backupScheduleForm').addEventListener('submit', saveBackupSchedule);
+  document.getElementById('backupFolderForm').addEventListener('submit', saveBackupFolder);
+  document.getElementById('btnBackupNow').addEventListener('click', backupNow);
 }
 
 boot();

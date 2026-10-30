@@ -61,6 +61,7 @@ import { normalizeColorBy, normalizeFlag, normalizeLevel, normalizeView, normali
 import {
   AttachResult, Inbox, TasksSyncResult, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
 } from './service/gtasks-sync';
+import { BackupRun, BackupStatus, RestoreResult, backupTrigger, getBackupStatus, restoreProject, runBackup, setBackupFolder, setBackupSchedule } from './service/backup';
 
 declare const BUILD_INFO: { sha: string; date: string };
 
@@ -318,10 +319,30 @@ export const api = {
   },
   dismissInboxTask(listId: string, taskId: string): void {
     dismissInboxTask(listId, taskId);
+  },
+  getBackupStatus(): BackupStatus {
+    return getBackupStatus();
+  },
+  setBackupSchedule(enabled: boolean, keep?: number): BackupStatus {
+    return setBackupSchedule(!!enabled, keep);
+  },
+  setBackupFolder(link: string): BackupStatus {
+    return setBackupFolder(link);
+  },
+  runBackup(): BackupRun {
+    return runBackup();
+  },
+  restoreProject(code: string, setId: string): RestoreResult {
+    return restoreProject(code, setId);
   }
 };
 
 /** Déclencheur horaire de la synchro Google Tasks (nom fixé par TASKS_TRIGGER_HANDLER). */
 export function onGoogleTasksTimer(): void {
   syncGoogleTasksTrigger();
+}
+
+/** Déclencheur nocturne de la sauvegarde des classeurs (nom fixé par BACKUP_TRIGGER_HANDLER). */
+export function onBackupTimer(): void {
+  backupTrigger();
 }

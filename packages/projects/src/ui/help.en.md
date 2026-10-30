@@ -359,6 +359,9 @@ The real rights are **Drive shares**: each project is a Google Sheets workbook, 
 
 - **Users**: the people who can use the application, with their role (Administrator or Member) and their state (active or not). A member only sees the projects they are registered in.
 - **Workbook model**: after an application update, **Check workbooks** lists those that are behind and **Update all** adds the missing columns and tabs. Nothing is ever deleted. A workbook is also updated when it is opened.
+- **Backups**: tick **Back up every night** to get a copy of the central workbook and of every project workbook around 2 a.m., in a dated folder. Choose how many to keep (14 by default): the oldest go to the Drive trash, recoverable for 30 days; an incomplete backup never pushes out the good ones. The backup runs with the account of the admin who turned it on (an application admin is an editor of every workbook); if it fails, Google e-mails them. **Back up now** makes one right away, for instance before a big change.
+  - **Folder**: by default "MyAssistant_Sauvegardes", created next to the central workbook. Pasting the link of a folder outside the workbooks' shared drive is safer: a backup stored in the same place disappears with it. The folder can be moved in Drive, the application finds it again. It holds every project's data: share it with admins only.
+  - **Restore a project**: pick the backup, then the project. Its tasks, tags, activity, versions, fields and settings go back to what they were, in the same workbook: links already sent, sharing and members do not change. Everything done in this project since then is replaced; the current state is first copied into the backup folder. Google Tasks linked to cards created after the backup may come back in "To sort". The central workbook is restored by hand, from its copy in the dated folder.
 
 ### First installation
 

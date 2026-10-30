@@ -48,6 +48,8 @@ class FakeRange {
   }
   setFontWeight(): FakeRange { return this; }
   setNumberFormat(): FakeRange { return this; }
+  getNumberFormats(): string[][] { return this.getValues().map(r => r.map(() => '')); }
+  setNumberFormats(): FakeRange { this.sheet.book.assertCanWrite(); return this; }
 }
 
 class FakeSheet {
@@ -63,6 +65,8 @@ class FakeSheet {
   setFrozenRows(): void { /* sans effet */ }
   hidden = false;
   hideSheet(): void { this.hidden = true; }
+  isSheetHidden(): boolean { return this.hidden; }
+  clearContents(): FakeSheet { this.book.assertCanWrite(); this.data = []; return this; }
 }
 
 export class FakeBook {
@@ -118,7 +122,26 @@ export interface FakeTaskList {
 export interface FakeTrigger {
   id: string;
   handler: string;
-  minutes: number;
+  minutes?: number;
+  /** Déclencheur quotidien : heure de passage. */
+  hour?: number;
+}
+
+/** Un dossier Drive (sans droits propres : les tests n'en ont pas besoin). */
+export interface FakeFolder {
+  id: string;
+  name: string;
+  parent: string;
+  description: string;
+  trashed: boolean;
+}
+
+/** Un fichier Drive qui n'est pas un classeur (manifeste d'une sauvegarde). */
+export interface FakeFile {
+  id: string;
+  name: string;
+  parent: string;
+  content: string;
 }
 
 export class FakeGas {
@@ -129,6 +152,8 @@ export class FakeGas {
   taskLists = new Map<string, FakeTaskList[]>();
   /** Déclencheurs de chaque compte : getProjectTriggers ne voit que ceux du compte courant. */
   triggers = new Map<string, FakeTrigger[]>();
+  folders = new Map<string, FakeFolder>();
+  files: FakeFile[] = [];
   private seq = 0;
   /** Millisecondes passées dans Utilities.sleep (attente d'un verrou). */
   slept = 0;
@@ -186,6 +211,35 @@ export class FakeGas {
     return b;
   }
 
+  /** Un dossier, créé à la volée pour les ID déjà cités comme parents (« root », dossier partagé…). */
+  folder(id: string): FakeFolder {
+    let f = this.folders.get(id);
+    if (!f) {
+      f = { id, name: id, parent: '', description: '', trashed: false };
+      this.folders.set(id, f);
+    }
+    return f;
+  }
+
+  createFolder(name: string, parent: string): FakeFolder {
+    const f: FakeFolder = { id: 'folder' + String(++this.seq).padStart(8, '0'), name, parent, description: '', trashed: false };
+    this.folders.set(f.id, f);
+    return f;
+  }
+
+  /** Copie d'un classeur (onglets et valeurs), propriété du compte courant, rangée dans `parent`. */
+  copyBook(source: FakeBook, name: string, parent: string): FakeBook {
+    const b = this.createBook(name);
+    b.parent = parent;
+    b.sheets = source.sheets.map(sh => {
+      const copy = new FakeSheet(b, sh.getName());
+      copy.data = sh.data.map(r => r.slice());
+      copy.hidden = sh.hidden;
+      return copy;
+    });
+    return b;
+  }
+
   /** Installe les globals Apps Script sur globalThis. */
   install(): void {
     const gas = this;
@@ -198,9 +252,37 @@ export class FakeGas {
     g.SpreadsheetApp = { openById: open, create: (name: string) => gas.createBook(name) };
     const Permission = { OWNER: 'OWNER', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', EDIT: 'EDIT', VIEW: 'VIEW', NONE: 'NONE' };
     const Access = { PRIVATE: 'PRIVATE', DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK', DOMAIN: 'DOMAIN', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' };
+    const iterator = <T>(items: T[]) => {
+      let i = 0;
+      return { hasNext: () => i < items.length, next: () => items[i++] };
+    };
+    const folderView = (f: FakeFolder): Record<string, unknown> => ({
+      getId: () => f.id,
+      getName: () => f.name,
+      getUrl: () => 'https://drive.google.com/drive/folders/' + f.id,
+      isTrashed: () => f.trashed,
+      setTrashed: (v: boolean) => { f.trashed = v; },
+      getDescription: () => f.description,
+      setDescription: (d: string) => { f.description = d; },
+      createFolder: (name: string) => folderView(gas.createFolder(name, f.id)),
+      getFolders: () => iterator(Array.from(gas.folders.values()).filter(x => x.parent === f.id).map(folderView)),
+      getFoldersByName: (name: string) => iterator(Array.from(gas.folders.values()).filter(x => x.parent === f.id && x.name === name).map(folderView)),
+      createFile: (name: string, content: string) => {
+        const file = { id: 'file' + ++gas.seq, name, parent: f.id, content };
+        gas.files.push(file);
+        return { getId: () => file.id };
+      },
+      getFilesByName: (name: string) => iterator(gas.files.filter(x => x.parent === f.id && x.name === name)
+        .map(x => ({ getBlob: () => ({ getDataAsString: () => x.content }) })))
+    });
     g.DriveApp = {
       Permission,
       Access,
+      getRootFolder: () => folderView(gas.folder('root')),
+      getFolderById: (id: string) => {
+        if (!gas.folders.has(id) && !Array.from(gas.books.values()).some(b => b.parent === id)) throw new Error('No item with the given ID could be found.');
+        return folderView(gas.folder(id));
+      },
       getFileById: (id: string) => {
         const b = open(id);
         const share = (fn: () => void) => {
@@ -208,12 +290,15 @@ export class FakeGas {
           fn();
         };
         return {
-          getParents: () => {
-            let done = false;
-            return { hasNext: () => !done, next: () => { done = true; return { id: b.parent }; } };
+          getParents: () => iterator([folderView(gas.folder(b.parent))]),
+          getName: () => b.name,
+          getUrl: () => b.getUrl(),
+          makeCopy: (name: string, folder: { getId: () => string }) => {
+            const copy = gas.copyBook(b, name, folder.getId());
+            return { getId: () => copy.id, getUrl: () => copy.getUrl(), getName: () => copy.name };
           },
           getAccess: (e: string) => e === b.owner ? Permission.OWNER : b.editors.has(e) ? Permission.EDIT : b.viewers.has(e) ? Permission.VIEW : Permission.NONE,
-          moveTo: (folder: { id: string }) => { b.parent = folder.id; },
+          moveTo: (folder: { getId: () => string }) => { b.parent = folder.getId(); },
           addEditor: (e: string) => share(() => { b.viewers.delete(e); b.editors.add(e); gas.googleShareMails.push(e); }),
           addViewer: (e: string) => share(() => { if (!b.editors.has(e)) b.viewers.add(e); gas.googleShareMails.push(e); }),
           removeEditor: (e: string) => share(() => { b.editors.delete(e); }),
@@ -310,6 +395,15 @@ export class FakeGas {
               own().push(t);
               return view(t);
             }
+          }),
+          everyDays: () => ({
+            atHour: (hour: number) => ({
+              create: () => {
+                const t = { id: 'trg' + ++gas.seq, handler, hour };
+                own().push(t);
+                return view(t);
+              }
+            })
           })
         })
       })
@@ -337,6 +431,7 @@ export class FakeGas {
       getScriptProperties: () => ({
         getProperty: (k: string) => (k in gas.properties ? gas.properties[k] : null),
         setProperty: (k: string, v: string) => { gas.properties[k] = v; },
+        deleteProperty: (k: string) => { delete gas.properties[k]; },
         getProperties: () => ({ ...gas.properties })
       })
     };
@@ -345,7 +440,8 @@ export class FakeGas {
     U.getUuid = () => (++uuid).toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
     // En UTC : `u` jour de la semaine (1 = lundi), `H` heure, sinon la date.
     U.formatDate = (d: Date, _tz: string, format: string) =>
-      format === 'u' ? String(d.getUTCDay() || 7) : format === 'H' ? String(d.getUTCHours()) : d.toISOString().slice(0, 10);
+      format === 'u' ? String(d.getUTCDay() || 7) : format === 'H' ? String(d.getUTCHours())
+        : format === 'yyyy-MM-dd HH:mm' ? d.toISOString().slice(0, 16).replace('T', ' ') : d.toISOString().slice(0, 10);
     U.sleep = (ms: number) => { gas.slept += ms; };
   }
 }

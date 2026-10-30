@@ -56,6 +56,12 @@ const footerFunctions = [
   'function api_fileInboxTask(listId, taskId, code, parentId) { return App.api.fileInboxTask(listId, taskId, code, parentId); }',
   'function api_dismissInboxTask(listId, taskId) { return App.api.dismissInboxTask(listId, taskId); }',
   'function onGoogleTasksTimer() { return App.onGoogleTasksTimer(); }',
+  'function onBackupTimer() { return App.onBackupTimer(); }',
+  'function api_getBackupStatus() { return App.api.getBackupStatus(); }',
+  'function api_setBackupSchedule(enabled, keep) { return App.api.setBackupSchedule(enabled, keep); }',
+  'function api_setBackupFolder(link) { return App.api.setBackupFolder(link); }',
+  'function api_runBackup() { return App.api.runBackup(); }',
+  'function api_restoreProject(code, setId) { return App.api.restoreProject(code, setId); }',
   'function version() { return BUILD_INFO; }'
 ];
 

@@ -659,6 +659,22 @@ function syncAdminAccess(c: Spreadsheet, email: string, isAdmin: boolean): void 
   }
 }
 
+/**
+ * Classeur central et registre, pour un administrateur de l'application
+ * seulement : la sauvegarde et la restauration (service/backup.ts) passent par là.
+ */
+export function adminRegistry(): { centralId: string; centralName: string; registry: RegistryEntry[] } {
+  const c = central();
+  assertGlobalAdmin(readUsers(c));
+  return { centralId: c.getId(), centralName: c.getName(), registry: readRegistry(c) };
+}
+
+/** Oublie ce que le cache sait d'un classeur projet réécrit en dehors de l'app (restauration). */
+export function forgetProjectWorkbook(workbookId: string): void {
+  forgetWorkbook(workbookId);
+  forgetProjects();
+}
+
 export interface ProjectCheck extends Partial<WorkbookCheck> {
   code: string;
   name: string;
