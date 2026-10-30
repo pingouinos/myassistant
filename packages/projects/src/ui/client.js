@@ -671,7 +671,7 @@ const STRINGS = {
     'help.tooltip': 'Help: user guide',
     'help.title': 'User guide',
     'help.newTab': 'Open in a new tab',
-    'releases.title': 'What\'s new (in French)',
+    'releases.title': 'What\'s new',
     'releases.badge': 'New since your last visit',
     'inbox.importedTitle': 'Imported into a project',
     'inbox.importedHint': 'Tasks from lists named after a project, filed by this sync. « Ignore » removes them from the project without touching them in Google; they then move to « To sort », to file them into another project.',
@@ -4279,9 +4279,9 @@ function markHelpSection() {
   document.querySelectorAll('#helpToc [data-help-lang]:not([hidden]) a').forEach(a => a.classList.toggle('active', a.getAttribute('data-help-anchor') === current));
 }
 
-/** Le guide existe en français et en anglais (main.ts, helpParts) : on montre celui de la langue choisie. */
+/** Le guide et les notes de version existent en français et en anglais (main.ts) : on montre la langue choisie. */
 function applyHelpLang() {
-  document.querySelectorAll('#helpToc [data-help-lang], #helpDoc [data-help-lang]').forEach(el => {
+  document.querySelectorAll('#helpToc [data-help-lang], #helpDoc [data-help-lang], #releasesDoc [data-help-lang]').forEach(el => {
     el.hidden = el.getAttribute('data-help-lang') !== currentLang;
   });
 }

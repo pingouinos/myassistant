@@ -35,6 +35,8 @@ import helpCss from './ui/help.css';
 import helpPageHtml from './ui/help.html';
 // @ts-ignore
 import releasesMd from './ui/releases.md';
+// @ts-ignore
+import releasesEnMd from './ui/releases.en.md';
 import { renderMarkdown } from './shared/markdown';
 import { latestRelease } from './shared/releases';
 import {
@@ -88,9 +90,18 @@ function helpParts(): { doc: string; toc: string } {
 
 let releasesCache: { html: string; latest: number } | null = null;
 
-/** Notes de version (ui/releases.md) rendues en HTML, et leur numéro le plus récent. */
+/**
+ * Notes de version rendues en HTML, et leur numéro le plus récent. Comme le
+ * guide, les deux langues (ui/releases.md, ui/releases.en.md) sont dans la
+ * page, chacune dans un bloc `data-help-lang` : la page montre celle de l'appli.
+ */
 function releaseNotes(): { html: string; latest: number } {
-  if (!releasesCache) releasesCache = { html: renderMarkdown(String(releasesMd)).html, latest: latestRelease(String(releasesMd)) };
+  if (!releasesCache) {
+    const langs: Array<[string, string]> = [['fr', String(releasesMd)], ['en', String(releasesEnMd)]];
+    const html = langs.map(([lang, md], i) =>
+      '<div data-help-lang="' + lang + '" lang="' + lang + '"' + (i ? ' hidden' : '') + '>' + renderMarkdown(md).html + '</div>').join('');
+    releasesCache = { html, latest: latestRelease(String(releasesMd)) };
+  }
   return releasesCache;
 }
 

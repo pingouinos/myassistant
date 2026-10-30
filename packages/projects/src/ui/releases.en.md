@@ -1,0 +1,54 @@
+What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
+
+## 30 October 2026
+
+- **What's new in English**: this page shows in the language chosen in your avatar menu, French or English. (#264)
+- **Simpler new card**: you start from a template only through the **⋯** menu; the "Template" banner only appears once a template is chosen, with "No template" to remove it. (#262)
+- **⋯ menu on a new card**: it offers "Start from a template…" and "Project templates…". (#261)
+
+## 29 October 2026
+
+- **Templates in the card's ⋯ menu**: the "Templates" button leaves the toolbar. A card's **⋯** menu saves it as a new template or replaces an existing one, applies a template's subtasks under it, and opens the template list, with a search; "Edit" opens the template there. "Choose a template…" replaces the drop-down list on new cards. (#260)
+- **Edit task templates**: the toolbar's "Templates" button opens the Kanban and the Gantt on the project's templates. You add subtasks over several levels and set dates and links there, just as in the project; "+ New template" creates an empty template to fill in. (#259)
+- **Help in English**: the user guide (the "?" button) shows in the language chosen in your avatar menu, French or English. (#258)
+- **Versions and history panel**: the "Versions" button opens a panel next to the Gantt with the version graph. A click opens a version, "Compare" (or a right-click) compares a Base in blue with a Target in red, with the list of differences, and "Show changes" sums up each version. (#256)
+- **View and compare planning versions**: "Show" opens a frozen version in the Gantt, read-only, and the bottom of the Versions window compares any two versions (or a version and the current planning). Links between tasks are now frozen too. (#255)
+
+## 28 October 2026
+
+- **Simpler first opening**: the invitation e-mail warns that Google will ask for permissions and explains why; right after you accept them, the app retries on its own instead of making you reload the page. (#254)
+- **Help: share the Gantt with a link**: every link parameter (project, view, levels, zoom, card, embedding), embedding in a Google Site with a full-screen button, and who can see the planning. (#253)
+- **Allow sending e-mails**: if your account hasn't yet allowed the app to send e-mails (invitation, assigned card), a banner offers to do it in one click instead of a Google error. (#252)
+- **What's new**: this page, opened from your avatar menu. A blue dot flags what arrived since your last visit. (#251)
+- **Formatted e-mails**: the invitation and the "card assigned to you" message have a proper layout (project colour, due date, button to the app); the invitation names who invites you. (#250)
+- **Card assigned to someone**: when you pick a new owner from the directory, they get an e-mail (which card, in which project, by when) with a link that opens the card directly. (#249)
+- **Build number** shown at the bottom of your avatar menu and next to the administration title, to check the right version is deployed. (#248)
+- **Sharing without Google's e-mail**: adding a member no longer triggers Google's sharing message; the administrator can send an invitation with the direct link to the app instead. (#247)
+- **Project readable by the whole domain**: an administrator can make a project viewable by everyone, for instance for a Gantt embedded in a Google Site. (#246)
+- **Embedded Gantt**: `&niveaux=` and `&zoom=` in the link set the expanded levels and the zoom on opening. (#245)
+- **Embedding in Google Sites**: `?vue=gantt&embed=1` shows the Gantt alone, read-only, with a link to the full app. (#244)
+- **Lighter Google Tasks sync**: automatic every 30 minutes, on weekdays from 7 am to 8 pm; two projects no longer wait for each other while saving. (#243)
+- **Fix**: the board stayed stuck on "Loading…" after the previous version. (#241)
+
+## 27 October 2026
+
+- **Fields shown per card**: a × removes a custom field from a card, "Show a field…" puts it back; a template keeps its list and passes it on to the cards created from it. (#240)
+- **Template in the new card form**: the "Template" list prefills the card, and "Save only as a template" creates a template without a card. (#239)
+- **Six levels** of subtasks instead of four. (#238)
+- **Graph**: "Draw a link" connects two tasks with the mouse; clicking an arrow opens the card that holds the link. (#237)
+- **Custom fields in the card**: a collapsible section, a count of filled fields, "Hide empty ones". (#236)
+- **Dependencies in the card**: one section with predecessors and successors, each editable (✎) or removable (🗑). (#233, #235)
+- **Links inherited from a parent task** shown in the card, with a link to the parent card to remove them. (#234)
+- **Graph**: on hover, a link tells which parent task it comes from. (#232)
+- **Google Tasks** hidden for people who edit no project (button, automatic sync and "To sort"). (#231)
+- **Help**: a user guide behind the "?" button. (#230)
+
+## 26 October 2026
+
+- **Graph view** of dependencies, next to the Kanban and the Gantt: critical path in red, ranked or free layout, filters applied as in the Gantt. (#226, #227, #229)
+- **Task templates**: save a card and its subtasks as a template, then create copies of it with shifted dates. (#225)
+- **Custom fields** per project (text, number, date, list, checkbox), defined in the administration and usable in the advanced search. (#223)
+- **Gantt**: a button to hide the left-hand columns. (#222)
+- **Fix**: Ctrl + mouse wheel zooms the Gantt straight away. (#221)
+- **"To sort"** scrolls and shows titles in full. (#220)
+- **"To sort"**: "Attach…" links a Google task to an existing project task; "Ignore" on an imported task sends it back to "To sort". (#219)
