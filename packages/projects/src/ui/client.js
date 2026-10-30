@@ -109,7 +109,6 @@ const STRINGS = {
     'template.confirmRemove': 'Retirer le modèle « {title} » ? Les cartes déjà créées depuis lui ne changent pas.',
     'template.removed': 'Modèle « {title} » retiré.',
     'template.created': '« {title} » créé depuis le modèle ({n} tâche(s)).',
-    'template.choose': 'Choisir un modèle…',
     'template.clear': 'Sans modèle',
     'template.search': 'Rechercher un modèle…',
     'taskMenu.title': 'Plus d\'actions',
@@ -449,7 +448,6 @@ const STRINGS = {
     'template.confirmRemove': 'Remove the template "{title}"? Cards already created from it do not change.',
     'template.removed': 'Template "{title}" removed.',
     'template.created': '"{title}" created from the template ({n} task(s)).',
-    'template.choose': 'Choose a template…',
     'template.clear': 'No template',
     'template.search': 'Search templates…',
     'taskMenu.title': 'More actions',
@@ -3892,29 +3890,27 @@ function closeTaskMenu() {
   document.getElementById('btnTaskMenu').setAttribute('aria-expanded', 'false');
 }
 
-/** Liste « Modèle » en tête d'une nouvelle carte (à la ClickUp) ; cachée sur une carte existante. */
+/** Nouvelle carte d'un éditeur : elle peut partir d'un modèle (menu « ⋯ », à la ClickUp). */
+let templatePickAllowed = false;
+
 function fillTemplatePick(editing) {
-  const show = !editing && canEdit() && !templateSpace;
-  document.getElementById('templatePickRow').hidden = !show;
-  document.getElementById('templateOnlyRow').hidden = !show;
+  templatePickAllowed = !editing && canEdit() && !templateSpace;
+  document.getElementById('templateOnlyRow').hidden = !templatePickAllowed;
   document.getElementById('inputTemplateOnly').checked = false;
-  if (!show) return;
   document.getElementById('inputTemplate').value = '';
   renderTemplatePick();
 }
 
+/** Le bandeau « Modèle » ne rappelle que le modèle choisi ; le choix se fait par « ⋯ › Partir d'un modèle… ». */
 function renderTemplatePick() {
   const x = pickedTemplate();
-  const btn = document.getElementById('btnPickTemplate');
-  btn.textContent = x ? (x.count > 1 ? t('template.option', { title: x.title, n: x.count }) : x.title) : t('template.choose');
-  btn.disabled = !(board.templates || []).length;
-  btn.title = btn.disabled ? t('templates.none') : '';
-  document.getElementById('btnClearTemplate').hidden = !x;
+  document.getElementById('templatePickRow').hidden = !x;
+  if (!x) return;
+  document.getElementById('btnPickTemplate').textContent = x.count > 1 ? t('template.option', { title: x.title, n: x.count }) : x.title;
 }
 
 function pickedTemplate() {
-  const row = document.getElementById('templatePickRow');
-  const id = row.hidden ? '' : document.getElementById('inputTemplate').value;
+  const id = templatePickAllowed ? document.getElementById('inputTemplate').value : '';
   return id ? (board.templates || []).find(x => x.id === id) || null : null;
 }
 
