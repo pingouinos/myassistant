@@ -329,7 +329,8 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Synchroniser tes Google Tasks, puis trier ce qui arrive',
     'admin.button': 'Administration',
-    'help.tooltip': 'Aide : guide d\'utilisation',
+    'help.tooltip': 'Aide : guide d\'utilisation (touche ?)',
+    'help.menu': 'Aide',
     'help.title': 'Guide d\'utilisation',
     'help.newTab': 'Ouvrir dans un onglet',
     'releases.title': 'Nouveautés',
@@ -668,7 +669,8 @@ const STRINGS = {
     'gtasks.toolbar': 'Google Tasks',
     'gtasks.toolbarTitle': 'Sync your Google Tasks, then sort what arrives',
     'admin.button': 'Admin',
-    'help.tooltip': 'Help: user guide',
+    'help.tooltip': 'Help: user guide (? key)',
+    'help.menu': 'Help',
     'help.title': 'User guide',
     'help.newTab': 'Open in a new tab',
     'releases.title': 'What\'s new',
@@ -3573,13 +3575,22 @@ function showUserBadge(user) {
   if (!badge || !user || !user.email) return;
   const name = user.name && user.name !== user.email ? user.name : user.email.split('@')[0].replace(/[._-]+/g, ' ');
   badge.title = user.name && user.name !== user.email ? user.name + ' · ' + user.email : user.email;
-  document.getElementById('userMenuEmail').textContent = badge.title;
+  // En-tête du menu : avatar, nom, puis e-mail en dessous.
+  const avatar = document.getElementById('userMenuAvatar');
+  document.getElementById('userMenuName').textContent = name;
+  document.getElementById('userMenuEmail').textContent = user.email;
   badge.textContent = initials(name);
+  avatar.textContent = badge.textContent;
   if (user.photoUrl) {
     const img = document.createElement('img');
     img.alt = '';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => { badge.textContent = ''; badge.appendChild(img); };
+    img.onload = () => {
+      badge.textContent = '';
+      badge.appendChild(img);
+      avatar.textContent = '';
+      avatar.appendChild(img.cloneNode());
+    };
     img.src = user.photoUrl;
   }
   badge.hidden = false;
@@ -4262,6 +4273,7 @@ function helpUrl() {
 }
 
 function openHelp() {
+  document.getElementById('userMenu').classList.remove('open');
   document.getElementById('helpModal').classList.add('active');
   document.getElementById('helpDoc').focus({ preventScroll: true });
 }
@@ -4286,6 +4298,10 @@ function applyHelpLang() {
   });
 }
 
+function isTypingTarget(el) {
+  return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+}
+
 function wireHelp() {
   const link = document.getElementById('helpNewTab');
   const url = helpUrl();
@@ -4297,6 +4313,11 @@ function wireHelp() {
   document.getElementById('helpModal').addEventListener('mousedown', e => { if (e.target.id === 'helpModal') closeHelp(); });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && document.getElementById('helpModal').classList.contains('active')) closeHelp();
+    // Touche « ? » hors saisie : le bouton a quitté la barre d'outils pour le menu de l'avatar.
+    if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTypingTarget(e.target) && !document.querySelector('.modal-overlay.active')) {
+      e.preventDefault();
+      openHelp();
+    }
   });
   // Les ancres défilent dans le panneau : avec <base target="_top">, un href="#…" quitterait l'appli.
   document.getElementById('helpModal').addEventListener('click', e => {

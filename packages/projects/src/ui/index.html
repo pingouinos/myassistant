@@ -52,21 +52,28 @@
   </div>
   <div class="header-end">
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
-    <button type="button" id="helpButton" class="btn-filter help-button" data-i18n-title="help.tooltip">?</button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">⚙</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
       <button type="button" id="userBadge" class="user-badge" hidden></button>
       <div class="user-menu" id="userMenu">
-        <div class="user-menu-email" id="userMenuEmail"></div>
+        <div class="user-menu-head">
+          <span class="user-badge user-menu-avatar" id="userMenuAvatar" aria-hidden="true"></span>
+          <div class="user-menu-who">
+            <div class="user-menu-name" id="userMenuName"></div>
+            <div class="user-menu-email" id="userMenuEmail"></div>
+          </div>
+        </div>
         <div class="user-menu-row">
-          <span data-i18n="menu.language"></span>
+          <span class="user-menu-label"><span class="user-menu-icon" aria-hidden="true">🌐</span><span data-i18n="menu.language"></span></span>
           <div class="lang-switch" id="lang-switch">
             <button type="button" class="lang-btn" data-lang="fr">FR</button>
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
         </div>
-        <label class="check-row" id="autoSyncRow" hidden><input type="checkbox" id="inputAutoSync"> <span data-i18n="gtasks.auto"></span></label>
-        <button type="button" class="user-menu-releases" id="releasesButton"><span data-i18n="releases.title"></span><span class="releases-dot" aria-hidden="true"></span></button>
+        <label class="check-row user-menu-check" id="autoSyncRow" hidden><span class="user-menu-icon" aria-hidden="true">⟳</span><span data-i18n="gtasks.auto"></span><input type="checkbox" id="inputAutoSync"></label>
+        <div class="user-menu-sep"></div>
+        <button type="button" class="user-menu-item" id="helpButton" data-i18n-title="help.tooltip"><span class="user-menu-icon" aria-hidden="true">?</span><span data-i18n="help.menu"></span><kbd class="user-menu-kbd">?</kbd></button>
+        <button type="button" class="user-menu-item user-menu-releases" id="releasesButton"><span class="user-menu-icon" aria-hidden="true">✨</span><span data-i18n="releases.title"></span><span class="releases-dot" aria-hidden="true"></span></button>
         <div class="user-menu-version build-version"></div>
       </div>
     </div>

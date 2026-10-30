@@ -2,7 +2,7 @@
 
 MyAssistant Projects réunit le suivi des actions et le planning d'un projet dans une seule liste de tâches. Les mêmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des dépendances**, et tes tâches se synchronisent avec **Google Tasks**.
 
-> Ce guide s'ouvre depuis le bouton **?** en haut à droite. Il est livré avec l'application : il décrit la version que tu utilises.
+> Ce guide s'ouvre depuis l'entrée **Aide** du menu de ton avatar, en haut à droite, ou avec la touche **?** du clavier (hors saisie). Il est livré avec l'application : il décrit la version que tu utilises.
 
 ## Prise en main
 
@@ -28,8 +28,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
-| ? | Ce guide. |
-| Ton avatar | Langue (FR / EN) et synchro Google Tasks automatique. |
+| Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
 
 ### Chargement et enregistrement
 
