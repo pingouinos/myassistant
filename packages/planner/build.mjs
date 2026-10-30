@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
+import { stripSourcePaths } from '../../scripts/lib/strip-source-paths.mjs';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
 const buildDate = new Date().toISOString();
@@ -52,13 +53,14 @@ await build({
   banner: {
     js: `/**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/pingouinos/myassistant (packages/planner)
  * Build   : ${gitSha} — ${buildDate}
  */
 var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
   },
   footer: { js: footerFunctions.join('\n') }
 });
+
+stripSourcePaths('dist/planner.gs');
 
 // Copié dans dist/ (jamais lu par esbuild) uniquement pour que `clasp push`
 // (déploiement test compte perso, DECISIONS.md D-011) puisse le pousser en
