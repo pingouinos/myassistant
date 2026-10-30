@@ -325,7 +325,7 @@ The **⚙ Admin** button shows for an application administrator or the admin of 
 
 | Role | Can… |
 |---|---|
-| Application administrator | Manage everything: create projects, register users, update the workbooks. Sees all projects. |
+| Application administrator | Manage everything: create and rename projects, register users, update the workbooks. Sees all projects. |
 | Project admin | Manage the project's members, tags, custom fields and working days, and edit its cards. |
 | Editor | Create and edit the project's cards, file their Google Tasks into it. |
 | Reader | View the project without changing anything. On a project open to the whole domain, anyone in the domain is a reader, even unregistered. |
@@ -335,6 +335,7 @@ The real rights are **Drive shares**: each project is a Google Sheets workbook, 
 ### Projects
 
 - **Create project** (application administrator): a short code (for example `MIGR`) and a name. The project workbook is created in the same folder as the central workbook.
+- **Name and colour** (application administrator): rename the project or change its colour. The code does not change: it appears in links already sent, before task titles in Google Tasks and in the workbook's name, which therefore stays the same.
 - **Members**: register an active user with their role. The role is also applied to the workbook's Drive share; removing a member removes the share. Google no longer sends its sharing e-mail: tick **Send an invitation** for the new member to receive, from you, an e-mail with the project, their role and the direct link to the app (in French and English). Unticked, no e-mail is sent; a role change sends none. If your account has not yet allowed sending e-mails, the member is not registered: a banner offers **Allow sending e-mails**; accept Google's screen, then click **Add** again.
 - **Tags**: the tags offered on cards, with their colour. A removed tag stays on the cards that already have it.
 - **Custom fields**: text, number, date, list or checkbox. Choose whether they show **on the card** and in which order. The type no longer changes once the field is created; a removed field keeps its values in the workbook but is no longer shown.

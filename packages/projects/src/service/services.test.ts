@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
@@ -125,6 +125,21 @@ describe('workspace', () => {
     expect(() => getProject('MIGR')).toThrow(/pas accès/);
     gas.as('stranger@corp.com');
     expect(session().setupError).toMatch(/pas accès au classeur central/);
+  });
+
+  it('lets a global admin rename a project and change its colour, keeping its code', () => {
+    setUpProject();
+    gas.as(PAUL);
+    session();
+    expect(() => saveProjectIdentity('MIGR', { name: 'Hijack' })).toThrow(/administrateurs de l'application/);
+    gas.as(ANN);
+    expect(() => saveProjectIdentity('MIGR', { name: '  ' })).toThrow(/nom/);
+    expect(() => saveProjectIdentity('NOPE', { name: 'X' })).toThrow(/inconnu/);
+    const p = saveProjectIdentity('migr', { name: 'Migration ERP', color: '#22a06b' });
+    expect([p.code, p.name, p.color]).toEqual(['MIGR', 'Migration ERP', '#22a06b']);
+    expect(saveProjectIdentity('MIGR', { name: 'Migration SI' }).color).toBe('#22a06b');
+    gas.as(PAUL);
+    expect(session().projects).toEqual([{ code: 'MIGR', name: 'Migration SI', color: '#22a06b', role: 'editor' }]);
   });
 
   it('shows a project to a member as soon as they are added, despite the cache', () => {

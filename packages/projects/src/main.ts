@@ -40,8 +40,8 @@ import releasesEnMd from './ui/releases.en.md';
 import { renderMarkdown } from './shared/markdown';
 import { latestRelease } from './shared/releases';
 import {
-  ProjectCheck, ProjectInfo, ProjectInput, ProjectSettingsInput, SessionInfo,
-  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectSettings, saveUser, session,
+  ProjectCheck, ProjectInfo, ProjectIdentityInput, ProjectInput, ProjectSettingsInput, SessionInfo,
+  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
   MemberSaveInput
 } from './service/workspace';
 import { AppUser, Member, UserInput } from './model/access';
@@ -189,6 +189,9 @@ export const api = {
   },
   createProject(input: ProjectInput): ProjectInfo {
     return createProject(input);
+  },
+  saveProjectIdentity(code: string, input: ProjectIdentityInput): ProjectInfo {
+    return saveProjectIdentity(code, input || {});
   },
   saveProjectSettings(code: string, input: ProjectSettingsInput): ProjectInfo {
     return saveProjectSettings(code, input || {});

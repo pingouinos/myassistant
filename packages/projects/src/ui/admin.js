@@ -58,6 +58,8 @@ const STRINGS = {
     'admin.workingDays': 'Jours travaillés',
     'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
     'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
+    'admin.identity': 'Nom et couleur',
+    'admin.identityHint': 'Le nom et la couleur s\'affichent dans la liste des projets et dans les e-mails. Le code ne change pas : il figure dans les liens déjà envoyés, devant le titre des tâches dans Google Tasks et dans le nom du classeur.',
     'admin.domainRead': 'Lecture par tout le domaine',
     'admin.domainReadOn': '(ouvert)',
     'admin.domainReadLabel': 'Toute personne du domaine peut consulter ce projet en lecture',
@@ -150,6 +152,8 @@ const STRINGS = {
     'admin.workingDays': 'Working days',
     'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
     'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
+    'admin.identity': 'Name and colour',
+    'admin.identityHint': 'The name and colour show in the project list and in e-mails. The code does not change: it appears in links already sent, before task titles in Google Tasks and in the workbook\'s name.',
     'admin.domainRead': 'Read access for the whole domain',
     'admin.domainReadOn': '(open)',
     'admin.domainReadLabel': 'Anyone in the domain can view this project',
@@ -402,7 +406,35 @@ function openProject(code) {
     renderFields();
     renderWorkingDays();
     renderDomainRead();
+    renderIdentity();
   }, failure);
+}
+
+// --- Nom et couleur ---------------------------------------------------------------
+
+function renderIdentity() {
+  document.getElementById('identitySection').hidden = !isGlobalAdmin();
+  document.getElementById('identityName').value = selected.name;
+  mountColorPicker(document.getElementById('identityColor'), selected.color);
+}
+
+function saveIdentity(e) {
+  e.preventDefault();
+  const name = document.getElementById('identityName').value.trim();
+  const color = document.getElementById('identityColor').dataset.value;
+  const btn = e.target.querySelector('button[type=submit]');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  run('saveProjectIdentity', selected.code, { name, color }).then(project => {
+    setBusy(btn, false);
+    selected.name = project.name;
+    selected.color = project.color;
+    sessionInfo.projects.forEach(p => { if (p.code === project.code) { p.name = project.name; p.color = project.color; } });
+    document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';
+    renderProjectList();
+    renderIdentity();
+    showToast(t('admin.saved'));
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 // --- Lecture par tout le domaine (D-036) -------------------------------------------
@@ -810,6 +842,7 @@ function wire() {
   document.getElementById('fieldForm').addEventListener('submit', addField);
   document.getElementById('newFieldType').addEventListener('change', fillFieldTypes);
   fillFieldTypes();
+  document.getElementById('identityForm').addEventListener('submit', saveIdentity);
   document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
   document.getElementById('inputDomainRead').addEventListener('change', saveDomainRead);
   document.getElementById('userForm').addEventListener('submit', addUser);
