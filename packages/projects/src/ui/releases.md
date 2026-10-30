@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 30 octobre 2026
 
+- **Fiche plus claire** : les propriétés de la carte tiennent sur deux colonnes, chacune avec une icône. « Au planning », « Jalon » et « 🔒 » sont des pastilles. Les sections vides (champs, sous-tâches, dépendances, récurrence, liens) restent repliées : une action **Ajouter…** sous la description les ouvre. La carte parente se change avec **Déplacer…**, en haut de la fiche. (#270)
 - **Graphe regroupé par tâche parente** : le réglage **Regrouper** de la vue Graphe (disposition Rangs) range les tâches de chaque lot dans un cadre à son nom, teinté de sa couleur ; « Niveaux 1 et 2 » emboîte les sous-lots dans leur lot. Les colonnes suivent toujours l'ordre des dépendances, et un clic sur le nom d'un cadre ouvre la fiche de la tâche parente. (#269)
 - **Dates en un clic** : la fiche n'a plus qu'une ligne **Dates, Début → Échéance**, qui ouvre un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Demain, Semaine prochaine, Fin du mois…). Les jours non travaillés sont grisés et la durée s'affiche en jours travaillés. Le panneau de droite sépare aussi les **Commentaires** de l'**Activité** automatique, avec un onglet **Tout**. (#268)
 - **Recherche avancée** : le sélecteur ET/OU n'est plus rogné. (#267)

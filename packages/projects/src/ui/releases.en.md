@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 30 October 2026
 
+- **Clearer card**: the card's properties fit in two columns, each with an icon. "In the plan", "Milestone" and "🔒" are chips. Empty sections (fields, subtasks, dependencies, recurrence, links) stay folded: an **Add…** action under the description opens them. The parent card is changed with **Move…**, at the top of the card. (#270)
 - **Graph grouped by parent task**: the **Group** setting of the Graph view (Ranks layout) puts each lot's tasks in a frame with its name, tinted with its colour; "Levels 1 and 2" nests the sub-lots inside their lot. Columns still follow dependency order, and clicking a frame's name opens the parent task's card. (#269)
 - **Dates in one click**: the card now has a single **Dates, Start → Due date** row that opens a calendar: click the start then the due date, or use a shortcut (Tomorrow, Next week, End of month…). Non-working days are greyed out and the duration shows in working days. The right-hand panel also separates **Comments** from the automatic **Activity**, with an **All** tab. (#268)
 - **Advanced search**: the AND/OR selector is no longer cut off. (#267)
