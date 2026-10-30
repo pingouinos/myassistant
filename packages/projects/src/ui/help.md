@@ -47,7 +47,7 @@ Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au
 
 ### La fiche d'une carte
 
-Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite.
+Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite. Les propriétés (statut, dates, planning, tags, porteurs, priorité, nature, avancement) sont présentées sur deux colonnes. Une section vide (champs personnalisés, sous-tâches, dépendances, récurrence, liens) reste repliée : une action **Ajouter…** sous la description l'ouvre.
 
 | Champ | Usage |
 |---|---|
@@ -57,11 +57,11 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Dates | **Début → Échéance**, choisis dans un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Aujourd'hui, Demain, Fin de semaine, Semaine prochaine, Dans 2 semaines, Fin du mois). Le début est facultatif. Les jours non travaillés du projet sont grisés et la durée s'affiche en jours travaillés. Au planning, la plage devient la barre du Gantt ; un jalon n'a qu'une date. **Répéter…** mène à la récurrence. |
 | Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. Une personne que tu ajoutes reçoit un e-mail (voir plus bas). |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
-| Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
-| Récurrence | Répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
+| Carte parente | Lien **Déplacer…** à côté du chemin de la carte, en haut de la fiche : déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
+| Récurrence | **Répéter la tâche**, ou **Répéter…** dans le calendrier des dates : répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
 | Nature | Une ou plusieurs natures pour qualifier la carte. |
-| Au planning | Fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). |
-| Dépendances | Section repliable sous les dates d'une carte au planning : ses **Prédécesseurs** et **Successeurs**, à ajouter, modifier ou supprimer (voir [Dépendances](#dependances)). |
+| Planning | Pastille **Au planning** : fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). Une carte au planning a aussi les pastilles **Jalon** et **🔒** (verrouillée dans le Gantt), et la ligne **Avancement**. |
+| Dépendances | Section repliable d'une carte au planning, ouverte par **Ajouter des dépendances** : ses **Prédécesseurs** et **Successeurs**, à ajouter, modifier ou supprimer (voir [Dépendances](#dependances)). |
 | Champs personnalisés | Les champs propres au projet, un par ligne : nom à gauche, valeur à droite. La section se replie, « Masquer les vides » cache les champs sans valeur (retenu par le navigateur), et le **+** permet à un admin du projet de créer un champ sans quitter la fiche. Le **×** au survol d'une ligne retire ce champ de la carte (sa valeur est effacée) ; **Afficher un champ…** le remet. Une carte créée depuis un modèle n'affiche que les champs du modèle. |
 | Description | Contexte, objectif, critères de fin. |
 | Liens | Documents, mails ou pages web liés à la carte, affichés en vignettes. Un lien peut être renommé ou retiré. |

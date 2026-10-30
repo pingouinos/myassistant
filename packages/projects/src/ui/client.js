@@ -168,6 +168,9 @@ const STRINGS = {
     'form.priority': 'Priorité',
     'form.due': 'Échéance',
     'form.dates': 'Dates',
+    'form.planning': 'Planning', 'form.lockedShort': '🔒', 'form.progressShort': 'Avancement',
+    'form.move': 'Déplacer…', 'form.moveTitle': 'Changer la carte parente',
+    'add.fields': 'Ajouter des champs', 'add.subtask': 'Ajouter une sous-tâche', 'add.deps': 'Ajouter des dépendances', 'add.link': 'Joindre un lien', 'add.repeat': 'Répéter la tâche',
     'dates.prevMonth': 'Mois précédent', 'dates.nextMonth': 'Mois suivant',
     'dates.duration': 'Durée', 'dates.workdays': 'jours travaillés',
     'dates.days': '{n} j', 'dates.daysLong': '{n} jours travaillés', 'dates.dayLong': '1 jour travaillé',
@@ -518,6 +521,9 @@ const STRINGS = {
     'form.priority': 'Priority',
     'form.due': 'Due date',
     'form.dates': 'Dates',
+    'form.planning': 'Planning', 'form.lockedShort': '🔒', 'form.progressShort': 'Progress',
+    'form.move': 'Move…', 'form.moveTitle': 'Change the parent card',
+    'add.fields': 'Add fields', 'add.subtask': 'Add a subtask', 'add.deps': 'Add dependencies', 'add.link': 'Attach a link', 'add.repeat': 'Repeat the task',
     'dates.prevMonth': 'Previous month', 'dates.nextMonth': 'Next month',
     'dates.duration': 'Duration', 'dates.workdays': 'working days',
     'dates.days': '{n} d', 'dates.daysLong': '{n} working days', 'dates.dayLong': '1 working day',
@@ -2368,16 +2374,13 @@ function openTask(id, opts) {
   document.getElementById('btnSaveTask').textContent = t('action.save');
   document.getElementById('taskModal').classList.add('active');
   loadActivity(task.id);
-  if (opts && opts.deps) {
-    const box = document.getElementById('depsBox');
-    box.open = true;
-    box.scrollIntoView({ block: 'nearest' });
-  }
+  if (opts && opts.deps) revealSection('deps');
 }
 
 function fillTaskForm(task) {
   const editing = !!task.id;
   closeDatePop();
+  resetSections();
   const ro = !canEdit();
   document.getElementById('editTaskId').value = task.id;
   document.getElementById('inputTitle').value = task.title;
@@ -2450,7 +2453,6 @@ function renderCustomFields(task, keep) {
   else if (cfActive && keep) cfActive.add(keep);
   const admin = canManageProject() && canEdit();
   const box = document.getElementById('customFieldsBox');
-  box.hidden = !defs.length && !admin;
   box.open = !prefs.cfClosed;
   box.classList.toggle('hide-empty', !!prefs.cfHideEmpty);
   document.getElementById('btnCfAdd').hidden = !admin;
@@ -2620,9 +2622,8 @@ function fillParentSelect(task) {
 function renderPlanningBox() {
   const on = document.getElementById('inputInPlanning').checked;
   document.getElementById('planningFields').hidden = !on;
-  document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
-  document.getElementById('inputLocked').closest('.check-row').hidden = !on;
-  document.getElementById('depsBox').hidden = !on;
+  document.getElementById('inputMilestone').closest('.chip-check').hidden = !on;
+  document.getElementById('inputLocked').closest('.chip-check').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
   const planned = id ? kids(id).filter(k => k.inPlanning) : [];
@@ -2640,6 +2641,70 @@ function renderPlanningBox() {
   hint.textContent = lines.join(' ');
   hint.hidden = !lines.length;
   renderDates();
+  syncSections();
+}
+
+// --- Sections de la fiche : une section vide est repliée en action « Ajouter… » ---
+// Une section montrée le reste jusqu'à la fermeture de la fiche, même vidée entre-temps.
+const revealed = { recurrence: false, deps: false, fields: false, links: false, subtasks: false };
+
+function resetSections() {
+  Object.keys(revealed).forEach(k => { revealed[k] = false; });
+  document.getElementById('parentRow').hidden = true;
+}
+
+function syncSections() {
+  const id = document.getElementById('editTaskId').value;
+  const ro = !canEdit();
+  const on = document.getElementById('inputInPlanning').checked;
+  const task = id ? tree.byId.get(id) : null;
+  const defs = (board && board.fields) || [];
+  const fieldsAllowed = defs.length > 0 || (canManageProject() && !ro);
+  if (defs.some(f => !cfEmpty(cfValues[f.id])) || cfActive) revealed.fields = true;
+  if (document.getElementById('depsTotal').textContent) revealed.deps = true;
+  if (formLinks.length) revealed.links = true;
+  if (id && kids(id).length) revealed.subtasks = true;
+  if (document.getElementById('inputRecurrence').value) revealed.recurrence = true;
+  const show = (elId, visible) => { document.getElementById(elId).hidden = !visible; return visible; };
+  const fields = show('customFieldsBox', fieldsAllowed && revealed.fields);
+  const deps = show('depsBox', on && revealed.deps);
+  const links = show('linksBox', revealed.links);
+  const subtasks = show('subtasksBox', revealed.subtasks);
+  const repeatAllowed = !document.getElementById('recurrenceGroup').hidden;
+  const recurrence = show('recurrenceSection', repeatAllowed && revealed.recurrence);
+  const actions = [
+    show('actFields', !ro && fieldsAllowed && !fields),
+    show('actSubtask', !ro && !subtasks && !!task && depthOf(task) < board.maxDepth),
+    show('actDeps', !ro && on && !!id && !deps),
+    show('actLink', !ro && !links),
+    show('actRepeat', !ro && repeatAllowed && !recurrence)
+  ];
+  document.getElementById('addActions').hidden = !actions.some(Boolean);
+  document.getElementById('btnMoveTask').hidden = ro;
+}
+
+/** Ouvre une section repliée et y place le curseur. */
+function revealSection(kind) {
+  revealed[kind] = true;
+  syncSections();
+  if (kind === 'fields') {
+    const box = document.getElementById('customFieldsBox');
+    box.open = true;
+    if (!((board && board.fields) || []).length) toggleCfAddRow();
+    box.scrollIntoView({ block: 'nearest' });
+  } else if (kind === 'subtasks') {
+    document.getElementById('inputNewSubtask').focus();
+  } else if (kind === 'deps') {
+    const box = document.getElementById('depsBox');
+    box.open = true;
+    box.scrollIntoView({ block: 'nearest' });
+  } else if (kind === 'links') {
+    showLinkAddForm();
+  } else if (kind === 'recurrence') {
+    const select = document.getElementById('inputRecurrence');
+    select.scrollIntoView({ block: 'center' });
+    select.focus();
+  }
 }
 
 // --- Tâches précédentes (onglet « Prédécesseurs » de MS Project, D-031) ---
@@ -3335,9 +3400,7 @@ function wireDates() {
   });
   document.getElementById('btnDpRepeat').addEventListener('click', () => {
     closeDatePop();
-    const select = document.getElementById('inputRecurrence');
-    select.scrollIntoView({ block: 'center' });
-    select.focus();
+    revealSection('recurrence');
   });
   document.addEventListener('mousedown', e => {
     if (pop.hidden || pop.contains(e.target) || document.getElementById('btnDates').contains(e.target)) return;
@@ -4782,6 +4845,13 @@ function wireEvents() {
   document.getElementById('inputMilestone').addEventListener('change', () => { syncMilestone(); renderPlanningBox(); });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
+  document.querySelectorAll('#addActions [data-add]').forEach(btn => btn.addEventListener('click', () =>
+    revealSection({ fields: 'fields', subtask: 'subtasks', deps: 'deps', link: 'links', repeat: 'recurrence' }[btn.dataset.add])));
+  document.getElementById('btnMoveTask').addEventListener('click', () => {
+    const row = document.getElementById('parentRow');
+    row.hidden = !row.hidden;
+    if (!row.hidden) document.getElementById('inputParent').focus();
+  });
   document.querySelectorAll('#activityTabs [data-feed]').forEach(btn => btn.addEventListener('click', () => setActivityFeed(btn.dataset.feed)));
   document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
   document.getElementById('btnAddLink').addEventListener('click', addLinkFromForm);
