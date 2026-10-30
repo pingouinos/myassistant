@@ -35,6 +35,10 @@ interface GanttMap {
     entries: Array<{ id: string; kind: string; reparented: boolean; baseEnd: string; end: string; endShift: number }>;
     summary: { endShift: number; added: number; removed: number };
   };
+  slipEntries(mapped: unknown, baseline: unknown[]): {
+    entries: Array<{ id: string; endShift: number; own: number; inherited: number; pushedBy: string }>;
+    summary: { endShift: number; slipped: number; own: number; inherited: number };
+  };
   computeCriticalPath(mapped: unknown): { tasks: Record<string, boolean>; links: Record<string, boolean>; projectEnd: string };
   levelView(rows: Row[], level: number): { collapsed: Record<string, boolean>; maxLevel: number };
   addDaysIso(iso: string, n: number): string;
@@ -493,5 +497,35 @@ describe('compareEntries (liste des différences)', () => {
     expect(asBase).toEqual([{ id: 'A', title: 'A', parentId: '', start: '2026-03-02', end: '2026-03-06', progress: 0, milestone: false }]);
     const rows = M.mapBoard(M.versionBoard(v([t('A', '', '2026-03-02', '2026-03-09', 1)]), live)).rows;
     expect(M.compareEntries(rows, asBase, false).entries[0].endShift).toBe(3);
+  });
+});
+
+describe('slipEntries (onglet Glissements)', () => {
+  const live = { today: '2026-03-01', maxDepth: 6, project: { workingDays: [1, 2, 3, 4, 5] }, tags: [], tasks: [], rollups: {} };
+  const t = (id: string, parentId: string, start: string, end: string, deps: string[] = []) =>
+    ({ id, title: id, parentId, start, end, progress: 0, milestone: false, dependencies: deps, order: 0 });
+  const v = (tasks: unknown[]) => ({ version: { id: 'V', name: 'V' }, tasks });
+  // A pousse B (fin → début) ; B a aussi pris 2 jours de plus ; C glisse seul ; L est un lot.
+  const base = [t('L', '', '2026-03-02', '2026-03-20'), t('A', 'L', '2026-03-02', '2026-03-06'), t('B', 'L', '2026-03-09', '2026-03-13', ['A']),
+    t('C', 'L', '2026-03-02', '2026-03-03'), t('D', 'L', '2026-03-02', '2026-03-03')];
+  const now = [t('L', '', '2026-03-02', '2026-03-27'), t('A', 'L', '2026-03-02', '2026-03-11'), t('B', 'L', '2026-03-14', '2026-03-20', ['A']),
+    t('C', 'L', '2026-03-02', '2026-03-04'), t('D', 'L', '2026-03-02', '2026-03-02')];
+
+  it('sépare la part subie de la part propre et trie par part propre', () => {
+    const res = M.slipEntries(M.mapBoard(M.versionBoard(v(now), live)), base);
+    const by = Object.fromEntries(res.entries.map(e => [e.id, e]));
+    expect(by.L).toBeUndefined(); // un lot n'est pas listé
+    expect(by.D).toBeUndefined(); // en avance
+    expect(by.A).toMatchObject({ endShift: 5, own: 5, inherited: 0, pushedBy: '' });
+    expect(by.B).toMatchObject({ endShift: 7, inherited: 5, own: 2, pushedBy: 'A' });
+    expect(by.C).toMatchObject({ endShift: 1, own: 1, inherited: 0 });
+    expect(res.entries.map(e => e.id)).toEqual(['A', 'B', 'C']);
+    expect(res.summary).toMatchObject({ slipped: 3, own: 8, inherited: 5 });
+  });
+
+  it('ne compte jamais plus de subi que le retard de fin', () => {
+    const shifted = [t('A', '', '2026-03-02', '2026-03-11'), t('B', '', '2026-03-12', '2026-03-14', ['A'])];
+    const res = M.slipEntries(M.mapBoard(M.versionBoard(v(shifted), live)), [t('A', '', '2026-03-02', '2026-03-06'), t('B', '', '2026-03-09', '2026-03-13', ['A'])]);
+    expect(res.entries.find(e => e.id === 'B')).toMatchObject({ endShift: 1, inherited: 1, own: 0 });
   });
 });

@@ -1932,6 +1932,21 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .vh-shift { font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 8px; }
 .vh-shift.late { background: #fdecec; color: #c9372c; }
 .vh-shift.early { background: #e6f4ea; color: #1f845a; }
+/* Onglets Différences / Glissements de la section « Comparer ». */
+.vh-tabs { display: flex; gap: 4px; border-bottom: 1px solid #dcdfe4; margin: 4px 0 8px; }
+.vh-tabs button { border: 0; background: none; padding: 6px 8px; font-size: 13px; font-weight: 600; color: #626f86; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.vh-tabs button.on { color: #0c66e4; border-bottom-color: #0c66e4; }
+.vh-slip { padding: 7px 4px; border-bottom: 1px solid #eef0f2; border-radius: 6px; cursor: pointer; }
+.vh-slip:hover { background: #f1f2f4; }
+.vh-slip-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; overflow-wrap: anywhere; }
+.vh-slip.done .vh-slip-title > span:first-child { color: #44546f; }
+/* Part propre en plein, part subie hachurée, à l'échelle du plus gros glissement de la liste. */
+.vh-slip-bar { display: flex; height: 6px; margin: 4px 0; border-radius: 3px; background: #f1f2f4; overflow: hidden; }
+.vh-slip-bar .own { background: #c9372c; }
+.vh-slip-bar .inherited { background: repeating-linear-gradient(45deg, #f8a59c 0 3px, #fdd0ca 3px 6px); }
+.vh-slip-meta { font-size: 11px; color: #44546f; }
+.vh-slip-pushed { font-size: 11px; color: #a54800; }
+.vh-slip-comment { font-size: 11px; color: #172b4d; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vh-menu { position: absolute; z-index: 10; min-width: 200px; background: #fff; border: 1px solid #dcdfe4; border-radius: 8px; box-shadow: 0 8px 16px #091e4226; padding: 4px; display: flex; flex-direction: column; }
 .vh-menu[hidden] { display: none; }
 .vh-menu button { text-align: left; border: 0; background: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
