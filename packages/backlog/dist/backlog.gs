@@ -1,9 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/pingouinos/myassistant (packages/backlog)
- * Build   : f0f33af — 2026-10-30T08:42:23.447Z
+ * Build   : 741b45d — 2026-10-30T09:11:26.453Z
  */
-var BUILD_INFO = { sha: 'f0f33af', date: '2026-10-30T08:42:23.447Z' };
+var BUILD_INFO = { sha: '741b45d', date: '2026-10-30T09:11:26.453Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -24,7 +23,6 @@ var App = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/main.ts
   var main_exports = {};
   __export(main_exports, {
     api: () => api,
@@ -32,7 +30,6 @@ var App = (() => {
     onSyncGoogleTasks: () => onSyncGoogleTasks
   });
 
-  // src/service/links.ts
   var SEPARATOR = " | ";
   function isUrl(value) {
     return /^https?:\/\/\S+$/i.test(value);
@@ -67,7 +64,6 @@ var App = (() => {
     return m ? m[1] : "";
   }
 
-  // ../core/src/errors/index.ts
   var AppError = class extends Error {
     constructor(message) {
       super(message);
@@ -85,7 +81,6 @@ var App = (() => {
   var ValidationError = class extends AppError {
   };
 
-  // ../core/src/drive/index.ts
   var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
@@ -311,7 +306,6 @@ var App = (() => {
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
 
-  // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation de backlog. Dans planner : renseign\xE9, chaque t\xE2che montre les actions qui lui sont reli\xE9es.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by backlog's Install button. In planner: when set, each task shows the actions linked to it.", required: false, type: "string", modules: ["backlog", "planner"], section: "general" },
     { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
@@ -420,7 +414,6 @@ var App = (() => {
     return values;
   }
 
-  // ../core/src/data/index.ts
   function schemaColumns(schema) {
     return Object.values(schema).filter((f) => !f.optional).map((f) => f.column);
   }
@@ -761,7 +754,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/ids/index.ts
   var SEQUENCE_WIDTH = 6;
   var LOCK_TIMEOUT_MS = 3e4;
   var Ids = class _Ids {
@@ -834,7 +826,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/labels/index.ts
   var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
   function entityLabelsSheetName(writer) {
     return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
@@ -1029,7 +1020,6 @@ var App = (() => {
     return a.length === b.length && a.every((value, i) => value === b[i]);
   }
 
-  // ../core/src/referentiel/types.ts
   var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
   function isValidProjectStatus(value) {
     return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
@@ -1295,7 +1285,6 @@ var App = (() => {
     comment: { column: "comment", type: "string" }
   };
 
-  // ../core/src/referentiel/index.ts
   var INDEX_WORKBOOK_TITLE2 = "MyAssistant_Index";
   var CACHE_TTL_SECONDS = 21600;
   var CACHE_VERSION = "v4";
@@ -1669,7 +1658,6 @@ var App = (() => {
     return new SheetRepository(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 
-  // ../core/src/links/index.ts
   var LINKS_SHEET_BASE = "LINKS";
   var LEGACY_LINKS_SHEET_NAME = "LINKS";
   function linksSheetName(writer) {
@@ -1766,7 +1754,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
   var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
   var MAX_LOG_ROWS = 1e4;
@@ -1842,7 +1829,6 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
-  // ../core/src/planner-workbook/index.ts
   var PLANNER_FIELD_SYNONYMS = {
     id: ["id", "identifiant", "code"],
     name: ["tache", "nom", "name", "task", "titre", "libelle"],
@@ -1908,7 +1894,6 @@ ${stack}`
     return { workbookName: ss.getName(), tasks: parsePlanningTasks(workbookId, values) };
   }
 
-  // ../core/src/gmail-labels/index.ts
   function userLabels(labels) {
     const byName = {};
     labels.forEach((l) => {
@@ -1948,7 +1933,6 @@ ${stack}`
     return loadGmailLabels().labels;
   }
 
-  // src/service/projects.ts
   function listProjectOptions(labels) {
     return labels.map((l) => ({
       code: l.name,
@@ -2023,7 +2007,6 @@ ${stack}`
     return result;
   }
 
-  // src/service/choices.ts
   var CHOICE_VALUES = {
     frequency: ["One-off", "Daily", "Weekly", "Monthly"],
     type: ["Email", "Meeting", "Presentation", "Files update"],
@@ -2075,7 +2058,6 @@ ${stack}`
     }).join(", ");
   }
 
-  // src/service/dates.ts
   var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   var pad = (n) => String(n).padStart(2, "0");
   function isoDate(year, month, day) {
@@ -2098,7 +2080,6 @@ ${stack}`
     return text;
   }
 
-  // src/gtasks/plan.ts
   var GTASK_PREFIX = "GTASK:";
   function gtaskSourceUrl(task) {
     const email = (task.links || []).find((l) => l.type === "email" && l.link);
@@ -2165,7 +2146,6 @@ ${stack}`
     return plan;
   }
 
-  // src/service/owners.ts
   function cleanOwners(people) {
     const seen = /* @__PURE__ */ new Set();
     const out = [];
@@ -2326,7 +2306,6 @@ ${stack}`
     return Array.from(seen.values());
   }
 
-  // src/service/people.ts
   var MAX_RESULTS = 10;
   function primary(items) {
     return (items || []).find((i) => i.metadata && i.metadata.primary) || (items || [])[0];
@@ -2403,7 +2382,6 @@ ${stack}`
     return user;
   }
 
-  // src/service/recurrence.ts
   var STEPS = ["Daily", "Weekly", "Monthly"];
   var pad2 = (n) => String(n).padStart(2, "0");
   function parse(iso) {
@@ -2458,7 +2436,6 @@ ${stack}`
     return out;
   }
 
-  // src/service/index.ts
   var ACTIONS_SHEET_NAME = "ACTIONS";
   var ACTIONS_SCHEMA = {
     // Alias = en-têtes d'une feuille saisie à la main (Project, Action, Due Date...). Un `Task ID` Google Tasks n'est volontairement PAS un alias de `id`.
@@ -2812,7 +2789,6 @@ ${stack}`
     return { names: names.length, found: found.size, actions: plan.length, unresolved };
   }
 
-  // src/service/decisions.ts
   function dataId() {
     return pmoSpreadsheetId();
   }
@@ -2965,7 +2941,6 @@ ${stack}`
     return toPayloads(Referentiel.decisions().filter((decision) => matchesDecisionQuery(decision, query)));
   }
 
-  // src/install/index.ts
   var DATA_WORKBOOK_TITLE = "MyAssistant_Data";
   var DATA_SHEETS = [
     [ACTIONS_SHEET_NAME, schemaColumns(ACTIONS_SCHEMA)],
@@ -2985,7 +2960,6 @@ ${stack}`
     return { dataSpreadsheetId, sheets: describeSheets(dataSpreadsheetId, DATA_SHEETS) };
   }
 
-  // src/gtasks/index.ts
   var TRIGGER_HANDLER = "onSyncGoogleTasks";
   var AUTO_SYNC_MINUTES = 15;
   function readAllTasks_() {
@@ -3124,7 +3098,6 @@ ${stack}`
     return isAutoSyncEnabled();
   }
 
-  // src/ui/index.html
   var ui_default = `<base target="_top">
 <style>/*__CSS__*/</style>
 
@@ -3505,7 +3478,6 @@ ${stack}`
 <script>/*__JS__*/<\/script>
 `;
 
-  // src/ui/styles.css
   var styles_default = `/* Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 inchang\xE9, juste extrait dans son propre fichier (\xA74.9). */
 :root {
   --bg-primary: #f4f6f9;
@@ -4985,7 +4957,6 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .admin-link[hidden] { display: none; }
 `;
 
-  // src/ui/client.js
   var client_default = `// Port\xE9 depuis l'ancien packages/backlog/index.html \u2014 logique inchang\xE9e,
 // seuls les noms de fonctions serveur (api_*) et l'ajout de l'i18n ont chang\xE9.
 
@@ -7297,7 +7268,6 @@ function afterDecisionWrite(message) {
 }
 `;
 
-  // src/service/planning.ts
   function listPlanningTasks() {
     return getConfig().planningSpreadsheetIds.map((id) => {
       try {
@@ -7309,7 +7279,6 @@ function afterDecisionWrite(message) {
     });
   }
 
-  // src/service/admin-model.ts
   var GLOBAL_ROLES = ["admin", "member"];
   var PROJECT_ROLES = ["admin", "editor", "viewer"];
   var USERS_SHEET = "Users";
@@ -7450,7 +7419,6 @@ function afterDecisionWrite(message) {
     return members.filter((m) => !(m.projectLabelId === id && m.email === email));
   }
 
-  // src/service/admin.ts
   function deployer() {
     return String(Session.getEffectiveUser().getEmail() || "").trim().toLowerCase();
   }
@@ -7581,16 +7549,12 @@ function afterDecisionWrite(message) {
     });
   }
 
-  // src/ui/admin.html
   var admin_default = '<base target="_top">\n<style>/*__CSS__*/</style>\n<style>/*__ADMIN_CSS__*/</style>\n\n<header>\n  <div class="logo-area">\n    <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant-Backlog</span></h1>\n    <span class="admin-title" data-i18n="admin.title"></span>\n  </div>\n  <div class="filters-area">\n    <a id="backLink" class="btn-secondary admin-back" href="#" data-i18n="admin.back"></a>\n  </div>\n</header>\n\n<main class="admin-main">\n  <div id="adminError" class="admin-error" hidden></div>\n\n  <section id="usersPanel" class="admin-panel" hidden>\n    <div class="admin-panel-head">\n      <h2 data-i18n="admin.users"></h2>\n      <span class="admin-hint" data-i18n="admin.usersHint"></span>\n    </div>\n    <table class="admin-table">\n      <thead><tr><th data-i18n="admin.email"></th><th data-i18n="admin.name"></th><th data-i18n="admin.role"></th><th data-i18n="admin.active"></th><th></th></tr></thead>\n      <tbody id="usersBody"></tbody>\n    </table>\n    <form class="admin-form" onsubmit="addUser(event)">\n      <input id="newUserEmail" type="email" required data-i18n-placeholder="admin.emailPlaceholder" list="directoryList" oninput="searchDirectory(this.value)" autocomplete="off">\n      <input id="newUserName" type="text" data-i18n-placeholder="admin.namePlaceholder">\n      <select id="newUserRole"><option value="member" data-i18n="role.member"></option><option value="admin" data-i18n="role.admin"></option></select>\n      <button type="submit" class="btn-primary" data-i18n="admin.addUser"></button>\n    </form>\n    <datalist id="directoryList"></datalist>\n  </section>\n\n  <section id="membersPanel" class="admin-panel" hidden>\n    <div class="admin-panel-head">\n      <h2 data-i18n="admin.members"></h2>\n      <span class="admin-hint" data-i18n="admin.membersHint"></span>\n    </div>\n    <div class="admin-project-pick">\n      <input id="projectFilter" type="text" data-i18n-placeholder="admin.projectFilter" oninput="renderProjects()">\n      <div id="projectList" class="admin-project-list"></div>\n    </div>\n    <div id="projectMembers" class="admin-project-members"></div>\n  </section>\n</main>\n\n<div id="toast"></div>\n\n<script>/*__ADMIN_JS__*/<\/script>\n';
 
-  // src/ui/admin.css
   var admin_default2 = "/* Page Administration : m\xEAmes en-t\xEAte et boutons que le tableau, contenu en panneaux blancs. */\nbody { overflow-y: auto; }\n.admin-title { color: #fff; font-weight: 600; opacity: 0.85; margin-left: 4px; }\n.admin-back { text-decoration: none; display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.2); color: #fff; border: none; font-size: 14px; font-weight: 500; }\n.admin-back:hover { background: rgba(255, 255, 255, 0.3); }\n.admin-panel .btn-primary { background: #0c66e4; color: #fff; border: none; border-radius: 6px; height: 30px; padding: 0 14px; font-weight: 600; cursor: pointer; }\n.admin-panel .btn-primary:hover { background: #0055cc; }\n.admin-main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 20px; }\n.admin-panel { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 2px rgba(9, 30, 66, 0.25); color: var(--trello-text, #172b4d); }\n.admin-panel-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }\n.admin-panel-head h2 { font-size: 16px; margin: 0; }\n.admin-hint { color: #626f86; font-size: 12px; }\n.admin-error { background: #ffeceb; color: #ae2e24; border-radius: 8px; padding: 10px 14px; }\n.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }\n.admin-table th { text-align: left; color: #626f86; font-weight: 600; padding: 6px 8px; border-bottom: 1px solid #dcdfe4; }\n.admin-table td { padding: 6px 8px; border-bottom: 1px solid #f1f2f4; vertical-align: middle; }\n.admin-table select, .admin-form input, .admin-form select, .admin-project-pick input, .member-form select {\n  height: 30px; border: 1px solid #c1c7d0; border-radius: 6px; padding: 0 8px; font-size: 13px; background: #fff;\n}\n.admin-form, .member-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }\n.admin-form input[type=email] { flex: 1 1 220px; }\n.admin-form input[type=text] { flex: 1 1 160px; }\n.admin-fixed { color: #626f86; font-size: 12px; }\n.link-danger { background: none; border: none; color: #ae2e24; cursor: pointer; font-size: 12px; }\n.link-danger:hover { text-decoration: underline; }\n.admin-project-pick { display: flex; flex-direction: column; gap: 8px; }\n.admin-project-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }\n.project-chip { border: none; border-radius: 4px; padding: 4px 10px; font-size: 12px; cursor: pointer; background: #dfe1e6; color: #172b4d; }\n.project-chip.selected { outline: 2px solid #0c66e4; outline-offset: 1px; }\n.project-chip .count { opacity: 0.7; margin-left: 4px; }\n.admin-project-members { margin-top: 14px; }\n.admin-project-members h3 { font-size: 14px; margin: 0 0 6px; }\n.admin-empty { color: #626f86; font-size: 13px; }\n.inactive td { color: #8590a2; }\n";
 
-  // src/ui/admin.js
   var admin_default3 = "// Page Administration de backlog : utilisateurs de l'application et membres\n// de chaque projet (service/admin.ts). `APP_URL` est inject\xE9 par doGet.\n\nconst LANG_STORAGE_KEY = 'myassistant_lang';\nconst STRINGS = {\n  fr: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Retour au backlog',\n    'admin.users': 'Utilisateurs',\n    'admin.usersHint': 'Les personnes qui peuvent utiliser l\\'application. Un administrateur g\xE8re tout ; un membre n\\'acc\xE8de qu\\'aux projets o\xF9 il est inscrit.',\n    'admin.email': 'Email',\n    'admin.name': 'Nom',\n    'admin.role': 'R\xF4le',\n    'admin.active': 'Actif',\n    'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',\n    'admin.namePlaceholder': 'Nom (facultatif)',\n    'admin.addUser': 'Ajouter',\n    'admin.remove': 'Retirer',\n    'admin.deployer': 'Propri\xE9taire de l\\'app, toujours administrateur',\n    'admin.members': 'Membres des projets',\n    'admin.membersHint': 'Choisis un projet (label Gmail), puis inscris des utilisateurs avec leur r\xF4le sur ce projet.',\n    'admin.projectFilter': 'Filtrer les projets\u2026',\n    'admin.pickProject': 'Choisis un projet ci-dessus.',\n    'admin.noMembers': 'Aucun membre pour l\\'instant.',\n    'admin.addMember': 'Inscrire',\n    'admin.pickUser': 'Utilisateur\u2026',\n    'admin.confirmRemoveUser': 'Retirer {email} de l\\'application et de tous ses projets ?',\n    'admin.saved': 'Enregistr\xE9',\n    'admin.loading': 'Chargement\u2026',\n    'role.admin': 'Administrateur',\n    'role.member': 'Membre',\n    'prole.admin': 'Chef de projet (admin)',\n    'prole.editor': '\xC9diteur',\n    'prole.viewer': 'Lecteur',\n    'yes': 'Oui',\n    'no': 'Non'\n  },\n  en: {\n    'admin.title': 'Administration',\n    'admin.back': '\u2190 Back to backlog',\n    'admin.users': 'Users',\n    'admin.usersHint': 'People who can use the app. An administrator manages everything; a member only reaches the projects they belong to.',\n    'admin.email': 'Email',\n    'admin.name': 'Name',\n    'admin.role': 'Role',\n    'admin.active': 'Active',\n    'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',\n    'admin.namePlaceholder': 'Name (optional)',\n    'admin.addUser': 'Add',\n    'admin.remove': 'Remove',\n    'admin.deployer': 'App owner, always administrator',\n    'admin.members': 'Project members',\n    'admin.membersHint': 'Pick a project (Gmail label), then add users with their role on that project.',\n    'admin.projectFilter': 'Filter projects\u2026',\n    'admin.pickProject': 'Pick a project above.',\n    'admin.noMembers': 'No members yet.',\n    'admin.addMember': 'Add',\n    'admin.pickUser': 'User\u2026',\n    'admin.confirmRemoveUser': 'Remove {email} from the app and all their projects?',\n    'admin.saved': 'Saved',\n    'admin.loading': 'Loading\u2026',\n    'role.admin': 'Administrator',\n    'role.member': 'Member',\n    'prole.admin': 'Project manager (admin)',\n    'prole.editor': 'Editor',\n    'prole.viewer': 'Viewer',\n    'yes': 'Yes',\n    'no': 'No'\n  }\n};\n\nlet currentLang = 'fr';\ntry { currentLang = localStorage.getItem(LANG_STORAGE_KEY) || (navigator.language && navigator.language.indexOf('fr') === 0 ? 'fr' : 'en'); } catch (e) { /* stockage indisponible */ }\n\nfunction t(key, vars) {\n  let str = (STRINGS[currentLang] && STRINGS[currentLang][key]) || STRINGS.fr[key] || key;\n  if (vars) Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });\n  return str;\n}\n\nfunction applyTranslations() {\n  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });\n  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });\n}\n\nfunction escapeHtml(str) {\n  if (str === undefined || str === null) return '';\n  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nfunction showToast(message, isError) {\n  const toast = document.getElementById('toast');\n  toast.textContent = message;\n  toast.style.background = isError ? '#dc2626' : '#1f2937';\n  toast.style.display = 'block';\n  setTimeout(() => { toast.style.display = 'none'; }, 3000);\n}\n\nfunction call(name, ...args) {\n  return new Promise((resolve, reject) => {\n    google.script.run.withSuccessHandler(resolve).withFailureHandler(e => reject(e))[name](...args);\n  });\n}\n\nfunction fail(e) {\n  showToast((e && e.message) || String(e), true);\n}\n\nlet data = null;\nlet selectedProjectId = '';\n\nwindow.addEventListener('DOMContentLoaded', () => {\n  applyTranslations();\n  document.getElementById('backLink').href = typeof APP_URL === 'string' && APP_URL ? APP_URL : '#';\n  load();\n});\n\nfunction load() {\n  call('api_getAdminData').then(d => {\n    data = d;\n    render();\n  }).catch(e => {\n    const box = document.getElementById('adminError');\n    box.textContent = (e && e.message) || String(e);\n    box.hidden = false;\n  });\n}\n\nfunction render() {\n  const isAdmin = data.me.globalRole === 'admin';\n  document.getElementById('usersPanel').hidden = !isAdmin;\n  document.getElementById('membersPanel').hidden = false;\n  if (data.projectsError) {\n    const box = document.getElementById('adminError');\n    box.textContent = data.projectsError;\n    box.hidden = false;\n  }\n  if (isAdmin) renderUsers();\n  renderProjects();\n  renderMembers();\n}\n\nfunction userName(email) {\n  const u = data.users.find(x => x.email === email);\n  return u && u.name ? u.name : '';\n}\n\nfunction renderUsers() {\n  const rows = [];\n  if (!data.users.some(u => u.email === data.deployer)) {\n    rows.push(`<tr><td>${escapeHtml(data.deployer)}</td><td></td><td>${t('role.admin')}</td><td>${t('yes')}</td><td class=\"admin-fixed\">${t('admin.deployer')}</td></tr>`);\n  }\n  data.users.forEach(u => {\n    const fixed = u.email === data.deployer;\n    const enc = encodeURIComponent(u.email);\n    rows.push(`<tr class=\"${u.active ? '' : 'inactive'}\">\n      <td>${escapeHtml(u.email)}</td>\n      <td>${escapeHtml(u.name)}</td>\n      <td>${fixed ? t('role.admin') : `<select onchange=\"updateUser('${enc}', { role: this.value })\">\n        <option value=\"member\"${u.role === 'member' ? ' selected' : ''}>${t('role.member')}</option>\n        <option value=\"admin\"${u.role === 'admin' ? ' selected' : ''}>${t('role.admin')}</option></select>`}</td>\n      <td>${fixed ? t('yes') : `<input type=\"checkbox\"${u.active ? ' checked' : ''} onchange=\"updateUser('${enc}', { active: this.checked })\">`}</td>\n      <td>${fixed ? `<span class=\"admin-fixed\">${t('admin.deployer')}</span>` : `<button class=\"link-danger\" onclick=\"deleteUser('${enc}')\">${t('admin.remove')}</button>`}</td>\n    </tr>`);\n  });\n  document.getElementById('usersBody').innerHTML = rows.join('');\n}\n\nlet directoryTimer = null;\nfunction searchDirectory(value) {\n  clearTimeout(directoryTimer);\n  const q = String(value || '').trim();\n  if (q.length < 2 || q.indexOf('@') > 0) return;\n  directoryTimer = setTimeout(() => {\n    call('api_searchPeople', q).then(res => {\n      peopleFound = res.people || [];\n      document.getElementById('directoryList').innerHTML = peopleFound\n        .filter(p => p.email)\n        .map(p => `<option value=\"${escapeHtml(p.email)}\">${escapeHtml(p.name)}</option>`).join('');\n    }).catch(() => {});\n  }, 300);\n}\nlet peopleFound = [];\n\nfunction addUser(event) {\n  event.preventDefault();\n  const email = document.getElementById('newUserEmail').value.trim();\n  const found = peopleFound.find(p => p.email && p.email.toLowerCase() === email.toLowerCase());\n  const name = document.getElementById('newUserName').value.trim() || (found ? found.name : '');\n  const role = document.getElementById('newUserRole').value;\n  call('api_saveUser', { email, name, role, active: true }).then(users => {\n    data.users = users;\n    document.getElementById('newUserEmail').value = '';\n    document.getElementById('newUserName').value = '';\n    renderUsers();\n    renderMembers();\n    showToast(t('admin.saved'));\n  }).catch(fail);\n}\n\nfunction updateUser(encEmail, patch) {\n  const email = decodeURIComponent(encEmail);\n  const u = data.users.find(x => x.email === email);\n  if (!u) return;\n  call('api_saveUser', Object.assign({ email: u.email, name: u.name, role: u.role, active: u.active }, patch)).then(users => {\n    data.users = users;\n    renderUsers();\n    showToast(t('admin.saved'));\n  }).catch(e => { fail(e); renderUsers(); });\n}\n\nfunction deleteUser(encEmail) {\n  const email = decodeURIComponent(encEmail);\n  if (!confirm(t('admin.confirmRemoveUser', { email }))) return;\n  call('api_deleteUser', email).then(res => {\n    data.users = res.users;\n    data.members = res.members;\n    renderUsers();\n    renderProjects();\n    renderMembers();\n  }).catch(fail);\n}\n\nfunction renderProjects() {\n  const filter = document.getElementById('projectFilter').value.trim().toLowerCase();\n  const counts = {};\n  data.members.forEach(m => { counts[m.projectLabelId] = (counts[m.projectLabelId] || 0) + 1; });\n  const projects = data.projects\n    .filter(p => !filter || p.name.toLowerCase().indexOf(filter) >= 0)\n    // Les projets qui ont d\xE9j\xE0 des membres d'abord.\n    .sort((a, b) => ((counts[b.id] ? 1 : 0) - (counts[a.id] ? 1 : 0)) || a.name.localeCompare(b.name));\n  document.getElementById('projectList').innerHTML = projects.map(p => {\n    const style = p.backgroundColor ? ` style=\"background:${escapeHtml(p.backgroundColor)};color:${escapeHtml(p.textColor || '#000')}\"` : '';\n    return `<button type=\"button\" class=\"project-chip${p.id === selectedProjectId ? ' selected' : ''}\"${style} onclick=\"selectProject('${encodeURIComponent(p.id)}')\">${escapeHtml(p.name)}${counts[p.id] ? `<span class=\"count\">\xB7 ${counts[p.id]}</span>` : ''}</button>`;\n  }).join('');\n}\n\nfunction selectProject(encId) {\n  selectedProjectId = decodeURIComponent(encId);\n  renderProjects();\n  renderMembers();\n}\n\nfunction roleOptions(selected) {\n  return ['admin', 'editor', 'viewer'].map(r => `<option value=\"${r}\"${r === selected ? ' selected' : ''}>${t('prole.' + r)}</option>`).join('');\n}\n\nfunction renderMembers() {\n  const box = document.getElementById('projectMembers');\n  const project = data.projects.find(p => p.id === selectedProjectId);\n  if (!project) { box.innerHTML = `<p class=\"admin-empty\">${t('admin.pickProject')}</p>`; return; }\n  const members = data.members.filter(m => m.projectLabelId === project.id);\n  const pid = encodeURIComponent(project.id);\n  const rows = members.map(m => {\n    const enc = encodeURIComponent(m.email);\n    return `<tr><td>${escapeHtml(m.email)}</td><td>${escapeHtml(userName(m.email))}</td>\n      <td><select onchange=\"saveMember('${pid}', '${enc}', this.value)\">${roleOptions(m.role)}</select></td>\n      <td><button class=\"link-danger\" onclick=\"deleteMember('${pid}', '${enc}')\">${t('admin.remove')}</button></td></tr>`;\n  }).join('');\n  const candidates = [data.deployer].concat(data.users.filter(u => u.active).map(u => u.email))\n    .filter((e, i, all) => all.indexOf(e) === i && !members.some(m => m.email === e));\n  box.innerHTML = `<h3>${escapeHtml(project.name)}</h3>\n    ${members.length ? `<table class=\"admin-table\"><thead><tr><th>${t('admin.email')}</th><th>${t('admin.name')}</th><th>${t('admin.role')}</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class=\"admin-empty\">${t('admin.noMembers')}</p>`}\n    <form class=\"member-form\" onsubmit=\"addMember(event)\">\n      <select id=\"newMemberEmail\" required><option value=\"\">${t('admin.pickUser')}</option>${candidates.map(e => `<option value=\"${escapeHtml(e)}\">${escapeHtml(userName(e) ? userName(e) + ' \xB7 ' + e : e)}</option>`).join('')}</select>\n      <select id=\"newMemberRole\">${roleOptions('editor')}</select>\n      <button type=\"submit\" class=\"btn-primary\">${t('admin.addMember')}</button>\n    </form>`;\n}\n\nfunction addMember(event) {\n  event.preventDefault();\n  const email = document.getElementById('newMemberEmail').value;\n  if (!email) return;\n  saveMember(encodeURIComponent(selectedProjectId), encodeURIComponent(email), document.getElementById('newMemberRole').value);\n}\n\nfunction saveMember(encProject, encEmail, role) {\n  const projectLabelId = decodeURIComponent(encProject);\n  const project = data.projects.find(p => p.id === projectLabelId);\n  call('api_saveProjectMember', { projectLabelId, project: project ? project.name : '', email: decodeURIComponent(encEmail), role }).then(members => {\n    data.members = mergeMembers(members);\n    renderProjects();\n    renderMembers();\n    showToast(t('admin.saved'));\n  }).catch(e => { fail(e); renderMembers(); });\n}\n\nfunction deleteMember(encProject, encEmail) {\n  call('api_deleteProjectMember', decodeURIComponent(encProject), decodeURIComponent(encEmail)).then(members => {\n    data.members = mergeMembers(members);\n    renderProjects();\n    renderMembers();\n  }).catch(fail);\n}\n\n/** Le serveur renvoie toute la liste ; un admin de projet ne garde que celle des projets qu'il g\xE8re. */\nfunction mergeMembers(all) {\n  if (data.me.globalRole === 'admin') return all;\n  const ids = data.projects.map(p => p.id);\n  return all.filter(m => ids.indexOf(m.projectLabelId) >= 0);\n}\n";
 
-  // src/main.ts
   function doGet(e) {
     const appUrl = JSON.stringify(ScriptApp.getService().getUrl() || "").replace(/</g, "\\u003c");
     const admin = !!(e && e.parameter && e.parameter.page === "admin");

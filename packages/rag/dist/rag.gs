@@ -1,9 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/pingouinos/myassistant (packages/rag)
- * Build   : f0f33af — 2026-10-30T08:42:23.781Z
+ * Build   : 741b45d — 2026-10-30T09:11:26.982Z
  */
-var BUILD_INFO = { sha: 'f0f33af', date: '2026-10-30T08:42:23.781Z' };
+var BUILD_INFO = { sha: '741b45d', date: '2026-10-30T09:11:26.982Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -24,7 +23,6 @@ var App = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/main.ts
   var main_exports = {};
   __export(main_exports, {
     api: () => api,
@@ -34,7 +32,6 @@ var App = (() => {
     onScanMailTrigger: () => onScanMailTrigger
   });
 
-  // ../core/src/errors/index.ts
   var AppError = class extends Error {
     constructor(message) {
       super(message);
@@ -54,7 +51,6 @@ var App = (() => {
   var ValidationError = class extends AppError {
   };
 
-  // ../core/src/drive/index.ts
   var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
@@ -290,7 +286,6 @@ var App = (() => {
     return /^[-\w]{10,}$/.test(trimmed) ? trimmed : null;
   }
 
-  // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation de backlog. Dans planner : renseign\xE9, chaque t\xE2che montre les actions qui lui sont reli\xE9es.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by backlog's Install button. In planner: when set, each task shows the actions linked to it.", required: false, type: "string", modules: ["backlog", "planner"], section: "general" },
     { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
@@ -395,7 +390,6 @@ var App = (() => {
     return values;
   }
 
-  // ../core/src/data/index.ts
   function schemaColumns(schema) {
     return Object.values(schema).filter((f) => !f.optional).map((f) => f.column);
   }
@@ -734,7 +728,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/ids/index.ts
   var SEQUENCE_WIDTH = 6;
   var LOCK_TIMEOUT_MS = 3e4;
   var Ids = class _Ids {
@@ -807,7 +800,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/labels/index.ts
   var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
   function entityLabelsSheetName(writer) {
     return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
@@ -1013,7 +1005,6 @@ var App = (() => {
     return a.length === b.length && a.every((value, i) => value === b[i]);
   }
 
-  // ../core/src/referentiel/types.ts
   var PROJECT_STATUS_VALUES = ["in_progress", "paused", "completed", "cancelled"];
   function isValidProjectStatus(value) {
     return typeof value === "string" && PROJECT_STATUS_VALUES.includes(value);
@@ -1327,7 +1318,6 @@ var App = (() => {
     comment: { column: "comment", type: "string" }
   };
 
-  // ../core/src/referentiel/index.ts
   var REFERENTIEL_WORKBOOK_TITLE = "MyAssistant_Reference";
   var INDEX_WORKBOOK_TITLE2 = "MyAssistant_Index";
   var REFERENTIEL_SHEET_SCHEMAS = [
@@ -1755,7 +1745,6 @@ var App = (() => {
     return new SheetRepository(pmoSpreadsheetId(), RAID_SHEET_NAME, RAID_SCHEMA, () => Ids.next("RSK"));
   }
 
-  // ../core/src/tokens/index.ts
   var CHARS_PER_TOKEN = 3.5;
   function estimateTokens(content) {
     return Math.ceil((content || "").length / CHARS_PER_TOKEN);
@@ -1765,7 +1754,6 @@ var App = (() => {
     return Math.round(tokens / GEM_TOKEN_BUDGET * 1e4) / 100;
   }
 
-  // ../core/src/links/index.ts
   var LINKS_SHEET_BASE = "LINKS";
   var LEGACY_LINKS_SHEET_NAME = "LINKS";
   function linksSheetName(writer) {
@@ -1865,7 +1853,6 @@ var App = (() => {
     }
   };
 
-  // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
   var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
   var MAX_LOG_ROWS = 1e4;
@@ -1941,7 +1928,6 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
-  // ../core/src/jobs/index.ts
   var MAX_ATTEMPTS = 3;
   var JobRunner = class _JobRunner {
     static run(handler) {
@@ -2023,7 +2009,6 @@ ${stack}`
     }
   };
 
-  // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
   var PLANNER_RESOURCES_HEADERS = ["Name"];
   function ensurePlannerWorkbook(spreadsheetId, title, parentFolderId) {
@@ -2038,7 +2023,6 @@ ${stack}`
     );
   }
 
-  // src/install/index.ts
   var RAG_WORKBOOK_TITLE = "MyAssistant_Rag_Logs";
   var ROOT_FOLDER_NAME = "MyAssistant";
   var RAG_MODULE_FOLDER_NAME = "Rag";
@@ -2107,7 +2091,6 @@ ${stack}`
     return { referentielSpreadsheetId, indexSpreadsheetId, ragSpreadsheetId, scanFolderIds, meetingNotesFolderId, curatedFolderId, markdownFolderId, contentFolderId };
   }
 
-  // src/extractors/index.ts
   var MimeTypeStrings = {
     SHORTCUT: "application/vnd.google-apps.shortcut",
     GOOGLE_DOCS: "application/vnd.google-apps.document",
@@ -2174,7 +2157,6 @@ ${stack}`
     return rawText.replace(PRIVATE_USE_AREA_PATTERN, "").split(NBSP).join(" ").replace(/[ \t]{2,}/g, " ").replace(/^\s*[\r\n]/gm, "").replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  // src/classifier/index.ts
   function classifyDocument(input) {
     return classifyDocumentWithRules(input, Referentiel.classificationRules());
   }
@@ -2203,7 +2185,6 @@ ${input.text}`;
     };
   }
 
-  // src/chunker/index.ts
   var CHUNKER_VERSION = "1";
   var CONTENT_FORMAT_VERSION = "1";
   function serializeJsonlCache(lines) {
@@ -2298,7 +2279,6 @@ ${line.text}` : line.text).join("\n\n");
     return { chunksToInsert, chunksToUpdate, revisionsToInsert, jsonlLines };
   }
 
-  // src/discovery/index.ts
   function governedSourceEligibility(source, projects) {
     if (source.status === "deleted") return { eligibleProjectCodes: [], valid: false, reason: "deleted" };
     if (source.itemType !== "file") return { eligibleProjectCodes: [], valid: false, reason: "unsupported" };
@@ -2483,7 +2463,6 @@ ${line.text}` : line.text).join("\n\n");
     }
   }
 
-  // src/mail/labels.ts
   function activeProjectLabels(projects) {
     return projectLabels(projects.filter((p) => isProjectAutomationEnabled(p.projectStatus)));
   }
@@ -2528,7 +2507,6 @@ ${line.text}` : line.text).join("\n\n");
     return permanentLabelIdCache;
   }
 
-  // src/mail/clean.ts
   function cleanMailBody(rawBody) {
     return cleanMailBodyWithRules(rawBody, Referentiel.cleaningRules());
   }
@@ -2626,7 +2604,6 @@ ${line.text}` : line.text).join("\n\n");
     }
   }
 
-  // src/mail/fetch.ts
   var MAX_THREADS_PER_PROJECT_PER_RUN = 25;
   function fetchAndIngestMailThreads() {
     const config = getConfig();
@@ -2856,10 +2833,8 @@ ${line.text}` : line.text).join("\n\n");
     });
   }
 
-  // src/jobs.ts
   var DRIVE_SCAN_JOB_NAME = "rag-drive-scan-v2";
 
-  // src/sources/index.ts
   function curatedFolderId_() {
     const folderId = getConfig().curatedFolderId;
     if (!folderId) throw new ConfigError("CURATED_FOLDER_ID is not configured \u2014 set it in Settings first.");
@@ -3130,7 +3105,6 @@ ${line.text}` : line.text).join("\n\n");
     });
   }
 
-  // src/renderer/volume.ts
   var HEAVIEST_REPORTED = 15;
   var LAST_RENDER_PROPERTY_KEY = "gem:lastRender";
   function summariseCorpusVolume(selection, projects, tokensBySource, budgetPerSource, measuredAt, lastRender) {
@@ -3222,7 +3196,6 @@ ${line.text}` : line.text).join("\n\n");
     );
   }
 
-  // src/renderer/decisions.ts
   function effectiveConfidentiality(own, evidence, confidentialityByEntity) {
     const unresolved = [];
     let level = own === "restricted" ? "restricted" : "normal";
@@ -3373,7 +3346,6 @@ ${line.text}` : line.text).join("\n\n");
     return byId;
   }
 
-  // src/renderer/index.ts
   var HEAVIEST_SOURCES_REPORTED = 15;
   function selectCorpusSources(projects, allDocuments, allThreads, driveSources, legacyCuratedTargetIds, mailWindowDays, threadAuthorizationLabels = []) {
     const activeProjectCodes = automationEligibleProjectCodes(projects);
@@ -3718,7 +3690,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return values.length ? `[${values.join(", ")}]` : "";
   }
 
-  // src/documents/index.ts
   function labelMap_(rows) {
     return new Map(rows.map((row) => [row.code, row.label]));
   }
@@ -3805,7 +3776,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return summaries.sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  // src/threads/index.ts
   function labelMap_2(rows) {
     return new Map(rows.map((row) => [row.code, row.label]));
   }
@@ -3849,7 +3819,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return grouped;
   }
 
-  // src/automation.ts
   var AUTOMATION_JOBS = [
     { id: "drive", handler: "onScanDriveTrigger" },
     { id: "mail", handler: "onScanMailTrigger" },
@@ -3909,7 +3878,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     }
   }
 
-  // src/admin/index.ts
   var CODE_PATTERN = /^[A-Z0-9_]{2,40}$/;
   function listProjects() {
     return Referentiel.projects();
@@ -4012,7 +3980,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
     return Referentiel.upsertProject({ code: project.code, spreadsheetId: "" });
   }
 
-  // src/ui/index.html
   var ui_default = `<base target="_top">
 <style>/*__CSS__*/</style>
 
@@ -4377,7 +4344,6 @@ ${t.summary ? t.summary + "\n\n" : ""}`;
 <script>/*__JS__*/<\/script>
 `;
 
-  // src/ui/styles.css
   var styles_default = `:root {
   --bg: #f5f6f8;
   --panel: #ffffff;
@@ -4887,7 +4853,6 @@ button {
 }
 `;
 
-  // src/ui/client.js
   var client_default = `// ----------------------------------------------------------------------
 // i18n : dictionnaire FR/EN + s\xE9lecteur persistant (localStorage, par
 // navigateur \u2014 pas une ScriptProperty, \xE7a n'a rien \xE0 voir avec la config
@@ -7169,7 +7134,6 @@ google.script.run
   .version();
 `;
 
-  // src/main.ts
   var DRIVE_JOB_BATCH_SIZE = 20;
   var DRIVE_JOB_MAX_RUNTIME_MS = 4.5 * 60 * 1e3;
   function driveJobHandler() {

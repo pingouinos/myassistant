@@ -1,9 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Source : github.com/pingouinos/myassistant (packages/planner)
- * Build   : f0f33af — 2026-10-30T08:42:23.566Z
+ * Build   : 741b45d — 2026-10-30T09:11:26.648Z
  */
-var BUILD_INFO = { sha: 'f0f33af', date: '2026-10-30T08:42:23.566Z' };
+var BUILD_INFO = { sha: '741b45d', date: '2026-10-30T09:11:26.648Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -24,14 +23,12 @@ var App = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // src/main.ts
   var main_exports = {};
   __export(main_exports, {
     api: () => api,
     doGet: () => doGet
   });
 
-  // src/scheduling/index.ts
   function isoToDate(iso) {
     const parts = String(iso).split("-");
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
@@ -333,7 +330,6 @@ var App = (() => {
     return Math.max(min, Math.min(max, num));
   }
 
-  // ../core/src/errors/index.ts
   var AppError = class extends Error {
     constructor(message) {
       super(message);
@@ -347,7 +343,6 @@ var App = (() => {
   var ValidationError = class extends AppError {
   };
 
-  // ../core/src/drive/index.ts
   var SHORTCUT_MIME_TYPE = "application/vnd.google-apps.shortcut";
   var DriveIndex = class _DriveIndex {
     /** MD5 du texte extrait, normalisé agressivement (espaces réduits) — jamais des octets du fichier source. */
@@ -573,7 +568,6 @@ var App = (() => {
   };
   var SHARED_CONFIG_FILENAME = "myassistant-config.json";
 
-  // ../core/src/config/index.ts
   var CONFIG_FIELDS = [
     { key: "DATA_SPREADSHEET_ID", label: "MyAssistant_Data \u2014 ID du classeur", labelEn: "MyAssistant_Data \u2014 Workbook ID", description: "Le seul classeur de backlog : projets, actions, d\xE9cisions. Rempli par le bouton Installation de backlog. Dans planner : renseign\xE9, chaque t\xE2che montre les actions qui lui sont reli\xE9es.", descriptionEn: "backlog's only workbook: projects, actions, decisions. Filled by backlog's Install button. In planner: when set, each task shows the actions linked to it.", required: false, type: "string", modules: ["backlog", "planner"], section: "general" },
     { key: "PLANNING_SPREADSHEET_IDS", label: "Plannings \u2014 classeurs (IDs ou URLs)", labelEn: "Plannings \u2014 workbooks (IDs or URLs)", description: "Classeurs planner dont les t\xE2ches peuvent \xEAtre reli\xE9es aux actions, s\xE9par\xE9s par des virgules. Vide : pas de lien action \u2194 t\xE2che.", descriptionEn: "planner workbooks whose tasks can be linked to actions, comma-separated. Empty: no action \u2194 task link.", required: false, type: "stringList", modules: ["backlog"], section: "general" },
@@ -677,7 +671,6 @@ var App = (() => {
     return values;
   }
 
-  // ../core/src/data/index.ts
   function partitionSheetName(base, writer) {
     return `${base}_${writer.toUpperCase()}`;
   }
@@ -708,7 +701,6 @@ var App = (() => {
     return ss.getId();
   }
 
-  // ../core/src/ids/index.ts
   var SEQUENCE_WIDTH = 6;
   var LOCK_TIMEOUT_MS = 3e4;
   var Ids = class _Ids {
@@ -781,14 +773,12 @@ var App = (() => {
     }
   };
 
-  // ../core/src/labels/index.ts
   var ENTITY_LABELS_SHEET_BASE = "ENTITY_LABELS";
   function entityLabelsSheetName(writer) {
     return partitionSheetName(ENTITY_LABELS_SHEET_BASE, writer);
   }
   var ENTITY_LABELS_RAG_SHEET_NAME = entityLabelsSheetName("rag");
 
-  // ../core/src/log/index.ts
   var LOG_SHEET_NAME = "LOGS";
   var LOG_HEADERS = ["Timestamp", "Level", "Module", "Message", "Detail"];
   var MAX_LOG_ROWS = 1e4;
@@ -864,7 +854,6 @@ ${stack}`
   _Logger_.buffer = [];
   var Logger_ = _Logger_;
 
-  // ../core/src/planner-workbook/index.ts
   var PLANNER_TASKS_HEADERS = ["ID", "Task", "Parent", "Start Date", "End Date", "Progress", "Dependencies", "Resource", "Tags", "Color", "Notes", "Locked"];
   var PLANNER_FIELD_SYNONYMS = {
     id: ["id", "identifiant", "code"],
@@ -880,7 +869,6 @@ ${stack}`
     tags: ["tags", "tag", "etiquette", "etiquettes", "label", "labels"]
   };
 
-  // ../core/src/gmail-labels/index.ts
   function userLabels(labels) {
     const byName = {};
     labels.forEach((l) => {
@@ -917,7 +905,6 @@ ${stack}`
     }
   }
 
-  // src/service/utils.ts
   var DIACRITIC_PATTERN = new RegExp("\\p{Diacritic}", "gu");
   function normalizeKey(str) {
     return String(str || "").normalize("NFD").replace(DIACRITIC_PATTERN, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -976,7 +963,6 @@ ${stack}`
     return Math.max(min, Math.min(max, num));
   }
 
-  // src/service/cache.ts
   var CACHE_CHUNK_SIZE = 4e4;
   var CACHE_TTL_SECONDS = 21600;
   var SCHEMA_CACHE_TTL_SECONDS = 300;
@@ -1045,7 +1031,6 @@ ${stack}`
     cacheRemove(CACHE_KEYS.TAGS);
   }
 
-  // src/service/access.ts
   var PROJECT_ROLES = ["admin", "editor", "viewer"];
   function normalizeMemberEmail(value) {
     const email = String(value || "").trim().toLowerCase();
@@ -1124,7 +1109,6 @@ ${stack}`
     return next;
   }
 
-  // src/service/config.ts
   var USERS_SHEET_NAME = "Users";
   var LEGACY_ADMINS_SHEET_NAME = "Admins";
   var USERS_HEADERS = ["Email", "Role", "Updated At", "Updated By"];
@@ -1399,7 +1383,6 @@ ${stack}`
     return DriveIndex.discoverSharedConfig();
   }
 
-  // src/service/schema.ts
   var SHEET_NAME = "Tasks";
   var RESOURCES_SHEET_NAME = "Resources";
   var REQUIRED_FIELDS = ["id", "name", "start", "end"];
@@ -1483,7 +1466,6 @@ ${stack}`
     return names;
   }
 
-  // src/service/tags.ts
   var TAG_LABELS_SHEET_NAME = "TagLabels";
   var TAG_LABELS_HEADERS = ["labelId", "name"];
   function planLabelRenames(known, labels) {
@@ -1590,7 +1572,6 @@ ${stack}`
     return readTags(forceRefresh).tags;
   }
 
-  // src/service/tasks.ts
   function getProjectData(forceRefresh) {
     const schema = getSchema(forceRefresh);
     const resources = getResourcesList(forceRefresh);
@@ -1983,7 +1964,6 @@ ${stack}`
     cacheSet(CACHE_KEYS.IDROWMAP, map);
   }
 
-  // src/service/setup.ts
   function setupSampleSheet(overwrite) {
     const id = getActiveSpreadsheetId();
     if (!id) throw new Error("No source Google Sheet configured.");
@@ -2038,7 +2018,6 @@ ${stack}`
     return { created: true, alreadyExisted };
   }
 
-  // src/install/index.ts
   var PLANNER_WORKBOOK_TITLE = "MyAssistant_Planner";
   function installPlanner() {
     const info = getActiveProjectInfo();
@@ -2055,7 +2034,6 @@ ${stack}`
     return { plannerSpreadsheetId, alreadyConfigured };
   }
 
-  // src/ui/index.html
   var ui_default = `<base target="_top">
 <!-- v10 : redimensionnement de colonnes natif (absent de la branche 9.x).
      En contrepartie, l'\xE9dition "MIT/Community" de la 10.0.0 a retir\xE9 le
@@ -2410,7 +2388,6 @@ ${stack}`
 <script>/*__JS__*/<\/script>
 `;
 
-  // src/ui/styles.css
   var styles_default = `:root {
   --color-bg: #f5f6f8;
   --color-panel: #ffffff;
@@ -3345,7 +3322,6 @@ main {
 .drift-h { font-size: 13px; margin: 12px 0 6px; }
 `;
 
-  // src/ui/client.js
   var client_default = `/**
  * client.js \u2014 logique front-end de l'application (\xA74.9). Le mapping
  * TaskEntity <-> DhtmlxTask (buildGanttPayload_/applyCascadedUpdates_/
@@ -7036,7 +7012,6 @@ function errorMessage_(err) {
 }
 `;
 
-  // src/ui/gantt-adapter.js
   var gantt_adapter_default = `// Mapper explicite TaskEntity (currentTasksById, notre source de v\xE9rit\xE9)
 // <-> DhtmlxTask (le mod\xE8le de pr\xE9sentation de la librairie Gantt) \u2014
 // ARCHITECTURE.md \xA75.4 : "ne jamais persister le format brut [DHTMLX]".
@@ -7212,7 +7187,6 @@ function colorForRootAncestor_(rootId) {
 }
 `;
 
-  // src/service/actions.ts
   var DONE = /^(done|termin|clos|closed|fait)/i;
   var BLOCKED = /^(blocked|bloqu)/i;
   function groupActionsByTask(values, workbookId, today) {
@@ -7268,7 +7242,6 @@ function colorForRootAncestor_(rootId) {
     }
   }
 
-  // src/service/versions.ts
   var VERSIONS_SHEET_NAME = "Versions";
   var VERSION_HEADERS = [
     "versionId",
@@ -7463,7 +7436,6 @@ function colorForRootAncestor_(rootId) {
     return computeDrift(version, getProjectData(false).tasks, tasksByVersion[versionId] || []);
   }
 
-  // src/main.ts
   function doGet() {
     const combinedJs = String(client_default) + "\n" + String(gantt_adapter_default);
     const page = String(ui_default).replace("/*__CSS__*/", String(styles_default)).replace("/*__JS__*/", combinedJs);
