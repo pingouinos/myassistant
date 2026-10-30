@@ -881,9 +881,9 @@ function clearFilters() {
 function loadPrefs() {
   try {
     const p = JSON.parse(readStored(PREFS_KEY) || '{}');
-    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed };
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments' };
   } catch (e) {
-    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false };
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false, activityFeed: 'comments' };
   }
 }
 

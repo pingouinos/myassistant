@@ -151,3 +151,12 @@ describe('date shortcuts', () => {
     expect(s.nextWeek).toMatchObject({ start: '2026-11-02', end: '2026-11-07' });
   });
 });
+
+describe('prefs', () => {
+  it('keeps the chosen activity tab across reloads', () => {
+    const m = source.match(/function loadPrefs\(\) \{[\s\S]*?\n\}/);
+    const load = new Function('readStored', 'PREFS_KEY', m![0] + '; return loadPrefs();');
+    expect(load(() => JSON.stringify({ activityFeed: 'all' }), 'k').activityFeed).toBe('all');
+    expect(load(() => 'not json', 'k').activityFeed).toBe('comments');
+  });
+});
