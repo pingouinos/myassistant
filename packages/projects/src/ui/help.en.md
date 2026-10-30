@@ -2,7 +2,7 @@
 
 MyAssistant Projects brings a project's action tracking and its planning together in a single task list. The same cards show as a **Kanban**, a **Gantt** and a **dependency graph**, and your tasks sync with **Google Tasks**.
 
-> This guide opens from the **?** button at the top right. It ships with the application: it describes the version you are using.
+> This guide opens from the **Help** entry of your avatar menu, at the top right, or with the **?** key (outside text fields). It ships with the application: it describes the version you are using.
 
 ## Getting started
 
@@ -28,8 +28,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 | + New card | Creates a card. |
 | 📥 To sort | Google Tasks that have no project yet. |
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
-| ? | This guide. |
-| Your avatar | Language (FR / EN) and automatic Google Tasks sync. |
+| Your avatar | Language (FR / EN), automatic Google Tasks sync, **Help** (this guide, also with the **?** key) and **What's new**. |
 
 ### Loading and saving
 
@@ -357,7 +356,7 @@ On the very first launch, the person who deployed the application chooses the **
 - **I see no project**: ask an administrator to register you as a member of a project.
 - **A change does not show**: wait for the "Saving…" badge to finish, then reload the page.
 - **After an application update**, if the screen looks old: wait one or two minutes, then reload with **Ctrl+F5**. The build number (commit and date) shows at the bottom of your avatar menu and next to the admin page title: compare it with the latest commit of the main branch to know whether the right version is deployed.
-- **What changed**: the "What's new" entry in your avatar menu lists recent changes, day by day (in French). A blue dot on the avatar signals new ones since your last visit; the lines concerned are highlighted.
+- **What changed**: the "What's new" entry in your avatar menu lists recent changes, day by day. A blue dot on the avatar signals new ones since your last visit; the lines concerned are highlighted.
 - **The Gantt or the graph does not show**: these views load a library from the Internet; an ad blocker or the network may prevent it.
 - **The data lives in Google Sheets**: each project has its workbook (tabs Tasks, Members, Tags, Activity, Versions, Fields). Avoid editing it by hand while the application is working.
 - Display preferences (view, sort, subtasks, zoom, colour, levels) are specific to each browser.
