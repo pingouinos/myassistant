@@ -54,7 +54,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Titre | Entrée enregistre la carte. |
 | Statut | À faire, En cours, En attente, Bloqué, Terminé : les colonnes du Kanban. |
 | Priorité | P0 critique, P1 haute, P2 normale (par défaut), P3 basse. |
-| Échéance | Date limite d'une carte hors planning. Au planning, c'est la **Fin** qui sert d'échéance. |
+| Dates | **Début → Échéance**, choisis dans un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Aujourd'hui, Demain, Fin de semaine, Semaine prochaine, Dans 2 semaines, Fin du mois). Le début est facultatif. Les jours non travaillés du projet sont grisés et la durée s'affiche en jours travaillés. Au planning, la plage devient la barre du Gantt ; un jalon n'a qu'une date. **Répéter…** mène à la récurrence. |
 | Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. Une personne que tu ajoutes reçoit un e-mail (voir plus bas). |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
 | Carte parente | Déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
@@ -82,7 +82,7 @@ Google Tasks ne permet pas d'assigner une tâche à une autre personne : l'appli
 
 ### L'Activité
 
-Le panneau de droite garde l'historique de la carte :
+Le panneau de droite garde l'historique de la carte, en trois onglets : **Commentaires** (par défaut), **Activité** (les changements automatiques) et **Tout**. Le navigateur retient l'onglet choisi.
 
 - les **commentaires** (Ctrl+Entrée pour envoyer), modifiables et supprimables par leur auteur ; les liens http(s) y sont cliquables ;
 - les **changements automatiques** : création, statut, priorité, porteurs, dates, parent, « au planning »… avec l'avant et l'après.
@@ -145,7 +145,7 @@ Une carte entre dans le Gantt quand on coche **Au planning (visible dans le Gant
 ### Règles
 
 - Cocher « Au planning » y fait aussi entrer les tâches parentes ; le décocher en retire les sous-tâches. L'application demande confirmation et liste les cartes concernées.
-- Une carte au planning a un **Début**, une **Durée** et une **Fin**. Changer la durée recalcule la fin, et inversement. La fin sert d'échéance.
+- Une carte au planning a un **Début**, une **Durée** et une **Fin**, réglés dans le calendrier de la ligne **Dates** : la fin y est l'échéance. Changer la durée recalcule la fin, et inversement ; une durée seule, sans début, date la tâche à l'enregistrement.
 - Les durées se comptent en **jours travaillés** du projet, début et fin compris (réglés par un administrateur du projet, du lundi au vendredi par défaut).
 - Une tâche parente ne se date pas à la main : ses dates et son avancement sont **calculés depuis ses sous-tâches au planning**. La fiche signale les sous-tâches hors planning non terminées.
 - Un **jalon** dure 0 jour : sa fin est son début. Il s'affiche en losange.

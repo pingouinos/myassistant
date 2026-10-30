@@ -54,7 +54,7 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Title | Enter saves the card. |
 | Status | To do, In progress, Waiting, Blocked, Done: the Kanban columns. |
 | Priority | P0 critical, P1 high, P2 normal (default), P3 low. |
-| Due date | Deadline of a card outside the plan. In the plan, the **End** is the deadline. |
+| Dates | **Start → Due date**, picked in a calendar: click the start then the due date, or use a shortcut (Today, Tomorrow, End of week, Next week, In 2 weeks, End of month). The start is optional. The project's non-working days are greyed out and the duration shows in working days. In the plan, the range becomes the Gantt bar; a milestone has a single date. **Repeat…** leads to the recurrence. |
 | Owners | One or more people, looked up in the Google directory (name or e-mail). An unknown name can be added as free text with Enter. A person you add receives an e-mail (see below). |
 | Tags | Project tags. A tag you type that does not exist yet is added to the project. |
 | Parent card | Moves the card (and its subtasks) under another one. Only parents that keep the branch within six levels are offered. |
@@ -82,7 +82,7 @@ Google Tasks cannot assign a task to another person, so the application tells th
 
 ### Activity
 
-The right-hand panel keeps the card's history:
+The right-hand panel keeps the card's history, in three tabs: **Comments** (the default), **Activity** (the automatic changes) and **All**. The browser remembers the chosen tab.
 
 - **comments** (Ctrl+Enter to send), which their author can edit and delete; http(s) links in them are clickable;
 - **automatic changes**: creation, status, priority, owners, dates, parent, "in the plan"… with the before and after.
@@ -145,7 +145,7 @@ A card enters the Gantt when you tick **In the plan (shown in the Gantt)**. The 
 ### Rules
 
 - Ticking "In the plan" also brings in the parent tasks; unticking it takes out the subtasks. The application asks for confirmation and lists the cards concerned.
-- A planned card has a **Start**, a **Duration** and an **End**. Changing the duration recomputes the end, and the other way round. The end is the deadline.
+- A planned card has a **Start**, a **Duration** and an **End**, set in the calendar of the **Dates** row, where the end is the due date. Changing the duration recomputes the end, and the other way round; a duration alone, with no start, dates the task when it is saved.
 - Durations count the project's **working days**, start and end included (set by a project administrator, Monday to Friday by default).
 - A parent task is not dated by hand: its dates and progress are **computed from its planned subtasks**. The card flags open subtasks outside the plan.
 - A **milestone** lasts 0 days: its end is its start. It shows as a diamond.

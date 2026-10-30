@@ -155,9 +155,34 @@
               <option value="P0">P0</option><option value="P1">P1</option><option value="P2" selected>P2</option><option value="P3">P3</option>
             </select>
           </div>
-          <div class="form-group">
-            <label for="inputDue" data-i18n="form.due"></label>
-            <input type="date" id="inputDue">
+          <!-- Une seule ligne Dates, Début → Échéance, choisie dans un calendrier (D-030). -->
+          <div class="form-group" id="datesGroup">
+            <label for="btnDates" data-i18n="form.dates"></label>
+            <button type="button" class="date-range-btn" id="btnDates" aria-haspopup="dialog" aria-expanded="false"></button>
+            <input type="hidden" id="inputDue">
+            <input type="hidden" id="inputStart">
+            <input type="hidden" id="inputEnd">
+            <div class="date-pop" id="datePop" role="dialog" hidden>
+              <div class="date-pop-shortcuts" id="dateShortcuts"></div>
+              <div class="date-pop-main">
+                <div class="date-pop-fields">
+                  <label class="date-pop-field" id="dpStartField"><span data-i18n="form.start"></span><input type="date" id="dpStart"></label>
+                  <label class="date-pop-field" id="dpEndField"><span data-i18n="form.due"></span><input type="date" id="dpEnd"></label>
+                </div>
+                <div class="date-pop-nav">
+                  <button type="button" class="dp-nav" id="dpPrev" data-i18n-title="dates.prevMonth">‹</button>
+                  <span id="dpMonth"></span>
+                  <button type="button" class="dp-nav" id="dpNext" data-i18n-title="dates.nextMonth">›</button>
+                </div>
+                <div class="date-pop-grid" id="dpGrid"></div>
+                <div class="date-pop-foot">
+                  <label class="dp-duration" id="dpDurationRow" data-i18n-title="form.durationTitle"><span data-i18n="dates.duration"></span>
+                    <input type="number" id="inputDuration" min="1" step="1"> <span data-i18n="dates.workdays"></span></label>
+                  <span class="dp-days" id="dpDays"></span>
+                  <button type="button" class="link-btn" id="btnDpRepeat" data-i18n="dates.repeat"></button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -215,18 +240,6 @@
         <div class="planning-box">
           <label class="check-row"><input type="checkbox" id="inputInPlanning"> <span data-i18n="form.inPlanning"></span></label>
           <div class="form-row form-row-4" id="planningFields">
-            <div class="form-group">
-              <label for="inputStart" data-i18n="form.start"></label>
-              <input type="date" id="inputStart">
-            </div>
-            <div class="form-group">
-              <label for="inputDuration" data-i18n="form.duration"></label>
-              <input type="number" id="inputDuration" min="1" step="1" data-i18n-title="form.durationTitle">
-            </div>
-            <div class="form-group">
-              <label for="inputEnd" data-i18n="form.end"></label>
-              <input type="date" id="inputEnd">
-            </div>
             <div class="form-group">
               <label for="inputProgress" data-i18n="form.progress"></label>
               <input type="number" id="inputProgress" min="0" max="100" step="5">
@@ -304,6 +317,12 @@
 
       <aside class="task-activity">
         <h4 data-i18n="activity.title"></h4>
+        <!-- Commentaires et changements automatiques séparés, « Tout » pour les deux (retenu par le navigateur). -->
+        <div class="activity-tabs" id="activityTabs" role="tablist">
+          <button type="button" role="tab" data-feed="comments"><span data-i18n="activity.tabComments"></span> <span class="activity-tab-count"></span></button>
+          <button type="button" role="tab" data-feed="changes"><span data-i18n="activity.tabChanges"></span> <span class="activity-tab-count"></span></button>
+          <button type="button" role="tab" data-feed="all"><span data-i18n="activity.tabAll"></span></button>
+        </div>
         <div class="comment-box">
           <textarea id="inputComment" rows="2" data-i18n-placeholder="activity.placeholder"></textarea>
           <button type="button" class="btn-primary" id="btnAddComment" data-i18n="activity.send"></button>

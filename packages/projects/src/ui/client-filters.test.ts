@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // @ts-ignore -- import « ?raw » de Vite : la source telle quelle
 import clientSource from './client.js?raw';
+// gantt.js expose son calendrier de travail sur globalThis (raccourcis de dates plus bas).
+import './gantt.js';
 
 // client.js n'est pas un module et touche au DOM dès son chargement : on lit
 // sa source pour en tester la partie qui a cassé le chargement des projets
@@ -111,5 +113,41 @@ describe('advanced search', () => {
 
   it('combines with the quick text search', () => {
     expect(queryEngine([row({ field: 'parent', op: 'under', value: ['L'] })], 'labels')).toBe('U');
+  });
+});
+
+// Raccourcis du calendrier de la ligne Dates, avec le vrai calendrier de travail du Gantt.
+describe('date shortcuts', () => {
+  const fn = (name: string) => {
+    const m = source.match(new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}'));
+    if (!m) throw new Error('introuvable : ' + name);
+    return m[0];
+  };
+  const shortcuts = new Function(['addDaysIso', 'workingFrom', 'dateShortcuts'].map(fn).join('\n') + '; return dateShortcuts;')();
+  const G = (globalThis as unknown as { ProjectsGanttMap: { workCalendar(days?: number[]): unknown } }).ProjectsGanttMap;
+  const byKey = (today: string, days?: number[]) =>
+    Object.fromEntries((shortcuts(today, G.workCalendar(days)) as { key: string; start?: string; end: string }[]).map(s => [s.key, s]));
+
+  it('snaps to the project working days', () => {
+    const s = byKey('2026-10-30', [1, 2, 3, 4, 5]); // vendredi
+    expect(s.today.end).toBe('2026-10-30');
+    expect(s.tomorrow.end).toBe('2026-11-02');
+    expect(s.endOfWeek.end).toBe('2026-10-30');
+    expect(s.nextWeek).toMatchObject({ start: '2026-11-02', end: '2026-11-06' });
+    expect(s.twoWeeks.end).toBe('2026-11-13');
+    expect(s.endOfMonth.end).toBe('2026-10-30');
+  });
+
+  it('never proposes a past end of week or month, even on a weekend', () => {
+    const s = byKey('2026-10-31', [1, 2, 3, 4, 5]); // samedi
+    expect(s.endOfWeek.end).toBe('2026-10-31');
+    expect(s.endOfMonth.end).toBe('2026-10-31');
+    expect(s.tomorrow.end).toBe('2026-11-02');
+  });
+
+  it('follows a project that works on Saturdays', () => {
+    const s = byKey('2026-10-30', [1, 2, 3, 4, 5, 6]);
+    expect(s.tomorrow.end).toBe('2026-10-31');
+    expect(s.nextWeek).toMatchObject({ start: '2026-11-02', end: '2026-11-07' });
   });
 });
