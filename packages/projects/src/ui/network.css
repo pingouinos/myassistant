@@ -67,3 +67,6 @@
   pointer-events: none;
 }
 .pn-draw-hint[hidden] { display: none; }
+
+/* Réglage « Regrouper » grisé en disposition Libre */
+.pn-root .pn-disabled { opacity: 0.55; }
