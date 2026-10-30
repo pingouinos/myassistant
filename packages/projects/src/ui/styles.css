@@ -1985,7 +1985,8 @@ body.templates-space .pg-btn[data-pg-action="versions"] {
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
 }
-.task-menu[hidden] { display: none; }
+.task-menu[hidden],
+.task-menu button[hidden] { display: none; }
 .task-menu button {
   display: block;
   width: 100%;

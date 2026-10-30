@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 30 octobre 2026
+
+- **Menu ⋯ sur une nouvelle carte** : il propose « Partir d'un modèle… » et « Modèles du projet… ». (#261)
+
 ## 29 octobre 2026
 
 - **Modèles dans le menu ⋯ de la carte** : le bouton « Modèles » quitte la barre d'outils. Le menu **⋯** d'une carte permet de l'enregistrer comme nouveau modèle ou de remplacer un modèle existant, d'appliquer les sous-tâches d'un modèle sous elle, et d'ouvrir la liste des modèles, avec une recherche ; « Modifier » y ouvre le modèle. « Choisir un modèle… » remplace la liste déroulante des nouvelles cartes. (#260)
