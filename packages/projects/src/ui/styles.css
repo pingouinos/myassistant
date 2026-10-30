@@ -1679,8 +1679,43 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .modal-task .modal-footer { padding: 12px 20px; border-top: 1px solid #e5e7eb; margin: 0; }
 
-.planning-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 10px 12px; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
-.deps-box { border-top: 1px solid #dbeafe; padding-top: 6px; }
+/* Propriétés de la fiche sur deux colonnes : icône et libellé à gauche, valeur à droite. */
+.prop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; margin-bottom: 10px; }
+.prop-col { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.prop { display: flex; align-items: flex-start; gap: 8px; min-height: 40px; }
+.prop[hidden] { display: none; }
+.modal-body .prop-label {
+  flex: 0 0 104px; display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0;
+  font-size: 13px; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--trello-subtle);
+}
+.prop-icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.prop-value { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; min-height: 38px; gap: 6px; }
+.prop-value > * { flex: 1 1 auto; min-width: 0; }
+.prop-value > .prop-unit { flex: none; color: var(--text-muted); }
+.modal-body .prop-value input[type="number"] { width: 90px; flex: none; height: 38px; padding: 6px 10px; border: 1px solid var(--border-color); border-radius: 8px; font: inherit; }
+.chip-checks { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip-check {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px dashed #9ca3af; border-radius: 999px;
+  font-size: 13px; color: var(--trello-subtle); cursor: pointer; background: #fff; user-select: none;
+}
+.chip-check[hidden] { display: none; }
+.chip-check { position: relative; }
+.chip-check input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.chip-check:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25); }
+.chip-check:has(input:checked) { border-style: solid; border-color: #93c5fd; background: #dbeafe; color: #1e40af; font-weight: 600; }
+.chip-check:has(input:disabled) { cursor: default; opacity: .75; }
+.breadcrumb-row { display: flex; align-items: center; gap: 8px; }
+.breadcrumb-row .link-btn[hidden] { display: none; }
+.parent-row { max-width: 420px; }
+.card-section[hidden], .add-actions[hidden], .add-action[hidden] { display: none; }
+.add-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 4px 0 8px; }
+.add-action { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 7px 4px; border-radius: 6px; font: inherit; font-size: 14px; color: var(--trello-subtle); cursor: pointer; }
+.add-action:hover { background: #f1f2f4; color: var(--trello-text); }
+@media (max-width: 820px) {
+  .prop-grid { grid-template-columns: 1fr; }
+}
+.deps-box { border: 1px solid #dbeafe; background: #f5f9ff; border-radius: 10px; padding: 8px 12px; margin: 0 0 12px; }
+.deps-box[hidden] { display: none; }
 .deps-box summary { cursor: pointer; font-size: 14px; font-weight: 500; }
 .deps-box[open] summary { margin-bottom: 6px; }
 .deps-list { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }

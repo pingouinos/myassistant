@@ -47,7 +47,7 @@ A card is a task of the project. Cards nest up to **six levels** (for example lo
 
 ### A card's details
 
-Clicking a card opens its details: the fields on the left, the **Activity** on the right.
+Clicking a card opens its details: the fields on the left, the **Activity** on the right. The properties (status, dates, planning, tags, owners, priority, type, progress) are laid out in two columns. An empty section (custom fields, subtasks, dependencies, recurrence, links) stays folded: an **Add…** action under the description opens it.
 
 | Field | Use |
 |---|---|
@@ -57,11 +57,11 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Dates | **Start → Due date**, picked in a calendar: click the start then the due date, or use a shortcut (Today, Tomorrow, End of week, Next week, In 2 weeks, End of month). The start is optional. The project's non-working days are greyed out and the duration shows in working days. In the plan, the range becomes the Gantt bar; a milestone has a single date. **Repeat…** leads to the recurrence. |
 | Owners | One or more people, looked up in the Google directory (name or e-mail). An unknown name can be added as free text with Enter. A person you add receives an e-mail (see below). |
 | Tags | Project tags. A tag you type that does not exist yet is added to the project. |
-| Parent card | Moves the card (and its subtasks) under another one. Only parents that keep the branch within six levels are offered. |
-| Recurrence | Repeats the task (see [Recurring tasks](#recurring-tasks)). |
+| Parent card | **Move…** link next to the card's path, at the top of the card: moves the card (and its subtasks) under another one. Only parents that keep the branch within six levels are offered. |
+| Recurrence | **Repeat the task**, or **Repeat…** in the dates calendar: repeats the task (see [Recurring tasks](#recurring-tasks)). |
 | Type | One or more types to qualify the card. |
-| In the plan | Shows the card in the Gantt and the graph (see [Planning](#planning)). |
-| Dependencies | Collapsible section under the dates of a planned card: its **Predecessors** and **Successors**, to add, edit or delete (see [Dependencies](#dependencies)). |
+| Planning | **In the plan** chip: shows the card in the Gantt and the graph (see [Planning](#planning)). A planned card also has the **Milestone** and **🔒** (locked in the Gantt) chips, and the **Progress** row. |
+| Dependencies | Collapsible section of a planned card, opened by **Add dependencies**: its **Predecessors** and **Successors**, to add, edit or delete (see [Dependencies](#dependencies)). |
 | Custom fields | The project's own fields, one per row: name on the left, value on the right. The section collapses, "Hide empty" hides fields with no value (remembered by the browser), and the **+** lets a project admin create a field without leaving the card. The **×** shown on hover removes that field from the card (its value is cleared); **Show a field…** brings it back. A card created from a template only shows the template's fields. |
 | Description | Context, goal, done criteria. |
 | Links | Documents, e-mails or web pages linked to the card, shown as tiles. A link can be renamed or removed. |
