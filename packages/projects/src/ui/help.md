@@ -259,6 +259,7 @@ La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagra
 - Le **chemin critique** est en rouge, avec le nombre de tâches critiques.
 - **Extrémités ouvertes** entoure les tâches sans précédente ou sans suivante : c'est l'outil pour vérifier la logique du planning. Les compteurs indiquent les tâches sans précédente, sans suivante et sans aucun lien.
 - **Disposition** : *Rangs* aligne les tâches en colonnes dans l'ordre des dépendances ; *Libre* laisse les nœuds se placer d'eux-mêmes, et on peut les déplacer à la souris.
+- **Regrouper** (disposition *Rangs*) : range les tâches de chaque tâche parente dans un cadre à son nom, teinté de la couleur du lot. *Niveau 1* fait une bande par lot ; *Niveaux 1 et 2* (ou *1 à 3*) emboîte les sous-lots dans leur lot. Les colonnes suivent toujours l'ordre des dépendances, et un clic sur le nom d'un cadre ouvre la fiche de la tâche parente. Le réglage est retenu par ton navigateur.
 - **Ajuster** montre tout le graphe ; la molette zoome, le glisser déplace la vue.
 - Avec un filtre, une précédente ou une suivante hors filtre reste visible, grisée.
 - **Image PNG** enregistre le graphe tel qu'il est affiché.
