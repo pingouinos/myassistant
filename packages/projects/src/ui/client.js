@@ -113,6 +113,7 @@ const STRINGS = {
     'template.clear': 'Sans modèle',
     'template.search': 'Rechercher un modèle…',
     'taskMenu.title': 'Plus d\'actions',
+    'taskMenu.pick': 'Partir d\'un modèle…',
     'taskMenu.save': 'Enregistrer comme modèle…',
     'taskMenu.apply': 'Appliquer un modèle…',
     'taskMenu.manage': 'Modèles du projet…',
@@ -452,6 +453,7 @@ const STRINGS = {
     'template.clear': 'No template',
     'template.search': 'Search templates…',
     'taskMenu.title': 'More actions',
+    'taskMenu.pick': 'Start from a template…',
     'taskMenu.save': 'Save as template…',
     'taskMenu.apply': 'Apply a template…',
     'taskMenu.manage': 'Project templates…',
@@ -3861,9 +3863,16 @@ function wireTemplates() {
   document.getElementById('btnClearTemplate').addEventListener('click', () => setPickedTemplate(null));
 }
 
-/** Menu « ⋯ » : sur une carte existante, pour un éditeur, hors de l'espace Modèles. */
+/**
+ * Menu « ⋯ » : pour un éditeur, hors de l'espace Modèles. Une carte existante
+ * s'enregistre comme modèle ou en reçoit un ; une nouvelle carte part d'un modèle.
+ */
 function renderTaskMenu(task) {
-  document.getElementById('taskMenuWrap').hidden = !task.id || !canEdit() || templateSpace;
+  document.getElementById('taskMenuWrap').hidden = !canEdit() || templateSpace;
+  const menu = document.getElementById('taskMenu');
+  menu.querySelector('[data-task-menu="pick"]').hidden = !!task.id;
+  menu.querySelector('[data-task-menu="save"]').hidden = !task.id;
+  menu.querySelector('[data-task-menu="apply"]').hidden = !task.id;
   closeTaskMenu();
 }
 
@@ -3872,6 +3881,7 @@ function openTaskMenu() {
   const hasChildren = !!(currentTask && descendantsOf(currentTask.id).length);
   // Appliquer ajoute des sous-tâches : il faut un modèle qui en a.
   menu.querySelector('[data-task-menu="apply"]').disabled = !(board.templates || []).some(x => x.count > 1);
+  menu.querySelector('[data-task-menu="pick"]').disabled = !(board.templates || []).length;
   menu.querySelector('[data-task-menu="save"]').title = hasChildren ? t('template.saveTitle') : '';
   menu.hidden = false;
   document.getElementById('btnTaskMenu').setAttribute('aria-expanded', 'true');
