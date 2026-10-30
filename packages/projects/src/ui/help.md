@@ -166,6 +166,7 @@ Une carte entre dans le Gantt quand on coche **Au planning (visible dans le Gant
 | Niveaux | N'affiche que les N premiers niveaux : les tâches plus profondes sont résumées dans la barre de leur parent. Pratique pour un export vers des slides. |
 | Couleur | Colore les barres par lot, tag, responsable, statut ou criticité. |
 | ⤓ Exporter | Exporte en image PNG ou en PDF une plage de dates, en pleine largeur, telle qu'elle est affichée (niveaux, comparaison, chemin critique). |
+| 🔗 Partager | Copie un lien qui rouvre ce Gantt avec ta recherche, tes filtres et tes réglages (voir [Partager le Gantt par un lien](#partager-le-gantt-par-un-lien)). |
 
 Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton navigateur.
 
@@ -216,6 +217,12 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 
 Un lien vers l'appli peut ouvrir directement un projet, sur la vue et avec le réglage du Gantt de ton choix. Il sert à envoyer un planning par e-mail ou dans un chat, ou à l'intégrer dans un Google Site.
 
+**Le plus simple : le bouton 🔗 Partager** de la barre d'outils du Gantt. Il affiche le lien de ce que tu vois et le copie : la recherche, la recherche avancée, le zoom, les niveaux, la couleur, le chemin critique et la grille. Coche **Pour intégrer dans un site** pour obtenir la version à coller dans un Google Site (lecture seule, sans en-tête). Si la copie est refusée par le navigateur, sélectionne le lien affiché et copie-le avec Ctrl+C.
+
+Le lien ne donne aucun droit : le destinataire doit déjà avoir accès au projet (voir **Qui voit le planning ?** plus bas). Une version affichée ou comparée n'en fait pas partie.
+
+Pour écrire un lien à la main :
+
 **1. Récupérer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affiché dans le menu déroulant des projets.
 
 **2. Ajouter les paramètres** à la suite, chacun précédé de `&` :
@@ -227,9 +234,14 @@ Un lien vers l'appli peut ouvrir directement un projet, sur la vue et avec le r�
 | `embed` | `1` | Affiche la vue seule, en lecture : pas d'en-tête, ni glisser, ni création. Pour un Google Site. |
 | `niveaux` | `1` à `6`, ou `tous` | Niveaux dépliés dans le Gantt : `1` = lots seuls. |
 | `zoom` | `jour`, `semaine`, `mois`, `trimestre` ou `annee` | Échelle de temps du Gantt. |
+| `couleur` | `lot`, `tag`, `porteur`, `statut` ou `criticite` | Couleur des barres du Gantt. |
+| `critique` | `1` ou `0` | Affiche ou non le chemin critique. |
+| `grille` | `1` ou `0` | Affiche ou masque les colonnes de gauche du Gantt. |
+| `recherche` | texte | Recherche dans le titre et la description des cartes. |
+| `filtres` | recherche avancée | Lignes de la recherche avancée. Plus simple à obtenir avec 🔗 Partager qu'à écrire. |
 | `carte` | identifiant d'une carte | Ouvre directement la fiche de cette carte. C'est le lien de l'e-mail « carte confiée ». |
 
-`niveaux` et `zoom` valent à l'ouverture seulement : chacun peut ensuite changer de niveau ou de zoom, et ses propres réglages ne sont pas modifiés. L'ordre des paramètres n'a pas d'importance. Exemples :
+`niveaux`, `zoom`, `couleur`, `critique` et `grille` valent à l'ouverture seulement : chacun peut ensuite les changer, et ses propres réglages ne sont pas modifiés. `recherche` et `filtres` s'appliquent au projet du lien, sur toutes ses vues. L'ordre des paramètres n'a pas d'importance. Exemples :
 
 - planning des lots sur l'année, à envoyer par e-mail : `…/exec?projet=MIGR&vue=gantt&niveaux=1&zoom=annee` ;
 - Gantt à intégrer dans un Google Site : `…/exec?projet=MIGR&vue=gantt&embed=1&niveaux=2&zoom=trimestre` ;

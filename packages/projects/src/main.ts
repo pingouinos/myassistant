@@ -57,7 +57,7 @@ import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
 import { VersionDetail, VersionInfo } from './model/versions';
-import { normalizeLevel, normalizeView, normalizeZoom } from './shared/views';
+import { normalizeColorBy, normalizeFlag, normalizeLevel, normalizeView, normalizeZoom, parseQueryRows } from './shared/views';
 import {
   AttachResult, Inbox, TasksSyncResult, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync, syncGoogleTasks, syncGoogleTasksTrigger
 } from './service/gtasks-sync';
@@ -131,7 +131,13 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     embed: params.embed === '1' || params.embed === 'true',
     // Présentation du Gantt à l'ouverture (`&niveaux=2&zoom=mois`) ; ensuite, chacun règle la sienne.
     level: normalizeLevel(params.niveaux || params.levels),
-    zoom: normalizeZoom(params.zoom)
+    zoom: normalizeZoom(params.zoom),
+    colorBy: normalizeColorBy(params.couleur || params.color),
+    critical: normalizeFlag(params.critique || params.critical),
+    grid: normalizeFlag(params.grille || params.grid),
+    // Lien « Partager » : recherche et recherche avancée du projet ouvert par `?projet=`.
+    search: String(params.recherche || params.search || '').slice(0, 200),
+    query: parseQueryRows(params.filtres || params.filters)
   };
   const bootJs = () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
   // `?page=admin` : administration (projets, membres, tags, utilisateurs) ; chaque appel revérifie les droits.

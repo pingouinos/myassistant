@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import clientSource from './client.js?raw';
 // gantt.js expose son calendrier de travail sur globalThis (raccourcis de dates plus bas).
 import './gantt.js';
+import { parseQueryRows } from '../shared/views';
 
 // client.js n'est pas un module et touche au DOM dès son chargement : on lit
 // sa source pour en tester la partie qui a cassé le chargement des projets
@@ -158,5 +159,55 @@ describe('prefs', () => {
     const load = new Function('readStored', 'PREFS_KEY', m![0] + '; return loadPrefs();');
     expect(load(() => JSON.stringify({ activityFeed: 'all' }), 'k').activityFeed).toBe('all');
     expect(load(() => 'not json', 'k').activityFeed).toBe('comments');
+  });
+});
+
+describe('share link', () => {
+  const pick = (re: RegExp) => {
+    const m = source.match(re);
+    if (!m) throw new Error('introuvable : ' + re);
+    return m[0];
+  };
+  const code = [
+    pick(/const URL_ZOOMS = .*;/),
+    pick(/const URL_COLORS = .*;/),
+    pick(/function queryParam\(rows\) \{[\s\S]*?\n\}/),
+    pick(/function viewUrl\(view, gantt, embed\) \{[\s\S]*?\n\}/)
+  ].join('\n');
+  const rows = [
+    { join: 'and', field: 'tags', op: 'in', value: ['Infra'], value2: '' },
+    { join: 'or', field: 'due', op: 'between', value: '2026-11-01', value2: '2026-11-30' },
+    { join: 'and', field: 'cf:F-cost', op: 'gt', value: '1000', value2: '' }
+  ];
+  const build = new Function('BOOT', 'currentCode', 'filters', 'activeRows', code + '; return viewUrl;')(
+    { appUrl: 'https://script.google.com/a/macros/x/s/ID/exec' }, 'PRJ', { search: ' lot A ', rows }, () => rows);
+  // Paramètres d'un lien, décodés (pas de URL ici : les tests tournent sans les types du DOM).
+  const params = (url: string) => {
+    const out = new Map<string, string>();
+    url.slice(url.indexOf('?') + 1).split('&').forEach(kv => {
+      const i = kv.indexOf('=');
+      out.set(kv.slice(0, i), decodeURIComponent(kv.slice(i + 1)));
+    });
+    return { get: (k: string) => (out.has(k) ? out.get(k)! : null) };
+  };
+
+  it('carries the project, the view, the Gantt settings and the filters', () => {
+    const q = params(build('gantt', { zoom: 'week', level: 0, colorBy: 'owner', critical: true, grid: false }, false));
+    expect(q.get('projet')).toBe('PRJ');
+    expect(q.get('vue')).toBe('gantt');
+    expect(q.get('zoom')).toBe('semaine');
+    expect(q.get('niveaux')).toBe('tous');
+    expect(q.get('couleur')).toBe('porteur');
+    expect(q.get('critique')).toBe('1');
+    expect(q.get('grille')).toBe('0');
+    expect(q.get('recherche')).toBe('lot A');
+    expect(q.get('embed')).toBeNull();
+  });
+
+  it('round-trips the advanced search through the server parser', () => {
+    const q = params(build('gantt', {}, true));
+    expect(parseQueryRows(q.get('filtres'))).toEqual(rows);
+    expect(q.get('embed')).toBe('1');
+    expect(q.get('niveaux')).toBeNull(); // branches repliées à la main : pas de niveau
   });
 });
