@@ -1,8 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Build   : f28e742 — 2026-10-30T09:53:54.642Z
+ * Build   : ccc5b78 — 2026-10-30T09:58:43.279Z
  */
-var BUILD_INFO = { sha: 'f28e742', date: '2026-10-30T09:53:54.642Z' };
+var BUILD_INFO = { sha: 'ccc5b78', date: '2026-10-30T09:58:43.279Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
