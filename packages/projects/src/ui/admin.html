@@ -63,6 +63,16 @@
         <a id="projectSheetLink" class="admin-hint admin-link-out" target="_blank" rel="noopener" data-i18n="admin.openSheet"></a>
         <a id="projectOpenLink" class="admin-hint admin-link-out" target="_top" data-i18n="admin.openBoard"></a>
       </div>
+      <!-- Nom et couleur (registre du classeur central) : admin de l'application seulement. -->
+      <details class="admin-section" data-section="identity" id="identitySection" hidden>
+        <summary><span data-i18n="admin.identity"></span></summary>
+        <p class="admin-hint" data-i18n="admin.identityHint"></p>
+        <form id="identityForm" class="admin-form">
+          <input id="identityName" type="text" required data-i18n-placeholder="admin.projectNamePlaceholder">
+          <span id="identityColor" class="color-picker"></span>
+          <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
+        </form>
+      </details>
       <details class="admin-section" data-section="members" open>
         <summary><span data-i18n="admin.members"></span> <span id="membersCount" class="admin-count"></span></summary>
         <p class="admin-hint" data-i18n="admin.membersHint"></p>

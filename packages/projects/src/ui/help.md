@@ -324,7 +324,7 @@ Le bouton **⚙ Administration** apparaît pour un administrateur de l'applicati
 
 | Rôle | Peut… |
 |---|---|
-| Administrateur de l'application | Tout gérer : créer des projets, inscrire des utilisateurs, mettre à jour les classeurs. Voit tous les projets. |
+| Administrateur de l'application | Tout gérer : créer et renommer des projets, inscrire des utilisateurs, mettre à jour les classeurs. Voit tous les projets. |
 | Admin du projet | Gérer les membres, tags, champs personnalisés et jours travaillés du projet, et modifier ses cartes. |
 | Éditeur | Créer et modifier les cartes du projet, y ranger ses Google Tasks. |
 | Lecteur | Consulter le projet, sans rien modifier. Sur un projet ouvert à tout le domaine, toute personne du domaine est lectrice, même non inscrite. |
@@ -334,6 +334,7 @@ Les droits réels sont des **partages Drive** : chaque projet est un classeur Go
 ### Projets
 
 - **Créer le projet** (administrateur de l'application) : un code court (par exemple `MIGR`) et un nom. Le classeur du projet est créé dans le même dossier que le classeur central.
+- **Nom et couleur** (administrateur de l'application) : renomme le projet ou change sa couleur. Le code ne change pas : il figure dans les liens déjà envoyés, devant le titre des tâches dans Google Tasks et dans le nom du classeur, qui reste donc le même.
 - **Membres** : inscris un utilisateur actif avec son rôle. Le rôle est aussi appliqué au partage Drive du classeur ; retirer un membre retire le partage. Google n'envoie plus son e-mail de partage : coche **Envoyer une invitation** pour que le nouveau membre reçoive, de ta part, un e-mail avec le projet, son rôle et le lien direct vers l'appli (en français et en anglais). Case décochée, aucun e-mail ne part ; un changement de rôle n'en envoie pas. Si ton compte n'a pas encore autorisé l'envoi d'e-mails, le membre n'est pas inscrit : un bandeau propose **Autoriser l'envoi d'e-mails**, accepte l'écran Google puis clique de nouveau sur **Ajouter**.
 - **Tags** : les tags proposés sur les cartes, avec leur couleur. Un tag retiré reste sur les cartes qui l'ont déjà.
 - **Champs personnalisés** : texte, nombre, date, liste ou case à cocher. Choisis s'ils s'affichent **sur la carte** et dans quel ordre. Le type ne change plus une fois le champ créé ; un champ retiré garde ses valeurs dans le classeur mais n'est plus affiché.

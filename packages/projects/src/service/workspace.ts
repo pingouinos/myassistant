@@ -423,6 +423,36 @@ export function createProject(input: ProjectInput): ProjectInfo {
   return info(result);
 }
 
+export interface ProjectIdentityInput { name?: unknown; color?: unknown }
+
+/**
+ * Renomme un projet ou change sa couleur, dans le registre du classeur central :
+ * réservé aux administrateurs globaux, seuls à pouvoir l'écrire. Le code ne
+ * change pas : il sert de clé dans les liens envoyés (`?projet=CODE`), le
+ * préfixe « [CODE] » des Google Tasks et le nom du classeur, qui ne contient
+ * donc pas le nom du projet et n'a pas à être renommé.
+ */
+export function saveProjectIdentity(codeValue: unknown, input: ProjectIdentityInput): ProjectInfo {
+  const code = normalizeCode(codeValue);
+  withLock(CENTRAL_LOCK, () => {
+    const c = central();
+    assertGlobalAdmin(readUsers(c));
+    const registry = readRegistry(c);
+    const entry = registry.find(r => r.code === code);
+    if (!entry) throw new Error(`Projet « ${code} » inconnu.`);
+    if (input.name !== undefined) {
+      const name = String(input.name || '').trim();
+      if (!name) throw new Error('Donne un nom au projet.');
+      entry.name = name;
+    }
+    if (input.color !== undefined) entry.color = String(input.color || '').trim();
+    writeRows(c, REGISTRY_SHEET, REGISTRY_HEADERS, registry.map(registryRow));
+    forgetCentral();
+  });
+  forgetProjects();
+  return getProject(code);
+}
+
 /**
  * Pose ou retire les partages Drive, sans l'e-mail générique de Google (l'invitation
  * de l'app le remplace) ; en cas de refus de Google, rien n'est écrit dans `Members`.
