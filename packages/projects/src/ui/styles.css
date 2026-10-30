@@ -1572,7 +1572,21 @@ button.user-badge { border: none; padding: 0; cursor: pointer; height: 32px; }
   box-shadow: 0 8px 12px #091e4226, 0 0 1px #091e424f;
 }
 .user-menu.open { display: block; }
-.user-menu-email { font-weight: 600; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; word-break: break-all; }
+/* En-tête façon carte de visite : avatar, nom, e-mail. */
+.user-menu-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #dcdfe4; margin-bottom: 8px; }
+.user-menu-avatar { width: 36px; height: 36px; box-shadow: none; font-size: 13px; }
+.user-menu-who { min-width: 0; }
+.user-menu-name { font-weight: 600; font-size: 14px; text-transform: capitalize; }
+.user-menu-email { color: #626f86; font-size: 12px; word-break: break-all; }
+/* Chaque entrée a sa petite icône devant, dans une colonne de largeur fixe. */
+.user-menu-icon { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex-shrink: 0; color: #44546f; font-size: 14px; font-weight: 700; }
+.user-menu-label { display: inline-flex; align-items: center; gap: 8px; }
+.user-menu .user-menu-check { display: flex; width: 100%; gap: 8px; font-size: 13px; font-weight: 400; margin-bottom: 4px; }
+.user-menu-check input { margin-left: auto; }
+.user-menu-sep { border-top: 1px solid #dcdfe4; margin: 8px 0 4px; }
+.user-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; padding: 6px 4px; margin: 0 -4px; box-sizing: content-box; border: none; border-radius: 4px; background: none; color: var(--trello-text); font-size: 13px; text-align: left; cursor: pointer; }
+.user-menu-item:hover { background: #f1f2f4; }
+.user-menu-kbd { margin-left: auto; padding: 0 5px; border: 1px solid #dcdfe4; border-radius: 3px; color: #626f86; font: 11px ui-monospace, Menlo, Consolas, monospace; }
 .user-menu .btn-secondary { height: 32px; }
 /* Réglages de l'utilisateur : langue, synchro Google Tasks. */
 .user-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; margin-bottom: 10px; }

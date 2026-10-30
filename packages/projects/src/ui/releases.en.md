@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 30 October 2026
 
+- **Help in the avatar menu**: the « ? » button leaves the toolbar; the guide opens from the **Help** entry of your avatar menu, or with the **?** key. The menu shows your name and a small icon before each entry. (#266)
 - **What's new in English**: this page shows in the language chosen in your avatar menu, French or English. (#264)
 - **Simpler new card**: you start from a template only through the **⋯** menu; the "Template" banner only appears once a template is chosen, with "No template" to remove it. (#262)
 - **⋯ menu on a new card**: it offers "Start from a template…" and "Project templates…". (#261)
