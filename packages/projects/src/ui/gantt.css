@@ -94,6 +94,12 @@
 .pg-export-row { display: flex; gap: 8px; }
 .pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
 .pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Partager : le lien de la vue, toujours sélectionnable à la main. */
+.pg-share-wrap { position: relative; }
+.pg-share-wrap[hidden] { display: none; }
+.pg-share { width: 360px; max-width: calc(100vw - 32px); left: auto; right: 0; }
+.pg-share input[name="url"] { font-size: 12px; color: #44546f; }
+.pg-export .pg-share-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; color: #172b4d; }
 /* Jours chômés du projet, au zoom « jour ». */
 .pg-host .gantt_task_cell.pg-nonwork { background: #f1f2f4; }
 

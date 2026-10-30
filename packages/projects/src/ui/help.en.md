@@ -166,6 +166,7 @@ A card enters the Gantt when you tick **In the plan (shown in the Gantt)**. The 
 | Levels | Shows only the first N levels: deeper tasks are summarised in their parent's bar. Handy for an export to slides. |
 | Colour | Colours the bars by group, tag, owner, status or criticality. |
 | ⤓ Export | Exports a date range as a PNG image or a PDF, full width, as displayed (levels, comparison, critical path). |
+| 🔗 Share | Copies a link that reopens this Gantt with your search, filters and settings (see [Sharing the Gantt with a link](#sharing-the-gantt-with-a-link)). |
 
 Display settings (zoom, colour, levels, grid) are remembered in your browser.
 
@@ -216,6 +217,12 @@ You can also do it all **from the card**, which helps when the bars are too smal
 
 A link to the app can open a project directly, on the view and with the Gantt settings of your choice. Use it to send a planning by e-mail or in a chat, or to embed it in a Google Site.
 
+**The easy way: the 🔗 Share button** in the Gantt toolbar. It shows the link to what you are looking at and copies it: the search, the advanced search, the zoom, the levels, the colour, the critical path and the grid. Tick **For embedding in a site** to get the version to paste into a Google Site (read-only, no header). If the browser refuses to copy, select the link shown and copy it with Ctrl+C.
+
+The link grants no rights: the recipient must already have access to the project (see **Who sees the planning?** below). A version being viewed or compared is not part of it.
+
+To write a link by hand:
+
 **1. Get the base address.** Open the project in the app and copy the browser address: it ends with `/exec?projet=CODE`. The project code is also shown in the project drop-down.
 
 **2. Add the parameters** after it, each one preceded by `&`:
@@ -227,9 +234,14 @@ A link to the app can open a project directly, on the view and with the Gantt se
 | `embed` | `1` | Shows the view alone, read-only: no header, no dragging, no creating. For a Google Site. |
 | `niveaux` | `1` to `6`, or `tous` | Levels expanded in the Gantt: `1` = lots only. |
 | `zoom` | `jour`, `semaine`, `mois`, `trimestre` or `annee` | Gantt time scale (day, week, month, quarter, year). |
+| `couleur` | `lot`, `tag`, `porteur`, `statut` or `criticite` | Gantt bar colour (group, tag, owner, status, criticality). |
+| `critique` | `1` or `0` | Shows the critical path or not. |
+| `grille` | `1` or `0` | Shows or hides the Gantt's left-hand columns. |
+| `recherche` | text | Search in the cards' title and description. |
+| `filtres` | advanced search | Rows of the advanced search. Easier to get with 🔗 Share than to write. |
 | `carte` | a card's identifier | Opens that card directly. This is the link in the "card assigned" e-mail. |
 
-`niveaux` and `zoom` only apply on opening: anyone can then change level or zoom, and their own settings are left untouched. The order of the parameters does not matter. Examples:
+`niveaux`, `zoom`, `couleur`, `critique` and `grille` only apply on opening: anyone can then change them, and their own settings are left untouched. `recherche` and `filtres` apply to the link's project, in all its views. The order of the parameters does not matter. Examples:
 
 - lots over the year, to send by e-mail: `…/exec?projet=MIGR&vue=gantt&niveaux=1&zoom=annee`;
 - Gantt to embed in a Google Site: `…/exec?projet=MIGR&vue=gantt&embed=1&niveaux=2&zoom=trimestre`;

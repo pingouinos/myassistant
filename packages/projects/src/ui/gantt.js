@@ -763,6 +763,15 @@
       exportRunning: 'Export en cours…',
       exportDone: 'Planning exporté.',
       exportFailed: "Échec de l'export : ",
+      share: 'Partager',
+      shareTitle: 'Copier un lien qui rouvre ce Gantt avec la recherche, les filtres et les réglages actuels',
+      shareLink: 'Lien de cette vue',
+      shareEmbed: 'Pour intégrer dans un site (lecture seule, sans en-tête)',
+      shareHint: "Le lien reprend la recherche, la recherche avancée, le zoom, les niveaux, la couleur, le chemin critique et la grille. Il ne donne aucun droit : le destinataire doit déjà avoir accès au projet.",
+      shareCopy: 'Copier le lien',
+      shareClose: 'Fermer',
+      shareCopied: 'Lien copié.',
+      shareCopyFailed: 'Copie impossible : sélectionnez le lien et copiez-le (Ctrl+C).',
       exportNoLib: "Export impossible : la bibliothèque {lib} n'a pas pu se charger (réseau ou bloqueur ?).",
       criticalTitle: 'Afficher ou masquer le chemin critique : les tâches dont le moindre retard repousse la fin du projet',
       colDrift: 'Écart',
@@ -860,6 +869,15 @@
       exportBadRange: 'Invalid date range.',
       exportRunning: 'Exporting…',
       exportDone: 'Planning exported.',
+      share: 'Share',
+      shareTitle: 'Copy a link that reopens this Gantt with the current search, filters and settings',
+      shareLink: 'Link to this view',
+      shareEmbed: 'For embedding in a site (read-only, no header)',
+      shareHint: 'The link carries the search, the advanced search, the zoom, the levels, the colour, the critical path and the grid. It grants no rights: the recipient must already have access to the project.',
+      shareCopy: 'Copy link',
+      shareClose: 'Close',
+      shareCopied: 'Link copied.',
+      shareCopyFailed: 'Could not copy: select the link and copy it (Ctrl+C).',
       exportFailed: 'Export failed: ',
       exportNoLib: 'Cannot export: the {lib} library failed to load (network issue or blocker?).',
       criticalTitle: 'Show or hide the critical path: the tasks whose slightest delay pushes back the project end',
@@ -1585,6 +1603,8 @@
       else if (action === 'critical') toggleCritical();
       else if (action === 'grid') toggleGrid();
       else if (action === 'export') toggleExportForm();
+      else if (action === 'share') toggleShareForm();
+      else if (action === 'share-close') state.shareForm.hidden = true;
       else if (action === 'levels') toggleLevels();
       else if (action === 'level') setLevel(Number(btn.getAttribute('data-level')) || 0);
       else if (action === 'export-cancel') state.exportForm.hidden = true;
@@ -1608,6 +1628,11 @@
       state.exportForm.hidden = true;
       exportChart(from, to, f.format.value);
     });
+    listen(state.shareForm, 'submit', function (e) {
+      e.preventDefault();
+      copyShareUrl();
+    });
+    listen(state.shareForm.elements.embed, 'change', fillShareUrl);
     listen(state.linkForm, 'submit', function (e) {
       e.preventDefault();
       var f = state.linkForm.elements;
@@ -1619,6 +1644,7 @@
     listen(document, 'mousedown', function (e) {
       if (!state.linkForm.hidden && !e.target.closest('.pg-linkform')) state.linkForm.hidden = true;
       if (!state.exportForm.hidden && !e.target.closest('.pg-export-wrap')) state.exportForm.hidden = true;
+      if (!state.shareForm.hidden && !e.target.closest('.pg-share-wrap')) state.shareForm.hidden = true;
       if (!state.levelsPanel.hidden && !e.target.closest('.pg-levels-wrap')) state.levelsPanel.hidden = true;
     });
 
@@ -1807,6 +1833,18 @@
             '</div>' +
           '</form>' +
         '</div>' +
+        '<div class="pg-share-wrap">' +
+          '<button type="button" class="pg-btn pg-btn-text" data-pg-action="share" title="' + esc(t('shareTitle')) + '">🔗 ' + esc(t('share')) + '</button>' +
+          '<form class="pg-export pg-share" hidden>' +
+            '<label>' + esc(t('shareLink')) + '<input type="text" name="url" readonly></label>' +
+            '<label class="pg-share-check"><input type="checkbox" name="embed"> ' + esc(t('shareEmbed')) + '</label>' +
+            '<p class="pg-export-hint">' + esc(t('shareHint')) + '</p>' +
+            '<div class="pg-export-actions">' +
+              '<button type="button" class="pg-btn pg-btn-text" data-pg-action="share-close">' + esc(t('shareClose')) + '</button>' +
+              '<button type="submit" class="pg-btn pg-btn-text pg-btn-primary">' + esc(t('shareCopy')) + '</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
         '<div class="pg-notice" role="status" hidden></div>' +
       '</div>' +
       '<form class="pg-linkform" hidden>' +
@@ -1881,11 +1919,12 @@
       pan: null,
       baseline: null,
       drift: null,
-      showCritical: storedCritical(),
-      showGrid: storedGrid(),
+      // `opts.critical`, `opts.grid`, `opts.colorBy` (URL) : ce Gantt seulement, rien n'est retenu.
+      showCritical: typeof opts.critical === 'boolean' ? opts.critical : storedCritical(),
+      showGrid: typeof opts.grid === 'boolean' ? opts.grid : storedGrid(),
       // 0 = tous les niveaux, null = branches repliées à la main ; `opts.level` (URL) passe avant le réglage retenu.
       level: typeof opts.level === 'number' && opts.level >= 0 ? opts.level : storedLevel(),
-      colorMode: storedColorMode(),
+      colorMode: COLOR_MODES.indexOf(opts.colorBy) >= 0 ? opts.colorBy : storedColorMode(),
       criticalPath: null
     };
     container.innerHTML = '<div class="pg-root">' + shellHtml() + '</div>';
@@ -1899,7 +1938,9 @@
     state.viewBar = container.querySelector('.pg-view-bar');
     state.criticalBtn = container.querySelector('[data-pg-action="critical"]');
     state.gridBtn = container.querySelector('[data-pg-action="grid"]');
-    state.exportForm = container.querySelector('.pg-export');
+    state.exportForm = container.querySelector('.pg-export-wrap .pg-export');
+    state.shareForm = container.querySelector('.pg-share');
+    state.container.querySelector('.pg-share-wrap').hidden = typeof opts.shareUrl !== 'function';
     state.linkForm = container.querySelector('.pg-linkform');
     state.levelsPanel = container.querySelector('.pg-levels');
     state.levelsBadge = container.querySelector('.pg-levels-badge');
@@ -2124,6 +2165,45 @@
   }
 
   // ----------------------------------------------------------------------
+  // Partager : l'appli construit le lien (projet, vue, filtres) avec les
+  // réglages de ce Gantt ; on le montre pour qu'il reste copiable à la main.
+  // ----------------------------------------------------------------------
+  /** Réglages d'affichage en cours ; `level` vaut null quand les branches sont repliées à la main. */
+  function settings() {
+    if (!state) return null;
+    return { zoom: ZOOM_LEVELS[state.zoom], level: state.level, critical: state.showCritical, grid: state.showGrid, colorBy: state.colorMode };
+  }
+
+  function fillShareUrl() {
+    var f = state.shareForm.elements;
+    f.url.value = state.opts.shareUrl(settings(), f.embed.checked) || '';
+  }
+
+  function toggleShareForm() {
+    var form = state.shareForm;
+    if (!form.hidden) { form.hidden = true; return; }
+    fillShareUrl();
+    form.hidden = false;
+    form.elements.url.focus();
+    form.elements.url.select();
+  }
+
+  function copyShareUrl() {
+    var input = state.shareForm.elements.url;
+    var done = function () { if (state) { state.shareForm.hidden = true; notify(t('shareCopied')); } };
+    // Repli : dans le cadre d'Apps Script, l'API presse-papiers peut être refusée.
+    var fallback = function () {
+      input.focus();
+      input.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) done(); else notify(t('shareCopyFailed'), true);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(done, fallback);
+    else fallback();
+  }
+
+  // ----------------------------------------------------------------------
   // Export PNG / PDF (repris de planner) : capture 100 % dans le navigateur
   // (html2canvas, jsPDF), rien n'est envoyé à un service tiers. Le Gantt est
   // redessiné le temps de la capture sur la plage demandée, en pleine
@@ -2330,7 +2410,7 @@
     });
   }
 
-  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView,
+  root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView, settings: settings,
     side: function () { return state ? state.side : null; },
     showTask: function (id) {
       if (!state || !gantt.isTaskExists(id)) return false;

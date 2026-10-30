@@ -870,13 +870,22 @@ const prefs = loadPrefs();
 const EMBED = typeof BOOT !== 'undefined' && !!BOOT.embed;
 const URL_VIEW = (typeof BOOT !== 'undefined' && BOOT.view) || '';
 if (URL_VIEW && !EMBED) prefs.view = URL_VIEW;
-// `&niveaux=` et `&zoom=` : présentation du premier Gantt affiché seulement, l'utilisateur garde la main ensuite.
-let urlGantt = typeof BOOT !== 'undefined' ? { level: BOOT.level, zoom: BOOT.zoom || '' } : {};
+// `&niveaux=`, `&zoom=`, `&couleur=`, `&critique=`, `&grille=` : présentation du premier Gantt affiché
+// seulement, l'utilisateur garde la main ensuite.
+let urlGantt = typeof BOOT !== 'undefined' ? bootGantt() : {};
+// `&recherche=` et `&filtres=` (lien « Partager ») : appliqués à l'ouverture du projet de l'URL.
+let urlFilters = typeof BOOT !== 'undefined' && (BOOT.search || (BOOT.query && BOOT.query.length))
+  ? { search: String(BOOT.search || ''), rows: (BOOT.query || []).slice() } : null;
 const filters = emptyFilters();
 
 /** Filtres vides ; seule source de leur forme (un champ texte remis à [] cassait le chargement). */
 function emptyFilters() {
   return { search: '', rows: [] };
+}
+
+/** Réglages du Gantt passés dans l'URL ; absents : ceux retenus par le navigateur. */
+function bootGantt() {
+  return { level: BOOT.level, zoom: BOOT.zoom || '', colorBy: BOOT.colorBy || '', critical: BOOT.critical, grid: BOOT.grid };
 }
 
 function clearFilters() {
@@ -1028,7 +1037,9 @@ function onSession(s) {
   // `&carte=ID` (lien de l'e-mail envoyé au responsable) ouvre cette carte une fois le tableau chargé.
   const card = !EMBED && code === wanted ? String((typeof BOOT !== 'undefined' && BOOT.card) || '') : '';
   // Le compte « À trier » attend le tableau : il lit toutes les listes Google et ne doit pas le retarder.
-  openProject(code).then(() => {
+  const initial = code === wanted ? urlFilters : null;
+  urlFilters = null;
+  openProject(code, initial).then(() => {
     if (card && board && board.project.code === code) {
       if (tree.byId.has(card)) openTask(card);
       else showToast(t('task.unknownCard'), true);
@@ -1063,11 +1074,45 @@ function setupEmbed() {
 
 function updateEmbedLink() {
   const link = document.getElementById('embedOpen');
+  if (!link) return;
+  // Le cadre ne change ni ses filtres ni son Gantt : ceux de son URL suffisent.
+  const url = viewUrl(currentView, bootGantt(), false);
+  if (url) link.href = url;
+}
+
+const URL_ZOOMS = { day: 'jour', week: 'semaine', month: 'mois', quarter: 'trimestre', year: 'annee' };
+const URL_COLORS = { lot: 'lot', tag: 'tag', owner: 'porteur', state: 'statut', priority: 'criticite' };
+
+/** Recherche avancée en lignes `[liaison, champ, opérateur, valeur, valeur2]`, sans les vides de fin (lu par parseQueryRows). */
+function queryParam(rows) {
+  return JSON.stringify(rows.map(row => {
+    const out = [row.join === 'or' ? 'or' : 'and', row.field, row.op, row.value, row.value2 || ''];
+    while (out.length > 3 && (out[out.length - 1] === '' || out[out.length - 1] === undefined)) out.pop();
+    return out;
+  }));
+}
+
+/**
+ * Lien qui rouvre le projet sur cette vue, avec la recherche, la recherche avancée et
+ * les réglages du Gantt (`gantt` : ceux de ProjectsGantt.settings()) ; `embed` pour un site.
+ */
+function viewUrl(view, gantt, embed) {
   const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
-  if (!link || !base) return;
-  const level = typeof BOOT.level === 'number' ? '&niveaux=' + BOOT.level : '';
-  const zoom = BOOT.zoom ? '&zoom=' + BOOT.zoom : '';
-  link.href = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(currentCode) + '&vue=' + currentView + level + zoom;
+  if (!base || !currentCode) return '';
+  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view]];
+  const g = gantt || {};
+  if (view === 'gantt') {
+    if (URL_ZOOMS[g.zoom]) p.push(['zoom', URL_ZOOMS[g.zoom]]);
+    if (typeof g.level === 'number') p.push(['niveaux', g.level === 0 ? 'tous' : String(g.level)]);
+    if (URL_COLORS[g.colorBy]) p.push(['couleur', URL_COLORS[g.colorBy]]);
+    if (typeof g.critical === 'boolean') p.push(['critique', g.critical ? '1' : '0']);
+    if (typeof g.grid === 'boolean') p.push(['grille', g.grid ? '1' : '0']);
+  }
+  if (filters.search.trim()) p.push(['recherche', filters.search.trim()]);
+  const rows = activeRows();
+  if (rows.length) p.push(['filtres', queryParam(rows)]);
+  if (embed) p.push(['embed', '1']);
+  return base + (base.indexOf('?') >= 0 ? '&' : '?') + p.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 }
 
 /** Google Tasks ne sert qu'à qui est éditeur ou admin d'au moins un projet (revérifié côté serveur). */
@@ -1159,7 +1204,8 @@ function fillProjectSelect() {
   if (currentCode) select.value = currentCode;
 }
 
-function openProject(code) {
+/** `initial` : recherche et filtres à appliquer à l'ouverture (lien « Partager »). */
+function openProject(code, initial) {
   currentCode = code;
   templateSpace = false;
   prefs.project = code;
@@ -1172,6 +1218,11 @@ function openProject(code) {
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
   if (networkMounted) unmountNetwork();
   clearFilters();
+  if (initial) {
+    filters.search = initial.search;
+    filters.rows = initial.rows;
+    document.getElementById('filterSearch').value = initial.search;
+  }
   openedCards.clear();
   return loadBoard(true);
 }
@@ -1471,6 +1522,7 @@ function fieldChoices(field) {
 function renderFilters() {
   // Un champ personnalisé retiré, ou d'un autre projet, sort de la requête.
   filters.rows = filters.rows.filter(row => String(row.field).indexOf('cf:') !== 0 || customField(row.field));
+  filters.rows.forEach(fitQueryRow);
   // Une valeur disparue (tâche supprimée, autre projet) est oubliée.
   filters.rows.forEach(row => {
     if (fieldType(row) !== 'parent' || !Array.isArray(row.value)) return;
@@ -1478,6 +1530,17 @@ function renderFilters() {
   });
   renderQueryRows();
   updateFilterCount();
+}
+
+/** Remet une ligne d'aplomb sur son champ (lien partagé, champ dont le type a changé) : opérateur connu, valeur de la bonne forme. */
+function fitQueryRow(row) {
+  const type = fieldType(row);
+  if (QUERY_OPS[type].indexOf(row.op) < 0) row.op = QUERY_OPS[type][0];
+  const many = type === 'parent' || type === 'list';
+  if (many && !Array.isArray(row.value)) row.value = String(row.value || '') ? [String(row.value)] : [];
+  if (!many && Array.isArray(row.value)) row.value = String(row.value[0] || '');
+  if (row.join !== 'or') row.join = 'and';
+  if (typeof row.value2 !== 'string') row.value2 = '';
 }
 
 function selectHtml(cls, options, value) {
@@ -1884,6 +1947,11 @@ function renderGantt() {
       canEdit: canEdit(),
       level: first.level,
       zoom: first.zoom,
+      colorBy: first.colorBy,
+      critical: first.critical,
+      grid: first.grid,
+      // Pas de « Partager » dans un cadre : son lien « Ouvrir dans MyAssistant » en tient lieu.
+      shareUrl: EMBED ? null : (settings, embed) => viewUrl('gantt', settings, embed),
       onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
