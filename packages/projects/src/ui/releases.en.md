@@ -3,6 +3,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 ## 30 October 2026
 
 - **Graph grouped by parent task**: the **Group** setting of the Graph view (Ranks layout) puts each lot's tasks in a frame with its name, tinted with its colour; "Levels 1 and 2" nests the sub-lots inside their lot. Columns still follow dependency order, and clicking a frame's name opens the parent task's card. (#269)
+- **Dates in one click**: the card now has a single **Dates, Start → Due date** row that opens a calendar: click the start then the due date, or use a shortcut (Tomorrow, Next week, End of month…). Non-working days are greyed out and the duration shows in working days. The right-hand panel also separates **Comments** from the automatic **Activity**, with an **All** tab. (#268)
 - **Advanced search**: the AND/OR selector is no longer cut off. (#267)
 - **Help in the avatar menu**: the « ? » button leaves the toolbar; the guide opens from the **Help** entry of your avatar menu, or with the **?** key. The menu shows your name and a small icon before each entry. (#266)
 - **Rename a project**: an application administrator changes a project's name and colour in Administration, "Name and colour" section. The project code stays the same. (#265)

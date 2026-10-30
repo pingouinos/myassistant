@@ -1752,6 +1752,67 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .comment-text .comment-acts { margin-top: 6px; }
 .btn-sm { padding: 4px 10px; font-size: 12px; height: auto; }
 
+/* Onglets du panneau Activité : Commentaires / Activité / Tout. */
+.activity-tabs { display: flex; gap: 2px; background: #e9ebee; border-radius: 6px; padding: 3px; }
+.activity-tabs button { flex: 1 1 0; border: 0; background: transparent; border-radius: 4px; padding: 5px 4px; font: inherit; font-size: 12px; color: var(--trello-subtle); cursor: pointer; white-space: nowrap; }
+.activity-tabs button:hover { color: var(--trello-text); }
+.activity-tabs button.active { background: #fff; color: var(--trello-text); font-weight: 600; box-shadow: 0 1px 2px #091e4226; }
+.activity-tab-count { color: var(--text-muted); font-weight: 400; }
+
+/* Ligne Dates : « Début → Échéance · N j », et son calendrier. */
+.date-range-btn {
+  width: 100%; height: 38px; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+  border: 1px solid var(--border-color); border-radius: 8px; background: #fff; color: var(--text-main);
+  font: inherit; font-size: 0.875rem; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden;
+}
+.date-range-btn:hover:not(:disabled), .date-range-btn[aria-expanded="true"] { border-color: var(--primary-color); }
+.date-range-btn:disabled { background: #f3f4f6; color: var(--text-muted); cursor: default; }
+.date-range-btn .dr-empty { color: var(--text-muted); }
+.date-range-btn .dr-arrow { color: var(--text-muted); }
+.date-range-btn .dr-days { margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.date-range-btn .dr-milestone { color: #7c3aed; }
+.date-pop {
+  position: fixed; z-index: 1100; display: flex; width: 540px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  background: #fff; border-radius: 10px; box-shadow: 0 8px 24px #091e4240, 0 0 1px #091e424f; color: var(--trello-text); font-size: 13px;
+}
+.date-pop[hidden] { display: none; }
+.date-pop-shortcuts { flex: 0 0 170px; display: flex; flex-direction: column; padding: 6px 0; border-right: 1px solid #e5e7eb; }
+.date-pop-shortcuts button { display: flex; justify-content: space-between; gap: 8px; border: 0; background: none; padding: 8px 12px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.date-pop-shortcuts button:hover { background: #f1f2f4; }
+.date-pop-shortcuts .dp-hint { color: var(--text-muted); font-size: 12px; }
+.date-pop-shortcuts .dp-clear { margin-top: auto; border-top: 1px solid #e5e7eb; color: var(--text-muted); }
+.date-pop-main { flex: 1 1 auto; min-width: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.date-pop-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.date-pop-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--text-muted); }
+.date-pop-field input { height: 32px; padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; font-size: 13px; color: var(--text-main); }
+.date-pop-field.active input { border-color: var(--primary-color); box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+.date-pop-field input:disabled { background: #f3f4f6; color: var(--text-muted); box-shadow: none; }
+.date-pop-nav { display: flex; align-items: center; justify-content: space-between; font-weight: 600; text-transform: capitalize; }
+.dp-nav { border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: inherit; }
+.dp-nav:hover { background: #f1f2f4; }
+.date-pop-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; text-align: center; }
+.dp-wd { font-size: 11px; color: var(--text-muted); padding: 2px 0 4px; }
+.dp-day { height: 32px; border: 0; background: none; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
+.dp-day:hover { background: #e9f2ff; }
+.dp-day.off { color: #8590a2; }
+.dp-day.other { color: #c1c7d0; }
+.dp-day.today { box-shadow: inset 0 0 0 1px var(--primary-color); }
+.dp-day.in-range { background: #e9f2ff; border-radius: 0; }
+.dp-day.edge { background: var(--primary-color); color: #fff; font-weight: 700; }
+.date-pop-grid.readonly .dp-day { cursor: default; }
+.date-pop-foot { display: flex; align-items: center; gap: 10px; border-top: 1px solid #e5e7eb; padding-top: 8px; color: var(--trello-subtle); }
+.date-pop-foot[hidden], .dp-duration[hidden], .date-pop-foot .link-btn[hidden] { display: none; }
+.dp-duration { display: flex; align-items: center; gap: 6px; }
+.dp-duration input { width: 60px; height: 28px; padding: 2px 6px; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; }
+.date-pop-foot .link-btn { margin-left: auto; }
+@media (max-width: 560px) {
+  .date-pop { flex-direction: column; }
+  .date-pop-shortcuts { flex: none; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid #e5e7eb; }
+  .date-pop-shortcuts button { padding: 6px 10px; }
+  .date-pop-shortcuts .dp-hint { display: none; }
+  .date-pop-shortcuts .dp-clear { margin-top: 0; border-top: 0; }
+}
+
 .gantt-view { flex: 1; min-height: 0; background: #fff; border-radius: 10px; overflow: hidden; }
 
 @media (max-width: 820px) {

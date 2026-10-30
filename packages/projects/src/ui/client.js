@@ -167,6 +167,14 @@ const STRINGS = {
     'form.state': 'Statut',
     'form.priority': 'Priorité',
     'form.due': 'Échéance',
+    'form.dates': 'Dates',
+    'dates.prevMonth': 'Mois précédent', 'dates.nextMonth': 'Mois suivant',
+    'dates.duration': 'Durée', 'dates.workdays': 'jours travaillés',
+    'dates.days': '{n} j', 'dates.daysLong': '{n} jours travaillés', 'dates.dayLong': '1 jour travaillé',
+    'dates.repeat': 'Répéter…', 'dates.milestone': 'Jalon',
+    'dates.today': 'Aujourd\'hui', 'dates.tomorrow': 'Demain', 'dates.endOfWeek': 'Fin de semaine',
+    'dates.nextWeek': 'Semaine prochaine', 'dates.twoWeeks': 'Dans 2 semaines', 'dates.endOfMonth': 'Fin du mois',
+    'dates.clear': 'Effacer',
     'form.owner': 'Porteurs',
     'form.tags': 'Tags',
     'form.parent': 'Carte parente',
@@ -282,6 +290,8 @@ const STRINGS = {
     'activity.set': 'a mis {field} à {after}',
     'activity.cleared': 'a vidé {field}',
     'activity.saveFirst': 'L\'activité apparaît une fois la carte créée.',
+    'activity.tabComments': 'Commentaires', 'activity.tabChanges': 'Activité', 'activity.tabAll': 'Tout',
+    'activity.noComments': 'Aucun commentaire.', 'activity.noChanges': 'Aucun changement.',
     'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorité', 'field.owner': 'les porteurs',
     'field.due': 'l\'échéance', 'field.start': 'le début', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
     'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »', 'field.locked': '« verrouillée »',
@@ -507,6 +517,14 @@ const STRINGS = {
     'form.state': 'Status',
     'form.priority': 'Priority',
     'form.due': 'Due date',
+    'form.dates': 'Dates',
+    'dates.prevMonth': 'Previous month', 'dates.nextMonth': 'Next month',
+    'dates.duration': 'Duration', 'dates.workdays': 'working days',
+    'dates.days': '{n} d', 'dates.daysLong': '{n} working days', 'dates.dayLong': '1 working day',
+    'dates.repeat': 'Repeat…', 'dates.milestone': 'Milestone',
+    'dates.today': 'Today', 'dates.tomorrow': 'Tomorrow', 'dates.endOfWeek': 'End of week',
+    'dates.nextWeek': 'Next week', 'dates.twoWeeks': 'In 2 weeks', 'dates.endOfMonth': 'End of month',
+    'dates.clear': 'Clear',
     'form.owner': 'Owners',
     'form.tags': 'Tags',
     'form.parent': 'Parent card',
@@ -622,6 +640,8 @@ const STRINGS = {
     'activity.set': 'set {field} to {after}',
     'activity.cleared': 'cleared {field}',
     'activity.saveFirst': 'Activity shows up once the card is created.',
+    'activity.tabComments': 'Comments', 'activity.tabChanges': 'Activity', 'activity.tabAll': 'All',
+    'activity.noComments': 'No comments yet.', 'activity.noChanges': 'No changes yet.',
     'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
     'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
     'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"', 'field.locked': '"locked"',
@@ -861,9 +881,9 @@ function clearFilters() {
 function loadPrefs() {
   try {
     const p = JSON.parse(readStored(PREFS_KEY) || '{}');
-    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed };
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments' };
   } catch (e) {
-    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false };
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false, activityFeed: 'comments' };
   }
 }
 
@@ -2357,6 +2377,7 @@ function openTask(id, opts) {
 
 function fillTaskForm(task) {
   const editing = !!task.id;
+  closeDatePop();
   const ro = !canEdit();
   document.getElementById('editTaskId').value = task.id;
   document.getElementById('inputTitle').value = task.title;
@@ -2390,6 +2411,7 @@ function fillTaskForm(task) {
   document.querySelector('.comment-box').hidden = !editing || ro;
   if (!editing) {
     activityItems = [];
+    renderActivityTabs();
     document.getElementById('activityList').innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.saveFirst'))}</li>`;
   }
   // Lecteur : tout est grisé, rien n'est envoyé.
@@ -2600,8 +2622,6 @@ function renderPlanningBox() {
   document.getElementById('planningFields').hidden = !on;
   document.getElementById('inputMilestone').closest('.check-row').hidden = !on;
   document.getElementById('inputLocked').closest('.check-row').hidden = !on;
-  // Au planning, Début / Fin suffisent : la fin sert d'échéance.
-  document.getElementById('inputDue').closest('.form-group').hidden = on;
   document.getElementById('depsBox').hidden = !on;
   const hint = document.getElementById('rollupHint');
   const id = document.getElementById('editTaskId').value;
@@ -2619,6 +2639,7 @@ function renderPlanningBox() {
   if (r && r.openOutside) lines.push(t('planning.rollupOutside', { n: r.openOutside }));
   hint.textContent = lines.join(' ');
   hint.hidden = !lines.length;
+  renderDates();
 }
 
 // --- Tâches précédentes (onglet « Prédécesseurs » de MS Project, D-031) ---
@@ -2885,6 +2906,7 @@ function addSubtask() {
 }
 
 function closeTask() {
+  closeDatePop();
   document.getElementById('taskModal').classList.remove('active');
   currentTask = null;
 }
@@ -3056,8 +3078,273 @@ function wireDuration() {
     else if (Number(document.getElementById('inputDuration').value) >= 1) syncEndFromDuration();
     else syncDuration();
   });
-  document.getElementById('inputDuration').addEventListener('input', syncEndFromDuration);
+  document.getElementById('inputDuration').addEventListener('input', () => { syncEndFromDuration(); renderDates(); });
   document.getElementById('inputEnd').addEventListener('change', syncDuration);
+}
+
+// --- Dates : une seule ligne Début → Échéance, choisie dans un calendrier ---
+// Hors planning, l'échéance est la colonne `due` ; au planning, c'est la fin (le serveur recopie due = fin).
+// Les champs cachés inputStart / inputEnd / inputDue restent la source de ce que la fiche enregistre.
+
+function addDaysIso(iso, n) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** `iso` s'il est travaillé, sinon le jour travaillé le plus proche dans le sens `step` (+1 ou -1). */
+function workingFrom(iso, step, cal) {
+  let d = iso;
+  for (let i = 0; i < 14 && !cal.isWorking(d); i++) d = addDaysIso(d, step);
+  return d;
+}
+
+/** Raccourcis du calendrier, d'après aujourd'hui et les jours travaillés du projet. */
+function dateShortcuts(today, cal) {
+  const monday = addDaysIso(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const nextMonday = addDaysIso(monday, 7);
+  const notBefore = iso => (iso < today ? today : iso);
+  const monthEnd = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).toISOString().slice(0, 10);
+  return [
+    { key: 'today', end: today },
+    { key: 'tomorrow', end: workingFrom(addDaysIso(today, 1), 1, cal) },
+    { key: 'endOfWeek', end: notBefore(workingFrom(addDaysIso(monday, 6), -1, cal)) },
+    { key: 'nextWeek', start: workingFrom(nextMonday, 1, cal), end: workingFrom(addDaysIso(nextMonday, 6), -1, cal) },
+    { key: 'twoWeeks', end: workingFrom(addDaysIso(today, 14), 1, cal) },
+    { key: 'endOfMonth', end: notBefore(workingFrom(monthEnd, -1, cal)) }
+  ];
+}
+
+const datePick = { focus: 'end', month: '' };
+
+function inPlanningForm() {
+  return document.getElementById('inputInPlanning').checked;
+}
+
+function todayIso() {
+  return (board && board.today) || new Date().toISOString().slice(0, 10);
+}
+
+/** La plage affichée : le début, et la fin au planning ou l'échéance hors planning. */
+function formRange() {
+  return {
+    start: document.getElementById('inputStart').value,
+    end: document.getElementById(inPlanningForm() ? 'inputEnd' : 'inputDue').value
+  };
+}
+
+/** Écrit la plage choisie : début, échéance, et la fin pour une carte au planning. */
+function setFormRange(start, end) {
+  const s = document.getElementById('inputStart');
+  const e = document.getElementById('inputEnd');
+  if (!s.disabled) s.value = start || '';
+  document.getElementById('inputDue').value = end || '';
+  if (inPlanningForm()) {
+    if (isMilestoneForm()) syncMilestone();
+    else {
+      if (!e.disabled) e.value = end || '';
+      syncDuration();
+    }
+  }
+  renderDates();
+}
+
+/** Nouvelle échéance ; au planning sans début, la durée saisie est gardée (le début recule). */
+function pickDeadline(end) {
+  if (isMilestoneForm()) { setFormRange(end, end); return; }
+  let start = formRange().start;
+  if (start && start > end) start = end;
+  if (!start && end && inPlanningForm()) {
+    const days = Math.round(Number(document.getElementById('inputDuration').value)) || 1;
+    const cal = workCalendar();
+    const last = cal.endIdx(end);
+    start = last === null ? end : cal.fromIdx(last - days + 1);
+  }
+  setFormRange(start, end);
+}
+
+function pickDay(iso) {
+  const { start, end } = formRange();
+  if (isMilestoneForm()) setFormRange(iso, iso);
+  else if (datePick.focus === 'start') {
+    setFormRange(iso, end && end < iso ? '' : end);
+    datePick.focus = 'end';
+  } else if (start && iso < start) setFormRange(iso, iso);
+  else pickDeadline(iso);
+  renderDatePop();
+}
+
+function dateLocale() {
+  return currentLang === 'fr' ? 'fr-FR' : 'en-US';
+}
+
+function isoToLocal(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+
+/** « 3 nov. », avec l'année quand ce n'est pas celle d'aujourd'hui. */
+function shortDate(iso) {
+  const d = isoToLocal(iso);
+  if (!d) return iso || '';
+  const opts = { day: 'numeric', month: 'short' };
+  if (iso.slice(0, 4) !== todayIso().slice(0, 4)) opts.year = 'numeric';
+  return d.toLocaleDateString(dateLocale(), opts);
+}
+
+/** Le bouton de la ligne Dates : « Début → Échéance · N j », ou ◆ et la date d'un jalon. */
+function renderDates() {
+  const btn = document.getElementById('btnDates');
+  const { start, end } = formRange();
+  const part = (iso, empty) => `<span class="${iso ? 'dr-date' : 'dr-empty'}">${escapeHtml(iso ? shortDate(iso) : t(empty))}</span>`;
+  if (isMilestoneForm()) {
+    btn.innerHTML = `<span class="dr-milestone">◆</span> ${part(start, 'dates.milestone')}`;
+  } else {
+    const days = inPlanningForm() ? Math.round(Number(document.getElementById('inputDuration').value)) || 0 : daysBetween(start, end);
+    btn.innerHTML = `${part(start, 'form.start')}<span class="dr-arrow">→</span>${part(end, 'form.due')}` +
+      (days ? `<span class="dr-days">${escapeHtml(t('dates.days', { n: days }))}</span>` : '');
+  }
+  btn.disabled = document.getElementById('inputStart').disabled;
+  if (btn.disabled) closeDatePop();
+  renderDatePop();
+}
+
+function renderDatePop() {
+  const pop = document.getElementById('datePop');
+  if (pop.hidden) return;
+  const { start, end } = formRange();
+  const planning = inPlanningForm();
+  const milestone = isMilestoneForm();
+  const dpStart = document.getElementById('dpStart');
+  const dpEnd = document.getElementById('dpEnd');
+  dpStart.value = start;
+  dpEnd.value = milestone ? start : end;
+  dpStart.disabled = document.getElementById('inputStart').disabled;
+  dpEnd.disabled = milestone || document.getElementById(planning ? 'inputEnd' : 'inputDue').disabled;
+  document.getElementById('dpStartField').classList.toggle('active', milestone || datePick.focus === 'start');
+  document.getElementById('dpEndField').classList.toggle('active', !milestone && datePick.focus === 'end');
+  document.getElementById('dpDurationRow').hidden = !planning || milestone;
+  const n = planning ? 0 : daysBetween(start, end);
+  document.getElementById('dpDays').textContent = n ? t(n === 1 ? 'dates.dayLong' : 'dates.daysLong', { n }) : '';
+  document.getElementById('btnDpRepeat').hidden = document.getElementById('recurrenceGroup').hidden;
+
+  const cal = workCalendar();
+  const today = todayIso();
+  // Dans la semaine qui vient, le jour suffit (« lun. ») ; au-delà, la date (« 13 nov. »).
+  const hint = iso => escapeHtml(iso <= addDaysIso(today, 6)
+    ? isoToLocal(iso).toLocaleDateString(dateLocale(), { weekday: 'short' })
+    : shortDate(iso));
+  document.getElementById('dateShortcuts').innerHTML = dateShortcuts(today, cal).map(sc =>
+    `<button type="button" data-start="${sc.start || ''}" data-end="${sc.end}"><span>${escapeHtml(t('dates.' + sc.key))}</span>` +
+    `<span class="dp-hint">${hint(sc.start || sc.end)}</span></button>`).join('') +
+    `<button type="button" class="dp-clear" data-clear="1"><span>${escapeHtml(t('dates.clear'))}</span></button>`;
+
+  const first = datePick.month + '-01';
+  const month = isoToLocal(first);
+  document.getElementById('dpMonth').textContent = month.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
+  const gridStart = addDaysIso(first, -(weekdayOf(first) - 1));
+  const last = new Date(Date.UTC(month.getFullYear(), month.getMonth() + 1, 0)).getUTCDate();
+  const cells = Math.ceil((weekdayOf(first) - 1 + last) / 7) * 7;
+  const shownEnd = milestone ? start : end;
+  let html = t('recurrence.days').split(',').map(d => `<span class="dp-wd">${escapeHtml(d)}</span>`).join('');
+  for (let i = 0; i < cells; i++) {
+    const iso = addDaysIso(gridStart, i);
+    const cls = ['dp-day'];
+    if (iso.slice(0, 7) !== datePick.month) cls.push('other');
+    if (!cal.isWorking(iso)) cls.push('off');
+    if (iso === today) cls.push('today');
+    if (start && shownEnd && iso > start && iso < shownEnd) cls.push('in-range');
+    if (iso === start || iso === shownEnd) cls.push('edge');
+    html += `<button type="button" class="${cls.join(' ')}" data-day="${iso}">${+iso.slice(8)}</button>`;
+  }
+  const grid = document.getElementById('dpGrid');
+  grid.innerHTML = html;
+  grid.classList.toggle('readonly', dpEnd.disabled && dpStart.disabled);
+}
+
+function positionDatePop() {
+  const pop = document.getElementById('datePop');
+  const rect = document.getElementById('btnDates').getBoundingClientRect();
+  pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+  const below = rect.bottom + 4;
+  const above = rect.top - pop.offsetHeight - 4;
+  pop.style.top = (below + pop.offsetHeight > window.innerHeight - 8 && above > 8 ? above : Math.max(8, below)) + 'px';
+}
+
+function openDatePop() {
+  const btn = document.getElementById('btnDates');
+  if (btn.disabled) return;
+  const { start, end } = formRange();
+  datePick.focus = inPlanningForm() && !start && !end ? 'start' : 'end';
+  datePick.month = (end || start || todayIso()).slice(0, 7);
+  document.getElementById('datePop').hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  renderDatePop();
+  positionDatePop();
+}
+
+function closeDatePop() {
+  const pop = document.getElementById('datePop');
+  if (pop.hidden) return;
+  pop.hidden = true;
+  document.getElementById('btnDates').setAttribute('aria-expanded', 'false');
+}
+
+function shiftDateMonth(n) {
+  const [y, m] = datePick.month.split('-').map(Number);
+  datePick.month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+  renderDatePop();
+}
+
+function wireDates() {
+  const pop = document.getElementById('datePop');
+  // Hors de la fiche : le calendrier passe au-dessus de tout, sans être rogné par le défilement de la fiche.
+  document.body.appendChild(pop);
+  document.getElementById('btnDates').addEventListener('click', () => {
+    if (pop.hidden) openDatePop(); else closeDatePop();
+  });
+  document.getElementById('dpPrev').addEventListener('click', () => shiftDateMonth(-1));
+  document.getElementById('dpNext').addEventListener('click', () => shiftDateMonth(1));
+  document.getElementById('dpGrid').addEventListener('click', e => {
+    const day = e.target.closest('[data-day]');
+    if (day && !document.getElementById('dpGrid').classList.contains('readonly')) pickDay(day.dataset.day);
+  });
+  document.getElementById('dateShortcuts').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.clear) setFormRange('', '');
+    else if (btn.dataset.start && !isMilestoneForm()) setFormRange(btn.dataset.start, btn.dataset.end);
+    else pickDeadline(btn.dataset.end);
+    datePick.month = (formRange().end || formRange().start || todayIso()).slice(0, 7);
+    renderDatePop();
+  });
+  document.getElementById('dpStartField').addEventListener('focusin', () => { datePick.focus = 'start'; renderDatePop(); });
+  document.getElementById('dpEndField').addEventListener('focusin', () => { datePick.focus = 'end'; renderDatePop(); });
+  document.getElementById('dpStart').addEventListener('change', e => {
+    const start = e.target.value;
+    const end = formRange().end;
+    if (isMilestoneForm()) setFormRange(start, start);
+    else setFormRange(start, end && start && end < start ? '' : end);
+    if (start) datePick.month = start.slice(0, 7);
+    renderDatePop();
+  });
+  document.getElementById('dpEnd').addEventListener('change', e => {
+    if (e.target.value) { pickDeadline(e.target.value); datePick.month = e.target.value.slice(0, 7); }
+    else setFormRange(formRange().start, '');
+    renderDatePop();
+  });
+  document.getElementById('btnDpRepeat').addEventListener('click', () => {
+    closeDatePop();
+    const select = document.getElementById('inputRecurrence');
+    select.scrollIntoView({ block: 'center' });
+    select.focus();
+  });
+  document.addEventListener('mousedown', e => {
+    if (pop.hidden || pop.contains(e.target) || document.getElementById('btnDates').contains(e.target)) return;
+    closeDatePop();
+  });
+  document.addEventListener('scroll', e => { if (!pop.hidden && !pop.contains(e.target)) positionDatePop(); }, true);
+  window.addEventListener('resize', closeDatePop);
 }
 
 /** Tâches dont « au planning » basculera avec celle-ci (même règle que planningChanges côté serveur). */
@@ -3177,7 +3464,11 @@ async function deleteCurrentTask(keepGoogle) {
 
 function loadActivity(taskId, quiet) {
   const list = document.getElementById('activityList');
-  if (!quiet) list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.loading'))}</li>`;
+  if (!quiet) {
+    activityItems = [];
+    renderActivityTabs();
+    list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.loading'))}</li>`;
+  }
   run('listActivity', currentCode, taskId).then(items => {
     if (!currentTask || currentTask.id !== taskId) return;
     activityItems = items;
@@ -3219,10 +3510,42 @@ function changeText(item) {
   return t('activity.changed', { field, before: changeValue(item.field, item.before), after: changeValue(item.field, item.after) });
 }
 
+/** Onglet du panneau Activité : commentaires (par défaut), changements automatiques, ou les deux. */
+function activityFeed() {
+  return ['comments', 'changes', 'all'].indexOf(prefs.activityFeed) >= 0 ? prefs.activityFeed : 'comments';
+}
+
+function setActivityFeed(feed) {
+  if (prefs.activityFeed === feed) return;
+  prefs.activityFeed = feed;
+  savePrefs();
+  renderActivity();
+}
+
+function renderActivityTabs() {
+  const feed = activityFeed();
+  const comments = activityItems.filter(i => i.kind === 'comment').length;
+  const counts = { comments, changes: activityItems.length - comments };
+  document.querySelectorAll('#activityTabs [data-feed]').forEach(btn => {
+    const on = btn.dataset.feed === feed;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    const count = btn.querySelector('.activity-tab-count');
+    if (count) count.textContent = counts[btn.dataset.feed] ? String(counts[btn.dataset.feed]) : '';
+  });
+}
+
 function renderActivity() {
   const list = document.getElementById('activityList');
-  if (!activityItems.length) { list.innerHTML = `<li class="activity-empty">${escapeHtml(t('activity.empty'))}</li>`; return; }
-  list.innerHTML = activityItems.map(item => {
+  renderActivityTabs();
+  const feed = activityFeed();
+  const shown = activityItems.filter(i => feed === 'all' || (feed === 'comments') === (i.kind === 'comment'));
+  if (!shown.length) {
+    const empty = !activityItems.length ? 'activity.empty' : feed === 'comments' ? 'activity.noComments' : 'activity.noChanges';
+    list.innerHTML = `<li class="activity-empty">${escapeHtml(t(empty))}</li>`;
+    return;
+  }
+  list.innerHTML = shown.map(item => {
     const who = `<span class="activity-avatar" title="${escapeHtml(item.by)}">${escapeHtml(initials(personName(item.by, true)))}</span>`;
     const head = `<span class="activity-who">${escapeHtml(personName(item.by))}</span> <span class="activity-when">${escapeHtml(formatWhen(item.at))}</span>`;
     if (item.kind === 'comment') {
@@ -3258,7 +3581,9 @@ function addComment() {
     box.value = '';
     setBusy(btn, false);
     activityItems.unshift(item);
-    renderActivity();
+    // Un commentaire envoyé depuis l'onglet des changements : on montre où il est allé.
+    if (activityFeed() === 'changes') setActivityFeed('comments');
+    else renderActivity();
   }, err => { setBusy(btn, false); failure(err); });
 }
 
@@ -4433,6 +4758,7 @@ function wireEvents() {
   document.getElementById('btnCloseTask').addEventListener('click', closeTask);
   document.getElementById('btnCancelTask').addEventListener('click', closeTask);
   wireDuration();
+  wireDates();
   wireRecurrence();
   wireDeps();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
@@ -4440,21 +4766,23 @@ function wireEvents() {
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });
   document.getElementById('inputInPlanning').addEventListener('change', e => {
-    // Mise au planning : l'échéance devient la fin (et le début, s'il manque).
-    const due = document.getElementById('inputDue').value;
+    // Mise au planning : l'échéance devient la fin (et le début, s'il manque ou la dépasse).
+    // Retrait : la fin devient l'échéance, pour que la ligne Dates montre la même plage.
+    const due = document.getElementById('inputDue');
     const end = document.getElementById('inputEnd');
     const start = document.getElementById('inputStart');
-    if (e.target.checked && due && !end.value && !end.disabled) {
-      end.value = due;
-      if (!start.value) start.value = due;
+    if (e.target.checked && due.value && !end.disabled) {
+      end.value = due.value;
+      if (!start.value || start.value > due.value) start.value = due.value;
       syncDuration();
-    }
+    } else if (!e.target.checked && end.value) due.value = end.value;
     renderPlanningBox();
   });
   // Un jalon n'a pas de durée (0 jour, comme dans MS Project) : sa fin est son début.
   document.getElementById('inputMilestone').addEventListener('change', () => { syncMilestone(); renderPlanningBox(); });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
+  document.querySelectorAll('#activityTabs [data-feed]').forEach(btn => btn.addEventListener('click', () => setActivityFeed(btn.dataset.feed)));
   document.getElementById('inputComment').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addComment(); });
   document.getElementById('btnAddLink').addEventListener('click', addLinkFromForm);
   ['inputLinkUrl', 'inputLinkTitle'].forEach(id => document.getElementById(id).addEventListener('keydown', e => {
@@ -4465,7 +4793,8 @@ function wireEvents() {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     // La fenêtre des modèles et le menu « ⋯ » passent devant la fiche : Échap les ferme d'abord.
-    if (document.getElementById('templateModal').classList.contains('active')) closeTemplates();
+    if (!document.getElementById('datePop').hidden) closeDatePop();
+    else if (document.getElementById('templateModal').classList.contains('active')) closeTemplates();
     else if (!document.getElementById('taskMenu').hidden) closeTaskMenu();
     else if (document.getElementById('taskModal').classList.contains('active')) closeTask();
   });
