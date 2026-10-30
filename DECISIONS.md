@@ -889,6 +889,13 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
   nœuds ont une bordure neutre, pas la couleur de leur lot (un lot orange noyait le rouge).
   Le compteur dit combien de tâches montrées sont critiques. Compteurs et bouton
   « Extrémités ouvertes » pour les tâches sans précédente ou sans suivante.
+- Réglage « Regrouper » (2026-10-30, disposition Rangs seulement, retenu par navigateur) :
+  Aucun, Niveau 1, Niveaux 1 et 2, Niveaux 1 à 3. Les feuilles d'une même tâche parente
+  occupent des lignes qui se suivent, dans l'ordre du Gantt, et un cadre à son nom (teinté
+  de la couleur du lot) les entoure ; les sous-lots s'emboîtent dans leur lot. Les colonnes
+  restent celles des rangs. Préféré à des cadres posés sur la disposition sans regroupement,
+  où les tâches d'un lot sont mêlées aux autres et les cadres se chevaucheraient. Un clic
+  sur le titre d'un cadre ouvre la fiche de la tâche parente.
 - Filtres appliqués : les tâches trouvées, plus leurs voisines directes en grisé.
 - Dessin par vis-network, version figée (10.1.2), chargée depuis jsDelivr (unpkg en
   secours) à la première ouverture de la vue seulement, comme DHTMLX : rien de plus
@@ -896,7 +903,8 @@ MS Project : elle montre la logique des liens (D-031) plutôt que le temps.
 
 **Hors périmètre** : modification et suppression des liens dans le graphe, liens
 tracés vers ou depuis une tâche parente, places des nœuds retenues
-d'une session à l'autre, tâches parentes en nœuds de synthèse, export PDF.
+d'une session à l'autre, tâches parentes en nœuds de synthèse (un lot replié en une
+seule boîte : piste suivante si les gros projets le demandent), export PDF.
 
 ---
 

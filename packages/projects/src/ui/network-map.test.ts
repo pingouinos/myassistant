@@ -6,9 +6,10 @@ import './network.js';
 
 interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
 interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean; linkFrom: string; linkTo: string; linkTarget: string; fromParent: boolean; toParent: boolean }
-interface Net { nodes: Node[]; edges: Edge[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
+interface Group { id: string; title: string; depth: number; tasks: number; x: number; y: number; width: number; height: number }
+interface Net { nodes: Node[]; edges: Edge[]; groups: Group[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
-  buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null): Net;
+  buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null, opts?: { groupDepth?: number }): Net;
   addLink(board: unknown, source: string, target: string, type: string, lag: number): { error?: string; deps?: string[] };
   criticalFor(board: unknown, keep: Record<string, boolean> | null): unknown;
   nodeLabel(node: Node, lang: string): string;
@@ -194,5 +195,62 @@ describe('addLink', () => {
     expect(N.addLink(board(), 'L', 'A', 'FS', 0).error).toBe('family');
     expect(N.addLink(board(), 'A', 'K', 'FS', 0).error).toBe('hidden');
     expect(N.addLink(board(), 'A', 'A', 'FS', 0).error).toBe('self');
+  });
+});
+
+describe('grouping by parent task', () => {
+  // Lot P (niveau 1) : sous-lot Q (A → B) et C ; lot R : D, E ; F sans parent. Liens entre lots.
+  const tasks = () => [
+    task('P', '', { order: 0 }),
+    task('Q', 'P', { order: 0 }),
+    task('A', 'Q', { order: 0, start: '2026-11-02', end: '2026-11-03' }),
+    task('B', 'Q', { order: 1, start: '2026-11-04', end: '2026-11-05', dependencies: ['A'] }),
+    task('C', 'P', { order: 1, start: '2026-11-02', end: '2026-11-02' }),
+    task('R', '', { order: 1 }),
+    task('D', 'R', { order: 0, start: '2026-11-02', end: '2026-11-02' }),
+    task('E', 'R', { order: 1, start: '2026-11-06', end: '2026-11-06', dependencies: ['B', 'D'] }),
+    task('F', '', { order: 2, start: '2026-11-09', end: '2026-11-09', dependencies: ['E'] })
+  ];
+  const grouped = (depth: number) => {
+    const mapped = G.mapBoard({ today: '2026-10-26', maxDepth: 4, tasks: tasks(), rollups: {} });
+    return N.buildNetwork(mapped, G.computeCriticalPath(mapped), null, { groupDepth: depth });
+  };
+  const inside = (n: Node, g: Group) => n.x > g.x && n.x < g.x + g.width && n.y > g.y && n.y < g.y + g.height;
+
+  it('no grouping by default: same layout, no frame', () => {
+    const mapped = G.mapBoard({ today: '2026-10-26', maxDepth: 4, tasks: tasks(), rollups: {} });
+    const plain = N.buildNetwork(mapped, null, null);
+    expect(plain.groups).toEqual([]);
+    expect(N.buildNetwork(mapped, null, null, { groupDepth: 0 }).nodes).toEqual(plain.nodes);
+  });
+
+  it('level 1: one frame per lot holding exactly its leaves, columns kept', () => {
+    const n = grouped(1);
+    expect(n.groups.map(g => [g.id, g.depth, g.tasks])).toEqual([['P', 1, 3], ['R', 1, 2]]);
+    const nodes = byId(n);
+    const [p, r] = n.groups;
+    for (const id of ['A', 'B', 'C']) expect(inside(nodes[id], p), id).toBe(true);
+    for (const id of ['D', 'E', 'F']) expect(inside(nodes[id], p), id).toBe(false);
+    for (const id of ['D', 'E']) expect(inside(nodes[id], r), id).toBe(true);
+    expect(inside(nodes.F, r)).toBe(false);
+    expect(p.y + p.height).toBeLessThan(r.y); // bandes l'une sous l'autre, sans chevauchement
+    expect(nodes.E.x).toBe(2 * N.COL_WIDTH); // les rangs ne changent pas
+    // C sans lien reste dans la bande de son lot, pas en grille sous le graphe.
+    expect(nodes.C.y).toBeLessThan(r.y);
+  });
+
+  it('level 2: sub-lot frames nest inside their lot', () => {
+    const n = grouped(2);
+    expect(n.groups.map(g => [g.id, g.depth])).toEqual([['P', 1], ['Q', 2], ['R', 1]]);
+    const [p, q] = n.groups;
+    expect(q.x).toBeGreaterThan(p.x);
+    expect(q.y).toBeGreaterThan(p.y);
+    expect(q.x + q.width).toBeLessThan(p.x + p.width);
+    expect(q.y + q.height).toBeLessThan(p.y + p.height);
+    const nodes = byId(n);
+    expect(inside(nodes.A, q) && inside(nodes.B, q)).toBe(true);
+    expect(inside(nodes.C, q)).toBe(false);
+    const seen = new Set(n.nodes.map(x => x.x + ':' + x.y));
+    expect(seen.size).toBe(n.nodes.length);
   });
 });

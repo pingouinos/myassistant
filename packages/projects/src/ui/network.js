@@ -48,6 +48,12 @@
   var COL_WIDTH = 250;
   var ROW_HEIGHT = 96;
   var LOOSE_COLUMNS = 4; // tâches sans aucun lien : rangées en grille sous le graphe
+  // Regroupement par tâche parente (en pixels, centres des nœuds) : place du titre
+  // d'un cadre au-dessus de son contenu, marge par niveau d'emboîtement, demi-taille d'un nœud.
+  var GROUP_HEAD = 34;
+  var GROUP_PAD = 14;
+  var NODE_HALF_WIDTH = 105;
+  var NODE_HALF_HEIGHT = 36;
 
   var STRINGS = {
     fr: {
@@ -58,6 +64,13 @@
       layout: 'Disposition',
       layoutTitle: 'Rangs : colonnes dans l\'ordre des dépendances. Libre : les nœuds se placent d\'eux-mêmes et se déplacent à la souris',
       layoutRanks: 'Rangs',
+      group: 'Regrouper',
+      groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom (disposition Rangs). Un clic sur le nom ouvre sa fiche',
+      groupFreeTitle: 'Le regroupement ne s\'applique qu\'en disposition Rangs',
+      groupNone: 'Aucun',
+      group1: 'Niveau 1',
+      group2: 'Niveaux 1 et 2',
+      group3: 'Niveaux 1 à 3',
       layoutFree: 'Libre',
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affiché en image PNG',
@@ -98,6 +111,13 @@
       layout: 'Layout',
       layoutTitle: 'Ranks: columns in dependency order. Free: nodes settle by themselves and can be dragged',
       layoutRanks: 'Ranks',
+      group: 'Group',
+      groupTitle: 'Put the tasks of each parent task in a band with its name (Ranks layout). Click the name to open its card',
+      groupFreeTitle: 'Grouping only applies to the Ranks layout',
+      groupNone: 'None',
+      group1: 'Level 1',
+      group2: 'Levels 1 and 2',
+      group3: 'Levels 1 to 3',
       layoutFree: 'Free',
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
@@ -148,16 +168,19 @@
   /**
    * mapped : sortie de ProjectsGanttMap.mapBoard ; critical : sortie de
    * computeCriticalPath (ou null) ; keep : {id: true} des tâches trouvées
-   * par les filtres, null sans filtre.
+   * par les filtres, null sans filtre ; opts.groupDepth : 0 (défaut), ou nombre de
+   * niveaux de tâches parentes dont les feuilles sont regroupées en bandes.
    *
-   * Renvoie { nodes, edges, stats } :
+   * Renvoie { nodes, edges, groups, stats } :
    * - nodes : { id, row, rank, x, y, critical, context, noPred, noSucc, loose } ;
    * - edges : { id, from, to, label, critical, viaParent, linkFrom, linkTo, fromParent, toParent }
    *   (linkFrom / linkTo : titres des tâches du lien posé, parentes comprises) ;
+   * - groups : cadres des tâches parentes, du plus large au plus imbriqué :
+   *   { id, title, depth (1 = niveau 1), color, tasks, x, y, width, height } ;
    * - stats : { tasks, links, noPred, noSucc, loose } sur les tâches montrées.
    * Les extrémités ouvertes sont jugées sur tous les liens, filtre ou non.
    */
-  function buildNetwork(mapped, critical, keep) {
+  function buildNetwork(mapped, critical, keep, opts) {
     var rows = (mapped && mapped.rows) || [];
     var links = (mapped && mapped.links) || [];
     var byId = {};
@@ -309,21 +332,6 @@
       for (var j = columns.length - 2; j >= 0; j--) sweep(columns[j], shownSuccs);
     }
 
-    // Hauteur : chaque nœud au plus près de ses précédentes, sans chevaucher
-    // le nœud du dessus ; une chaîne simple reste donc sur une seule ligne.
-    var level = {};
-    var maxLevel = -1;
-    columns.forEach(function (col) {
-      var floor = -1;
-      col.forEach(function (id) {
-        var ps = (shownPreds[id] || []).filter(function (p) { return level[p] !== undefined; });
-        var wish = ps.length ? Math.round(ps.reduce(function (s, p) { return s + level[p]; }, 0) / ps.length) : floor + 1;
-        level[id] = Math.max(floor + 1, wish);
-        floor = level[id];
-        if (floor > maxLevel) maxLevel = floor;
-      });
-    });
-
     var nodes = [];
     var nodeOf = function (id, x, y) {
       return {
@@ -339,17 +347,110 @@
         loose: !preds[id] && !succs[id]
       };
     };
-    linked.forEach(function (r) { nodes.push(nodeOf(r.id, rank[r.id] * COL_WIDTH, level[r.id] * ROW_HEIGHT)); });
-    var looseTop = maxLevel + (linked.length ? 2 : 0);
     var width = Math.max(LOOSE_COLUMNS, columns.length);
-    loose.forEach(function (r, k) {
-      nodes.push(nodeOf(r.id, (k % width) * COL_WIDTH, (looseTop + Math.floor(k / width)) * ROW_HEIGHT));
-    });
+
+    // Hauteur dans un ensemble de feuilles (tout le graphe, ou une bande) : chaque nœud
+    // au plus près de ses précédentes du même ensemble, sans chevaucher le nœud du
+    // dessus ; une chaîne simple reste donc sur une seule ligne. Les tâches sans lien
+    // suivent en grille. Renvoie le nombre de lignes occupées.
+    var placeRows = function (ids, top, looseGap) {
+      var inSet = {};
+      ids.forEach(function (id) { inSet[id] = true; });
+      var level = {};
+      var maxLevel = -1;
+      columns.forEach(function (col) {
+        var floor = -1;
+        col.forEach(function (id) {
+          if (!inSet[id]) return;
+          var ps = (shownPreds[id] || []).filter(function (p) { return level[p] !== undefined; });
+          var wish = ps.length ? Math.round(ps.reduce(function (s, p) { return s + level[p]; }, 0) / ps.length) : floor + 1;
+          level[id] = Math.max(floor + 1, wish);
+          floor = level[id];
+          if (floor > maxLevel) maxLevel = floor;
+        });
+      });
+      linked.forEach(function (r) { if (inSet[r.id]) nodes.push(nodeOf(r.id, rank[r.id] * COL_WIDTH, top + level[r.id] * ROW_HEIGHT)); });
+      var mineLoose = loose.filter(function (r) { return inSet[r.id]; });
+      var looseTop = maxLevel + 1 + (maxLevel >= 0 ? looseGap : 0);
+      mineLoose.forEach(function (r, k) {
+        nodes.push(nodeOf(r.id, (k % width) * COL_WIDTH, top + (looseTop + Math.floor(k / width)) * ROW_HEIGHT));
+      });
+      return mineLoose.length ? looseTop + Math.ceil(mineLoose.length / width) : maxLevel + 1;
+    };
+
+    var groups = [];
+    var groupDepth = Math.max(0, Math.min(3, Math.round(Number(opts && opts.groupDepth) || 0)));
+    var allShown = linked.concat(loose).map(function (r) { return r.id; });
+    if (!groupDepth) {
+      placeRows(allShown, 0, 1); // une ligne vide avant les tâches sans lien, rangées à part
+    } else {
+      // Bandes par tâche parente : les feuilles d'un même parent (niveau 1, puis 2…)
+      // occupent des lignes qui se suivent, dans l'ordre du Gantt ; les colonnes restent
+      // celles des rangs. Les cadres se calculent en pixels, au centre des nœuds.
+      var ancestors = {};
+      var chainOf = function (id) {
+        if (ancestors[id]) return ancestors[id];
+        var chain = [];
+        for (var p = byId[id] && byId[id].parent; p && byId[p]; p = byId[p].parent) chain.unshift(p);
+        ancestors[id] = chain;
+        return chain;
+      };
+      var minOrder = function (ids) { return Math.min.apply(null, ids.map(function (id) { return order[id]; })); };
+      var layout = function (ids, d, top) { // renvoie le bas (centre de la dernière ligne)
+        if (d >= groupDepth) {
+          var used = placeRows(ids, top, 0);
+          return top + Math.max(0, used - 1) * ROW_HEIGHT;
+        }
+        var chunks = {};
+        var keys = [];
+        ids.forEach(function (id) {
+          var key = chainOf(id)[d] || '';
+          if (!chunks[key]) { chunks[key] = []; keys.push(key); }
+          chunks[key].push(id);
+        });
+        keys.sort(function (a, b) { return minOrder(chunks[a]) - minOrder(chunks[b]); });
+        var cursor = top;
+        var bottom = top;
+        keys.forEach(function (key, i) {
+          if (i) cursor = bottom + ROW_HEIGHT + 2 * GROUP_PAD * (groupDepth - d); // sous la bande précédente, cadres compris
+          if (!key) { bottom = layout(chunks[key], groupDepth, cursor); return; }
+          var group = { id: key, title: byId[key].text, depth: d, color: byId[key].color || '', members: chunks[key], top: cursor };
+          groups.push(group);
+          bottom = layout(chunks[key], d + 1, cursor + GROUP_HEAD);
+          group.bottom = bottom;
+        });
+        return bottom;
+      };
+      layout(allShown, 0, 0);
+      // Cadres : du premier au dernier nœud, plus une marge par niveau d'emboîtement
+      // (un cadre de niveau 1 entoure ceux de niveau 2).
+      var xs = {};
+      nodes.forEach(function (n) { xs[n.id] = n.x; });
+      groups.forEach(function (g) {
+        var inner = groupDepth - g.depth;
+        var minX = Math.min.apply(null, g.members.map(function (id) { return xs[id]; }));
+        var maxX = Math.max.apply(null, g.members.map(function (id) { return xs[id]; }));
+        var pad = NODE_HALF_WIDTH + GROUP_PAD * inner;
+        var headTop = g.top - NODE_HALF_HEIGHT; // chaque niveau décale son contenu de GROUP_HEAD
+        groups[groups.indexOf(g)] = {
+          id: g.id,
+          title: g.title,
+          depth: g.depth + 1,
+          color: g.color,
+          tasks: g.members.length,
+          x: minX - pad,
+          y: headTop,
+          width: maxX - minX + 2 * pad,
+          height: g.bottom + NODE_HALF_HEIGHT + GROUP_PAD * inner - headTop
+        };
+      });
+    }
 
     var mine = nodes.filter(function (n) { return !n.context; });
     return {
       nodes: nodes,
       edges: shownEdges,
+      groups: groups,
       stats: {
         tasks: mine.length,
         links: shownEdges.length,
@@ -499,6 +600,7 @@
   ];
   var OPEN_ENDS_KEY = 'projects.network.openEnds';
   var FREE_KEY = 'projects.network.free';
+  var GROUP_KEY = 'projects.network.group';
   var CRITICAL = '#e34948';
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
@@ -555,6 +657,11 @@
               '<option value="free">' + esc(translate(opts.lang, 'layoutFree')) + '</option>' +
             '</select>' +
           '</label>' +
+          '<label class="pg-color-by" data-pn-group-label title="' + esc(translate(opts.lang, 'groupTitle')) + '">' + esc(translate(opts.lang, 'group')) +
+            '<select data-pn-group>' +
+              ['groupNone', 'group1', 'group2', 'group3'].map(function (k, i) { return '<option value="' + i + '">' + esc(translate(opts.lang, k)) + '</option>'; }).join('') +
+            '</select>' +
+          '</label>' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">⤓ ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
           (opts.canEdit
             ? '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="draw" aria-pressed="false" title="' + esc(translate(opts.lang, 'drawTitle')) + '">✎ ' + esc(translate(opts.lang, 'draw')) + '</button>'
@@ -590,6 +697,8 @@
       keepKey: '',
       openEnds: readFlag(OPEN_ENDS_KEY),
       free: readFlag(FREE_KEY),
+      group: readGroup(),
+      groups: [],
       fitted: false,
       projectCode: ''
     };
@@ -605,18 +714,115 @@
       if (!state) return;
       state.free = layout.value === 'free';
       writeFlag(FREE_KEY, state.free);
+      syncGroupSelect();
       // Physique ou non : options de construction, on repart d'un graphe neuf.
       if (state.network) { state.network.destroy(); state.network = null; }
       state.fitted = false;
       draw();
     });
+    var group = container.querySelector('[data-pn-group]');
+    group.value = String(state.group);
+    group.addEventListener('change', function () {
+      if (!state) return;
+      state.group = Number(group.value) || 0;
+      try { window.localStorage.setItem(GROUP_KEY, String(state.group)); } catch (e) { /* sans importance */ }
+      state.fitted = false; // les nœuds changent tous de place : on recadre
+      draw();
+    });
+    syncGroupSelect();
+  }
+
+  function readGroup() {
+    var v = 0;
+    try { v = Number(window.localStorage.getItem(GROUP_KEY)) || 0; } catch (e) { v = 0; }
+    return v >= 0 && v <= 3 ? Math.round(v) : 0;
+  }
+
+  /** En disposition Libre, la physique place les nœuds : pas de bandes. */
+  function syncGroupSelect() {
+    var select = state.container.querySelector('[data-pn-group]');
+    var label = state.container.querySelector('[data-pn-group-label]');
+    select.disabled = state.free;
+    label.title = translate(state.lang, state.free ? 'groupFreeTitle' : 'groupTitle');
+    label.classList.toggle('pn-disabled', state.free);
+  }
+
+  /** Cadres des tâches parentes, dessinés sous les nœuds (repère du graphe). */
+  function drawGroups(ctx) {
+    if (!state || !state.groups.length) return;
+    state.groups.forEach(function (g) {
+      var color = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : EDGE;
+      ctx.save();
+      ctx.beginPath();
+      roundedRect(ctx, g.x, g.y, g.width, g.height, 10);
+      ctx.globalAlpha = g.depth === 1 ? 0.07 : 0.06;
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = g.depth === 1 ? 1.5 : 1;
+      ctx.setLineDash(g.depth === 1 ? [] : [5, 4]);
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      ctx.font = '600 ' + (g.depth === 1 ? 14 : 13) + 'px ' + FONT;
+      ctx.fillStyle = '#172b4d';
+      ctx.textBaseline = 'middle';
+      var text = fitText(ctx, g.title, g.width - 24);
+      ctx.fillText(text, g.x + 12, g.y + 17);
+      ctx.restore();
+    });
+  }
+
+  /** Tout le graphe à l'écran, cadres compris (fit de vis-network ne voit que les nœuds). */
+  function fitAll() {
+    if (!state || !state.network) return;
+    state.network.fit({ animation: false });
+    if (!state.groups.length) return;
+    var box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    var grow = function (x0, y0, x1, y1) {
+      box.x0 = Math.min(box.x0, x0); box.y0 = Math.min(box.y0, y0);
+      box.x1 = Math.max(box.x1, x1); box.y1 = Math.max(box.y1, y1);
+    };
+    state.groups.forEach(function (g) { grow(g.x, g.y, g.x + g.width, g.y + g.height); });
+    var positions = state.network.getPositions();
+    Object.keys(positions).forEach(function (id) { var p = positions[id]; grow(p.x - 110, p.y - 40, p.x + 110, p.y + 40); });
+    var w = state.canvasEl.clientWidth || 800;
+    var h = state.canvasEl.clientHeight || 500;
+    var scale = Math.min(1, w / (box.x1 - box.x0 + 40), h / (box.y1 - box.y0 + 40));
+    state.network.moveTo({ position: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 }, scale: scale, animation: false });
+  }
+
+  function roundedRect(ctx, x, y, w, h, r) {
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function fitText(ctx, text, max) {
+    if (ctx.measureText(text).width <= max) return text;
+    var s = text;
+    while (s.length > 1 && ctx.measureText(s + '…').width > max) s = s.slice(0, -1);
+    return s + '…';
+  }
+
+  /** Le cadre dont le titre est sous le point (repère du graphe), le plus imbriqué d'abord. */
+  function groupAt(point) {
+    for (var i = state.groups.length - 1; i >= 0; i--) {
+      var g = state.groups[i];
+      if (point.x >= g.x && point.x <= g.x + g.width && point.y >= g.y && point.y <= g.y + 32) return g;
+    }
+    return null;
   }
 
   function onToolbar(e) {
     var btn = e.target.closest('[data-pn-action]');
     if (!btn || !state) return;
     var action = btn.getAttribute('data-pn-action');
-    if (action === 'fit' && state.network) state.network.fit({ animation: false });
+    if (action === 'fit' && state.network) fitAll();
     if (action === 'open-ends') {
       state.openEnds = !state.openEnds;
       writeFlag(OPEN_ENDS_KEY, state.openEnds);
@@ -765,7 +971,8 @@
     var G = root.ProjectsGanttMap;
     var mapped = G.mapBoard(state.board);
     var critical = criticalFor(state.board, state.keep);
-    var net = buildNetwork(mapped, critical, state.keep);
+    var net = buildNetwork(mapped, critical, state.keep, { groupDepth: state.free ? 0 : state.group });
+    state.groups = net.groups;
     var lang = state.lang;
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
@@ -866,15 +1073,19 @@
           }
         }
       });
-      if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) state.network.fit({ animation: false }); });
+      if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) fitAll(); });
       state.network.on('click', function (p) {
         if (!state || state.drawing) return;
         if (p.nodes && p.nodes.length) { state.onOpen(p.nodes[0]); return; }
         // Clic sur une flèche : la fiche de la tâche qui porte le lien, où il se modifie ou se retire.
         var edge = p.edges && p.edges.length === 1 && state.edgeById[p.edges[0]];
-        if (edge) state.onOpen(edge.linkTarget, { deps: true });
+        if (edge) { state.onOpen(edge.linkTarget, { deps: true }); return; }
+        // Clic sur le titre d'un cadre : la fiche de la tâche parente.
+        var group = p.pointer && groupAt(p.pointer.canvas);
+        if (group) state.onOpen(group.id);
       });
-      state.network.once('afterDrawing', function () { if (state && state.network) state.network.fit({ animation: false }); });
+      state.network.on('beforeDrawing', drawGroups);
+      state.network.once('afterDrawing', function () { if (state && state.network) fitAll(); });
       state.fitted = true;
       if (state.drawing) state.network.addEdgeMode();
       return;
@@ -883,7 +1094,7 @@
     var view = { position: state.network.getViewPosition(), scale: state.network.getScale() };
     state.network.setData({ nodes: data.nodes, edges: data.edges });
     if (state.fitted) state.network.moveTo({ position: view.position, scale: view.scale, animation: false });
-    else { state.network.fit({ animation: false }); state.fitted = true; }
+    else { fitAll(); state.fitted = true; }
     if (state.drawing) state.network.addEdgeMode(); // setData sort du mode tracé
   }
 
