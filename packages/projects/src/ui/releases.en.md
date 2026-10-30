@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 30 October 2026
 
+- **Automatic backup**: in Administration, **Backups** page, an application admin turns on a nightly copy of the central workbook and every project workbook, keeps the last N, can make one right away and pick the folder. **Restore** puts a project back as it was in a backup, without changing its links or members; the previous state is kept as a copy. (#274)
 - **Slips**: when the Gantt is compared to a frozen version, the **Slips** tab of the Compare section lists the tasks finishing later, the ones late on their own first. It separates own delay from knock-on delay (pushed by a predecessor, named), and adds from the Activity the due-date postponements, the days "Blocked" or "Waiting" and the last comment. (#273)
 - **Share the Gantt**: the **🔗 Share** button in the Gantt toolbar copies a link that reopens the project on this Gantt, with your search, advanced search, zoom, levels, colour, critical path and grid. A checkbox gives the version to embed in a Google Site. The recipient must already have access to the project. (#272)
 - **Clearer card**: the card's properties fit in two columns, each with an icon. "In the plan", "Milestone" and "🔒" are chips. Empty sections (fields, subtasks, dependencies, recurrence, links) stay folded: an **Add…** action under the description opens them. The parent card is changed with **Move…**, at the top of the card. (#270)

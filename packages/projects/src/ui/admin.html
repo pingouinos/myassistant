@@ -35,6 +35,7 @@
       <div class="side-title"><span data-i18n="admin.app"></span></div>
       <button type="button" class="side-item" data-view="users"><span class="side-icon">👤</span><span data-i18n="admin.users"></span></button>
       <button type="button" class="side-item" data-view="workbooks"><span class="side-icon">▦</span><span data-i18n="admin.workbooks"></span></button>
+      <button type="button" class="side-item" data-view="backups"><span class="side-icon">⛁</span><span data-i18n="admin.backups"></span></button>
     </div>
   </nav>
 
@@ -165,6 +166,35 @@
         <thead><tr><th data-i18n="admin.project"></th><th data-i18n="admin.version"></th><th data-i18n="admin.state"></th></tr></thead>
         <tbody id="workbooksBody"></tbody>
       </table>
+    </section>
+
+    <!-- Sauvegarde nocturne de tous les classeurs, et restauration d'un projet. -->
+    <section id="viewBackups" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 data-i18n="admin.backups"></h2>
+        <span class="admin-hint" data-i18n="admin.backupsHint"></span>
+      </div>
+      <p id="backupState" class="admin-hint"></p>
+      <form id="backupScheduleForm" class="admin-form">
+        <label class="admin-check"><input type="checkbox" id="backupEnabled"> <span data-i18n="admin.backupNightly"></span></label>
+        <label class="admin-check"><span data-i18n="admin.backupKeep"></span> <input id="backupKeep" type="number" min="1" max="90" step="1" class="admin-number"> <span data-i18n="admin.backupKeepSuffix"></span></label>
+        <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
+        <button type="button" class="btn-secondary" id="btnBackupNow" data-i18n="admin.backupNow"></button>
+      </form>
+      <p class="admin-hint"><span data-i18n="admin.backupFolder"></span> <a id="backupFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
+      <form id="backupFolderForm" class="admin-form">
+        <input id="backupFolderInput" type="text" data-i18n-placeholder="admin.backupFolderPlaceholder">
+        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
+      </form>
+      <p class="admin-hint" data-i18n="admin.backupFolderHint"></p>
+      <p id="backupLast" class="admin-hint"></p>
+      <h3 class="admin-subtitle" data-i18n="admin.backupList"></h3>
+      <p class="admin-hint" data-i18n="admin.restoreHint"></p>
+      <table class="admin-table" id="backupsTable" hidden>
+        <thead><tr><th data-i18n="admin.backupDate"></th><th data-i18n="admin.state"></th><th data-i18n="admin.restore"></th></tr></thead>
+        <tbody id="backupsBody"></tbody>
+      </table>
+      <p id="backupsEmpty" class="admin-hint" data-i18n="admin.noBackups" hidden></p>
     </section>
 
     <section id="viewEmpty" class="admin-panel admin-view admin-empty" hidden data-i18n="admin.pickSection"></section>
