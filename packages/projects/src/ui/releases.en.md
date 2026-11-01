@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 1 November 2026
+
+- **Faster Administration**: the user list loads together with the page instead of waiting, and comes from the two-minute cache instead of re-reading the central workbook. (#275)
+
 ## 30 October 2026
 
 - **Automatic backup**: in Administration, **Backups** page, an application admin turns on a nightly copy of the central workbook and every project workbook, keeps the last N, can make one right away and pick the folder. **Restore** puts a project back as it was in a backup, without changing its links or members; the previous state is kept as a copy. (#274)

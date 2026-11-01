@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 1 novembre 2026
+
+- **Administration plus rapide** : la liste des utilisateurs se charge en même temps que la page au lieu d'attendre, et vient du cache de deux minutes au lieu de relire le classeur central. (#275)
+
 ## 30 octobre 2026
 
 - **Sauvegarde automatique** : dans l'Administration, page **Sauvegardes**, un administrateur de l'application active une copie chaque nuit du classeur central et de tous les classeurs projet, garde les N dernières, peut en faire une tout de suite et choisir le dossier. **Restaurer** remet un projet tel qu'il était dans une sauvegarde, sans changer ses liens ni ses membres ; l'état d'avant est gardé en copie. (#274)
