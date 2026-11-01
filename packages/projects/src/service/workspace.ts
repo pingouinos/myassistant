@@ -606,7 +606,9 @@ export function deleteMember(code: unknown, email: unknown): Member[] {
 
 /** Utilisateurs de l'application : pour un admin global, ou un admin de projet qui choisit des membres. */
 export function listUsers(): AppUser[] {
-  const users = readUsers(central());
+  // Même cache que la session : l'écran Utilisateurs ne rouvre plus le classeur central.
+  let users = centralData(false).users;
+  if (globalRoleOf(me(), users) === 'none') users = centralData(true).users;
   if (globalRoleOf(me(), users) === 'none') throw new Error('Réservé aux utilisateurs de l\'application.');
   return users;
 }
