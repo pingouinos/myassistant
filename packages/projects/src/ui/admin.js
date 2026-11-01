@@ -395,6 +395,9 @@ function boot() {
   document.getElementById('backLink').href = appUrl();
   document.getElementById('helpLink').href = appUrl({ page: 'aide' });
   wire();
+  // La liste des utilisateurs part en même temps que la session au lieu d'attendre sa réponse.
+  const usersCall = run('listUsers');
+  usersCall.catch(() => {}); // affichée seulement si la session ouvre l'administration
   run('getSession').then(s => {
     sessionInfo = s;
     resetNewProjectColor();
@@ -406,7 +409,7 @@ function boot() {
     document.getElementById('navNewProject').hidden = !isGlobalAdmin();
     document.getElementById('appGroup').hidden = !isGlobalAdmin();
     renderProjectList();
-    run('listUsers').then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);
+    usersCall.then(list => { users = list; renderUsers(); renderMemberChoices(); }, failure);
     const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();
     const first = managed.find(p => p.code === wanted) || managed[0];
     if (first) openProject(first.code);
