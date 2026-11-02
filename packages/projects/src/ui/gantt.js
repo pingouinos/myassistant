@@ -1,5 +1,5 @@
 // Vue Gantt de projects (DECISIONS.md D-030), portée du Gantt de planner
-// (packages/planner/src/ui : client.js, gantt-adapter.js) sur DHTMLX Gantt v10
+// (client.js, gantt-adapter.js, module retiré par D-037) sur DHTMLX Gantt v10
 // (édition libre, `window.gantt`, chargée par index.html). Contrat avec client.js :
 //
 //   window.ProjectsGantt.mount(container, {
