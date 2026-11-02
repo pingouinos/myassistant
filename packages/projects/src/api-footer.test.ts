@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { clientSource as readClient } from './ui/client-source';
 // @ts-ignore -- import « ?raw » de Vite : la source telle quelle
 import buildSource from '../build.mjs?raw';
-// @ts-ignore
-import clientSource from './ui/client.js?raw';
 // @ts-ignore
 import adminSource from './ui/admin.js?raw';
 // @ts-ignore -- main.ts importe les pages HTML : on lit sa source
 import mainSource from './main.ts?raw';
+
+const clientSource = readClient();
 
 // google.script.run n'appelle que des fonctions globales : chaque méthode de
 // `api` a besoin de sa ligne `api_<nom>` dans le pied du bundle (build.mjs),

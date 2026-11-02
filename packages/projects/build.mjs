@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { stripSourcePaths } from '../../scripts/lib/strip-source-paths.mjs';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
@@ -67,6 +68,25 @@ const footerFunctions = [
   'function version() { return BUILD_INFO; }'
 ];
 
+// Le script de la page principale est découpé en fichiers dans src/ui/client/ :
+// `import ... from './ui/client'` les recolle dans l'ordre de leur nom, en texte
+// comme les autres scripts de page (même contenu qu'un fichier unique).
+const clientDir = 'src/ui/client';
+const concatClient = {
+  name: 'concat-client',
+  setup(b) {
+    // Chemin fictif, traité ici seulement : son commentaire `// src/ui/client.js`
+    // disparaît avec les autres (stripSourcePaths).
+    const virtual = join(process.cwd(), clientDir + '.js');
+    b.onResolve({ filter: /^\.\/ui\/client$/ }, () => ({ path: virtual }));
+    b.onLoad({ filter: /[\\/]src[\\/]ui[\\/]client\.js$/ }, () => ({
+      contents: readdirSync(clientDir).filter(f => f.endsWith('.js')).sort()
+        .map(f => readFileSync(join(clientDir, f), 'utf8')).join(''),
+      loader: 'text'
+    }));
+  }
+};
+
 await build({
   entryPoints: ['src/main.ts'],
   outfile: 'dist/projects.gs',
@@ -74,6 +94,7 @@ await build({
   format: 'iife',
   globalName: 'App',
   target: 'es2019',
+  plugins: [concatClient],
   loader: { '.html': 'text', '.css': 'text', '.js': 'text', '.md': 'text' },
   banner: {
     js: `/**

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-// @ts-ignore -- import « ?raw » de Vite : la source telle quelle
-import clientSource from './client.js?raw';
+import { clientSource as readClient } from './client-source';
 // gantt.js expose son calendrier de travail sur globalThis (raccourcis de dates plus bas).
 import './gantt.js';
 import { parseQueryRows } from '../shared/views';
+
+const clientSource = readClient();
 
 // client.js n'est pas un module et touche au DOM dès son chargement : on lit
 // sa source pour en tester la partie qui a cassé le chargement des projets
