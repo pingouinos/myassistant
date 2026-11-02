@@ -55,6 +55,10 @@ const STRINGS = {
     'admin.moveDown': 'Descendre',
     'admin.confirmRemoveField': 'Retirer le champ « {name} » ? Ses valeurs restent dans le classeur mais ne sont plus affichées.',
     'ftype.text': 'Texte', 'ftype.number': 'Nombre', 'ftype.date': 'Date', 'ftype.select': 'Liste', 'ftype.checkbox': 'Case à cocher',
+    'admin.description': 'Description',
+    'admin.descriptionHint': 'Objectif, périmètre, jalons clés, acteurs, acronymes : ce texte s\'affiche en tête de l\'onglet README du classeur, avec la description des onglets et des colonnes. Donne le classeur à Gemini (avec @) : il lit cet onglet pour comprendre le projet. Tous les membres le voient, lecteurs compris : rien de confidentiel.',
+    'admin.descriptionPlaceholder': 'Objectif :\nPérimètre :\nJalons clés :\nActeurs :\nAcronymes :',
+    'admin.descriptionEmpty': '(vide)',
     'admin.workingDays': 'Jours travaillés',
     'admin.workingDaysHint': 'Durées et décalages des liens du Gantt se comptent en jours travaillés. Les dates déjà posées ne bougent pas ; le changement compte à la prochaine modification du planning.',
     'admin.weekdays': 'Lun,Mar,Mer,Jeu,Ven,Sam,Dim',
@@ -181,6 +185,10 @@ const STRINGS = {
     'ftype.text': 'Text', 'ftype.number': 'Number', 'ftype.date': 'Date', 'ftype.select': 'List', 'ftype.checkbox': 'Checkbox',
     'admin.changeColor': 'Change colour',
     'admin.customColor': 'Custom colour',
+    'admin.description': 'Description',
+    'admin.descriptionHint': 'Goal, scope, key milestones, stakeholders, acronyms: this text opens the README tab of the workbook, followed by a description of the tabs and columns. Give the workbook to Gemini (with @): it reads this tab to understand the project. Every member sees it, viewers included: nothing confidential.',
+    'admin.descriptionPlaceholder': 'Goal:\nScope:\nKey milestones:\nStakeholders:\nAcronyms:',
+    'admin.descriptionEmpty': '(empty)',
     'admin.workingDays': 'Working days',
     'admin.workingDaysHint': 'Gantt durations and link lags count working days. Dates already set do not move; the change applies at the next planning edit.',
     'admin.weekdays': 'Mon,Tue,Wed,Thu,Fri,Sat,Sun',
@@ -383,6 +391,7 @@ let users = [];
 let selected = null; // ProjectInfo du projet ouvert
 let tags = [];
 let fields = [];
+let description = ''; // description du projet ouvert (onglet Settings)
 const FIELD_TYPES = ['text', 'number', 'date', 'select', 'checkbox'];
 
 const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin');
@@ -458,11 +467,13 @@ function renderProjectList() {
 }
 
 function openProject(code) {
-  Promise.all([run('getProject', code), run('listTags', code), run('listFields', code)]).then(([project, list, fieldList]) => {
+  Promise.all([run('getProject', code), run('listTags', code), run('listFields', code), run('getProjectDescription', code)]).then(([project, list, fieldList, desc]) => {
     showView('project');
     selected = project;
     tags = list;
     fields = fieldList;
+    description = (desc && desc.description) || '';
+    renderDescription();
     renderProjectList();
     document.getElementById('projectTitle').textContent = project.name + ' (' + project.code + ')';
     const sheet = document.getElementById('projectSheetLink');
@@ -524,6 +535,28 @@ function saveDomainRead(e) {
     renderDomainRead();
     showToast(t('admin.saved'));
   }, err => { box.disabled = false; failure(err); renderDomainRead(); });
+}
+
+// --- Description (onglet README du classeur) ---------------------------------------
+
+function renderDescription() {
+  document.getElementById('inputDescription').value = description;
+  document.getElementById('descriptionSummary').textContent = description ? '' : t('admin.descriptionEmpty');
+}
+
+function saveDescription(e) {
+  e.preventDefault();
+  const btn = e.target.querySelector('button');
+  if (btn.disabled) return;
+  const text = document.getElementById('inputDescription').value;
+  setBusy(btn, true);
+  // La langue de l'appli fixe celle de l'onglet README.
+  run('saveProjectSettings', selected.code, { description: text, lang: currentLang }).then(() => {
+    setBusy(btn, false);
+    description = text.trim();
+    renderDescription();
+    showToast(t('admin.saved'));
+  }, err => { setBusy(btn, false); failure(err); });
 }
 
 // --- Jours travaillés (D-032) --------------------------------------------------
@@ -991,7 +1024,7 @@ function wire() {
     if (sessionInfo) { renderProjectList(); renderUsers(); }
     if (currentView === 'backups') renderBackups();
     fillFieldTypes();
-    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); renderDomainRead(); }
+    if (selected) { renderMembers(); renderTags(); renderFields(); renderWorkingDays(); renderDomainRead(); document.getElementById('descriptionSummary').textContent = description ? '' : t('admin.descriptionEmpty'); }
   }));
   document.getElementById('newProjectForm').addEventListener('submit', createProject);
   document.addEventListener('click', closeColorPopovers);
@@ -1012,6 +1045,7 @@ function wire() {
   fillFieldTypes();
   document.getElementById('identityForm').addEventListener('submit', saveIdentity);
   document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
+  document.getElementById('descriptionForm').addEventListener('submit', saveDescription);
   document.getElementById('inputDomainRead').addEventListener('change', saveDomainRead);
   document.getElementById('userForm').addEventListener('submit', addUser);
   document.getElementById('btnRepairAccess').addEventListener('click', repairAccess);

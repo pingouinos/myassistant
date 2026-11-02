@@ -18,6 +18,7 @@ import { RegistryEntry } from '../model/access';
 import { adminRegistry, forgetProjectWorkbook, me } from './workspace';
 import { withLock } from './sheets';
 import { SCHEMA_VERSION, readSchemaVersion, upgradeWorkbook } from './upgrades';
+import { refreshReadme } from './readme';
 
 type Folder = GoogleAppsScript.Drive.Folder;
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -355,7 +356,9 @@ export function restoreProject(codeValue: unknown, setId: unknown): RestoreResul
     const file = DriveApp.getFileById(entry.workbookId);
     const before = file.makeCopy(`${file.getName()} (avant restauration ${stamp(new Date())})`, root as Folder);
     RESTORED_SHEETS.forEach(name => copySheetContent(copy, live, name));
-    const upgraded = readSchemaVersion(live) < SCHEMA_VERSION ? upgradeWorkbook(live) : [];
+    const upgraded = readSchemaVersion(live) < SCHEMA_VERSION ? upgradeWorkbook(live, entry) : [];
+    // La description restaurée (onglet Settings) doit se retrouver dans l'onglet README.
+    if (!upgraded.length) refreshReadme(live, entry);
     forgetProjectWorkbook(entry.workbookId);
     return { code, at: manifest.at, beforeUrl: before.getUrl(), upgraded };
   });

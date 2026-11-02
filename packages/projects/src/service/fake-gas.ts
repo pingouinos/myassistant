@@ -47,6 +47,8 @@ class FakeRange {
     return this;
   }
   setFontWeight(): FakeRange { return this; }
+  setWrap(): FakeRange { return this; }
+  setVerticalAlignment(): FakeRange { return this; }
   setNumberFormat(): FakeRange { return this; }
   getNumberFormats(): string[][] { return this.getValues().map(r => r.map(() => '')); }
   setNumberFormats(): FakeRange { this.sheet.book.assertCanWrite(); return this; }
@@ -66,6 +68,8 @@ class FakeSheet {
   hidden = false;
   hideSheet(): void { this.hidden = true; }
   isSheetHidden(): boolean { return this.hidden; }
+  getIndex(): number { return this.book.sheets.indexOf(this) + 1; }
+  setColumnWidth(): FakeSheet { return this; }
   clearContents(): FakeSheet { this.book.assertCanWrite(); this.data = []; return this; }
 }
 
@@ -90,11 +94,21 @@ export class FakeBook {
   getUrl(): string { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
   getSheetByName(name: string): FakeSheet | null { return this.sheets.find(s => s.getName() === name) || null; }
   getSheets(): FakeSheet[] { return this.sheets.slice(); }
-  insertSheet(name: string): FakeSheet {
+  insertSheet(name: string, index?: number): FakeSheet {
     this.assertCanWrite();
     const sheet = new FakeSheet(this, name);
-    this.sheets.push(sheet);
+    if (index === undefined) this.sheets.push(sheet);
+    else this.sheets.splice(index, 0, sheet);
     return sheet;
+  }
+  private active: FakeSheet | null = null;
+  setActiveSheet(sheet: FakeSheet): FakeSheet { this.active = sheet; return sheet; }
+  /** Position à partir de 1, comme Apps Script. */
+  moveActiveSheet(pos: number): void {
+    this.assertCanWrite();
+    const sheet = this.active || this.sheets[0];
+    this.sheets = this.sheets.filter(s => s !== sheet);
+    this.sheets.splice(pos - 1, 0, sheet);
   }
   deleteSheet(sheet: FakeSheet): void { this.assertCanWrite(); this.sheets = this.sheets.filter(s => s !== sheet); }
 }

@@ -84,6 +84,12 @@ export const UPGRADES: Upgrade[] = [
     version: 9,
     summary: 'Versions : colonnes « dependencies » et « order » (liens et ordre du Gantt figés).',
     apply: ops => ops.ensureColumns(VERSIONS_SHEET, ['dependencies', 'order'])
+  },
+  {
+    version: 10,
+    // Aucune colonne : l'onglet est écrit par le service à la fin de chaque mise à niveau (service/readme.ts).
+    summary: 'Onglet « README » (description du projet et dictionnaire des onglets, pour la lecture par l\'IA).',
+    apply: () => undefined
   }
 ];
 

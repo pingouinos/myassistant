@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
@@ -111,7 +111,7 @@ describe('workspace', () => {
     expect(reg && reg.getLastRow()).toBe(2);
     const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
     expect(wb.parent).toBe('shared-drive-folder');
-    expect(wb.getSheets().map(s => s.getName())).toEqual(['Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', 'Fields', '_Meta']);
+    expect(wb.getSheets().map(s => s.getName())).toEqual(['README', 'Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', 'Fields', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
   });
@@ -140,6 +140,31 @@ describe('workspace', () => {
     expect(saveProjectIdentity('MIGR', { name: 'Migration SI' }).color).toBe('#22a06b');
     gas.as(PAUL);
     expect(session().projects).toEqual([{ code: 'MIGR', name: 'Migration SI', color: '#22a06b', role: 'editor' }]);
+  });
+
+  it('writes the project description into a first README tab that follows tags, fields and renames', () => {
+    const code = setUpProject();
+    const wb = [...gas.books.values()].find(b => b.name === 'MyAssistant_Project_MIGR')!;
+    const readme = () => wb.getSheetByName('README')!.getRange(1, 1, wb.getSheetByName('README')!.getLastRow(), 2).getValues().map(r => r.join(' | ')).join('\n');
+    expect(readme()).toContain('Pas encore de description');
+    gas.as(PAUL);
+    expect(() => saveProjectSettings(code, { description: 'Hijack' })).toThrow(/administrateurs de ce projet/);
+    gas.as(ANN);
+    saveProjectSettings(code, { description: '=Objectif : migrer le SI\r\nPérimètre : finance', lang: 'en' });
+    expect(readme()).toContain('Project description');
+    expect(readme()).toContain("'=Objectif : migrer le SI\nPérimètre : finance");
+    gas.as(VERA);
+    expect(getProjectDescription(code)).toEqual({ description: '=Objectif : migrer le SI\nPérimètre : finance', lang: 'en' });
+    gas.as(PAUL);
+    saveTag(code, { name: 'Infra' });
+    gas.as(ANN);
+    saveField(code, { name: 'Lot SAP', type: 'select', options: 'Finance, RH' });
+    saveProjectIdentity(code, { name: 'Migration SI' });
+    expect(readme()).toContain('Infra');
+    expect(readme()).toMatch(/F-\w+ \| Lot SAP; list; values: Finance, RH/);
+    expect(readme()).toContain('MIGR: Migration SI');
+    expect(wb.getSheets()[0].getName()).toBe('README');
+    expect(() => saveProjectSettings(code, { description: 'x'.repeat(20001) })).toThrow(/trop longue/);
   });
 
   it('shows a project to a member as soon as they are added, despite the cache', () => {

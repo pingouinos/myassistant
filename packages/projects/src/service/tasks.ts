@@ -21,6 +21,7 @@ import { depIds, isRelative, normalizeDeps } from '../model/deps';
 import { WorkCalendar } from '../model/calendar';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
+import { refreshReadme } from './readme';
 import { OpenedProject, ProjectInfo, appUrl, calendarOf, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
 import { LeftGoogleTask, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
@@ -629,7 +630,7 @@ export interface TagInput { id?: string; name: string; color?: string }
 export function saveTag(code: unknown, input: TagInput): Tag[] {
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au tag.');
-  const { ss } = editable(code);
+  const { p, ss } = editable(code);
   return withLock(ss.getId(), () => {
     const tags = readTags(ss);
     if (tags.some(t => t.name.toLowerCase() === name.toLowerCase() && t.id !== input.id)) throw new Error(`Le tag « ${name} » existe déjà.`);
@@ -638,16 +639,18 @@ export function saveTag(code: unknown, input: TagInput): Tag[] {
     if (i >= 0) tags[i] = value;
     else tags.push(value);
     writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
+    refreshReadme(ss, p.entry);
     return tags;
   });
 }
 
 /** Retire le tag de la liste ; les tâches qui le portent le perdent à leur prochaine lecture côté client. */
 export function deleteTag(code: unknown, id: string): Tag[] {
-  const { ss } = editable(code);
+  const { p, ss } = editable(code);
   return withLock(ss.getId(), () => {
     const tags = readTags(ss).filter(t => t.id !== id);
     writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
+    refreshReadme(ss, p.entry);
     return tags;
   });
 }
