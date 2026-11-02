@@ -242,6 +242,23 @@ describe('member invitations', () => {
     expect([wb.viewers.has(PAUL), wb.editors.has(PAUL), wb.viewers.has(VERA)]).toEqual([true, false, true]);
   });
 
+  it('sends the first-opening steps until the person has opened the app, then a short invitation', () => {
+    gas.as(ANN);
+    install();
+    saveUser({ email: PAUL, role: 'member' });
+    createProject({ code: 'migr', name: 'Migration' });
+    createProject({ code: 'data', name: 'Data' });
+    gas.mails = [];
+    saveMember('MIGR', { email: PAUL, role: 'editor', notify: true });
+    expect(gas.mails[0].body).toContain('Google vous demande d\'autoriser');
+    gas.as(PAUL);
+    session();
+    gas.as(ANN);
+    saveMember('DATA', { email: PAUL, role: 'editor', notify: true });
+    expect(gas.mails[1].body).toContain('« Data »');
+    expect(gas.mails[1].body).not.toContain('autoriser');
+  });
+
   it('adds nobody and returns the consent link while the admin has not allowed sending e-mails', () => {
     gas.as(ANN);
     install();

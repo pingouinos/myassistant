@@ -21,7 +21,7 @@ import {
 import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
 import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
-import { isMailAuthError, mailAuthError, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
+import { hasOpenedApp, isMailAuthError, mailAuthError, markAppOpened, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -264,6 +264,8 @@ export function session(): SessionInfo {
   // Une personne non inscrite ne voit que les projets lisibles par tout le domaine (D-036).
   const projects = myProjects(users, registry);
   if (globalRole === 'none' && !projects.length) return notUser;
+  // Les invitations suivantes de cette personne seront courtes.
+  markAppOpened(email);
   return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects };
 }
 
@@ -586,7 +588,8 @@ export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
     const added = next.find(m => m.email === normalizeEmail(input.email)) as Member;
     try {
       sendInvitation({
-        to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), byName: project.byName, projectColor: project.color, appUrl: appUrl()
+        to: added.email, projectCode: project.code, projectName: project.name, role: added.role, by: me(), byName: project.byName, projectColor: project.color, appUrl: appUrl(),
+        returning: hasOpenedApp(added.email)
       });
     } catch (e) {
       throw new Error(INVITATION_FAILED + (isMailAuthError(e) ? mailAuthError(appUrl()) : (e as Error)).message);
