@@ -21,6 +21,8 @@ import {
 import { WorkCalendar, formatWorkingDays, parseWorkingDays, workCalendar } from '../model/calendar';
 import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './sheets';
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
+import { ProjectDescription, readDescription, refreshReadme } from './readme';
+import { DESCRIPTION_KEY, README_LANG_KEY, README_SHEET, cleanDescription, readmeLang } from '../model/readme';
 import { isMailAuthError, mailAuthError, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -357,7 +359,7 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
   if (role === 'none') throw new Error(`Tu n'es pas membre du projet « ${entry.name} ».`);
   // Un lecteur ne peut pas écrire : son classeur sera mis à jour par le prochain éditeur ou depuis l'Administration.
   if (canEdit(role) && wb.version < SCHEMA_VERSION) {
-    withLock(entry.workbookId, () => upgradeWorkbook(ss));
+    withLock(entry.workbookId, () => upgradeWorkbook(ss, entry));
     forgetWorkbook(entry.workbookId);
   }
   // `workingDays` absent d'un cache écrit avant D-032 : lundi-vendredi.
@@ -402,8 +404,8 @@ export function createProject(input: ProjectInput): ProjectInfo {
     const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
     const parents = DriveApp.getFileById(c.getId()).getParents();
     if (parents.hasNext()) DriveApp.getFileById(ss.getId()).moveTo(parents.next());
-    upgradeWorkbook(ss);
-    const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && PROJECT_SHEETS.every(([n]) => n !== s.getName()));
+    upgradeWorkbook(ss, { code, name });
+    const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && s.getName() !== README_SHEET && PROJECT_SHEETS.every(([n]) => n !== s.getName()));
     if (blankFirst) ss.deleteSheet(blankFirst);
 
     const now = new Date().toISOString();
@@ -450,7 +452,28 @@ export function saveProjectIdentity(codeValue: unknown, input: ProjectIdentityIn
     forgetCentral();
   });
   forgetProjects();
+  refreshReadmeOf(code);
   return getProject(code);
+}
+
+/**
+ * Réécrit l'onglet README du projet après un changement qui y figure (nom,
+ * tags, champs). Sans effet pour qui ne peut pas écrire dans le classeur ;
+ * un échec ne fait pas échouer le changement lui-même, déjà enregistré.
+ */
+export function refreshReadmeOf(code: unknown): void {
+  try {
+    const p = openProject(code);
+    if (!canEdit(p.role)) return;
+    withLock(p.entry.workbookId, () => refreshReadme(p.ss, p.entry));
+  } catch (e) {
+    console.warn(`README du projet ${String(code)} non mis à jour : ${(e as Error).message}`);
+  }
+}
+
+/** Description du projet (onglet Settings), lisible par tout membre : elle est aussi dans l'onglet README. */
+export function getProjectDescription(code: unknown): ProjectDescription {
+  return readDescription(openProject(code).ss);
 }
 
 /**
@@ -477,6 +500,10 @@ function applySharing(fileId: string, changes: SharingChange[]): void {
 export interface ProjectSettingsInput {
   workingDays?: number[];
   domainRead?: boolean;
+  /** Description libre, reprise en tête de l'onglet README (model/readme.ts). */
+  description?: string;
+  /** Langue de l'onglet README : celle de l'appli de l'admin qui enregistre la description. */
+  lang?: string;
 }
 
 const DOMAIN_READ_ADMIN = 'Ouvrir un projet à tout le domaine est réservé aux administrateurs de l\'application.';
@@ -540,6 +567,13 @@ export function saveProjectSettings(code: unknown, input: ProjectSettingsInput):
       writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat(on ? [[DOMAIN_READ_KEY, '1']] : []));
       forgetProjects();
     }
+    if (input.description !== undefined) {
+      const text = cleanDescription(input.description);
+      const kept = readSettings(p.ss).filter(r => [DESCRIPTION_KEY, README_LANG_KEY].indexOf(String(r[0]).trim()) < 0);
+      writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat(text ? [[DESCRIPTION_KEY, text]] : [], [[README_LANG_KEY, readmeLang(input.lang)]]));
+    }
+    // Description, jours travaillés : tous figurent dans l'onglet README.
+    refreshReadme(p.ss, p.entry);
     forgetWorkbook(p.entry.workbookId);
     return info(openProject(code, true));
   });
@@ -697,7 +731,7 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
       return { ...base, error: 'Classeur inaccessible avec ton compte.' };
     }
     try {
-      const applied = apply ? withLock(ss.getId(), () => upgradeWorkbook(ss)) : undefined;
+      const applied = apply ? withLock(ss.getId(), () => upgradeWorkbook(ss, entry)) : undefined;
       if (apply) forgetWorkbook(entry.workbookId);
       return { ...base, error: '', ...checkWorkbook(ss), applied };
     } catch (e) {

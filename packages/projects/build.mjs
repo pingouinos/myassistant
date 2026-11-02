@@ -20,6 +20,7 @@ const footerFunctions = [
   'function api_saveUser(input) { return App.api.saveUser(input); }',
   'function api_saveProjectIdentity(code, input) { return App.api.saveProjectIdentity(code, input); }',
   'function api_saveProjectSettings(code, input) { return App.api.saveProjectSettings(code, input); }',
+  'function api_getProjectDescription(code) { return App.api.getProjectDescription(code); }',
   'function api_checkWorkbooks(apply) { return App.api.checkWorkbooks(apply); }',
   'function api_getBoard(code, space) { return App.api.getBoard(code, space); }',
   'function api_createTask(code, input, space) { return App.api.createTask(code, input, space); }',

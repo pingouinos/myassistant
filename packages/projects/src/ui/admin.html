@@ -74,6 +74,15 @@
           <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
         </form>
       </details>
+      <!-- Description du projet, recopiée dans l'onglet README du classeur (lecture par Gemini). -->
+      <details class="admin-section" data-section="description">
+        <summary><span data-i18n="admin.description"></span> <span id="descriptionSummary" class="admin-count"></span></summary>
+        <p class="admin-hint" data-i18n="admin.descriptionHint"></p>
+        <form id="descriptionForm" class="admin-form admin-description">
+          <textarea id="inputDescription" rows="10" maxlength="20000" data-i18n-placeholder="admin.descriptionPlaceholder"></textarea>
+          <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
+        </form>
+      </details>
       <details class="admin-section" data-section="members" open>
         <summary><span data-i18n="admin.members"></span> <span id="membersCount" class="admin-count"></span></summary>
         <p class="admin-hint" data-i18n="admin.membersHint"></p>
