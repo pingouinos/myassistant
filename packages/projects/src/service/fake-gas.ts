@@ -167,6 +167,8 @@ export class FakeGas {
   mailUnauthorized = new Set<string>();
   /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
   scriptId = '';
+  /** Cache du script, partagé par tous les comptes (vider = attendre qu'il expire). */
+  scriptCache: Record<string, string> = {};
 
   addTaskList(owner: string, title: string): FakeTaskList {
     const list: FakeTaskList = { id: 'L' + ++this.seq, title, items: [] };
@@ -410,7 +412,7 @@ export class FakeGas {
     };
     g.LockService = { getScriptLock: () => ({ waitLock: () => undefined, tryLock: () => true, releaseLock: () => undefined }) };
     const caches: Record<string, Record<string, string>> = {};
-    const scriptCache: Record<string, string> = {};
+    const scriptCache = this.scriptCache;
     g.CacheService = {
       getScriptCache: () => ({
         get: (k: string) => scriptCache[k] || null,

@@ -62,6 +62,9 @@ export function me(): string {
   return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
 }
 
+export const NO_CENTRAL_ACCESS = 'Tu n\'as pas accès au classeur central (liste des utilisateurs et des projets). '
+  + 'Demande à un administrateur de l\'application de t\'ajouter comme utilisateur ; si c\'est déjà fait, '
+  + 'qu\'il clique « Réparer les accès » dans Administration › Utilisateurs.';
 const NO_CENTRAL = 'Application pas encore installée : il lui faut un classeur central (utilisateurs et liste des projets).';
 
 function central(): Spreadsheet {
@@ -70,7 +73,7 @@ function central(): Spreadsheet {
   try {
     return SpreadsheetApp.openById(id);
   } catch {
-    throw new Error('Tu n\'as pas accès au classeur central : demande à un administrateur de t\'ajouter comme utilisateur.');
+    throw new Error(NO_CENTRAL_ACCESS);
   }
 }
 
@@ -577,6 +580,7 @@ export function saveMember(code: unknown, input: MemberSaveInput): Member[] {
     }
     return upsertMember(p.members, p.users, input, now, me());
   });
+  ensureCentralAccess(normalizeEmail(input.email));
   const project = invite as { name: string; code: string; color: string; byName: string } | null;
   if (project) {
     const added = next.find(m => m.email === normalizeEmail(input.email)) as Member;
@@ -628,11 +632,10 @@ export function saveUser(input: UserInput): AppUser[] {
     const file = DriveApp.getFileById(c.getId());
     if (saved.role === 'admin') {
       try { file.removeViewer(saved.email); } catch { /* n'était pas lecteur */ }
-      shareSilently(c.getId(), saved.email, 'writer');
     } else {
       try { file.removeEditor(saved.email); } catch { /* n'était pas éditeur */ }
-      shareSilently(c.getId(), saved.email, 'reader');
     }
+    shareSilently(c.getId(), saved.email, centralAccessFor(saved));
     writeRows(c, USERS_SHEET, USERS_HEADERS, next.map(userRow));
     forgetCentral();
     const before = users.find(u => u.email === saved.email);
@@ -641,6 +644,87 @@ export function saveUser(input: UserInput): AppUser[] {
     if (wasAdmin !== isAdmin) syncAdminAccess(c, saved.email, isAdmin);
     forgetProjects();
     return next;
+  });
+}
+
+const centralAccessFor = (u: AppUser): 'reader' | 'writer' => (u.role === 'admin' ? 'writer' : 'reader');
+
+/** Le partage Drive de `email` sur `fileId` couvre-t-il déjà `access` ? */
+function hasAccess(fileId: string, email: string, access: 'reader' | 'writer'): boolean {
+  try {
+    const p = String(DriveApp.getFileById(fileId).getAccess(email));
+    if (p === 'OWNER' || p === 'ORGANIZER' || p === 'FILE_ORGANIZER' || p === 'EDIT') return true;
+    return access === 'reader' && (p === 'VIEW' || p === 'COMMENT');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Un membre qu'on ajoute à un projet doit aussi pouvoir lire le classeur central
+ * (sinon l'app lui répond qu'il n'y a pas accès) : partage posé s'il manque, par
+ * qui le peut (un admin de l'application). Un admin de projet qui ne le peut pas
+ * n'est pas bloqué : « Réparer les accès » rattrapera.
+ */
+function ensureCentralAccess(email: string): void {
+  try {
+    const id = getConfig().dataSpreadsheetId;
+    const user = centralData(false).users.find(u => u.email === email && u.active);
+    if (!user || hasAccess(id, email, centralAccessFor(user))) return;
+    shareSilently(id, email, centralAccessFor(user));
+  } catch (e) {
+    Logger.log(`Classeur central non partagé à ${email} : ${(e as Error).message}`);
+  }
+}
+
+export interface AccessRepair {
+  /** Partages ajoutés, « e-mail → classeur (rôle) ». */
+  fixed: string[];
+  /** Partages que Google a refusés. */
+  errors: string[];
+}
+
+/**
+ * Pose les partages Drive qui manquent : le classeur central pour chaque
+ * utilisateur actif, chaque classeur projet pour ses membres (et les admins de
+ * l'application). N'enlève jamais rien. Utile quand un utilisateur a été ajouté
+ * à la main dans l'onglet Users, ou quand un partage a été retiré dans Drive.
+ */
+export function repairAccess(): AccessRepair {
+  return withLock(CENTRAL_LOCK, () => {
+    const c = central();
+    const users = readUsers(c);
+    assertGlobalAdmin(users);
+    const out: AccessRepair = { fixed: [], errors: [] };
+    const active = users.filter(u => u.active);
+    const ensure = (fileId: string, label: string, email: string, access: 'reader' | 'writer'): void => {
+      if (email === me() || hasAccess(fileId, email, access)) return;
+      try {
+        shareSilently(fileId, email, access);
+        out.fixed.push(`${email} → ${label} (${access === 'writer' ? 'éditeur' : 'lecteur'})`);
+      } catch (e) {
+        out.errors.push(`${email} → ${label} : ${(e as Error).message}`);
+      }
+    };
+    for (const u of active) ensure(c.getId(), c.getName(), u.email, centralAccessFor(u));
+    for (const entry of readRegistry(c)) {
+      if (entry.status !== 'active') continue;
+      let members: Member[];
+      try {
+        members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+      } catch (e) {
+        out.errors.push(`${entry.code} : ${(e as Error).message}`);
+        continue;
+      }
+      for (const u of active) {
+        const m = members.find(x => x.email === u.email);
+        const role: DriveRole | null = u.role === 'admin' ? 'editor' : m ? driveRoleFor(m.role) : null;
+        if (role) ensure(entry.workbookId, entry.code, u.email, role === 'editor' ? 'writer' : 'reader');
+      }
+    }
+    forgetCentral();
+    forgetProjects();
+    return out;
   });
 }
 

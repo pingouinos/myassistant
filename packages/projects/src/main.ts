@@ -42,7 +42,7 @@ import { latestRelease } from './shared/releases';
 import {
   ProjectCheck, ProjectInfo, ProjectIdentityInput, ProjectInput, ProjectSettingsInput, SessionInfo,
   checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
-  MemberSaveInput
+  MemberSaveInput, AccessRepair, repairAccess
 } from './service/workspace';
 import { AppUser, Member, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
@@ -215,6 +215,9 @@ export const api = {
   },
   saveUser(input: UserInput): AppUser[] {
     return saveUser(input);
+  },
+  repairAccess(): AccessRepair {
+    return repairAccess();
   },
   checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
     return checkWorkbooks(!!apply);

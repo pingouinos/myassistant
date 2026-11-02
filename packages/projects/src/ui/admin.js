@@ -75,6 +75,10 @@ const STRINGS = {
     'admin.emailPlaceholder': 'adresse@domaine.com (ou un nom, pour chercher)',
     'admin.namePlaceholder': 'Nom (facultatif)',
     'admin.addUser': 'Ajouter',
+    'admin.repairAccess': 'Réparer les accès',
+    'admin.repairAccessHint': 'Partage le classeur central à chaque utilisateur actif, et chaque classeur projet à ses membres, quand Google ne le fait plus (ajout à la main dans le classeur, partage retiré dans Drive). N\'enlève rien, n\'envoie aucun e-mail.',
+    'admin.repairAccessNone': 'Tous les accès étaient déjà en place.',
+    'admin.repairAccessDone': '{n} partage(s) ajouté(s).',
     'admin.workbooks': 'Modèle des classeurs',
     'admin.workbooksHint': 'Après une mise à jour de l\'application, ajoute les colonnes et onglets manquants dans les classeurs projet. Rien n\'est jamais supprimé.',
     'admin.check': 'Vérifier les classeurs',
@@ -197,6 +201,10 @@ const STRINGS = {
     'admin.emailPlaceholder': 'name@domain.com (or a name, to search)',
     'admin.namePlaceholder': 'Name (optional)',
     'admin.addUser': 'Add',
+    'admin.repairAccess': 'Repair access',
+    'admin.repairAccessHint': 'Shares the central workbook with every active user, and each project workbook with its members, when Google no longer does (added by hand in the workbook, share removed in Drive). Removes nothing, sends no e-mail.',
+    'admin.repairAccessNone': 'All access was already in place.',
+    'admin.repairAccessDone': '{n} share(s) added.',
     'admin.workbooks': 'Workbook model',
     'admin.workbooksHint': 'After an app update, adds the missing columns and tabs to the project workbooks. Nothing is ever deleted.',
     'admin.check': 'Check workbooks',
@@ -802,6 +810,21 @@ function saveUser(input, form) {
   }, err => { failure(err); renderUsers(); });
 }
 
+function repairAccess() {
+  const btn = document.getElementById('btnRepairAccess');
+  if (btn.disabled) return;
+  setBusy(btn, true);
+  run('repairAccess').then(res => {
+    setBusy(btn, false);
+    const list = document.getElementById('repairAccessResult');
+    const lines = res.fixed.map(l => `<li>${escapeHtml(l)}</li>`)
+      .concat(res.errors.map(l => `<li class="admin-bad">${escapeHtml(l)}</li>`));
+    list.innerHTML = lines.join('');
+    list.hidden = !lines.length;
+    showToast(res.fixed.length ? t('admin.repairAccessDone', { n: res.fixed.length }) : t('admin.repairAccessNone'));
+  }, err => { setBusy(btn, false); failure(err); });
+}
+
 function addUser(e) {
   e.preventDefault();
   const btn = e.target.querySelector('button');
@@ -991,6 +1014,7 @@ function wire() {
   document.getElementById('workingDaysForm').addEventListener('submit', saveWorkingDays);
   document.getElementById('inputDomainRead').addEventListener('change', saveDomainRead);
   document.getElementById('userForm').addEventListener('submit', addUser);
+  document.getElementById('btnRepairAccess').addEventListener('click', repairAccess);
   document.getElementById('newUserEmail').addEventListener('input', e => searchDirectory(e.target.value));
   document.getElementById('btnCheckWorkbooks').addEventListener('click', () => checkWorkbooks(false));
   document.getElementById('btnUpgradeWorkbooks').addEventListener('click', () => checkWorkbooks(true));

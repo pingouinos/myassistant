@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
@@ -192,6 +192,34 @@ describe('workspace', () => {
     setUpProject();
     gas.as(EVE);
     expect(listUsers().map(u => u.email)).toEqual([ANN, PAUL, VERA, EVE]);
+  });
+
+  it('shares the central workbook again with a member who lost it, when added to a project or on repair', () => {
+    setUpProject();
+    const central = gas.book(gas.properties.DATA_SPREADSHEET_ID);
+    // Comme un utilisateur ajouté à la main dans l'onglet Users, ou un partage retiré dans Drive.
+    central.viewers.delete(EVE);
+    central.viewers.delete(VERA);
+    gas.as(EVE);
+    for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k]; // cache de deux minutes expiré
+    expect(session().setupError).toBe(NO_CENTRAL_ACCESS);
+    gas.as(ANN);
+    saveMember('MIGR', { email: EVE, role: 'viewer' });
+    expect(central.viewers.has(EVE)).toBe(true);
+    expect(gas.googleShareMails).not.toContain(EVE);
+    gas.as(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR']);
+
+    gas.as(ANN);
+    const wb = gas.book(String(getProject('MIGR').workbookUrl).split('/d/')[1]);
+    wb.viewers.delete(VERA);
+    const res = repairAccess();
+    expect(res.errors).toEqual([]);
+    expect(res.fixed).toEqual([VERA + ' → MyAssistant_Data (lecteur)', VERA + ' → MIGR (lecteur)']);
+    expect(central.viewers.has(VERA) && wb.viewers.has(VERA)).toBe(true);
+    expect(repairAccess().fixed).toEqual([]);
+    gas.as(PAUL);
+    expect(() => repairAccess()).toThrow();
   });
 });
 
