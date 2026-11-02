@@ -61,7 +61,7 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Recurrence | **Repeat the task**, or **Repeat…** in the dates calendar: repeats the task (see [Recurring tasks](#recurring-tasks)). |
 | Type | One or more types to qualify the card. |
 | Planning | **In the plan** chip: shows the card in the Gantt and the graph (see [Planning](#planning)). A planned card also has the **Milestone** and **🔒** (locked in the Gantt) chips, and the **Progress** row. |
-| Dependencies | Collapsible section of a planned card, opened by **Add dependencies**: its **Predecessors** and **Successors**, to add, edit or delete (see [Dependencies](#dependencies)). |
+| Dependencies | Collapsible section of a planned card, opened by **Add dependencies** (on an unplanned card, the action first puts it on the schedule): its **Predecessors** and **Successors**, to add, edit or delete (see [Dependencies](#dependencies)). |
 | Custom fields | The project's own fields, one per row: name on the left, value on the right. The section collapses, "Hide empty" hides fields with no value (remembered by the browser), and the **+** lets a project admin create a field without leaving the card. The **×** shown on hover removes that field from the card (its value is cleared); **Show a field…** brings it back. A card created from a template only shows the template's fields. |
 | Description | Context, goal, done criteria. |
 | Links | Documents, e-mails or web pages linked to the card, shown as tiles. A link can be renamed or removed. |
