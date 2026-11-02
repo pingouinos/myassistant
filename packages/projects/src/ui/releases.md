@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 2 novembre 2026
+
+- **Accès au classeur central réparé** : ajouter quelqu'un à un projet lui partage aussi le classeur central s'il ne l'avait pas, et un bouton **Réparer les accès** (Administration › Utilisateurs) remet tous les partages qui manquent, pour ceux qui voyaient « Tu n'as pas accès au classeur central ». (#276)
+
 ## 1 novembre 2026
 
 - **Administration plus rapide** : la liste des utilisateurs se charge en même temps que la page au lieu d'attendre, et vient du cache de deux minutes au lieu de relire le classeur central. (#275)

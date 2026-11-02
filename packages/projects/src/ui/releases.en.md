@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 2 November 2026
+
+- **Central workbook access fixed**: adding someone to a project also shares the central workbook with them if they lacked it, and a **Repair access** button (Administration › Users) puts back every missing share, for people who saw "no access to the central workbook". (#276)
+
 ## 1 November 2026
 
 - **Faster Administration**: the user list loads together with the page instead of waiting, and comes from the two-minute cache instead of re-reading the central workbook. (#275)
