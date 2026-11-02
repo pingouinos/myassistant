@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 2 November 2026
 
+- **Clearer invitation e-mail**: the first time, it walks the new member through three numbered steps (open and bookmark, accept Google's screen, reload if the page stays blank), then their first steps for their role; they can reply to the e-mail if something goes wrong. Someone who already uses the app gets a short version. (#277)
 - **Central workbook access fixed**: adding someone to a project also shares the central workbook with them if they lacked it, and a **Repair access** button (Administration › Users) puts back every missing share, for people who saw "no access to the central workbook". (#276)
 
 ## 1 November 2026
