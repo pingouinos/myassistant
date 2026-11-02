@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 2 novembre 2026
 
+- **Mail d'invitation plus clair** : la première fois, il guide le nouveau membre en trois étapes numérotées (ouvrir et mettre en favori, accepter l'écran Google, recharger si la page reste blanche), puis ses premiers pas selon son rôle ; il peut répondre au mail en cas de souci. Quelqu'un qui utilise déjà l'appli reçoit une version courte. (#277)
 - **Accès au classeur central réparé** : ajouter quelqu'un à un projet lui partage aussi le classeur central s'il ne l'avait pas, et un bouton **Réparer les accès** (Administration › Utilisateurs) remet tous les partages qui manquent, pour ceux qui voyaient « Tu n'as pas accès au classeur central ». (#276)
 
 ## 1 novembre 2026
