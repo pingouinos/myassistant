@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 2 novembre 2026
+
+- **Description du projet pour Gemini** : dans l'Administration, un administrateur du projet écrit sa **Description** (objectif, périmètre, jalons, acteurs, acronymes). Elle s'affiche en tête d'un nouvel onglet **README**, le premier du classeur, qui explique aussi chaque onglet et chaque colonne, les champs personnalisés et les tags du projet. Donne le classeur à Gemini avec @ : il lit cet onglet pour comprendre le projet. (#278)
+
 ## 30 octobre 2026
 
 - **Sauvegarde automatique** : dans l'Administration, page **Sauvegardes**, un administrateur de l'application active une copie chaque nuit du classeur central et de tous les classeurs projet, garde les N dernières, peut en faire une tout de suite et choisir le dossier. **Restaurer** remet un projet tel qu'il était dans une sauvegarde, sans changer ses liens ni ses membres ; l'état d'avant est gardé en copie. (#274)

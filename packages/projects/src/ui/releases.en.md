@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 2 November 2026
+
+- **Project description for Gemini**: in Administration, a project admin writes its **Description** (goal, scope, milestones, stakeholders, acronyms). It opens a new **README** tab, the first of the workbook, which also explains each tab and column, and the project's custom fields and tags. Give the workbook to Gemini with @: it reads this tab to understand the project. (#278)
+
 ## 30 October 2026
 
 - **Automatic backup**: in Administration, **Backups** page, an application admin turns on a nightly copy of the central workbook and every project workbook, keeps the last N, can make one right away and pick the folder. **Restore** puts a project back as it was in a backup, without changing its links or members; the previous state is kept as a copy. (#274)
