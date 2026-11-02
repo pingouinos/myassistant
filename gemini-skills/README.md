@@ -9,3 +9,11 @@ Chaque fichier contient le texte à coller dans les instructions du skill, préc
 | [extracteur-actions.md](extracteur-actions.md) | Extrait les actions et les décisions d'un compte rendu, d'un mail ou d'un chat, une ligne par élément. |
 
 Quand un skill change de format de sortie, mettre à jour ici le code qui le lit (s'il existe) dans la même PR.
+
+## Donner un classeur projet à un skill
+
+Chaque classeur projet commence par un onglet `README`, écrit par l'appli : la description du projet (Administration › projet › Description), puis le rôle de chaque onglet et de chaque colonne, les champs personnalisés et les tags du projet (`packages/projects/src/model/readme.ts`). Un skill qui lit un classeur projet avec @ doit commencer ses instructions par :
+
+> Lis d'abord l'onglet README du classeur : il décrit le projet et explique comment lire les autres onglets (arbre des tâches par parentId, liens du Gantt, champs personnalisés). Ignore les lignes de Tasks dont status vaut « deleted » ou template vaut TRUE.
+
+Le skill lit le classeur, il n'y écrit jamais.

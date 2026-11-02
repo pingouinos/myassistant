@@ -5,6 +5,7 @@
 
 import { SCHEMA_VERSION, WorkbookOps, missingColumns, pendingUpgrades } from '../model/upgrades';
 import { ensureSheet, readHeaders, readRows, writeRows } from './sheets';
+import { refreshReadme } from './readme';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -37,14 +38,19 @@ function writeSchemaVersion(ss: Spreadsheet, version: number): void {
   if (!existed) (ss.getSheetByName(META_SHEET) as GoogleAppsScript.Spreadsheet.Sheet).hideSheet();
 }
 
-/** Met le classeur au modèle courant ; renvoie les étapes appliquées. À appeler avec le droit d'écrire. */
-export function upgradeWorkbook(ss: Spreadsheet): string[] {
+/**
+ * Met le classeur au modèle courant ; renvoie les étapes appliquées. À appeler
+ * avec le droit d'écrire. L'onglet README, qui décrit le modèle, est réécrit
+ * à chaque mise à niveau (`project` : code et nom du registre, si connus).
+ */
+export function upgradeWorkbook(ss: Spreadsheet, project?: { code: string; name: string }): string[] {
   const current = readSchemaVersion(ss);
   const steps = pendingUpgrades(current);
   if (!steps.length) return [];
   const ops = opsFor(ss);
   steps.forEach(step => step.apply(ops));
   writeSchemaVersion(ss, SCHEMA_VERSION);
+  refreshReadme(ss, project);
   return steps.map(s => `v${s.version} : ${s.summary}`);
 }
 

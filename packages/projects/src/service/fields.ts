@@ -8,6 +8,7 @@ import { FieldDef, FieldInput, fieldRow, moveField as moveDef, parseFields, upse
 import { FIELDS_HEADERS, FIELDS_SHEET } from '../model/schema';
 import { openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
+import { refreshReadme } from './readme';
 
 const fieldId = (): string => 'F-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -25,6 +26,7 @@ function changeFields(code: unknown, change: (fields: FieldDef[]) => FieldDef[])
   return withLock(p.entry.workbookId, () => {
     const next = change(readFields(p.ss));
     writeRows(p.ss, FIELDS_SHEET, FIELDS_HEADERS, next.map(fieldRow));
+    refreshReadme(p.ss, p.entry);
     return next;
   });
 }

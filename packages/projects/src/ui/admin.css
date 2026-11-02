@@ -56,6 +56,8 @@ body { overflow-y: auto; }
 .admin-form #newProjectCode { flex: 0 1 140px; text-transform: uppercase; }
 .admin-form #newProjectName { flex: 1 1 220px; }
 .admin-form #newTagName { flex: 1 1 160px; }
+.admin-description { flex-direction: column; align-items: flex-start; }
+.admin-description textarea { width: 100%; box-sizing: border-box; border: 1px solid #c1c7d0; border-radius: 6px; padding: 8px; font: inherit; font-size: 13px; resize: vertical; }
 .admin-bad { color: #ae2e24; }
 .admin-panel .btn-secondary { height: 30px; }
 

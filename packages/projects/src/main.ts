@@ -41,13 +41,14 @@ import { renderMarkdown } from './shared/markdown';
 import { latestRelease } from './shared/releases';
 import {
   ProjectCheck, ProjectInfo, ProjectIdentityInput, ProjectInput, ProjectSettingsInput, SessionInfo,
-  checkWorkbooks, createProject, deleteMember, getProject, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
+  checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
   MemberSaveInput, AccessRepair, repairAccess
 } from './service/workspace';
 import { AppUser, Member, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
 import { ActivityItem } from './model/activity';
 import { SlipFacts } from './model/slips';
+import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
   Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
@@ -203,6 +204,9 @@ export const api = {
   },
   saveProjectSettings(code: string, input: ProjectSettingsInput): ProjectInfo {
     return saveProjectSettings(code, input || {});
+  },
+  getProjectDescription(code: string): ProjectDescription {
+    return getProjectDescription(code);
   },
   saveMember(code: string, input: MemberSaveInput): Member[] {
     return saveMember(code, input);
