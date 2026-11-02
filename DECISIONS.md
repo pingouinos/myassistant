@@ -935,6 +935,26 @@ s'afficher pour des collègues qui ne sont ni utilisateurs ni membres du projet.
 
 ---
 
+## D-037 — Retrait de `rag`, `backlog` et `planner` du dépôt
+
+**Date** : 2026-11-02 · **Statut** : acceptée (choix de Sébastien sur une carte :
+« Tout retirer (rag, backlog, planner) »).
+
+- `projects` (D-030) est en production et remplace `backlog` et `planner` ; `rag` était
+  gelé depuis D-020 et rien n'en dépendait. Les trois paquets quittent le dépôt, avec ce
+  qui ne servait qu'à eux : la plus grande partie de `core` (référentiel, labels, liens,
+  Drive, jobs…), les scripts de migration et de seed, les modèles xlsx du référentiel, de
+  l'index, de backlog et de planner, `rag_old.gs` et les deux schémas d'architecture.
+- `core` ne garde que ce que `projects` importe : `config` (le seul ID de classeur
+  `DATA_SPREADSHEET_ID`), `data` (`SheetRepository`), `log` et `errors`.
+- Le code retiré reste récupérable : la branche `archive/modules-historiques` pointe sur
+  le dernier `main` qui le contenait (`git checkout archive/modules-historiques`).
+- Les copies déjà collées dans Apps Script continuent de tourner ; elles ne reçoivent
+  simplement plus de correctifs. Les décisions plus anciennes qui les décrivent restent
+  ici comme historique.
+
+---
+
 ## Points ouverts
 
 | # | Question | Comment trancher |

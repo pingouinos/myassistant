@@ -4,6 +4,8 @@
 >
 > **Révision 7** — connaissance orientée entités : en politique fail-closed, le GEM est traité comme incapable de déréférencer dynamiquement les liens Drive/Gmail, donc l'extraction du contenu reste obligatoire. La taxonomie métier (labels multi-valués et liens explicites) est découplée du conditionnement en 10 fichiers : une unité de connaissance est extraite une fois, classée au niveau du chunk, puis injectée au plus une fois par scope dans des shards Markdown techniques. Les décisions deviennent des entités traçables et multi-sources.
 
+> **2026-11-02 (D-037)** : `rag`, `backlog` et `planner` ont quitté le dépôt, et `core` ne garde que `config`, `data`, `log` et `errors`. Les sections qui les décrivent sont historiques, en attendant la réécriture de ce document autour de `projects`.
+
 ---
 
 ## 1. Contexte

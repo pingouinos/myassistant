@@ -1,7 +1,7 @@
 /**
  * Synchronisation Google Tasks ↔ tâches de projet (DECISIONS.md D-023, D-030)
  * — cœur pur, sans appel Apps Script, testé hors ligne. Reprend les règles de
- * backlog (packages/backlog/src/gtasks/plan.ts), adaptées à une app qui
+ * l'ancien module backlog (gtasks/plan.ts, retiré par D-037), adaptées à une app qui
  * s'exécute en tant qu'utilisateur et range ses tâches par projet :
  *
  *   - chacun synchronise ses propres Google Tasks ; une liste va dans le projet

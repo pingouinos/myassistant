@@ -11,20 +11,11 @@ packages/*/dist-types/
 # (build.yml), qui les commit explicitement avec `git add -f`.
 packages/*/dist/
 
-# Config locale contenant de vrais IDs de classeurs/dossiers Drive —
-# jamais commité (voir CLAUDE.md : aucun ID de Sheet en dur dans ce repo).
-plm-toolkit.local.json
-
 # IDs de scripts Apps Script du déploiement de test compte perso (clasp,
 # DECISIONS.md D-011) — personnels à qui les crée, jamais commités. Forme
 # attendue documentée dans CLAUDE.md.
 packages/*/.clasp.json
 .clasprc.json
-
-# Sauvegardes locales écrites par scripts/migrate-actions.mjs avant toute
-# écriture sur le classeur ACTIONS réel — contiennent de vraies données.
-.actions-backup-*.json
-.project-status-backup-*.json
 
 .DS_Store
 *.log
