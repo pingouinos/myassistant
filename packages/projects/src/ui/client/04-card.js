@@ -349,7 +349,8 @@ function syncSections() {
   const actions = [
     show('actFields', !ro && fieldsAllowed && !fields),
     show('actSubtask', !ro && !subtasks && !!task && depthOf(task) < board.maxDepth),
-    show('actDeps', !ro && on && !!id && !deps),
+    // Hors planning aussi : un lien n'a de sens qu'au Gantt, l'action y met donc la tâche.
+    show('actDeps', !ro && !!id && !deps),
     show('actLink', !ro && !links),
     show('actRepeat', !ro && repeatAllowed && !recurrence)
   ];
@@ -360,6 +361,12 @@ function syncSections() {
 /** Ouvre une section repliée et y place le curseur. */
 function revealSection(kind) {
   revealed[kind] = true;
+  const planning = document.getElementById('inputInPlanning');
+  if (kind === 'deps' && !planning.checked && canEdit()) {
+    planning.checked = true;
+    planning.dispatchEvent(new Event('change'));
+    showToast(t('deps.putInPlanning'));
+  }
   syncSections();
   if (kind === 'fields') {
     const box = document.getElementById('customFieldsBox');
