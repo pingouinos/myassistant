@@ -9,8 +9,8 @@
 import pageHtml from './ui/index.html';
 // @ts-ignore
 import pageCss from './ui/styles.css';
-// @ts-ignore
-import pageJs from './ui/client.js';
+// @ts-ignore -- les fichiers de ui/client/ recollés par build.mjs
+import pageJs from './ui/client';
 // @ts-ignore
 import ganttCss from './ui/gantt.css';
 // @ts-ignore
