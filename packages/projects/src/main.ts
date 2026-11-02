@@ -9,8 +9,8 @@
 import pageHtml from './ui/index.html';
 // @ts-ignore
 import pageCss from './ui/styles.css';
-// @ts-ignore
-import pageJs from './ui/client.js';
+// @ts-ignore -- les fichiers de ui/client/ recollés par build.mjs
+import pageJs from './ui/client';
 // @ts-ignore
 import ganttCss from './ui/gantt.css';
 // @ts-ignore
@@ -42,7 +42,7 @@ import { latestRelease } from './shared/releases';
 import {
   ProjectCheck, ProjectInfo, ProjectIdentityInput, ProjectInput, ProjectSettingsInput, SessionInfo,
   checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
-  MemberSaveInput
+  MemberSaveInput, AccessRepair, repairAccess
 } from './service/workspace';
 import { AppUser, Member, UserInput } from './model/access';
 import { TaskInput, TaskPayload } from './model/task';
@@ -219,6 +219,9 @@ export const api = {
   },
   saveUser(input: UserInput): AppUser[] {
     return saveUser(input);
+  },
+  repairAccess(): AccessRepair {
+    return repairAccess();
   },
   checkWorkbooks(apply: boolean): { schemaVersion: number; projects: ProjectCheck[] } {
     return checkWorkbooks(!!apply);

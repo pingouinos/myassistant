@@ -1,5 +1,5 @@
 /* Vue Gantt de projects (DECISIONS.md D-030) : voir gantt.js. Aspect porté de
-   planner (packages/planner/src/ui/styles.css, thème « Trello »). Toutes les
+   planner (thème « Trello », module retiré par D-037). Toutes les
    classes propres à la vue commencent par pg-. */
 
 .gantt-view:not([hidden]) {

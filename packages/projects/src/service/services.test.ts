@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
@@ -218,6 +218,34 @@ describe('workspace', () => {
     gas.as(EVE);
     expect(listUsers().map(u => u.email)).toEqual([ANN, PAUL, VERA, EVE]);
   });
+
+  it('shares the central workbook again with a member who lost it, when added to a project or on repair', () => {
+    setUpProject();
+    const central = gas.book(gas.properties.DATA_SPREADSHEET_ID);
+    // Comme un utilisateur ajouté à la main dans l'onglet Users, ou un partage retiré dans Drive.
+    central.viewers.delete(EVE);
+    central.viewers.delete(VERA);
+    gas.as(EVE);
+    for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k]; // cache de deux minutes expiré
+    expect(session().setupError).toBe(NO_CENTRAL_ACCESS);
+    gas.as(ANN);
+    saveMember('MIGR', { email: EVE, role: 'viewer' });
+    expect(central.viewers.has(EVE)).toBe(true);
+    expect(gas.googleShareMails).not.toContain(EVE);
+    gas.as(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR']);
+
+    gas.as(ANN);
+    const wb = gas.book(String(getProject('MIGR').workbookUrl).split('/d/')[1]);
+    wb.viewers.delete(VERA);
+    const res = repairAccess();
+    expect(res.errors).toEqual([]);
+    expect(res.fixed).toEqual([VERA + ' → MyAssistant_Data (lecteur)', VERA + ' → MIGR (lecteur)']);
+    expect(central.viewers.has(VERA) && wb.viewers.has(VERA)).toBe(true);
+    expect(repairAccess().fixed).toEqual([]);
+    gas.as(PAUL);
+    expect(() => repairAccess()).toThrow();
+  });
 });
 
 describe('member invitations', () => {
@@ -237,6 +265,23 @@ describe('member invitations', () => {
     expect(gas.mails[0].body).toContain('https://script.google.com/macros/s/APP/exec?projet=MIGR');
     const wb = gas.book(getProjectBookId('MIGR'));
     expect([wb.viewers.has(PAUL), wb.editors.has(PAUL), wb.viewers.has(VERA)]).toEqual([true, false, true]);
+  });
+
+  it('sends the first-opening steps until the person has opened the app, then a short invitation', () => {
+    gas.as(ANN);
+    install();
+    saveUser({ email: PAUL, role: 'member' });
+    createProject({ code: 'migr', name: 'Migration' });
+    createProject({ code: 'data', name: 'Data' });
+    gas.mails = [];
+    saveMember('MIGR', { email: PAUL, role: 'editor', notify: true });
+    expect(gas.mails[0].body).toContain('Google vous demande d\'autoriser');
+    gas.as(PAUL);
+    session();
+    gas.as(ANN);
+    saveMember('DATA', { email: PAUL, role: 'editor', notify: true });
+    expect(gas.mails[1].body).toContain('« Data »');
+    expect(gas.mails[1].body).not.toContain('autoriser');
   });
 
   it('adds nobody and returns the consent link while the admin has not allowed sending e-mails', () => {

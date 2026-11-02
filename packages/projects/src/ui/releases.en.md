@@ -3,6 +3,12 @@ What changed in the app, newest first, with each change's number in parentheses.
 ## 2 November 2026
 
 - **Project description for Gemini**: in Administration, a project admin writes its **Description** (goal, scope, milestones, stakeholders, acronyms). It opens a new **README** tab, the first of the workbook, which also explains each tab and column, and the project's custom fields and tags. Give the workbook to Gemini with @: it reads this tab to understand the project. (#278)
+- **Clearer invitation e-mail**: the first time, it walks the new member through three numbered steps (open and bookmark, accept Google's screen, reload if the page stays blank), then their first steps for their role; they can reply to the e-mail if something goes wrong. Someone who already uses the app gets a short version. (#277)
+- **Central workbook access fixed**: adding someone to a project also shares the central workbook with them if they lacked it, and a **Repair access** button (Administration › Users) puts back every missing share, for people who saw "no access to the central workbook". (#276)
+
+## 1 November 2026
+
+- **Faster Administration**: the user list loads together with the page instead of waiting, and comes from the two-minute cache instead of re-reading the central workbook. (#275)
 
 ## 30 October 2026
 

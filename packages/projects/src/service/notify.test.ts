@@ -28,6 +28,26 @@ describe('invitationMessage', () => {
     expect(m.html).toContain('reload it once');
   });
 
+  it('puts the first-opening steps before the button, then first steps for the role and how to get help', () => {
+    const m = invitationMessage({ ...inv, role: 'editor' });
+    expect(m.text).toMatch(/Pour la première ouverture :\n1\. Cliquez[\s\S]*\n2\. Google vous demande[\s\S]*\n3\. Si la page reste blanche/);
+    expect(m.html.indexOf('Google vous demande')).toBeLessThan(m.html.indexOf('>Ouvrir le projet<'));
+    expect(m.text).toContain('Le bouton « Google Tasks »');
+    expect(m.text).toContain('The "Google Tasks" button');
+    expect(m.text).toContain('Répondez simplement à ce mail');
+    expect(m.text).toContain('Just reply to this e-mail');
+    expect(m.html).toContain('User guide');
+    expect(invitationMessage(inv).text).not.toContain('Google Tasks »'); // un lecteur n'a pas la synchro
+  });
+
+  it('keeps only the project, the role, the link and the reply line for someone who already uses the app', () => {
+    const m = invitationMessage({ ...inv, returning: true });
+    expect(m.text).toContain('https://x/exec?projet=MIGR');
+    expect(m.text).toContain('Répondez simplement à ce mail');
+    expect(m.text).not.toMatch(/autoriser|allow|première ouverture|Google Sheets/);
+    expect(m.html).toContain('Nouveau projet · New project');
+  });
+
   it('drops the link outside a web app', () => {
     expect(invitationMessage({ ...inv, appUrl: '' }).text).not.toContain('projet=');
   });

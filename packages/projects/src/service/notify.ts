@@ -95,7 +95,7 @@ function layout(m: MailLayout): string {
     + m.body
     + `</td></tr>`
     + `<tr><td style="background:#ffffff;border-top:1px solid #ebecf0;border-radius:0 0 12px 12px;padding:14px 24px;font-size:12px;color:#626f86;line-height:1.5">`
-    + m.footer.map(l => esc(l)).concat(m.help ? [`<a href="${esc(m.help)}" style="color:#626f86">Guide d'utilisation</a>`] : []).join('<br>')
+    + m.footer.map(l => esc(l)).concat(m.help ? [`<a href="${esc(m.help)}" style="color:#626f86">Guide d'utilisation · User guide</a>`] : []).join('<br>')
     + `</td></tr></table></div>`;
 }
 
@@ -119,39 +119,92 @@ export interface Invitation {
   projectColor?: string;
   /** Adresse de l'appli (`…/exec`), vide hors webapp. */
   appUrl: string;
+  /** La personne a déjà ouvert l'appli : mail court, sans les étapes de première ouverture. */
+  returning?: boolean;
 }
 
-/** Sujet et corps (texte et HTML), en français puis en anglais. */
 // L'appli tourne avec le compte de chacun : Google demande, à la première
 // ouverture, toutes les autorisations du manifeste, lecteurs compris.
-const AUTH_FR = 'À la première ouverture, Google vous demande d\'autoriser MyAssistant-Projects à accéder à votre compte '
+const AUTH_FR = 'Google vous demande d\'autoriser MyAssistant-Projects à accéder à votre compte '
   + '(Drive et Sheets, Google Tasks, annuaire, envoi d\'e-mails). C\'est normal : l\'application s\'exécute avec votre propre compte '
-  + 'et ne s\'en sert que pour les classeurs des projets, vos Google Tasks et ses propres e-mails. '
-  + 'Acceptez ; si la page reste vide ensuite, rechargez-la une fois.';
-const AUTH_EN = 'The first time you open it, Google asks you to allow MyAssistant-Projects to access your account '
+  + 'et ne s\'en sert que pour les classeurs des projets, vos Google Tasks et ses propres e-mails. Acceptez.';
+const AUTH_EN = 'Google asks you to allow MyAssistant-Projects to access your account '
   + '(Drive and Sheets, Google Tasks, directory, sending e-mail). This is expected: the app runs as you '
-  + 'and only uses this for the project workbooks, your Google Tasks and its own e-mails. '
-  + 'Accept; if the page stays blank afterwards, reload it once.';
+  + 'and only uses this for the project workbooks, your Google Tasks and its own e-mails. Accept.';
 
+/** Les trois étapes de la première ouverture. */
+const STEPS_FR = [
+  'Cliquez sur « Ouvrir le projet », puis ajoutez la page à vos favoris : c\'est la même adresse pour tous vos projets.',
+  AUTH_FR,
+  'Si la page reste blanche ensuite, rechargez-la une fois.'
+];
+const STEPS_EN = [
+  'Click "Open the project", then bookmark the page: it is the same address for all your projects.',
+  AUTH_EN,
+  'If the page stays blank afterwards, reload it once.'
+];
+
+/** Premiers pas selon le rôle : un lecteur n'a pas la synchro Google Tasks. */
+const firstStepsFr = (role: ProjectRole): string[] => [
+  'Le bouton « ? » en haut à droite ouvre le guide d\'utilisation.',
+  ...(role === 'viewer' ? [] : ['Le bouton « Google Tasks » envoie les cartes qu\'on vous confie dans vos Google Tasks, et ramène ce que vous y cochez.'])
+];
+const firstStepsEn = (role: ProjectRole): string[] => [
+  'The "?" button at the top right opens the user guide; your avatar menu switches the language (FR / EN).',
+  ...(role === 'viewer' ? [] : ['The "Google Tasks" button sends the cards handed to you to your Google Tasks, and brings back what you tick there.'])
+];
+
+const SHEET_FR = 'Le classeur Google Sheets du projet vous est aussi partagé. Ne le modifiez pas à la main, cela peut casser le projet : passez par l\'application.';
+const SHEET_EN = 'The project\'s Google Sheets workbook is shared with you too. Don\'t edit it by hand, that can break the project: use the app.';
+const REPLY_FR = 'Un message d\'erreur ou une question ? Répondez simplement à ce mail.';
+const REPLY_EN = 'An error message or a question? Just reply to this e-mail.';
+
+/** Liste numérotée (ou à puces) en tableaux : Outlook rend mal les marges des <ol>. */
+function list(items: string[], numbered: boolean): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 0;border-collapse:collapse">`
+    + items.map((t, i) => `<tr><td style="vertical-align:top;padding:5px 10px 4px 0;font-size:14px">`
+      + (numbered
+        ? `<span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:10px;background:#0c66e4;color:#ffffff;font-size:12px;font-weight:bold;text-align:center">${i + 1}</span>`
+        : `<span style="color:#626f86">•</span>`)
+      + `</td><td style="padding:4px 0;color:#172b4d;font-size:14px;line-height:1.5">${esc(t)}</td></tr>`).join('')
+    + `</table>`;
+}
+
+const heading = (text: string, top = 18): string =>
+  `<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold;margin:${top}px 0 2px">${esc(text)}</div>`;
+const note = (text: string, top = 12): string => `<p style="margin:${top}px 0 0;color:#626f86;font-size:13px">${esc(text)}</p>`;
+
+/**
+ * Sujet et corps (texte et HTML), en français puis en anglais.
+ * Première invitation : les étapes de la première ouverture et les premiers pas.
+ * Personne qui a déjà ouvert l'appli (`returning`) : seulement le projet, le rôle et le lien.
+ */
 export function invitationMessage(inv: Invitation): { subject: string; text: string; html: string } {
   const link = inv.appUrl ? inv.appUrl + (inv.appUrl.indexOf('?') >= 0 ? '&' : '?') + 'projet=' + encodeURIComponent(inv.projectCode) : '';
   const who = inv.byName || inv.by;
+  const first = !inv.returning;
   const subject = `[MyAssistant] Accès au projet « ${inv.projectName} » / Access to project "${inv.projectName}"`;
+  const numbered = (items: string[]) => items.map((t, i) => `${i + 1}. ${t}`).join('\n');
+  const bullets = (items: string[]) => items.map(t => '- ' + t).join('\n');
   const fr = [
     'Bonjour,',
     `${who} vous donne accès au projet « ${inv.projectName} » (${inv.projectCode}) dans MyAssistant-Projects.`,
     'Votre rôle : ' + ROLE_FR[inv.role],
     link ? 'Ouvrir le projet : ' + link : '',
-    'Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.',
-    AUTH_FR
+    first ? 'Pour la première ouverture :\n' + numbered(STEPS_FR) : '',
+    first ? 'Ensuite :\n' + bullets(firstStepsFr(inv.role)) : '',
+    first ? SHEET_FR : '',
+    REPLY_FR
   ].filter(Boolean);
   const en = [
     'Hello,',
     `${who} added you to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`,
     'Your role: ' + ROLE_EN[inv.role],
     link ? 'Open the project: ' + link : '',
-    'The project\'s Google Sheets workbook is shared with you too; please use the app rather than the sheet.',
-    AUTH_EN
+    first ? 'The first time you open it:\n' + numbered(STEPS_EN) : '',
+    first ? 'Then:\n' + bullets(firstStepsEn(inv.role)) : '',
+    first ? SHEET_EN : '',
+    REPLY_EN
   ].filter(Boolean);
   const text = fr.join('\n\n') + '\n\n—\n\n' + en.join('\n\n');
 
@@ -161,24 +214,52 @@ export function invitationMessage(inv: Invitation): { subject: string; text: str
   const body = `<p style="margin:0 0 12px">${esc(`${who} vous donne accès à ce projet dans MyAssistant-Projects :`)}</p>`
     + projectChip(inv.projectName, inv.projectCode, inv.projectColor || '')
     + roleLine(ROLE_NAME_FR[inv.role], ROLE_FR[inv.role])
+    + (first ? heading('Première ouverture') + list(STEPS_FR, true) : '')
     + (link ? button('Ouvrir le projet', link) : '')
-    + `<p style="margin:12px 0 0;color:#626f86;font-size:13px">${esc('Le classeur Google Sheets du projet vous est partagé en même temps : passez de préférence par l\'application.')}</p>`
-    + `<p style="margin:8px 0 0;color:#626f86;font-size:13px">${esc(AUTH_FR)}</p>`
+    + (first ? heading('Ensuite', 14) + list(firstStepsFr(inv.role), false) + note(SHEET_FR) : '')
+    + note(REPLY_FR, first ? 8 : 12)
     + `<div style="border-top:1px solid #ebecf0;margin:22px 0 16px"></div>`
     + `<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#626f86;font-weight:bold;margin-bottom:6px">English</div>`
     + `<p style="margin:0 0 8px">${esc(`${who} gave you access to the project "${inv.projectName}" (${inv.projectCode}) in MyAssistant-Projects.`)}</p>`
     + roleLine(ROLE_NAME_EN[inv.role], ROLE_EN[inv.role])
     + (link ? `<p style="margin:10px 0 0"><a href="${esc(link)}" style="color:#0c66e4;font-weight:bold">Open the project →</a></p>` : '')
-    + `<p style="margin:8px 0 0;color:#626f86;font-size:13px">${esc(AUTH_EN)}</p>`;
+    + (first ? heading('First time') + list(STEPS_EN, true) + heading('Then', 14) + list(firstStepsEn(inv.role), false) + note(SHEET_EN) : '')
+    + note(REPLY_EN, first ? 8 : 12);
   const help = helpLink(inv.appUrl);
   const html = layout({
-    eyebrow: 'Invitation',
+    eyebrow: first ? 'Invitation' : 'Nouveau projet · New project',
     title: inv.projectName,
     body,
     footer: [`Envoyé depuis MyAssistant-Projects par ${who}.`],
     help
   });
   return { subject, text, html };
+}
+
+// --- Première ouverture ---------------------------------------------------------
+// Retenu dans les propriétés du script (partagées) : l'admin qui ajoute un membre
+// sait ainsi s'il lui faut le mail complet ou la version courte.
+
+const OPENED_PREFIX = 'opened:';
+
+/** Note que `email` a ouvert l'appli, une fois pour toutes. Ne lève jamais. */
+export function markAppOpened(email: string): void {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const key = OPENED_PREFIX + String(email || '').trim().toLowerCase();
+    if (key !== OPENED_PREFIX && !props.getProperty(key)) props.setProperty(key, new Date().toISOString());
+  } catch {
+    // Sans propriétés, la personne recevra simplement le mail complet.
+  }
+}
+
+/** `email` a-t-il déjà ouvert l'appli ? Dans le doute, non (mail complet). */
+export function hasOpenedApp(email: string): boolean {
+  try {
+    return !!PropertiesService.getScriptProperties().getProperty(OPENED_PREFIX + String(email || '').trim().toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 // --- Autorisation d'envoyer des e-mails -----------------------------------------
