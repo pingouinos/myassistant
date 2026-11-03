@@ -41,7 +41,8 @@ Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au
 ### Créer une carte
 
 - **+ Nouvelle carte** dans l'en-tête crée une carte au premier niveau, ou sous une autre si tu choisis une carte parente.
-- Dans une carte enregistrée, le champ **+ Ajouter une sous-tâche** (puis Entrée) crée une sous-tâche.
+- Dans une carte enregistrée, le champ **+ Nouvelle sous-tâche** (puis Entrée) crée une sous-tâche.
+- Le même champ propose aussi les **tâches existantes** du projet : en choisir une dans la liste la range sous cette carte, avec ses propres sous-tâches. Ne sont proposées que celles qui ne créent pas de boucle et tiennent dans six niveaux.
 - Dans le Gantt, le **+** d'une ligne ajoute une sous-tâche déjà au planning.
 - **⋯ › Partir d'un modèle…**, en haut d'une nouvelle carte, la pré-remplit à partir d'un modèle du projet et crée ses sous-tâches avec elle (voir [Modèles de tâches](#modeles-de-taches)).
 

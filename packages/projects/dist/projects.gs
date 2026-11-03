@@ -1,8 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Build   : 44a2d7a — 2026-11-02T16:55:15.554Z
+ * Build   : 03372a6 — 2026-11-03T16:32:05.753Z
  */
-var BUILD_INFO = { sha: '44a2d7a', date: '2026-11-02T16:55:15.554Z' };
+var BUILD_INFO = { sha: '03372a6', date: '2026-11-03T16:32:05.753Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -365,7 +365,8 @@ var App = (() => {
         <div class="form-group card-section" id="subtasksBox">
           <label><span data-i18n="form.subtasks"></span> <span id="subtasksCount"></span></label>
           <ul id="subtasksList" class="subtask-list"></ul>
-          <input type="text" id="inputNewSubtask" class="subtask-add" data-i18n-placeholder="subtasks.addPlaceholder">
+          <input type="text" id="inputNewSubtask" class="subtask-add" list="subtaskCandidates" autocomplete="off" data-i18n-placeholder="subtasks.addPlaceholder">
+          <datalist id="subtaskCandidates"></datalist>
         </div>
 
         <!-- Sections vides repli\xE9es : une action \xAB Ajouter\u2026 \xBB les ouvre. -->
@@ -2727,7 +2728,8 @@ const STRINGS = {
     'subtasks.collapsed': 'Sous-t\xE2ches repli\xE9es',
     'subtasks.expanded': 'Sous-t\xE2ches d\xE9pli\xE9es',
     'subtasks.separate': 'Sous-t\xE2ches en cartes',
-    'subtasks.addPlaceholder': '+ Ajouter une sous-t\xE2che (Entr\xE9e)',
+    'subtasks.addPlaceholder': '+ Nouvelle sous-t\xE2che (Entr\xE9e), ou choisir une t\xE2che existante',
+    'subtasks.attached': '\xAB {title} \xBB est maintenant sous-t\xE2che de \xAB {parent} \xBB.',
     'subtasks.saveFirst': 'Enregistre la carte avant d\\'y ajouter des sous-t\xE2ches.',
     'subtasks.maxDepth': '{n} niveaux au plus : cette carte ne peut plus avoir de sous-t\xE2ches.',
     'deps.section': 'D\xE9pendances',
@@ -3094,7 +3096,8 @@ const STRINGS = {
     'subtasks.collapsed': 'Subtasks collapsed',
     'subtasks.expanded': 'Subtasks expanded',
     'subtasks.separate': 'Subtasks as cards',
-    'subtasks.addPlaceholder': '+ Add a subtask (Enter)',
+    'subtasks.addPlaceholder': '+ New subtask (Enter), or pick an existing task',
+    'subtasks.attached': '\u201C{title}\u201D is now a subtask of \u201C{parent}\u201D.',
     'subtasks.saveFirst': 'Save the card before adding subtasks.',
     'subtasks.maxDepth': '{n} levels at most: this card can\\'t have subtasks.',
     'deps.section': 'Dependencies',
@@ -5792,7 +5795,50 @@ function renderSubtasks() {
   list.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
   input.hidden = !canEdit();
   input.disabled = !id || full;
+  subtaskChoices = fillChoices('subtaskCandidates', id && !full && canEdit() ? subtaskCandidates(id) : []);
   input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth', { n: board.maxDepth }) : t('subtasks.addPlaceholder');
+}
+
+let subtaskChoices = new Map(); // texte propos\xE9 dans la liste -> id de t\xE2che
+
+/** T\xE2ches existantes qu'on peut ranger sous \`parentId\` : ni lui, ni ses anc\xEAtres, ni ses enfants, et la branche tient dans board.maxDepth. */
+function subtaskCandidates(parentId) {
+  const parent = tree.byId.get(parentId);
+  if (!parent) return [];
+  const room = board.maxDepth - depthOf(parent);
+  const excluded = new Set([parentId].concat(ancestorsOf(parent).map(a => a.id), kids(parentId).map(k => k.id)));
+  return (board.tasks || []).filter(x => !excluded.has(x.id) && heightOf(x.id) <= room);
+}
+
+/** Range une t\xE2che existante sous la carte ouverte (m\xEAme r\xE8gle que \xAB D\xE9placer\u2026 \xBB depuis la sous-t\xE2che). */
+function attachSubtask(childId) {
+  const input = document.getElementById('inputNewSubtask');
+  const parentId = document.getElementById('editTaskId').value;
+  const child = tree.byId.get(childId);
+  if (!child || !parentId) return;
+  input.value = '';
+  input.disabled = true;
+  const code = currentCode;
+  run('moveTask', code, childId, parentId, null, space()).then(tasks => {
+    if (code !== currentCode) return;
+    board.tasks = tasks;
+    tree = buildTree(board.tasks);
+    const parent = tree.byId.get(parentId);
+    // Une sous-t\xE2che au planning y fait entrer son nouveau parent : la fiche ouverte suit.
+    if (parent && currentTask && currentTask.id === parentId && parent.inPlanning && !currentTask.inPlanning) {
+      currentTask = parent;
+      document.getElementById('inputInPlanning').checked = true;
+      renderPlanningBox();
+    }
+    input.disabled = false;
+    revealed.subtasks = true;
+    renderSubtasks();
+    syncSections();
+    render();
+    refreshRollups();
+    loadActivity(parentId, true);
+    showToast(t('subtasks.attached', { title: child.title, parent: parent ? parent.title : '' }));
+  }, err => { input.disabled = false; failure(err); });
 }
 
 function addSubtask() {
@@ -7687,6 +7733,12 @@ function wireEvents() {
   // Un jalon n'a pas de dur\xE9e (0 jour, comme dans MS Project) : sa fin est son d\xE9but.
   document.getElementById('inputMilestone').addEventListener('change', () => { syncMilestone(); renderPlanningBox(); });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
+  // Un clic dans la liste propos\xE9e range la t\xE2che existante ici ; Entr\xE9e cr\xE9e toujours une nouvelle sous-t\xE2che,
+  // m\xEAme si le titre tap\xE9 est celui d'une t\xE2che existante.
+  document.getElementById('inputNewSubtask').addEventListener('input', e => {
+    const id = subtaskChoices.get(e.target.value);
+    if (id && (!e.inputType || e.inputType === 'insertReplacementText')) attachSubtask(id);
+  });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.querySelectorAll('#addActions [data-add]').forEach(btn => btn.addEventListener('click', () =>
     revealSection({ fields: 'fields', subtask: 'subtasks', deps: 'deps', link: 'links', repeat: 'recurrence' }[btn.dataset.add])));

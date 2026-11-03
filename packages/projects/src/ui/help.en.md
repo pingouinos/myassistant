@@ -41,7 +41,8 @@ A card is a task of the project. Cards nest up to **six levels** (for example lo
 ### Creating a card
 
 - **+ New card** in the header creates a top-level card, or one under another card if you pick a parent card.
-- In a saved card, the **+ Add a subtask** field (then Enter) creates a subtask.
+- In a saved card, the **+ New subtask** field (then Enter) creates a subtask.
+- The same field also offers the project's **existing tasks**: picking one from the list moves it under this card, with its own subtasks. Only tasks that create no loop and fit within six levels are offered.
 - In the Gantt, the **+** on a row adds a subtask that is already in the plan.
 - **⋯ › Start from a template…**, at the top of a new card, pre-fills it from a project template and creates its subtasks with it (see [Task templates](#task-templates)).
 

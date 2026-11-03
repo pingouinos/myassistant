@@ -727,6 +727,12 @@ function wireEvents() {
   // Un jalon n'a pas de durée (0 jour, comme dans MS Project) : sa fin est son début.
   document.getElementById('inputMilestone').addEventListener('change', () => { syncMilestone(); renderPlanningBox(); });
   document.getElementById('inputNewSubtask').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addSubtask(); } });
+  // Un clic dans la liste proposée range la tâche existante ici ; Entrée crée toujours une nouvelle sous-tâche,
+  // même si le titre tapé est celui d'une tâche existante.
+  document.getElementById('inputNewSubtask').addEventListener('input', e => {
+    const id = subtaskChoices.get(e.target.value);
+    if (id && (!e.inputType || e.inputType === 'insertReplacementText')) attachSubtask(id);
+  });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.querySelectorAll('#addActions [data-add]').forEach(btn => btn.addEventListener('click', () =>
     revealSection({ fields: 'fields', subtask: 'subtasks', deps: 'deps', link: 'links', repeat: 'recurrence' }[btn.dataset.add])));
