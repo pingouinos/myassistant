@@ -348,7 +348,7 @@ function queryParam(rows) {
 function viewUrl(view, gantt, embed) {
   const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
   if (!base || !currentCode) return '';
-  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view === 'dashboard' ? 'tableau' : view]];
+  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view === 'dashboard' ? 'tableau' : view === 'list' ? 'liste' : view]];
   const g = gantt || {};
   if (view === 'gantt') {
     if (URL_ZOOMS[g.zoom]) p.push(['zoom', URL_ZOOMS[g.zoom]]);
@@ -560,6 +560,7 @@ function showEmpty(message, buttons) {
   document.getElementById('boardTools').hidden = true;
   document.getElementById('viewTabs').hidden = true;
   document.getElementById('kanbanView').hidden = true;
+  document.getElementById('listView').hidden = true;
   document.getElementById('ganttView').hidden = true;
   document.getElementById('networkView').hidden = true;
   document.getElementById('dashboardView').hidden = true;

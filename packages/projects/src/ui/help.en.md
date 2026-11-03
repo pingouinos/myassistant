@@ -27,7 +27,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
 | Your avatar | Language (FR / EN), automatic Google Tasks sync, **Help** (this guide, also with the **?** key) and **What's new**. |
 
-Below the header, the **Kanban / Gantt / Graph / Dashboard tabs** switch view; the chosen view is remembered in your browser. To the right of the tabs, in the Kanban only: the **subtask display** (collapsed, expanded or as separate cards) and the **sort** (by priority, by due date or in manual order).
+Below the header, the **Kanban / List / Gantt / Graph / Dashboard tabs** switch view; the chosen view is remembered in your browser. To the right of the tabs, in the Kanban only: the **subtask display** (collapsed, expanded or as separate cards) and the **sort** (by priority, by due date or in manual order).
 
 ### Loading and saving
 
@@ -129,6 +129,23 @@ To **step into a task** (see its direct children as cards, like a list), filter 
 - **Priority**: P0 at the top.
 - **Due date**: the nearest at the top.
 - **Manual order**: the order of the tasks in the project, the same as in the Gantt grid, where you change it by dragging rows.
+
+## The List view
+
+The **List** view shows every task of the project in a table, including those not on the plan: title, status, priority, owners, due date (the end for a task on the plan), tags and “On the plan”. It follows the search and the Filters. Clicking a row opens its card.
+
+- **Tree**: without a sort, subtasks sit under their parent; ▾ folds a branch.
+- **Sort**: clicking a column title sorts the list flat (the parent is shown next to the title); a second click reverses it, a third one goes back to the tree.
+- **Multiple selection**: tick rows, or tick one row then another with Shift to take the whole range; the header box takes every row shown. Esc clears the selection.
+
+As soon as a row is ticked, a bar appears at the bottom of the screen to change every ticked task at once:
+
+- **Status**, **Priority**: the same value for all.
+- **Owners**, **Tags**: **Add** or **Remove** a person or a tag, without touching the others. The counter shows how many ticked tasks already have it. New owners get the usual e-mail.
+- **Due**: a date, or clear it. Tasks on the plan keep theirs: it is their end, change it in the Gantt.
+- **Delete**: the ticked tasks and their subtasks go to the trash; “Undo” brings them back.
+
+The selection stays after an action, so you can chain another one. Readers see the list without checkboxes.
 
 ## Searching and filtering
 

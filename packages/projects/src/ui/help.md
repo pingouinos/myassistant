@@ -27,7 +27,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
 | Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
 
-Sous l'en-tête, les **onglets Kanban / Gantt / Graphe / Tableau de bord** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
+Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
 
 ### Chargement et enregistrement
 
@@ -129,6 +129,23 @@ Pour **entrer dans une tâche** (voir ses enfants directs en cartes, comme une l
 - **Priorité** : P0 en haut.
 - **Échéance** : la plus proche en haut.
 - **Ordre manuel** : l'ordre des tâches dans le projet, le même que dans la grille du Gantt, où on le change en glissant les lignes.
+
+## La vue Liste
+
+La vue **Liste** montre toutes les tâches du projet dans un tableau, y compris celles qui ne sont pas au planning : titre, statut, priorité, responsables, échéance (la fin pour une tâche au planning), tags et « Au planning ». Elle suit la recherche et les Filtres. Un clic sur une ligne ouvre sa fiche.
+
+- **Arborescence** : sans tri, les sous-tâches sont sous leur parente ; ▾ replie une branche.
+- **Tri** : un clic sur un titre de colonne trie la liste à plat (la parente est rappelée à côté du titre) ; un deuxième clic inverse, un troisième revient à l'arborescence.
+- **Sélection multiple** : coche des lignes, ou coche une ligne puis une autre avec Maj pour prendre toute la plage ; la case d'en-tête prend toutes les lignes affichées. Échap désélectionne.
+
+Dès qu'une ligne est cochée, une barre apparaît en bas de l'écran pour changer toutes les tâches cochées d'un coup :
+
+- **Statut**, **Priorité** : la même valeur pour toutes.
+- **Responsables**, **Tags** : **Ajouter** ou **Retirer** une personne ou un tag, sans toucher aux autres. Le compteur indique combien de tâches cochées l'ont déjà. Les nouveaux responsables reçoivent l'e-mail habituel.
+- **Échéance** : une date, ou l'effacer. Les tâches au planning gardent la leur : c'est leur fin, à changer dans le Gantt.
+- **Supprimer** : les tâches cochées et leurs sous-tâches vont dans la corbeille ; « Annuler » les remet.
+
+La sélection reste après une action, pour en enchaîner une autre. Les lecteurs voient la liste sans cases à cocher.
 
 ## Rechercher et filtrer
 

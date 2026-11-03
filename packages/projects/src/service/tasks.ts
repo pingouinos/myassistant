@@ -382,6 +382,80 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
   return res;
 }
 
+// --- Actions groupées (vue Liste) ----------------------------------------------
+
+/** Champs qu'une action groupée peut changer : les autres passent par la fiche. */
+const BULK_FIELDS = ['state', 'priority', 'owners', 'tags', 'due'] as const;
+/** Garde-fou : une sélection plus grande vient d'une erreur, pas d'un geste. */
+export const BULK_MAX = 500;
+
+export interface BulkChange { id: string; input: TaskInput }
+
+export interface BulkUpdate {
+  tasks: TaskPayload[];
+  /** Cartes au planning dont l'échéance n'a pas changé : leur fin fait foi, elle se règle dans le Gantt. */
+  plannedKept: number;
+  notified?: string[];
+  unnotified?: string[];
+  mailAuthError?: string;
+}
+
+/**
+ * Plusieurs cartes en une écriture : statut, priorité, responsables, tags ou
+ * échéance, chacune avec sa propre saisie (le client calcule les ajouts et
+ * retraits de tags et de responsables carte par carte). Une carte au planning
+ * garde son échéance, qui suit sa fin. Comme la fiche : Activité, tâche
+ * Google liée cochée ou décochée, e-mail aux nouveaux responsables.
+ */
+export function updateTasks(code: unknown, changes: BulkChange[], space?: Space): BulkUpdate {
+  const list = Array.isArray(changes) ? changes : [];
+  if (list.length > BULK_MAX) throw new Error(`Trop de cartes à la fois (${BULK_MAX} au plus).`);
+  const { p, workbookId } = editable(code);
+  const template = inTemplates(space);
+  const owned: Array<{ before: OwnerPerson[]; task: TaskEntity }> = [];
+  const res = withLock(workbookId, (): BulkUpdate => {
+    const repo = tasksRepo(workbookId, template);
+    const byId = new Map(repo.findAll().map(t => [t.id, t] as [string, TaskEntity]));
+    const by = me();
+    let plannedKept = 0;
+    const patches: Array<{ id: string } & Partial<TaskEntity>> = [];
+    const log: Array<{ taskId: string; change: FieldChange }> = [];
+    const seen = new Set<string>();
+    list.forEach(c => {
+      const id = String((c && c.id) || '');
+      const current = byId.get(id);
+      if (!current) throw new Error('Tâche introuvable : rechargez la page.');
+      if (seen.has(id)) return;
+      seen.add(id);
+      const input: TaskInput = {};
+      const has = (k: string) => !!c.input && Object.prototype.hasOwnProperty.call(c.input, k);
+      BULK_FIELDS.forEach(k => { if (has(k)) (input as Record<string, unknown>)[k] = (c.input as Record<string, unknown>)[k]; });
+      if (has('due') && current.inPlanning) { delete input.due; plannedKept++; }
+      const patch = inputToPatch(input);
+      if (!Object.keys(patch).length) return;
+      patches.push({ id, ...patch, updatedBy: by });
+      trackedChanges(current, patch).forEach(change => log.push({ taskId: id, change }));
+    });
+    const updated = patches.length ? repo.updateMany(patches) : [];
+    updated.forEach(u => {
+      const current = byId.get(u.id) as TaskEntity;
+      if (isDone(u.state) !== isDone(current.state)) pushLinkedDone(u, isDone(u.state));
+      if (!template && patches.some(x => x.id === u.id && x.ownerPeople !== undefined)) owned.push({ before: ownersOf(current), task: u });
+    });
+    logChanges(workbookId, log);
+    return { tasks: updated.map(toPayload), plannedKept };
+  });
+  const mails: OwnerMails = { sent: [], unsent: [] };
+  owned.forEach(o => {
+    if (mails.authError) return;
+    const m = notifyNewOwners(p, o.before, o.task);
+    m.sent.forEach(n => { if (mails.sent.indexOf(n) < 0) mails.sent.push(n); });
+    if (m.authError) { mails.authError = m.authError; mails.unsent = m.unsent; }
+  });
+  reportMails(res, mails);
+  return res;
+}
+
 // --- Séries (tâches récurrentes, D-033) ----------------------------------------
 
 /** La copie d'un modèle ne reprend pas la récurrence (model/templates.ts) : un modèle n'en porte pas. */
@@ -567,6 +641,36 @@ export function deleteTask(code: unknown, id: string, keepGoogle = false, space?
     if (keepGoogle) return { ids, googleTasksDeleted: 0, googleTasksLeft: [] };
     const google = removeLinkedTasks(tasks.filter(t => ids.indexOf(t.id) >= 0));
     return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
+  });
+}
+
+/**
+ * Supprime plusieurs cartes d'un coup, chacune avec sa branche, comme
+ * `deleteTask` (une carte déjà dans la branche d'une autre sélectionnée suit
+ * sa parente). Chaque carte retirée a sa propre entrée de corbeille.
+ */
+export function deleteTasks(code: unknown, ids: string[], space?: Space): TaskDeletion & { roots: string[] } {
+  const asked = (Array.isArray(ids) ? ids : []).map(String);
+  if (asked.length > BULK_MAX) throw new Error(`Trop de cartes à la fois (${BULK_MAX} au plus).`);
+  const { workbookId } = editable(code);
+  return withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId, inTemplates(space));
+    const { tasks, tree } = loadTree(repo);
+    asked.forEach(id => { if (!tree.byId.has(id)) throw new Error('Tâche introuvable : rechargez la page.'); });
+    const removed = new Set<string>();
+    const roots: string[] = [];
+    // Les parentes d'abord : leurs sous-tâches sélectionnées partent avec elles.
+    asked.slice().sort((a, b) => depthOf(tree, a) - depthOf(tree, b)).forEach(id => {
+      if (removed.has(id)) return;
+      roots.push(id);
+      [id].concat(descendants(tree, id).map(d => d.id)).forEach(x => removed.add(x));
+    });
+    const all = Array.from(removed);
+    const by = me();
+    if (all.length) repo.updateMany(all.map(x => ({ id: x, status: 'deleted' as const, updatedBy: by })));
+    logChanges(workbookId, roots.map(id => ({ taskId: id, change: { field: 'deleted', before: '', after: String(1 + descendants(tree, id).length) } })));
+    const google = removeLinkedTasks(tasks.filter(t => removed.has(t.id)));
+    return { ids: all, roots, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
   });
 }
 

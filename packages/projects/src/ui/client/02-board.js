@@ -395,13 +395,14 @@ function drillParent() {
 function render() {
   if (!board) return;
   if (currentView === 'gantt') renderGantt();
+  else if (currentView === 'list') renderList();
   else if (currentView === 'network') renderNetwork();
   else if (currentView === 'dashboard') renderDashboard();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (view !== 'gantt' && view !== 'network' && view !== 'dashboard') view = 'kanban';
+  if (['list', 'gantt', 'network', 'dashboard'].indexOf(view) < 0) view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   if (!EMBED) {
@@ -410,10 +411,12 @@ function switchView(view, force) {
   }
   updateEmbedLink();
   document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
+  document.getElementById('btnListView').classList.toggle('active', view === 'list');
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
   document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
   document.getElementById('btnDashboardView').classList.toggle('active', view === 'dashboard');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
+  document.getElementById('listView').hidden = view !== 'list';
   document.getElementById('ganttView').hidden = view !== 'gantt';
   document.getElementById('networkView').hidden = view !== 'network';
   document.getElementById('dashboardView').hidden = view !== 'dashboard';
@@ -423,6 +426,7 @@ function switchView(view, force) {
   if (view !== 'gantt' && ganttMounted) unmountGantt();
   if (view !== 'network' && networkMounted) unmountNetwork();
   if (view !== 'dashboard' && dashboardMounted) unmountDashboard();
+  if (view !== 'list') unmountList();
   render();
 }
 

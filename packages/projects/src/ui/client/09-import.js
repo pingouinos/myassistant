@@ -67,7 +67,7 @@ function openImport() {
   document.getElementById('importText').value = '';
   const source = document.getElementById('importSource');
   source.value = '';
-  source.placeholder = t('import.sourcePlaceholder', { date: shortDate(todayIso()) });
+  source.placeholder = t('import.sourcePlaceholder', { date: titleDate(todayIso()) });
   document.getElementById('importSourceUrl').value = '';
   fillImportParents();
   renderImportPreview();
@@ -82,7 +82,7 @@ function closeImport() {
 }
 
 /** 03/11/2026 : la date du jour comme on l'écrit dans un titre de réunion. */
-function shortDate(iso) {
+function titleDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
   if (!m) return iso || '';
   return currentLang === 'fr' ? `${m[3]}/${m[2]}/${m[1]}` : `${m[2]}/${m[3]}/${m[1]}`;
