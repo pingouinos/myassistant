@@ -1,0 +1,37 @@
+/* Vue « Tableau de bord » de projects : voir dashboard.js. Classes en pd-. */
+
+.dashboard-view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pd-root { padding: 12px 20px 24px; }
+.pd-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 0.85rem; }
+.pd-toolbar select { border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; background: #fff; font-size: 0.85rem; }
+.pd-filtered { color: #6b7280; font-style: italic; }
+
+.pd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.pd-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; min-width: 0; }
+.pd-wide { grid-column: 1 / -1; }
+.pd-card-title { font-size: 0.85rem; color: #6b7280; font-weight: 600; margin-bottom: 10px; }
+.pd-kpi-value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.pd-kpi-sub { font-size: 0.78rem; color: #6b7280; margin-top: 4px; }
+.pd-bad { color: #dc2626; }
+
+.pd-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr minmax(150px, auto); align-items: center; gap: 10px; margin: 8px 0; font-size: 0.85rem; }
+.pd-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-label i { font-weight: 400; color: #6b7280; }
+.pd-stack { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: #f3f4f6; }
+.pd-stack span { display: block; height: 100%; }
+.pd-muted { color: #6b7280; }
+.pd-late { color: #dc2626; font-size: 0.78rem; }
+.pd-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.75rem; color: #6b7280; margin-top: 10px; }
+.pd-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.pd-hint, .pd-empty { font-size: 0.75rem; color: #6b7280; font-style: italic; margin-top: 6px; }
+
+@media (max-width: 800px) {
+  .pd-root { padding: 12px 16px 20px; }
+  .pd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-row { grid-template-columns: 1fr; gap: 4px; }
+}

@@ -334,6 +334,8 @@ const STRINGS = {
     'gantt.unavailable': 'Le Gantt n\'a pas pu se charger (bibliothèque bloquée ?).',
     'view.network': 'Graphe',
     'view.networkTitle': 'Dépendances entre les tâches au planning, chemin critique en rouge',
+    'view.dashboard': 'Tableau de bord',
+    'view.dashboardTitle': 'Compteurs et avancement groupé, pour préparer un rapport',
     'gtasks.pushed': '{count} envoyée(s) dans Google Tasks.',
     'gtasks.inbox': '{count} tâche(s) à trier.',
     'inbox.title': 'À trier',
@@ -702,6 +704,8 @@ const STRINGS = {
     'gantt.unavailable': 'The Gantt could not load (library blocked?).',
     'view.network': 'Graph',
     'view.networkTitle': 'Dependencies between planned tasks, critical path in red',
+    'view.dashboard': 'Dashboard',
+    'view.dashboardTitle': 'Counters and grouped progress, to prepare a report',
     'gtasks.pushed': '{count} sent to Google Tasks.',
     'gtasks.inbox': '{count} task(s) to sort.',
     'inbox.title': 'To sort',
@@ -778,6 +782,7 @@ function setLang(lang) {
   fillStateSelect();
   if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
   if (networkMounted) unmountNetwork(); // le graphe aussi
+  if (dashboardMounted) unmountDashboard(); // et le tableau de bord
   if (board) { renderSpace(); renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }

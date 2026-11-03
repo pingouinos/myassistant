@@ -107,6 +107,7 @@ let currentView = 'kanban';
 let templateSpace = false;
 let ganttMounted = false;
 let networkMounted = false;
+let dashboardMounted = false;
 let draggedId = null;
 /** Cartes dépliées une à une en mode replié (clic sur le compteur). */
 const openedCards = new Set();
@@ -345,7 +346,7 @@ function queryParam(rows) {
 function viewUrl(view, gantt, embed) {
   const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
   if (!base || !currentCode) return '';
-  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view]];
+  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view === 'dashboard' ? 'tableau' : view]];
   const g = gantt || {};
   if (view === 'gantt') {
     if (URL_ZOOMS[g.zoom]) p.push(['zoom', URL_ZOOMS[g.zoom]]);
@@ -463,6 +464,7 @@ function openProject(code, initial) {
   }
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
   if (networkMounted) unmountNetwork();
+  if (dashboardMounted) unmountDashboard();
   clearFilters();
   if (initial) {
     filters.search = initial.search;
@@ -533,6 +535,8 @@ function setTemplateSpace(on) {
   templateSpace = on;
   if (ganttMounted) unmountGantt();
   if (networkMounted) unmountNetwork();
+  if (dashboardMounted) unmountDashboard();
+  if (on && currentView === 'dashboard') switchView('kanban'); // les modèles n'ont pas de tableau de bord
   viewedVersion = null;
   comparedVersion = null;
   vh.open = false;
@@ -553,6 +557,7 @@ function showEmpty(message, buttons) {
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
   document.getElementById('networkView').hidden = true;
+  document.getElementById('dashboardView').hidden = true;
   const box = document.getElementById('emptyState');
   box.classList.remove('setup');
   box.innerHTML = `<p>${escapeHtml(message)}</p>`;

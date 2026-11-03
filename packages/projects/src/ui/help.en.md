@@ -1,6 +1,6 @@
 # User guide
 
-MyAssistant Projects brings a project's action tracking and its planning together in a single task list. The same cards show as a **Kanban**, a **Gantt** and a **dependency graph**, and your tasks sync with **Google Tasks**.
+MyAssistant Projects brings a project's action tracking and its planning together in a single task list. The same cards show as a **Kanban**, a **Gantt** and a **dependency graph**, with a **dashboard** to prepare your reports, and your tasks sync with **Google Tasks**.
 
 > This guide opens from the **Help** entry of your avatar menu, at the top right, or with the **?** key (outside text fields). It ships with the application: it describes the version you are using.
 
@@ -23,7 +23,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 | Magnifier | Opens the advanced search (conditions combined with AND / OR). |
 | Subtask display | Kanban only: collapsed, expanded or as separate cards. |
 | Sort | Kanban only: by priority, by due date or in manual order. |
-| Kanban / Gantt / Graph | Switches view. The chosen view is remembered in your browser. |
+| Kanban / Gantt / Graph / Dashboard | Switches view. The chosen view is remembered in your browser. |
 | Google Tasks | Syncs your Google Tasks, then shows what just arrived. Hidden if you are not an editor of any project. |
 | + New card | Creates a card. |
 | 📥 To sort | Google Tasks that have no project yet. |
@@ -280,6 +280,15 @@ The **Graph** view shows the planned tasks and their links, like the MS Project 
 - Clicking a node opens the card.
 - **Draw a link** (if you edit the project): drag from a task to its successor, then choose the type and lag, as in the Gantt. Duplicate links, loops and links between a task and its parent are refused. You can draw several links in a row; **Esc** or clicking the button again stops drawing.
 - Clicking an **arrow** opens the card of the following task with its **Dependencies** section expanded: that is where you change the type or lag, or remove the link. For a dotted link, it is the card of the task that holds the link, sometimes the parent task.
+
+## The dashboard
+
+The **Dashboard** view sums up the project's progress, to prepare a report. It is read-only and follows the search and the advanced search: filter on a lot or a tag to get the dashboard of that part of the project.
+
+- It counts tasks **without subtasks** (a parent task is only the sum of its children), excluding occurrences of recurring tasks. With a filter, a task counts if it or one of its parent tasks matches.
+- The **counters** give the open, done, late, and blocked or waiting tasks. A task is **late** when it is not done and its due date, or failing that its planned end, has passed.
+- **Progress by…** shows one bar per group, split by state, with the share of tasks done (not weighted by duration) and the number of late tasks.
+- **Group by** picks the groups: *Tag*, *Parent task (top level)*, *Owner*, *Priority*, or a list-type custom field. Tags and fields also apply to the subtasks of the card that holds them. A task with several tags or owners counts in each. Your browser remembers the setting, for each project.
 
 ## Recurring tasks
 

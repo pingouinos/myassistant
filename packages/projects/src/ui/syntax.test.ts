@@ -6,6 +6,8 @@ import adminSource from './admin.js?raw';
 import ganttSource from './gantt.js?raw';
 // @ts-ignore
 import networkSource from './network.js?raw';
+// @ts-ignore
+import dashboardSource from './dashboard.js?raw';
 
 const clientSource = readClient();
 
@@ -14,7 +16,8 @@ const clientSource = readClient();
 // « Chargement… ». new Function analyse la source sans l'exécuter.
 describe('page scripts', () => {
   const sources: Record<string, unknown> = {
-    'client.js': clientSource, 'admin.js': adminSource, 'gantt.js': ganttSource, 'network.js': networkSource
+    'client.js': clientSource, 'admin.js': adminSource, 'gantt.js': ganttSource, 'network.js': networkSource,
+    'dashboard.js': dashboardSource
   };
   Object.keys(sources).forEach(name => it(`${name} parses`, () => {
     expect(() => new Function(String(sources[name]))).not.toThrow();

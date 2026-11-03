@@ -2088,6 +2088,7 @@ body.embed main { height: 100vh; padding: 6px; }
 
 .templates-banner .link-btn { color: #92400e; font-weight: 600; }
 
+body.templates-space #btnDashboardView,
 body.templates-space #btnSyncToolbar,
 body.templates-space #inboxButton,
 body.templates-space .pg-btn[data-pg-action="versions"] {

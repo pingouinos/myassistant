@@ -7,6 +7,7 @@
 <style>/*__CSS__*/</style>
 <style>/*__GANTT_CSS__*/</style>
 <style>/*__NETWORK_CSS__*/</style>
+<style>/*__DASHBOARD_CSS__*/</style>
 <style>/*__HELP_CSS__*/</style>
 </head>
 <body>
@@ -44,6 +45,7 @@
       <button id="btnKanbanView" class="active" data-view="kanban">Kanban</button>
       <button id="btnGanttView" data-view="gantt">Gantt</button>
       <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
+      <button id="btnDashboardView" data-view="dashboard" data-i18n="view.dashboard" data-i18n-title="view.dashboardTitle"></button>
     </div>
 
     <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
@@ -111,6 +113,7 @@
   <div id="kanbanView" class="kanban-board"></div>
   <div id="ganttView" class="gantt-view" hidden></div>
   <div id="networkView" class="network-view" hidden></div>
+  <div id="dashboardView" class="dashboard-view" hidden></div>
 </main>
 
 <!-- Détail d'une carte, à la ClickUp : champs à gauche, Activité à droite. -->
@@ -461,6 +464,7 @@
 <script>/*__BOOT__*/</script>
 <script>/*__GANTT_JS__*/</script>
 <script>/*__NETWORK_JS__*/</script>
+<script>/*__DASHBOARD_JS__*/</script>
 <script>/*__JS__*/</script>
 </body>
 </html>
