@@ -18,7 +18,7 @@ import { MAX_DEPTH, TaskNode, buildTree, depthOf } from '../model/tree';
 import { beyondPushHorizon, isOccurrenceMark } from '../model/recurrence';
 import { OpenedProject, SessionInfo, openProject, session } from './workspace';
 import { withLock } from './sheets';
-import { addComment, loadTree, logChanges, tasksRepo, today } from './tasks';
+import { addComment, loadTree, logChanges, notifyWatchers, tasksRepo, today } from './tasks';
 import {
   createTaskList, insertGoogleTask, patchGoogleTask, readListTasks, readTaskLists, removeGoogleTask, setGoogleDone, tasksAccount
 } from './google-tasks';
@@ -243,6 +243,7 @@ export function syncGoogleTasks(): TasksSyncResult {
     const user = p.users.find(u => u.email === account);
     const owner = { name: (user && user.name) || account, email: account };
     let googleUpdates: Array<{ listId: string; taskId: string; done: boolean }> = [];
+    let closedRows: TaskEntity[] = [];
     const planFor = (rows: TaskEntity[]) =>
       planProjectSync({ projectCode: code, account, tasks: google, byList: matches.byList, rows: rows.map(lite), elsewhere: taken(code), outListId: outListId() });
     try {
@@ -273,6 +274,7 @@ export function syncGoogleTasks(): TasksSyncResult {
         if (list.length) repo.updateMany(list);
 
         const closed = plan.appUpdates.filter(u => u.done).map(u => u.id);
+        closedRows = rows.filter(r => closed.indexOf(r.id) >= 0 && r.status !== 'deleted' && !isDone(r.state));
         logChanges(p.entry.workbookId, log);
 
         // Les sourceId pris ici ne peuvent plus être importés dans un autre projet.
@@ -285,6 +287,14 @@ export function syncGoogleTasks(): TasksSyncResult {
       });
     } catch (e) {
       errors.push(`${p.entry.name} : ${(e as Error).message}`);
+    }
+    // Cochée dans Google Tasks : les observateurs sont prévenus depuis le compte qui synchronise, sans réclamer l'autorisation.
+    if (closedRows.length) {
+      try {
+        notifyWatchers(p, closedRows, true);
+      } catch (e) {
+        console.warn(`${p.entry.name} : observateurs non prévenus (${(e as Error).message})`);
+      }
     }
     googleUpdates.forEach(u => {
       try {

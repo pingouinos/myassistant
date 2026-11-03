@@ -56,6 +56,7 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Priority | P0 critical, P1 high, P2 normal (default), P3 low. |
 | Dates | **Start → Due date**, picked in a calendar: click the start then the due date, or use a shortcut (Today, Tomorrow, End of week, Next week, In 2 weeks, End of month). The start is optional. The project's non-working days are greyed out and the duration shows in working days. In the plan, the range becomes the Gantt bar; a milestone has a single date. **Repeat…** leads to the recurrence. |
 | Owners | One or more people, looked up in the Google directory (name or e-mail). An unknown name can be added as free text with Enter. A person you add receives an e-mail (see below). |
+| Watchers | Directory people to e-mail when the card moves to **Done** (see below). **Follow** adds or removes you. |
 | Tags | Project tags. A tag you type that does not exist yet is added to the project. |
 | Parent card | **Move…** link next to the card's path, at the top of the card: moves the card (and its subtasks) under another one. Only parents that keep the branch within six levels are offered. |
 | Recurrence | **Repeat the task**, or **Repeat…** in the dates calendar: repeats the task (see [Recurring tasks](#recurring-tasks)). |
@@ -79,6 +80,15 @@ Google Tasks cannot assign a task to another person, so the application tells th
 - The occurrences of a recurring task take the series' owners without an e-mail: only the series' one is sent.
 - The "e-mail sent to …" message confirms the sending. A failed sending does not prevent the save.
 - The first time, Google may ask for your consent for the application to send e-mails from your account. A yellow banner then shows an **Allow sending e-mails** button: it opens Google's screen in a new tab. Accept, then save the card again (remove the owner and add them back) so the e-mail goes out. You do not need to be an editor of the script.
+
+### Telling watchers when a card is done
+
+A card's **Watchers** get an e-mail when it moves to **Done**: who finished it, its last comment and an **Open the card** button. Nothing else is sent to them (no date change, no comment).
+
+- The e-mail is sent from the account of the person who closes the card, never to themselves. A card ticked in Google Tasks tells its watchers at the next sync, from the syncing account.
+- Several cards closed at once (List view): one e-mail per watcher, listing them all.
+- A watcher need not be a project member: the e-mail tells them to ask for access to open the card. They are not added to the project.
+- The card's Activity shows who was told. Only directory people (with an address) can be watchers.
 
 ### Activity
 

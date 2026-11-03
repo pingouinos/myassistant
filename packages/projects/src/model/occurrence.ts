@@ -46,6 +46,7 @@ export function occurrenceOf(
     customFields: series.customFields ? { ...series.customFields } : null,
     template: false,
     activeFields: (series.activeFields || []).slice(),
+    watchers: series.watchers ? series.watchers.slice() : null,
     createdBy: by,
     updatedBy: by,
     status: 'active'

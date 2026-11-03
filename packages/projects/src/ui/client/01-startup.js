@@ -509,7 +509,7 @@ function loadBoard(showSpinner) {
 function setBoard(b) {
   board = b;
   tree = buildTree(board.tasks);
-  board.tasks.forEach(task => (task.owners || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
+  board.tasks.forEach(task => (task.owners || []).concat(task.watchers || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;
   document.getElementById('viewTabs').hidden = false;

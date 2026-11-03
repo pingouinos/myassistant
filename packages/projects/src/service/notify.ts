@@ -399,3 +399,81 @@ export function sendAssignment(a: Assignment): void {
   const m = assignmentMessage(a);
   MailApp.sendEmail({ to: a.to, subject: m.subject, body: m.text, htmlBody: m.html, name: 'MyAssistant-Projects' });
 }
+
+// --- Carte terminée : e-mail aux observateurs -----------------------------------
+
+export interface CompletedCard {
+  taskId: string;
+  title: string;
+  /** Dernier commentaire de la carte, vide s'il n'y en a pas. */
+  lastComment: string;
+  lastCommentBy: string;
+}
+
+export interface Completion {
+  to: string;
+  /** Nom (ou adresse) de qui a terminé les cartes ; l'e-mail part de son compte. */
+  byName: string;
+  projectCode: string;
+  projectName: string;
+  projectColor?: string;
+  /** Cartes terminées d'un même geste que suit le destinataire (une seule le plus souvent). */
+  cards: CompletedCard[];
+  appUrl: string;
+  /** Le destinataire peut-il ouvrir le projet ? Sinon l'e-mail le lui dit. */
+  hasAccess: boolean;
+}
+
+/** Commentaire trop long : coupé, l'e-mail n'est qu'un aperçu. */
+const COMMENT_MAX = 400;
+const clip = (s: string): string => (s.length > COMMENT_MAX ? s.slice(0, COMMENT_MAX - 1).trimEnd() + '…' : s);
+
+/** Sujet et corps (texte et HTML), en français, comme « Carte confiée ». */
+export function completionMessage(c: Completion): { subject: string; text: string; html: string } {
+  const one = c.cards.length === 1;
+  const subject = one
+    ? `[MyAssistant] « ${c.cards[0].title} » est terminée`
+    : `[MyAssistant] ${c.cards.length} cartes terminées dans « ${c.projectName} »`;
+  const noAccess = `Vous n'êtes pas membre de ce projet : demandez l'accès à ${c.byName} ou à un administrateur pour ouvrir les cartes.`;
+  const cardText = (k: CompletedCard): string => {
+    const link = cardLink(c.appUrl, c.projectCode, k.taskId);
+    return [
+      one ? '' : `• ${k.title}`,
+      k.lastComment ? `Dernier commentaire${k.lastCommentBy ? ' de ' + k.lastCommentBy : ''} : ${clip(k.lastComment)}` : '',
+      link && c.hasAccess ? 'Ouvrir la carte : ' + link : ''
+    ].filter(Boolean).join('\n');
+  };
+  const intro = one
+    ? `${c.byName} a terminé la carte « ${c.cards[0].title} » du projet « ${c.projectName} » (${c.projectCode}), que vous suivez.`
+    : `${c.byName} a terminé ${c.cards.length} cartes que vous suivez dans le projet « ${c.projectName} » (${c.projectCode}).`;
+  const text = ['Bonjour,', intro, ...c.cards.map(cardText), c.hasAccess ? '' : noAccess].filter(Boolean).join('\n\n');
+  const cardHtml = (k: CompletedCard): string => {
+    const link = cardLink(c.appUrl, c.projectCode, k.taskId);
+    const title = one ? '' : `<div style="font-weight:bold;margin:0 0 4px">${pill('Terminée', '#216e4e')} ${esc(k.title)}</div>`;
+    const comment = k.lastComment
+      ? `<div style="margin:6px 0 0;padding:8px 12px;border-left:3px solid #dcdfe4;color:#44546f;white-space:pre-wrap">${esc(clip(k.lastComment))}`
+        + (k.lastCommentBy ? `<div style="margin-top:4px;font-size:12px;color:#626f86">— ${esc(k.lastCommentBy)}</div>` : '') + `</div>`
+      : '';
+    const open = link && c.hasAccess ? (one ? button('Ouvrir la carte', link) : `<div style="margin:6px 0 0"><a href="${esc(link)}" style="color:#0c66e4">Ouvrir la carte</a></div>`) : '';
+    return `<div style="margin:0 0 14px">${title}${comment}${open}</div>`;
+  };
+  const body = `<p style="margin:0 0 12px">${esc(one ? `${c.byName} a terminé cette carte du projet, que vous suivez :` : intro)}</p>`
+    + projectChip(c.projectName, c.projectCode, c.projectColor || '')
+    + (one ? `<p style="margin:0 0 8px">${pill('Terminée', '#216e4e')}</p>` : '')
+    + c.cards.map(cardHtml).join('')
+    + (c.hasAccess ? '' : `<p style="margin:14px 0 0;padding:10px 12px;background:#fff7d6;border-radius:6px;color:#7f5f01">${esc(noAccess)}</p>`);
+  const html = layout({
+    eyebrow: one ? 'Carte terminée' : 'Cartes terminées',
+    title: one ? c.cards[0].title : c.projectName,
+    body,
+    footer: [`Envoyé depuis MyAssistant-Projects par ${c.byName}, parce que vous êtes observateur de ${one ? 'cette carte' : 'ces cartes'}.`],
+    help: helpLink(c.appUrl)
+  });
+  return { subject, text, html };
+}
+
+/** Envoie l'e-mail depuis le compte de la personne connectée (ou de la synchro qui a clos les cartes). */
+export function sendCompletion(c: Completion): void {
+  const m = completionMessage(c);
+  MailApp.sendEmail({ to: c.to, subject: m.subject, body: m.text, htmlBody: m.html, name: 'MyAssistant-Projects' });
+}

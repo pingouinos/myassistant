@@ -56,6 +56,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Priorité | P0 critique, P1 haute, P2 normale (par défaut), P3 basse. |
 | Dates | **Début → Échéance**, choisis dans un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Aujourd'hui, Demain, Fin de semaine, Semaine prochaine, Dans 2 semaines, Fin du mois). Le début est facultatif. Les jours non travaillés du projet sont grisés et la durée s'affiche en jours travaillés. Au planning, la plage devient la barre du Gantt ; un jalon n'a qu'une date. **Répéter…** mène à la récurrence. |
 | Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. Une personne que tu ajoutes reçoit un e-mail (voir plus bas). |
+| Observateurs | Personnes de l'annuaire à prévenir par e-mail quand la carte passe à **Done** (voir plus bas). **Me suivre** t'ajoute ou te retire. |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
 | Carte parente | Lien **Déplacer…** à côté du chemin de la carte, en haut de la fiche : déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
 | Récurrence | **Répéter la tâche**, ou **Répéter…** dans le calendrier des dates : répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
@@ -79,6 +80,15 @@ Google Tasks ne permet pas d'assigner une tâche à une autre personne : l'appli
 - Les occurrences d'une tâche récurrente reprennent les porteurs de la série sans e-mail : seul celui de la série part.
 - Le message « e-mail envoyé à … » confirme l'envoi. Un envoi qui échoue n'empêche pas l'enregistrement.
 - La première fois, Google peut demander ton accord pour que l'application envoie des e-mails depuis ton compte. Un bandeau jaune apparaît alors avec le bouton **Autoriser l'envoi d'e-mails** : il ouvre l'écran Google dans un nouvel onglet. Accepte, puis enregistre de nouveau la carte (retire le porteur puis remets-le) pour que l'e-mail parte. Pas besoin d'être éditeur du script.
+
+### Prévenir des observateurs à la clôture
+
+Les **Observateurs** d'une carte reçoivent un e-mail quand elle passe à **Done** : qui l'a terminée, son dernier commentaire et un bouton **Ouvrir la carte**. Rien d'autre ne leur est envoyé (ni changement de date, ni commentaire).
+
+- L'e-mail part du compte de la personne qui termine la carte, jamais vers elle-même. Une carte cochée dans Google Tasks prévient ses observateurs à la synchro suivante, depuis le compte qui synchronise.
+- Plusieurs cartes terminées d'un coup (vue Liste) : un seul e-mail par observateur, qui les liste toutes.
+- Un observateur peut ne pas être membre du projet : l'e-mail lui dit qu'il doit demander l'accès pour ouvrir la carte. Il n'est pas ajouté au projet.
+- L'Activité de la carte indique qui a été prévenu. Seules les personnes de l'annuaire (avec une adresse) peuvent être observateurs.
 
 ### L'Activité
 

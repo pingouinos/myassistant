@@ -64,6 +64,8 @@ export interface TaskEntity extends Entity {
   template: boolean;
   /** Champs personnalisés affichés sur la carte (ids) ; vide = tous. Repris d'un modèle. */
   activeFields: string[];
+  /** Observateurs : personnes prévenues par e-mail quand la carte passe à Done (JSON, comme ownerPeople). */
+  watchers: OwnerPerson[] | null;
   createdBy: string;
   updatedBy: string;
 }
@@ -100,6 +102,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   customFields: { column: 'customFields', type: 'json', autoCreate: true },
   template: { column: 'template', type: 'boolean', autoCreate: true },
   activeFields: { column: 'activeFields', type: 'stringArray', autoCreate: true },
+  watchers: { column: 'watchers', type: 'json', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
@@ -116,6 +119,8 @@ export interface TaskPayload {
   state: string;
   priority: string;
   owners: OwnerPerson[];
+  /** Observateurs, prévenus à la clôture de la carte. */
+  watchers: OwnerPerson[];
   tags: string[];
   inPlanning: boolean;
   start: string;
@@ -191,6 +196,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     state: normalizeState(e.state),
     priority: e.priority || DEFAULT_PRIORITY,
     owners: ownersOf(e),
+    watchers: cleanOwners(e.watchers || []),
     tags: e.tags || [],
     inPlanning: !!e.inPlanning,
     start: normalizeDueDate(e.start),
@@ -252,6 +258,8 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
     patch.ownerPeople = people;
     patch.owner = ownerText(people);
   }
+  // Un observateur sans adresse ne pourrait pas être prévenu : il n'est pas gardé.
+  if (has('watchers')) patch.watchers = cleanOwners(input.watchers || []).filter(p => !!p.email);
   if (has('tags')) patch.tags = (input.tags || []).map(t => String(t).trim()).filter(Boolean);
   if (has('start')) patch.start = isoOrEmpty(input.start);
   if (has('end')) patch.end = isoOrEmpty(input.end);

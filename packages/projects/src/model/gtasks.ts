@@ -237,6 +237,7 @@ export function importedTask(task: GoogleTaskLite, owner: OwnerPerson, order: nu
     customFields: null,
     template: false,
     activeFields: [],
+    watchers: null,
     createdBy: owner.email,
     updatedBy: owner.email,
     status: 'active'
