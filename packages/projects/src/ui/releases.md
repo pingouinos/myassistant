@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 3 novembre 2026
 
+- **Kanban plus large** : sur un grand écran, les colonnes s'élargissent pour occuper toute la largeur. (#289)
 - **Changer de projet** : un clic sur le nom du projet ouvre la liste de tes projets, avec une recherche par nom ou code, tes projets récents en tête, ton rôle sur chacun et un lien « Gérer les projets ». (#288)
 - **Tableau de bord : suivi par tag et copie en image** : un bloc liste les tâches ouvertes qui portent les tags que tu suis (risques, demandes de support…), avec leur dernier commentaire. Chaque bloc, ou tout le tableau de bord, se copie en image pour tes slides ; si le navigateur refuse la copie, l'image est téléchargée. (#287)
 - **Tableau de bord : Comparer à et jalons** : choisis « Il y a 7 jours » ou une version figée du Gantt. Chaque compteur montre son écart, chaque barre son évolution en points, et « Terminées » ce qui a été fini depuis. Un nouveau bloc **Jalons** donne, pour chaque jalon, sa date prévue, sa date actuelle et sa dérive, dont la part subie. (#286)
