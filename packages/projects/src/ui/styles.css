@@ -1221,7 +1221,10 @@ main { padding: 12px 12px 0; }
 }
 
 .kanban-col {
-  flex: 0 0 272px;
+  /* Les colonnes se partagent la largeur de l'écran, sans descendre sous 272px ni dépasser 420px. */
+  flex: 1 1 272px;
+  min-width: 272px;
+  max-width: 420px;
   max-height: 100%;
   height: auto;
   background: var(--trello-list);
