@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 3 November 2026
 
+- **Dashboard: Compare with and milestones**: pick “7 days ago” or a frozen Gantt version. Each counter shows its change, each bar its change in points, and “Done” what was finished since. A new **Milestones** block gives each milestone's planned date, current date and slip, including the pushed part. (#286)
 - **View tabs**: Kanban, Gantt, Graph and Dashboard move to a tab bar below the header, which fits on one line again. The Kanban's subtask display and sort sit to the right of these tabs. (#285)
 - **Dashboard**: a new view, next to the Kanban, the Gantt and the graph, sums up the project's progress to prepare a report. It shows the open, done, late and blocked tasks, then one progress bar per group. **Group by** picks the groups (tag, parent task, owner, priority or custom field). The view follows the search. (#284)
 - **Attach an existing task as a subtask**: in a card, the subtask field also offers the project's existing tasks; picking one moves it under this card, with its subtasks. Enter still creates a new subtask. (#283)
