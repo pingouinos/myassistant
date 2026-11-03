@@ -20,6 +20,10 @@ import networkCss from './ui/network.css';
 // @ts-ignore
 import networkJs from './ui/network.js';
 // @ts-ignore
+import dashboardCss from './ui/dashboard.css';
+// @ts-ignore
+import dashboardJs from './ui/dashboard.js';
+// @ts-ignore
 import adminHtml from './ui/admin.html';
 // @ts-ignore
 import adminCss from './ui/admin.css';
@@ -169,8 +173,10 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     .replace('/*__CSS__*/', () => String(pageCss))
     .replace('/*__GANTT_CSS__*/', () => String(ganttCss))
     .replace('/*__NETWORK_CSS__*/', () => String(networkCss))
+    .replace('/*__DASHBOARD_CSS__*/', () => String(dashboardCss))
     .replace('/*__GANTT_JS__*/', () => String(ganttJs))
     .replace('/*__NETWORK_JS__*/', () => String(networkJs))
+    .replace('/*__DASHBOARD_JS__*/', () => String(dashboardJs))
     .replace('/*__JS__*/', () => String(pageJs))
     // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
     .replace('/*__BOOT__*/', bootJs);

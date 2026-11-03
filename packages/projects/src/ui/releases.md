@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 3 novembre 2026
 
+- **Tableau de bord** : une nouvelle vue, à côté du Kanban, du Gantt et du graphe, résume l'avancement du projet pour préparer un rapport. Elle affiche les tâches ouvertes, terminées, en retard et bloquées, puis une barre d'avancement par groupe. **Regrouper par** choisit les groupes (tag, tâche parente, responsable, priorité ou champ personnalisé). La vue suit la recherche. (#284)
 - **Rattacher une tâche existante comme sous-tâche** : dans la fiche d'une carte, le champ des sous-tâches propose aussi les tâches existantes du projet ; en choisir une la range sous cette carte, avec ses sous-tâches. Entrée crée toujours une nouvelle sous-tâche. (#283)
 
 ## 2 novembre 2026

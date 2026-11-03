@@ -1,6 +1,6 @@
 # Guide d'utilisation
 
-MyAssistant Projects réunit le suivi des actions et le planning d'un projet dans une seule liste de tâches. Les mêmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des dépendances**, et tes tâches se synchronisent avec **Google Tasks**.
+MyAssistant Projects réunit le suivi des actions et le planning d'un projet dans une seule liste de tâches. Les mêmes cartes se voient en **Kanban**, en **Gantt** et en **graphe des dépendances**, avec un **tableau de bord** pour préparer tes rapports, et tes tâches se synchronisent avec **Google Tasks**.
 
 > Ce guide s'ouvre depuis l'entrée **Aide** du menu de ton avatar, en haut à droite, ou avec la touche **?** du clavier (hors saisie). Il est livré avec l'application : il décrit la version que tu utilises.
 
@@ -23,7 +23,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
 | Affichage des sous-tâches | Kanban seulement : repliées, dépliées ou en cartes séparées. |
 | Tri | Kanban seulement : par priorité, par échéance ou dans l'ordre manuel. |
-| Kanban / Gantt / Graphe | Change de vue. La vue choisie est retenue dans ton navigateur. |
+| Kanban / Gantt / Graphe / Tableau de bord | Change de vue. La vue choisie est retenue dans ton navigateur. |
 | Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es éditeur d'aucun projet. |
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
@@ -280,6 +280,15 @@ La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagra
 - Un clic sur un nœud ouvre la fiche de la carte.
 - **Tracer un lien** (si tu modifies le projet) : glisse d'une tâche vers sa tâche suivante, puis choisis le type et le décalage, comme dans le Gantt. Les liens en double, les boucles et les liens entre une tâche et sa parente sont refusés. On peut enchaîner plusieurs liens ; **Échap** ou un nouveau clic sur le bouton arrête le tracé.
 - Un clic sur une **flèche** ouvre la fiche de la tâche suivante, rubrique **Dépendances** dépliée : c'est là qu'on change le type ou le décalage, ou qu'on retire le lien. Pour un lien en pointillé, c'est la fiche de la tâche qui porte le lien, parfois la tâche parente.
+
+## Le tableau de bord
+
+La vue **Tableau de bord** résume l'avancement du projet, pour préparer un rapport. Elle est en lecture seule et suit la recherche et la recherche avancée : filtre sur un lot ou un tag pour obtenir le tableau de bord de cette partie du projet.
+
+- On compte les tâches **sans sous-tâche** (une tâche parente n'est que la somme de ses enfants), hors occurrences de tâches récurrentes. Avec un filtre, une tâche compte si elle ou l'une de ses tâches parentes est trouvée.
+- Les **compteurs** donnent les tâches ouvertes, terminées, en retard et bloquées ou en attente. Une tâche est **en retard** si elle n'est pas terminée et que son échéance, ou à défaut sa fin au planning, est passée.
+- **Avancement par…** montre une barre par groupe, découpée par état, avec la part des tâches terminées (sans pondération par la durée) et le nombre de tâches en retard.
+- **Regrouper par** choisit les groupes : *Tag*, *Tâche parente (1er niveau)*, *Responsable*, *Priorité*, ou un champ personnalisé de type liste. Tags et champs valent aussi pour les sous-tâches de la carte qui les porte. Une tâche à plusieurs tags ou responsables compte dans chacun. Le réglage est retenu par ton navigateur, pour chaque projet.
 
 ## Tâches récurrentes
 

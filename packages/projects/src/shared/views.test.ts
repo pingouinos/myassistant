@@ -7,6 +7,8 @@ describe('normalizeView', () => {
     expect(normalizeView('kanban')).toBe('kanban');
     expect(normalizeView('graphe')).toBe('network');
     expect(normalizeView('network')).toBe('network');
+    expect(normalizeView('Tableau')).toBe('dashboard');
+    expect(normalizeView('dashboard')).toBe('dashboard');
   });
 
   it('ignores anything else', () => {

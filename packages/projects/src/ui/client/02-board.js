@@ -396,11 +396,12 @@ function render() {
   if (!board) return;
   if (currentView === 'gantt') renderGantt();
   else if (currentView === 'network') renderNetwork();
+  else if (currentView === 'dashboard') renderDashboard();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (view !== 'gantt' && view !== 'network') view = 'kanban';
+  if (view !== 'gantt' && view !== 'network' && view !== 'dashboard') view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   if (!EMBED) {
@@ -411,14 +412,17 @@ function switchView(view, force) {
   document.getElementById('btnKanbanView').classList.toggle('active', view === 'kanban');
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
   document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
+  document.getElementById('btnDashboardView').classList.toggle('active', view === 'dashboard');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
   document.getElementById('ganttView').hidden = view !== 'gantt';
   document.getElementById('networkView').hidden = view !== 'network';
+  document.getElementById('dashboardView').hidden = view !== 'dashboard';
   // Les réglages propres au Kanban n'ont pas de sens dans le Gantt ni le graphe.
   document.getElementById('subtaskMode').hidden = view !== 'kanban';
   document.getElementById('sortSelect').hidden = view !== 'kanban';
   if (view !== 'gantt' && ganttMounted) unmountGantt();
   if (view !== 'network' && networkMounted) unmountNetwork();
+  if (view !== 'dashboard' && dashboardMounted) unmountDashboard();
   render();
 }
 
@@ -704,3 +708,26 @@ function unmountNetwork() {
   networkMounted = false;
 }
 
+// --- Tableau de bord --------------------------------------------------------------
+
+/** Compteurs et avancement groupé ; suit la recherche et la recherche avancée, en lecture seule. */
+function renderDashboard() {
+  const D = window.ProjectsDashboard;
+  const box = document.getElementById('dashboardView');
+  if (!D) { box.textContent = t('gantt.unavailable'); return; }
+  if (!dashboardMounted) {
+    D.mount(box, { lang: currentLang, storageKey: 'projects.dashboard.groupBy.' + currentCode });
+    dashboardMounted = true;
+  }
+  let keep = null;
+  if (hasActiveFilters()) {
+    keep = {};
+    board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
+  }
+  D.render(board, keep);
+}
+
+function unmountDashboard() {
+  if (window.ProjectsDashboard) window.ProjectsDashboard.unmount();
+  dashboardMounted = false;
+}
