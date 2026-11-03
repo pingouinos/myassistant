@@ -46,3 +46,13 @@
 .pd-link { cursor: pointer; }
 .pd-link:hover td { background: #f9fafb; }
 .pd-done td:first-child { color: #6b7280; }
+.pd-card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pd-spacer { flex: 1; }
+.pd-copy { border: 1px solid #bfdbfe; background: #fff; color: #2563eb; border-radius: 6px; padding: 3px 8px; font-size: 0.75rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.pd-copy:hover { background: #eff6ff; }
+.pd-copy:disabled { cursor: default; color: #16a34a; border-color: #bbf7d0; }
+.pd-toolbar .pd-copy { padding: 5px 10px; font-size: 0.82rem; }
+.pd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.pd-chip { border: 1px solid #d1d5db; background: #fff; color: #6b7280; border-radius: 999px; padding: 2px 10px; font-size: 0.75rem; cursor: pointer; }
+.pd-chip.on { background: #4b5563; border-color: #4b5563; color: #fff; font-weight: 600; }
+.pd-comment { color: #374151; max-width: 420px; }

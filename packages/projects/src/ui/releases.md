@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 3 novembre 2026
 
+- **Tableau de bord : suivi par tag et copie en image** : un bloc liste les tâches ouvertes qui portent les tags que tu suis (risques, demandes de support…), avec leur dernier commentaire. Chaque bloc, ou tout le tableau de bord, se copie en image pour tes slides ; si le navigateur refuse la copie, l'image est téléchargée. (#287)
 - **Tableau de bord : Comparer à et jalons** : choisis « Il y a 7 jours » ou une version figée du Gantt. Chaque compteur montre son écart, chaque barre son évolution en points, et « Terminées » ce qui a été fini depuis. Un nouveau bloc **Jalons** donne, pour chaque jalon, sa date prévue, sa date actuelle et sa dérive, dont la part subie. (#286)
 - **Onglets de vues** : Kanban, Gantt, Graphe et Tableau de bord passent dans une barre d'onglets sous l'en-tête, qui tient de nouveau sur une ligne. L'affichage des sous-tâches et le tri du Kanban sont à droite de ces onglets. (#285)
 - **Tableau de bord** : une nouvelle vue, à côté du Kanban, du Gantt et du graphe, résume l'avancement du projet pour préparer un rapport. Elle affiche les tâches ouvertes, terminées, en retard et bloquées, puis une barre d'avancement par groupe. **Regrouper par** choisit les groupes (tag, tâche parente, responsable, priorité ou champ personnalisé). La vue suit la recherche. (#284)

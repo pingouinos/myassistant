@@ -15,6 +15,8 @@ interface DashboardMap {
   pastBoard(board: unknown, changes: unknown[], since: string, known?: Record<string, boolean>): { tasks: Array<Record<string, unknown>>; today: string };
   doneSince(board: unknown, past: unknown, keep: Record<string, boolean> | null): number;
   deltas(now: Result, past: Result, done: number): { counters: Record<string, number>; groups: Record<string, { percent: number; done: number; isNew: boolean }> };
+  defaultWatched(board: unknown): string[];
+  watchList(board: unknown, keep: Record<string, boolean> | null, watched: string[]): Array<{ id: string; tags: string[]; due: string; late: boolean }>;
   milestones(board: unknown, keep: Record<string, boolean> | null, baseline: unknown[] | null, G: unknown): Milestone[];
   groupOptions(board: unknown): Array<{ id: string; name?: string }>;
 }
@@ -180,5 +182,27 @@ describe('dashboard comparison', () => {
       ['m3', null, 0, true, false]
     ]);
     expect(D.milestones(b, null, null, G).map(m => m.shift)).toEqual([null, null, null]);
+  });
+});
+
+describe('dashboard followed tags', () => {
+  it('suggests risk / support / decision tags by default', () => {
+    expect(D.defaultWatched(board([], { tags: [{ name: 'Risque' }, { name: 'SI' }, { name: 'Support DSI' }, { name: 'Décision' }] })))
+      .toEqual(['risque', 'support dsi', 'décision']);
+  });
+
+  it('lists open tasks with a followed tag, in filter scope, by deadline', () => {
+    const b = board([
+      task('lot', '', { tags: [] }),
+      task('r1', 'lot', { tags: ['Risque'], due: '2026-11-20' }),
+      task('r2', '', { tags: ['risque', 'SI'], due: '2026-11-01' }),
+      task('r3', '', { tags: ['Risque'], state: 'Done' }),
+      task('s1', '', { tags: ['Support'] }),
+      task('x', '', { tags: ['SI'] })
+    ]);
+    expect(D.watchList(b, null, ['risque', 'support']).map(w => [w.id, w.tags, w.late])).toEqual([
+      ['r2', ['risque'], true], ['r1', ['Risque'], false], ['s1', ['Support'], false]
+    ]);
+    expect(D.watchList(b, { lot: true }, ['risque']).map(w => w.id)).toEqual(['r1']);
   });
 });

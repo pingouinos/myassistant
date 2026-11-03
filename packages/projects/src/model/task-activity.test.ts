@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inputToPatch, isLocked, normalizeState, toPayload, trackedChanges, TaskEntity } from './task';
-import { changesSince, sortActivity, ActivityItem } from './activity';
+import { changesSince, lastComments, sortActivity, ActivityItem } from './activity';
 
 describe('inputToPatch', () => {
   it('only returns fields that were sent', () => {
@@ -73,5 +73,15 @@ describe('changesSince', () => {
     ];
     expect(changesSince(items, '2026-10-27T00:00:00Z').map(i => i.field + '@' + i.at.slice(0, 10))).toEqual(['state@2026-10-30', 'end@2026-11-02']);
     expect(changesSince(items, '')).toEqual([]);
+  });
+});
+
+describe('lastComments', () => {
+  it('keeps the latest non-empty comment of each task', () => {
+    const c = (taskId: string, at: string, text: string, kind: 'comment' | 'change' = 'comment'): ActivityItem =>
+      ({ id: taskId + at, taskId, at, by: 'a@x', kind, field: '', before: '', after: '', text, edited: false });
+    const out = lastComments([c('T1', '2026-11-02T00:00:00Z', 'récent'), c('T1', '2026-10-01T00:00:00Z', 'ancien'), c('T2', '2026-11-03T00:00:00Z', ''), c('T3', '2026-11-03T00:00:00Z', 'x', 'change')]);
+    expect(Object.keys(out)).toEqual(['T1']);
+    expect(out.T1.text).toBe('récent');
   });
 });

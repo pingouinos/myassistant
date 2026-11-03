@@ -10,7 +10,7 @@ import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
   inputToPatch, isDone, isLocked, ownersOf, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
-import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, changesSince, sortActivity, toItem } from '../model/activity';
+import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, changesSince, lastComments, LastComment, sortActivity, toItem } from '../model/activity';
 import { SlipFacts, slipFacts } from '../model/slips';
 import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
@@ -581,6 +581,12 @@ export function listSlipFacts(code: unknown, since: string, until: string): Reco
 export function listDashboardChanges(code: unknown, since: string): ActivityItem[] {
   const p = openProject(code);
   return changesSince(activityRepo(p.entry.workbookId).findAll().map(toItem), String(since || ''));
+}
+
+/** Tableau de bord : dernier commentaire de chaque tâche du projet. */
+export function listLastComments(code: unknown): Record<string, LastComment> {
+  const p = openProject(code);
+  return lastComments(activityRepo(p.entry.workbookId).findAll().map(toItem));
 }
 
 export function addComment(code: unknown, taskId: string, text: string, space?: Space): ActivityItem {

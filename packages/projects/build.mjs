@@ -33,6 +33,7 @@ const footerFunctions = [
   'function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }',
   'function api_listSlipFacts(code, since, until) { return App.api.listSlipFacts(code, since, until); }',
   'function api_listDashboardChanges(code, since) { return App.api.listDashboardChanges(code, since); }',
+  'function api_listLastComments(code) { return App.api.listLastComments(code); }',
   'function api_addComment(code, taskId, text, space) { return App.api.addComment(code, taskId, text, space); }',
   'function api_editComment(code, id, text) { return App.api.editComment(code, id, text); }',
   'function api_deleteComment(code, id) { return App.api.deleteComment(code, id); }',
