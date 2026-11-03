@@ -29,25 +29,6 @@
       </svg><span class="filter-count" id="filterCount"></span>
     </button>
 
-    <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
-      <option value="collapsed" data-i18n="subtasks.collapsed"></option>
-      <option value="expanded" data-i18n="subtasks.expanded"></option>
-      <option value="separate" data-i18n="subtasks.separate"></option>
-    </select>
-
-    <select id="sortSelect" class="sort-select" data-i18n-title="sort.title">
-      <option value="priority" data-i18n="sort.priority"></option>
-      <option value="due" data-i18n="sort.due"></option>
-      <option value="order" data-i18n="sort.order"></option>
-    </select>
-
-    <div class="view-toggle">
-      <button id="btnKanbanView" class="active" data-view="kanban">Kanban</button>
-      <button id="btnGanttView" data-view="gantt">Gantt</button>
-      <button id="btnNetworkView" data-view="network" data-i18n="view.network" data-i18n-title="view.networkTitle"></button>
-      <button id="btnDashboardView" data-view="dashboard" data-i18n="view.dashboard" data-i18n-title="view.dashboardTitle"></button>
-    </div>
-
     <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
 
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
@@ -81,6 +62,27 @@
     </div>
   </div>
 </header>
+<nav class="view-tabs" id="viewTabs" hidden>
+  <div class="view-toggle" role="tablist">
+    <button id="btnKanbanView" class="active" data-view="kanban" role="tab"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2.5" width="3" height="11" rx=".8"/><rect x="6.5" y="2.5" width="3" height="7" rx=".8"/><rect x="11" y="2.5" width="3" height="9" rx=".8"/></svg><span>Kanban</span></button>
+    <button id="btnGanttView" data-view="gantt" role="tab"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h6M5 8h7M9 12h5"/></svg><span>Gantt</span></button>
+    <button id="btnNetworkView" data-view="network" role="tab" data-i18n-title="view.networkTitle"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="3.5" r="1.8"/><circle cx="12.5" cy="12.5" r="1.8"/><path d="M5.2 7.2l5.6-2.9M5.2 8.8l5.6 2.9"/></svg><span data-i18n="view.network"></span></button>
+    <button id="btnDashboardView" data-view="dashboard" role="tab" data-i18n-title="view.dashboardTitle"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V7.5M8 11V3.5M11.5 11V6"/></svg><span data-i18n="view.dashboard"></span></button>
+  </div>
+  <div class="view-tabs-tools">
+    <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
+      <option value="collapsed" data-i18n="subtasks.collapsed"></option>
+      <option value="expanded" data-i18n="subtasks.expanded"></option>
+      <option value="separate" data-i18n="subtasks.separate"></option>
+    </select>
+
+    <select id="sortSelect" class="sort-select" data-i18n-title="sort.title">
+      <option value="priority" data-i18n="sort.priority"></option>
+      <option value="due" data-i18n="sort.due"></option>
+      <option value="order" data-i18n="sort.order"></option>
+    </select>
+  </div>
+</nav>
 
 <div class="query-panel" id="queryPanel" hidden>
   <div class="filter-panel-head">

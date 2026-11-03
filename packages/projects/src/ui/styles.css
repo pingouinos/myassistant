@@ -223,7 +223,8 @@ main {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 58px);
+  /* Hauteur donnée par le flex du body : l'en-tête et les onglets de vues prennent le reste. */
+  min-height: 0;
 }
 
 .kanban-board {
@@ -2160,3 +2161,39 @@ body.templates-space .pg-btn[data-pg-action="versions"] {
 .tpl-del { font-size: 16px; padding: 0 8px; color: var(--text-muted, #64748b); }
 .tpl-del:hover { color: #dc2626; }
 .tpl-empty { margin: 8px 0; font-size: 13px; color: var(--text-muted, #64748b); font-style: italic; }
+
+/* Onglets de vues, sous l'en-tête ; à droite, les réglages propres à la vue (Kanban : sous-tâches, tri). */
+.view-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.view-tabs[hidden] { display: none; }
+.view-tabs .view-toggle { display: flex; gap: 2px; height: auto; border: none; border-radius: 0; overflow: visible; background: transparent; }
+.view-tabs .view-toggle button,
+.view-tabs .view-toggle button:hover,
+.view-tabs .view-toggle button.active {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.view-tabs .view-toggle button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.view-tabs .view-toggle button.active { color: #fff; font-weight: 600; border-bottom-color: #fff; }
+.view-tab-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.view-tabs-tools { display: flex; align-items: center; gap: 6px; margin-left: auto; padding: 4px 0; }
+body.embed .view-tabs { display: none; }
