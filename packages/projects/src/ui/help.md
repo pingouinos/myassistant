@@ -21,14 +21,13 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 |---|---|
 | Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |
 | Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
-| Affichage des sous-tâches | Kanban seulement : repliées, dépliées ou en cartes séparées. |
-| Tri | Kanban seulement : par priorité, par échéance ou dans l'ordre manuel. |
-| Kanban / Gantt / Graphe / Tableau de bord | Change de vue. La vue choisie est retenue dans ton navigateur. |
 | Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es éditeur d'aucun projet. |
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
 | Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
+
+Sous l'en-tête, les **onglets Kanban / Gantt / Graphe / Tableau de bord** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
 
 ### Chargement et enregistrement
 

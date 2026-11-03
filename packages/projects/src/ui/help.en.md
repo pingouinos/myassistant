@@ -21,14 +21,13 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 |---|---|
 | Search | Filters cards on their title and description as you type. |
 | Magnifier | Opens the advanced search (conditions combined with AND / OR). |
-| Subtask display | Kanban only: collapsed, expanded or as separate cards. |
-| Sort | Kanban only: by priority, by due date or in manual order. |
-| Kanban / Gantt / Graph / Dashboard | Switches view. The chosen view is remembered in your browser. |
 | Google Tasks | Syncs your Google Tasks, then shows what just arrived. Hidden if you are not an editor of any project. |
 | + New card | Creates a card. |
 | 📥 To sort | Google Tasks that have no project yet. |
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
 | Your avatar | Language (FR / EN), automatic Google Tasks sync, **Help** (this guide, also with the **?** key) and **What's new**. |
+
+Below the header, the **Kanban / Gantt / Graph / Dashboard tabs** switch view; the chosen view is remembered in your browser. To the right of the tabs, in the Kanban only: the **subtask display** (collapsed, expanded or as separate cards) and the **sort** (by priority, by due date or in manual order).
 
 ### Loading and saving
 

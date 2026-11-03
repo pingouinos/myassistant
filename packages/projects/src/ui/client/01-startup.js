@@ -510,6 +510,7 @@ function setBoard(b) {
   board.tasks.forEach(task => (task.owners || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;
+  document.getElementById('viewTabs').hidden = false;
   document.getElementById('btnNewTask').hidden = !canEdit();
   renderSpace();
   const badge = document.getElementById('roleBadge');
@@ -554,6 +555,7 @@ function setLoading(on) {
 function showEmpty(message, buttons) {
   setLoading(false);
   document.getElementById('boardTools').hidden = true;
+  document.getElementById('viewTabs').hidden = true;
   document.getElementById('kanbanView').hidden = true;
   document.getElementById('ganttView').hidden = true;
   document.getElementById('networkView').hidden = true;
