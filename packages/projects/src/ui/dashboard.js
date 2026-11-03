@@ -8,6 +8,8 @@
 //     listVersions(),    // Promise<VersionInfo[]> : versions figées du projet
 //     loadCompare(ref),  // ref = 'week' ou id de version → Promise<{ since, label,
 //                        //   baseline: BaselineTask[] | null, changes: ActivityItem[] }>
+//     watchKey,          // clé du navigateur où retenir les tags suivis (par projet)
+//     loadComments(),    // Promise<{ taskId: { at, by, text } }> : dernier commentaire
 //     onOpen(id)         // ouvre la fiche d'une tâche
 //   });
 //   window.ProjectsDashboard.render(board, keep);  // keep = {id: true} des tâches trouvées
@@ -34,7 +36,13 @@
 //   (état, dates, place) et en écartant les tâches créées depuis ; les
 //   compteurs et les barres affichent l'écart. Les jalons comparent leur date
 //   à celle de la version (ou du projet reconstitué) ; la part « subie » vient
-//   du Gantt (ProjectsGanttMap.slipEntries : poussée par une précédente).
+//   du Gantt (ProjectsGanttMap.slipEntries : poussée par une précédente) ;
+// - « Suivi par tag » : les tâches ouvertes portant un des tags choisis
+//   (risques, demandes de support…), parentes comprises, avec leur dernier
+//   commentaire ;
+// - « Copier en image » : chaque bloc (ou tout le tableau) est capturé par
+//   html2canvas, copié dans le presse-papiers, ou téléchargé en PNG quand le
+//   navigateur refuse la copie.
 //
 // Ce fichier est inséré tel quel dans la page (loader "text" d'esbuild), il
 // n'est pas un module.
@@ -313,7 +321,45 @@
     });
   }
 
+  /** Tags suivis par défaut : ceux qui parlent de risques, de support ou de décisions. */
+  var WATCH_HINT = /risque|risk|support|d[ée]cision|alerte|escalad/i;
+
+  function defaultWatched(board) {
+    return (board.tags || []).map(function (t) { return String(t.name).trim(); })
+      .filter(function (n) { return WATCH_HINT.test(n); })
+      .map(function (n) { return n.toLowerCase(); });
+  }
+
+  /**
+   * Tâches ouvertes portant un des tags suivis (noms en minuscules), dans le
+   * périmètre des filtres, hors modèles et occurrences ; triées par échéance.
+   */
+  function watchList(board, keep, watched) {
+    var set = {};
+    (watched || []).forEach(function (n) { set[String(n).toLowerCase()] = true; });
+    var ix = index(board);
+    var inScope = function (t) { return !keep || [t].concat(ix.ancestors(t)).some(function (a) { return !!keep[a.id]; }); };
+    return (board.tasks || []).filter(function (t) {
+      if (t.state === 'Done' || t.occurrence || !inScope(t)) return false;
+      return (t.tags || []).some(function (n) { return set[String(n).toLowerCase()]; });
+    }).map(function (t) {
+      return {
+        id: t.id, title: t.title, state: t.state,
+        tags: (t.tags || []).filter(function (n) { return set[String(n).toLowerCase()]; }),
+        owners: (t.owners || []).map(function (o) { return o.name || o.email; }),
+        due: deadline(t), late: isLate(t, board.today || '')
+      };
+    }).sort(function (a, b) {
+      if (a.due === b.due) return a.title.localeCompare(b.title);
+      if (!a.due) return 1;
+      if (!b.due) return -1;
+      return a.due < b.due ? -1 : 1;
+    });
+  }
+
   root.ProjectsDashboardMap = {
+    defaultWatched: defaultWatched,
+    watchList: watchList,
     compute: compute,
     groupOptions: groupOptions,
     isLate: isLate,
@@ -354,6 +400,11 @@
       milestones: 'Jalons', msNone: 'Aucun jalon au planning.', msName: 'Jalon', msBase: 'Prévu', msVs: 'comparés à {label}', msNow: 'Actuel', msShift: 'Dérive',
       days: '{sign}{n} j', inherited: 'dont {n} j subis', msAdded: 'ajouté', msDone: 'atteint',
       msHint: 'Dérive en jours calendaires. « Subis » : jours où le jalon a été poussé par une tâche précédente.',
+      watch: 'Suivi par tag', watchHint: 'Choisis les tags à suivre (risques, demandes de support, décisions…) : leurs tâches ouvertes s\'affichent ici.',
+      watchNone: 'Aucune tâche ouverte avec ces tags.', wTitle: 'Sujet', wTags: 'Tag', wOwner: 'Responsable', wState: 'État', wDue: 'Échéance', wComment: 'Dernier commentaire',
+      watchChipTitle: 'Suivre ou non ce tag (retenu dans ce navigateur, pour ce projet)',
+      copy: 'Copier en image', copyAll: 'Copier tout en image', copied: 'Copiée ✓', downloaded: 'Image téléchargée ✓', copyFailed: 'Copie impossible',
+      copyTitle: 'Copie ce bloc en image, à coller dans une slide ou un mail (téléchargée si le navigateur refuse la copie)',
       'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé'
     },
     en: {
@@ -376,6 +427,11 @@
       milestones: 'Milestones', msNone: 'No planned milestone.', msName: 'Milestone', msBase: 'Planned', msVs: 'compared with {label}', msNow: 'Current', msShift: 'Slip',
       days: '{sign}{n} d', inherited: 'incl. {n} d pushed', msAdded: 'added', msDone: 'reached',
       msHint: 'Slip in calendar days. “Pushed”: days the milestone was pushed by a predecessor.',
+      watch: 'Followed tags', watchHint: 'Pick the tags to follow (risks, support requests, decisions…): their open tasks show here.',
+      watchNone: 'No open task with these tags.', wTitle: 'Subject', wTags: 'Tag', wOwner: 'Owner', wState: 'State', wDue: 'Due', wComment: 'Last comment',
+      watchChipTitle: 'Follow this tag or not (remembered in this browser, for this project)',
+      copy: 'Copy as image', copyAll: 'Copy all as image', copied: 'Copied ✓', downloaded: 'Image downloaded ✓', copyFailed: 'Copy failed',
+      copyTitle: 'Copies this block as an image, to paste into a slide or an email (downloaded if the browser refuses the copy)',
       'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done'
     }
   };
@@ -414,6 +470,13 @@
     return groupBy.indexOf('field:') === 0 ? t('none.field') : t('none.' + groupBy);
   }
 
+  /** Tags suivis retenus (null : jamais choisis, les tags « risque / support » du projet servent alors). */
+  function readWatched(key) {
+    var raw = stored(key);
+    if (raw === null) return null;
+    try { var list = JSON.parse(raw); return Array.isArray(list) ? list.map(String) : null; } catch (e) { return null; }
+  }
+
   function mount(container, opts) {
     unmount();
     opts = opts || {};
@@ -428,6 +491,9 @@
       // Par défaut : la semaine écoulée, l'horizon d'un point hebdomadaire.
       compare: compare === null ? 'week' : compare,
       versions: [],
+      watchKey: opts.watchKey || '',
+      watched: readWatched(opts.watchKey),
+      comments: null,
       cmp: null,
       board: null,
       keep: null
@@ -450,6 +516,23 @@
       }
     });
     rootEl.addEventListener('click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('[data-pd-tag]') : null;
+      if (chip) {
+        var name = chip.getAttribute('data-pd-tag');
+        var list = watchedNow().slice();
+        var at = list.indexOf(name);
+        if (at >= 0) list.splice(at, 1); else list.push(name);
+        state.watched = list;
+        store(state.watchKey, JSON.stringify(list));
+        draw();
+        return;
+      }
+      var copyBtn = e.target && e.target.closest ? e.target.closest('[data-pd-copy]') : null;
+      if (copyBtn) {
+        var target = copyBtn.getAttribute('data-pd-copy') === 'all' ? state.root.querySelector('.pd-grid') : copyBtn.closest('.pd-card');
+        copyImage(target, copyBtn);
+        return;
+      }
       var row = e.target && e.target.closest ? e.target.closest('[data-pd-task]') : null;
       if (row && state.opts.onOpen) state.opts.onOpen(row.getAttribute('data-pd-task'));
     });
@@ -467,6 +550,7 @@
     if (!state) return;
     // Un nouveau tableau (après une modification) : les écarts sont relus en arrière-plan.
     if (state.board && board !== state.board && state.cmp) state.cmp.stale = true;
+    if (state.board && board !== state.board && state.comments) state.comments.stale = true;
     state.board = board;
     state.keep = keep || null;
     draw();
@@ -540,8 +624,8 @@
   }
 
   function milestonesCard(list, cmpData, sinceText) {
-    var html = '<div class="pd-card pd-wide"><div class="pd-card-title">' + esc(t('milestones')) +
-      (cmpData ? ' <span class="pd-muted pd-title-note">· ' + esc(t('msVs', { label: cmpData.label })) + '</span>' : '') + '</div>';
+    var html = '<div class="pd-card pd-wide"><div class="pd-card-title"><span>' + esc(t('milestones')) +
+      (cmpData ? ' <span class="pd-muted pd-title-note">· ' + esc(t('msVs', { label: cmpData.label })) + '</span>' : '') + '</span>' + copyButton('card') + '</div>';
     if (!list.length) return html + '<p class="pd-empty">' + esc(t('msNone')) + '</p></div>';
     var withBase = !!cmpData;
     html += '<table class="pd-table"><thead><tr><th>' + esc(t('msName')) + '</th>' +
@@ -564,6 +648,95 @@
     });
     html += '</tbody></table>' + (withBase ? '<p class="pd-hint">' + esc(t('msHint')) + '</p>' : '') + '</div>';
     return html;
+  }
+
+  function watchedNow() {
+    return state.watched || (state.board ? defaultWatched(state.board) : []);
+  }
+
+  /** Derniers commentaires : lus une fois, relus quand le tableau change (même règle que les écarts). */
+  function comments() {
+    if (!state.opts.loadComments) return {};
+    var c = state.comments;
+    if (c && !c.stale) return c.data || {};
+    if (c && c.loading) return c.data || {};
+    var next = { loading: true, data: c ? c.data : null, stale: false };
+    state.comments = next;
+    var mine = state;
+    state.opts.loadComments().then(function (data) {
+      if (state !== mine || state.comments !== next) return;
+      next.loading = false;
+      next.data = data || {};
+      draw();
+    }, function () { next.loading = false; next.data = next.data || {}; });
+    return next.data || {};
+  }
+
+  function copyButton(which) {
+    return '<button type="button" class="pd-copy" data-pd-copy="' + which + '" title="' + esc(t('copyTitle')) + '">' + esc(t(which === 'all' ? 'copyAll' : 'copy')) + '</button>';
+  }
+
+  function flash(btn, text) {
+    var label = btn.textContent;
+    btn.textContent = text;
+    btn.disabled = true;
+    setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 2000);
+  }
+
+  /** Capture html2canvas → presse-papiers, sinon téléchargement PNG (cadre Apps Script sans droit de copie). */
+  function copyImage(el, btn) {
+    if (!el || !root.html2canvas) { flash(btn, t('copyFailed')); return; }
+    root.html2canvas(el, {
+      backgroundColor: '#ffffff', scale: 2, logging: false,
+      ignoreElements: function (n) { return n.classList && (n.classList.contains('pd-copy') || n.classList.contains('pd-chip-off')); }
+    }).then(function (canvas) {
+      canvas.toBlob(function (blob) {
+        if (!blob) { flash(btn, t('copyFailed')); return; }
+        var download = function () {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'tableau-de-bord.png';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+          flash(btn, t('downloaded'));
+        };
+        try {
+          if (navigator.clipboard && navigator.clipboard.write && root.ClipboardItem) {
+            navigator.clipboard.write([new root.ClipboardItem({ 'image/png': blob })]).then(function () { flash(btn, t('copied')); }, download);
+            return;
+          }
+        } catch (e) { /* ClipboardItem refusé : téléchargement */ }
+        download();
+      }, 'image/png');
+    }, function () { flash(btn, t('copyFailed')); });
+  }
+
+  function watchCard(board) {
+    var watched = watchedNow();
+    var on = {};
+    watched.forEach(function (n) { on[n] = true; });
+    var chips = (board.tags || []).map(function (tag) {
+      var key = String(tag.name).trim().toLowerCase();
+      var active = !!on[key];
+      return '<button type="button" class="pd-chip' + (active ? ' on' : ' pd-chip-off') + '" data-pd-tag="' + esc(key) + '" title="' + esc(t('watchChipTitle')) + '"' +
+        (active && tag.color ? ' style="background:' + esc(tag.color) + ';border-color:' + esc(tag.color) + '"' : '') + '>' + esc(tag.name) + '</button>';
+    }).join('');
+    var html = '<div class="pd-card pd-wide"><div class="pd-card-title"><span>' + esc(t('watch')) + '</span>' + copyButton('card') + '</div>' +
+      (chips ? '<div class="pd-chips">' + chips + '</div>' : '');
+    if (!watched.length) return html + '<p class="pd-empty">' + esc(t('watchHint')) + '</p></div>';
+    var list = watchList(board, state.keep, watched);
+    if (!list.length) return html + '<p class="pd-empty">' + esc(t('watchNone')) + '</p></div>';
+    var notes = comments();
+    html += '<table class="pd-table"><thead><tr><th>' + esc(t('wTitle')) + '</th><th>' + esc(t('wTags')) + '</th><th>' + esc(t('wOwner')) + '</th><th>' +
+      esc(t('wState')) + '</th><th>' + esc(t('wDue')) + '</th><th>' + esc(t('wComment')) + '</th></tr></thead><tbody>';
+    list.forEach(function (w) {
+      var c = notes[w.id];
+      html += '<tr class="pd-link" data-pd-task="' + esc(w.id) + '"><td>' + esc(w.title) + '</td><td>' + esc(w.tags.join(', ')) + '</td><td>' + esc(w.owners.join(', ')) +
+        '</td><td>' + esc(t('state.' + w.state)) + '</td><td' + (w.late ? ' class="pd-bad"' : '') + '>' + esc(shortDate(w.due)) + '</td><td class="pd-comment">' +
+        (c ? '<span class="pd-muted">' + esc(shortDate(c.at)) + ' :</span> ' + esc(c.text) : '<span class="pd-muted">—</span>') + '</td></tr>';
+    });
+    return html + '</tbody></table></div>';
   }
 
   function draw() {
@@ -596,15 +769,15 @@
       }).join('') + '</select></label>' + compareSelect() +
       (cmp && cmp.loading ? '<span class="pd-filtered">' + esc(t('cmp.loading')) + '</span>' : '') +
       (cmp && cmp.error ? '<span class="pd-filtered pd-bad">' + esc(t('cmp.error')) + '</span>' : '') +
-      (state.keep ? '<span class="pd-filtered">' + esc(t('filtered')) + '</span>' : '') + '</div>';
+      (state.keep ? '<span class="pd-filtered">' + esc(t('filtered')) + '</span>' : '') + '<span class="pd-spacer"></span>' + copyButton('all') + '</div>';
     html += '<div class="pd-grid">' +
       kpi(t('open'), c.open, t('openSub', { total: c.total }), '', d ? deltaLine(d.counters.open, sinceText, false) : '') +
       kpi(t('done'), c.done, t('doneSub', { percent: c.percent }), '', d ? '<div class="pd-kpi-delta"><b class="' + (d.counters.doneSince ? 'pd-good' : 'pd-muted') + '">' + esc(t('doneSince', { n: d.counters.doneSince, since: '' }).trim()) + '</b> ' + esc(sinceText) + '</div>' : '') +
       kpi(t('late'), c.late, t('lateSub'), c.late ? 'pd-bad' : '', d ? deltaLine(d.counters.late, sinceText, false) : '') +
       kpi(t('blocked'), c.blocked + c.waiting, t('blockedSub', { blocked: c.blocked, waiting: c.waiting }), c.blocked ? 'pd-bad' : '',
         d ? deltaLine(d.counters.blocked + d.counters.waiting, sinceText, false) : '');
-    html += '<div class="pd-card pd-wide"><div class="pd-card-title">' + esc(t('progress', { by: optionLabel(current).toLowerCase() })) +
-      (d ? ' <span class="pd-muted pd-title-note">· ' + esc(sinceText) + '</span>' : '') + '</div>';
+    html += '<div class="pd-card pd-wide"><div class="pd-card-title"><span>' + esc(t('progress', { by: optionLabel(current).toLowerCase() })) +
+      (d ? ' <span class="pd-muted pd-title-note">· ' + esc(sinceText) + '</span>' : '') + '</span>' + copyButton('card') + '</div>';
     if (!data.groups.length) html += '<p class="pd-empty">' + esc(t('empty')) + '</p>';
     data.groups.forEach(function (g) {
       html += '<div class="pd-row"><span class="pd-label" title="' + esc(g.none ? noneLabel(data.groupBy) : g.label) + '">' +
@@ -616,6 +789,7 @@
       return '<span><i style="background:' + STATE_COLORS[s] + '"></i>' + esc(t('state.' + s)) + '</span>';
     }).join('') + '</div><p class="pd-hint">' + esc(t('progressHint')) + ' ' + esc(t('scope')) + '</p></div>';
     html += milestonesCard(milestones(board, state.keep, baseline, root.ProjectsGanttMap), cmpData, sinceText);
+    html += watchCard(board);
     html += '</div>';
     state.root.innerHTML = html;
   }

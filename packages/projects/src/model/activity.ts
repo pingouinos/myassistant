@@ -87,3 +87,19 @@ export function changesSince(items: ActivityItem[], since: string): ActivityItem
     .filter(it => { const t = Date.parse(it.at || ''); return !isNaN(t) && t >= from; })
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
+
+export interface LastComment { at: string; by: string; text: string }
+
+/** Dernier commentaire de chaque tâche (le plus récent par date). */
+export function lastComments(items: ActivityItem[]): Record<string, LastComment> {
+  const out: Record<string, LastComment> = {};
+  const when: Record<string, number> = {};
+  items.forEach(it => {
+    if (it.kind !== 'comment' || !it.text) return;
+    const t = Date.parse(it.at || '');
+    if (isNaN(t) || (it.taskId in when && when[it.taskId] > t)) return;
+    when[it.taskId] = t;
+    out[it.taskId] = { at: it.at, by: it.by, text: it.text };
+  });
+  return out;
+}

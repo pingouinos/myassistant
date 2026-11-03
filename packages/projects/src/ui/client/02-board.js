@@ -721,6 +721,8 @@ function renderDashboard() {
       lang: currentLang,
       storageKey: 'projects.dashboard.groupBy.' + code,
       compareKey: 'projects.dashboard.compare.' + code,
+      watchKey: 'projects.dashboard.watch.' + code,
+      loadComments: () => run('listLastComments', code),
       listVersions: () => run('listVersions', code),
       loadCompare: ref => {
         const start = ref === 'week'
