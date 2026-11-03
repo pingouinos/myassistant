@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // Comme network.js, dashboard.js n'est pas un module : il expose sa partie pure sur l'objet global.
+import './gantt.js';
 import './dashboard.js';
 
 interface Group { key: string; label: string; none: boolean; total: number; done: number; late: number; percent: number; states: Record<string, number> }
@@ -8,8 +9,13 @@ interface Result {
   counters: { total: number; open: number; done: number; late: number; blocked: number; waiting: number; percent: number };
   groups: Group[];
 }
+interface Milestone { id: string; date: string; baseDate: string; shift: number | null; inherited: number; done: boolean; added: boolean }
 interface DashboardMap {
   compute(board: unknown, keep: Record<string, boolean> | null, groupBy: string): Result;
+  pastBoard(board: unknown, changes: unknown[], since: string, known?: Record<string, boolean>): { tasks: Array<Record<string, unknown>>; today: string };
+  doneSince(board: unknown, past: unknown, keep: Record<string, boolean> | null): number;
+  deltas(now: Result, past: Result, done: number): { counters: Record<string, number>; groups: Record<string, { percent: number; done: number; isNew: boolean }> };
+  milestones(board: unknown, keep: Record<string, boolean> | null, baseline: unknown[] | null, G: unknown): Milestone[];
   groupOptions(board: unknown): Array<{ id: string; name?: string }>;
 }
 
@@ -106,5 +112,73 @@ describe('dashboard groups', () => {
     expect(D.groupOptions(b).map(o => o.id)).toEqual(['tag', 'lot', 'owner', 'priority', 'field:F1']);
     expect(D.compute(b, null, 'field:F1').groups.map(x => x.label)).toEqual(['Réseau', 'Appli']);
     expect(D.compute(b, null, 'field:F2').groupBy).toBe('tag');
+  });
+});
+
+const G = (globalThis as unknown as { ProjectsGanttMap: unknown }).ProjectsGanttMap;
+const change = (taskId: string, field: string, before: string, after: string, at: string) => ({ taskId, kind: 'change', field, before, after, at, text: '' });
+
+describe('dashboard comparison', () => {
+  const since = '2026-10-27T08:00:00.000Z';
+
+  it('replays changes backwards and drops tasks created since', () => {
+    const b = board([
+      task('a', '', { state: 'Done', createdAt: '2026-10-01T00:00:00Z' }),
+      task('b', '', { state: 'Blocked', due: '2026-11-10', createdAt: '2026-10-01T00:00:00Z' }),
+      task('c', '', { createdAt: '2026-10-30T00:00:00Z' }),
+      task('m', '', { inPlanning: true, milestone: true, end: '2026-11-20', createdAt: '2026-10-01T00:00:00Z' })
+    ]);
+    const changes = [
+      change('a', 'state', 'In progress', 'Waiting', '2026-10-28T00:00:00Z'),
+      change('a', 'state', 'Waiting', 'Done', '2026-10-29T00:00:00Z'),
+      change('b', 'due', '2026-11-03', '2026-11-10', '2026-10-30T00:00:00Z'),
+      change('b', 'state', 'Not started', 'Blocked', '2026-10-20T00:00:00Z'),
+      change('m', 'inPlanning', 'non', 'oui', '2026-10-28T00:00:00Z')
+    ];
+    const past = D.pastBoard(b, changes, since);
+    const by = Object.fromEntries(past.tasks.map(x => [x.id, x]));
+    expect(Object.keys(by)).toEqual(['a', 'b', 'm']);
+    expect(by.a.state).toBe('In progress');
+    expect(by.b).toMatchObject({ state: 'Blocked', due: '2026-11-03' });
+    expect(by.m.inPlanning).toBe(false);
+    expect(past.today).toBe('2026-10-27');
+    expect(D.pastBoard(b, changes, since, { c: true }).tasks.map(x => x.id)).toEqual(['a', 'b', 'c', 'm']);
+    expect((b.tasks[0] as { state: string }).state).toBe('Done'); // le tableau courant n'est pas touché
+  });
+
+  it('gives counter and group deltas, and the tasks done since', () => {
+    const b = board([
+      task('a', '', { state: 'Done', tags: ['Infra'], createdAt: '2026-10-01T00:00:00Z' }),
+      task('b', '', { tags: ['Infra'], createdAt: '2026-10-01T00:00:00Z' }),
+      task('c', '', { state: 'Done', tags: ['Recette'], createdAt: '2026-10-30T00:00:00Z' })
+    ]);
+    const past = D.pastBoard(b, [change('a', 'state', 'Not started', 'Done', '2026-10-28T00:00:00Z')], since);
+    const now = D.compute(b, null, 'tag');
+    const d = D.deltas(now, D.compute(past, null, 'tag'), D.doneSince(b, past, null));
+    expect(d.counters).toMatchObject({ total: 1, done: 2, open: -1, doneSince: 2 });
+    expect(d.groups.infra).toEqual({ percent: 50, done: 1, isNew: false });
+    expect(d.groups.recette.isNew).toBe(true);
+  });
+
+  it('lists planned milestones with their slip against a baseline, pushed days included', () => {
+    const b = board([
+      task('p', '', { inPlanning: true, start: '2026-11-02', end: '2026-11-12' }),
+      task('m1', '', { inPlanning: true, milestone: true, start: '2026-11-13', end: '2026-11-13', dependencies: ['p'] }),
+      task('m2', '', { inPlanning: true, milestone: true, start: '2026-11-01', end: '2026-11-01', state: 'Done' }),
+      task('m3', '', { inPlanning: true, milestone: true, start: '2026-12-01', end: '2026-12-01' }),
+      task('off', '', { milestone: true, end: '2026-11-05' })
+    ], { maxDepth: 6, rollups: {} });
+    const baseline = [
+      { id: 'p', title: 'p', parentId: '', start: '2026-11-02', end: '2026-11-09', progress: 0, milestone: false },
+      { id: 'm1', title: 'm1', parentId: '', start: '2026-11-10', end: '2026-11-10', progress: 0, milestone: true },
+      { id: 'm2', title: 'm2', parentId: '', start: '2026-11-03', end: '2026-11-03', progress: 0, milestone: true }
+    ];
+    const list = D.milestones(b, null, baseline, G);
+    expect(list.map(m => [m.id, m.shift, m.inherited, m.added, m.done])).toEqual([
+      ['m2', -2, 0, false, true],
+      ['m1', 3, 3, false, false],
+      ['m3', null, 0, true, false]
+    ]);
+    expect(D.milestones(b, null, null, G).map(m => m.shift)).toEqual([null, null, null]);
   });
 });
