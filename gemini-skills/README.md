@@ -6,7 +6,7 @@ Chaque fichier contient le texte à coller dans les instructions du skill, préc
 
 | Fichier | Rôle |
 |---|---|
-| [extracteur-actions.md](extracteur-actions.md) | Extrait les actions et les décisions d'un compte rendu, d'un mail ou d'un chat, une ligne par élément. |
+| [extracteur-actions.md](extracteur-actions.md) | Extrait les actions, les décisions et les risques d'un compte rendu, d'un mail ou d'un chat, une ligne par élément. |
 
 Quand un skill change de format de sortie, mettre à jour ici le code qui le lit (s'il existe) dans la même PR.
 

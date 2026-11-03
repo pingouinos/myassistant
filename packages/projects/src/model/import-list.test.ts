@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TaskEntity } from './task';
 import { ALL_DAYS } from './calendar';
-import { duplicateOf, importDate, importRows, parseImportText } from './import-list';
+import { duplicateOf, importDate, importRows, kindTagName, parseImportText } from './import-list';
 
 describe('parseImportText', () => {
   it('reads the skill format: owner, title, description, tag, due date and priority', () => {
@@ -60,6 +60,22 @@ describe('parseImportText', () => {
   });
 });
 
+describe('risks and kind tags', () => {
+  it('reads risk lines, with an optional owner', () => {
+    const lines = parseImportText('Risque : [Ann] Retard des switchs : livraison incertaine #infra\nRisk: Budget cut');
+    expect(lines.map(l => [l.kind, l.title, l.description, l.ownerNames])).toEqual([
+      ['risk', 'Retard des switchs', 'livraison incertaine', ['Ann']],
+      ['risk', 'Budget cut', '', []]
+    ]);
+  });
+
+  it('reuses the project tag of the kind, or names the one to create', () => {
+    expect(kindTagName('decision', ['Infra', 'decisions'])).toEqual({ name: 'decisions', exists: true });
+    expect(kindTagName('risk', ['Risks'])).toEqual({ name: 'Risks', exists: true });
+    expect(kindTagName('risk', ['Risque projet'])).toEqual({ name: 'Risque', exists: false });
+  });
+});
+
 describe('importDate', () => {
   it('takes French and ISO dates only', () => {
     expect(importDate('5/1/2027')).toBe('2027-01-05');
@@ -87,7 +103,7 @@ describe('importRows', () => {
   let n = 0;
   const opts = {
     parentId: 'P', order: 3, inPlanning: true, source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x',
-    knownTags: ['Infra', 'Décision'], decisionTemplate: decision, by: 'me@x', newId: () => 'N' + (++n), cal: ALL_DAYS
+    knownTags: ['Infra', 'Décision'], templates: { decision }, kindTags: { decision: 'Décision', risk: 'Risque' }, by: 'me@x', newId: () => 'N' + (++n), cal: ALL_DAYS
   };
 
   it('builds actions with owners, known tags only, due date, origin and order', () => {
@@ -113,8 +129,9 @@ describe('importRows', () => {
   });
 
   it('makes plain cards for decisions when the project has no Décision template', () => {
-    const [row] = importRows([{ kind: 'decision', title: 'Go' }], { ...opts, decisionTemplate: undefined });
-    expect(row).toMatchObject({ title: 'Go', tags: [], priority: 'P2', inPlanning: true });
+    const [row, risk] = importRows([{ kind: 'decision', title: 'Go' }, { kind: 'risk', title: 'Retard', tags: ['infra'] }], { ...opts, templates: {} });
+    expect(row).toMatchObject({ title: 'Go', tags: ['Décision'], priority: 'P2', inPlanning: true });
+    expect(risk).toMatchObject({ title: 'Retard', tags: ['Risque', 'Infra'] });
   });
 
   it('refuses a line without title', () => {

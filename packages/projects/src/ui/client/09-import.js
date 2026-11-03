@@ -4,7 +4,7 @@
 /** Google Tasks est proposé à qui édite au moins un projet (showTasksControls). */
 var tasksImport = false;
 /** Aperçu en cours : lignes lues par le serveur, cochées ou non, titres retouchés. */
-var importState = { items: [], decisionTemplate: '', seq: 0, timer: null, loading: false, error: '' };
+var importState = { items: [], templates: {}, kindTags: {}, seq: 0, timer: null, loading: false, error: '' };
 
 function updateImportMenu() {
   const notes = !!board && canEdit() && !templateSpace;
@@ -63,7 +63,7 @@ function wireImport() {
 
 function openImport() {
   if (!board || !canEdit()) return;
-  importState = { items: [], decisionTemplate: '', seq: importState.seq + 1, timer: null, loading: false, error: '' };
+  importState = { items: [], templates: {}, kindTags: {}, seq: importState.seq + 1, timer: null, loading: false, error: '' };
   document.getElementById('importText').value = '';
   const source = document.getElementById('importSource');
   source.value = '';
@@ -121,7 +121,8 @@ function schedulePreview() {
       importState.loading = false;
       importState.error = '';
       importState.items = res.items;
-      importState.decisionTemplate = res.decisionTemplate;
+      importState.templates = res.templates || {};
+      importState.kindTags = res.kindTags || {};
       renderImportPreview();
     }, err => {
       if (seq !== importState.seq) return;
@@ -155,10 +156,12 @@ function renderImportPreview() {
     const on = items.filter(i => i.checked);
     const pills = [];
     const actions = on.filter(i => i.kind === 'action').length;
-    const decisions = on.length - actions;
+    const decisions = on.filter(i => i.kind === 'decision').length;
+    const risks = on.filter(i => i.kind === 'risk').length;
     const toCheck = on.reduce((n, i) => n + i.owners.filter(o => ownerWarning(o)).length, 0);
     if (actions) pills.push(`<span class="import-pill action">${escapeHtml(t('import.actions', { n: actions }))}</span>`);
     if (decisions) pills.push(`<span class="import-pill decision">${escapeHtml(t('import.decisions', { n: decisions }))}</span>`);
+    if (risks) pills.push(`<span class="import-pill risk">${escapeHtml(t('import.risks', { n: risks }))}</span>`);
     if (toCheck) pills.push(`<span class="import-pill warn">${escapeHtml(t('import.toCheck', { n: toCheck }))}</span>`);
     summary.innerHTML = pills.join('');
     const head = ['', 'import.colType', 'import.colTitle', 'import.colOwner', 'import.colTag', 'import.colDue', 'import.colPriority']
@@ -178,10 +181,13 @@ function importRowHtml(item, i) {
       return `<span class="import-owner${warn ? ' warn' : ''}" title="${escapeHtml(warn || o.email)}">${warn ? '? ' : ''}${escapeHtml(o.name)}` +
         `<button type="button" data-owner="${i}:${j}" title="${escapeHtml(t('import.removeOwner'))}" aria-label="×">×</button></span>`;
     }).join('') + item.owners.map(ownerWarning).filter(Boolean).map(w => `<div class="import-warn">${escapeHtml(w)}</div>`).join('')
-    : item.kind === 'decision'
-      ? `<span class="import-muted">${escapeHtml(importState.decisionTemplate ? t('import.withTemplate', { name: importState.decisionTemplate }) : t('import.noTemplate'))}</span>`
+    : item.kind !== 'action'
+      ? `<span class="import-muted">${escapeHtml(importState.templates[item.kind] ? t('import.withTemplate', { name: importState.templates[item.kind] }) : t('import.noTemplate'))}</span>`
       : `<span class="import-muted">${escapeHtml(t('import.noOwner'))}</span>`;
-  const tags = item.tags.map(tag => tag.known ? tagChip(tag.name) : `<span class="import-tag-unknown" title="${escapeHtml(t('import.unknownTag'))}">#${escapeHtml(tag.name)}</span>`).join(' ') || '–';
+  const kindTag = item.kind !== 'action' && importState.kindTags[item.kind];
+  const shown = kindTag && !item.tags.some(tag => tag.name.toLowerCase() === kindTag.name.toLowerCase())
+    ? [{ name: kindTag.name, known: true, created: !kindTag.exists }].concat(item.tags) : item.tags;
+  const tags = shown.map(tag => tag.created ? `<span class="chip" title="${escapeHtml(t('import.newTag'))}">${escapeHtml(tag.name)} ✚</span>` : tag.known ? tagChip(tag.name) : `<span class="import-tag-unknown" title="${escapeHtml(t('import.unknownTag'))}">#${escapeHtml(tag.name)}</span>`).join(' ') || '–';
   return `<tr class="${item.checked ? '' : 'off'}">
     <td><input type="checkbox" data-check="${i}"${item.checked ? ' checked' : ''}></td>
     <td><span class="import-type ${item.kind}">${escapeHtml(t('import.' + item.kind))}</span></td>

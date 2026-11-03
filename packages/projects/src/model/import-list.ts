@@ -7,6 +7,7 @@
  * Format d'une ligne (tout est facultatif sauf le titre) :
  *   [Porteur] Titre : description #tag échéance:JJ/MM/AAAA P1
  *   Décision : Titre : description #tag
+ *   Risque : Titre : description #tag
  *
  * Dès qu'une ligne suit ce format, les autres lignes du texte sont ignorées,
  * sauf celles qui ressemblent à une décision (« agreed », « validé »…) : elles
@@ -19,7 +20,26 @@ import { TaskEntity } from './task';
 import { WorkCalendar } from './calendar';
 import { OwnerPerson, cleanOwners, ownerText } from '../shared/owners';
 
-export type ImportKind = 'action' | 'decision';
+export type ImportKind = 'action' | 'decision' | 'risk';
+
+/** Décisions et risques reçoivent un tag de leur type, pour le tableau de bord (tags suivis). */
+export type TaggedKind = Exclude<ImportKind, 'action'>;
+export const TAGGED_KINDS: TaggedKind[] = ['decision', 'risk'];
+const KIND_TAG: Record<TaggedKind, { match: RegExp; name: string; template: RegExp }> = {
+  decision: { match: /^d[ée]cisions?$/i, name: 'Décision', template: /d[ée]cision/i },
+  risk: { match: /^(risques?|risks?)$/i, name: 'Risque', template: /risque|risk/i }
+};
+
+/** Tag du projet qui désigne ce type (« Décision », « Decisions »…), sinon le nom à créer. */
+export function kindTagName(kind: TaggedKind, tagNames: string[]): { name: string; exists: boolean } {
+  const hit = tagNames.find(n => KIND_TAG[kind].match.test(String(n).trim()));
+  return hit ? { name: hit, exists: true } : { name: KIND_TAG[kind].name, exists: false };
+}
+
+/** Le modèle d'un type se reconnaît à son nom (« Décision », « Fiche risque »…). */
+export function isKindTemplate(kind: TaggedKind, title: string): boolean {
+  return KIND_TAG[kind].template.test(String(title || ''));
+}
 
 export interface ImportLine {
   kind: ImportKind;
@@ -48,6 +68,7 @@ const GROUP_NAMES = new Set(['the group', 'group', 'le groupe', 'groupe', 'all',
 const BULLET = /^(?:[-*•▪◦·‣–—☐☑☒✓✔]|\d{1,2}[.)])\s*/;
 const CHECKBOX = /^\[(?:\s|x|X)?\]\s+(?=\[)/;
 const DECISION_PREFIX = /^(?:d[ée]cision|decision|D)\s*:\s*/i;
+const RISK_PREFIX = /^(?:risques?|risks?|R)\s*:\s*/i;
 const ACTION_PREFIX = /^action\s*:\s*/i;
 const OWNER = /^\[([^\]]*)\]\s*/;
 const DECISION_WORDS = /\b(agreed|agree|decided|decision|selected|confirmed|approved|validated|valid[ée]e?s?|act[ée]e?s?|d[ée]cid[ée]e?s?|retenue?s?|approuv[ée]e?s?|confirm[ée]e?s?|convenue?s?)\b/i;
@@ -123,11 +144,15 @@ interface Candidate {
 function readLine(raw: string): Candidate {
   const line = cleanLine(raw);
   if (!line || HEADINGS.test(line)) return { structured: false, line: null };
-  if (DECISION_PREFIX.test(line)) {
-    const { rest, tags, due, priority } = takeTokens(line.replace(DECISION_PREFIX, ''));
+  const prefixed: Array<[RegExp, ImportKind]> = [[DECISION_PREFIX, 'decision'], [RISK_PREFIX, 'risk']];
+  for (const [prefix, kind] of prefixed) {
+    if (!prefix.test(line)) continue;
+    const body = line.replace(prefix, '');
+    const owner = OWNER.exec(body);
+    const { rest, tags, due, priority } = takeTokens(body.replace(OWNER, ''));
     const { title, description } = splitTitle(rest);
     if (!title) return { structured: false, line: null };
-    return { structured: true, line: { kind: 'decision', title, description, ownerNames: [], tags, due, priority, guessed: false } };
+    return { structured: true, line: { kind, title, description, ownerNames: owner ? splitOwners(owner[1]) : [], tags, due, priority, guessed: false } };
   }
   const owner = OWNER.exec(line.replace(ACTION_PREFIX, ''));
   if (owner || ACTION_PREFIX.test(line)) {
@@ -209,8 +234,10 @@ export interface ImportRowOptions {
   sourceUrl: string;
   /** Noms des tags du projet : un tag inconnu est écarté. */
   knownTags: string[];
-  /** Racine du modèle « Décision » du projet, s'il en a un. */
-  decisionTemplate?: TaskEntity;
+  /** Racine du modèle de chaque type (« Décision », « Risque »), s'il existe. */
+  templates?: Partial<Record<TaggedKind, TaskEntity>>;
+  /** Tag ajouté à chaque décision ou risque (voir kindTagName). */
+  kindTags?: Partial<Record<TaggedKind, string>>;
   by: string;
   newId: () => string;
   cal: WorkCalendar;
@@ -219,9 +246,9 @@ export interface ImportRowOptions {
 const PRIORITIES = ['P0', 'P1', 'P2', 'P3'];
 
 /**
- * Lignes à écrire dans l'onglet Tasks. Une décision part du modèle « Décision »
- * (sa racine seule : tags, champs, nature, description en dessous de celle
- * collée), sans ses dates.
+ * Lignes à écrire dans l'onglet Tasks. Une décision ou un risque part du
+ * modèle de son type (sa racine seule : tags, champs, nature, description en
+ * dessous de celle collée), sans ses dates, et porte le tag de son type.
  */
 export function importRows(items: ImportItem[], opts: ImportRowOptions): NewTaskRow[] {
   const known = new Map(opts.knownTags.map(t => [fold(t), t]));
@@ -230,11 +257,15 @@ export function importRows(items: ImportItem[], opts: ImportRowOptions): NewTask
     if (!title) throw new Error('Une ligne de l\'import n\'a pas de titre.');
     const description = String(item.description || '').trim();
     const owners = cleanOwners(item.owners || []);
+    const kind: ImportKind = item.kind === 'decision' || item.kind === 'risk' ? item.kind : 'action';
     const tags = (item.tags || []).map(t => known.get(fold(String(t).trim()))).filter((t): t is string => !!t);
+    const kindTag = kind !== 'action' && opts.kindTags ? opts.kindTags[kind] : '';
+    if (kindTag) tags.unshift(kindTag);
+    const template = kind !== 'action' && opts.templates ? opts.templates[kind] : undefined;
     const due = importDate(item.due || '');
     const priority = PRIORITIES.indexOf(String(item.priority || '')) >= 0 ? String(item.priority) : '';
-    const base: NewTaskRow = item.kind === 'decision' && opts.decisionTemplate
-      ? copyBranch([opts.decisionTemplate], { parentId: opts.parentId, template: false, order: 0, by: opts.by, newId: opts.newId, cal: opts.cal })[0]
+    const base: NewTaskRow = template
+      ? copyBranch([template], { parentId: opts.parentId, template: false, order: 0, by: opts.by, newId: opts.newId, cal: opts.cal })[0]
       : {
         id: opts.newId(), parentId: opts.parentId, title, description: '', state: 'Not started', priority: '', owner: '', ownerPeople: [],
         tags: [], inPlanning: opts.inPlanning, start: '', end: '', due: '', progress: null, order: 0, dependencies: [], milestone: false,
