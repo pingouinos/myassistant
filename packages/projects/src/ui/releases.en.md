@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 3 November 2026
+
+- **Attach an existing task as a subtask**: in a card, the subtask field also offers the project's existing tasks; picking one moves it under this card, with its subtasks. Enter still creates a new subtask. (#283)
+
 ## 2 November 2026
 
 - **Dependencies on any card**: the **Add dependencies** action also shows on a card not on the schedule (a subtask created from the Kanban, say); it puts the card on the schedule, since dependencies only apply in the Gantt. (#282)

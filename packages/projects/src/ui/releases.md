@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 3 novembre 2026
+
+- **Rattacher une tâche existante comme sous-tâche** : dans la fiche d'une carte, le champ des sous-tâches propose aussi les tâches existantes du projet ; en choisir une la range sous cette carte, avec ses sous-tâches. Entrée crée toujours une nouvelle sous-tâche. (#283)
+
 ## 2 novembre 2026
 
 - **Dépendances sur toute carte** : l'action **Ajouter des dépendances** apparaît aussi sur une carte hors planning (par exemple une sous-tâche créée depuis le Kanban) ; elle met la carte au planning, puisque les dépendances ne valent qu'au Gantt. (#282)
