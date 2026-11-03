@@ -131,10 +131,10 @@ Pour **entrer dans une tâche** (voir ses enfants directs en cartes, comme une l
 ## Rechercher et filtrer
 
 - La **barre de recherche** filtre sur le texte des cartes.
-- La **recherche avancée** (loupe) combine des conditions « champ, opérateur, valeur » : titre, description, tâche parente, tag, priorité, porteur, statut, dates, au planning, jalon et champs personnalisés. Le nombre de tâches trouvées s'affiche sous les conditions.
+- La **recherche avancée** (bouton **Filtres**, à droite de la recherche) combine des conditions « champ, opérateur, valeur » : titre, description, tâche parente, tag, priorité, porteur, statut, dates, au planning, jalon et champs personnalisés. Le nombre de tâches trouvées s'affiche sous les conditions.
 - Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.
 - Une sous-tâche trouvée garde sa carte parente visible. Dans le Gantt, les ancêtres des tâches trouvées restent affichés pour situer la branche.
-- **Tout effacer** remet les filtres à zéro. Le chiffre sur la loupe rappelle le nombre de conditions actives.
+- **Tout effacer** remet les filtres à zéro. Le chiffre sur le bouton Filtres rappelle le nombre de conditions actives.
 
 Les filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.
 
