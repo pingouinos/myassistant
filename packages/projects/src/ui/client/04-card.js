@@ -21,7 +21,7 @@ function newTaskDraft(parentId) {
   const parent = parentId ? tree.byId.get(parentId) : null;
   const inPlanning = createContext.origin === 'gantt' || !!(parent && parent.inPlanning);
   return {
-    id: '', parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [],
+    id: '', parentId, title: '', description: '', state: 'Not started', priority: 'P2', owners: [], watchers: [],
     tags: parent ? parent.tags || [] : [], inPlanning, start: '', end: '', due: '', progress: 0, milestone: false, locked: false,
     type: '', frequency: '', series: null, occurrence: null, links: []
   };
@@ -64,6 +64,8 @@ function fillTaskForm(task) {
   setSelectValue('inputPriority', task.priority, 'P2');
   document.getElementById('inputDue').value = task.due || '';
   setPicker('inputOwner', (task.owners || []).map(p => p.name));
+  (task.watchers || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); });
+  setPicker('inputWatchers', (task.watchers || []).map(p => p.name));
   setPicker('inputTags', task.tags || []);
   setPicker('inputType', splitTypes(task.type));
   fillParentSelect(task);
@@ -94,7 +96,7 @@ function fillTaskForm(task) {
   // Lecteur : tout est grisé, rien n'est envoyé.
   document.querySelectorAll('#taskModal .task-main input, #taskModal .task-main select, #taskModal .task-main textarea, #inputTitle')
     .forEach(el => { el.disabled = ro; });
-  ['inputOwner', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
+  ['inputOwner', 'inputWatchers', 'inputTags', 'inputType'].forEach(id => setPickerDisabled(id, ro));
   // Après le grisage des lecteurs : ces deux blocs désactivent aussi des champs pour un éditeur
   // (dates calculées d'un parent, sous-tâche au dernier niveau).
   renderPlanningBox();
@@ -708,6 +710,7 @@ function readTaskForm() {
     priority: document.getElementById('inputPriority').value,
     due: document.getElementById('inputDue').value,
     owners: selectedOwners(),
+    watchers: selectedWatchers(),
     tags: pickers.inputTags.selected.slice(),
     type: pickers.inputType.selected.join(', '),
     description: document.getElementById('inputDescription').value,

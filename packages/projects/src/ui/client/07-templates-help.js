@@ -720,6 +720,7 @@ function wireEvents() {
   wireRecurrence();
   wireDeps();
   document.getElementById('btnSaveTask').addEventListener('click', saveTask);
+  document.getElementById('btnFollow').addEventListener('click', toggleFollow);
   document.getElementById('btnDeleteTask').addEventListener('click', () => deleteCurrentTask(false));
   document.getElementById('btnRemoveTask').addEventListener('click', () => deleteCurrentTask(true));
   document.getElementById('taskModal').addEventListener('mousedown', e => { if (e.target.id === 'taskModal') closeTask(); });

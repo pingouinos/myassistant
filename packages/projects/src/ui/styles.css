@@ -2349,3 +2349,11 @@ body.embed .view-tabs { display: none; }
 .bulk-due { display: flex; gap: 8px; padding: 4px 10px 8px; }
 .bulk-due input { flex: 1; padding: 5px 8px; border: 1px solid var(--border-color); border-radius: 6px; }
 .bulk-note, .bulk-empty { color: var(--text-muted); font-size: 0.76rem; padding: 6px 10px; line-height: 1.35; }
+
+/* Observateurs : « Me suivre » à côté du sélecteur. */
+.prop-value > .btn-follow {
+  flex: none; padding: 4px 10px; border: 1px dashed #9ca3af; border-radius: 999px; background: #fff;
+  font: inherit; font-size: 13px; color: var(--trello-subtle); cursor: pointer; white-space: nowrap;
+}
+.prop-value > .btn-follow[hidden] { display: none; }
+.btn-follow.active { border-style: solid; border-color: #93c5fd; background: #dbeafe; color: #1e40af; font-weight: 600; }

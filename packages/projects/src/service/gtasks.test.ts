@@ -84,6 +84,26 @@ describe('Google Tasks sync', () => {
     expect(tasksOf('DATA')).toEqual([]);
   });
 
+  it('e-mails the watchers, from the syncing account, when a card is ticked in Google Tasks', () => {
+    const { migr } = paulLists();
+    const g = gas.addGTask(migr, { title: 'Livrer' });
+    gas.as(PAUL);
+    syncGoogleTasks();
+    const id = tasksOf('MIGR')[0].id;
+    updateTask('MIGR', id, { watchers: [{ name: 'Vera', email: VERA }] });
+    gas.mails = [];
+    tick();
+    Object.assign(g, { status: 'completed', updated: new Date().toISOString() });
+    tick();
+    expect(syncGoogleTasks()).toMatchObject({ closedInApp: 1 });
+    expect(gas.mails.map(m => [m.from, m.to, m.subject])).toEqual([[PAUL, VERA, '[MyAssistant] « Livrer » est terminée']]);
+    expect(listActivity('MIGR', id).map(a => `${a.field}:${a.after}`)).toContain('watchersNotified:Vera');
+    gas.mails = [];
+    tick();
+    syncGoogleTasks();
+    expect(gas.mails).toEqual([]);
+  });
+
   it('syncs done and open both ways, the latest change winning', () => {
     const { migr } = paulLists();
     const g = gas.addGTask(migr, { title: 'A' });

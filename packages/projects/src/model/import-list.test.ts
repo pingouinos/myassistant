@@ -98,7 +98,7 @@ describe('importRows', () => {
     id: 'TPL', parentId: '', title: 'Décision', description: 'Contexte :\nOptions :', state: 'Not started', priority: 'P2', owner: '', ownerPeople: null,
     tags: ['Décision'], inPlanning: false, start: '2026-01-05', end: '2026-01-06', due: '2026-01-06', progress: null, order: 0, dependencies: [],
     milestone: true, locked: '', type: '', frequency: '', recurrence: null, source: '', sourceId: '', sourceUrl: '', tasksAccount: '', links: '',
-    customFields: { 'F-1': 'Ouverte' }, template: true, activeFields: ['F-1'], createdBy: 'a', updatedBy: 'a', createdAt: '', updatedAt: '', status: 'active'
+    customFields: { 'F-1': 'Ouverte' }, template: true, activeFields: ['F-1'], watchers: null, createdBy: 'a', updatedBy: 'a', createdAt: '', updatedAt: '', status: 'active'
   } as TaskEntity;
   let n = 0;
   const opts = {

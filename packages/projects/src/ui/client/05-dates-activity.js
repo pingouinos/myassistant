@@ -485,6 +485,7 @@ function changeText(item) {
   if (item.field === 'restored') return t('activity.restored');
   if (item.field === 'imported') return t('activity.imported', { source: item.after });
   if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
+  if (item.field === 'watchersNotified') return t('activity.watchersNotified', { list: item.after });
   const field = String(item.field).indexOf('cf:') === 0 ? t('field.custom', { name: item.field.slice(3) }) : t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });
   if (!item.after) return t('activity.cleared', { field });

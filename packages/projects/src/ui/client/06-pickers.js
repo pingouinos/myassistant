@@ -3,6 +3,9 @@
 const pickers = {
   inputOwner: { containerId: 'inputOwnerPicker', multiple: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
     onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
+  inputWatchers: { containerId: 'inputWatchersPicker', multiple: true, allowNew: false, options: ownerOptions, placeholder: 'placeholder.watchers',
+    onQuery: searchOwners, suggest: id => ownerSuggestionNames(id).filter(n => ownerEmails.get(n)), renderOption: ownerOptionHtml, chipHtml: ownerChipHtml,
+    status: ownerStatusHtml, onChange: renderFollowButton },
   inputTags: { containerId: 'inputTagsPicker', multiple: true, allowNew: true, options: tagOptions, placeholder: 'picker.searchTag',
     renderOption: n => tagChip(n, 'chip-sm'), chipHtml: tagPickerChip },
   inputType: { containerId: 'inputTypePicker', multiple: true, allowNew: true, options: typeOptions, placeholder: 'picker.searchType' }
@@ -132,6 +135,7 @@ function renderPicker(id) {
     suggest.innerHTML = '';
     suggest.style.display = 'none';
   }
+  if (state.onChange) state.onChange(id);
 }
 
 function setSelectValue(id, value, fallback) {
@@ -199,7 +203,7 @@ const ownerSearch = { query: '', people: [], error: '', loading: false, timer: n
 function ownerOptions() {
   const seen = new Set();
   const names = [];
-  (board ? board.tasks : []).forEach(x => (x.owners || []).forEach(p => {
+  (board ? board.tasks : []).forEach(x => (x.owners || []).concat(x.watchers || []).forEach(p => {
     if (!seen.has(p.name.toLowerCase())) { seen.add(p.name.toLowerCase()); names.push(p.name); }
   }));
   return names;
@@ -263,6 +267,37 @@ function ownerStatusHtml(id) {
 
 function selectedOwners() {
   return pickers.inputOwner.selected.map(name => ({ name, email: ownerEmails.get(name) || '' }));
+}
+
+/** Observateurs choisis : seules les personnes avec une adresse peuvent être prévenues. */
+function selectedWatchers() {
+  return pickers.inputWatchers.selected.map(name => ({ name, email: ownerEmails.get(name) || '' })).filter(p => p.email);
+}
+
+/** Nom de la personne connectée dans le sélecteur (celui de l'annuaire s'il est déjà connu). */
+function myPersonName() {
+  for (const [name, mail] of ownerEmails) if (String(mail).toLowerCase() === String(me).toLowerCase()) return name;
+  const shown = document.getElementById('userMenuName').textContent.trim();
+  const name = shown || me;
+  ownerEmails.set(name, me);
+  return name;
+}
+
+function renderFollowButton() {
+  const btn = document.getElementById('btnFollow');
+  const state = pickers.inputWatchers;
+  btn.hidden = !me || state.disabled;
+  const mine = state.selected.some(n => String(ownerEmails.get(n) || '').toLowerCase() === String(me).toLowerCase());
+  btn.textContent = t(mine ? 'watch.unfollow' : 'watch.follow');
+  btn.classList.toggle('active', mine);
+}
+
+function toggleFollow() {
+  const state = pickers.inputWatchers;
+  const mine = n => String(ownerEmails.get(n) || '').toLowerCase() === String(me).toLowerCase();
+  if (state.selected.some(mine)) state.selected = state.selected.filter(n => !mine(n));
+  else state.selected.push(myPersonName());
+  renderPicker('inputWatchers');
 }
 
 function ownerAvatars(task) {

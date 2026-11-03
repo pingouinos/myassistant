@@ -595,6 +595,8 @@ function changeState(id, state) {
     patchLocal(out.task);
     refreshRollups();
     render();
+    if (out.notified && out.notified.length) showToast(t('task.notified', { list: out.notified.join(', ') }));
+    reportUnsentMails(out);
     if (state === 'Done') offerCloseParent(out.task);
   }, err => {
     task.state = before;

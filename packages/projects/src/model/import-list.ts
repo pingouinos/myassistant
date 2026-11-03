@@ -270,7 +270,7 @@ export function importRows(items: ImportItem[], opts: ImportRowOptions): NewTask
         id: opts.newId(), parentId: opts.parentId, title, description: '', state: 'Not started', priority: '', owner: '', ownerPeople: [],
         tags: [], inPlanning: opts.inPlanning, start: '', end: '', due: '', progress: null, order: 0, dependencies: [], milestone: false,
         locked: '', type: '', frequency: '', recurrence: null, source: '', sourceId: '', sourceUrl: '', tasksAccount: '', links: '',
-        customFields: null, activeFields: [], template: false, createdBy: opts.by, updatedBy: opts.by, status: 'active'
+        customFields: null, activeFields: [], watchers: null, template: false, createdBy: opts.by, updatedBy: opts.by, status: 'active'
       };
     const mergedTags = base.tags.slice();
     tags.forEach(t => { if (!mergedTags.some(m => fold(m) === fold(t))) mergedTags.push(t); });

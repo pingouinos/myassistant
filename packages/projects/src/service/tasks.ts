@@ -37,7 +37,8 @@ import { projectRoleOf } from '../model/access';
 import { ImportItem, ImportKind, TAGGED_KINDS, TaggedKind, duplicateOf, importRows, isKindTemplate, kindTagName, parseImportText } from '../model/import-list';
 import { ownerNameKey, pickDirectoryMatch } from '../shared/owners';
 import { searchDirectory } from '../shared/people';
-import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } from './notify';
+import { CompletedCard, isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment, sendCompletion } from './notify';
+import { watcherMails } from '../model/watchers';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -159,6 +160,72 @@ function notifyNewOwners(p: OpenedProject, before: OwnerPerson[], task: TaskEnti
     }
   });
   return out;
+}
+
+/**
+ * Prévient les observateurs des cartes qui viennent de passer à Done : un seul
+ * e-mail par personne pour tout le geste, avec le dernier commentaire de
+ * chaque carte. L'Activité de chaque carte garde qui a été prévenu. Comme
+ * pour les responsables, un échec d'envoi n'annule rien. `quiet` (synchro
+ * automatique) : sans autorisation d'envoyer des e-mails, on n'insiste pas.
+ */
+export function notifyWatchers(p: OpenedProject, closed: TaskEntity[], quiet = false): OwnerMails {
+  const out: OwnerMails = { sent: [], unsent: [] };
+  const mails = watcherMails(closed.filter(t => !t.template), me());
+  if (!mails.length) return out;
+  const names = (list: OwnerPerson[]) => list.map(person => person.name || person.email);
+  const url = appUrl();
+  if (mailAuthorizationUrl()) return quiet ? out : { sent: [], unsent: names(mails.map(m => m.person)), authError: mailAuthError(url).message };
+  const workbookId = p.entry.workbookId;
+  const comments = lastComments(activityRepo(workbookId).findAll().map(toItem));
+  const self = me();
+  const byUser = p.users.find(u => u.email === self);
+  const byName = (byUser && byUser.name) || self;
+  const nameOf = (email: string) => { const u = p.users.find(x => x.email === String(email || '').toLowerCase()); return (u && u.name) || email; };
+  const byId = new Map(closed.map(t => [t.id, t] as [string, TaskEntity]));
+  const told: Record<string, string[]> = {};
+  let stopped = false;
+  mails.forEach((m, i) => {
+    if (stopped) return;
+    const cards: CompletedCard[] = m.taskIds.map(id => {
+      const c = comments[id];
+      return { taskId: id, title: (byId.get(id) as TaskEntity).title, lastComment: c ? c.text : '', lastCommentBy: c ? nameOf(c.by) : '' };
+    });
+    try {
+      sendCompletion({
+        to: m.person.email, byName, projectCode: p.entry.code, projectName: p.entry.name, projectColor: p.entry.color, cards, appUrl: url,
+        hasAccess: projectRoleOf(m.person.email, p.users, p.members, p.domainRead) !== 'none'
+      });
+      const name = m.person.name || m.person.email;
+      out.sent.push(name);
+      m.taskIds.forEach(id => (told[id] = told[id] || []).push(name));
+    } catch (e) {
+      if (isMailAuthError(e)) {
+        stopped = true;
+        if (!quiet) {
+          out.authError = mailAuthError(url).message;
+          out.unsent = names(mails.slice(i).map(x => x.person));
+        }
+      } else {
+        console.warn(`E-mail à ${m.person.email} non envoyé : ${(e as Error).message}`);
+      }
+    }
+  });
+  const log = Object.keys(told).map(taskId => ({ taskId, change: { field: 'watchersNotified', before: '', after: told[taskId].join(', ') } }));
+  try {
+    if (log.length) withLock(workbookId, () => logChanges(workbookId, log));
+  } catch (e) {
+    console.warn(`Observateurs prévenus mais non inscrits dans l'Activité : ${(e as Error).message}`);
+  }
+  return out;
+}
+
+/** Fusionne deux résultats d'e-mails (responsables puis observateurs). */
+function mergeMails(a: OwnerMails, b: OwnerMails): OwnerMails {
+  const sent = a.sent.slice();
+  b.sent.forEach(n => { if (sent.indexOf(n) < 0) sent.push(n); });
+  if (a.authError) return { sent, unsent: a.unsent, authError: a.authError };
+  return { sent, unsent: b.unsent, authError: b.authError };
 }
 
 /** Copie dans la réponse ce que l'interface doit dire des e-mails. */
@@ -319,6 +386,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
   if (template && input.recurrence) throw new Error(NO_TEMPLATE_RECURRENCE);
   let ownersBefore: OwnerPerson[] = [];
   let saved: TaskEntity | null = null;
+  let closed: TaskEntity | null = null;
   const res = withLock(workbookId, (): TaskUpdate => {
     const repo = tasksRepo(workbookId, template);
     const current = repo.findById(id);
@@ -370,6 +438,7 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
     if (pushed.self) Object.assign(updated, { start: pushed.self.start, end: pushed.self.end, due: pushed.self.end });
     const done = isDone(updated.state);
     if (done !== isDone(current.state)) pushLinkedDone(updated, done);
+    if (done && !isDone(current.state) && !template) closed = updated;
     if (rule) log.push(...applySeries(repo, updated, by, cal));
     logChanges(workbookId, log);
     const res: TaskUpdate = { task: toPayload(updated) };
@@ -378,7 +447,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
     if (!template && Object.prototype.hasOwnProperty.call(input, 'owners')) saved = updated;
     return res;
   });
-  if (saved) reportMails(res, notifyNewOwners(p, ownersBefore, saved));
+  const ownerMails = saved ? notifyNewOwners(p, ownersBefore, saved) : { sent: [], unsent: [] };
+  reportMails(res, closed ? mergeMails(ownerMails, notifyWatchers(p, [closed])) : ownerMails);
   return res;
 }
 
@@ -413,6 +483,7 @@ export function updateTasks(code: unknown, changes: BulkChange[], space?: Space)
   const { p, workbookId } = editable(code);
   const template = inTemplates(space);
   const owned: Array<{ before: OwnerPerson[]; task: TaskEntity }> = [];
+  const closed: TaskEntity[] = [];
   const res = withLock(workbookId, (): BulkUpdate => {
     const repo = tasksRepo(workbookId, template);
     const byId = new Map(repo.findAll().map(t => [t.id, t] as [string, TaskEntity]));
@@ -440,6 +511,7 @@ export function updateTasks(code: unknown, changes: BulkChange[], space?: Space)
     updated.forEach(u => {
       const current = byId.get(u.id) as TaskEntity;
       if (isDone(u.state) !== isDone(current.state)) pushLinkedDone(u, isDone(u.state));
+      if (!template && isDone(u.state) && !isDone(current.state)) closed.push(u);
       if (!template && patches.some(x => x.id === u.id && x.ownerPeople !== undefined)) owned.push({ before: ownersOf(current), task: u });
     });
     logChanges(workbookId, log);
@@ -452,7 +524,7 @@ export function updateTasks(code: unknown, changes: BulkChange[], space?: Space)
     m.sent.forEach(n => { if (mails.sent.indexOf(n) < 0) mails.sent.push(n); });
     if (m.authError) { mails.authError = m.authError; mails.unsent = m.unsent; }
   });
-  reportMails(res, mails);
+  reportMails(res, closed.length && !mails.authError ? mergeMails(mails, notifyWatchers(p, closed)) : mails);
   return res;
 }
 

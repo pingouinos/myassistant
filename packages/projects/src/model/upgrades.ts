@@ -90,6 +90,11 @@ export const UPGRADES: Upgrade[] = [
     // Aucune colonne : l'onglet est écrit par le service à la fin de chaque mise à niveau (service/readme.ts).
     summary: 'Onglet « README » (description du projet et dictionnaire des onglets, pour la lecture par l\'IA).',
     apply: () => undefined
+  },
+  {
+    version: 11,
+    summary: 'Tasks : colonne « watchers » (observateurs prévenus à la clôture).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['watchers'])
   }
 ];
 

@@ -422,6 +422,58 @@ describe('owner e-mails', () => {
   });
 });
 
+describe('watcher e-mails', () => {
+  const vera = { name: 'Vera', email: VERA };
+  const zoe = { name: 'Zoé', email: 'zoe@corp.com' };
+
+  it('e-mails the watchers once when the card moves to Done, with its last comment, and logs it', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const task = createTask(code, { title: 'Recette', origin: 'kanban', watchers: [vera, { name: 'Paul', email: PAUL }, { name: 'Libre', email: '' }] });
+    expect(task.watchers).toEqual([vera, { name: 'Paul', email: PAUL }]);
+    addComment(code, task.id, 'PV signé, en ligne vendredi');
+    gas.mails = [];
+    expect(updateTask(code, task.id, { state: 'In progress' }).notified).toBeUndefined();
+    const res = updateTask(code, task.id, { state: 'Done' });
+    expect(res.notified).toEqual(['Vera']);
+    expect(gas.mails.map(m => [m.from, m.to])).toEqual([[PAUL, VERA]]);
+    expect(gas.mails[0].subject).toBe('[MyAssistant] « Recette » est terminée');
+    expect(gas.mails[0].body).toContain('PV signé, en ligne vendredi');
+    expect(gas.mails[0].body).toContain(`exec?projet=MIGR&carte=${task.id}`);
+    expect(listActivity(code, task.id).some(a => a.field === 'watchersNotified' && a.after === 'Vera')).toBe(true);
+
+    gas.mails = [];
+    updateTask(code, task.id, { state: 'Done', title: 'Recette OK' });
+    expect(gas.mails).toEqual([]);
+  });
+
+  it('sends one e-mail per watcher for a bulk close, and tells a watcher outside the project', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'kanban', watchers: [zoe, vera] });
+    const b = createTask(code, { title: 'B', origin: 'kanban', watchers: [zoe] });
+    gas.mails = [];
+    const res = updateTasks(code, [{ id: a.id, input: { state: 'Done' } }, { id: b.id, input: { state: 'Done' } }]);
+    expect(res.notified).toEqual(['Zoé', 'Vera']);
+    expect(gas.mails.map(m => m.to)).toEqual(['zoe@corp.com', VERA]);
+    expect(gas.mails[0].subject).toBe('[MyAssistant] 2 cartes terminées dans « Migration »');
+    expect(gas.mails[0].body).toContain('Vous n\'êtes pas membre de ce projet');
+    expect(gas.mails[1].body).not.toContain('pas membre');
+  });
+
+  it('keeps the save and returns the consent link when e-mails are not allowed', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const task = createTask(code, { title: 'Audit', origin: 'kanban', watchers: [vera] });
+    gas.mailUnauthorized.add(PAUL);
+    const res = updateTask(code, task.id, { state: 'Done' });
+    expect(res.task.state).toBe('Done');
+    expect(res.unnotified).toEqual(['Vera']);
+    expect(res.mailAuthError).toMatch(/mail-auth:/);
+    expect(gas.mails).toEqual([]);
+  });
+});
+
 describe('tasks', () => {
   it('builds the tree with the planning rules', () => {
     const code = setUpProject();
