@@ -1523,12 +1523,34 @@ a.mini-link:hover { border-color: var(--primary-color); }
 /* --- projects (D-030) : sélecteur de projet, sous-tâches, fiche avec Activité --- */
 [hidden] { display: none !important; }
 
-.project-select {
-  height: 32px; max-width: 260px; padding: 0 8px; border: none; border-radius: 4px;
-  background: rgba(255, 255, 255, 0.2); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+.project-picker { position: relative; }
+.project-button {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; max-width: 280px; padding: 0 10px;
+  border: none; border-radius: 4px; background: rgba(255, 255, 255, 0.2); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
 }
-.project-select:hover { background: rgba(255, 255, 255, 0.32); }
-.project-select option { color: var(--trello-text); background: #fff; }
+.project-button:hover, .project-button[aria-expanded="true"] { background: rgba(255, 255, 255, 0.32); }
+#projectButtonLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-caret { font-size: 11px; opacity: .85; }
+.project-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: 340px; max-width: calc(100vw - 32px);
+  background: #fff; color: var(--trello-text); border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, .25); padding: 8px;
+}
+.project-menu-search {
+  width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit;
+}
+.project-menu-search:focus { outline: 2px solid #0c66e4; outline-offset: -1px; border-color: transparent; }
+.project-menu-list { max-height: 320px; overflow-y: auto; margin-top: 6px; }
+.project-menu-head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #6b7280; padding: 8px 8px 4px; }
+.project-menu-item { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+.project-menu-item.active { background: #f1f2f4; }
+.project-menu-item.current .project-menu-name { color: #0c66e4; }
+.project-menu-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-menu-code { font-size: 12px; color: #6b7280; }
+.project-menu-role { font-size: 11px; color: #6b7280; min-width: 46px; text-align: right; }
+.project-menu-role.role-viewer { color: #946f00; font-weight: 600; }
+.project-menu-empty { padding: 10px 8px; color: #6b7280; font-style: italic; }
+.project-menu-manage { display: block; margin-top: 6px; padding: 8px; border-top: 1px solid #e5e7eb; color: #0c66e4; font-weight: 600; text-decoration: none; }
+.project-menu-manage:hover { text-decoration: underline; }
 .role-badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.25); color: #fff; text-transform: uppercase; letter-spacing: .03em;

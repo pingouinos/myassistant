@@ -143,9 +143,9 @@ function clearFilters() {
 function loadPrefs() {
   try {
     const p = JSON.parse(readStored(PREFS_KEY) || '{}');
-    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments' };
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', recent: Array.isArray(p.recent) ? p.recent.map(String) : [], cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments' };
   } catch (e) {
-    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', cfHideEmpty: false, cfClosed: false, activityFeed: 'comments' };
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', recent: [], cfHideEmpty: false, cfClosed: false, activityFeed: 'comments' };
   }
 }
 
@@ -445,10 +445,8 @@ function showAdminLink() {
 }
 
 function fillProjectSelect() {
-  const select = document.getElementById('projectSelect');
-  select.innerHTML = sessionInfo.projects.map(p => `<option value="${escapeHtml(p.code)}">${escapeHtml(p.name || p.code)} (${escapeHtml(p.code)})</option>`).join('');
-  select.hidden = !sessionInfo.projects.length;
-  if (currentCode) select.value = currentCode;
+  document.getElementById('projectPicker').hidden = !sessionInfo.projects.length;
+  updateProjectButton();
 }
 
 /** `initial` : recherche et filtres à appliquer à l'ouverture (lien « Partager »). */
@@ -456,8 +454,9 @@ function openProject(code, initial) {
   currentCode = code;
   templateSpace = false;
   prefs.project = code;
+  prefs.recent = [code].concat(prefs.recent.filter(c => c !== code)).slice(0, RECENT_PROJECTS);
   savePrefs();
-  document.getElementById('projectSelect').value = code;
+  updateProjectButton();
   // L'URL du navigateur suit le projet ouvert : elle se partage telle quelle.
   if (!EMBED) {
     try { google.script.history.replace(null, { projet: code }); } catch (e) { /* hors Apps Script */ }

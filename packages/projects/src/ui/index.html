@@ -14,7 +14,14 @@
 <header>
   <div class="logo-area">
     <h1><svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M8 7v7"></path><path d="M12 7v4"></path><path d="M16 7v9"></path></svg><span>MyAssistant</span></h1>
-    <select id="projectSelect" class="project-select" data-i18n-title="project.switch" hidden></select>
+    <div class="project-picker" id="projectPicker" hidden>
+      <button type="button" id="projectButton" class="project-button" data-i18n-title="project.switch" aria-haspopup="listbox" aria-expanded="false"><span id="projectButtonLabel"></span><span class="project-caret" aria-hidden="true">▾</span></button>
+      <div class="project-menu" id="projectMenu" hidden>
+        <input type="search" id="projectSearch" class="project-menu-search" data-i18n-placeholder="project.search" autocomplete="off">
+        <div id="projectMenuList" class="project-menu-list" role="listbox"></div>
+        <a id="projectMenuManage" class="project-menu-manage" href="#" target="_top" hidden data-i18n="project.manage"></a>
+      </div>
+    </div>
     <span id="roleBadge" class="role-badge" hidden></span>
   </div>
 
