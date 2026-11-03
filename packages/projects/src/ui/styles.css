@@ -1078,7 +1078,9 @@ header .view-toggle {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 0 1 480px;
+  /* Base réduite pour ne pas faire passer l'en-tête à la ligne ; elle grandit ensuite jusqu'à 480px. */
+  flex: 1 1 240px;
+  max-width: 480px;
   min-width: 180px;
   margin-left: auto;
 }
@@ -1116,6 +1118,7 @@ header .view-toggle {
 
 @media (max-width: 900px) {
   .search-box { flex-basis: 150px; min-width: 150px; }
+  .btn-query-label { display: none; }
 }
 
 /* Bouton et panneau « Filtres ». */
@@ -1572,7 +1575,9 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .filter-list-tall { max-height: 260px; }
 
 /* Recherche avancée : lignes champ / opérateur / valeur reliées par ET / OU. */
-.btn-query { padding: 0 8px; }
+.btn-query { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; font-weight: 600; }
+/* Un espace net sépare « Filtres » des boutons suivants, même quand l'en-tête est plein. */
+#btnFilters { margin-right: 18px; }
 .btn-query .filter-count { margin-left: -2px; }
 .query-panel { position: fixed; z-index: 1050; width: 720px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 10px 14px; background: #fff; border-radius: 10px; box-shadow: 0 8px 24px #091e4240, 0 0 1px #091e424f; color: var(--trello-text); max-height: 70vh; overflow-y: auto; }
 .q-row { display: grid; grid-template-columns: 84px 140px 140px minmax(0, 1fr) 28px; gap: 8px; align-items: center; margin-bottom: 6px; }

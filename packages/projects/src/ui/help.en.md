@@ -131,10 +131,10 @@ To **step into a task** (see its direct children as cards, like a list), filter 
 ## Searching and filtering
 
 - The **search bar** filters on the cards' text.
-- The **advanced search** (magnifier) combines "field, operator, value" conditions: title, description, parent task, tag, priority, owner, status, dates, in the plan, milestone and custom fields. The number of tasks found shows under the conditions.
+- The **advanced search** (**Filters** button, right of the search) combines "field, operator, value" conditions: title, description, parent task, tag, priority, owner, status, dates, in the plan, milestone and custom fields. The number of tasks found shows under the conditions.
 - Conditions are joined with **AND** or **OR**. AND binds before OR: `A AND B OR C` reads `(A AND B) OR C`.
 - A matching subtask keeps its parent card visible. In the Gantt, the ancestors of the matching tasks stay shown to place the branch.
-- **Clear all** resets the filters. The number on the magnifier recalls how many conditions are active.
+- **Clear all** resets the filters. The number on the Filters button recalls how many conditions are active.
 
 Filters also apply to the Gantt and the graph, critical path included.
 
