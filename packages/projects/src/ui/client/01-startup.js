@@ -256,6 +256,7 @@ function boot() {
   wireUserMenu();
   wireHelp();
   wireReleases();
+  wireTrash();
 }
 
 function onSession(s) {

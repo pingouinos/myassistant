@@ -55,13 +55,14 @@ import { SlipFacts } from './model/slips';
 import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskUpdate, TemplateInfo,
-  addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
+  Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo,
+  addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
   listTemplates, moveTask, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
+import { TrashEntry } from './model/trash';
 import { VersionDetail, VersionInfo } from './model/versions';
 import { normalizeColorBy, normalizeFlag, normalizeLevel, normalizeView, normalizeZoom, parseQueryRows } from './shared/views';
 import {
@@ -249,6 +250,12 @@ export const api = {
   },
   deleteTask(code: string, id: string, keepGoogle?: boolean, space?: Space): TaskDeletion {
     return deleteTask(code, id, !!keepGoogle, space);
+  },
+  listTrash(code: string): TrashEntry[] {
+    return listTrash(code);
+  },
+  restoreTask(code: string, id: string): TaskRestore {
+    return restoreTask(code, id);
   },
   listActivity(code: string, taskId: string): ActivityItem[] {
     return listActivity(code, taskId);

@@ -93,6 +93,8 @@ The right-hand panel keeps the card's history, in three tabs: **Comments** (the 
 - When the last subtask of a card is done, the application offers to finish the parent card too.
 - **Delete** removes the card and all its subtasks from the project. Linked Google Tasks are deleted too, except those of another account: their owner has to delete them.
 - **Remove from project** (cards that came from Google Tasks) takes the card out without touching the task in Google Tasks; it will not be imported again.
+- **Undo**: right after a deletion, the message at the bottom right offers “Undo” for a few seconds.
+- **Project trash** (your avatar menu, for editors): it lists deleted cards, most recent first, with who deleted them and when. **Restore** puts the card back under its parent card (or at level 1 if the parent is gone), with the subtasks deleted together with it; a subtask deleted on its own earlier stays in the trash. Google tasks deleted with the card do not come back: their owner's next sync creates a new one in “MyAssistant”.
 
 ## The Kanban
 

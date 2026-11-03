@@ -309,6 +309,8 @@ function wireUserMenu() {
     e.stopPropagation();
     const open = !menu.classList.contains('open');
     menu.classList.toggle('open', open);
+    // Corbeille : pour qui peut modifier le projet ouvert, hors espace des modèles.
+    document.getElementById('trashButton').hidden = !(canEdit() && space() !== 'templates');
     if (open && !document.getElementById('autoSyncRow').hidden) run('getTasksAutoSync').then(on => { document.getElementById('inputAutoSync').checked = !!on; }, () => undefined);
   });
   menu.addEventListener('click', e => e.stopPropagation());

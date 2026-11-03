@@ -25,6 +25,8 @@ import { refreshReadme } from './readme';
 import { OpenedProject, ProjectInfo, appUrl, calendarOf, info, me, openProject } from './workspace';
 import { readRows, withLock, writeRows } from './sheets';
 import { LeftGoogleTask, pushLinkedDone, removeLinkedTasks } from './linked-tasks';
+import { TrashEntry, deletionBatch, trashEntries } from '../model/trash';
+import { ownsLinkedTask, parseGtaskSourceId } from '../model/gtasks';
 import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDates, occurrenceEnd, planSeries } from '../model/recurrence';
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
@@ -557,10 +559,73 @@ export function deleteTask(code: unknown, id: string, keepGoogle = false, space?
     const ids = [id].concat(descendants(tree, id).map(d => d.id));
     const by = me();
     repo.updateMany(ids.map(x => ({ id: x, status: 'deleted' as const, updatedBy: by })));
-    logChanges(workbookId, [{ taskId: id, change: { field: 'deleted', before: '', after: String(ids.length) } }]);
+    // « Retirer du projet » laisse les tâches Google en place : la corbeille le relit pour ne pas couper leurs liens.
+    logChanges(workbookId, [{ taskId: id, change: { field: 'deleted', before: keepGoogle ? KEPT_GOOGLE : '', after: String(ids.length) } }]);
     if (keepGoogle) return { ids, googleTasksDeleted: 0, googleTasksLeft: [] };
     const google = removeLinkedTasks(tasks.filter(t => ids.indexOf(t.id) >= 0));
     return { ids, googleTasksDeleted: google.deleted, googleTasksLeft: google.left };
+  });
+}
+
+// --- Corbeille ----------------------------------------------------------------
+
+/** Marque, dans l'Activité, d'une suppression qui a laissé les tâches Google liées en place. */
+const KEPT_GOOGLE = 'keepGoogle';
+
+/** Cartes supprimées du projet (model/trash.ts), la plus récente en tête. */
+export function listTrash(code: unknown): TrashEntry[] {
+  const { workbookId } = editable(code);
+  return trashEntries(tasksRepo(workbookId).findAll(true));
+}
+
+export interface TaskRestore {
+  /** IDs revenus : la carte et les sous-tâches supprimées avec elle. */
+  ids: string[];
+  /** La carte revient à la racine : sa parente a disparu, ou la branche n'y tiendrait plus en profondeur. */
+  movedToRoot: boolean;
+  /** Cartes dont le lien Google Tasks a été retiré (leur tâche Google avait été supprimée avec elles). */
+  unlinked: number;
+}
+
+/**
+ * Remet une carte de la corbeille, avec les sous-tâches supprimées en même
+ * temps qu'elle (pas celles supprimées seules avant). Elle revient sous sa
+ * parente si celle-ci existe encore et que la branche y tient, sinon à la
+ * racine. Ses tâches Google, supprimées avec elle, ne reviennent pas : le lien
+ * des cartes concernées est retiré, et la synchro de leur propriétaire en
+ * recrée une dans « MyAssistant » comme pour une nouvelle carte. Après
+ * « Retirer du projet », les tâches Google étaient restées : les liens restent.
+ */
+export function restoreTask(code: unknown, id: string): TaskRestore {
+  const { workbookId } = editable(code);
+  return withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const rows = repo.findAll(true);
+    const batch = deletionBatch(rows, String(id || '')) as TaskEntity[];
+    if (!batch.length) throw new Error('Carte introuvable dans la corbeille.');
+    const root = batch[0];
+    const live = rows.filter(t => t.status !== 'deleted');
+    const parent = root.parentId ? live.find(t => t.id === root.parentId) : undefined;
+    const keepParent = !!parent && fitsUnder(batch, depthFor(live, parent.id));
+    const deletion = activityRepo(workbookId).findBy(a => a.taskId === root.id && a.field === 'deleted')
+      .sort((a, b) => (String(a.at) < String(b.at) ? 1 : -1))[0];
+    const keptGoogle = !!deletion && deletion.before === KEPT_GOOGLE;
+    const deleter = root.updatedBy || '';
+    const by = me();
+    let unlinked = 0;
+    repo.updateMany(batch.map(t => {
+      const patch: { id: string } & Partial<TaskEntity> = { id: t.id, status: 'active', updatedBy: by };
+      if (t.id === root.id && !keepParent) patch.parentId = '';
+      if (!keptGoogle && parseGtaskSourceId(t.sourceId) && ownsLinkedTask(t.tasksAccount, deleter)) {
+        patch.sourceId = '';
+        patch.sourceUrl = '';
+        patch.tasksAccount = '';
+        unlinked++;
+      }
+      return patch;
+    }));
+    logChanges(workbookId, [{ taskId: root.id, change: { field: 'restored', before: '', after: String(batch.length) } }]);
+    return { ids: batch.map(t => t.id), movedToRoot: !!root.parentId && !keepParent, unlinked };
   });
 }
 

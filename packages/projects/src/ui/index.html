@@ -62,6 +62,7 @@
         </div>
         <label class="check-row user-menu-check" id="autoSyncRow" hidden><span class="user-menu-icon" aria-hidden="true">⟳</span><span data-i18n="gtasks.auto"></span><input type="checkbox" id="inputAutoSync"></label>
         <div class="user-menu-sep"></div>
+        <button type="button" class="user-menu-item" id="trashButton" hidden><span class="user-menu-icon" aria-hidden="true">🗑</span><span data-i18n="trash.menu"></span></button>
         <button type="button" class="user-menu-item" id="helpButton" data-i18n-title="help.tooltip"><span class="user-menu-icon" aria-hidden="true">?</span><span data-i18n="help.menu"></span><kbd class="user-menu-kbd">?</kbd></button>
         <button type="button" class="user-menu-item user-menu-releases" id="releasesButton"><span class="user-menu-icon" aria-hidden="true">✨</span><span data-i18n="releases.title"></span><span class="releases-dot" aria-hidden="true"></span></button>
         <div class="user-menu-version build-version"></div>
@@ -384,6 +385,20 @@
 </div>
 
 <!-- « À trier » : tâches Google Tasks qu'aucun projet ne connaît encore. -->
+<!-- Corbeille du projet ouvert : cartes supprimées, à restaurer (model/trash.ts). -->
+<div class="modal-overlay" id="trashModal">
+  <div class="modal modal-inbox" role="dialog" aria-labelledby="trashTitle">
+    <div class="modal-header">
+      <h2 id="trashTitle" data-i18n="trash.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseTrash">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint" data-i18n="trash.hint"></p>
+      <div id="trashBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="inboxModal">
   <div class="modal modal-inbox">
     <div class="modal-header">
