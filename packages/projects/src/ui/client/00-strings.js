@@ -9,6 +9,11 @@ const PREFS_KEY = 'myassistant.projects.prefs.v1';
 const STRINGS = {
   fr: {
     'project.switch': 'Changer de projet',
+    'project.search': 'Rechercher un projet…',
+    'project.recent': 'Récents',
+    'project.all': 'Tous les projets',
+    'project.noMatch': 'Aucun projet ne correspond.',
+    'project.manage': 'Gérer les projets',
     'project.none': 'Tu n\'as encore accès à aucun projet. Demande à un administrateur de t\'ajouter comme membre.',
     'project.noneAdmin': 'Aucun projet pour l\'instant : crée le premier depuis l\'administration.',
     'project.openAdmin': 'Ouvrir l\'administration',
@@ -380,6 +385,11 @@ const STRINGS = {
   },
   en: {
     'project.switch': 'Switch project',
+    'project.search': 'Search projects…',
+    'project.recent': 'Recent',
+    'project.all': 'All projects',
+    'project.noMatch': 'No matching project.',
+    'project.manage': 'Manage projects',
     'project.none': 'You don\'t have access to any project yet. Ask an administrator to add you as a member.',
     'project.noneAdmin': 'No project yet: create the first one from the admin page.',
     'project.openAdmin': 'Open admin',

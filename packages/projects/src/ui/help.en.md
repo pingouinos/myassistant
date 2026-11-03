@@ -9,7 +9,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 ### Opening a project
 
 - **First launch**: Google asks you to let the app access your account (Drive and Sheets, Google Tasks, directory, sending e-mails), even if you are only a reader. This is expected: the app runs as your own account and only uses it for the project workbooks, your Google Tasks and its own e-mails. If opening fails right after you accept, the app retries by itself for a few seconds, then offers **Reload the application**.
-- The drop-down next to the logo switches project. You only see the projects you are a member of (an application administrator sees them all).
+- Click the **project name** next to the logo to open your project list: type a few letters of the name or code to filter, then Enter or click. Your recent projects come first (in this browser), with your role on each, and **Manage projects** leads to the admin page if you administer one. You only see the projects you are a member of (an application administrator sees them all).
 - The browser address follows the open project (`?projet=CODE`): copy it to send a direct link to a project.
 - Add `&vue=gantt` (or `kanban`, `graphe`) to the address to open straight on that view. All link parameters are described in **Sharing the Gantt with a link**.
 - `&carte=ID` opens a card directly: this is the link in the e-mail sent to a new owner.
@@ -224,7 +224,7 @@ The link grants no rights: the recipient must already have access to the project
 
 To write a link by hand:
 
-**1. Get the base address.** Open the project in the app and copy the browser address: it ends with `/exec?projet=CODE`. The project code is also shown in the project drop-down.
+**1. Get the base address.** Open the project in the app and copy the browser address: it ends with `/exec?projet=CODE`. The project code is also shown in the project list, next to its name.
 
 **2. Add the parameters** after it, each one preceded by `&`:
 

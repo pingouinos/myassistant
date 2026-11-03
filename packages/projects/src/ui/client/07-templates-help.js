@@ -660,7 +660,7 @@ function escapeHtml(str) {
 
 function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
-  document.getElementById('projectSelect').addEventListener('change', e => openProject(e.target.value));
+  wireProjectMenu();
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; updateFilterCount(); render(); });
   document.getElementById('btnFilters').addEventListener('click', e => { e.stopPropagation(); toggleQueryPanel(); });
   document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));

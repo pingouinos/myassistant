@@ -9,7 +9,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 ### Ouvrir un projet
 
 - **Première ouverture** : Google te demande d'autoriser l'appli à accéder à ton compte (Drive et Sheets, Google Tasks, annuaire, envoi d'e-mails), même si tu n'es que lecteur. C'est normal : l'appli s'exécute avec ton propre compte, et ne s'en sert que pour les classeurs des projets, tes Google Tasks et ses propres e-mails. Si l'ouverture échoue juste après l'acceptation, l'appli réessaie seule quelques secondes, puis propose **Recharger l'application**.
-- Le menu déroulant à côté du logo change de projet. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
+- Un clic sur le **nom du projet**, à côté du logo, ouvre la liste de tes projets : tape quelques lettres du nom ou du code pour filtrer, puis Entrée ou clic. Tes projets récents sont en tête (dans ce navigateur), avec ton rôle sur chacun, et **Gérer les projets** mène à l'administration si tu en administres un. Tu ne vois que les projets où tu es inscrit (un administrateur de l'application les voit tous).
 - L'adresse du navigateur suit le projet ouvert (`?projet=CODE`) : copie-la pour envoyer un lien direct vers un projet.
 - Ajoute `&vue=gantt` (ou `kanban`, `graphe`) à l'adresse pour ouvrir directement sur cette vue. Tous les paramètres du lien sont décrits dans **Partager le Gantt par un lien**.
 - `&carte=ID` ouvre directement la fiche d'une carte : c'est le lien de l'e-mail envoyé à un nouveau porteur.
@@ -224,7 +224,7 @@ Le lien ne donne aucun droit : le destinataire doit déjà avoir accès au proje
 
 Pour écrire un lien à la main :
 
-**1. Récupérer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affiché dans le menu déroulant des projets.
+**1. Récupérer l'adresse de base.** Ouvre le projet dans l'appli et copie l'adresse du navigateur : elle se termine par `/exec?projet=CODE`. Le code du projet est aussi affiché dans la liste des projets, à droite de son nom.
 
 **2. Ajouter les paramètres** à la suite, chacun précédé de `&` :
 
