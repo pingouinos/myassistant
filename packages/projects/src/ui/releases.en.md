@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 3 November 2026
 
+- **Switch project**: click the project name to open your project list, with a search by name or code, your recent projects first, your role on each and a “Manage projects” link. (#288)
 - **Dashboard: followed tags and copy as image**: a block lists the open tasks carrying the tags you follow (risks, support requests…), with their last comment. Each block, or the whole dashboard, can be copied as an image for your slides; if the browser refuses the copy, the image is downloaded. (#287)
 - **Dashboard: Compare with and milestones**: pick “7 days ago” or a frozen Gantt version. Each counter shows its change, each bar its change in points, and “Done” what was finished since. A new **Milestones** block gives each milestone's planned date, current date and slip, including the pushed part. (#286)
 - **View tabs**: Kanban, Gantt, Graph and Dashboard move to a tab bar below the header, which fits on one line again. The Kanban's subtask display and sort sit to the right of these tabs. (#285)
