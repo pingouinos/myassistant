@@ -1072,12 +1072,17 @@ header .view-toggle {
 
 .btn-primary:hover { background: #dcdfe4; }
 
-/* Recherche unique, toujours visible. */
+/* Recherche unique, toujours visible, large et au centre de l'en-tête : les marges automatiques
+   partagent l'espace libre de part et d'autre de la recherche et de son bouton de filtres. */
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
+  flex: 0 1 480px;
+  min-width: 180px;
+  margin-left: auto;
 }
+#btnSyncToolbar, #btnSyncToolbar[hidden] + #btnNewTask { margin-left: auto; }
 
 .search-icon {
   position: absolute;
@@ -1089,7 +1094,7 @@ header .view-toggle {
 
 .search-box .search-input {
   height: 32px;
-  width: 220px;
+  width: 100%;
   padding-left: 28px;
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -1104,14 +1109,13 @@ header .view-toggle {
 .search-box .search-input:focus {
   background: #fff;
   color: var(--trello-text);
-  width: 280px;
   border-color: #fff;
 }
 
 .search-box:focus-within .search-icon { color: var(--trello-subtle); }
 
 @media (max-width: 900px) {
-  .search-box .search-input, .search-box .search-input:focus { width: 150px; }
+  .search-box { flex-basis: 150px; min-width: 150px; }
 }
 
 /* Bouton et panneau « Filtres ». */
