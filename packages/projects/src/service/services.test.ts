@@ -885,7 +885,8 @@ describe('import from meeting notes', () => {
       'Décision : Garder l\'ancien VPN jusqu\'en janvier',
       'Routing: the team agreed to keep two sites.'
     ].join('\n'));
-    expect(preview.decisionTemplate).toBe('Décision');
+    expect(preview.templates).toEqual({ decision: 'Décision', risk: '' });
+    expect(preview.kindTags).toEqual({ decision: { name: 'DECISION', exists: false }, risk: { name: 'RISK', exists: false } });
     expect(preview.items.map(i => [i.kind, i.title, i.checked])).toEqual([
       ['action', 'Relancer le fournisseur', true],
       ['action', 'Envoyer le CR', true],
@@ -903,17 +904,20 @@ describe('import from meeting notes', () => {
       parentId: lot.id, source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x',
       items: [
         { kind: 'action', title: 'Relancer le fournisseur', owners: [{ name: 'Paul Leroy', email: PAUL }], tags: ['Infra', 'autre'], due: '2026-11-15', priority: 'P1' },
-        { kind: 'decision', title: 'Bascule le 20/11', description: 'go validé' }
+        { kind: 'decision', title: 'Bascule le 20/11', description: 'go validé' },
+        { kind: 'risk', title: 'Retard des switchs' }
       ]
     });
-    expect(res.created).toBe(2);
+    expect(res.created).toBe(3);
     expect(res.notified).toEqual(['Paul Leroy']);
     expect(gas.mails.map(m => m.to)).toEqual([PAUL]);
     const tasks = getBoard(code).tasks;
     const action = tasks.find(t => t.title === 'Relancer le fournisseur')!;
     expect(action).toMatchObject({ parentId: lot.id, tags: ['Infra'], due: '2026-11-15', priority: 'P1', source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x' });
     const decision = tasks.find(t => t.title === 'Bascule le 20/11')!;
-    expect(decision).toMatchObject({ parentId: lot.id, description: 'go validé\n\nContexte :', tags: ['Infra'] });
+    expect(decision).toMatchObject({ parentId: lot.id, description: 'go validé\n\nContexte :', tags: ['Infra', 'DECISION'] });
+    expect(tasks.find(t => t.title === 'Retard des switchs')!.tags).toEqual(['RISK']);
+    expect(getBoard(code).tags.map(t => t.name)).toEqual(['Infra', 'DECISION', 'RISK']);
     expect(listActivity(code, action.id).map(a => [a.field, a.after])).toContainEqual(['imported', 'Comité du 03/11/2026']);
   });
 

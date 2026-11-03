@@ -34,7 +34,7 @@ import { readFields } from './fields';
 import { NewTaskRow, branchOf, branchStart, childrenHeight, copyBranch, copyChildren, fitsUnder } from '../model/templates';
 import { OwnerPerson, addedOwners } from '../shared/owners';
 import { projectRoleOf } from '../model/access';
-import { ImportItem, ImportKind, duplicateOf, importRows, parseImportText } from '../model/import-list';
+import { ImportItem, ImportKind, TAGGED_KINDS, TaggedKind, duplicateOf, importRows, isKindTemplate, kindTagName, parseImportText } from '../model/import-list';
 import { ownerNameKey, pickDirectoryMatch } from '../shared/owners';
 import { searchDirectory } from '../shared/people';
 import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } from './notify';
@@ -946,16 +946,20 @@ export interface ImportPreviewItem {
 
 export interface ImportPreview {
   items: ImportPreviewItem[];
-  /** Titre du modèle utilisé pour les décisions, '' si le projet n'en a pas. */
-  decisionTemplate: string;
+  /** Titre du modèle utilisé pour les décisions et les risques ('' sans modèle). */
+  templates: Record<TaggedKind, string>;
+  /** Tag ajouté aux décisions et aux risques ; `exists` faux : il sera créé. */
+  kindTags: Record<TaggedKind, { name: string; exists: boolean }>;
 }
 
-const DECISION_TEMPLATE = /d[ée]cision/i;
-
-function decisionTemplateOf(repo: TaskRepository): TaskEntity | undefined {
-  return repo.findTemplates().filter(t => !t.parentId)
-    .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
-    .find(t => DECISION_TEMPLATE.test(t.title));
+function kindTemplates(repo: TaskRepository): Partial<Record<TaggedKind, TaskEntity>> {
+  const roots = repo.findTemplates().filter(t => !t.parentId).sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+  const out: Partial<Record<TaggedKind, TaskEntity>> = {};
+  TAGGED_KINDS.forEach(kind => {
+    const hit = roots.find(t => isKindTemplate(kind, t.title));
+    if (hit) out[kind] = hit;
+  });
+  return out;
 }
 
 /**
@@ -987,9 +991,10 @@ export function previewImport(code: unknown, text: string): ImportPreview {
   const tagNames = readTags(ss).map(t => t.name);
   const tagKey = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const titles = tasks.filter(t => !isDone(t.state)).map(t => t.title);
-  const template = decisionTemplateOf(repo);
+  const templates = kindTemplates(repo);
   return {
-    decisionTemplate: template ? template.title : '',
+    templates: { decision: templates.decision ? templates.decision.title : '', risk: templates.risk ? templates.risk.title : '' },
+    kindTags: { decision: kindTagName('decision', tagNames), risk: kindTagName('risk', tagNames) },
     items: lines.map(l => {
       const duplicate = duplicateOf(l.title, titles);
       return {
@@ -1041,9 +1046,25 @@ export function importTasks(code: unknown, input: ImportInput): ImportResult {
     if (parentId && !parent) throw new Error('Tâche parente introuvable.');
     if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : « ${parent.title} » ne peut plus avoir de sous-tâches.`);
     const by = me();
+    // Décisions et risques portent le tag de leur type, créé au besoin : le tableau de bord les suit par tag.
+    const tags = readTags(ss);
+    const kindTags: Partial<Record<TaggedKind, string>> = {};
+    let added = false;
+    TAGGED_KINDS.filter(kind => items.some(i => i.kind === kind)).forEach(kind => {
+      const tag = kindTagName(kind, tags.map(t => t.name));
+      if (!tag.exists) {
+        tags.push({ id: shortId('G'), name: tag.name, color: '', gmailLabelId: '' });
+        added = true;
+      }
+      kindTags[kind] = tag.name;
+    });
+    if (added) {
+      writeRows(ss, TAGS_SHEET, TAGS_HEADERS, tags.map(t => [t.id, t.name, t.color, t.gmailLabelId]));
+      refreshReadme(ss, p.entry);
+    }
     const rows = repo.insertManyWithId(importRows(items, {
       parentId, order: (parentId ? tree.children.get(parentId) || [] : tree.roots).length, inPlanning: defaultInPlanning('kanban', parent),
-      source, sourceUrl, knownTags: readTags(ss).map(t => t.name), decisionTemplate: decisionTemplateOf(repo), by, newId: () => shortId('T'), cal
+      source, sourceUrl, knownTags: tags.map(t => t.name), templates: kindTemplates(repo), kindTags, by, newId: () => shortId('T'), cal
     }));
     const log = rows.map(t => ({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
     if (source) rows.forEach(t => log.push({ taskId: t.id, change: { field: 'imported', before: '', after: source } }));
