@@ -332,7 +332,8 @@
         <div class="form-group card-section" id="subtasksBox">
           <label><span data-i18n="form.subtasks"></span> <span id="subtasksCount"></span></label>
           <ul id="subtasksList" class="subtask-list"></ul>
-          <input type="text" id="inputNewSubtask" class="subtask-add" data-i18n-placeholder="subtasks.addPlaceholder">
+          <input type="text" id="inputNewSubtask" class="subtask-add" list="subtaskCandidates" autocomplete="off" data-i18n-placeholder="subtasks.addPlaceholder">
+          <datalist id="subtaskCandidates"></datalist>
         </div>
 
         <!-- Sections vides repliées : une action « Ajouter… » les ouvre. -->

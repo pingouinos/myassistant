@@ -212,3 +212,30 @@ describe('share link', () => {
     expect(q.get('niveaux')).toBeNull(); // branches repliées à la main : pas de niveau
   });
 });
+
+// « Ajouter une sous-tâche » propose aussi les tâches existantes : sans boucle, et dans la profondeur permise.
+function candidatesUnder(tasks: Array<{ id: string; parentId: string }>, parentId: string, maxDepth: number): string[] {
+  const fns = ['buildTree', 'kids', 'parentOf', 'ancestorsOf', 'depthOf', 'heightOf', 'subtaskCandidates'].map(name => {
+    const m = source.match(new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n\\}'));
+    if (!m) throw new Error(name + '() introuvable dans client.js');
+    return m[0];
+  }).join('\n');
+  return new Function('tasks', 'parentId', 'maxDepth',
+    `const board = { tasks, maxDepth }; ${fns}; const tree = buildTree(tasks); return subtaskCandidates(parentId).map(x => x.id);`)(tasks, parentId, maxDepth);
+}
+
+describe('existing tasks offered as subtasks', () => {
+  const tasks = [
+    { id: 'A', parentId: '' }, { id: 'B', parentId: 'A' }, { id: 'C', parentId: 'B' },
+    { id: 'D', parentId: '' }, { id: 'E', parentId: 'D' }, { id: 'F', parentId: '' }
+  ];
+
+  it('excludes the card itself, its ancestors and its current children', () => {
+    expect(candidatesUnder(tasks, 'B', 6).sort()).toEqual(['D', 'E', 'F']);
+  });
+
+  it('keeps out a branch that would exceed the depth limit', () => {
+    // C est au niveau 3 : sur 4 niveaux, seule une tâche sans sous-tâches tient dessous.
+    expect(candidatesUnder(tasks, 'C', 4).sort()).toEqual(['E', 'F']);
+  });
+});

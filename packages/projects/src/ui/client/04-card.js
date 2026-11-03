@@ -630,7 +630,50 @@ function renderSubtasks() {
   list.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openTask(a.dataset.id); }));
   input.hidden = !canEdit();
   input.disabled = !id || full;
+  subtaskChoices = fillChoices('subtaskCandidates', id && !full && canEdit() ? subtaskCandidates(id) : []);
   input.placeholder = !id ? t('subtasks.saveFirst') : full ? t('subtasks.maxDepth', { n: board.maxDepth }) : t('subtasks.addPlaceholder');
+}
+
+let subtaskChoices = new Map(); // texte proposé dans la liste -> id de tâche
+
+/** Tâches existantes qu'on peut ranger sous `parentId` : ni lui, ni ses ancêtres, ni ses enfants, et la branche tient dans board.maxDepth. */
+function subtaskCandidates(parentId) {
+  const parent = tree.byId.get(parentId);
+  if (!parent) return [];
+  const room = board.maxDepth - depthOf(parent);
+  const excluded = new Set([parentId].concat(ancestorsOf(parent).map(a => a.id), kids(parentId).map(k => k.id)));
+  return (board.tasks || []).filter(x => !excluded.has(x.id) && heightOf(x.id) <= room);
+}
+
+/** Range une tâche existante sous la carte ouverte (même règle que « Déplacer… » depuis la sous-tâche). */
+function attachSubtask(childId) {
+  const input = document.getElementById('inputNewSubtask');
+  const parentId = document.getElementById('editTaskId').value;
+  const child = tree.byId.get(childId);
+  if (!child || !parentId) return;
+  input.value = '';
+  input.disabled = true;
+  const code = currentCode;
+  run('moveTask', code, childId, parentId, null, space()).then(tasks => {
+    if (code !== currentCode) return;
+    board.tasks = tasks;
+    tree = buildTree(board.tasks);
+    const parent = tree.byId.get(parentId);
+    // Une sous-tâche au planning y fait entrer son nouveau parent : la fiche ouverte suit.
+    if (parent && currentTask && currentTask.id === parentId && parent.inPlanning && !currentTask.inPlanning) {
+      currentTask = parent;
+      document.getElementById('inputInPlanning').checked = true;
+      renderPlanningBox();
+    }
+    input.disabled = false;
+    revealed.subtasks = true;
+    renderSubtasks();
+    syncSections();
+    render();
+    refreshRollups();
+    loadActivity(parentId, true);
+    showToast(t('subtasks.attached', { title: child.title, parent: parent ? parent.title : '' }));
+  }, err => { input.disabled = false; failure(err); });
 }
 
 function addSubtask() {
