@@ -27,6 +27,8 @@ const footerFunctions = [
   'function api_getBoard(code, space) { return App.api.getBoard(code, space); }',
   'function api_createTask(code, input, space) { return App.api.createTask(code, input, space); }',
   'function api_updateTask(code, id, input, space) { return App.api.updateTask(code, id, input, space); }',
+  'function api_updateTasks(code, changes, space) { return App.api.updateTasks(code, changes, space); }',
+  'function api_deleteTasks(code, ids, space) { return App.api.deleteTasks(code, ids, space); }',
   'function api_moveTask(code, id, parentId, order, space) { return App.api.moveTask(code, id, parentId, order, space); }',
   'function api_setInPlanning(code, id, value, space) { return App.api.setInPlanning(code, id, value, space); }',
   'function api_deleteTask(code, id, keepGoogle, space) { return App.api.deleteTask(code, id, keepGoogle, space); }',

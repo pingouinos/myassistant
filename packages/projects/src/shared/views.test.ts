@@ -5,6 +5,8 @@ describe('normalizeView', () => {
   it('maps French and English URL names to client views', () => {
     expect(normalizeView('Gantt')).toBe('gantt');
     expect(normalizeView('kanban')).toBe('kanban');
+    expect(normalizeView('Liste')).toBe('list');
+    expect(normalizeView('list')).toBe('list');
     expect(normalizeView('graphe')).toBe('network');
     expect(normalizeView('network')).toBe('network');
     expect(normalizeView('Tableau')).toBe('dashboard');

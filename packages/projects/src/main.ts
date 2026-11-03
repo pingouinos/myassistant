@@ -55,7 +55,7 @@ import { SlipFacts } from './model/slips';
 import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo,
+  Board, CreatedTask, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
   importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
@@ -247,6 +247,12 @@ export const api = {
   },
   updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
     return updateTask(code, id, input, space);
+  },
+  updateTasks(code: string, changes: BulkChange[], space?: Space): BulkUpdate {
+    return updateTasks(code, changes, space);
+  },
+  deleteTasks(code: string, ids: string[], space?: Space): TaskDeletion & { roots: string[] } {
+    return deleteTasks(code, ids, space);
   },
   moveTask(code: string, id: string, parentId: string, order?: number | null, space?: Space): TaskPayload[] {
     return moveTask(code, id, parentId, order, space);

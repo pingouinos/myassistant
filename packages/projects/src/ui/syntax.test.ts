@@ -23,3 +23,14 @@ describe('page scripts', () => {
     expect(() => new Function(String(sources[name]))).not.toThrow();
   }));
 });
+
+// Les fichiers de ui/client/ sont recollés en un seul script : une fonction
+// déclarée deux fois remplace la première sans erreur (le shortDate de
+// l'import, au format JJ/MM/AAAA, avait pris la place de celui des fiches).
+describe('client.js', () => {
+  it('declares each top-level function once', () => {
+    const names = (clientSource.match(/^(?:async )?function (\w+)\(/gm) || []).map(m => m.replace(/^(?:async )?function /, '').slice(0, -1));
+    const twice = names.filter((n, i) => names.indexOf(n) !== i);
+    expect(twice).toEqual([]);
+  });
+});

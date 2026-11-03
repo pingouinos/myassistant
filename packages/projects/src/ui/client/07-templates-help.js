@@ -688,7 +688,9 @@ function wireEvents() {
   document.getElementById('subtaskMode').addEventListener('change', e => { prefs.subtaskMode = e.target.value; savePrefs(); render(); });
   document.getElementById('sortSelect').addEventListener('change', e => { prefs.sort = e.target.value; savePrefs(); render(); });
   document.getElementById('btnKanbanView').addEventListener('click', () => switchView('kanban'));
+  document.getElementById('btnListView').addEventListener('click', () => switchView('list'));
   document.getElementById('btnGanttView').addEventListener('click', () => switchView('gantt'));
+  wireList();
   document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
   document.getElementById('btnDashboardView').addEventListener('click', () => switchView('dashboard'));
   wireTemplates();

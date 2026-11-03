@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 3 November 2026
 
+- **List view**: a new tab shows every task in a table, as a tree or sorted by column. Tick several tasks (Shift for a range): a bar at the bottom changes their status, priority or due date at once, adds or removes an owner or a tag, or deletes them (with “Undo”). Also fixes the card dates, shown as 14/10/2026 instead of “Oct 14”. (#294)
 - **Import: decisions and risks followed**: an imported decision gets the "DECISION" tag, and a new `Risk: [Owner] Title: description` line creates a risk with the "RISK" tag (tags created if missing, "Risk" template used if there is one): both show in the dashboard's followed-tags block. (#293)
 - **Import**: the header's Google Tasks button becomes **Import ▾**. **From Google Tasks** runs the same sync as before. **From meeting notes…** creates a meeting's cards in one go: paste the "Next steps" of Gemini meeting notes (`[Owner] Title: description`, `Decision: …`), check the preview (owners recognised, decisions from your Décision template, duplicates unchecked), enter the source, then create. Each card keeps the source and the link to the notes in its Origin. (#292)
 - **Trash**: right after a deletion, “Undo” brings the card back. The **Project trash**, in your avatar menu, lists deleted cards with who and when, and **Restore** puts them back in place with their subtasks. (#291)

@@ -3,7 +3,7 @@ import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
+  moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -787,6 +787,55 @@ describe('tasks', () => {
     expect(board.fields.map(f => f.name)).toEqual(['Coût']);
     expect(listFields(code)).toHaveLength(1);
     expect(board.tasks[0].fields[supplier.id]).toBe('Globex');
+  });
+});
+
+describe('bulk actions (List view)', () => {
+  it('updates several cards in one call, logs each change, and keeps the due date of planned cards', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const a = createTask(code, { title: 'A', origin: 'kanban', tags: ['Old'] });
+    const b = createTask(code, { title: 'B', origin: 'kanban' });
+    const lot = createTask(code, { title: 'Lot', origin: 'gantt', start: '2026-10-01', end: '2026-10-09' });
+    const res = updateTasks(code, [
+      { id: a.id, input: { state: 'Blocked', due: '2026-12-01', tags: ['Old', 'Risque'], title: 'ignored' } as never },
+      { id: b.id, input: { state: 'Blocked', due: '2026-12-01' } },
+      { id: lot.id, input: { state: 'Blocked', due: '2026-12-01' } }
+    ]);
+    expect(res.plannedKept).toBe(1);
+    const byId = new Map(getBoard(code).tasks.map(t => [t.id, t]));
+    expect(byId.get(a.id)).toMatchObject({ title: 'A', state: 'Blocked', due: '2026-12-01', tags: ['Old', 'Risque'] });
+    expect(byId.get(b.id)).toMatchObject({ state: 'Blocked', due: '2026-12-01' });
+    expect(byId.get(lot.id)).toMatchObject({ state: 'Blocked', due: '2026-10-09' });
+    expect(listActivity(code, b.id).some(x => x.field === 'state' && x.after === 'Blocked')).toBe(true);
+  });
+
+  it('e-mails each new owner, refuses readers and unknown cards', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    const a = createTask(code, { title: 'A', origin: 'kanban' });
+    const b = createTask(code, { title: 'B', origin: 'kanban' });
+    gas.mails = [];
+    const res = updateTasks(code, [a, b].map(t => ({ id: t.id, input: { owners: [{ name: 'Paul', email: PAUL }] } })));
+    expect(res.notified).toEqual(['Paul']);
+    expect(gas.mails.map(m => m.to)).toEqual([PAUL, PAUL]);
+    expect(() => updateTasks(code, [{ id: 'nope', input: { state: 'Done' } }])).toThrow(/introuvable/);
+    gas.as(VERA);
+    expect(() => updateTasks(code, [{ id: a.id, input: { state: 'Done' } }])).toThrow(/Lecture seule/);
+  });
+
+  it('deletes several cards with their branches, one trash entry per removed card', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot', origin: 'kanban' });
+    const sub = createTask(code, { title: 'Sub', parentId: lot.id });
+    const other = createTask(code, { title: 'Other', origin: 'kanban' });
+    const keep = createTask(code, { title: 'Keep', origin: 'kanban' });
+    const res = deleteTasks(code, [sub.id, lot.id, other.id]);
+    expect(res.roots).toEqual([lot.id, other.id]);
+    expect(res.ids.sort()).toEqual([lot.id, sub.id, other.id].sort());
+    expect(getBoard(code).tasks.map(t => t.id)).toEqual([keep.id]);
+    expect(listTrash(code).map(e => [e.title, e.subtasks]).sort()).toEqual([['Lot', 1], ['Other', 0]]);
   });
 });
 
