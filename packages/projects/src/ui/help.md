@@ -340,19 +340,20 @@ Un modèle est une carte, ou une branche de tâches, réutilisable dans le même
 **Importer › Depuis un compte rendu…** crée d'un coup les actions et les décisions d'une réunion. Colle à gauche le bloc « Next steps » d'un compte rendu Gemini, ou toute liste au même format, une ligne par élément :
 
 - `[Prénom Nom] Titre : description #tag échéance:15/11/2026 P1` pour une action ;
-- `Décision : Titre : description #tag` pour une décision.
+- `Décision : Titre : description #tag` pour une décision ;
+- `Risque : [Porteur] Titre : description #tag` pour un risque.
 
 Ce que fait l'aperçu :
 
 - **[Porteur]** est rapproché des utilisateurs, des porteurs déjà vus dans le projet, puis de l'annuaire. Un porteur introuvable reste en texte, sans e-mail ; un porteur qui n'a pas accès au projet est signalé. `[The group]` ou `[ ]` donne une carte sans porteur.
-- Une ligne **Décision :** part du **modèle du projet dont le nom contient « Décision »** (tags, champs, description), s'il existe.
+- Une **décision** reçoit le tag **DECISION** et un **risque** le tag **RISK** (créés dans le projet s'ils n'existent pas ; un tag « Décision » ou « Risque » existant est repris), pour les suivre dans le tableau de bord. Chacun part aussi du **modèle du projet dont le nom contient « Décision » ou « Risque »** (en anglais aussi), s'il existe.
 - Si au moins une ligne suit ce format, les autres lignes sont ignorées, sauf celles qui ressemblent à une décision (« agreed », « validé »…) : elles sont proposées **décochées**. Sans aucune ligne à ce format, chaque ligne devient une action.
 - Une ligne dont le titre ressemble à une carte ouverte du projet arrive **décochée**, pour éviter un double import.
 - Dans l'aperçu, coche ce que tu gardes, corrige un titre ou retire un porteur. Un tag inconnu du projet est ignoré.
 - La **Source** (par exemple « Comité réseau du 03/11/2026 ») et le lien du compte rendu deviennent l'**Origine** de chaque carte, et une ligne s'ajoute à son Activité. **Créer sous** choisit la carte parente.
 - Les porteurs reçoivent l'e-mail habituel, et la carte part dans leur liste Google « MyAssistant » s'ils utilisent l'appli.
 
-Pour mieux repérer les décisions, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
+Pour mieux repérer les décisions et les risques, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
 
 ## Google Tasks
 
