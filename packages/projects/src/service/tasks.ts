@@ -10,7 +10,7 @@ import {
   TaskEntity, TaskInput, TaskPayload, TASKS_SCHEMA, FieldChange,
   inputToPatch, isDone, isLocked, ownersOf, toNode, toPayload, trackedChanges, withPlannedDeadline
 } from '../model/task';
-import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, sortActivity, toItem } from '../model/activity';
+import { ActivityEntity, ActivityItem, ACTIVITY_SCHEMA, changesSince, sortActivity, toItem } from '../model/activity';
 import { SlipFacts, slipFacts } from '../model/slips';
 import {
   MAX_DEPTH, PlanningChange, Rollup, TaskOrigin, Tree,
@@ -575,6 +575,12 @@ export function listActivity(code: unknown, taskId: string): ActivityItem[] {
 export function listSlipFacts(code: unknown, since: string, until: string): Record<string, SlipFacts> {
   const p = openProject(code);
   return slipFacts(activityRepo(p.entry.workbookId).findAll().map(toItem), String(since || ''), String(until || ''), new Date().toISOString());
+}
+
+/** Tableau de bord : changements d'état, de dates et de place depuis `since`, pour rejouer le projet à cette date. */
+export function listDashboardChanges(code: unknown, since: string): ActivityItem[] {
+  const p = openProject(code);
+  return changesSince(activityRepo(p.entry.workbookId).findAll().map(toItem), String(since || ''));
 }
 
 export function addComment(code: unknown, taskId: string, text: string, space?: Space): ActivityItem {

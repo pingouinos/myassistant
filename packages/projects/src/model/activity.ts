@@ -74,3 +74,16 @@ export function toItem(e: ActivityEntity): ActivityItem {
 export function sortActivity(items: ActivityItem[]): ActivityItem[] {
   return items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.at < b.it.at ? 1 : a.it.at > b.it.at ? -1 : b.i - a.i)).map(x => x.it);
 }
+
+/** Champs dont le tableau de bord rejoue les changements pour retrouver le projet à une date passée. */
+export const REPLAYED_FIELDS = ['state', 'start', 'end', 'due', 'inPlanning', 'milestone', 'parentId'];
+
+/** Changements de ces champs à partir de `since` (ISO), du plus ancien au plus récent. */
+export function changesSince(items: ActivityItem[], since: string): ActivityItem[] {
+  const from = Date.parse(since || '');
+  if (isNaN(from)) return [];
+  return items
+    .filter(it => it.kind === 'change' && REPLAYED_FIELDS.indexOf(it.field) >= 0)
+    .filter(it => { const t = Date.parse(it.at || ''); return !isNaN(t) && t >= from; })
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}

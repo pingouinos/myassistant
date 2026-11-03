@@ -4,6 +4,11 @@
 //   window.ProjectsDashboard.mount(container, {
 //     lang,              // 'fr' | 'en'
 //     storageKey,        // clé du navigateur où retenir « Regrouper par » (par projet)
+//     compareKey,        // clé du navigateur où retenir « Comparer à » (par projet)
+//     listVersions(),    // Promise<VersionInfo[]> : versions figées du projet
+//     loadCompare(ref),  // ref = 'week' ou id de version → Promise<{ since, label,
+//                        //   baseline: BaselineTask[] | null, changes: ActivityItem[] }>
+//     onOpen(id)         // ouvre la fiche d'une tâche
 //   });
 //   window.ProjectsDashboard.render(board, keep);  // keep = {id: true} des tâches trouvées
 //                                                  //   par les filtres, null sans filtre
@@ -23,7 +28,13 @@
 //   s'héritent des ancêtres (un tag posé sur un lot vaut pour ses sous-tâches) ;
 //   une tâche à plusieurs tags ou responsables compte dans chacun ;
 // - l'avancement d'un groupe est la part de ses tâches terminées, sans
-//   pondération par la durée.
+//   pondération par la durée ;
+// - « Comparer à » (il y a 7 jours, ou une version figée) : le projet à cette
+//   date est reconstitué en rejouant à l'envers les changements de l'Activité
+//   (état, dates, place) et en écartant les tâches créées depuis ; les
+//   compteurs et les barres affichent l'écart. Les jalons comparent leur date
+//   à celle de la version (ou du projet reconstitué) ; la part « subie » vient
+//   du Gantt (ProjectsGanttMap.slipEntries : poussée par une précédente).
 //
 // Ce fichier est inséré tel quel dans la page (loader "text" d'esbuild), il
 // n'est pas un module.
@@ -207,10 +218,109 @@
     return { groupBy: groupBy, counters: counters(leaves, today), groups: list };
   }
 
+  var BOOL_FIELDS = { inPlanning: true, milestone: true };
+
+  function time(iso) {
+    var t = Date.parse(iso || '');
+    return isNaN(t) ? null : t;
+  }
+
+  /**
+   * Le projet tel qu'il était à `since` (ISO) : tâches créées depuis écartées,
+   * changements postérieurs (changes : ActivityItem) rejoués à l'envers.
+   * Les tâches supprimées depuis ne reviennent pas : l'Activité ne les garde pas.
+   * `known` ({id: true}, facultatif) : tâches présentes à cette date quoi que
+   * dise leur date de création (celles d'une version figée).
+   */
+  function pastBoard(board, changes, since, known) {
+    var from = time(since);
+    var tasks = (board.tasks || []).filter(function (t) {
+      var c = time(t.createdAt);
+      return from === null || c === null || c <= from || !!(known && known[t.id]);
+    }).map(function (t) { return Object.assign({}, t); });
+    var byId = {};
+    tasks.forEach(function (t) { byId[t.id] = t; });
+    (changes || []).map(function (c, i) { return { c: c, i: i, t: time(c.at) }; })
+      .filter(function (x) { return x.t !== null && (from === null || x.t >= from) && byId[x.c.taskId]; })
+      .sort(function (a, b) { return b.t - a.t || b.i - a.i; })
+      .forEach(function (x) {
+        var c = x.c;
+        byId[c.taskId][c.field] = BOOL_FIELDS[c.field] ? c.before === 'oui' : c.before || '';
+      });
+    var day = since ? String(since).slice(0, 10) : board.today;
+    return Object.assign({}, board, { tasks: tasks, today: day, rollups: {} });
+  }
+
+  /** Feuilles terminées aujourd'hui qui ne l'étaient pas (ou n'existaient pas) dans `past`. */
+  function doneSince(board, past, keep) {
+    var before = {};
+    countedLeaves(past, keep).forEach(function (t) { before[t.id] = t.state; });
+    return countedLeaves(board, keep).filter(function (t) { return t.state === 'Done' && before[t.id] !== 'Done'; }).length;
+  }
+
+  /** Écarts entre deux résultats de compute (même critère) : compteurs, puis par groupe. */
+  function deltas(now, past, done) {
+    var c = {};
+    ['total', 'open', 'done', 'late', 'blocked', 'waiting'].forEach(function (k) { c[k] = now.counters[k] - past.counters[k]; });
+    c.doneSince = done;
+    var prev = {};
+    past.groups.forEach(function (g) { prev[g.key] = g; });
+    var groups = {};
+    now.groups.forEach(function (g) {
+      var p = prev[g.key];
+      groups[g.key] = p ? { percent: g.percent - p.percent, done: g.done - p.done, isNew: false } : { percent: g.percent, done: g.done, isNew: true };
+    });
+    return { counters: c, groups: groups };
+  }
+
+  function daysBetween(a, b) {
+    var x = time(a + 'T00:00:00Z');
+    var y = time(b + 'T00:00:00Z');
+    return x === null || y === null ? null : Math.round((y - x) / 86400000);
+  }
+
+  /**
+   * Jalons au planning (feuilles) dans le périmètre, triés par date : date
+   * actuelle, date de référence (baseline : tâches d'une version, ou null),
+   * écart en jours calendaires et part subie. G : ProjectsGanttMap (absent :
+   * pas de part subie).
+   */
+  function milestones(board, keep, baseline, G) {
+    var base = null;
+    if (baseline) {
+      base = {};
+      baseline.forEach(function (b) { base[b.id] = b; });
+    }
+    var inherited = {};
+    if (baseline && G && G.slipEntries && G.mapBoard) {
+      G.slipEntries(G.mapBoard(board), baseline).entries.forEach(function (e) { inherited[e.id] = e.inherited; });
+    }
+    return countedLeaves(board, keep).filter(function (t) { return t.inPlanning && t.milestone; }).map(function (t) {
+      var date = t.end || t.start || '';
+      var b = base ? base[t.id] : null;
+      var baseDate = b ? b.end || b.start || '' : '';
+      var shift = date && baseDate ? daysBetween(baseDate, date) : null;
+      return {
+        id: t.id, title: t.title, date: date, baseDate: baseDate, shift: shift,
+        inherited: shift && shift > 0 ? Math.min(shift, inherited[t.id] || 0) : 0,
+        done: t.state === 'Done', added: !!base && !b
+      };
+    }).sort(function (a, b) {
+      if (a.date === b.date) return a.title.localeCompare(b.title);
+      if (!a.date) return 1;
+      if (!b.date) return -1;
+      return a.date < b.date ? -1 : 1;
+    });
+  }
+
   root.ProjectsDashboardMap = {
     compute: compute,
     groupOptions: groupOptions,
     isLate: isLate,
+    pastBoard: pastBoard,
+    doneSince: doneSince,
+    deltas: deltas,
+    milestones: milestones,
     STATES: STATES
   };
 
@@ -227,25 +337,45 @@
     fr: {
       groupBy: 'Regrouper par',
       groupByTitle: 'Critère des lignes de l\'avancement (retenu dans ce navigateur, pour ce projet)',
+      compareTo: 'Comparer à',
+      compareTitle: 'Point de départ des écarts : le projet il y a 7 jours, ou une version figée du Gantt (retenu dans ce navigateur, pour ce projet)',
+      'cmp.none': 'Rien', 'cmp.week': 'Il y a 7 jours', 'cmp.version': 'Version « {name} » ({date})',
+      'cmp.loading': 'Calcul des écarts…', 'cmp.error': 'Écarts indisponibles.',
+      since: 'depuis le {date}',
       'by.tag': 'Tag', 'by.lot': 'Tâche parente (1er niveau)', 'by.owner': 'Responsable', 'by.priority': 'Priorité',
       'none.tag': 'Sans tag', 'none.lot': 'Hors tâche parente', 'none.owner': 'Sans responsable', 'none.priority': 'Sans priorité', 'none.field': 'Sans valeur',
       open: 'Ouvertes', openSub: 'sur {total} tâches', done: 'Terminées', doneSub: '{percent} % du total',
+      doneSince: '+{n} {since}',
       late: 'En retard', lateSub: 'échéance passée', blocked: 'Bloquées / en attente', blockedSub: '{blocked} bloquée(s), {waiting} en attente',
       progress: 'Avancement par {by}', progressHint: 'Part des tâches terminées. Une tâche à plusieurs valeurs compte dans chacune.',
       lateCount: '{n} en retard', filtered: 'Filtres actifs : seules les tâches trouvées sont comptées.',
       empty: 'Aucune tâche à compter.', scope: 'Tâches sans sous-tâche, hors occurrences de tâches récurrentes.',
+      pts: '{sign}{n} pt', newGroup: 'nouveau',
+      milestones: 'Jalons', msNone: 'Aucun jalon au planning.', msName: 'Jalon', msBase: 'Prévu', msVs: 'comparés à {label}', msNow: 'Actuel', msShift: 'Dérive',
+      days: '{sign}{n} j', inherited: 'dont {n} j subis', msAdded: 'ajouté', msDone: 'atteint',
+      msHint: 'Dérive en jours calendaires. « Subis » : jours où le jalon a été poussé par une tâche précédente.',
       'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé'
     },
     en: {
       groupBy: 'Group by',
       groupByTitle: 'Criterion for the progress rows (remembered in this browser, for this project)',
+      compareTo: 'Compare with',
+      compareTitle: 'Starting point of the changes: the project 7 days ago, or a frozen Gantt version (remembered in this browser, for this project)',
+      'cmp.none': 'Nothing', 'cmp.week': '7 days ago', 'cmp.version': 'Version “{name}” ({date})',
+      'cmp.loading': 'Computing changes…', 'cmp.error': 'Changes unavailable.',
+      since: 'since {date}',
       'by.tag': 'Tag', 'by.lot': 'Parent task (top level)', 'by.owner': 'Owner', 'by.priority': 'Priority',
       'none.tag': 'No tag', 'none.lot': 'No parent task', 'none.owner': 'No owner', 'none.priority': 'No priority', 'none.field': 'No value',
       open: 'Open', openSub: 'out of {total} tasks', done: 'Done', doneSub: '{percent}% of total',
+      doneSince: '+{n} {since}',
       late: 'Late', lateSub: 'past due', blocked: 'Blocked / waiting', blockedSub: '{blocked} blocked, {waiting} waiting',
       progress: 'Progress by {by}', progressHint: 'Share of tasks done. A task with several values counts in each.',
       lateCount: '{n} late', filtered: 'Filters on: only matching tasks are counted.',
       empty: 'No task to count.', scope: 'Tasks without subtasks, excluding occurrences of recurring tasks.',
+      pts: '{sign}{n} pt', newGroup: 'new',
+      milestones: 'Milestones', msNone: 'No planned milestone.', msName: 'Milestone', msBase: 'Planned', msVs: 'compared with {label}', msNow: 'Current', msShift: 'Slip',
+      days: '{sign}{n} d', inherited: 'incl. {n} d pushed', msAdded: 'added', msDone: 'reached',
+      msHint: 'Slip in calendar days. “Pushed”: days the milestone was pushed by a predecessor.',
       'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done'
     }
   };
@@ -263,12 +393,17 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function stored() {
-    try { return state.storageKey ? localStorage.getItem(state.storageKey) || '' : ''; } catch (e) { return ''; }
+  function shortDate(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : '';
   }
 
-  function store(value) {
-    try { if (state.storageKey) localStorage.setItem(state.storageKey, value); } catch (e) { /* navigation privée */ }
+  function stored(key) {
+    try { return key ? localStorage.getItem(key) : null; } catch (e) { return null; }
+  }
+
+  function store(key, value) {
+    try { if (key) localStorage.setItem(key, value); } catch (e) { /* navigation privée */ }
   }
 
   function optionLabel(o) {
@@ -281,40 +416,100 @@
 
   function mount(container, opts) {
     unmount();
+    opts = opts || {};
+    var compare = stored(opts.compareKey);
     state = {
       container: container,
-      lang: opts && opts.lang === 'en' ? 'en' : 'fr',
-      storageKey: (opts && opts.storageKey) || '',
-      groupBy: '',
+      lang: opts.lang === 'en' ? 'en' : 'fr',
+      storageKey: opts.storageKey || '',
+      compareKey: opts.compareKey || '',
+      opts: opts,
+      groupBy: stored(opts.storageKey) || '',
+      // Par défaut : la semaine écoulée, l'horizon d'un point hebdomadaire.
+      compare: compare === null ? 'week' : compare,
+      versions: [],
+      cmp: null,
       board: null,
       keep: null
     };
-    state.groupBy = stored();
     container.innerHTML = '';
     var rootEl = document.createElement('div');
     rootEl.className = 'pd-root';
     container.appendChild(rootEl);
     state.root = rootEl;
     rootEl.addEventListener('change', function (e) {
-      if (e.target && e.target.classList.contains('pd-group-by')) {
+      if (!e.target) return;
+      if (e.target.classList.contains('pd-group-by')) {
         state.groupBy = e.target.value;
-        store(state.groupBy);
+        store(state.storageKey, state.groupBy);
+        draw();
+      } else if (e.target.classList.contains('pd-compare')) {
+        state.compare = e.target.value;
+        store(state.compareKey, state.compare);
         draw();
       }
     });
+    rootEl.addEventListener('click', function (e) {
+      var row = e.target && e.target.closest ? e.target.closest('[data-pd-task]') : null;
+      if (row && state.opts.onOpen) state.opts.onOpen(row.getAttribute('data-pd-task'));
+    });
+    if (opts.listVersions) {
+      var mine = state;
+      opts.listVersions().then(function (list) {
+        if (state !== mine) return;
+        state.versions = list || [];
+        draw();
+      }, function () { /* sans versions : il reste « Il y a 7 jours » */ });
+    }
   }
 
   function render(board, keep) {
     if (!state) return;
+    // Un nouveau tableau (après une modification) : les écarts sont relus en arrière-plan.
+    if (state.board && board !== state.board && state.cmp) state.cmp.stale = true;
     state.board = board;
     state.keep = keep || null;
     draw();
   }
 
-  function kpi(title, value, sub, cls) {
+  /** Écarts pour le point de départ choisi : lus une fois, relus quand le tableau change. */
+  function comparison() {
+    var ref = state.compare;
+    if (!ref || !state.opts.loadCompare) return null;
+    var cmp = state.cmp;
+    if (cmp && cmp.ref === ref && !cmp.stale) return cmp;
+    if (cmp && cmp.ref === ref && cmp.reloading) return cmp;
+    var next = cmp && cmp.ref === ref ? cmp : { ref: ref, loading: true, data: null, error: false };
+    next.reloading = true;
+    state.cmp = next;
+    var mine = state;
+    state.opts.loadCompare(ref).then(function (data) {
+      if (state !== mine || state.cmp !== next) return;
+      next.loading = false; next.reloading = false; next.stale = false; next.error = false;
+      next.data = data;
+      draw();
+    }, function () {
+      if (state !== mine || state.cmp !== next) return;
+      next.loading = false; next.reloading = false; next.stale = false; next.error = !next.data;
+      draw();
+    });
+    return next;
+  }
+
+  function signed(n) {
+    return (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+  }
+
+  /** Ligne d'écart d'un compteur ; `good` : sens où la hausse est une bonne nouvelle. */
+  function deltaLine(n, sinceText, good) {
+    var cls = !n ? 'pd-muted' : (n > 0) === good ? 'pd-good' : 'pd-bad';
+    return '<div class="pd-kpi-delta"><b class="' + cls + '">' + esc(signed(n)) + '</b> ' + esc(sinceText) + '</div>';
+  }
+
+  function kpi(title, value, sub, cls, extra) {
     return '<div class="pd-card pd-kpi"><div class="pd-card-title">' + esc(title) + '</div>' +
       '<div class="pd-kpi-value' + (cls ? ' ' + cls : '') + '">' + esc(value) + '</div>' +
-      '<div class="pd-kpi-sub">' + esc(sub) + '</div></div>';
+      '<div class="pd-kpi-sub">' + esc(sub) + '</div>' + (extra || '') + '</div>';
   }
 
   function bar(g) {
@@ -325,6 +520,52 @@
       }).join('') + '</div>';
   }
 
+  function groupDelta(d) {
+    if (!d) return '';
+    if (d.isNew) return ' <span class="pd-delta pd-muted">' + esc(t('newGroup')) + '</span>';
+    if (!d.percent) return ' <span class="pd-delta pd-muted">=</span>';
+    return ' <span class="pd-delta ' + (d.percent > 0 ? 'pd-good' : 'pd-bad') + '">' + (d.percent > 0 ? '▲' : '▼') + ' ' +
+      esc(t('pts', { sign: '', n: Math.abs(d.percent) })) + '</span>';
+  }
+
+  function compareSelect() {
+    var opts = [['', t('cmp.none')], ['week', t('cmp.week')]].concat(state.versions.slice().reverse().map(function (v) {
+      return [v.id, t('cmp.version', { name: v.name, date: shortDate(v.frozenAt) })];
+    }));
+    // Version retenue mais pas encore listée (ou supprimée) : gardée pour ne pas changer en silence.
+    if (state.compare && !opts.some(function (o) { return o[0] === state.compare; })) opts.push([state.compare, state.compare]);
+    return '<label title="' + esc(t('compareTitle')) + '">' + esc(t('compareTo')) + ' <select class="pd-compare">' +
+      opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === state.compare ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
+      '</select></label>';
+  }
+
+  function milestonesCard(list, cmpData, sinceText) {
+    var html = '<div class="pd-card pd-wide"><div class="pd-card-title">' + esc(t('milestones')) +
+      (cmpData ? ' <span class="pd-muted pd-title-note">· ' + esc(t('msVs', { label: cmpData.label })) + '</span>' : '') + '</div>';
+    if (!list.length) return html + '<p class="pd-empty">' + esc(t('msNone')) + '</p></div>';
+    var withBase = !!cmpData;
+    html += '<table class="pd-table"><thead><tr><th>' + esc(t('msName')) + '</th>' +
+      (withBase ? '<th>' + esc(t('msBase')) + '</th>' : '') +
+      '<th>' + esc(t('msNow')) + '</th>' + (withBase ? '<th>' + esc(t('msShift')) + '</th>' : '') + '</tr></thead><tbody>';
+    list.forEach(function (m) {
+      var shift = '';
+      if (withBase) {
+        if (m.added) shift = '<span class="pd-muted">' + esc(t('msAdded')) + '</span>';
+        else if (m.shift === null) shift = '';
+        else {
+          var cls = m.shift > 0 ? 'pd-bad' : m.shift < 0 ? 'pd-good' : 'pd-good';
+          shift = '<b class="' + cls + '">' + esc(t('days', { sign: m.shift > 0 ? '+' : m.shift < 0 ? '−' : '', n: Math.abs(m.shift) })) + '</b>' +
+            (m.inherited ? ' <span class="pd-muted">' + esc(t('inherited', { n: m.inherited })) + '</span>' : '');
+        }
+      }
+      html += '<tr class="pd-link' + (m.done ? ' pd-done' : '') + '" data-pd-task="' + esc(m.id) + '"><td>' + (m.done ? '✓ ' : '') + esc(m.title) + '</td>' +
+        (withBase ? '<td>' + esc(shortDate(m.baseDate)) + '</td>' : '') +
+        '<td>' + esc(shortDate(m.date)) + '</td>' + (withBase ? '<td>' + shift + '</td>' : '') + '</tr>';
+    });
+    html += '</tbody></table>' + (withBase ? '<p class="pd-hint">' + esc(t('msHint')) + '</p>' : '') + '</div>';
+    return html;
+  }
+
   function draw() {
     if (!state || !state.board) return;
     var board = state.board;
@@ -332,27 +573,50 @@
     var data = compute(board, state.keep, state.groupBy);
     var c = data.counters;
     var current = options.filter(function (o) { return o.id === data.groupBy; })[0];
+    var cmp = comparison();
+    var cmpData = cmp && cmp.data ? cmp.data : null;
+    var d = null;
+    var baseline = null;
+    var sinceText = '';
+    if (cmpData) {
+      var known = null;
+      if (cmpData.baseline) {
+        known = {};
+        cmpData.baseline.forEach(function (b) { known[b.id] = true; });
+      }
+      var past = pastBoard(board, cmpData.changes, cmpData.since, known);
+      d = deltas(data, compute(past, state.keep, data.groupBy), doneSince(board, past, state.keep));
+      var G = root.ProjectsGanttMap;
+      baseline = cmpData.baseline || (G && G.baselineFromBoard ? G.baselineFromBoard(past) : null);
+      sinceText = t('since', { date: shortDate(cmpData.since) });
+    }
     var html = '<div class="pd-toolbar"><label title="' + esc(t('groupByTitle')) + '">' + esc(t('groupBy')) +
       ' <select class="pd-group-by">' + options.map(function (o) {
         return '<option value="' + esc(o.id) + '"' + (o.id === data.groupBy ? ' selected' : '') + '>' + esc(optionLabel(o)) + '</option>';
-      }).join('') + '</select></label>' +
+      }).join('') + '</select></label>' + compareSelect() +
+      (cmp && cmp.loading ? '<span class="pd-filtered">' + esc(t('cmp.loading')) + '</span>' : '') +
+      (cmp && cmp.error ? '<span class="pd-filtered pd-bad">' + esc(t('cmp.error')) + '</span>' : '') +
       (state.keep ? '<span class="pd-filtered">' + esc(t('filtered')) + '</span>' : '') + '</div>';
     html += '<div class="pd-grid">' +
-      kpi(t('open'), c.open, t('openSub', { total: c.total })) +
-      kpi(t('done'), c.done, t('doneSub', { percent: c.percent })) +
-      kpi(t('late'), c.late, t('lateSub'), c.late ? 'pd-bad' : '') +
-      kpi(t('blocked'), c.blocked + c.waiting, t('blockedSub', { blocked: c.blocked, waiting: c.waiting }), c.blocked ? 'pd-bad' : '');
-    html += '<div class="pd-card pd-wide"><div class="pd-card-title">' + esc(t('progress', { by: optionLabel(current).toLowerCase() })) + '</div>';
+      kpi(t('open'), c.open, t('openSub', { total: c.total }), '', d ? deltaLine(d.counters.open, sinceText, false) : '') +
+      kpi(t('done'), c.done, t('doneSub', { percent: c.percent }), '', d ? '<div class="pd-kpi-delta"><b class="' + (d.counters.doneSince ? 'pd-good' : 'pd-muted') + '">' + esc(t('doneSince', { n: d.counters.doneSince, since: '' }).trim()) + '</b> ' + esc(sinceText) + '</div>' : '') +
+      kpi(t('late'), c.late, t('lateSub'), c.late ? 'pd-bad' : '', d ? deltaLine(d.counters.late, sinceText, false) : '') +
+      kpi(t('blocked'), c.blocked + c.waiting, t('blockedSub', { blocked: c.blocked, waiting: c.waiting }), c.blocked ? 'pd-bad' : '',
+        d ? deltaLine(d.counters.blocked + d.counters.waiting, sinceText, false) : '');
+    html += '<div class="pd-card pd-wide"><div class="pd-card-title">' + esc(t('progress', { by: optionLabel(current).toLowerCase() })) +
+      (d ? ' <span class="pd-muted pd-title-note">· ' + esc(sinceText) + '</span>' : '') + '</div>';
     if (!data.groups.length) html += '<p class="pd-empty">' + esc(t('empty')) + '</p>';
     data.groups.forEach(function (g) {
       html += '<div class="pd-row"><span class="pd-label" title="' + esc(g.none ? noneLabel(data.groupBy) : g.label) + '">' +
         (g.none ? '<i>' + esc(noneLabel(data.groupBy)) + '</i>' : esc(g.label)) + '</span>' + bar(g) +
-        '<span class="pd-pct"><b>' + g.percent + ' %</b> <span class="pd-muted">' + g.done + '/' + g.total + '</span>' +
+        '<span class="pd-pct"><b>' + g.percent + ' %</b>' + (d ? groupDelta(d.groups[g.key]) : '') + ' <span class="pd-muted">' + g.done + '/' + g.total + '</span>' +
         (g.late ? ' <span class="pd-late">' + esc(t('lateCount', { n: g.late })) + '</span>' : '') + '</span></div>';
     });
     html += '<div class="pd-legend">' + STATES.map(function (s) {
       return '<span><i style="background:' + STATE_COLORS[s] + '"></i>' + esc(t('state.' + s)) + '</span>';
-    }).join('') + '</div><p class="pd-hint">' + esc(t('progressHint')) + ' ' + esc(t('scope')) + '</p></div></div>';
+    }).join('') + '</div><p class="pd-hint">' + esc(t('progressHint')) + ' ' + esc(t('scope')) + '</p></div>';
+    html += milestonesCard(milestones(board, state.keep, baseline, root.ProjectsGanttMap), cmpData, sinceText);
+    html += '</div>';
     state.root.innerHTML = html;
   }
 

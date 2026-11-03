@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inputToPatch, isLocked, normalizeState, toPayload, trackedChanges, TaskEntity } from './task';
-import { sortActivity, ActivityItem } from './activity';
+import { changesSince, sortActivity, ActivityItem } from './activity';
 
 describe('inputToPatch', () => {
   it('only returns fields that were sent', () => {
@@ -60,5 +60,18 @@ describe('Gantt lock', () => {
     expect(trackedChanges({ locked: '', milestone: false }, { locked: 'no' })).toEqual([]);
     expect(trackedChanges({ locked: '', milestone: true }, { locked: 'no' })).toEqual([]);
     expect(trackedChanges({ locked: '', milestone: true }, { locked: 'yes' })).toEqual([{ field: 'locked', before: 'non', after: 'oui' }]);
+  });
+});
+
+describe('changesSince', () => {
+  const item = (field: string, at: string, kind: 'change' | 'comment' = 'change'): ActivityItem =>
+    ({ id: field + at, taskId: 'T', at, by: '', kind, field, before: '', after: '', text: '', edited: false });
+  it('keeps replayed fields changed from `since`, oldest first', () => {
+    const items = [
+      item('end', '2026-11-02T10:00:00Z'), item('state', '2026-10-20T00:00:00Z'), item('title', '2026-11-01T00:00:00Z'),
+      item('', '2026-11-01T00:00:00Z', 'comment'), item('state', '2026-10-30T00:00:00Z')
+    ];
+    expect(changesSince(items, '2026-10-27T00:00:00Z').map(i => i.field + '@' + i.at.slice(0, 10))).toEqual(['state@2026-10-30', 'end@2026-11-02']);
+    expect(changesSince(items, '')).toEqual([]);
   });
 });

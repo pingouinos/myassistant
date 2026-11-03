@@ -716,7 +716,20 @@ function renderDashboard() {
   const box = document.getElementById('dashboardView');
   if (!D) { box.textContent = t('gantt.unavailable'); return; }
   if (!dashboardMounted) {
-    D.mount(box, { lang: currentLang, storageKey: 'projects.dashboard.groupBy.' + currentCode });
+    const code = currentCode;
+    D.mount(box, {
+      lang: currentLang,
+      storageKey: 'projects.dashboard.groupBy.' + code,
+      compareKey: 'projects.dashboard.compare.' + code,
+      listVersions: () => run('listVersions', code),
+      loadCompare: ref => {
+        const start = ref === 'week'
+          ? Promise.resolve({ since: new Date(Date.now() - 7 * 86400000).toISOString(), baseline: null, label: t('dashboard.weekAgo') })
+          : versionDetail(ref).then(d => ({ since: d.version.frozenAt, baseline: d.tasks, label: d.version.name }));
+        return start.then(base => run('listDashboardChanges', code, base.since).then(changes => Object.assign(base, { changes: changes || [] })));
+      },
+      onOpen: id => openTask(id)
+    });
     dashboardMounted = true;
   }
   let keep = null;
