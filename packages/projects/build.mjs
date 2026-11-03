@@ -32,6 +32,8 @@ const footerFunctions = [
   'function api_deleteTask(code, id, keepGoogle, space) { return App.api.deleteTask(code, id, keepGoogle, space); }',
   'function api_listTrash(code) { return App.api.listTrash(code); }',
   'function api_restoreTask(code, id) { return App.api.restoreTask(code, id); }',
+  'function api_previewImport(code, text) { return App.api.previewImport(code, text); }',
+  'function api_importTasks(code, input) { return App.api.importTasks(code, input); }',
   'function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }',
   'function api_listSlipFacts(code, since, until) { return App.api.listSlipFacts(code, since, until); }',
   'function api_listDashboardChanges(code, since) { return App.api.listDashboardChanges(code, since); }',

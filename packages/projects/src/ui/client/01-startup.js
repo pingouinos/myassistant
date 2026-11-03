@@ -257,6 +257,7 @@ function boot() {
   wireHelp();
   wireReleases();
   wireTrash();
+  wireImport();
 }
 
 function onSession(s) {
@@ -370,7 +371,8 @@ function isTasksEditor(s) {
 
 function showTasksControls(s) {
   const on = isTasksEditor(s);
-  document.getElementById('btnSyncToolbar').hidden = !on;
+  tasksImport = on;
+  updateImportMenu();
   document.getElementById('autoSyncRow').hidden = !on;
 }
 
@@ -528,6 +530,7 @@ function renderSpace() {
   document.body.classList.toggle('templates-space', templateSpace);
   document.getElementById('templatesBanner').hidden = !templateSpace;
   document.getElementById('btnNewTask').textContent = t(templateSpace ? 'templates.new' : 'task.new');
+  updateImportMenu();
 }
 
 /** Passe du projet à ses modèles et retour : mêmes vues, mêmes fiches, autre jeu de tâches. */

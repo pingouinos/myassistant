@@ -21,7 +21,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 |---|---|
 | Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |
 | Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
-| Google Tasks | Synchronise tes Google Tasks, puis montre ce qui vient d'arriver. Absent si tu n'es éditeur d'aucun projet. |
+| ⇩ Importer | **Depuis Google Tasks** synchronise tes Google Tasks, puis montre ce qui vient d'arriver (absent si tu n'es éditeur d'aucun projet). **Depuis un compte rendu…** crée des cartes à partir d'une liste collée. |
 | + Nouvelle carte | Crée une carte. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
@@ -318,14 +318,33 @@ Un modèle est une carte, ou une branche de tâches, réutilisable dans le même
 - **Modifier un modèle** : dans la liste des modèles (**⋯ › Modèles du projet…**), **Modifier** ouvre l'espace Modèles sur ce modèle : le Kanban, le Gantt et le graphe montrent les modèles du projet, sous un bandeau ambre. Tu y travailles comme dans le projet : ouvrir une carte, ajouter ou déplacer des sous-tâches sur plusieurs niveaux, régler dates et dépendances, supprimer une branche ; **+ Nouveau modèle** y crée un modèle vide à compléter. Ces tâches restent hors du projet et de Google Tasks, ne préviennent personne par e-mail et ne peuvent pas être récurrentes ; les versions n'y sont pas proposées. **Revenir au projet**, dans le bandeau, en ressort.
 - **Remplacer un modèle**, à la façon de ClickUp : retouche une carte du projet, puis **⋯ › Enregistrer comme modèle…** et clique sur le modèle à remplacer. Il garde son nom et sa place ; son contenu devient celui de la carte. Le **×** d'une ligne retire un modèle. Les cartes déjà créées depuis un modèle ne changent jamais.
 
+## Importer un compte rendu
+
+**Importer › Depuis un compte rendu…** crée d'un coup les actions et les décisions d'une réunion. Colle à gauche le bloc « Next steps » d'un compte rendu Gemini, ou toute liste au même format, une ligne par élément :
+
+- `[Prénom Nom] Titre : description #tag échéance:15/11/2026 P1` pour une action ;
+- `Décision : Titre : description #tag` pour une décision.
+
+Ce que fait l'aperçu :
+
+- **[Porteur]** est rapproché des utilisateurs, des porteurs déjà vus dans le projet, puis de l'annuaire. Un porteur introuvable reste en texte, sans e-mail ; un porteur qui n'a pas accès au projet est signalé. `[The group]` ou `[ ]` donne une carte sans porteur.
+- Une ligne **Décision :** part du **modèle du projet dont le nom contient « Décision »** (tags, champs, description), s'il existe.
+- Si au moins une ligne suit ce format, les autres lignes sont ignorées, sauf celles qui ressemblent à une décision (« agreed », « validé »…) : elles sont proposées **décochées**. Sans aucune ligne à ce format, chaque ligne devient une action.
+- Une ligne dont le titre ressemble à une carte ouverte du projet arrive **décochée**, pour éviter un double import.
+- Dans l'aperçu, coche ce que tu gardes, corrige un titre ou retire un porteur. Un tag inconnu du projet est ignoré.
+- La **Source** (par exemple « Comité réseau du 03/11/2026 ») et le lien du compte rendu deviennent l'**Origine** de chaque carte, et une ligne s'ajoute à son Activité. **Créer sous** choisit la carte parente.
+- Les porteurs reçoivent l'e-mail habituel, et la carte part dans leur liste Google « MyAssistant » s'ils utilisent l'appli.
+
+Pour mieux repérer les décisions, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
+
 ## Google Tasks
 
-Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin. Qui n'est lecteur que de ses projets n'a ni le bouton **Google Tasks**, ni « À trier », ni la synchro automatique : il ne pourrait rien écrire dans un projet. S'il perd ses derniers droits d'éditeur, sa synchro automatique se coupe d'elle-même.
+Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin. Qui n'est lecteur que de ses projets n'a ni **Importer › Depuis Google Tasks**, ni « À trier », ni la synchro automatique : il ne pourrait rien écrire dans un projet. S'il perd ses derniers droits d'éditeur, sa synchro automatique se coupe d'elle-même.
 
 ### Synchroniser
 
-- Le bouton **Google Tasks** de l'en-tête lance une synchro, puis affiche ce qui est arrivé.
-- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 30 minutes, du lundi au vendredi de 7 h à 20 h, même navigateur fermé. Le bouton, lui, marche à toute heure.
+- **Importer › Depuis Google Tasks**, dans l'en-tête, lance une synchro, puis affiche ce qui est arrivé.
+- Dans le menu de ton avatar, **Synchro Google Tasks automatique** la relance toutes les 30 minutes, du lundi au vendredi de 7 h à 20 h, même navigateur fermé. L'import à la main, lui, marche à toute heure.
 
 ### Ce qui est synchronisé
 

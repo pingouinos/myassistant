@@ -266,6 +266,7 @@ export class FakeGas {
       return b;
     };
     g.SpreadsheetApp = { openById: open, create: (name: string) => gas.createBook(name) };
+    g.Logger = { log: () => undefined };
     const Permission = { OWNER: 'OWNER', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', EDIT: 'EDIT', VIEW: 'VIEW', NONE: 'NONE' };
     const Access = { PRIVATE: 'PRIVATE', DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK', DOMAIN: 'DOMAIN', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' };
     const iterator = <T>(items: T[]) => {

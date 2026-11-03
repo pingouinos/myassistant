@@ -3,7 +3,7 @@ import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  moveTask, createTemplate, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -866,5 +866,63 @@ describe('planning versions', () => {
     gas.as(VERA);
     expect(listVersions(code).map(v => v.id)).toEqual(['V1', 'V2']);
     expect(() => freezeVersion(code, {})).toThrow(/Lecture seule/);
+  });
+});
+
+describe('import from meeting notes', () => {
+  it('previews owners, tags, duplicates and guessed decisions, then creates the checked items with their origin', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    saveUser({ email: PAUL, name: 'Paul Leroy', role: 'member' });
+    saveTag(code, { name: 'Infra' });
+    createTemplate(code, { title: 'Décision', description: 'Contexte :', tags: ['Infra'] });
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot 2', origin: 'kanban' });
+    createTask(code, { title: 'Garder l\'ancien VPN', origin: 'kanban' });
+    const preview = previewImport(code, [
+      '[Paul LEROY] Relancer le fournisseur : date des switchs #infra #autre échéance:15/11/2026 P1',
+      '[Zoé Inconnue] Envoyer le CR',
+      'Décision : Garder l\'ancien VPN jusqu\'en janvier',
+      'Routing: the team agreed to keep two sites.'
+    ].join('\n'));
+    expect(preview.decisionTemplate).toBe('Décision');
+    expect(preview.items.map(i => [i.kind, i.title, i.checked])).toEqual([
+      ['action', 'Relancer le fournisseur', true],
+      ['action', 'Envoyer le CR', true],
+      ['decision', 'Garder l\'ancien VPN jusqu\'en janvier', false],
+      ['decision', 'Routing', false]
+    ]);
+    expect(preview.items[0].owners).toEqual([{ name: 'Paul Leroy', email: PAUL, member: true }]);
+    expect(preview.items[0].tags).toEqual([{ name: 'Infra', known: true }, { name: 'autre', known: false }]);
+    expect(preview.items[1].owners).toEqual([{ name: 'Zoé Inconnue', email: '', member: false }]);
+    expect(preview.items[2].duplicate).toBe('Garder l\'ancien VPN');
+
+    gas.as(ANN);
+    gas.mails = [];
+    const res = importTasks(code, {
+      parentId: lot.id, source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x',
+      items: [
+        { kind: 'action', title: 'Relancer le fournisseur', owners: [{ name: 'Paul Leroy', email: PAUL }], tags: ['Infra', 'autre'], due: '2026-11-15', priority: 'P1' },
+        { kind: 'decision', title: 'Bascule le 20/11', description: 'go validé' }
+      ]
+    });
+    expect(res.created).toBe(2);
+    expect(res.notified).toEqual(['Paul Leroy']);
+    expect(gas.mails.map(m => m.to)).toEqual([PAUL]);
+    const tasks = getBoard(code).tasks;
+    const action = tasks.find(t => t.title === 'Relancer le fournisseur')!;
+    expect(action).toMatchObject({ parentId: lot.id, tags: ['Infra'], due: '2026-11-15', priority: 'P1', source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x' });
+    const decision = tasks.find(t => t.title === 'Bascule le 20/11')!;
+    expect(decision).toMatchObject({ parentId: lot.id, description: 'go validé\n\nContexte :', tags: ['Infra'] });
+    expect(listActivity(code, action.id).map(a => [a.field, a.after])).toContainEqual(['imported', 'Comité du 03/11/2026']);
+  });
+
+  it('refuses readers, empty imports and non-https links', () => {
+    const code = setUpProject();
+    gas.as(VERA);
+    expect(() => previewImport(code, '[A] B')).toThrow(/Lecture seule/);
+    gas.as(PAUL);
+    expect(() => importTasks(code, { items: [] })).toThrow(/Rien à importer/);
+    expect(() => importTasks(code, { sourceUrl: 'javascript:x', items: [{ kind: 'action', title: 'A' }] })).toThrow(/https/);
   });
 });

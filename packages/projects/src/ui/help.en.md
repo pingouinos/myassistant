@@ -21,7 +21,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 |---|---|
 | Search | Filters cards on their title and description as you type. |
 | Magnifier | Opens the advanced search (conditions combined with AND / OR). |
-| Google Tasks | Syncs your Google Tasks, then shows what just arrived. Hidden if you are not an editor of any project. |
+| ⇩ Import | **From Google Tasks** syncs your Google Tasks, then shows what just arrived (hidden if you are not an editor of any project). **From meeting notes…** creates cards from a pasted list. |
 | + New card | Creates a card. |
 | 📥 To sort | Google Tasks that have no project yet. |
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
@@ -318,14 +318,33 @@ A template is a card, or a branch of tasks, reusable in the same project: a deci
 - **Editing a template**: in the template list (**⋯ › Project templates…**), **Edit** opens the Templates space on that template: the Kanban, the Gantt and the graph show the project's templates, under an amber banner. You work there as in the project: open a card, add or move subtasks over several levels, set dates and dependencies, delete a branch; **+ New template** creates an empty template to fill in. These tasks stay out of the project and of Google Tasks, notify nobody by e-mail and cannot be recurring; versions are not offered there. **Back to the project**, in the banner, leaves it.
 - **Replacing a template**, the ClickUp way: adjust a card in the project, then **⋯ › Save as template…** and click the template to replace. It keeps its name and place; its content becomes the card's. The **×** on a row removes a template. Cards already created from a template never change.
 
+## Importing meeting notes
+
+**Import › From meeting notes…** creates the actions and decisions of a meeting in one go. Paste on the left the "Next steps" block of Gemini meeting notes, or any list in the same format, one line per item:
+
+- `[First Last] Title: description #tag due:15/11/2026 P1` for an action;
+- `Decision: Title: description #tag` for a decision.
+
+What the preview does:
+
+- **[Owner]** is matched against the users, the owners already seen in the project, then the directory. An owner not found stays as text, with no e-mail; an owner without access to the project is flagged. `[The group]` or `[ ]` gives a card with no owner.
+- A **Decision:** line starts from the **project template whose name contains "Décision" or "Decision"** (tags, fields, description), if there is one.
+- If at least one line follows this format, other lines are ignored, except those that look like a decision ("agreed", "validé"…): they are offered **unchecked**. With no line in this format, each line becomes an action.
+- A line whose title looks like an open card of the project comes **unchecked**, to avoid importing twice.
+- In the preview, check what you keep, fix a title or remove an owner. A tag unknown to the project is ignored.
+- The **Source** (for example "Network committee 03/11/2026") and the link to the notes become the **Origin** of each card, and a line is added to its Activity. **Create under** picks the parent card.
+- Owners get the usual e-mail, and the card goes to their "MyAssistant" Google list if they use the app.
+
+To spot decisions better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
+
 ## Google Tasks
 
-Everyone syncs **their own** Google Tasks lists with the projects where they are an editor or admin. Someone who is only a reader of their projects has neither the **Google Tasks** button, nor "To sort", nor the automatic sync: they could not write anything to a project. If they lose their last editor rights, their automatic sync turns itself off.
+Everyone syncs **their own** Google Tasks lists with the projects where they are an editor or admin. Someone who is only a reader of their projects has neither **Import › From Google Tasks**, nor "To sort", nor the automatic sync: they could not write anything to a project. If they lose their last editor rights, their automatic sync turns itself off.
 
 ### Syncing
 
-- The **Google Tasks** button in the header runs a sync, then shows what arrived.
-- In your avatar menu, **Automatic Google Tasks sync** runs it again every 30 minutes, Monday to Friday from 7 am to 8 pm, even with the browser closed. The button works at any time.
+- **Import › From Google Tasks**, in the header, runs a sync, then shows what arrived.
+- In your avatar menu, **Automatic Google Tasks sync** runs it again every 30 minutes, Monday to Friday from 7 am to 8 pm, even with the browser closed. The manual import works at any time.
 
 ### What is synced
 

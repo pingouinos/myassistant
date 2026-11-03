@@ -315,7 +315,6 @@ function wireUserMenu() {
   });
   menu.addEventListener('click', e => e.stopPropagation());
   document.addEventListener('click', () => menu.classList.remove('open'));
-  document.getElementById('btnSyncToolbar').addEventListener('click', syncTasks);
   document.getElementById('inboxButton').addEventListener('click', openInbox);
   document.getElementById('btnCloseInbox').addEventListener('click', closeInbox);
   document.getElementById('inboxModal').addEventListener('mousedown', e => { if (e.target.id === 'inboxModal') closeInbox(); });
@@ -335,12 +334,12 @@ function wireUserMenu() {
 
 /** Synchronise, puis montre ce qui vient d'arriver : importées d'office (à retirer si besoin) et « À trier ». */
 function syncTasks() {
-  const button = document.getElementById('btnSyncToolbar');
-  const label = document.getElementById('syncToolbarLabel');
+  const button = document.getElementById('btnImport');
+  const label = document.getElementById('importLabel');
   if (button.disabled) return;
   const busy = on => {
     setBusy(button, on);
-    label.textContent = t(on ? 'gtasks.syncing' : 'gtasks.toolbar');
+    label.textContent = t(on ? 'gtasks.syncing' : 'import.button');
   };
   busy(true);
   document.getElementById('userMenu').classList.remove('open');
