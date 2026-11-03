@@ -26,11 +26,11 @@ export type ImportKind = 'action' | 'decision' | 'risk';
 export type TaggedKind = Exclude<ImportKind, 'action'>;
 export const TAGGED_KINDS: TaggedKind[] = ['decision', 'risk'];
 const KIND_TAG: Record<TaggedKind, { match: RegExp; name: string; template: RegExp }> = {
-  decision: { match: /^d[ée]cisions?$/i, name: 'Décision', template: /d[ée]cision/i },
-  risk: { match: /^(risques?|risks?)$/i, name: 'Risque', template: /risque|risk/i }
+  decision: { match: /^d[ée]cisions?$/i, name: 'DECISION', template: /d[ée]cision/i },
+  risk: { match: /^(risques?|risks?)$/i, name: 'RISK', template: /risque|risk/i }
 };
 
-/** Tag du projet qui désigne ce type (« Décision », « Decisions »…), sinon le nom à créer. */
+/** Tag du projet qui désigne ce type (« DECISION », « Décisions »…), sinon le nom à créer (en anglais, en majuscules). */
 export function kindTagName(kind: TaggedKind, tagNames: string[]): { name: string; exists: boolean } {
   const hit = tagNames.find(n => KIND_TAG[kind].match.test(String(n).trim()));
   return hit ? { name: hit, exists: true } : { name: KIND_TAG[kind].name, exists: false };

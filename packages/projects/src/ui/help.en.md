@@ -323,19 +323,20 @@ A template is a card, or a branch of tasks, reusable in the same project: a deci
 **Import › From meeting notes…** creates the actions and decisions of a meeting in one go. Paste on the left the "Next steps" block of Gemini meeting notes, or any list in the same format, one line per item:
 
 - `[First Last] Title: description #tag due:15/11/2026 P1` for an action;
-- `Decision: Title: description #tag` for a decision.
+- `Decision: Title: description #tag` for a decision;
+- `Risk: [Owner] Title: description #tag` for a risk.
 
 What the preview does:
 
 - **[Owner]** is matched against the users, the owners already seen in the project, then the directory. An owner not found stays as text, with no e-mail; an owner without access to the project is flagged. `[The group]` or `[ ]` gives a card with no owner.
-- A **Decision:** line starts from the **project template whose name contains "Décision" or "Decision"** (tags, fields, description), if there is one.
+- A **decision** gets the **DECISION** tag and a **risk** the **RISK** tag (created in the project if missing; an existing "Décision" or "Risque" tag is reused), so the dashboard can follow them. Each also starts from the **project template whose name contains "Decision" or "Risk"** (in French too), if there is one.
 - If at least one line follows this format, other lines are ignored, except those that look like a decision ("agreed", "validé"…): they are offered **unchecked**. With no line in this format, each line becomes an action.
 - A line whose title looks like an open card of the project comes **unchecked**, to avoid importing twice.
 - In the preview, check what you keep, fix a title or remove an owner. A tag unknown to the project is ignored.
 - The **Source** (for example "Network committee 03/11/2026") and the link to the notes become the **Origin** of each card, and a line is added to its Activity. **Create under** picks the parent card.
 - Owners get the usual e-mail, and the card goes to their "MyAssistant" Google list if they use the app.
 
-To spot decisions better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
+To spot decisions and risks better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
 
 ## Google Tasks
 

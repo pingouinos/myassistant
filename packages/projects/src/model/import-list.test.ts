@@ -72,7 +72,7 @@ describe('risks and kind tags', () => {
   it('reuses the project tag of the kind, or names the one to create', () => {
     expect(kindTagName('decision', ['Infra', 'decisions'])).toEqual({ name: 'decisions', exists: true });
     expect(kindTagName('risk', ['Risks'])).toEqual({ name: 'Risks', exists: true });
-    expect(kindTagName('risk', ['Risque projet'])).toEqual({ name: 'Risque', exists: false });
+    expect(kindTagName('risk', ['Risque projet'])).toEqual({ name: 'RISK', exists: false });
   });
 });
 

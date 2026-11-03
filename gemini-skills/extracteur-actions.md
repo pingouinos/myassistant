@@ -2,7 +2,7 @@
 
 Le texte sous le trait est à copier tel quel dans les instructions d'un nouveau skill Gemini. Ensuite, dans Gemini : appeler le skill, coller une note de réunion, un mail ou un fil Chat (ou citer le Doc avec @), puis copier sa réponse dans `projects` : **Importer › Depuis un compte rendu…**.
 
-Le format de sortie reprend celui de la section « Next steps » des notes Gemini de Meet (`[Porteur] Titre : description`), pour que l'import de `projects` lise les deux de la même façon. Les lignes `Décision :` et `Risque :` y reçoivent le tag de leur type (« Décision », « Risque »), suivi par le tableau de bord.
+Le format de sortie reprend celui de la section « Next steps » des notes Gemini de Meet (`[Porteur] Titre : description`), pour que l'import de `projects` lise les deux de la même façon. Les lignes `Décision :` et `Risque :` y reçoivent le tag de leur type (DECISION, RISK), suivi par le tableau de bord.
 
 ---
 

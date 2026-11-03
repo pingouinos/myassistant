@@ -886,7 +886,7 @@ describe('import from meeting notes', () => {
       'Routing: the team agreed to keep two sites.'
     ].join('\n'));
     expect(preview.templates).toEqual({ decision: 'Décision', risk: '' });
-    expect(preview.kindTags).toEqual({ decision: { name: 'Décision', exists: false }, risk: { name: 'Risque', exists: false } });
+    expect(preview.kindTags).toEqual({ decision: { name: 'DECISION', exists: false }, risk: { name: 'RISK', exists: false } });
     expect(preview.items.map(i => [i.kind, i.title, i.checked])).toEqual([
       ['action', 'Relancer le fournisseur', true],
       ['action', 'Envoyer le CR', true],
@@ -915,9 +915,9 @@ describe('import from meeting notes', () => {
     const action = tasks.find(t => t.title === 'Relancer le fournisseur')!;
     expect(action).toMatchObject({ parentId: lot.id, tags: ['Infra'], due: '2026-11-15', priority: 'P1', source: 'Comité du 03/11/2026', sourceUrl: 'https://docs.google.com/document/d/x' });
     const decision = tasks.find(t => t.title === 'Bascule le 20/11')!;
-    expect(decision).toMatchObject({ parentId: lot.id, description: 'go validé\n\nContexte :', tags: ['Infra', 'Décision'] });
-    expect(tasks.find(t => t.title === 'Retard des switchs')!.tags).toEqual(['Risque']);
-    expect(getBoard(code).tags.map(t => t.name)).toEqual(['Infra', 'Décision', 'Risque']);
+    expect(decision).toMatchObject({ parentId: lot.id, description: 'go validé\n\nContexte :', tags: ['Infra', 'DECISION'] });
+    expect(tasks.find(t => t.title === 'Retard des switchs')!.tags).toEqual(['RISK']);
+    expect(getBoard(code).tags.map(t => t.name)).toEqual(['Infra', 'DECISION', 'RISK']);
     expect(listActivity(code, action.id).map(a => [a.field, a.after])).toContainEqual(['imported', 'Comité du 03/11/2026']);
   });
 
