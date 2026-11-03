@@ -579,6 +579,9 @@ tbody tr:hover {
   display: none;
   z-index: 2000;
 }
+#toast .toast-action { margin-left: 14px; padding: 2px 10px; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 4px; background: transparent; color: #fff; font-weight: 600; cursor: pointer; }
+#toast .toast-action:hover { background: rgba(255, 255, 255, 0.15); }
+.trash-item { grid-template-columns: 1fr auto; align-items: center; }
 
 /* ----------------------------------------------------------------------
    Décisions (§7, D-014). `display: contents` sur les conteneurs de mode :

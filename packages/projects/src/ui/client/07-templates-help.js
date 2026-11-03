@@ -527,13 +527,22 @@ function sourceText(task) {
 // --- Divers ---------------------------------------------------------------------
 
 let toastTimer = null;
-function showToast(message, isError) {
+/** `action` : bouton facultatif { label, run } (par exemple « Annuler »), le message reste alors plus longtemps. */
+function showToast(message, isError, action) {
   const toast = document.getElementById('toast');
   toast.textContent = message;
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { toast.style.display = 'none'; action.run(); });
+    toast.appendChild(btn);
+  }
   toast.style.background = isError ? '#dc2626' : '#1f2937';
   toast.style.display = 'block';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : 3000);
+  toastTimer = setTimeout(() => { toast.style.display = 'none'; }, isError ? 6000 : action ? 8000 : 3000);
 }
 
 // --- Aide : guide d'utilisation (ui/help.md, rendu côté serveur dans la page) ---

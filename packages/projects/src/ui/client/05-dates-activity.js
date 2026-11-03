@@ -362,16 +362,81 @@ async function deleteCurrentTask(keepGoogle) {
   render();
   try {
     const res = await run('deleteTask', currentCode, id, !!keepGoogle, space());
-    if (keepGoogle) { showToast(t('task.removed')); refreshRollups(); return; }
+    // La corbeille ne garde que les cartes du projet, pas les modèles.
+    const undo = space() !== 'templates' ? { label: t('task.undo'), run: () => restoreFromTrash(id) } : null;
+    if (keepGoogle) { showToast(t('task.removed'), false, undo); refreshRollups(); return; }
     const extra = [];
     if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
     if (res && res.googleTasksLeft && res.googleTasksLeft.length) extra.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));
-    showToast([t('task.deleted')].concat(extra).join(' '));
+    showToast([t('task.deleted')].concat(extra).join(' '), false, undo);
     refreshRollups();
   } catch (err) {
     failure(err);
     loadBoard(false);
   }
+}
+
+// --- Corbeille (model/trash.ts) ---------------------------------------------------
+
+/** Remet une carte supprimée (et les sous-tâches supprimées avec elle), puis recharge le tableau. */
+async function restoreFromTrash(id) {
+  const code = currentCode;
+  try {
+    const res = await run('restoreTask', code, id);
+    if (code !== currentCode) return;
+    const lines = [res.movedToRoot ? t('trash.movedToRoot') : t('task.restored')];
+    if (res.unlinked) lines.push(t('trash.unlinked', { n: res.unlinked }));
+    showToast(lines.join(' '));
+    await loadBoard(false);
+    if (document.getElementById('trashModal').classList.contains('active')) loadTrash();
+  } catch (err) {
+    failure(err);
+  }
+}
+
+function openTrash() {
+  document.getElementById('userMenu').classList.remove('open');
+  document.getElementById('trashModal').classList.add('active');
+  loadTrash();
+}
+
+function closeTrash() {
+  document.getElementById('trashModal').classList.remove('active');
+}
+
+function loadTrash() {
+  const body = document.getElementById('trashBody');
+  const code = currentCode;
+  body.innerHTML = `<div class="inbox-empty">${escapeHtml(t('trash.loading'))}</div>`;
+  run('listTrash', code).then(entries => {
+    if (code !== currentCode) return;
+    if (!entries.length) { body.innerHTML = `<div class="inbox-empty">${escapeHtml(t('trash.empty'))}</div>`; return; }
+    body.innerHTML = entries.map(e => {
+      const where = e.parentTitle ? t('trash.under', { title: e.parentTitle }) : t('trash.root');
+      const meta = [where];
+      if (e.subtasks) meta.push(t('trash.subtasks', { n: e.subtasks }));
+      meta.push(t('trash.by', { name: personName(e.deletedBy, true), when: formatWhen(e.deletedAt) }));
+      return `<div class="inbox-item trash-item">
+        <div><div class="inbox-title">${escapeHtml(e.title)}</div><div class="inbox-meta">${escapeHtml(meta.join(' · '))}</div></div>
+        <div class="inbox-actions"><button type="button" class="btn-secondary" data-restore="${escapeHtml(e.id)}">${escapeHtml(t('trash.restore'))}</button></div>
+      </div>`;
+    }).join('');
+  }, err => { body.innerHTML = `<div class="inbox-empty error">${escapeHtml(err.message || String(err))}</div>`; });
+}
+
+function wireTrash() {
+  document.getElementById('trashButton').addEventListener('click', openTrash);
+  document.getElementById('btnCloseTrash').addEventListener('click', closeTrash);
+  document.getElementById('trashModal').addEventListener('mousedown', e => { if (e.target.id === 'trashModal') closeTrash(); });
+  document.getElementById('trashBody').addEventListener('click', e => {
+    const btn = e.target.closest('[data-restore]');
+    if (!btn) return;
+    btn.disabled = true;
+    restoreFromTrash(btn.dataset.restore);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('trashModal').classList.contains('active')) closeTrash();
+  });
 }
 
 // --- Activité -------------------------------------------------------------------
@@ -417,6 +482,7 @@ function changeValue(field, value) {
 function changeText(item) {
   if (item.field === 'created') return t('activity.created');
   if (item.field === 'deleted') return t('activity.deleted');
+  if (item.field === 'restored') return t('activity.restored');
   if (item.field === 'gtaskLinked') return t('activity.gtaskLinked', { title: item.after });
   const field = String(item.field).indexOf('cf:') === 0 ? t('field.custom', { name: item.field.slice(3) }) : t('field.' + item.field);
   if (!item.before) return t('activity.set', { field, after: changeValue(item.field, item.after) });

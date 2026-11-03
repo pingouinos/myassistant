@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 3 November 2026
 
+- **Trash**: right after a deletion, “Undo” brings the card back. The **Project trash**, in your avatar menu, lists deleted cards with who and when, and **Restore** puts them back in place with their subtasks. (#291)
 - **More visible search**: the search bar is wider, sits in the middle of the header and says it searches the open project. The advanced search button, just to its right, is now labelled “Filters” and no longer squeezed against the other buttons. (#290)
 - **Wider Kanban**: on a large screen, the columns widen to fill the whole width. (#289)
 - **Switch project**: click the project name to open your project list, with a search by name or code, your recent projects first, your role on each and a “Manage projects” link. (#288)

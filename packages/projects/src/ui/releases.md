@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 3 novembre 2026
 
+- **Corbeille** : juste après une suppression, « Annuler » remet la carte. La **Corbeille du projet**, dans le menu de ton avatar, liste les cartes supprimées avec qui et quand, et **Restaurer** les remet à leur place avec leurs sous-tâches. (#291)
 - **Recherche plus visible** : la barre de recherche est plus large, placée au centre de l'en-tête, et indique qu'elle cherche dans le projet ouvert. Le bouton de recherche avancée, juste à sa droite, s'appelle maintenant « Filtres » et n'est plus collé aux autres boutons. (#290)
 - **Kanban plus large** : sur un grand écran, les colonnes s'élargissent pour occuper toute la largeur. (#289)
 - **Changer de projet** : un clic sur le nom du projet ouvre la liste de tes projets, avec une recherche par nom ou code, tes projets récents en tête, ton rôle sur chacun et un lien « Gérer les projets ». (#288)

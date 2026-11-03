@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConfig } from '@myassistant/core';
 import { FakeGas, FakeTaskList } from './fake-gas';
 import { createProject, install, saveMember, saveUser } from './workspace';
-import { createTask, deleteTask, getBoard, listActivity, moveTask, updateTask } from './tasks';
+import { createTask, deleteTask, getBoard, listActivity, listTrash, moveTask, restoreTask, updateTask } from './tasks';
 import {
   OUT_LIST_TITLE, TASKS_TRIGGER_HANDLER, attachInboxTask, dismissInboxTask, fileInboxTask, getTasksAutoSync, listInbox, setTasksAutoSync,
   inSyncHours, syncGoogleTasks, syncGoogleTasksTrigger
@@ -525,5 +525,95 @@ describe('Google Tasks sync', () => {
     expect(syncGoogleTasks()).toMatchObject({ created: 0, inbox: 0 });
     expect(tasksOf('MIGR')).toEqual([]);
     expect(listInbox().tasks).toEqual([]);
+  });
+});
+
+describe('trash', () => {
+  it('restores a deleted card with the subtasks deleted with it, not those deleted before', () => {
+    gas.as(PAUL);
+    const lot = createTask('MIGR', { title: 'Lot' });
+    const a = createTask('MIGR', { title: 'A', parentId: lot.id });
+    const b = createTask('MIGR', { title: 'B', parentId: lot.id });
+    const a1 = createTask('MIGR', { title: 'A1', parentId: a.id });
+    tick();
+    deleteTask('MIGR', b.id);
+    tick();
+    deleteTask('MIGR', lot.id);
+    expect(listTrash('MIGR').map(e => [e.title, e.subtasks, e.deletedBy])).toEqual([['Lot', 2, PAUL], ['B', 0, PAUL]]);
+
+    tick();
+    gas.as(ANN);
+    const res = restoreTask('MIGR', lot.id);
+    expect(res).toEqual({ ids: [lot.id, a.id, a1.id], movedToRoot: false, unlinked: 0 });
+    expect(tasksOf('MIGR').map(t => t.title).sort()).toEqual(['A', 'A1', 'Lot']);
+    // B, supprimée seule avant, reste dans la corbeille ; restaurée, elle revient sous Lot.
+    expect(listTrash('MIGR')).toMatchObject([{ title: 'B', parentTitle: 'Lot' }]);
+    restoreTask('MIGR', b.id);
+    expect(tasksOf('MIGR').find(t => t.id === b.id)).toMatchObject({ parentId: lot.id });
+    expect(listTrash('MIGR')).toEqual([]);
+    expect(listActivity('MIGR', lot.id).some(i => i.field === 'restored' && i.by === ANN)).toBe(true);
+  });
+
+  it('brings a card back to the root when its parent is gone', () => {
+    gas.as(PAUL);
+    const lot = createTask('MIGR', { title: 'Lot' });
+    const a = createTask('MIGR', { title: 'A', parentId: lot.id });
+    tick();
+    deleteTask('MIGR', a.id);
+    tick();
+    deleteTask('MIGR', lot.id);
+    expect(listTrash('MIGR').find(e => e.id === a.id)).toMatchObject({ parentTitle: '' });
+    expect(restoreTask('MIGR', a.id).movedToRoot).toBe(true);
+    expect(tasksOf('MIGR')).toMatchObject([{ id: a.id, parentId: '' }]);
+    expect(() => restoreTask('MIGR', a.id)).toThrow(/corbeille/);
+  });
+
+  it('is for editors only', () => {
+    gas.as(PAUL);
+    const a = createTask('MIGR', { title: 'A' });
+    deleteTask('MIGR', a.id);
+    gas.as(VERA);
+    expect(() => listTrash('MIGR')).toThrow(/Lecture seule/);
+    expect(() => restoreTask('MIGR', a.id)).toThrow(/Lecture seule/);
+  });
+
+  it('unlinks the Google tasks deleted with the card, so the sync pushes them again', () => {
+    const mine = gas.addGTask(paulLists().migr, { title: 'Mienne' });
+    const anns = gas.addGTask(gas.addTaskList(ANN, 'migr'), { title: 'D\'Ann' });
+    gas.as(ANN);
+    syncGoogleTasks();
+    gas.as(PAUL);
+    syncGoogleTasks();
+    const lot = createTask('MIGR', { title: 'Lot' });
+    const tasks = tasksOf('MIGR');
+    const pauls = tasks.find(t => t.title === 'Mienne')!;
+    const annsRow = tasks.find(t => t.title === 'D\'Ann')!;
+    moveTask('MIGR', pauls.id, lot.id);
+    moveTask('MIGR', annsRow.id, lot.id);
+    tick();
+    deleteTask('MIGR', lot.id);
+    expect(gas.gtask(PAUL, mine.id)!.deleted).toBe(true);
+
+    tick();
+    expect(restoreTask('MIGR', lot.id)).toMatchObject({ unlinked: 1 });
+    const back = tasksOf('MIGR');
+    expect(back.find(t => t.id === pauls.id)).toMatchObject({ tasksAccount: '', googleTaskLinked: false });
+    // La tâche d'Ann n'avait pas été supprimée : son lien reste.
+    expect(gas.gtask(ANN, anns.id)!.deleted).toBeUndefined();
+    expect(back.find(t => t.id === annsRow.id)).toMatchObject({ tasksAccount: ANN, googleTaskLinked: true });
+  });
+
+  it('keeps the Google link of a card removed from the project', () => {
+    const g = gas.addGTask(paulLists().migr, { title: 'Pas pour ce projet' });
+    gas.as(PAUL);
+    syncGoogleTasks();
+    const [task] = tasksOf('MIGR');
+    tick();
+    deleteTask('MIGR', task.id, true);
+    tick();
+    expect(restoreTask('MIGR', task.id).unlinked).toBe(0);
+    expect(tasksOf('MIGR')[0]).toMatchObject({ id: task.id, tasksAccount: PAUL, googleTaskLinked: true });
+    expect(gas.gtask(PAUL, g.id)!.deleted).toBeUndefined();
+    expect(syncGoogleTasks()).toMatchObject({ created: 0, inbox: 0 });
   });
 });
