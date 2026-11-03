@@ -117,6 +117,8 @@ Une tâche est à la fois action et tâche de planning. L'arbre a six niveaux au
 
 Chacun synchronise ses propres Google Tasks (D-023) : une liste nommée comme un projet alimente ce projet, les tâches des autres listes attendent dans « À trier », et les tâches de la personne partent dans sa liste « MyAssistant ». Le plan de synchronisation est un cœur pur (`model/gtasks.ts`), appliqué par `service/gtasks-sync.ts`, à la demande ou par un déclencheur propre à chaque utilisateur.
 
+Le menu « Importer » de l'en-tête regroupe les deux entrées de l'app : « Depuis Google Tasks » (synchro puis « À trier ») et « Depuis un compte rendu » : un texte collé (bloc « Next steps » d'un compte rendu Gemini ou réponse du skill `gemini-skills/extracteur-actions.md`) est lu sans IA par `model/import-list.ts`, montré en aperçu, puis créé en lot avec sa source dans l'Origine de chaque carte. Pas d'API Google Chat : elle exige une application Chat déclarée dans un projet Google Cloud.
+
 ### 4.4 Pages
 
 `doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.

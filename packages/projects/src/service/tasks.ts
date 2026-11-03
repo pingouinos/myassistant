@@ -34,6 +34,9 @@ import { readFields } from './fields';
 import { NewTaskRow, branchOf, branchStart, childrenHeight, copyBranch, copyChildren, fitsUnder } from '../model/templates';
 import { OwnerPerson, addedOwners } from '../shared/owners';
 import { projectRoleOf } from '../model/access';
+import { ImportItem, ImportKind, duplicateOf, importRows, parseImportText } from '../model/import-list';
+import { ownerNameKey, pickDirectoryMatch } from '../shared/owners';
+import { searchDirectory } from '../shared/people';
 import { isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment } from './notify';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
@@ -914,4 +917,156 @@ export function deleteTemplate(code: unknown, templateId: string): TemplateInfo[
     repo.updateMany(branch.map(t => ({ id: t.id, status: 'deleted' as const, updatedBy: me() })));
     return templateInfos(repo.findTemplates());
   });
+}
+
+// --- Importer › Depuis un compte rendu (model/import-list.ts) ---------------------
+
+/** Porteur lu dans le texte collé, rapproché des personnes connues. */
+export interface ImportOwner {
+  name: string;
+  email: string;
+  /** La personne a accès au projet (membre, utilisateur ou lecteur du domaine). */
+  member: boolean;
+}
+
+export interface ImportPreviewItem {
+  kind: ImportKind;
+  title: string;
+  description: string;
+  owners: ImportOwner[];
+  tags: Array<{ name: string; known: boolean }>;
+  due: string;
+  priority: string;
+  /** Décision devinée d'après ses mots : proposée décochée. */
+  guessed: boolean;
+  /** Titre d'une carte existante qui lui ressemble : proposée décochée. */
+  duplicate: string;
+  checked: boolean;
+}
+
+export interface ImportPreview {
+  items: ImportPreviewItem[];
+  /** Titre du modèle utilisé pour les décisions, '' si le projet n'en a pas. */
+  decisionTemplate: string;
+}
+
+const DECISION_TEMPLATE = /d[ée]cision/i;
+
+function decisionTemplateOf(repo: TaskRepository): TaskEntity | undefined {
+  return repo.findTemplates().filter(t => !t.parentId)
+    .sort((a, b) => Number(a.order || 0) - Number(b.order || 0))
+    .find(t => DECISION_TEMPLATE.test(t.title));
+}
+
+/**
+ * Aperçu de l'import : le texte lu ligne à ligne, chaque porteur rapproché
+ * des utilisateurs, des porteurs déjà vus dans le projet, puis de l'annuaire
+ * (seulement s'il n'y a qu'une réponse sûre), sans rien écrire.
+ */
+export function previewImport(code: unknown, text: string): ImportPreview {
+  const { p, workbookId, ss } = editable(code);
+  const lines = parseImportText(String(text || ''));
+  const repo = tasksRepo(workbookId);
+  const tasks = repo.findAll();
+  const known = new Map<string, OwnerPerson>();
+  tasks.forEach(t => ownersOf(t).forEach(o => { if (o.email) known.set(ownerNameKey(o.name), o); }));
+  p.users.forEach(u => { if (u.email && u.name) known.set(ownerNameKey(u.name), { name: u.name, email: u.email }); });
+  const resolved = new Map<string, OwnerPerson>();
+  const resolve = (name: string): OwnerPerson => {
+    const key = ownerNameKey(name);
+    if (resolved.has(key)) return resolved.get(key) as OwnerPerson;
+    let person: OwnerPerson | null = known.get(key) || null;
+    if (!person) {
+      const found = searchDirectory(name);
+      person = found.error ? null : pickDirectoryMatch(name, found.people);
+    }
+    const out = person || { name, email: '' };
+    resolved.set(key, out);
+    return out;
+  };
+  const tagNames = readTags(ss).map(t => t.name);
+  const tagKey = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const titles = tasks.filter(t => !isDone(t.state)).map(t => t.title);
+  const template = decisionTemplateOf(repo);
+  return {
+    decisionTemplate: template ? template.title : '',
+    items: lines.map(l => {
+      const duplicate = duplicateOf(l.title, titles);
+      return {
+        kind: l.kind, title: l.title, description: l.description, due: l.due, priority: l.priority, guessed: l.guessed, duplicate,
+        checked: !l.guessed && !duplicate,
+        owners: l.ownerNames.map(resolve).map(o => ({
+          name: o.name, email: o.email, member: !!o.email && projectRoleOf(o.email, p.users, p.members, p.domainRead) !== 'none'
+        })),
+        tags: l.tags.map(name => {
+          const hit = tagNames.find(t => tagKey(t) === tagKey(name));
+          return { name: hit || name, known: !!hit };
+        })
+      };
+    })
+  };
+}
+
+export interface ImportInput {
+  /** Carte sous laquelle créer les éléments ('' = racine). */
+  parentId?: string;
+  /** « Comité réseau du 03/11/2026 » : Origine de chaque carte. */
+  source?: string;
+  sourceUrl?: string;
+  items: ImportItem[];
+}
+
+export interface ImportResult {
+  /** Cartes créées, puis celles mises au planning par leur arrivée. */
+  tasks: TaskPayload[];
+  created: number;
+  notified?: string[];
+  unnotified?: string[];
+  mailAuthError?: string;
+}
+
+/** Crée en une fois les éléments cochés de l'aperçu ; les porteurs sont prévenus comme pour une nouvelle carte. */
+export function importTasks(code: unknown, input: ImportInput): ImportResult {
+  const { p, workbookId, ss, cal } = editable(code);
+  const items = (input && Array.isArray(input.items) ? input.items : []).slice(0, 100);
+  if (!items.length) throw new Error('Rien à importer : coche au moins une ligne.');
+  const sourceUrl = String((input && input.sourceUrl) || '').trim();
+  if (sourceUrl && !/^https:\/\//i.test(sourceUrl)) throw new Error('Le lien du compte rendu doit commencer par https://');
+  const source = String((input && input.source) || '').trim().slice(0, 200);
+  const created = withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const { tasks, tree } = loadTree(repo);
+    const parentId = String((input && input.parentId) || '').trim();
+    const parent = parentId ? tree.byId.get(parentId) : undefined;
+    if (parentId && !parent) throw new Error('Tâche parente introuvable.');
+    if (parent && depthOf(tree, parent.id) >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : « ${parent.title} » ne peut plus avoir de sous-tâches.`);
+    const by = me();
+    const rows = repo.insertManyWithId(importRows(items, {
+      parentId, order: (parentId ? tree.children.get(parentId) || [] : tree.roots).length, inPlanning: defaultInPlanning('kanban', parent),
+      source, sourceUrl, knownTags: readTags(ss).map(t => t.name), decisionTemplate: decisionTemplateOf(repo), by, newId: () => shortId('T'), cal
+    }));
+    const log = rows.map(t => ({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+    if (source) rows.forEach(t => log.push({ taskId: t.id, change: { field: 'imported', before: '', after: source } }));
+    if (parent && rows.some(t => t.inPlanning)) {
+      const after = buildTree(tasks.concat(rows).map(t => toNode(toPayload(t))));
+      log.push(...applyPlanning(repo, tasks, planningChanges(after, parent.id, true), by));
+    }
+    logChanges(workbookId, log);
+    const ids = new Set(rows.map(t => t.id).concat(log.filter(l => l.change.field === 'inPlanning').map(l => l.taskId)));
+    return { rows, tasks: repo.findAll().filter(t => ids.has(t.id)).map(toPayload) };
+  });
+  const res: ImportResult = { tasks: created.tasks, created: created.rows.length };
+  // Hors du verrou : un e-mail par carte confiée, comme à la création une par une.
+  const mails: OwnerMails = { sent: [], unsent: [] };
+  created.rows.forEach(row => {
+    if (mails.authError) return;
+    const m = notifyNewOwners(p, [], row);
+    m.sent.forEach(n => { if (mails.sent.indexOf(n) < 0) mails.sent.push(n); });
+    if (m.authError) {
+      mails.authError = m.authError;
+      mails.unsent = m.unsent;
+    }
+  });
+  reportMails(res, mails);
+  return res;
 }

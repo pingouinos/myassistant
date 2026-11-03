@@ -36,7 +36,14 @@
       </svg><span class="btn-query-label" data-i18n="filter.short"></span><span class="filter-count" id="filterCount"></span>
     </button>
 
-    <button type="button" class="btn-filter" id="btnSyncToolbar" hidden data-i18n-title="gtasks.toolbarTitle"><span class="filter-icon">⟳</span><span id="syncToolbarLabel" data-i18n="gtasks.toolbar"></span></button>
+    <!-- « Importer » : Google Tasks (synchro puis À trier) ou un compte rendu collé (model/import-list.ts). -->
+    <div class="import-wrap" id="importWrap" hidden>
+      <button type="button" class="btn-filter" id="btnImport" aria-haspopup="true" aria-expanded="false" data-i18n-title="import.title"><span class="filter-icon">⇩</span><span id="importLabel" data-i18n="import.button"></span><span class="import-caret">▾</span></button>
+      <div class="import-menu" id="importMenu" role="menu" hidden>
+        <button type="button" class="import-item" id="btnImportTasks" role="menuitem"><span class="import-icon">✅</span><span class="import-text"><span class="import-name" data-i18n="import.fromTasks"></span><span class="import-desc" data-i18n="import.fromTasksHint"></span></span></button>
+        <button type="button" class="import-item" id="btnImportNotes" role="menuitem"><span class="import-icon">📋</span><span class="import-text"><span class="import-name" data-i18n="import.fromNotes"></span><span class="import-desc" data-i18n="import.fromNotesHint"></span></span></button>
+      </div>
+    </div>
 
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
@@ -395,6 +402,42 @@
     <div class="modal-body">
       <p class="hint" data-i18n="trash.hint"></p>
       <div id="trashBody" class="inbox-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Importer › Depuis un compte rendu : coller, vérifier l'aperçu, créer (model/import-list.ts). -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal modal-import" role="dialog" aria-labelledby="importTitle">
+    <div class="modal-header">
+      <h2 id="importTitle" data-i18n="import.modalTitle"></h2>
+      <button type="button" class="modal-close" id="btnCloseImport">&times;</button>
+    </div>
+    <div class="import-body">
+      <div class="import-left">
+        <label class="import-step" for="importText"><span class="import-num">1</span><span data-i18n="import.pasteLabel"></span></label>
+        <textarea id="importText" class="import-text-area" spellcheck="false" data-i18n-placeholder="import.pastePlaceholder"></textarea>
+        <p class="hint" data-i18n="import.formatHint"></p>
+        <label class="import-field-label" for="importSource" data-i18n="import.source"></label>
+        <input type="text" id="importSource" maxlength="200" data-i18n-placeholder="import.sourcePlaceholder">
+        <label class="import-field-label" for="importSourceUrl" data-i18n="import.sourceUrl"></label>
+        <input type="text" id="importSourceUrl" placeholder="https://docs.google.com/document/d/…">
+        <p class="hint" data-i18n="import.sourceHint"></p>
+        <label class="import-field-label" for="importParent" data-i18n="import.parent"></label>
+        <select id="importParent"></select>
+      </div>
+      <div class="import-right">
+        <div class="import-step"><span class="import-num">2</span><span data-i18n="import.checkLabel"></span></div>
+        <div id="importSummary" class="import-summary"></div>
+        <div id="importPreview" class="import-preview"></div>
+      </div>
+    </div>
+    <div class="modal-footer import-footer">
+      <span class="hint" data-i18n="import.footerHint"></span>
+      <span class="import-buttons">
+        <button type="button" class="btn-secondary" id="btnCancelImport" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-primary" id="btnRunImport" disabled></button>
+      </span>
     </div>
   </div>
 </div>

@@ -55,9 +55,9 @@ import { SlipFacts } from './model/slips';
 import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, FromTemplateInput, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo,
+  Board, CreatedTask, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
-  listTemplates, moveTask, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
@@ -238,6 +238,12 @@ export const api = {
   },
   createTask(code: string, input: NewTaskInput, space?: Space): CreatedTask {
     return createTask(code, input, space);
+  },
+  previewImport(code: string, text: string): ImportPreview {
+    return previewImport(code, text);
+  },
+  importTasks(code: string, input: ImportInput): ImportResult {
+    return importTasks(code, input);
   },
   updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
     return updateTask(code, id, input, space);
