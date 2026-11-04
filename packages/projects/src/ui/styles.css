@@ -1567,6 +1567,14 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .project-menu-export { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .project-menu-export:disabled { color: #626f86; cursor: wait; }
 .project-menu-export + .project-menu-manage { margin-top: 0; border-top: 0; }
+.modal-zoho { max-width: 560px; }
+.zoho-body { padding: 4px 20px 20px; max-height: 70vh; overflow-y: auto; }
+.zoho-section { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.zoho-section:last-child { border-bottom: 0; }
+.zoho-section h3 { margin: 0 0 8px; font-size: 14px; }
+.zoho-section p { margin: 6px 0; font-size: 14px; }
+.zoho-radio { display: flex; align-items: center; gap: 6px; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.zoho-section select { padding: 4px 8px; border: 1px solid #dcdfe4; border-radius: 4px; font: inherit; max-width: 100%; }
 .role-badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.25); color: #fff; text-transform: uppercase; letter-spacing: .03em;

@@ -39,7 +39,8 @@ import { ownerNameKey, pickDirectoryMatch } from '../shared/owners';
 import { searchDirectory } from '../shared/people';
 import { CompletedCard, isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment, sendCompletion } from './notify';
 import { watcherMails } from '../model/watchers';
-import { zohoCsv, zohoFileName } from '../model/zoho-export';
+import { ZohoExportOptions, normalizeExportOptions, zohoCsv, zohoDateChanges, zohoFileName } from '../model/zoho-export';
+import { getVersion } from './versions';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -287,12 +288,21 @@ export interface ExportFile {
   rows: number;
 }
 
-/** « Exporter › Pour Zoho Projects » : toutes les tâches du projet (hors modèles et corbeille) en CSV. */
-export function exportZoho(code: unknown): ExportFile {
+/** « Exporter pour Zoho Projects » : les tâches du projet choisies par les options (hors modèles et corbeille) en CSV. */
+export function exportZoho(code: unknown, options?: Partial<ZohoExportOptions>): ExportFile {
   const p = openProject(code);
   const tasks = tasksRepo(p.entry.workbookId).findAllBackfilled().map(toPayload);
-  const out = zohoCsv(tasks, readFields(p.ss));
+  const out = zohoCsv(tasks, readFields(p.ss), normalizeExportOptions(options));
   return { filename: zohoFileName(p.entry.code, today()), content: out.csv, rows: out.rows };
+}
+
+/** Dates à reporter dans Zoho depuis une version figée, pour les mêmes tâches que l'export. */
+export function exportZohoChanges(code: unknown, versionId: string, options?: Partial<ZohoExportOptions>): ExportFile {
+  const p = openProject(code);
+  const baseline = getVersion(code, String(versionId || '')).tasks;
+  const tasks = tasksRepo(p.entry.workbookId).findAllBackfilled().map(toPayload);
+  const out = zohoDateChanges(tasks, baseline, normalizeExportOptions(options));
+  return { filename: zohoFileName(p.entry.code, today(), 'zoho_dates_' + String(versionId).replace(/[^A-Za-z0-9]+/g, '')), content: out.csv, rows: out.rows };
 }
 
 export function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {

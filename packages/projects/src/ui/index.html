@@ -417,6 +417,32 @@
   </div>
 </div>
 
+<!-- Exporter pour Zoho Projects : choix des tâches, profondeur, dates à reporter (ui/client/08-project-menu.js). -->
+<div class="modal-overlay" id="zohoExportModal">
+  <div class="modal modal-zoho" role="dialog" aria-labelledby="zohoExportTitle">
+    <div class="modal-header">
+      <h2 id="zohoExportTitle" data-i18n="export.title"></h2>
+      <button type="button" class="modal-close" id="btnCloseZohoExport">&times;</button>
+    </div>
+    <div class="zoho-body">
+      <section class="zoho-section">
+        <h3 data-i18n="export.which"></h3>
+        <label class="zoho-radio"><input type="radio" name="zohoScope" value="all"> <span data-i18n="export.scopeAll"></span></label>
+        <label class="zoho-radio"><input type="radio" name="zohoScope" value="key"> <span data-i18n="export.scopeKey"></span> <select id="zohoExportTag"></select></label>
+        <p class="hint" data-i18n="export.scopeHint"></p>
+        <label class="zoho-radio"><span data-i18n="export.depth"></span> <select id="zohoExportDepth"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <p class="hint" data-i18n="export.depthHint"></p>
+        <p><button type="button" class="btn-primary" id="btnZohoCsv" data-i18n="export.download"></button></p>
+      </section>
+      <section class="zoho-section">
+        <h3 data-i18n="export.changesTitle"></h3>
+        <p class="hint" data-i18n="export.changesHint"></p>
+        <p><select id="zohoExportVersion"></select> <button type="button" class="btn-secondary" id="btnZohoChanges" data-i18n="export.changesDownload"></button></p>
+      </section>
+    </div>
+  </div>
+</div>
+
 <!-- Importer › Depuis un compte rendu : coller, vérifier l'aperçu, créer (model/import-list.ts). -->
 <div class="modal-overlay" id="importModal">
   <div class="modal modal-import" role="dialog" aria-labelledby="importTitle">

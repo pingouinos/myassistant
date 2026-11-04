@@ -367,17 +367,31 @@ Pour mieux repérer les décisions et les risques, un skill Gemini « Extracteur
 
 ## Exporter vers Zoho Projects
 
-Dans le menu du projet (clic sur son nom en haut à gauche), **⇪ Exporter pour Zoho Projects (.csv)** télécharge toutes les tâches du projet dans un fichier CSV à importer dans Zoho Projects (Tâches › Importer, format CSV) :
+Dans le menu du projet (clic sur son nom en haut à gauche), **⇪ Exporter pour Zoho Projects…** ouvre une fenêtre qui prépare des fichiers CSV pour l'import de Zoho Projects (Tâches › Importer, format CSV).
 
-- une ligne par tâche, les parents avant leurs enfants : la colonne **Parent Task ID** recrée l'arborescence (Zoho accepte six niveaux de sous-tâches) ;
-- **Predecessor** reprend les dépendances au format de Zoho (`T3 FS + 2d`), avec les quatre types de lien et le décalage ;
+### Choisir les tâches
+
+- **Tout le projet**, ou **les jalons et les tâches avec un tag** (par exemple un tag « Zoho » posé sur les livrables qui intéressent les autres projets). Dans ce cas, leurs tâches parentes sont ajoutées pour garder la structure.
+- **Niveaux au plus** (4 par défaut) : au-delà, une tâche remonte sous son ancêtre du dernier niveau gardé, pour respecter la limite de ton portail Zoho.
+- Le choix est retenu pour le projet dans ce navigateur.
+
+Le fichier contient :
+
+- une ligne par tâche, les parents avant leurs enfants : la colonne **Parent Task ID** recrée l'arborescence ;
+- **Predecessor** reprend les dépendances entre tâches exportées au format de Zoho (`T3 FS + 2d`), avec les quatre types de lien et le décalage ;
 - dates de début et de fin pour une tâche au planning, échéance comme date de fin sinon (dates au format `aaaa-mm-jj`, à choisir dans l'assistant d'import) ;
 - responsables par e-mail, statut, priorité (P0 et P1 deviennent High), avancement, tags, et une colonne par champ personnalisé ;
-- un **jalon** devient une tâche d'un jour avec le tag « Milestone » : les jalons de Zoho sont des objets à part, à recréer à la main ;
-- les liens et l'origine de la carte sont ajoutés à la fin de la description ;
-- la colonne **MyAssistant ID** garde l'identifiant de chaque tâche : importe-la dans un champ personnalisé Zoho, pour retrouver les tâches plus tard.
+- un **jalon** devient une tâche d'un jour avec le tag « Milestone » : les jalons de Zoho sont des objets à part ;
+- les liens et l'origine de la carte, à la fin de la description ;
+- la colonne **MyAssistant ID** : importe-la dans un champ personnalisé Zoho pour retrouver chaque tâche.
 
-Ne passent pas : l'Activité, les observateurs, la récurrence, les versions et le lien avec Google Tasks. Réimporter le fichier dans Zoho crée de nouvelles tâches au lieu de mettre à jour les anciennes. Règle les jours ouvrés du projet Zoho avant l'import : Zoho recalcule les dates des tâches liées avec son propre calendrier.
+Réimporter le fichier dans Zoho crée de nouvelles tâches au lieu de mettre à jour les anciennes : l'export sert au premier chargement.
+
+### Reporter les glissements
+
+**Dates à reporter dans Zoho** télécharge, pour les mêmes tâches, celles dont le début ou la fin a bougé depuis une version figée du planning (Gantt › Versions), et celles apparues depuis, avec l'ancienne et la nouvelle date et le glissement de fin en jours, les plus gros d'abord. Fige une version après chaque mise à jour de Zoho : la prochaine liste ne contiendra que ce qui a bougé depuis. Retrouve chaque tâche dans Zoho par son MyAssistant ID.
+
+Ne passent pas : l'Activité, les observateurs, la récurrence et le lien avec Google Tasks. Règle les jours ouvrés du projet Zoho avant l'import : Zoho recalcule les dates des tâches liées avec son propre calendrier.
 
 ## Google Tasks
 

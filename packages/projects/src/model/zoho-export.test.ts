@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TaskEntity, toPayload } from './task';
 import { FieldDef } from './fields';
-import { csvCell, treeOrder, zohoCsv, zohoFileName } from './zoho-export';
+import { csvCell, normalizeExportOptions, selectForExport, treeOrder, zohoCsv, zohoDateChanges, zohoFileName } from './zoho-export';
+import { BaselineTask } from './versions';
 
 function task(fields: Partial<TaskEntity> & { id: string; title: string }): ReturnType<typeof toPayload> {
   return toPayload(fields as TaskEntity);
@@ -137,5 +138,61 @@ describe('zohoCsv', () => {
 describe('zohoFileName', () => {
   it('uses a safe project code and the day', () => {
     expect(zohoFileName('RÉSEAU 2', '2026-11-04')).toBe('R_SEAU_2_zoho_2026-11-04.csv');
+  });
+});
+
+describe('selectForExport', () => {
+  const deep = () => [
+    task({ id: 'L1', title: 'L1' }),
+    task({ id: 'L2', title: 'L2', parentId: 'L1' }),
+    task({ id: 'L3', title: 'L3', parentId: 'L2' }),
+    task({ id: 'L4', title: 'L4', parentId: 'L3', milestone: true }),
+    task({ id: 'L5', title: 'L5', parentId: 'L4', tags: ['Zoho'] }),
+    task({ id: 'Other', title: 'Other' })
+  ];
+
+  it('moves tasks deeper than the limit under their ancestor on the last level kept', () => {
+    const out = selectForExport(deep(), normalizeExportOptions({ scope: 'all', maxDepth: 3 }));
+    expect(out.map(t => t.id + '<' + t.parentId)).toEqual(['L1<', 'L2<L1', 'L3<L2', 'L4<L2', 'L5<L2', 'Other<']);
+  });
+
+  it('keeps milestones, tagged tasks and their ancestors only', () => {
+    const tagged = selectForExport(deep(), normalizeExportOptions({ scope: 'key', tag: 'zoho', maxDepth: 6 }));
+    expect(tagged.map(t => t.id)).toEqual(['L1', 'L2', 'L3', 'L4', 'L5']);
+    const milestones = selectForExport(deep().filter(t => t.id !== 'L5'), normalizeExportOptions({ scope: 'key', tag: '', maxDepth: 6 }));
+    expect(milestones.map(t => t.id)).toEqual(['L1', 'L2', 'L3', 'L4']);
+  });
+
+  it('writes the flattened parent in the CSV', () => {
+    const rows = table(deep(), []).length;
+    expect(rows).toBe(6);
+    const [head, ...lines] = parseCsv(zohoCsv(deep(), [], normalizeExportOptions({ scope: 'all', maxDepth: 2 })).csv);
+    const parent = head.indexOf('Parent Task ID');
+    expect(lines.map(l => l[parent])).toEqual(['', 'T1', 'T1', 'T1', 'T1', '']);
+  });
+
+  it('falls back on safe options', () => {
+    expect(normalizeExportOptions({ scope: 'x' as 'all', maxDepth: 12 })).toEqual({ scope: 'all', tag: '', maxDepth: 6 });
+  });
+});
+
+describe('zohoDateChanges', () => {
+  const base = (id: string, start: string, end: string, milestone = false): BaselineTask =>
+    ({ id, title: id, parentId: '', start, end, progress: 0, milestone, dependencies: [], order: null });
+
+  it('lists moved and new tasks, biggest end slip first', () => {
+    const tasks = [
+      task({ id: 'A', title: 'A', inPlanning: true, start: '2026-11-02', end: '2026-11-06' }),
+      task({ id: 'B', title: 'B', inPlanning: true, start: '2026-11-09', end: '2026-11-20' }),
+      task({ id: 'M', title: 'M', inPlanning: true, milestone: true, start: '2026-12-01', end: '2026-12-01' }),
+      task({ id: 'N', title: 'N', inPlanning: true, start: '2026-12-02', end: '2026-12-03' })
+    ];
+    const out = zohoDateChanges(tasks, [base('A', '2026-11-02', '2026-11-06'), base('B', '2026-11-09', '2026-11-13'), base('M', '2026-11-28', '2026-11-28', true)], normalizeExportOptions({}));
+    const [head, ...lines] = parseCsv(out.csv);
+    const col = (name: string) => head.indexOf(name);
+    expect(lines.map(l => [l[col('MyAssistant ID')], l[col('Change')], l[col('End Slip (days)')]])).toEqual([
+      ['B', 'Moved', '7'], ['M', 'Moved', '3'], ['N', 'New', '']
+    ]);
+    expect(out.rows).toBe(3);
   });
 });

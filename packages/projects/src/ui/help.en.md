@@ -367,17 +367,31 @@ To spot decisions and risks better, a Gemini "Action extractor" skill can produc
 
 ## Exporting to Zoho Projects
 
-In the project menu (click its name at the top left), **⇪ Export for Zoho Projects (.csv)** downloads every task of the project as a CSV file to import into Zoho Projects (Tasks › Import, CSV format):
+In the project menu (click its name at the top left), **⇪ Export for Zoho Projects…** opens a window that prepares CSV files for Zoho Projects' import (Tasks › Import, CSV format).
 
-- one row per task, parents before their children: the **Parent Task ID** column rebuilds the tree (Zoho accepts six levels of subtasks);
-- **Predecessor** carries the dependencies in Zoho's format (`T3 FS + 2d`), with the four link types and the lag;
+### Choosing the tasks
+
+- **The whole project**, or **milestones and tasks with a tag** (for example a "Zoho" tag set on the deliverables other projects care about). In that case their parent tasks are added to keep the structure.
+- **Levels at most** (4 by default): beyond that, a task moves up under its ancestor on the last level kept, to fit your Zoho portal's limit.
+- The choice is remembered for the project in this browser.
+
+The file holds:
+
+- one row per task, parents before their children: the **Parent Task ID** column rebuilds the tree;
+- **Predecessor** carries the dependencies between exported tasks in Zoho's format (`T3 FS + 2d`), with the four link types and the lag;
 - start and end dates for a task on the schedule, otherwise the due date as end date (dates as `yyyy-mm-dd`, to pick in the import wizard);
 - owners by e-mail, status, priority (P0 and P1 become High), progress, tags, and one column per custom field;
-- a **milestone** becomes a one-day task tagged "Milestone": Zoho milestones are separate objects, to recreate by hand;
-- the card's links and source are appended to the description;
-- the **MyAssistant ID** column keeps each task's identifier: import it into a Zoho custom field, to find the tasks again later.
+- a **milestone** becomes a one-day task tagged "Milestone": Zoho milestones are separate objects;
+- the card's links and source, at the end of the description;
+- the **MyAssistant ID** column: import it into a Zoho custom field to find each task again.
 
-Not carried over: the Activity, watchers, recurrence, versions and the Google Tasks link. Importing the file again into Zoho creates new tasks instead of updating the old ones. Set the Zoho project's working days before importing: Zoho recomputes the dates of linked tasks with its own calendar.
+Importing the file again into Zoho creates new tasks instead of updating the old ones: the export is for the first load.
+
+### Carrying over slips
+
+**Dates to carry over to Zoho** downloads, for the same tasks, those whose start or end moved since a frozen version of the schedule (Gantt › Versions), and those added since, with old and new date and the end slip in days, biggest first. Freeze a version after each Zoho update: the next list will only hold what moved since. Find each task in Zoho by its MyAssistant ID.
+
+Not carried over: the Activity, watchers, recurrence and the Google Tasks link. Set the Zoho project's working days before importing: Zoho recomputes the dates of linked tasks with its own calendar.
 
 ## Google Tasks
 
