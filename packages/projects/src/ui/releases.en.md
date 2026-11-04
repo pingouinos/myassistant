@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 4 November 2026
 
+- **Sending to Zoho Projects**: in the project menu, "⇄ Zoho Projects…" connects your Zoho account, links the project to a Zoho project (chosen by an admin) and sends the tasks there, on demand or every night, with subtasks, dates, status, priority, progress, owners and dependencies. The app stays the reference: only changed tasks are sent again, and changes made in Zoho to these fields are overwritten. (#299)
 - **Export for Zoho Projects**: in the project menu (click its name), a CSV file holds every task with its tree, dependencies (link types and lag), dates, owners, status, tags and custom fields, ready for Zoho Projects' import. Milestones become tasks tagged "Milestone", and a "MyAssistant ID" column lets you find the tasks again later. (#298)
 - **Clearer access message**: when the central workbook won't open, the app says whether a share is missing or Google refused an authorization, with the signed-in account and Google's message, so the cause shows up the first time. Likewise, "no project" shows the signed-in account and the project workbooks Google refuses to open, and is no longer cached for five minutes. (#297)
 - **Watchers**: the field's hint text is shortened instead of running under the “Follow” button. (#296)
