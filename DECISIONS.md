@@ -953,33 +953,6 @@ s'afficher pour des collègues qui ne sont ni utilisateurs ni membres du projet.
   simplement plus de correctifs. Les décisions plus anciennes qui les décrivent restent
   ici comme historique.
 
-## D-038 — Synchro à sens unique vers Zoho Projects
-
-**Date** : 2026-11-04 · **Statut** : acceptée (Sébastien doit suivre son projet dans Zoho
-Projects et garder l'application : « CSV maintenant, synchro ensuite », puis « Yes » au plan).
-
-- **L'application reste maître**, Zoho est un miroir : un envoi crée, met à jour ou supprime
-  les tâches du projet Zoho lié ; rien ne revient de Zoho. Un double sens ferait diverger les
-  plannings, Zoho recalculant les dates avec son propre calendrier.
-- **Export CSV** (`model/zoho-export.ts`) pour qui veut seulement importer une fois : l'import
-  de Zoho crée des doublons à chaque réimport, il ne sert donc pas à synchroniser.
-- **Connexion par « Self Client »** : la création d'un client « Server-based » est refusée sur
-  le compte Zoho professionnel, le Self Client passe. Chacun colle Client ID, secret et code
-  dans l'application ; le jeton de rafraîchissement va dans ses propriétés utilisateur Apps
-  Script, jamais dans un classeur ni dans les propriétés du script (D-009 inchangé).
-- **Lien par projet** : portail et projet Zoho dans l'onglet `Settings` (clés `zohoPortal`,
-  `zohoProject`), choisis par un admin du projet. L'état poussé (ID Zoho, empreinte des
-  champs, statut, liens) est dans un onglet `ZohoSync` créé au premier envoi ; il est écrit au
-  fil de l'envoi pour qu'une exécution coupée reprenne sans doublon.
-- **API « restapi » de Zoho Projects** (formulaires, dates MM-JJ-AAAA, identifiants lus en
-  `id_string`), 200 appels par 2 minutes : appels espacés, envoi borné à 4 min 30, reprise au
-  suivant. Zoho ne déplace pas une tâche sous un autre parent par l'API : elle est supprimée et
-  recréée avec sa branche.
-- **Envoi nocturne** facultatif, par un déclencheur propre à la personne (`onZohoTimer`).
-- Nouveau scope `script.external_request` (UrlFetchApp) dans `appsscript.json`.
-- Exception à la règle « pas de nom d'outil du marché » : Zoho Projects est nommé dans
-  l'interface, comme Google Tasks, parce que c'est la destination de l'envoi.
-
 ---
 
 ## Points ouverts
