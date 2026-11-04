@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 4 novembre 2026
+
+- **Observateurs** : le texte d'aide du champ s'abrège au lieu de passer sous le bouton « Me suivre ». (#296)
+
 ## 3 novembre 2026
 
 - **Observateurs** : ajoute à une carte les personnes à prévenir (ou **Me suivre**). Quand la carte passe à Done, depuis la fiche, le Kanban, la Liste ou Google Tasks, elles reçoivent un e-mail avec son dernier commentaire, un seul par personne si plusieurs cartes sont terminées d'un coup. Rien n'est envoyé pour les autres changements. (#295)
