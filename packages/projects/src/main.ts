@@ -55,9 +55,9 @@ import { SlipFacts } from './model/slips';
 import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks,
+  Board, CreatedTask, ExportFile, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
-  importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  exportZoho, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
@@ -244,6 +244,9 @@ export const api = {
   },
   importTasks(code: string, input: ImportInput): ImportResult {
     return importTasks(code, input);
+  },
+  exportZoho(code: string): ExportFile {
+    return exportZoho(code);
   },
   updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
     return updateTask(code, id, input, space);

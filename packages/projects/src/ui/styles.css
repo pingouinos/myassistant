@@ -1564,6 +1564,9 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .project-menu-empty { padding: 10px 8px; color: #6b7280; font-style: italic; }
 .project-menu-manage { display: block; margin-top: 6px; padding: 8px; border-top: 1px solid #e5e7eb; color: #0c66e4; font-weight: 600; text-decoration: none; }
 .project-menu-manage:hover { text-decoration: underline; }
+.project-menu-export { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.project-menu-export:disabled { color: #626f86; cursor: wait; }
+.project-menu-export + .project-menu-manage { margin-top: 0; border-top: 0; }
 .role-badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.25); color: #fff; text-transform: uppercase; letter-spacing: .03em;

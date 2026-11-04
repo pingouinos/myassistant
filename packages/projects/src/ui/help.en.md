@@ -365,6 +365,20 @@ What the preview does:
 
 To spot decisions and risks better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
 
+## Exporting to Zoho Projects
+
+In the project menu (click its name at the top left), **⇪ Export for Zoho Projects (.csv)** downloads every task of the project as a CSV file to import into Zoho Projects (Tasks › Import, CSV format):
+
+- one row per task, parents before their children: the **Parent Task ID** column rebuilds the tree (Zoho accepts six levels of subtasks);
+- **Predecessor** carries the dependencies in Zoho's format (`T3 FS + 2d`), with the four link types and the lag;
+- start and end dates for a task on the schedule, otherwise the due date as end date (dates as `yyyy-mm-dd`, to pick in the import wizard);
+- owners by e-mail, status, priority (P0 and P1 become High), progress, tags, and one column per custom field;
+- a **milestone** becomes a one-day task tagged "Milestone": Zoho milestones are separate objects, to recreate by hand;
+- the card's links and source are appended to the description;
+- the **MyAssistant ID** column keeps each task's identifier: import it into a Zoho custom field, to find the tasks again later.
+
+Not carried over: the Activity, watchers, recurrence, versions and the Google Tasks link. Importing the file again into Zoho creates new tasks instead of updating the old ones. Set the Zoho project's working days before importing: Zoho recomputes the dates of linked tasks with its own calendar.
+
 ## Google Tasks
 
 Everyone syncs **their own** Google Tasks lists with the projects where they are an editor or admin. Someone who is only a reader of their projects has neither **Import › From Google Tasks**, nor "To sort", nor the automatic sync: they could not write anything to a project. If they lose their last editor rights, their automatic sync turns itself off.

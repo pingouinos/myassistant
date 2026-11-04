@@ -51,6 +51,7 @@ function toggleProjectMenu(open) {
   const url = adminUrl();
   manage.hidden = !(url && (sessionInfo.globalRole === 'admin' || sessionInfo.projects.some(p => p.role === 'admin')));
   if (url) manage.href = url;
+  document.getElementById('projectMenuExport').hidden = !currentCode;
   renderProjectMenu();
   search.focus();
 }
@@ -111,4 +112,25 @@ function wireProjectMenu() {
     if (item) chooseProject(item.getAttribute('data-code'));
   });
   document.addEventListener('click', () => { if (projectMenuOpen()) toggleProjectMenu(false); });
+  document.getElementById('projectMenuExport').addEventListener('click', exportZoho);
+}
+
+/** Exporter pour Zoho Projects : le serveur écrit le CSV (model/zoho-export.ts), le navigateur le télécharge. */
+function exportZoho() {
+  const btn = document.getElementById('projectMenuExport');
+  if (!currentCode || btn.disabled) return;
+  btn.disabled = true;
+  run('exportZoho', currentCode).then(res => {
+    btn.disabled = false;
+    toggleProjectMenu(false);
+    const url = URL.createObjectURL(new Blob([res.content], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(t('export.zohoDone', { n: res.rows, file: res.filename }));
+  }, err => { btn.disabled = false; failure(err); });
 }
