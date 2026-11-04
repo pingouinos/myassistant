@@ -2,7 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 4 novembre 2026
 
-- **Message d'accès plus précis** : quand le classeur central ne s'ouvre pas, l'application dit si c'est un partage manquant ou une autorisation refusée par Google, avec le compte connecté et le message de Google, pour trouver la cause du premier coup. (#297)
+- **Message d'accès plus précis** : quand le classeur central ne s'ouvre pas, l'application dit si c'est un partage manquant ou une autorisation refusée par Google, avec le compte connecté et le message de Google, pour trouver la cause du premier coup. De même, « aucun projet » indique le compte connecté et les classeurs projet que Google refuse d'ouvrir, et n'est plus gardé en cache cinq minutes. (#297)
 - **Observateurs** : le texte d'aide du champ s'abrège au lieu de passer sous le bouton « Me suivre ». (#296)
 
 ## 3 novembre 2026

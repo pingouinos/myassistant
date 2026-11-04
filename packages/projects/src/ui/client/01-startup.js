@@ -276,7 +276,10 @@ function onSession(s) {
   fillProjectSelect();
   if (!s.projects.length) {
     const admin = s.globalRole === 'admin';
-    showEmpty(t(admin ? 'project.noneAdmin' : 'project.none'), admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
+    let message = t(admin ? 'project.noneAdmin' : 'project.none');
+    if (!admin) message += ' ' + t('project.account', { email: s.email });
+    if (s.refused && s.refused.length) message += ' ' + t('project.refused', { list: s.refused.map(r => r.code + ' (' + r.error + ')').join(' ; ') });
+    showEmpty(message, admin && adminUrl() ? [{ label: t('project.openAdmin'), href: adminUrl() }] : []);
     return;
   }
   const wanted = String((typeof BOOT !== 'undefined' && BOOT.project) || '').toUpperCase();

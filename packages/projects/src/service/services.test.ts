@@ -239,6 +239,7 @@ describe('workspace', () => {
     expect(denied).toContain('bien partagé');
     expect(denied).toContain('Authorization is required');
     gas.sheetsUnauthorized.delete(PAUL);
+
     gas.as(ANN);
     saveMember('MIGR', { email: EVE, role: 'viewer' });
     expect(central.viewers.has(EVE)).toBe(true);
@@ -254,6 +255,17 @@ describe('workspace', () => {
     expect(res.fixed).toEqual([VERA + ' → MyAssistant_Data (lecteur)', VERA + ' → MIGR (lecteur)']);
     expect(central.viewers.has(VERA) && wb.viewers.has(VERA)).toBe(true);
     expect(repairAccess().fixed).toEqual([]);
+    // Classeur central lisible, mais pas celui du projet : liste vide expliquée, et pas gardée en cache.
+    gas.as(ANN);
+    repairAccess();
+    wb.viewers.delete(EVE);
+    gas.as(EVE);
+    const s1 = session();
+    expect(s1.projects).toEqual([]);
+    expect(s1.refused && s1.refused.map(r => r.code)).toEqual(['MIGR']);
+    wb.viewers.add(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR']);
+    expect(session().refused).toBeUndefined();
     gas.as(PAUL);
     expect(() => repairAccess()).toThrow();
   });
