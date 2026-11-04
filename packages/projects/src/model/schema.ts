@@ -40,6 +40,12 @@ export const SETTINGS_HEADERS = ['Key', 'Value'];
 export const FIELDS_SHEET = 'Fields';
 export const FIELDS_HEADERS = ['ID', 'Name', 'Type', 'Options', 'On Card'];
 
+/**
+ * Ce qui a été poussé vers Zoho Projects (model/zoho-sync.ts, D-038). Créé au
+ * premier envoi, hors de PROJECT_SHEETS : un projet non lié n'a pas l'onglet.
+ */
+export const ZOHO_SYNC_SHEET = 'ZohoSync';
+
 export const PROJECT_SHEETS: Array<[string, string[]]> = [
   [TASKS_SHEET, TASKS_HEADERS],
   [MEMBERS_SHEET, MEMBERS_HEADERS],

@@ -23,7 +23,7 @@ import { parseDeps } from './deps';
 export const MILESTONE_TAG = 'Milestone';
 
 /** Statuts par défaut d'un projet Zoho ; l'assistant d'import permet de les réassocier. */
-const STATUS: Record<string, string> = {
+export const ZOHO_STATUS: Record<string, string> = {
   'Not started': 'Open',
   'In progress': 'In Progress',
   Waiting: 'On Hold',
@@ -32,7 +32,7 @@ const STATUS: Record<string, string> = {
 };
 
 /** Zoho n'a que High, Medium, Low et None. */
-const PRIORITY: Record<string, string> = { P0: 'High', P1: 'High', P2: 'Medium', P3: 'Low' };
+export const ZOHO_PRIORITY: Record<string, string> = { P0: 'High', P1: 'High', P2: 'Medium', P3: 'Low' };
 
 const BASE_HEADERS = [
   'Task ID', 'Task Name', 'Parent Task ID', 'Description', 'Owner', 'Start Date', 'End Date',
@@ -87,7 +87,7 @@ function fieldText(def: FieldDef, values: FieldValues): string {
 }
 
 /** Description, puis les liens et l'origine que Zoho n'a pas où ranger. */
-function description(t: TaskPayload): string {
+export function taskNotes(t: TaskPayload): string {
   const parts: string[] = [];
   if (t.description.trim()) parts.push(t.description.trim());
   const links = t.links.filter(l => l.url || l.title).map(l => '- ' + (l.title && l.url ? l.title + ' : ' + l.url : l.url || l.title));
@@ -96,7 +96,7 @@ function description(t: TaskPayload): string {
   return parts.join('\n\n');
 }
 
-function dates(t: TaskPayload): { start: string; end: string } {
+export function zohoDates(t: TaskPayload): { start: string; end: string } {
   if (t.milestone) {
     const day = t.start || t.end || t.due;
     return { start: day, end: day };
@@ -114,7 +114,7 @@ export function zohoCsv(tasks: TaskPayload[], fields: FieldDef[]): ZohoExport {
   const headers = BASE_HEADERS.concat(fields.map(f => f.name));
   const lines = [headers.map(csvCell).join(',')];
   ordered.forEach(({ task: t }) => {
-    const { start, end } = dates(t);
+    const { start, end } = zohoDates(t);
     const tags = t.tags.slice();
     if (t.milestone && !tags.some(x => x.toLowerCase() === MILESTONE_TAG.toLowerCase())) tags.push(MILESTONE_TAG);
     const preds = parseDeps(t.dependencies, t.id)
@@ -125,12 +125,12 @@ export function zohoCsv(tasks: TaskPayload[], fields: FieldDef[]): ZohoExport {
       code.get(t.id),
       t.title,
       t.parentId && code.has(t.parentId) ? code.get(t.parentId) : '',
-      description(t),
+      taskNotes(t),
       owners,
       start,
       end,
-      PRIORITY[t.priority] || 'None',
-      STATUS[t.state] || 'Open',
+      ZOHO_PRIORITY[t.priority] || 'None',
+      ZOHO_STATUS[t.state] || 'Open',
       isDone(t.state) ? 100 : Math.max(0, Math.min(100, Math.round(t.progress || 0))),
       tags.map(x => '"' + x.replace(/"/g, '') + '"').join(','),
       preds.join(', '),

@@ -365,9 +365,25 @@ What the preview does:
 
 To spot decisions and risks better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
 
-## Exporting to Zoho Projects
+## Zoho Projects
 
-In the project menu (click its name at the top left), **⇪ Export for Zoho Projects (.csv)** downloads every task of the project as a CSV file to import into Zoho Projects (Tasks › Import, CSV format):
+The app can keep a copy of the project up to date in Zoho Projects. It stays the reference: sending is one way.
+
+### Sending to Zoho
+
+In the project menu (click its name at the top left), **⇄ Zoho Projects…** opens a window in three steps:
+
+1. **Your Zoho account**, once: in Zoho's API console (api-console.zoho.eu for Europe), create a "Self Client". In its "Generate Code" tab, paste the scope shown by the window, pick your portal, then copy into the window the code you get (valid 10 minutes), the Client ID and the Client Secret. They stay in your Google account's private settings, never in a workbook.
+2. **The Zoho project**, chosen by a project admin among those your Zoho account can see. Preferably pick an empty Zoho project.
+3. **Send to Zoho**, for a connected editor. The first time, every task is created; afterwards, only the changed tasks are sent. Tick **Also send every night** to have your account do it around 3 am.
+
+What is sent: the tree (subtasks), title, description, dates (start and end on the schedule, otherwise the due date), priority, progress, status (matched by name: Open, In Progress, On Hold, Closed), the owners who have an account in the Zoho project and the dependencies with their type and lag. Tags, links, source, other owners and the MyAssistant identifier are written at the end of the description. A task deleted here is deleted in Zoho too; a task moved under another parent is recreated there.
+
+Changes made in Zoho to these fields are overwritten at the next sending: tell the people who follow the project in Zoho. A large project may take several sendings (Zoho limits the number of calls): the window says what is left, and the next sending picks up where it stopped.
+
+### Exporting a CSV file
+
+**⇪ Export as CSV for Zoho Projects**, in the same menu, downloads every task of the project as a CSV file to import into Zoho Projects (Tasks › Import, CSV format):
 
 - one row per task, parents before their children: the **Parent Task ID** column rebuilds the tree (Zoho accepts six levels of subtasks);
 - **Predecessor** carries the dependencies in Zoho's format (`T3 FS + 2d`), with the four link types and the lag;
@@ -375,9 +391,9 @@ In the project menu (click its name at the top left), **⇪ Export for Zoho Proj
 - owners by e-mail, status, priority (P0 and P1 become High), progress, tags, and one column per custom field;
 - a **milestone** becomes a one-day task tagged "Milestone": Zoho milestones are separate objects, to recreate by hand;
 - the card's links and source are appended to the description;
-- the **MyAssistant ID** column keeps each task's identifier: import it into a Zoho custom field, to find the tasks again later.
+- the **MyAssistant ID** column keeps each task's identifier: import it into a Zoho custom field if you want to keep the link with each task.
 
-Not carried over: the Activity, watchers, recurrence, versions and the Google Tasks link. Importing the file again into Zoho creates new tasks instead of updating the old ones. Set the Zoho project's working days before importing: Zoho recomputes the dates of linked tasks with its own calendar.
+Not carried over: the Activity, watchers, recurrence, versions and the Google Tasks link. Importing the file again into Zoho creates new tasks instead of updating the old ones, and sending to Zoho does not recognise tasks imported by CSV: for a project followed over time, prefer sending. Set the Zoho project's working days before importing: Zoho recomputes the dates of linked tasks with its own calendar.
 
 ## Google Tasks
 

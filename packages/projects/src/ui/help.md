@@ -365,9 +365,25 @@ Ce que fait l'aperçu :
 
 Pour mieux repérer les décisions et les risques, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
 
-## Exporter vers Zoho Projects
+## Zoho Projects
 
-Dans le menu du projet (clic sur son nom en haut à gauche), **⇪ Exporter pour Zoho Projects (.csv)** télécharge toutes les tâches du projet dans un fichier CSV à importer dans Zoho Projects (Tâches › Importer, format CSV) :
+L'application peut tenir à jour une copie du projet dans Zoho Projects. Elle reste la référence : l'envoi est à sens unique.
+
+### Envoyer vers Zoho
+
+Dans le menu du projet (clic sur son nom en haut à gauche), **⇄ Zoho Projects…** ouvre une fenêtre en trois temps :
+
+1. **Ton compte Zoho**, une fois : dans la console d'API de Zoho (api-console.zoho.eu pour l'Europe), crée un « Self Client ». Dans son onglet « Generate Code », colle la portée affichée par la fenêtre, choisis ton portail, puis recopie dans la fenêtre le code obtenu (valable 10 minutes), le Client ID et le Client Secret. Ils restent dans les réglages privés de ton compte Google, jamais dans un classeur.
+2. **Le projet Zoho**, choisi par un admin du projet parmi ceux que ton compte Zoho voit. Prends de préférence un projet Zoho vide.
+3. **Envoyer vers Zoho**, pour un éditeur connecté. La première fois, toutes les tâches sont créées ; ensuite, seules les tâches modifiées partent. Coche **Envoyer aussi chaque nuit** pour que ton compte le fasse vers 3 h.
+
+Ce qui part : l'arborescence (sous-tâches), le titre, la description, les dates (début et fin au planning, sinon l'échéance), la priorité, l'avancement, le statut (associé par son nom : Open, In Progress, On Hold, Closed), les responsables qui ont un compte dans le projet Zoho et les dépendances avec leur type et leur décalage. Les tags, les liens, l'origine, les autres responsables et l'identifiant MyAssistant sont écrits en fin de description. Une tâche supprimée ici l'est aussi dans Zoho ; une tâche déplacée sous un autre parent y est recréée.
+
+Ce qui est modifié dans Zoho sur ces champs est écrasé au prochain envoi : préviens les personnes qui suivent le projet dans Zoho. Un gros projet peut demander plusieurs envois (Zoho limite le nombre d'appels) : la fenêtre dit ce qui reste, et l'envoi suivant reprend où il en était.
+
+### Exporter un fichier CSV
+
+**⇪ Exporter en CSV pour Zoho Projects**, dans le même menu, télécharge toutes les tâches du projet dans un fichier CSV à importer dans Zoho Projects (Tâches › Importer, format CSV) :
 
 - une ligne par tâche, les parents avant leurs enfants : la colonne **Parent Task ID** recrée l'arborescence (Zoho accepte six niveaux de sous-tâches) ;
 - **Predecessor** reprend les dépendances au format de Zoho (`T3 FS + 2d`), avec les quatre types de lien et le décalage ;
@@ -375,9 +391,9 @@ Dans le menu du projet (clic sur son nom en haut à gauche), **⇪ Exporter pour
 - responsables par e-mail, statut, priorité (P0 et P1 deviennent High), avancement, tags, et une colonne par champ personnalisé ;
 - un **jalon** devient une tâche d'un jour avec le tag « Milestone » : les jalons de Zoho sont des objets à part, à recréer à la main ;
 - les liens et l'origine de la carte sont ajoutés à la fin de la description ;
-- la colonne **MyAssistant ID** garde l'identifiant de chaque tâche : importe-la dans un champ personnalisé Zoho, pour retrouver les tâches plus tard.
+- la colonne **MyAssistant ID** garde l'identifiant de chaque tâche : importe-la dans un champ personnalisé Zoho si tu veux garder le lien avec chaque tâche.
 
-Ne passent pas : l'Activité, les observateurs, la récurrence, les versions et le lien avec Google Tasks. Réimporter le fichier dans Zoho crée de nouvelles tâches au lieu de mettre à jour les anciennes. Règle les jours ouvrés du projet Zoho avant l'import : Zoho recalcule les dates des tâches liées avec son propre calendrier.
+Ne passent pas : l'Activité, les observateurs, la récurrence, les versions et le lien avec Google Tasks. Réimporter le fichier dans Zoho crée de nouvelles tâches au lieu de mettre à jour les anciennes, et l'envoi vers Zoho ne reconnaît pas les tâches importées par CSV : pour un projet suivi dans la durée, préfère l'envoi. Règle les jours ouvrés du projet Zoho avant l'import : Zoho recalcule les dates des tâches liées avec son propre calendrier.
 
 ## Google Tasks
 
