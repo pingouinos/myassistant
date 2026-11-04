@@ -60,7 +60,7 @@ Déploiement réel : copier tout `dist/projects.gs`, le coller dans l'unique fic
 
 ### 2.4 Manifeste et configuration
 
-`appsscript.json` déclare les scopes explicitement (`spreadsheets`, `drive`, `tasks`, `directory.readonly`, `script.scriptapp`, `script.send_mail`, identité) et les services avancés `Tasks` v1, `People` v1 et `Drive` v3. Un nouveau scope n'apparaît au consentement qu'après avoir exécuté une fonction depuis l'éditeur.
+`appsscript.json` déclare les scopes explicitement (`spreadsheets`, `drive`, `tasks`, `directory.readonly`, `script.scriptapp`, `script.send_mail`, `script.external_request` pour Zoho, identité) et les services avancés `Tasks` v1, `People` v1 et `Drive` v3. Un nouveau scope n'apparaît au consentement qu'après avoir exécuté une fonction depuis l'éditeur.
 
 Une seule propriété de script : `DATA_SPREADSHEET_ID`, l'ID du classeur central, écrite par le bouton d'installation de l'app. **Aucun ID de fichier, de classeur ou de dossier en dur dans le code** (D-009) : les classeurs projet se trouvent par le registre du classeur central.
 
@@ -119,7 +119,11 @@ Chacun synchronise ses propres Google Tasks (D-023) : une liste nommée comme un
 
 Le menu « Importer » de l'en-tête regroupe les deux entrées de l'app : « Depuis Google Tasks » (synchro puis « À trier ») et « Depuis un compte rendu » : un texte collé (bloc « Next steps » d'un compte rendu Gemini ou réponse du skill `gemini-skills/extracteur-actions.md`) est lu sans IA par `model/import-list.ts`, montré en aperçu, puis créé en lot avec sa source dans l'Origine de chaque carte ; décisions et risques y reçoivent le tag de leur type (DECISION, RISK), créé au besoin. Pas d'API Google Chat : elle exige une application Chat déclarée dans un projet Google Cloud.
 
-### 4.4 Pages
+### 4.4 Zoho Projects
+
+Synchro à sens unique vers un projet Zoho Projects (D-038) : `model/zoho-sync.ts` calcule les opérations (suppressions, créations parents d'abord, mises à jour, statuts, dépendances) à partir des tâches et de l'onglet `ZohoSync` ; `service/zoho.ts` les applique par l'API de Zoho avec le compte de la personne (Self Client, jeton dans ses propriétés utilisateur), à la demande ou chaque nuit. `model/zoho-export.ts` écrit aussi un CSV pour l'import de Zoho. Les deux s'ouvrent depuis le menu du projet.
+
+### 4.5 Pages
 
 `doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
 
@@ -138,7 +142,7 @@ Le menu « Importer » de l'en-tête regroupe les deux entrées de l'app : « De
 9. **Aucun fichier `.html` séparé côté Apps Script** : tout est inliné dans le bundle.
 10. **Aucune modification dans l'éditeur Apps Script** : le flux est à sens unique.
 11. **Pages** : `<base target="_top">`, `setXFrameOptionsMode` explicite, bibliothèques tierces (DHTMLX Gantt) chargées depuis un CDN, jamais bundlées.
-12. **Identifiants en anglais, valeurs stockées en anglais, libellés en français et en anglais** (`STRINGS` du client). Pas de nom d'outil du marché dans les textes vus par l'utilisateur.
+12. **Identifiants en anglais, valeurs stockées en anglais, libellés en français et en anglais** (`STRINGS` du client). Pas de nom d'outil du marché dans les textes vus par l'utilisateur, sauf la destination d'un échange (Google Tasks, Zoho Projects).
 13. **Chaque PR visible pour l'utilisateur** ajoute une ligne aux notes de version dans les deux langues, et met à jour le guide si une fonction change.
 
 ---

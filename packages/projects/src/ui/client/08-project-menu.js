@@ -52,6 +52,7 @@ function toggleProjectMenu(open) {
   manage.hidden = !(url && (sessionInfo.globalRole === 'admin' || sessionInfo.projects.some(p => p.role === 'admin')));
   if (url) manage.href = url;
   document.getElementById('projectMenuExport').hidden = !currentCode;
+  document.getElementById('projectMenuZoho').hidden = !currentCode;
   renderProjectMenu();
   search.focus();
 }
