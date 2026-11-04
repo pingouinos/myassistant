@@ -113,24 +113,96 @@ function wireProjectMenu() {
   });
   document.addEventListener('click', () => { if (projectMenuOpen()) toggleProjectMenu(false); });
   document.getElementById('projectMenuExport').addEventListener('click', exportZoho);
+  wireZohoExport();
 }
 
-/** Exporter pour Zoho Projects : le serveur écrit le CSV (model/zoho-export.ts), le navigateur le télécharge. */
+// --- Exporter pour Zoho Projects : fenêtre d'options, CSV écrit par le serveur (model/zoho-export.ts) ----
+
+const ZOHO_EXPORT_KEY = 'projects.zohoExport.';
+
+function zohoExportOptions() {
+  let saved = {};
+  try { saved = JSON.parse(readStored(ZOHO_EXPORT_KEY + currentCode) || '{}') || {}; } catch (e) { saved = {}; }
+  return { scope: saved.scope === 'key' ? 'key' : 'all', tag: saved.tag || '', maxDepth: Number(saved.maxDepth) || 4 };
+}
+
+function readZohoExportForm() {
+  const opts = {
+    scope: document.querySelector('input[name="zohoScope"]:checked').value,
+    tag: document.getElementById('zohoExportTag').value,
+    maxDepth: Number(document.getElementById('zohoExportDepth').value)
+  };
+  writeStored(ZOHO_EXPORT_KEY + currentCode, JSON.stringify(opts));
+  return opts;
+}
+
 function exportZoho() {
-  const btn = document.getElementById('projectMenuExport');
-  if (!currentCode || btn.disabled) return;
-  btn.disabled = true;
-  run('exportZoho', currentCode).then(res => {
-    btn.disabled = false;
-    toggleProjectMenu(false);
-    const url = URL.createObjectURL(new Blob([res.content], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = res.filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(t('export.zohoDone', { n: res.rows, file: res.filename }));
-  }, err => { btn.disabled = false; failure(err); });
+  if (!currentCode || !board) return;
+  toggleProjectMenu(false);
+  const opts = zohoExportOptions();
+  document.querySelectorAll('input[name="zohoScope"]').forEach(r => { r.checked = r.value === opts.scope; });
+  const tags = document.getElementById('zohoExportTag');
+  tags.innerHTML = `<option value="">${escapeHtml(t('export.noTag'))}</option>` + board.tags.map(x => `<option value="${escapeHtml(x.name)}">${escapeHtml(x.name)}</option>`).join('');
+  tags.value = board.tags.some(x => x.name === opts.tag) ? opts.tag : '';
+  document.getElementById('zohoExportDepth').value = String(opts.maxDepth);
+  const versions = document.getElementById('zohoExportVersion');
+  versions.innerHTML = `<option value="">${escapeHtml(t('export.loadingVersions'))}</option>`;
+  document.getElementById('btnZohoChanges').disabled = true;
+  document.getElementById('zohoExportModal').classList.add('active');
+  const code = currentCode;
+  run('listVersions', code).then(list => {
+    if (code !== currentCode) return;
+    const items = (list || []).slice().reverse();
+    versions.innerHTML = items.length
+      ? items.map(v => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.name || v.id)}${v.frozenAt ? ' · ' + escapeHtml(titleDate(String(v.frozenAt).slice(0, 10))) : ''}</option>`).join('')
+      : `<option value="">${escapeHtml(t('export.noVersion'))}</option>`;
+    document.getElementById('btnZohoChanges').disabled = !items.length;
+  }, failure);
+}
+
+function closeZohoExport() {
+  document.getElementById('zohoExportModal').classList.remove('active');
+}
+
+function downloadCsv(res) {
+  const url = URL.createObjectURL(new Blob([res.content], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = res.filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function wireZohoExport() {
+  document.getElementById('btnCloseZohoExport').addEventListener('click', closeZohoExport);
+  document.getElementById('zohoExportModal').addEventListener('mousedown', e => { if (e.target.id === 'zohoExportModal') closeZohoExport(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('zohoExportModal').classList.contains('active')) closeZohoExport();
+  });
+  document.getElementById('zohoExportTag').addEventListener('change', () => {
+    if (document.getElementById('zohoExportTag').value) document.querySelector('input[name="zohoScope"][value="key"]').checked = true;
+  });
+  document.getElementById('btnZohoCsv').addEventListener('click', () => {
+    const btn = document.getElementById('btnZohoCsv');
+    setBusy(btn, true);
+    run('exportZoho', currentCode, readZohoExportForm()).then(res => {
+      setBusy(btn, false);
+      downloadCsv(res);
+      showToast(t('export.zohoDone', { n: res.rows, file: res.filename }));
+    }, err => { setBusy(btn, false); failure(err); });
+  });
+  document.getElementById('btnZohoChanges').addEventListener('click', () => {
+    const btn = document.getElementById('btnZohoChanges');
+    const versionId = document.getElementById('zohoExportVersion').value;
+    if (!versionId) return;
+    setBusy(btn, true);
+    run('exportZohoChanges', currentCode, versionId, readZohoExportForm()).then(res => {
+      setBusy(btn, false);
+      if (!res.rows) { showToast(t('export.noChange')); return; }
+      downloadCsv(res);
+      showToast(t('export.changesDone', { n: res.rows, file: res.filename }));
+    }, err => { setBusy(btn, false); failure(err); });
+  });
 }

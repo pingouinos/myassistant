@@ -13,17 +13,25 @@
  *   champ personnalisé Zoho, il permettra de retrouver les tâches plus tard ;
  * - une colonne par champ personnalisé du projet, à associer dans Zoho.
  *
+ * Options (`ZohoExportOptions`) : tout le projet, ou seulement les jalons et
+ * les tâches portant un tag (avec leurs ancêtres, pour garder la structure) ;
+ * profondeur maximale, les tâches plus profondes remontant sous leur ancêtre
+ * du dernier niveau gardé (le portail Zoho peut limiter les niveaux).
+ * `zohoDateChanges` liste, pour le même choix de tâches, les dates qui ont
+ * bougé depuis une version figée : ce qui est à reporter à la main dans Zoho.
+ *
  * Ni Activité, ni observateurs, ni récurrence : l'import de Zoho ne les lit pas.
  */
 
 import { TaskPayload, isDone } from './task';
 import { FieldDef, FieldValues } from './fields';
 import { parseDeps } from './deps';
+import { BaselineTask } from './versions';
 
 export const MILESTONE_TAG = 'Milestone';
 
 /** Statuts par défaut d'un projet Zoho ; l'assistant d'import permet de les réassocier. */
-const STATUS: Record<string, string> = {
+export const ZOHO_STATUS: Record<string, string> = {
   'Not started': 'Open',
   'In progress': 'In Progress',
   Waiting: 'On Hold',
@@ -38,6 +46,26 @@ const BASE_HEADERS = [
   'Task ID', 'Task Name', 'Parent Task ID', 'Description', 'Owner', 'Start Date', 'End Date',
   'Priority', 'Status', '% Completed', 'Tags', 'Predecessor', 'MyAssistant ID'
 ];
+
+export interface ZohoExportOptions {
+  /** `all` : tout le projet ; `key` : jalons et tâches portant `tag`, avec leurs ancêtres. */
+  scope: 'all' | 'key';
+  tag: string;
+  /** Niveaux gardés, 1 à 6 ; au-delà, une tâche remonte sous son ancêtre du dernier niveau. */
+  maxDepth: number;
+}
+
+export const DEFAULT_EXPORT_OPTIONS: ZohoExportOptions = { scope: 'all', tag: '', maxDepth: 6 };
+
+export function normalizeExportOptions(input: Partial<ZohoExportOptions> | null | undefined): ZohoExportOptions {
+  const o = input || {};
+  const depth = Math.round(Number(o.maxDepth));
+  return {
+    scope: o.scope === 'key' ? 'key' : 'all',
+    tag: String(o.tag || '').trim(),
+    maxDepth: depth >= 1 && depth <= 6 ? depth : DEFAULT_EXPORT_OPTIONS.maxDepth
+  };
+}
 
 export interface ZohoExport {
   csv: string;
@@ -79,6 +107,46 @@ export function treeOrder(tasks: TaskPayload[]): Array<{ task: TaskPayload; dept
   return out;
 }
 
+/** Est retenue par le choix `key` : un jalon, ou une tâche portant le tag (sans tenir compte de la casse). */
+function isKey(t: TaskPayload, tag: string): boolean {
+  const wanted = tag.toLowerCase();
+  return t.milestone || (!!wanted && t.tags.some(x => x.toLowerCase() === wanted));
+}
+
+/**
+ * Tâches exportées, dans l'ordre de l'arbre, avec leur parent dans l'export :
+ * choix `key` (tâches retenues et leurs ancêtres), puis plafond de profondeur.
+ */
+export function selectForExport(tasks: TaskPayload[], options: ZohoExportOptions): TaskPayload[] {
+  const ordered = treeOrder(tasks);
+  const byId = new Map(tasks.map(t => [t.id, t]));
+  const parentOf = new Map<string, string>();
+  const stack: string[] = [];
+  ordered.forEach(({ task, depth }) => {
+    stack.length = depth;
+    parentOf.set(task.id, depth ? stack[depth - 1] : '');
+    stack.push(task.id);
+  });
+  let kept = new Set(ordered.map(o => o.task.id));
+  if (options.scope === 'key') {
+    kept = new Set();
+    ordered.forEach(({ task }) => {
+      if (!isKey(task, options.tag)) return;
+      for (let id = task.id; id && !kept.has(id); id = parentOf.get(id) || '') kept.add(id);
+    });
+  }
+  const chainOf = (id: string): string[] => {
+    const chain: string[] = [];
+    for (let p = parentOf.get(id) || ''; p; p = parentOf.get(p) || '') chain.unshift(p);
+    return chain;
+  };
+  return ordered.filter(o => kept.has(o.task.id)).map(({ task }) => {
+    const chain = chainOf(task.id);
+    const parent = chain.length >= options.maxDepth ? chain[options.maxDepth - 2] || '' : chain[chain.length - 1] || '';
+    return parent === task.parentId ? task : { ...(byId.get(task.id) as TaskPayload), parentId: parent };
+  });
+}
+
 function fieldText(def: FieldDef, values: FieldValues): string {
   const v = values[def.id];
   if (v === undefined || v === null || v === '') return '';
@@ -96,7 +164,7 @@ function description(t: TaskPayload): string {
   return parts.join('\n\n');
 }
 
-function dates(t: TaskPayload): { start: string; end: string } {
+export function zohoDates(t: TaskPayload): { start: string; end: string } {
   if (t.milestone) {
     const day = t.start || t.end || t.due;
     return { start: day, end: day };
@@ -106,15 +174,15 @@ function dates(t: TaskPayload): { start: string; end: string } {
 }
 
 /** Le CSV complet, BOM UTF-8 compris (accents lus correctement par Zoho comme par Excel). */
-export function zohoCsv(tasks: TaskPayload[], fields: FieldDef[]): ZohoExport {
-  const ordered = treeOrder(tasks);
+export function zohoCsv(all: TaskPayload[], fields: FieldDef[], options: ZohoExportOptions = DEFAULT_EXPORT_OPTIONS): ZohoExport {
+  const ordered = treeOrder(selectForExport(all, options));
   const code = new Map<string, string>();
   ordered.forEach(({ task }, i) => code.set(task.id, 'T' + (i + 1)));
 
   const headers = BASE_HEADERS.concat(fields.map(f => f.name));
   const lines = [headers.map(csvCell).join(',')];
   ordered.forEach(({ task: t }) => {
-    const { start, end } = dates(t);
+    const { start, end } = zohoDates(t);
     const tags = t.tags.slice();
     if (t.milestone && !tags.some(x => x.toLowerCase() === MILESTONE_TAG.toLowerCase())) tags.push(MILESTONE_TAG);
     const preds = parseDeps(t.dependencies, t.id)
@@ -130,7 +198,7 @@ export function zohoCsv(tasks: TaskPayload[], fields: FieldDef[]): ZohoExport {
       start,
       end,
       PRIORITY[t.priority] || 'None',
-      STATUS[t.state] || 'Open',
+      ZOHO_STATUS[t.state] || 'Open',
       isDone(t.state) ? 100 : Math.max(0, Math.min(100, Math.round(t.progress || 0))),
       tags.map(x => '"' + x.replace(/"/g, '') + '"').join(','),
       preds.join(', '),
@@ -141,8 +209,43 @@ export function zohoCsv(tasks: TaskPayload[], fields: FieldDef[]): ZohoExport {
   return { csv: '﻿' + lines.join('\r\n') + '\r\n', rows: ordered.length };
 }
 
-/** Nom du fichier téléchargé : code du projet et date du jour. */
-export function zohoFileName(projectCode: string, day: string): string {
+function dayNumber(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86400000 : null;
+}
+
+const CHANGE_HEADERS = ['MyAssistant ID', 'Task Name', 'Milestone', 'Change', 'Old Start', 'New Start', 'Old End', 'New End', 'End Slip (days)', 'Status'];
+
+/**
+ * Dates à reporter dans Zoho : pour les tâches du même choix que l'export,
+ * celles dont le début ou la fin diffère de la version figée `baseline`, et
+ * celles apparues depuis (« New »). Tri par glissement de fin décroissant.
+ */
+export function zohoDateChanges(all: TaskPayload[], baseline: BaselineTask[], options: ZohoExportOptions): ZohoExport {
+  const before = new Map(baseline.map(b => [b.id, b]));
+  const rows: Array<{ slip: number; cells: unknown[] }> = [];
+  selectForExport(all, options).forEach(t => {
+    const { start, end } = zohoDates(t);
+    const b = before.get(t.id);
+    const oldStart = b ? (b.milestone ? b.start || b.end : b.start) : '';
+    const oldEnd = b ? (b.milestone ? b.end || b.start : b.end) : '';
+    if (b && oldStart === start && oldEnd === end) return;
+    if (!b && !start && !end) return;
+    const a = dayNumber(oldEnd);
+    const z = dayNumber(end);
+    const slip = a !== null && z !== null ? z - a : 0;
+    rows.push({
+      slip,
+      cells: [t.id, t.title, t.milestone ? 'Yes' : '', b ? 'Moved' : 'New', oldStart, start, oldEnd, end, b && a !== null && z !== null ? slip : '', ZOHO_STATUS[t.state] || 'Open']
+    });
+  });
+  rows.sort((x, y) => y.slip - x.slip);
+  const lines = [CHANGE_HEADERS.map(csvCell).join(',')].concat(rows.map(r => r.cells.map(csvCell).join(',')));
+  return { csv: '\uFEFF' + lines.join('\r\n') + '\r\n', rows: rows.length };
+}
+
+/** Nom du fichier téléchargé : code du projet, nature et date du jour. */
+export function zohoFileName(projectCode: string, day: string, kind = 'zoho'): string {
   const safe = String(projectCode || 'projet').replace(/[^A-Za-z0-9_-]+/g, '_');
-  return safe + '_zoho_' + day + '.csv';
+  return safe + '_' + kind + '_' + day + '.csv';
 }

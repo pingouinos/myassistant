@@ -57,11 +57,12 @@ import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './sh
 import {
   Board, CreatedTask, ExportFile, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
-  exportZoho, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  exportZoho, exportZohoChanges, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
+import { ZohoExportOptions } from './model/zoho-export';
 import { TrashEntry } from './model/trash';
 import { VersionDetail, VersionInfo } from './model/versions';
 import { normalizeColorBy, normalizeFlag, normalizeLevel, normalizeView, normalizeZoom, parseQueryRows } from './shared/views';
@@ -245,8 +246,11 @@ export const api = {
   importTasks(code: string, input: ImportInput): ImportResult {
     return importTasks(code, input);
   },
-  exportZoho(code: string): ExportFile {
-    return exportZoho(code);
+  exportZoho(code: string, options: Partial<ZohoExportOptions>): ExportFile {
+    return exportZoho(code, options);
+  },
+  exportZohoChanges(code: string, versionId: string, options: Partial<ZohoExportOptions>): ExportFile {
+    return exportZohoChanges(code, versionId, options);
   },
   updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
     return updateTask(code, id, input, space);
