@@ -74,9 +74,33 @@ function central(): Spreadsheet {
   if (!id) throw new Error(NO_CENTRAL);
   try {
     return SpreadsheetApp.openById(id);
-  } catch {
-    throw new Error(NO_CENTRAL_ACCESS);
+  } catch (e) {
+    throw new Error(centralAccessError(id, e));
   }
+}
+
+/**
+ * Pourquoi le classeur central ne s'ouvre pas. Le message de Google et le compte
+ * connecté sont donnés tels quels : « pas accès » couvrait aussi une autorisation
+ * refusée ou un autre compte Google ouvert dans le navigateur, impossibles à
+ * distinguer sans eux. Si Drive voit le fichier, ce n'est pas un partage manquant.
+ */
+function centralAccessError(id: string, e: unknown): string {
+  const google = String((e as Error)?.message || e || '').trim();
+  let sharedInDrive = false;
+  try {
+    DriveApp.getFileById(id).getName();
+    sharedInDrive = true;
+  } catch { /* pas partagé, ou Drive refusé aussi */ }
+  const who = `Compte connecté : ${me() || 'inconnu'}.`;
+  Logger.log(`Classeur central ${id} refusé à ${me()} (Drive le voit : ${sharedInDrive}) : ${google}`);
+  if (sharedInDrive) {
+    return 'Le classeur central t\'est bien partagé, mais Google refuse de l\'ouvrir. ' + who
+      + ' Recharge la page et accepte toutes les autorisations demandées ; si rien ne change, transmets ce message à l\'administrateur. '
+      + `(Google : ${google})`;
+  }
+  return NO_CENTRAL_ACCESS + ' ' + who + ' Si ce n\'est pas le compte qui a été invité, ouvre l\'application dans une fenêtre privée avec le bon compte. '
+    + `(Google : ${google})`;
 }
 
 const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));

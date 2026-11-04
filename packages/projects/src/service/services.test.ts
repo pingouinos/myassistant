@@ -227,7 +227,18 @@ describe('workspace', () => {
     central.viewers.delete(VERA);
     gas.as(EVE);
     for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k]; // cache de deux minutes expiré
-    expect(session().setupError).toBe(NO_CENTRAL_ACCESS);
+    const refused = session().setupError;
+    expect(refused.startsWith(NO_CENTRAL_ACCESS)).toBe(true);
+    expect(refused).toContain('Compte connecté : ' + EVE);
+    expect(refused).toContain('(Google : You do not have permission');
+    // Partagé dans Drive, mais Sheets refuse (autorisation) : on ne parle pas de partage manquant.
+    gas.as(PAUL);
+    gas.sheetsUnauthorized.add(PAUL);
+    for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k];
+    const denied = session().setupError;
+    expect(denied).toContain('bien partagé');
+    expect(denied).toContain('Authorization is required');
+    gas.sheetsUnauthorized.delete(PAUL);
     gas.as(ANN);
     saveMember('MIGR', { email: EVE, role: 'viewer' });
     expect(central.viewers.has(EVE)).toBe(true);
