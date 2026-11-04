@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 4 November 2026
 
+- **Clearer access message**: when the central workbook won't open, the app says whether a share is missing or Google refused an authorization, with the signed-in account and Google's message, so the cause shows up the first time. Likewise, "no project" shows the signed-in account and the project workbooks Google refuses to open, and is no longer cached for five minutes. (#297)
 - **Watchers**: the field's hint text is shortened instead of running under the “Follow” button. (#296)
 
 ## 3 November 2026

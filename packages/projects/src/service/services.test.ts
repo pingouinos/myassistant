@@ -227,7 +227,19 @@ describe('workspace', () => {
     central.viewers.delete(VERA);
     gas.as(EVE);
     for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k]; // cache de deux minutes expiré
-    expect(session().setupError).toBe(NO_CENTRAL_ACCESS);
+    const refused = session().setupError;
+    expect(refused.startsWith(NO_CENTRAL_ACCESS)).toBe(true);
+    expect(refused).toContain('Compte connecté : ' + EVE);
+    expect(refused).toContain('(Google : You do not have permission');
+    // Partagé dans Drive, mais Sheets refuse (autorisation) : on ne parle pas de partage manquant.
+    gas.as(PAUL);
+    gas.sheetsUnauthorized.add(PAUL);
+    for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k];
+    const denied = session().setupError;
+    expect(denied).toContain('bien partagé');
+    expect(denied).toContain('Authorization is required');
+    gas.sheetsUnauthorized.delete(PAUL);
+
     gas.as(ANN);
     saveMember('MIGR', { email: EVE, role: 'viewer' });
     expect(central.viewers.has(EVE)).toBe(true);
@@ -243,6 +255,17 @@ describe('workspace', () => {
     expect(res.fixed).toEqual([VERA + ' → MyAssistant_Data (lecteur)', VERA + ' → MIGR (lecteur)']);
     expect(central.viewers.has(VERA) && wb.viewers.has(VERA)).toBe(true);
     expect(repairAccess().fixed).toEqual([]);
+    // Classeur central lisible, mais pas celui du projet : liste vide expliquée, et pas gardée en cache.
+    gas.as(ANN);
+    repairAccess();
+    wb.viewers.delete(EVE);
+    gas.as(EVE);
+    const s1 = session();
+    expect(s1.projects).toEqual([]);
+    expect(s1.refused && s1.refused.map(r => r.code)).toEqual(['MIGR']);
+    wb.viewers.add(EVE);
+    expect(session().projects.map(p => p.code)).toEqual(['MIGR']);
+    expect(session().refused).toBeUndefined();
     gas.as(PAUL);
     expect(() => repairAccess()).toThrow();
   });

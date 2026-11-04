@@ -48,6 +48,11 @@ export interface SessionInfo {
   /** Avec `setupStep` : la personne connectée peut-elle installer (modifie le script, voir `canInstall`) ? */
   canInstall: boolean;
   projects: ProjectSummary[];
+  /**
+   * Projets du registre que Google refuse d'ouvrir pour ce compte, avec son message :
+   * vide en temps normal. Sert à expliquer une liste vide (partage manquant, autre compte).
+   */
+  refused?: Array<{ code: string; error: string }>;
 }
 
 export interface ProjectInfo extends ProjectSummary {
@@ -74,9 +79,33 @@ function central(): Spreadsheet {
   if (!id) throw new Error(NO_CENTRAL);
   try {
     return SpreadsheetApp.openById(id);
-  } catch {
-    throw new Error(NO_CENTRAL_ACCESS);
+  } catch (e) {
+    throw new Error(centralAccessError(id, e));
   }
+}
+
+/**
+ * Pourquoi le classeur central ne s'ouvre pas. Le message de Google et le compte
+ * connecté sont donnés tels quels : « pas accès » couvrait aussi une autorisation
+ * refusée ou un autre compte Google ouvert dans le navigateur, impossibles à
+ * distinguer sans eux. Si Drive voit le fichier, ce n'est pas un partage manquant.
+ */
+function centralAccessError(id: string, e: unknown): string {
+  const google = String((e as Error)?.message || e || '').trim();
+  let sharedInDrive = false;
+  try {
+    DriveApp.getFileById(id).getName();
+    sharedInDrive = true;
+  } catch { /* pas partagé, ou Drive refusé aussi */ }
+  const who = `Compte connecté : ${me() || 'inconnu'}.`;
+  Logger.log(`Classeur central ${id} refusé à ${me()} (Drive le voit : ${sharedInDrive}) : ${google}`);
+  if (sharedInDrive) {
+    return 'Le classeur central t\'est bien partagé, mais Google refuse de l\'ouvrir. ' + who
+      + ' Recharge la page et accepte toutes les autorisations demandées ; si rien ne change, transmets ce message à l\'administrateur. '
+      + `(Google : ${google})`;
+  }
+  return NO_CENTRAL_ACCESS + ' ' + who + ' Si ce n\'est pas le compte qui a été invité, ouvre l\'application dans une fenêtre privée avec le bon compte. '
+    + `(Google : ${google})`;
 }
 
 const readUsers = (ss: Spreadsheet): AppUser[] => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
@@ -264,11 +293,14 @@ export function session(): SessionInfo {
   const notUser = { email, globalRole, setupError: 'Ton compte n\'est pas (ou plus) un utilisateur actif de l\'application.', setupStep: '' as const, canInstall: false, projects: [] };
   if (globalRole === 'none' && users.some(u => u.email === email)) return notUser;
   // Une personne non inscrite ne voit que les projets lisibles par tout le domaine (D-036).
-  const projects = myProjects(users, registry);
+  const { projects, refused } = myProjects(users, registry);
   if (globalRole === 'none' && !projects.length) return notUser;
   // Les invitations suivantes de cette personne seront courtes.
   markAppOpened(email);
-  return { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects };
+  const out: SessionInfo = { email, globalRole, setupError: '', setupStep: '', canInstall: false, projects };
+  // Seulement pour expliquer une liste vide : le registre est déjà lisible par tout utilisateur.
+  if (!projects.length && refused.length) out.refused = refused;
+  return out;
 }
 
 const CACHE_KEY = 'projects:mine:v2';
@@ -298,30 +330,34 @@ function forgetProjects(): void {
 }
 
 /** Ouvre chaque classeur du registre : ceux que Drive refuse, ou où l'on n'a aucun rôle, sont ignorés. */
-function myProjects(users: AppUser[], registry: RegistryEntry[]): ProjectSummary[] {
+function myProjects(users: AppUser[], registry: RegistryEntry[]): { projects: ProjectSummary[]; refused: Array<{ code: string; error: string }> } {
   const cache = CacheService.getUserCache();
   const gen = generation();
   const hit = cache.get(CACHE_KEY);
   if (hit) {
     const cached = JSON.parse(hit) as { gen: string; projects: ProjectSummary[] };
-    if (cached && cached.gen === gen && Array.isArray(cached.projects)) return cached.projects;
+    if (cached && cached.gen === gen && Array.isArray(cached.projects) && cached.projects.length) return { projects: cached.projects, refused: [] };
   }
   const email = me();
   const out: ProjectSummary[] = [];
+  const refused: Array<{ code: string; error: string }> = [];
   for (const entry of registry) {
     if (entry.status !== 'active') continue;
     let wb: WorkbookData;
     try {
       wb = workbookData(SpreadsheetApp.openById(entry.workbookId), false);
-    } catch {
+    } catch (e) {
+      refused.push({ code: entry.code, error: String((e as Error)?.message || e || '') });
       continue;
     }
     const role = projectRoleOf(email, users, wb.members, !!wb.domainRead);
     if (role !== 'none') out.push({ code: entry.code, name: entry.name, color: entry.color, role });
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
-  cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
-  return out;
+  // Une liste vide n'est pas gardée : un partage qui arrive juste après doit se voir au rechargement.
+  if (out.length) cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
+  else if (refused.length) Logger.log(`Aucun projet pour ${email} ; refusés : ${refused.map(r => r.code + ' (' + r.error + ')').join(' ; ')}`);
+  return { projects: out, refused };
 }
 
 export interface OpenedProject {

@@ -177,6 +177,8 @@ export class FakeGas {
   googleShareMails: string[] = [];
   /** Service avancé Drive ajouté dans l'éditeur ? */
   driveService = true;
+  /** Utilisateurs pour qui SpreadsheetApp refuse tout (autorisation Sheets non accordée). */
+  sheetsUnauthorized = new Set<string>();
   /** Utilisateurs qui n'ont pas accordé l'envoi d'e-mails (scope script.send_mail). */
   mailUnauthorized = new Set<string>();
   /** Le projet Apps Script, un fichier Drive comme un autre (voir `deployedBy`). */
@@ -265,7 +267,12 @@ export class FakeGas {
       if (!b || !b.canRead(gas.user)) throw new Error('You do not have permission to access the requested document.');
       return b;
     };
-    g.SpreadsheetApp = { openById: open, create: (name: string) => gas.createBook(name) };
+    g.SpreadsheetApp = {
+      openById: (id: string) => {
+        if (gas.sheetsUnauthorized.has(gas.user)) throw new Error('Exception: Authorization is required to perform that action.');
+        return open(id);
+      },
+      create: (name: string) => gas.createBook(name) };
     g.Logger = { log: () => undefined };
     const Permission = { OWNER: 'OWNER', ORGANIZER: 'ORGANIZER', FILE_ORGANIZER: 'FILE_ORGANIZER', EDIT: 'EDIT', VIEW: 'VIEW', NONE: 'NONE' };
     const Access = { PRIVATE: 'PRIVATE', DOMAIN_WITH_LINK: 'DOMAIN_WITH_LINK', DOMAIN: 'DOMAIN', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK' };
