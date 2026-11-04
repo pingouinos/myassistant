@@ -2351,6 +2351,8 @@ body.embed .view-tabs { display: none; }
 .bulk-note, .bulk-empty { color: var(--text-muted); font-size: 0.76rem; padding: 6px 10px; line-height: 1.35; }
 
 /* Observateurs : « Me suivre » à côté du sélecteur. */
+/* Le champ de saisie partage la ligne avec « Me suivre » : il rétrécit et son texte d'aide s'abrège au lieu de passer sous le bouton. */
+.modal-body #inputWatchersPicker input.tag-typed { flex: 1 1 60px; min-width: 60px; text-overflow: ellipsis; }
 .prop-value > .btn-follow {
   flex: none; padding: 4px 10px; border: 1px dashed #9ca3af; border-radius: 999px; background: #fff;
   font: inherit; font-size: 13px; color: var(--trello-subtle); cursor: pointer; white-space: nowrap;
