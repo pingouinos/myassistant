@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 4 November 2026
+
+- **Watchers**: the field's hint text is shortened instead of running under the “Follow” button. (#296)
+
 ## 3 November 2026
 
 - **Watchers**: add the people to tell to a card (or **Follow** it). When the card moves to Done, from the card, the Kanban, the List or Google Tasks, they get an e-mail with its last comment, a single one per person when several cards are closed at once. Nothing is sent for other changes. (#295)
