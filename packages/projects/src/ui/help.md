@@ -365,6 +365,20 @@ Ce que fait l'aperçu :
 
 Pour mieux repérer les décisions et les risques, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
 
+## Exporter vers Zoho Projects
+
+Dans le menu du projet (clic sur son nom en haut à gauche), **⇪ Exporter pour Zoho Projects (.csv)** télécharge toutes les tâches du projet dans un fichier CSV à importer dans Zoho Projects (Tâches › Importer, format CSV) :
+
+- une ligne par tâche, les parents avant leurs enfants : la colonne **Parent Task ID** recrée l'arborescence (Zoho accepte six niveaux de sous-tâches) ;
+- **Predecessor** reprend les dépendances au format de Zoho (`T3 FS + 2d`), avec les quatre types de lien et le décalage ;
+- dates de début et de fin pour une tâche au planning, échéance comme date de fin sinon (dates au format `aaaa-mm-jj`, à choisir dans l'assistant d'import) ;
+- responsables par e-mail, statut, priorité (P0 et P1 deviennent High), avancement, tags, et une colonne par champ personnalisé ;
+- un **jalon** devient une tâche d'un jour avec le tag « Milestone » : les jalons de Zoho sont des objets à part, à recréer à la main ;
+- les liens et l'origine de la carte sont ajoutés à la fin de la description ;
+- la colonne **MyAssistant ID** garde l'identifiant de chaque tâche : importe-la dans un champ personnalisé Zoho, pour retrouver les tâches plus tard.
+
+Ne passent pas : l'Activité, les observateurs, la récurrence, les versions et le lien avec Google Tasks. Réimporter le fichier dans Zoho crée de nouvelles tâches au lieu de mettre à jour les anciennes. Règle les jours ouvrés du projet Zoho avant l'import : Zoho recalcule les dates des tâches liées avec son propre calendrier.
+
 ## Google Tasks
 
 Chacun synchronise **ses propres** listes Google Tasks avec les projets où il est éditeur ou admin. Qui n'est lecteur que de ses projets n'a ni **Importer › Depuis Google Tasks**, ni « À trier », ni la synchro automatique : il ne pourrait rien écrire dans un projet. S'il perd ses derniers droits d'éditeur, sa synchro automatique se coupe d'elle-même.

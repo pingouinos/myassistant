@@ -39,6 +39,7 @@ import { ownerNameKey, pickDirectoryMatch } from '../shared/owners';
 import { searchDirectory } from '../shared/people';
 import { CompletedCard, isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment, sendCompletion } from './notify';
 import { watcherMails } from '../model/watchers';
+import { zohoCsv, zohoFileName } from '../model/zoho-export';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -278,6 +279,20 @@ export function getBoard(code: unknown, space?: Space): Board {
   const rollups: Record<string, Rollup> = {};
   tree.children.forEach((_kids, id) => { rollups[id] = rollup(tree, id, day); });
   return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+}
+
+export interface ExportFile {
+  filename: string;
+  content: string;
+  rows: number;
+}
+
+/** « Exporter › Pour Zoho Projects » : toutes les tâches du projet (hors modèles et corbeille) en CSV. */
+export function exportZoho(code: unknown): ExportFile {
+  const p = openProject(code);
+  const tasks = tasksRepo(p.entry.workbookId).findAllBackfilled().map(toPayload);
+  const out = zohoCsv(tasks, readFields(p.ss));
+  return { filename: zohoFileName(p.entry.code, today()), content: out.csv, rows: out.rows };
 }
 
 export function loadTree(repo: SheetRepository<TaskEntity>): { tasks: TaskEntity[]; tree: Tree } {
