@@ -953,6 +953,17 @@ s'afficher pour des collègues qui ne sont ni utilisateurs ni membres du projet.
   simplement plus de correctifs. Les décisions plus anciennes qui les décrivent restent
   ici comme historique.
 
+## D-038 — Synchro vers Zoho Projects : suspendue
+
+**Date** : 2026-11-04 · **Statut** : suspendue (choix de Sébastien après le premier essai).
+
+- Une synchro à sens unique vers Zoho Projects (connexion « Self Client », jeton dans les
+  propriétés utilisateur, onglet `ZohoSync`) a été fusionnée (#299) puis retirée : l'admin
+  Google Workspace de l'employeur interdit les appels `UrlFetchApp` vers `accounts.zoho.eu`.
+- Seul reste l'export CSV pour l'import de Zoho (`model/zoho-export.ts`, #298).
+- Le code est récupérable depuis le commit de #299 si `accounts.zoho.eu` et
+  `projectsapi.zoho.eu` sont un jour autorisés pour UrlFetch.
+
 ---
 
 ## Points ouverts
