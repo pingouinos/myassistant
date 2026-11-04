@@ -59,7 +59,6 @@ import {
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
   exportZoho, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
-import { ZohoConnectInput, ZohoInfo, ZohoLink, ZohoPushResult, ZohoTarget, connectZoho, disconnectZoho, getZohoInfo, linkZohoProject, listZohoProjects, pushToZoho, setZohoNightly, zohoTrigger } from './service/zoho';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
@@ -249,27 +248,6 @@ export const api = {
   exportZoho(code: string): ExportFile {
     return exportZoho(code);
   },
-  getZohoInfo(code: string): ZohoInfo {
-    return getZohoInfo(code);
-  },
-  connectZoho(input: ZohoConnectInput): ZohoInfo {
-    return connectZoho(input);
-  },
-  disconnectZoho(): void {
-    disconnectZoho();
-  },
-  listZohoProjects(): ZohoTarget[] {
-    return listZohoProjects();
-  },
-  linkZohoProject(code: string, link: ZohoLink | null): ZohoInfo {
-    return linkZohoProject(code, link);
-  },
-  pushToZoho(code: string): ZohoPushResult {
-    return pushToZoho(code);
-  },
-  setZohoNightly(code: string, on: boolean): ZohoInfo {
-    return setZohoNightly(code, on);
-  },
   updateTask(code: string, id: string, input: TaskInput, space?: Space): TaskUpdate {
     return updateTask(code, id, input, space);
   },
@@ -407,11 +385,6 @@ export const api = {
 /** Déclencheur horaire de la synchro Google Tasks (nom fixé par TASKS_TRIGGER_HANDLER). */
 export function onGoogleTasksTimer(): void {
   syncGoogleTasksTrigger();
-}
-
-/** Déclencheur nocturne de l'envoi vers Zoho Projects (nom fixé par ZOHO_TRIGGER_HANDLER). */
-export function onZohoTimer(): void {
-  zohoTrigger();
 }
 
 /** Déclencheur nocturne de la sauvegarde des classeurs (nom fixé par BACKUP_TRIGGER_HANDLER). */

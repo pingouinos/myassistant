@@ -258,7 +258,6 @@ function boot() {
   wireReleases();
   wireTrash();
   wireImport();
-  wireZoho();
 }
 
 function onSession(s) {

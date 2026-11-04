@@ -2,7 +2,6 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 4 novembre 2026
 
-- **Envoi vers Zoho Projects** : dans le menu du projet, « ⇄ Zoho Projects… » connecte ton compte Zoho, lie le projet à un projet Zoho (choisi par un admin) et y envoie les tâches, à la demande ou chaque nuit, avec sous-tâches, dates, statut, priorité, avancement, responsables et dépendances. L'application reste la référence : seules les tâches modifiées repartent, et ce qui est changé dans Zoho sur ces champs est écrasé. (#299)
 - **Exporter pour Zoho Projects** : dans le menu du projet (clic sur son nom), un fichier CSV reprend toutes les tâches avec leur arborescence, leurs dépendances (types de lien et décalage), dates, responsables, statut, tags et champs personnalisés, prêt pour l'import de Zoho Projects. Les jalons deviennent des tâches avec le tag « Milestone », et une colonne « MyAssistant ID » permet de retrouver les tâches plus tard. (#298)
 - **Message d'accès plus précis** : quand le classeur central ne s'ouvre pas, l'application dit si c'est un partage manquant ou une autorisation refusée par Google, avec le compte connecté et le message de Google, pour trouver la cause du premier coup. De même, « aucun projet » indique le compte connecté et les classeurs projet que Google refuse d'ouvrir, et n'est plus gardé en cache cinq minutes. (#297)
 - **Observateurs** : le texte d'aide du champ s'abrège au lieu de passer sous le bouton « Me suivre ». (#296)

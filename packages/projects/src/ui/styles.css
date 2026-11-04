@@ -1567,20 +1567,6 @@ a.mini-link:hover { border-color: var(--primary-color); }
 .project-menu-export { width: 100%; text-align: left; background: none; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .project-menu-export:disabled { color: #626f86; cursor: wait; }
 .project-menu-export + .project-menu-manage { margin-top: 0; border-top: 0; }
-.project-menu-sub { font-weight: 500; padding-top: 2px; }
-.modal-zoho { max-width: 560px; }
-.zoho-body { padding: 4px 20px 20px; max-height: 70vh; overflow-y: auto; }
-.zoho-section { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
-.zoho-section:last-child { border-bottom: 0; }
-.zoho-section h3 { margin: 0 0 8px; font-size: 14px; }
-.zoho-section p { margin: 6px 0; font-size: 14px; }
-.zoho-steps { margin: 0 0 10px; padding-left: 20px; font-size: 13px; line-height: 1.5; }
-.zoho-scopes { display: block; margin: 4px 0; padding: 6px 8px; background: #f1f2f4; border-radius: 4px; font-size: 12px; word-break: break-all; user-select: all; }
-.zoho-form { display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; align-items: center; margin-bottom: 6px; font-size: 13px; }
-.zoho-form input, .zoho-form select { padding: 5px 8px; border: 1px solid #dcdfe4; border-radius: 4px; font: inherit; min-width: 0; }
-.zoho-last { color: var(--text-muted); font-size: 13px; }
-.zoho-errors { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #ae2e24; max-height: 120px; overflow-y: auto; }
-.btn-link { background: none; border: 0; padding: 0 4px; color: #0c66e4; font: inherit; cursor: pointer; text-decoration: underline; }
 .role-badge {
   font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.25); color: #fff; text-transform: uppercase; letter-spacing: .03em;

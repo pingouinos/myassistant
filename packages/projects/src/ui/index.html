@@ -19,9 +19,8 @@
       <div class="project-menu" id="projectMenu" hidden>
         <input type="search" id="projectSearch" class="project-menu-search" data-i18n-placeholder="project.search" autocomplete="off">
         <div id="projectMenuList" class="project-menu-list" role="listbox"></div>
-        <!-- Zoho Projects : envoi à sens unique (service/zoho.ts) et export CSV (model/zoho-export.ts). -->
-        <button type="button" id="projectMenuZoho" class="project-menu-manage project-menu-export" data-i18n-title="zoho.menuHint"><span data-i18n="zoho.menu"></span></button>
-        <button type="button" id="projectMenuExport" class="project-menu-manage project-menu-export project-menu-sub" data-i18n-title="export.zohoHint" hidden><span data-i18n="export.zoho"></span></button>
+        <!-- Exporter pour Zoho Projects : CSV du projet ouvert (model/zoho-export.ts). -->
+        <button type="button" id="projectMenuExport" class="project-menu-manage project-menu-export" data-i18n-title="export.zohoHint" hidden><span data-i18n="export.zoho"></span></button>
         <a id="projectMenuManage" class="project-menu-manage" href="#" target="_top" hidden data-i18n="project.manage"></a>
       </div>
     </div>
@@ -415,17 +414,6 @@
       <p class="hint" data-i18n="trash.hint"></p>
       <div id="trashBody" class="inbox-list"></div>
     </div>
-  </div>
-</div>
-
-<!-- Zoho Projects : compte, projet lié, envoi (ui/client/11-zoho.js, service/zoho.ts). -->
-<div class="modal-overlay" id="zohoModal">
-  <div class="modal modal-zoho" role="dialog" aria-labelledby="zohoTitle">
-    <div class="modal-header">
-      <h2 id="zohoTitle" data-i18n="zoho.title"></h2>
-      <button type="button" class="modal-close" id="btnCloseZoho">&times;</button>
-    </div>
-    <div class="zoho-body" id="zohoBody"></div>
   </div>
 </div>
 
