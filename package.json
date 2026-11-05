@@ -15,12 +15,12 @@
     "demo-data": "node scripts/generate-demo-data.mjs"
   },
   "devDependencies": {
-    "@google/clasp": "^2.4.2",
+    "@google/clasp": "^3.2.0",
     "@types/google-apps-script": "^1.0.0",
     "@types/node": "^26.2.0",
-    "esbuild": "^0.24.0",
+    "esbuild": "^0.28.2",
     "exceljs": "^4.4.0",
     "typescript": "^5.7.0",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.0"
   }
 }
