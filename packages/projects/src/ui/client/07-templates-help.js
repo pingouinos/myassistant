@@ -136,7 +136,10 @@ function wireTemplates() {
   });
   document.getElementById('taskMenu').addEventListener('click', e => {
     const item = e.target.closest('[data-task-menu]');
-    if (item) openTemplates(item.getAttribute('data-task-menu'));
+    if (!item) return;
+    const action = item.getAttribute('data-task-menu');
+    if (action === 'duplicate' || action === 'duplicateAll') duplicateCurrentTask(action === 'duplicateAll');
+    else openTemplates(action);
   });
   document.addEventListener('click', e => { if (!e.target.closest('#taskMenuWrap')) closeTaskMenu(); });
   document.getElementById('btnPickTemplate').addEventListener('click', () => openTemplates('pick'));
@@ -153,18 +156,67 @@ function renderTaskMenu(task) {
   menu.querySelector('[data-task-menu="pick"]').hidden = !!task.id;
   menu.querySelector('[data-task-menu="save"]').hidden = !task.id;
   menu.querySelector('[data-task-menu="apply"]').hidden = !task.id;
+  // Une occurrence se duplique avec sa série, pas seule.
+  const dup = !!task.id && !isOccurrence(task);
+  menu.querySelector('[data-task-menu="duplicate"]').hidden = !dup;
+  menu.querySelector('[data-task-menu="duplicateAll"]').hidden = !dup;
+  menu.querySelector('[data-task-menu-sep]').hidden = !dup;
   closeTaskMenu();
 }
 
 function openTaskMenu() {
   const menu = document.getElementById('taskMenu');
   const hasChildren = !!(currentTask && descendantsOf(currentTask.id).length);
+  const dup = !!(currentTask && currentTask.id) && !isOccurrence(currentTask);
+  // Une série emmène toujours ses occurrences : un seul choix suffit.
+  menu.querySelector('[data-task-menu="duplicateAll"]').hidden = !dup || !hasChildren || isSeries(currentTask);
+  menu.querySelector('[data-task-menu="duplicate"]').textContent = t(isSeries(currentTask) ? 'taskMenu.duplicateSeries' : 'taskMenu.duplicate');
   // Appliquer ajoute des sous-tâches : il faut un modèle qui en a.
   menu.querySelector('[data-task-menu="apply"]').disabled = !(board.templates || []).some(x => x.count > 1);
   menu.querySelector('[data-task-menu="pick"]').disabled = !(board.templates || []).length;
   menu.querySelector('[data-task-menu="save"]').title = hasChildren ? t('template.saveTitle') : '';
   menu.hidden = false;
   document.getElementById('btnTaskMenu').setAttribute('aria-expanded', 'true');
+}
+
+/**
+ * « Dupliquer » depuis la fiche : la copie se range juste après la carte,
+ * avec ou sans ses sous-tâches, puis s'ouvre pour être renommée. Elle part
+ * de la carte enregistrée : une retouche pas encore enregistrée n'est pas reprise.
+ */
+async function duplicateCurrentTask(withChildren) {
+  if (!currentTask || !canEdit()) return;
+  const task = currentTask;
+  closeTaskMenu();
+  closeTask();
+  try {
+    const res = await duplicateTaskIds([task.id], withChildren || isSeries(task));
+    if (res.roots[0]) openTask(res.roots[0]);
+    showToast(t('duplicate.done', { title: task.title, n: res.created }));
+  } catch (err) {
+    failure(err);
+  }
+}
+
+/** Appelle le serveur et remplace les tâches du tableau (rangs des frères décalés compris). */
+async function duplicateTaskIds(ids, withChildren) {
+  const code = currentCode;
+  const res = await run('duplicateTasks', code, ids, { withChildren: !!withChildren, suffix: t('duplicate.suffix') });
+  if (code === currentCode) {
+    board.tasks = res.tasks;
+    tree = buildTree(board.tasks);
+    render();
+    refreshRollups();
+  }
+  return res;
+}
+
+function isSeries(task) {
+  return !!(task && task.series);
+}
+
+function isOccurrence(task) {
+  return !!(task && task.occurrence);
 }
 
 function closeTaskMenu() {

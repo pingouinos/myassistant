@@ -147,10 +147,13 @@
         <input type="text" id="inputTitle" class="title-input" maxlength="300" data-i18n-placeholder="placeholder.title">
         <a id="taskSourceLink" class="source-link-row" target="_blank" rel="noopener" hidden></a>
       </div>
-      <!-- Menu « ⋯ » de la fiche, à la ClickUp : modèles (D-034). -->
+      <!-- Menu « ⋯ » de la fiche : dupliquer, modèles (D-034). -->
       <div class="task-menu-wrap" id="taskMenuWrap" hidden>
         <button type="button" class="modal-close task-menu-btn" id="btnTaskMenu" aria-haspopup="true" aria-expanded="false" data-i18n-title="taskMenu.title">⋯</button>
         <div class="task-menu" id="taskMenu" role="menu" hidden>
+          <button type="button" role="menuitem" data-task-menu="duplicate" data-i18n="taskMenu.duplicate"></button>
+          <button type="button" role="menuitem" data-task-menu="duplicateAll" data-i18n="taskMenu.duplicateAll"></button>
+          <hr class="task-menu-sep" data-task-menu-sep>
           <button type="button" role="menuitem" data-task-menu="pick" data-i18n="taskMenu.pick"></button>
           <button type="button" role="menuitem" data-task-menu="save" data-i18n="taskMenu.save"></button>
           <button type="button" role="menuitem" data-task-menu="apply" data-i18n="taskMenu.apply"></button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TaskEntity } from './task';
-import { branchHeight, branchOf, branchStart, copyBranch, fitsUnder } from './templates';
+import { branchHeight, branchOf, branchStart, copyBranch, duplicateBranch, duplicateRoots, fitsUnder } from './templates';
 import { ALL_DAYS, workCalendar } from './calendar';
 
 const row = (o: Partial<TaskEntity>): TaskEntity => ({
@@ -49,5 +49,32 @@ describe('task templates', () => {
     });
     // +2 jours travaillés : mer. 4 → lun. 9, puis mer. 11 → jeu. 12.
     expect(copy.slice(1).map(t => [t.start, t.end, t.template])).toEqual([['2026-11-04', '2026-11-10', false], ['2026-11-11', '2026-11-12', false]]);
+  });
+});
+
+describe('duplicating cards', () => {
+  it('copies next to the original, same dates, keeping outside predecessors', () => {
+    n = 0;
+    const copy = duplicateBranch(rows, 'B', { withChildren: true, suffix: '(copie)', order: 2, by: 'me@x', newId, cal: ALL_DAYS });
+    expect(copy).toHaveLength(1);
+    expect(copy[0]).toMatchObject({ id: 'N1', parentId: 'L', title: 'Exécuter (copie)', order: 2, start: '2026-11-09', end: '2026-11-10', state: 'Not started', sourceId: '', template: false });
+    expect(copy[0].dependencies).toEqual(['A', 'X:SS+2']);
+  });
+
+  it('takes the subtasks or the card alone, remapping internal links', () => {
+    n = 0;
+    const all = duplicateBranch(rows, 'L', { withChildren: true, suffix: '', order: 1, by: 'me@x', newId, cal: ALL_DAYS });
+    expect(all.map(t => [t.id, t.parentId, t.title])).toEqual([['N1', '', 'Recette'], ['N2', 'N1', 'Préparer'], ['N3', 'N1', 'Exécuter']]);
+    expect(all[2].dependencies).toEqual(['N2', 'X:SS+2']);
+    expect(duplicateBranch(rows, 'L', { withChildren: false, suffix: '', order: 1, by: 'me@x', newId, cal: ALL_DAYS })).toHaveLength(1);
+  });
+
+  it('keeps the rule of a series, and skips covered cards and occurrences in a selection', () => {
+    const rule = { pattern: 'Weekly', every: 1, days: [1], start: '2026-11-02', count: 3, duration: 1 };
+    const series = rows.concat([row({ id: 'S', title: 'Revue', recurrence: rule as never, frequency: 'Weekly' })]);
+    const [copy] = duplicateBranch(series, 'S', { withChildren: true, suffix: '', order: 1, by: 'me@x', newId, cal: ALL_DAYS });
+    expect(copy).toMatchObject({ recurrence: rule, frequency: 'Weekly' });
+    expect(duplicateRoots(rows, ['A', 'L', 'B1', 'X', 'Z'], true)).toEqual(['L', 'X']);
+    expect(duplicateRoots(rows, ['A', 'L', 'X'], false)).toEqual(['A', 'L', 'X']);
   });
 });

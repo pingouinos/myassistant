@@ -55,7 +55,7 @@ import { SlipFacts } from './model/slips';
 import { ProjectDescription } from './service/readme';
 import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './shared/people';
 import {
-  Board, CreatedTask, ExportFile, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks,
+  Board, CreatedTask, ExportFile, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks, DuplicateInput, DuplicateResult, duplicateTasks,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
   exportZoho, exportZohoChanges, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
@@ -326,6 +326,9 @@ export const api = {
   },
   applyTemplate(code: string, templateId: string, taskId: string): TaskPayload[] {
     return applyTemplate(code, templateId, taskId);
+  },
+  duplicateTasks(code: string, ids: string[], input: DuplicateInput): DuplicateResult {
+    return duplicateTasks(code, ids, input || {});
   },
   listFields(code: string): FieldDef[] {
     return listFields(code);
