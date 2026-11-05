@@ -31,7 +31,7 @@ import { SeriesRule, isOccurrenceMark, isSeriesRule, normalizeRule, occurrenceDa
 import { occurrenceLite, occurrenceOf } from '../model/occurrence';
 import { FieldDef, mergeValues, readValues, valueChanges } from '../model/fields';
 import { readFields } from './fields';
-import { NewTaskRow, branchOf, branchStart, childrenHeight, copyBranch, copyChildren, fitsUnder } from '../model/templates';
+import { NewTaskRow, branchOf, branchStart, childrenHeight, copyBranch, copyChildren, duplicateBranch, duplicateRoots, fitsUnder } from '../model/templates';
 import { OwnerPerson, addedOwners } from '../shared/owners';
 import { projectRoleOf } from '../model/access';
 import { ImportItem, ImportKind, TAGGED_KINDS, TaggedKind, duplicateOf, importRows, isKindTemplate, kindTagName, parseImportText } from '../model/import-list';
@@ -704,6 +704,64 @@ export function setInPlanning(code: unknown, id: string, value: boolean, space?:
     logChanges(workbookId, applyPlanning(repo, tasks, changes, me()));
     const ids = changes.map(c => c.id);
     return repo.findAll().filter(t => ids.indexOf(t.id) >= 0).map(toPayload);
+  });
+}
+
+export interface DuplicateInput {
+  /** Reprendre les sous-tâches de chaque carte. */
+  withChildren?: boolean;
+  /** Ajouté au titre de chaque copie, dans la langue de l'appli (« (copie) »). */
+  suffix?: string;
+}
+
+export interface DuplicateResult {
+  /** Racines des copies, dans l'ordre des cartes choisies. */
+  roots: string[];
+  /** Tâches créées, sous-tâches et occurrences comprises. */
+  created: number;
+  /** Toutes les tâches du projet, rangs des frères décalés compris. */
+  tasks: TaskPayload[];
+}
+
+/**
+ * « Dupliquer » une ou plusieurs cartes (model/templates.ts › duplicateBranch) :
+ * chaque copie se range juste après son original, les frères suivants
+ * reculent d'un rang. Une série dupliquée recrée ses occurrences. Les
+ * porteurs ne reçoivent pas d'e-mail : rien ne leur est confié de nouveau
+ * qu'ils n'avaient déjà sur l'original.
+ */
+export function duplicateTasks(code: unknown, ids: string[], input?: DuplicateInput): DuplicateResult {
+  const { workbookId, cal } = editable(code);
+  const withChildren = !!(input && input.withChildren);
+  const suffix = String((input && input.suffix) || '').slice(0, 40);
+  return withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const by = me();
+    const list = (Array.isArray(ids) ? ids : [ids]).map(id => String(id || ''));
+    const roots = duplicateRoots(repo.findAll(), list, withChildren);
+    if (!roots.length) throw new Error(list.length > 1 ? 'Aucune de ces tâches ne peut être dupliquée.' : 'Tâche introuvable, ou occurrence d\'une série (duplique plutôt la série).');
+    const copies: string[] = [];
+    const log: Array<{ taskId: string; change: FieldChange }> = [];
+    let count = 0;
+    roots.forEach(rootId => {
+      const tasks = repo.findAll();
+      const original = tasks.find(t => t.id === rootId) as TaskEntity;
+      const rank = Number(original.order || 0);
+      const later = tasks.filter(t => t.id !== rootId && (t.parentId || '') === (original.parentId || '') && Number(t.order || 0) > rank);
+      if (later.length) repo.updateMany(later.map(t => ({ id: t.id, order: Number(t.order || 0) + 1 })));
+      const rows = duplicateBranch(tasks, rootId, { withChildren, suffix, order: rank + 1, by, newId: () => shortId('T'), cal });
+      const created = repo.insertManyWithId(rows);
+      count += created.length;
+      copies.push(created[0].id);
+      created.forEach(t => log.push({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+      created.filter(t => isSeriesRule(t.recurrence)).forEach(series => {
+        const added = applySeries(repo, series, by, cal);
+        count += added.filter(l => l.change.field === 'created').length;
+        log.push(...added);
+      });
+    });
+    logChanges(workbookId, log);
+    return { roots: copies, created: count, tasks: repo.findAll().map(toPayload) };
   });
 }
 

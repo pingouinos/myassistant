@@ -45,6 +45,14 @@ Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au
 - Dans le Gantt, le **+** d'une ligne ajoute une sous-tâche déjà au planning.
 - **⋯ › Partir d'un modèle…**, en haut d'une nouvelle carte, la pré-remplit à partir d'un modèle du projet et crée ses sous-tâches avec elle (voir [Modèles de tâches](#modeles-de-taches)).
 
+### Dupliquer une carte
+
+- **⋯ › Dupliquer**, en haut d'une carte enregistrée, crée une copie juste après elle, sous la même carte parente, et l'ouvre pour que tu la renommes. **Dupliquer avec les sous-tâches** copie aussi toute sa branche.
+- La copie reprend le titre (suivi de « (copie) »), la description, les dates, « Au planning », les porteurs, observateurs, tags, priorité, nature, liens et champs personnalisés. Elle repart **À faire**, sans avancement, sans commentaires ni historique, et sans lien Google Tasks : la synchro la traite comme toute nouvelle carte.
+- Les **dépendances** vers des tâches restées en place sont gardées, celles entre tâches copiées pointent vers les copies ; les successeurs de l'original ne dépendent pas de la copie.
+- Une **tâche récurrente** se duplique avec sa règle : ses occurrences sont recréées. Une occurrence seule ne se duplique pas.
+- La copie part de la carte **enregistrée** : enregistre d'abord une retouche en cours.
+
 ### La fiche d'une carte
 
 Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite. Les propriétés (statut, dates, planning, tags, porteurs, priorité, nature, avancement) sont présentées sur deux colonnes. Une section vide (champs personnalisés, sous-tâches, dépendances, récurrence, liens) reste repliée : une action **Ajouter…** sous la description l'ouvre.
@@ -153,6 +161,7 @@ Dès qu'une ligne est cochée, une barre apparaît en bas de l'écran pour chang
 - **Statut**, **Priorité** : la même valeur pour toutes.
 - **Responsables**, **Tags** : **Ajouter** ou **Retirer** une personne ou un tag, sans toucher aux autres. Le compteur indique combien de tâches cochées l'ont déjà. Les nouveaux responsables reçoivent l'e-mail habituel.
 - **Échéance** : une date, ou l'effacer. Les tâches au planning gardent la leur : c'est leur fin, à changer dans le Gantt.
+- **Dupliquer** : **Avec leurs sous-tâches** ou **Sans les sous-tâches** ; chaque copie se range juste après son original (voir [Dupliquer une carte](#dupliquer-une-carte)), puis les copies restent cochées.
 - **Supprimer** : les tâches cochées et leurs sous-tâches vont dans la corbeille ; « Annuler » les remet.
 
 La sélection reste après une action, pour en enchaîner une autre. Les lecteurs voient la liste sans cases à cocher.

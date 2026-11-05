@@ -45,6 +45,14 @@ A card is a task of the project. Cards nest up to **six levels** (for example lo
 - In the Gantt, the **+** on a row adds a subtask that is already in the plan.
 - **⋯ › Start from a template…**, at the top of a new card, pre-fills it from a project template and creates its subtasks with it (see [Task templates](#task-templates)).
 
+### Duplicating a card
+
+- **⋯ › Duplicate**, at the top of a saved card, creates a copy right after it, under the same parent card, and opens it so you can rename it. **Duplicate with subtasks** copies its whole branch too.
+- The copy keeps the title (followed by "(copy)"), description, dates, "In the plan", owners, watchers, tags, priority, type, links and custom fields. It starts again as **To do**, with no progress, no comments or history, and no Google Tasks link: the sync handles it like any new card.
+- **Dependencies** on tasks left in place are kept, those between copied tasks point to the copies; the original's successors don't depend on the copy.
+- A **recurring task** is duplicated with its rule: its occurrences are recreated. A single occurrence can't be duplicated.
+- The copy starts from the **saved** card: save any pending edit first.
+
 ### A card's details
 
 Clicking a card opens its details: the fields on the left, the **Activity** on the right. The properties (status, dates, planning, tags, owners, priority, type, progress) are laid out in two columns. An empty section (custom fields, subtasks, dependencies, recurrence, links) stays folded: an **Add…** action under the description opens it.
@@ -153,6 +161,7 @@ As soon as a row is ticked, a bar appears at the bottom of the screen to change 
 - **Status**, **Priority**: the same value for all.
 - **Owners**, **Tags**: **Add** or **Remove** a person or a tag, without touching the others. The counter shows how many ticked tasks already have it. New owners get the usual e-mail.
 - **Due**: a date, or clear it. Tasks on the plan keep theirs: it is their end, change it in the Gantt.
+- **Duplicate**: **With their subtasks** or **Without subtasks**; each copy goes right after its original (see [Duplicating a card](#duplicating-a-card)), then the copies stay ticked.
 - **Delete**: the ticked tasks and their subtasks go to the trash; “Undo” brings them back.
 
 The selection stays after an action, so you can chain another one. Readers see the list without checkboxes.

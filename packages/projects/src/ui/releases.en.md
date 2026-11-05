@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 5 November 2026
+
+- **Duplicate a card**: in a card's "⋯" menu, **Duplicate** creates a copy right after it (with or without its subtasks) and opens it for renaming. It keeps dates, owners, tags, fields and dependencies on other tasks, but starts again as "To do", with no comments or Google Tasks link; a recurring task recreates its occurrences. In the List view, **Duplicate** copies all ticked cards. (#302)
+
 ## 4 November 2026
 
 - **More targeted export for Zoho Projects**: the export window can send only milestones and tasks carrying a tag (with their parents), and cap the number of levels (4 by default). "Dates to carry over to Zoho" lists the tasks whose dates moved since a frozen version of the schedule, with old and new date, to update Zoho by hand. (#301)

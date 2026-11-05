@@ -3,7 +3,7 @@ import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
+  moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, duplicateTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -862,6 +862,47 @@ describe('tasks', () => {
     expect(board.fields.map(f => f.name)).toEqual(['Coût']);
     expect(listFields(code)).toHaveLength(1);
     expect(board.tasks[0].fields[supplier.id]).toBe('Globex');
+  });
+});
+
+describe('duplicating cards', () => {
+  it('puts each copy right after its original, with its subtasks, without Google link or comments', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot', origin: 'kanban' });
+    const sub = createTask(code, { title: 'Sub', parentId: lot.id });
+    const next = createTask(code, { title: 'Next', origin: 'kanban' });
+    addComment(code, lot.id, 'Note');
+    const res = duplicateTasks(code, [sub.id, lot.id], { withChildren: true, suffix: '(copie)' });
+    expect(res.roots).toHaveLength(1);
+    expect(res.created).toBe(2);
+    const tasks = getBoard(code).tasks;
+    const copy = tasks.find(t => t.id === res.roots[0]);
+    expect(copy).toMatchObject({ title: 'Lot (copie)', parentId: '', state: 'Not started' });
+    const roots = tasks.filter(t => !t.parentId).sort((a, b) => Number(a.order) - Number(b.order)).map(t => t.title);
+    expect(roots).toEqual(['Lot', 'Lot (copie)', 'Next']);
+    expect(tasks.filter(t => t.parentId === copy!.id).map(t => t.title)).toEqual(['Sub']);
+    expect(listActivity(code, copy!.id).some(x => x.kind === 'comment')).toBe(false);
+    expect(tasks.find(t => t.id === next.id)!.order).toBe(2);
+    gas.as(VERA);
+    expect(() => duplicateTasks(code, [lot.id], {})).toThrow(/Lecture seule/);
+  });
+
+  it('copies a card alone, and recreates the occurrences of a series', () => {
+    const code = setUpProject();
+    gas.as(PAUL);
+    const lot = createTask(code, { title: 'Lot', origin: 'kanban' });
+    createTask(code, { title: 'Sub', parentId: lot.id });
+    const alone = duplicateTasks(code, [lot.id], { withChildren: false });
+    expect(alone.created).toBe(1);
+    expect(getBoard(code).tasks.find(t => t.id === alone.roots[0])!.title).toBe('Lot');
+    const series = createTask(code, { title: 'Revue', recurrence: { pattern: 'Weekly', every: 1, days: [1], start: '2026-10-12', count: 3, duration: 1 } });
+    const res = duplicateTasks(code, [series.id], { withChildren: true });
+    expect(res.created).toBe(4);
+    const occ = getBoard(code).tasks.filter(t => t.parentId === res.roots[0]);
+    expect(occ).toHaveLength(3);
+    const first = getBoard(code).tasks.find(t => t.parentId === series.id)!;
+    expect(() => duplicateTasks(code, [first.id], { withChildren: true })).toThrow(/occurrence/);
   });
 });
 

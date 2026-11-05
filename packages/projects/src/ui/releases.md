@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 5 novembre 2026
+
+- **Dupliquer une carte** : dans le menu « ⋯ » d'une carte, **Dupliquer** crée une copie juste après elle (avec ou sans ses sous-tâches) et l'ouvre pour la renommer. Elle garde dates, porteurs, tags, champs et dépendances vers les autres tâches, mais repart « À faire », sans commentaires ni lien Google Tasks ; une tâche récurrente recrée ses occurrences. Dans la vue Liste, **Dupliquer** copie toutes les cartes cochées. (#302)
+
 ## 4 novembre 2026
 
 - **Export pour Zoho Projects plus ciblé** : la fenêtre d'export permet de n'envoyer que les jalons et les tâches portant un tag (avec leurs parents), et de limiter le nombre de niveaux (4 par défaut). « Dates à reporter dans Zoho » liste les tâches dont les dates ont bougé depuis une version figée du planning, avec ancienne et nouvelle date, pour mettre Zoho à jour à la main. (#301)

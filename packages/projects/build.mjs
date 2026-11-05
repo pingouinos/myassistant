@@ -55,6 +55,7 @@ const footerFunctions = [
   'function api_deleteTemplate(code, templateId) { return App.api.deleteTemplate(code, templateId); }',
   'function api_replaceTemplate(code, templateId, taskId) { return App.api.replaceTemplate(code, templateId, taskId); }',
   'function api_applyTemplate(code, templateId, taskId) { return App.api.applyTemplate(code, templateId, taskId); }',
+  'function api_duplicateTasks(code, ids, input) { return App.api.duplicateTasks(code, ids, input); }',
   'function api_listFields(code) { return App.api.listFields(code); }',
   'function api_saveField(code, input) { return App.api.saveField(code, input); }',
   'function api_moveField(code, id, delta) { return App.api.moveField(code, id, delta); }',

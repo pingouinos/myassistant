@@ -11,7 +11,7 @@ import { TaskEntity } from './task';
 import { MAX_DEPTH } from './tree';
 import { formatDep, parseDeps } from './deps';
 import { WorkCalendar } from './calendar';
-import { isOccurrenceMark } from './recurrence';
+import { isOccurrenceMark, isSeriesRule } from './recurrence';
 
 export type NewTaskRow = Omit<TaskEntity, 'createdAt' | 'updatedAt'>;
 
@@ -66,6 +66,8 @@ export interface CopyOptions {
   /** Premier jour voulu pour la copie ; vide = dates inchangées. */
   start?: string;
   cal: WorkCalendar;
+  /** Garder les liens vers des tâches hors de la branche (« Dupliquer ») ; sinon ils sont abandonnés. */
+  keepOutsideDeps?: boolean;
 }
 
 /**
@@ -118,7 +120,9 @@ export function copyBranch(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[
     due: asEnd(t.due),
     progress: null,
     order: i === 0 ? opts.order : t.order,
-    dependencies: parseDeps(t.dependencies).filter(d => ids[d.id]).map(d => formatDep({ ...d, id: ids[d.id] })),
+    dependencies: parseDeps(t.dependencies)
+      .filter(d => ids[d.id] || opts.keepOutsideDeps)
+      .map(d => formatDep(ids[d.id] ? { ...d, id: ids[d.id] } : d)),
     milestone: !!t.milestone,
     locked: t.locked || '',
     type: t.type || '',
@@ -137,4 +141,59 @@ export function copyBranch(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[
     updatedBy: opts.by,
     status: 'active'
   }));
+}
+
+export interface DuplicateOptions {
+  /** Reprendre les sous-tâches (toute la branche) ou la carte seule. */
+  withChildren: boolean;
+  /** Ajouté au titre de la copie, ex. « (copie) » ; vide = même titre. */
+  suffix: string;
+  /** Rang de la copie parmi les frères de l'original (juste après lui). */
+  order: number;
+  by: string;
+  newId: () => string;
+  cal: WorkCalendar;
+}
+
+/**
+ * Copie d'une carte du projet à côté d'elle (« Dupliquer ») : même parent,
+ * mêmes dates, avec ou sans ses sous-tâches. Comme la copie d'un modèle,
+ * l'état repart de « Not started », sans lien Google, commentaires ni
+ * historique ; les prédécesseurs pris hors de la branche sont gardés (la copie
+ * tient la même place dans le planning) et les liens internes remappés. Une
+ * série recopie sa règle : ses occurrences sont recréées ensuite.
+ */
+export function duplicateBranch(rows: TaskEntity[], rootId: string, opts: DuplicateOptions): NewTaskRow[] {
+  const full = branchOf(rows, rootId);
+  if (!full.length) return [];
+  const branch = opts.withChildren ? full : full.slice(0, 1);
+  const copy = copyBranch(branch, {
+    parentId: full[0].parentId || '', template: false, order: opts.order, by: opts.by, newId: opts.newId, cal: opts.cal, keepOutsideDeps: true
+  });
+  const suffix = String(opts.suffix || '').trim();
+  if (suffix) copy[0].title = `${copy[0].title} ${suffix}`;
+  branch.forEach((t, i) => {
+    if (!isSeriesRule(t.recurrence)) return;
+    copy[i].recurrence = JSON.parse(JSON.stringify(t.recurrence));
+    copy[i].frequency = t.frequency || '';
+  });
+  return copy;
+}
+
+/**
+ * Cartes à dupliquer parmi une sélection : avec les sous-tâches, une carte
+ * dont un ancêtre est aussi choisi part déjà avec lui et n'est pas copiée deux fois.
+ */
+export function duplicateRoots(rows: TaskEntity[], ids: string[], withChildren: boolean): string[] {
+  const live = new Map(rows.filter(r => r.status !== 'deleted').map(r => [r.id, r]));
+  const chosen = new Set(ids.filter(id => live.has(id)));
+  const covered = (id: string): boolean => {
+    let p = (live.get(id) as TaskEntity).parentId;
+    while (p && live.has(p)) {
+      if (chosen.has(p)) return true;
+      p = (live.get(p) as TaskEntity).parentId;
+    }
+    return false;
+  };
+  return Array.from(chosen).filter(id => !isOccurrenceMark((live.get(id) as TaskEntity).recurrence) && !(withChildren && covered(id)));
 }

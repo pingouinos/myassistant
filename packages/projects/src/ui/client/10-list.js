@@ -179,7 +179,7 @@ function renderBulkBar() {
   const b = (key, label, cls) => `<button type="button" data-bulk="${key}" class="${cls || ''}${list.menu === key ? ' on' : ''}">${escapeHtml(t(label))}</button>`;
   bar.innerHTML = `<span class="bulk-count">${escapeHtml(t('list.selected', { n }))}</span>` +
     b('state', 'list.col.state') + b('priority', 'list.col.priority') + b('owners', 'list.col.owners') + b('tags', 'list.col.tags') + b('due', 'list.col.due') +
-    '<span class="bulk-sep"></span>' + b('delete', 'list.delete', 'bulk-del') +
+    '<span class="bulk-sep"></span>' + b('duplicate', 'list.duplicate') + b('delete', 'list.delete', 'bulk-del') +
     `<button type="button" data-bulk="clear" title="${escapeHtml(t('list.clear'))}" aria-label="${escapeHtml(t('list.clear'))}">✕</button>`;
 }
 
@@ -225,6 +225,9 @@ function openBulkMenu(action, anchor) {
       if (v) bulkApply(() => ({ due: v }));
     });
     document.getElementById('bulkDueClear').addEventListener('click', () => bulkApply(() => ({ due: '' })));
+  } else if (action === 'duplicate') {
+    menu.innerHTML = `<div class="bulk-head">${escapeHtml(t('list.duplicateHead', { n }))}</div>` +
+      pick('children', escapeHtml(t('list.duplicateWith'))) + pick('alone', escapeHtml(t('list.duplicateAlone')));
   }
   menu.onclick = e => {
     const add = e.target.closest('[data-add]');
@@ -238,6 +241,7 @@ function openBulkMenu(action, anchor) {
     const item = e.target.closest('.bulk-item[data-value]');
     if (!item) return;
     const value = item.dataset.value;
+    if (action === 'duplicate') { closeBulkMenu(); bulkDuplicate(value === 'children'); return; }
     bulkApply(() => (action === 'state' ? { state: value } : { priority: value }));
   };
   menu.hidden = false;
@@ -370,6 +374,21 @@ async function bulkDelete() {
   } catch (err) {
     failure(err);
     loadBoard(false);
+  }
+}
+
+/** « Dupliquer » les cartes cochées : chaque copie se range juste après son original, puis les copies restent cochées. */
+async function bulkDuplicate(withChildren) {
+  const tasks = selectedTasks();
+  if (!tasks.length || !canEdit()) return;
+  try {
+    const res = await duplicateTaskIds(tasks.map(x => x.id), withChildren);
+    list.selected.clear();
+    res.roots.forEach(id => list.selected.add(id));
+    if (currentView === 'list') renderList();
+    showToast(t('list.duplicated', { n: res.roots.length, total: res.created }));
+  } catch (err) {
+    failure(err);
   }
 }
 
