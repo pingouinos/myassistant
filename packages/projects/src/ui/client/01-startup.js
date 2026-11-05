@@ -108,6 +108,7 @@ let templateSpace = false;
 let ganttMounted = false;
 let networkMounted = false;
 let dashboardMounted = false;
+let timelineMounted = false;
 let draggedId = null;
 /** Cartes dépliées une à une en mode replié (clic sur le compteur). */
 const openedCards = new Set();
@@ -470,6 +471,7 @@ function openProject(code, initial) {
   if (ganttMounted) unmountGantt(); // les droits peuvent changer d'un projet à l'autre
   if (networkMounted) unmountNetwork();
   if (dashboardMounted) unmountDashboard();
+  if (timelineMounted) unmountTimeline();
   clearFilters();
   if (initial) {
     filters.search = initial.search;
@@ -543,7 +545,8 @@ function setTemplateSpace(on) {
   if (ganttMounted) unmountGantt();
   if (networkMounted) unmountNetwork();
   if (dashboardMounted) unmountDashboard();
-  if (on && currentView === 'dashboard') switchView('kanban'); // les modèles n'ont pas de tableau de bord
+  if (timelineMounted) unmountTimeline();
+  if (on && (currentView === 'dashboard' || currentView === 'timeline')) switchView('kanban'); // les modèles n'ont ni tableau de bord ni timeline
   viewedVersion = null;
   comparedVersion = null;
   vh.open = false;
@@ -567,6 +570,7 @@ function showEmpty(message, buttons) {
   document.getElementById('ganttView').hidden = true;
   document.getElementById('networkView').hidden = true;
   document.getElementById('dashboardView').hidden = true;
+  document.getElementById('timelineView').hidden = true;
   const box = document.getElementById('emptyState');
   box.classList.remove('setup');
   box.innerHTML = `<p>${escapeHtml(message)}</p>`;

@@ -11,6 +11,8 @@ describe('normalizeView', () => {
     expect(normalizeView('network')).toBe('network');
     expect(normalizeView('Tableau')).toBe('dashboard');
     expect(normalizeView('dashboard')).toBe('dashboard');
+    expect(normalizeView('Timeline')).toBe('timeline');
+    expect(normalizeView('chronologie')).toBe('timeline');
   });
 
   it('ignores anything else', () => {

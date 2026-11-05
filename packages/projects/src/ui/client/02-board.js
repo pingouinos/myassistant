@@ -398,11 +398,12 @@ function render() {
   else if (currentView === 'list') renderList();
   else if (currentView === 'network') renderNetwork();
   else if (currentView === 'dashboard') renderDashboard();
+  else if (currentView === 'timeline') renderTimeline();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (['list', 'gantt', 'network', 'dashboard'].indexOf(view) < 0) view = 'kanban';
+  if (['list', 'gantt', 'network', 'dashboard', 'timeline'].indexOf(view) < 0) view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   if (!EMBED) {
@@ -415,17 +416,20 @@ function switchView(view, force) {
   document.getElementById('btnGanttView').classList.toggle('active', view === 'gantt');
   document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
   document.getElementById('btnDashboardView').classList.toggle('active', view === 'dashboard');
+  document.getElementById('btnTimelineView').classList.toggle('active', view === 'timeline');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
   document.getElementById('listView').hidden = view !== 'list';
   document.getElementById('ganttView').hidden = view !== 'gantt';
   document.getElementById('networkView').hidden = view !== 'network';
   document.getElementById('dashboardView').hidden = view !== 'dashboard';
+  document.getElementById('timelineView').hidden = view !== 'timeline';
   // Les réglages propres au Kanban n'ont pas de sens dans le Gantt ni le graphe.
   document.getElementById('subtaskMode').hidden = view !== 'kanban';
   document.getElementById('sortSelect').hidden = view !== 'kanban';
   if (view !== 'gantt' && ganttMounted) unmountGantt();
   if (view !== 'network' && networkMounted) unmountNetwork();
   if (view !== 'dashboard' && dashboardMounted) unmountDashboard();
+  if (view !== 'timeline' && timelineMounted) unmountTimeline();
   if (view !== 'list') unmountList();
   render();
 }
@@ -751,4 +755,42 @@ function renderDashboard() {
 function unmountDashboard() {
   if (window.ProjectsDashboard) window.ProjectsDashboard.unmount();
   dashboardMounted = false;
+}
+
+// --- Timeline -----------------------------------------------------------------------
+
+/** Les lots en branches entre les jalons ; suit les filtres, en lecture seule. */
+function renderTimeline() {
+  const T = window.ProjectsTimeline;
+  const box = document.getElementById('timelineView');
+  if (!T || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
+  if (!timelineMounted) {
+    const code = currentCode;
+    T.mount(box, {
+      lang: currentLang,
+      levelKey: 'projects.timeline.level.' + code,
+      dotKey: 'projects.timeline.dots.' + code,
+      compareKey: 'projects.timeline.compare.' + code,
+      listVersions: () => run('listVersions', code),
+      loadCompare: ref => {
+        const start = ref === 'week'
+          ? Promise.resolve({ since: new Date(Date.now() - 7 * 86400000).toISOString(), baseline: null, label: t('dashboard.weekAgo') })
+          : versionDetail(ref).then(d => ({ since: d.version.frozenAt, baseline: d.tasks, label: d.version.name }));
+        return start.then(base => run('listDashboardChanges', code, base.since).then(changes => Object.assign(base, { changes: changes || [] })));
+      },
+      onOpen: id => openTask(id)
+    });
+    timelineMounted = true;
+  }
+  let keep = null;
+  if (hasActiveFilters()) {
+    keep = {};
+    board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
+  }
+  T.render(board, keep);
+}
+
+function unmountTimeline() {
+  if (window.ProjectsTimeline) window.ProjectsTimeline.unmount();
+  timelineMounted = false;
 }

@@ -8,7 +8,7 @@
 
 ## 1. Contexte
 
-Outillage d'un chef de projet transverse. `projects` est une webapp Google Apps Script qui tient, pour chaque projet, une seule arborescence de tâches : actions du quotidien et planning y sont la même liste (D-030). Kanban, Gantt, graphe des dépendances et tableau de bord en sont des vues.
+Outillage d'un chef de projet transverse. `projects` est une webapp Google Apps Script qui tient, pour chaque projet, une seule arborescence de tâches : actions du quotidien et planning y sont la même liste (D-030). Kanban, Gantt, graphe des dépendances, tableau de bord et timeline en sont des vues.
 
 Ce que l'outil vise (cadrage du 2026-10-24) : suffire à un projet généraliste, avec pour valeur propre le lien avec Google Tasks. Hors périmètre : allocation de ressources en %, congés par personne, charge de travail.
 
@@ -121,7 +121,7 @@ Le menu « Importer » de l'en-tête regroupe les deux entrées de l'app : « De
 
 ### 4.4 Pages
 
-`doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
+`doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau|timeline`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
 
 ---
 

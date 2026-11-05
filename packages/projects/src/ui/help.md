@@ -27,7 +27,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
 | Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
 
-Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
+Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord / Timeline** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
 
 ### Chargement et enregistrement
 
@@ -330,6 +330,18 @@ La vue **Tableau de bord** résume l'avancement du projet, pour préparer un rap
 - **Jalons** liste les jalons au planning, par date, avec leur date prévue dans la version (ou il y a 7 jours), leur date actuelle et la **dérive** en jours calendaires. La part **subie** est celle où le jalon a été poussé par une tâche précédente, comme dans l'onglet Glissements du Gantt. Un clic sur un jalon ouvre sa fiche.
 - **Suivi par tag** liste les tâches ouvertes qui portent un des tags choisis (risques, demandes de support, décisions…), avec leur responsable, leur état, leur échéance et leur dernier commentaire. Clique sur les tags en tête du bloc pour les suivre ou non ; au départ, ceux dont le nom parle de risque, de support ou de décision sont cochés. Le choix est retenu par ton navigateur, pour chaque projet.
 - **Copier en image**, sur chaque bloc, et **Copier tout en image**, dans la barre du haut, copient le bloc (ou tout le tableau de bord) pour le coller dans une slide ou un mail. Si le navigateur refuse la copie, l'image est téléchargée en PNG.
+
+## La timeline
+
+La vue **Timeline** montre le projet comme un arbre de branches, en une image pour une présentation. Elle est en lecture seule et suit la recherche et la recherche avancée.
+
+- La **ligne centrale** porte tous les jalons au planning, par date. Un jalon terminé est plein.
+- Chaque **lot** est une branche : une tâche du niveau choisi dans **Lots** (niveau 1 par défaut), avec son avancement en pourcentage. Le trait plein couvre la part avancée, le pointillé le reste. Les séries de tâches récurrentes ne sont pas des lots.
+- Les branches ne se saisissent pas, elles **se déduisent des liens** : un lot part du jalon dont dépend l'une de ses tâches (ou un jalon qu'il contient à son début) et rejoint le jalon qu'il alimente (ou un jalon qu'il contient à sa fin). Un fil fin relie le jalon au lot quand ils sont éloignés. Un lien d'un lot vers un autre est un **raccord** fin entre les deux branches.
+- Un lot sans jalon de départ ou d'arrivée finit par un **rond vide** : c'est souvent un lien qui manque dans le Gantt.
+- **Points** montre sur chaque branche les tâches qui portent le tag choisi (par exemple les livrables clés).
+- **Comparer à** (*Semaine dernière* par défaut, une version figée, ou *Rien*) place un losange rouge en pointillé là où chaque jalon était, avec le glissement en jours et la part subie, comme dans le tableau de bord.
+- Un clic sur un lot, un point ou un jalon ouvre sa fiche. **Copier en image** copie la timeline pour la coller dans une slide ; si le navigateur refuse la copie, l'image est téléchargée en PNG. Les réglages sont retenus par ton navigateur, pour chaque projet.
 
 ## Tâches récurrentes
 
