@@ -8,6 +8,8 @@ import ganttSource from './gantt.js?raw';
 import networkSource from './network.js?raw';
 // @ts-ignore
 import dashboardSource from './dashboard.js?raw';
+// @ts-ignore
+import timelineSource from './timeline.js?raw';
 
 const clientSource = readClient();
 
@@ -17,7 +19,7 @@ const clientSource = readClient();
 describe('page scripts', () => {
   const sources: Record<string, unknown> = {
     'client.js': clientSource, 'admin.js': adminSource, 'gantt.js': ganttSource, 'network.js': networkSource,
-    'dashboard.js': dashboardSource
+    'dashboard.js': dashboardSource, 'timeline.js': timelineSource
   };
   Object.keys(sources).forEach(name => it(`${name} parses`, () => {
     expect(() => new Function(String(sources[name]))).not.toThrow();

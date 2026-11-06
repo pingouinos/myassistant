@@ -438,6 +438,8 @@ const STRINGS = {
     'view.dashboard': 'Tableau de bord',
     'dashboard.weekAgo': 'il y a 7 jours',
     'view.dashboardTitle': 'Compteurs et avancement groupé, pour préparer un rapport',
+    'view.timeline': 'Timeline',
+    'view.timelineTitle': 'Les lots en branches entre les jalons, pour une vue d\'ensemble en une image',
     'view.list': 'Liste',
     'view.listTitle': 'Toutes les tâches en tableau : tri par colonne, sélection multiple et actions groupées',
     'list.count': '{n} tâche(s)',
@@ -947,6 +949,8 @@ const STRINGS = {
     'view.dashboard': 'Dashboard',
     'dashboard.weekAgo': '7 days ago',
     'view.dashboardTitle': 'Counters and grouped progress, to prepare a report',
+    'view.timeline': 'Timeline',
+    'view.timelineTitle': 'Lots as branches between milestones, for an overview in one picture',
     'view.list': 'List',
     'view.listTitle': 'Every task in a table: sort by column, select several and change them at once',
     'list.count': '{n} task(s)',
@@ -1061,6 +1065,7 @@ function setLang(lang) {
   if (ganttMounted) unmountGantt(); // le Gantt prend sa langue au montage
   if (networkMounted) unmountNetwork(); // le graphe aussi
   if (dashboardMounted) unmountDashboard(); // et le tableau de bord
+  if (timelineMounted) unmountTimeline(); // et la timeline
   if (board) { renderSpace(); renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }

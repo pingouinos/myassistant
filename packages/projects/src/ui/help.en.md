@@ -27,7 +27,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
 | Your avatar | Language (FR / EN), automatic Google Tasks sync, **Help** (this guide, also with the **?** key) and **What's new**. |
 
-Below the header, the **Kanban / List / Gantt / Graph / Dashboard tabs** switch view; the chosen view is remembered in your browser. To the right of the tabs, in the Kanban only: the **subtask display** (collapsed, expanded or as separate cards) and the **sort** (by priority, by due date or in manual order).
+Below the header, the **Kanban / List / Gantt / Graph / Dashboard / Timeline tabs** switch view; the chosen view is remembered in your browser. To the right of the tabs, in the Kanban only: the **subtask display** (collapsed, expanded or as separate cards) and the **sort** (by priority, by due date or in manual order).
 
 ### Loading and saving
 
@@ -330,6 +330,18 @@ The **Dashboard** view sums up the project's progress, to prepare a report. It i
 - **Milestones** lists the planned milestones by date, with their planned date in the version (or 7 days ago), their current date and the **slip** in calendar days. The **pushed** part is when a predecessor pushed the milestone, as in the Gantt's Slips tab. Clicking a milestone opens its card.
 - **Followed tags** lists the open tasks carrying one of the chosen tags (risks, support requests, decisions…), with their owner, state, due date and last comment. Click the tags at the top of the block to follow them or not; at first, those whose name speaks of risk, support or decision are on. Your browser remembers the choice, for each project.
 - **Copy as image**, on each block, and **Copy all as image**, in the top bar, copy the block (or the whole dashboard) to paste into a slide or an email. If the browser refuses the copy, the image is downloaded as a PNG.
+
+## The timeline
+
+The **Timeline** view shows the project as a tree of branches, in one picture for a presentation. It is read-only and follows the search and the advanced search.
+
+- The **centre line** carries every planned milestone, by date. A done milestone is filled.
+- Each **lot** is a branch: a task at the level chosen in **Lots** (level 1 by default), with its progress as a percentage. The solid stroke covers the done part, the dashed one the rest. Series of recurring tasks are not lots.
+- Branches are not entered, they **come from the links**: a lot starts at the milestone one of its tasks depends on (or a milestone it holds at its start) and joins the milestone it feeds (or a milestone it holds at its end). A thin thread links the milestone to the lot when they are far apart. A link from one lot to another is a thin **connector** between the two branches.
+- A lot with no start or end milestone ends with an **empty circle**: it is often a link missing in the Gantt.
+- **Dots** shows on each branch the tasks that carry the chosen tag (key deliverables, for example).
+- **Compare to** (*Last week* by default, a frozen version, or *Nothing*) puts a dashed red diamond where each milestone was, with the slip in days and the inherited part, as in the dashboard.
+- Clicking a lot, a dot or a milestone opens its card. **Copy as image** copies the timeline to paste it into a slide; if the browser refuses the copy, the image is downloaded as PNG. Settings are remembered by your browser, for each project.
 
 ## Recurring tasks
 

@@ -8,6 +8,7 @@
 <style>/*__GANTT_CSS__*/</style>
 <style>/*__NETWORK_CSS__*/</style>
 <style>/*__DASHBOARD_CSS__*/</style>
+<style>/*__TIMELINE_CSS__*/</style>
 <style>/*__HELP_CSS__*/</style>
 </head>
 <body>
@@ -86,6 +87,7 @@
     <button id="btnGanttView" data-view="gantt" role="tab"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 4h6M5 8h7M9 12h5"/></svg><span>Gantt</span></button>
     <button id="btnNetworkView" data-view="network" role="tab" data-i18n-title="view.networkTitle"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="3.5" r="1.8"/><circle cx="12.5" cy="12.5" r="1.8"/><path d="M5.2 7.2l5.6-2.9M5.2 8.8l5.6 2.9"/></svg><span data-i18n="view.network"></span></button>
     <button id="btnDashboardView" data-view="dashboard" role="tab" data-i18n-title="view.dashboardTitle"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V7.5M8 11V3.5M11.5 11V6"/></svg><span data-i18n="view.dashboard"></span></button>
+    <button id="btnTimelineView" data-view="timeline" role="tab" data-i18n-title="view.timelineTitle"><svg class="view-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.5 8h13"/><path d="M3.5 8c1.5 0 1.5-4.5 3-4.5h3c1.5 0 1.5 4.5 3 4.5"/><rect x="2.6" y="7.1" width="1.8" height="1.8" transform="rotate(45 3.5 8)"/><rect x="11.6" y="7.1" width="1.8" height="1.8" transform="rotate(45 12.5 8)"/></svg><span data-i18n="view.timeline"></span></button>
   </div>
   <div class="view-tabs-tools">
     <select id="subtaskMode" class="sort-select" data-i18n-title="subtasks.title">
@@ -135,6 +137,7 @@
   <div id="ganttView" class="gantt-view" hidden></div>
   <div id="networkView" class="network-view" hidden></div>
   <div id="dashboardView" class="dashboard-view" hidden></div>
+  <div id="timelineView" class="timeline-view" hidden></div>
 </main>
 
 <!-- Détail d'une carte, à la ClickUp : champs à gauche, Activité à droite. -->
@@ -574,6 +577,7 @@
 <script>/*__GANTT_JS__*/</script>
 <script>/*__NETWORK_JS__*/</script>
 <script>/*__DASHBOARD_JS__*/</script>
+<script>/*__TIMELINE_JS__*/</script>
 <script>/*__JS__*/</script>
 </body>
 </html>
