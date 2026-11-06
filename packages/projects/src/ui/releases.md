@@ -1,8 +1,11 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
-## 5 novembre 2026
+## 6 novembre 2026
 
 - **Timeline** : un nouvel onglet montre le projet comme un arbre de branches. Les jalons sont sur une ligne centrale, et chaque lot est une branche qui part du jalon dont il dépend et rejoint celui qu'il alimente, d'après les liens du Gantt. On y voit l'avancement de chaque lot, les jalons qui ont glissé depuis la semaine dernière ou une version figée, et les tâches d'un tag choisi. « Copier en image » la colle dans une slide. (#303)
+
+## 5 novembre 2026
+
 - **Dupliquer une carte** : dans le menu « ⋯ » d'une carte, **Dupliquer** crée une copie juste après elle (avec ou sans ses sous-tâches) et l'ouvre pour la renommer. Elle garde dates, porteurs, tags, champs et dépendances vers les autres tâches, mais repart « À faire », sans commentaires ni lien Google Tasks ; une tâche récurrente recrée ses occurrences. Dans la vue Liste, **Dupliquer** copie toutes les cartes cochées. (#302)
 
 ## 4 novembre 2026

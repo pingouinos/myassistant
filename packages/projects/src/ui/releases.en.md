@@ -1,8 +1,11 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
-## 5 November 2026
+## 6 November 2026
 
 - **Timeline**: a new tab shows the project as a tree of branches. Milestones sit on a centre line, and each lot is a branch that starts at the milestone it depends on and joins the one it feeds, from the Gantt links. It shows each lot's progress, the milestones that slipped since last week or a frozen version, and the tasks of a chosen tag. « Copy as image » pastes it into a slide. (#303)
+
+## 5 November 2026
+
 - **Duplicate a card**: in a card's "⋯" menu, **Duplicate** creates a copy right after it (with or without its subtasks) and opens it for renaming. It keeps dates, owners, tags, fields and dependencies on other tasks, but starts again as "To do", with no comments or Google Tasks link; a recurring task recreates its occurrences. In the List view, **Duplicate** copies all ticked cards. (#302)
 
 ## 4 November 2026
