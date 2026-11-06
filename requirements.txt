@@ -1,0 +1,112 @@
+Document de Spécification des Besoins Métier (BRD)
+Projet : Interface Graphique PDP Prodigit & Base de Données Associée
+Auteurs : Fabrice Gantié / Jean-François Faure
+Date : 9 septembre 2026
+Version : 1.0
+Statut : Brouillon
+
+Code couleur pour la priorisation des exigences :
+
+Exigences indispensables pour le Produit Minimum Viable (MVP) → Non surlignées
+Exigences hors MVP à forte valeur ajoutée pour les utilisateurs finaux → Surlignées en Jaune Clair
+Exigences hors MVP complexes ou à valeur limitée pour les utilisateurs finaux → Surlignées en Rouge Clair
+1. Résumé Exécutif & Contexte
+L'initiative Prodigit - Cartographie de la Chaîne de Valeur (VSM) a été lancée afin de concevoir un Plan de Développement Produit (PDP) complet et piloté par base de données pour les futurs programmes de moteurs et composants aéronautiques.
+
+Actuellement, ces données de planification sont consolidées dans un fichier Google Sheet multi-onglets [PDP-XXXX] comprenant des onglets tels que Synthèse, Activités et Liens. Cependant, la mise à jour manuelle des données tabulaires (prédécesseurs, successeurs, temps d'exécution) à travers plusieurs onglets est fastidieuse, sujette aux erreurs et freine considérablement l'adoption par les utilisateurs finaux.
+
+Pour surmonter cet inconvénient majeur, nous souhaitons spécifier et développer une Interface Utilisateur Graphique (GUI) alimentée par Draw.io (diagrams.net) ou une application similaire reposant sur les standards technologiques internes de l'entreprise (plateforme Google, Appscript, etc.). Cet outil permettra aux utilisateurs de gérer visuellement les flux de travail du PDP, où les modifications graphiques (renommage d'activités, modification de séquences, édition de métadonnées) se synchronisent automatiquement avec la base de données maître.
+
+Pour garantir l'intégrité du plan, ce système doit intégrer une gestion robuste du changement, un flux de validation/approbation, un historique des modifications et un contrôle d'accès strict basé sur les rôles (RBAC).
+2. Objectifs du Projet
+Ergonomie Améliorée : Permettre aux utilisateurs finaux d'interagir avec le PDP via un éditeur graphique intuitif en glisser-déposer, accélérant l'analyse VSM, les mises à jour et la personnalisation selon les besoins du programme.
+Intégrité Bidirectionnelle de la Base de Données : Lire et écrire de manière fluide dans la base de données PDP afin de maintenir le référentiel central parfaitement synchronisé.
+Gouvernance Contrôlée : Empêcher les écrasements directs et non autorisés de la référence initiale maître en appliquant un flux structuré de revue et d'approbation pour toutes les modifications de mise en page ou de séquence logique.
+Traçabilité et Auditabilité : Conserver un registre historique strict des modifications traçant les auteurs, la nature des changements et les horodatages.
+3. Exigences Fonctionnelles Détaillées
+3.1 Intégration de l'Interface Graphique
+FR-GUI-01 : Génération Dynamique de Diagrammes : L'outil doit analyser automatiquement les tables d'Activités et de Liens de la base PDP-XXXX et les restituer sous la forme d'un diagramme de flux horizontal formaté en utilisant les paramètres d'importation XML/CSV de l'éditeur graphique.
+FR-GUI-02 : Formatage Enrichi des Nœuds (Boîtes d'Activité) : Les boîtes d'activité (nœuds) doivent représenter les champs de métadonnées principaux de la base de données :
+Typologie : Activités, livrables, jalons
+Identifiant : Ex. AG-17
+Nom de l'Activité : Ex. MG-Beta / Sélection du concept
+Délai d'Exécution (Lead Time) : Ex. 12 semaines
+Discipline : Ex. Conception, Calcul de structures, Thermique, Aérodynamique
+Composant : Ex. Entrée d'air, Mât réacteur
+Marquage des Données : Données partagées avec des entités externes (ex. Fabriquant moteur, Fournisseur de nacelle, Tripartite)
+Groupes de travail, phases, composants, tâches mères et filles...
+Acteur : Ex. Code acteur jusqu'à 4 chiffres
+Entrées / Sorties : Lister les entrées et livrables des activités, identifier les consommateurs de sorties
+Numérotation des Processus : 8 chiffres
+FR-GUI-03 : Édition Visuelle des Séquences et Dépendances : Les utilisateurs doivent pouvoir modifier les relations (prédécesseurs/successeurs) en connectant des flèches entre les boîtes d'activité. L'ajout d'une connexion met à jour dynamiquement la zone de transit. L'outil doit autoriser l'ajout d'activités en série ou en parallèle et prévenir la création de boucles ouvertes lors des suppressions.
+FR-GUI-04 : Mises à Jour des Métadonnées par Formulaire : Un double-clic sur une boîte d'activité doit ouvrir un panneau latéral sécurisé permettant de modifier les attributs de métadonnées non visuels (Description, Acteur, Outils, Unité de temps).
+FR-GUI-05 : Visualisation du Chemin Critique : L'outil doit calculer automatiquement le chemin critique (activités avec marge nulle) et le distinguer visuellement sur le diagramme.
+FR-GUI-05b : Visualisation du Second Chemin Critique : L'outil doit automatiquement calculer et mettre en évidence le deuxième chemin le plus critique sur le diagramme graphique.
+FR-GUI-06 : Direction Flexible du Flux d'Activités : Le chemin critique étant affiché de gauche à droite, les activités non critiques peuvent être basculées de droite à gauche ou de gauche à droite.
+FR-GUI-07 : Recherche et Mise en Surbrillance : L'outil doit intégrer une recherche par activité ou livrable et effectuer un zoom/surlignage automatique sur le nœud correspondant.
+FR-GUI-08 : Affichage des Indicateurs de Tâche : L'outil doit afficher les paramètres clés d'une ou plusieurs tâches sélectionnées (durées agrégées, marge totale, chemins critiques).
+FR-GUI-09 : Actions Groupées et Multi-Sélection : Sélection simultanée de plusieurs nœuds pour exécuter des opérations groupées (modification de métadonnées, copie/collement ou suppression). Importation groupée non incluse.
+FR-GUI-10 : Navigation Globale dans le PDP : Offrir une navigation fluide dans l'ensemble de la structure du plan et de ses flux de travail.
+FR-GUI-10b : Filtrage Granulaire : Filtrage multi-critères dynamique basé sur les disciplines, composants, acteurs, balises de données et packages de travail.
+FR-GUI-10c : Édition Avancée de la Structure : Division de tâches, fusion de tâches et création de sous-tâches hiérarchiques directement dans la GUI.
+FR-GUI-11 : Différenciation Visuelle des Éléments : Pictogrammes distincts pour les activités, livrables et jalons afin de garantir une identification visuelle rapide sans chevauchement.
+FR-GUI-11b : Options d'Optimisation de Visualisation : Proposer des configurations d'affichage ajustables pour améliorer la lisibilité des diagrammes complexes.
+FR-GUI-12 : Cohérence Ontologique : Système de suggestion de noms d'activités basé sur une ontologie prédéfinie pour éviter les doublons et les ambiguïtés.
+FR-GUI-13 : Traçage de Diagrammes de Gantt et Graphiques : Capacité d'afficher des diagrammes de Gantt ou PERT sur des onglets ou vues dédiés.
+FR-GUI-14 : Suivi du Statut et de l'Avancement : Affichage et suivi du pourcentage d'avancement des tâches planifiées directement dans l'interface graphique.
+FR-GUI-15 : Fenêtre d'Information au Survol (Pop-up Hover) : Fenêtre surgissante au survol d'un objet dans les vues graphiques affichant les détails et métadonnées de la tâche.
+FR-GUI-16 : Intégration de Google Tasks : Allocation de Google Tasks aux activités et suivi de leur progression directement dans l'interface.
+3.2 Synchronisation Bidirectionnelle des Données
+FR-SYNC-01 : Zone de Transit Diagramme-vers-Base de Données : Les modifications graphiques ne doivent pas impacter directement la base de production, mais s'inscrire dans une file d'attente de demandes de modification (Staging Database).
+FR-SYNC-02 : Rafraîchissement Base de Données-vers-Diagramme : Si une modification est validée directement dans la feuille maître, le système invite l'utilisateur à rafraîchir le diagramme.
+FR-SYNC-03 : Moteur de Règles de Validation : Contrôle automatique des règles de validation (formats d'identifiants, calculs de dates, absence de boucles) avant soumission.
+FR-SYNC-04 : Mise à Jour Automatique de la Base Maître : Après approbation formelle d'une demande, le système s'exécute automatiquement pour mettre à jour la base master Google Sheet sans re-saisie manuelle.
+FR-SYNC-05 : Propagation des Dépendances Transversales : Alignement des activités entre composants autour des jalons critiques partagés. Toute modification impactant un jalon partagé doit se propager à l'ensemble des plannings concernés.
+FR-SYNC-06 : Portes de Validation Jalons-Livrables : Les jalons majeurs imposent la validation préalable des livrables associés avant d'autoriser la planification ou la clôture des activités dépendantes.
+FR-SYNC-07 : Initialisation Flexible : Possibilité d'importer une base PDP existante ou de démarrer une nouvelle structure à partir d'un modèle vierge.
+FR-SYNC-08 : Importation de Flux Locaux : Prise en charge de l'importation de flux de travail locaux respectant le même modèle de données.
+FR-SYNC-09 : Portabilité de l'Outil : Solution autonome et duplicable pour différents projets utilisant la même structure de base de données.
+FR-SYNC-10 : Module d'Évaluation de la Qualité des Données : Alertes visuelles en temps réel sur les données manquantes ou incomplètes, évaluation globale sur demande et génération d'un rapport d'écarts.
+FR-SYNC-11 : Assistance par IA pour la Qualité des Données : Intégration d'agents IA pour automatiser le contrôle de qualité des données et suggérer des nomenclatures conformes à l'ontologie.
+FR-SYNC-11b : Gestion Mère-Fille des Livrables : Liens hiérarchiques entre livrables mères et filles, suivi de la maturité et filtrage par typologie.
+FR-SYNC-11c : Hiérarchie des Activités et Masquage/Réduction : Support des relations mères-filles multi-niveaux permettant de réduire visuellement les détails sous forme de macro-activités.
+FR-SYNC-12 : Schéma de Base de Données Extensible : Architecture évolutive permettant l'ajout ultérieur d'attributs sans refonte majeure.
+FR-SYNC-13 : Import / Export des Données PDP : Exporter totalement ou partiellement les données du PDP dans un format standardisé et permettre leur réimportation.
+FR-SYNC-13b : Compatibilité Planisware : Format d'import/export compatible avec l'outil Planisware.
+FR-SYNC-14 : Infrastructure de Persistance Préférée : Utilisation privilégiée des infrastructures Google Sheets et Skywise conformément aux exigences de sécurité des données.
+FR-SYNC-15 : Initialisation par Modèle Vierge : Possibilité d'initier un projet à partir d'une trame PDP entièrement vierge.
+3.3 Gestion du Changement et Moteur de Workflow
+FR-WF-01 : Soumission de Demande de Modification : Toute modification graphique nécessite la soumission d'une "Demande de Modification" assortie d'une justification obligatoire. La soumission s'effectue via un bouton dédié.
+FR-WF-02 : Calcul Automatique d'Impact Planning : Simulation à blanc du chemin critique et des marges pour informer l'utilisateur de l'impact sur le calendrier avant validation finale.
+FR-WF-03 : File d'Attente d'Approbation des Planificateurs : Les demandes sont centralisées dans un tableau de bord d'approbation dédié aux responsables du calendrier et PDP.
+FR-WF-04 : Actions d'Approbation (Approuver / Rejeter) :
+Approuver : Mise à jour automatique de la base maître Google Sheet, actualisation de la ligne d'eau visuelle et notification de l'émetteur.
+Rejeter : Annulation du brouillon graphique, obligation pour le valideur de fournir un motif de rejet et notification de l'émetteur.
+FR-WF-05 : Verrouillage des Modifications et Concurrence : Verrouillage d'accès sur le périmètre en cours d'édition pour éviter les modifications simultanées par deux utilisateurs.
+FR-WF-06 : Mise en Surbrillance des Modifications : Indicateurs visuels (code couleur) signalant aux responsables les activités modifiées en attente de revue.
+FR-WF-07 : Détection des Conflits (Clash Detection) : Détection automatique des chevauchements de contraintes, incohérences logiques et marges négatives dans le planning.
+FR-WF-08 : Comparaison de Références (Baselines) : Enregistrement et comparaison visuelle des versions d'avancement par rapport aux jalons de référence historiques.
+FR-WF-09 : Procédure d'Approbation Configurable : Possibilité pour le responsable de contourner ou désactiver temporairement le flux d'approbation dans les paramètres système.
+3.4 Historique et Traçabilité des Modifications
+FR-AUD-01 : Journal d me Traçabilité Immuable : Enregistrement immuable de chaque transaction validée dans la table historique Change_Log.
+FR-AUD-02 : Prise en Charge de la Hiérarchie : Décomposition multi-niveaux autorisant le déploiement ou le masquage des sous-processus.
+FR-AUD-03 : Schéma du Journal d'Audit : Chaque entrée consigne l'horodatage, l'identifiant de la demande, l'auteur, le valideur, l'activité impactée, le champ modifié, l'ancienne valeur, la nouvelle valeur et les commentaires associés.
+FR-AUD-04 : Analyse d'Écart de Référence (DIFF Analysis) : Outil de comparaison affichant les différences entre un fichier d'import/export et la structure maître du PDP.
+3.5 Contrôle d'Accès et Gestion des Rôles (RBAC)
+FR-SEC-01 : Matrice des Rôles et Habilitations :
+Contributeur : Consultation des flux masters, création de brouillons graphiques, soumission de demandes de modification.
+Responsable PDP / Planificateur : Lecture et écriture complètes, validation/rejet des demandes, modification des paramètres métier (ontologies, composants, disciplines).
+Administrateur : Configuration technique globale, gestion des connexions aux bases de données, gestion des étiquettes et attribution des rôles.
+FR-SEC-02 : Intégration de l'Identité d'Entreprise : Authentification via le Single Sign-On (SSO) de l'entreprise et gestion des droits basée sur le domaine d'adresse électronique.
+3.6 Gouvernance du Programme & Pilotage Calendrier
+FR-PROG-01 : Recalcul Globale du Calendrier : La modification de la date de démarrage du projet déclenche le recalcul automatique de l'ensemble des tâches et jalons dépendants.
+FR-PROG-02 : Intégration de la Maturité du Programme : Vue consolidée de la maturité du programme intégrant l'ensemble des sous-flux et comparaison par rapport au planning cible.
+FR-PROG-03 : Visibilité Granulaire : Restriction de l'accès visuel aux sous-flux ou métadonnées sensibles en fonction des profils d'habilitation.
+3.7 Exigences Métier Légales et Partenariats
+Extraction de vues spécifiques dédiée à la génération de rapports et synthèses managériales.
+Accès strictement restreint aux collaborateurs internes et sous-traitants directs habilítés (aucun accès accordé aux partenaires industriels externes - fabricants de nacelles, etc.).
+4. Exigences Non Fonctionnelles
+NFR-PERF-01 : Performance de Synchronisation : Le rendu graphique et la logique d'échange de données doivent s'exécuter en moins de 10 secondes dans 90 % des cas.
+NFR-PERF-02 : Maintenabilité du Code : La codebase doit être intégralement documentée afin d'en faciliter la maintenance et la réutilisation.
+5. Définition Détaillée des Attributs
+Les règles détaillées relatives aux champs de la base de données sont définies dans le document spécifiant les règles de la base de données PDP.
