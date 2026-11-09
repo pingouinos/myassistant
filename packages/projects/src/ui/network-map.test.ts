@@ -309,6 +309,16 @@ describe('moving a task to another parent by dropping it in a frame', () => {
 
   it('refuses what « Déplacer… » refuses', () => {
     const gs = groups(2);
-    expect(N.dropMove(board(2), gs, 'F', center(frame(gs, 'Q')))).toEqual({ error: 'depth' });
+    expect(N.dropMove(board(2), gs, 'F', center(frame(gs, 'Q')))).toEqual({ error: 'depth', parent: 'Q' });
+  });
+
+  it('moves a whole frame, never into itself or one of its own sub-frames', () => {
+    const gs = groups(2);
+    expect(N.dropMove(board(), gs, 'Q', center(frame(gs, 'R')))).toEqual({ parent: 'R', title: 'R' });
+    // Le pointeur sur son propre cadre : le cadre visé est celui de dessous (P, son parent) : rien à faire.
+    expect(N.dropMove(board(), gs, 'Q', center(frame(gs, 'Q')))).toBeNull();
+    expect(N.dropMove(board(), gs, 'P', center(frame(gs, 'Q')))).toBeNull();
+    expect(N.dropMove(board(), gs, 'P', center(frame(gs, 'R')))).toEqual({ parent: 'R', title: 'R' });
+    expect(N.dropMove(board(3), gs, 'P', center(frame(gs, 'R')))).toEqual({ error: 'depth', parent: 'R' });
   });
 });

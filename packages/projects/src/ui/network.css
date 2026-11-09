@@ -27,6 +27,7 @@
 .pn-swatch-context { width: 14px; height: 10px; border: 2px solid #c1c7d0; border-radius: 3px; background: #f7f8f9; }
 
 .pn-canvas { flex: 1; min-height: 360px; background: #fafbfc; }
+.pn-frame-grab canvas { cursor: grab !important; }
 
 .pn-message {
   position: absolute;
