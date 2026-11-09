@@ -1874,7 +1874,8 @@ button.badge-item { border: none; font: inherit; cursor: pointer; }
 .date-pop-nav { display: flex; align-items: center; justify-content: space-between; font-weight: 600; text-transform: capitalize; }
 .dp-nav { border: 0; background: none; font-size: 18px; line-height: 1; padding: 4px 10px; border-radius: 6px; cursor: pointer; color: inherit; }
 .dp-nav:hover { background: #f1f2f4; }
-.date-pop-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; text-align: center; }
+.date-pop-grid { display: grid; grid-template-columns: 22px repeat(7, minmax(0, 1fr)); gap: 2px 0; text-align: center; }
+.dp-wk { align-self: center; font-size: 10px; color: #8590a2; font-variant-numeric: tabular-nums; }
 .dp-wd { font-size: 11px; color: var(--text-muted); padding: 2px 0 4px; }
 .dp-day { height: 32px; border: 0; background: none; border-radius: 6px; font: inherit; color: inherit; cursor: pointer; }
 .dp-day:hover { background: #e9f2ff; }

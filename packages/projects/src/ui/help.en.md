@@ -62,7 +62,7 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Title | Enter saves the card. |
 | Status | To do, In progress, Waiting, Blocked, Done: the Kanban columns. |
 | Priority | P0 critical, P1 high, P2 normal (default), P3 low. |
-| Dates | **Start → Due date**, picked in a calendar: click the start then the due date, or use a shortcut (Today, Tomorrow, End of week, Next week, In 2 weeks, End of month). The start is optional. The project's non-working days are greyed out and the duration shows in working days. In the plan, the range becomes the Gantt bar; a milestone has a single date. **Repeat…** leads to the recurrence. |
+| Dates | **Start → Due date**, picked in a calendar: click the start then the due date, or use a shortcut (Today, Tomorrow, End of week, Next week, In 2 weeks, End of month). The start is optional. The week number shows left of each Monday. The project's non-working days are greyed out and the duration shows in working days. In the plan, the range becomes the Gantt bar; a milestone has a single date. **Repeat…** leads to the recurrence. |
 | Owners | One or more people, looked up in the Google directory (name or e-mail). An unknown name can be added as free text with Enter. A person you add receives an e-mail (see below). |
 | Watchers | Directory people to e-mail when the card moves to **Done** (see below). **Follow** adds or removes you. |
 | Tags | Project tags. A tag you type that does not exist yet is added to the project. |

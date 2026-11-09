@@ -8,6 +8,14 @@ function addDaysIso(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Numéro de semaine ISO 8601 (lundi → dimanche, semaine 1 = celle du premier jeudi de l'année). */
+function isoWeek(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7)); // jeudi de la même semaine
+  const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+  return Math.ceil(((d.getTime() - jan1) / 86400000 + 1) / 7);
+}
+
 /** `iso` s'il est travaillé, sinon le jour travaillé le plus proche dans le sens `step` (+1 ou -1). */
 function workingFrom(iso, step, cal) {
   let d = iso;
@@ -162,9 +170,15 @@ function renderDatePop() {
   const last = new Date(Date.UTC(month.getFullYear(), month.getMonth() + 1, 0)).getUTCDate();
   const cells = Math.ceil((weekdayOf(first) - 1 + last) / 7) * 7;
   const shownEnd = milestone ? start : end;
-  let html = t('recurrence.days').split(',').map(d => `<span class="dp-wd">${escapeHtml(d)}</span>`).join('');
+  // Numéro de semaine ISO à gauche du lundi, comme dans Google Agenda.
+  let html = '<span class="dp-wd dp-wk"></span>' +
+    t('recurrence.days').split(',').map(d => `<span class="dp-wd">${escapeHtml(d)}</span>`).join('');
   for (let i = 0; i < cells; i++) {
     const iso = addDaysIso(gridStart, i);
+    if (i % 7 === 0) {
+      const wk = isoWeek(iso);
+      html += `<span class="dp-wk" title="${escapeHtml(t('dates.weekTitle', { n: wk }))}">${wk}</span>`;
+    }
     const cls = ['dp-day'];
     if (iso.slice(0, 7) !== datePick.month) cls.push('other');
     if (!cal.isWorking(iso)) cls.push('off');

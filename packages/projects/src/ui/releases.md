@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 9 novembre 2026
+
+- **Numéros de semaine** : le calendrier des dates d'une carte affiche le numéro de semaine à gauche de chaque lundi, comme dans Google Agenda. (#306)
+
 ## 6 novembre 2026
 
 - **Timeline** : un nouvel onglet montre le projet comme un arbre de branches. Les jalons sont sur une ligne centrale, et chaque lot est une branche qui part du jalon dont il dépend et rejoint celui qu'il alimente, d'après les liens du Gantt. On y voit l'avancement de chaque lot, les jalons qui ont glissé depuis la semaine dernière ou une version figée, et les tâches d'un tag choisi. « Copier en image » la colle dans une slide. (#303)

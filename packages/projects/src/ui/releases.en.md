@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 9 November 2026
+
+- **Week numbers**: a card's date calendar shows the week number left of each Monday, like Google Calendar. (#306)
+
 ## 6 November 2026
 
 - **Timeline**: a new tab shows the project as a tree of branches. Milestones sit on a centre line, and each lot is a branch that starts at the milestone it depends on and joins the one it feeds, from the Gantt links. It shows each lot's progress, the milestones that slipped since last week or a frozen version, and the tasks of a chosen tag. « Copy as image » pastes it into a slide. (#303)
