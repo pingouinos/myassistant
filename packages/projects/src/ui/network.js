@@ -471,10 +471,19 @@
    * Neutralise ce que le mode « html » des libellés de vis-network lirait comme
    * balise (<b>, <i>, <code> et leurs fermetures) : une espace sans largeur après
    * le « < ». Ses entités (&lt;, &amp;) ne sont pas décodées en 10.1.2, on n'en
-   * met donc pas ; un « < » ou un « & » isolé s'affiche tel quel.
+   * met donc pas ; un « < » isolé s'affiche tel quel.
+   *
+   * Le « & » est remplacé par « ＆ » (esperluette pleine chasse) : sur un « & »,
+   * vis-network 10.1.2 fait une expression régulière de tout le libellé
+   * (MarkupAccumulator.replace(s.text, …)). Si le libellé n'en est pas une valide,
+   * par exemple un titre coupé par cut() après une parenthèse ouvrante, le dessin
+   * s'arrête sur ce nœud : les nœuds suivants manquent et leurs liens partent
+   * dans le vide.
    */
   function escLabel(s) {
-    return String(s == null ? '' : s).replace(/<(?=\/?(?:b|i|code)>)/gi, '<\u200b');
+    return String(s == null ? '' : s)
+      .replace(/<(?=\/?(?:b|i|code)>)/gi, '<\u200b')
+      .replace(/&/g, '\uff06');
   }
 
   function cut(s, n) {
@@ -708,10 +717,6 @@
     state.canvasEl.addEventListener('pointerup', function (e) { if (state) state.pointer = { x: e.clientX, y: e.clientY }; }, true);
     wireLinkForm(container.querySelector('.pn-linkform'));
     document.addEventListener('keydown', onKey);
-    watchPixelRatio();
-    window.addEventListener('resize', syncCanvasSize);
-    document.addEventListener('visibilitychange', syncCanvasSize);
-    state.canvasEl.addEventListener('pointerenter', syncCanvasSize);
     var layout = container.querySelector('[data-pn-layout]');
     layout.value = state.free ? 'free' : 'ranks';
     layout.addEventListener('change', function () {
@@ -734,59 +739,6 @@
       draw();
     });
     syncGroupSelect();
-  }
-
-  /**
-   * Le canvas de vis-network n'est redimensionné que si la taille de la vue change.
-   * Si seule la densité d'écran change (fenêtre passée sur un autre écran, mise à
-   * l'échelle de Windows, ordinateur branché sur une station), son image garde
-   * l'ancienne taille : le graphe s'affiche réduit et pâle dans un coin, et
-   * vis-network, qui juge les nœuds visibles d'après la taille de la vue, n'en
-   * dessine qu'une partie alors que tous les liens restent tracés. On remet
-   * l'image à la bonne taille dès que la densité change, et par sécurité au
-   * retour sur l'onglet, au survol du graphe et avant chaque rendu.
-   */
-  function syncCanvasSize() {
-    if (!state || !state.network) return;
-    var c = state.canvasEl.querySelector('canvas');
-    if (!c || !c.clientWidth || !c.clientHeight) return;
-    var ratio = window.devicePixelRatio || 1;
-    if (c.width === Math.round(c.clientWidth * ratio) && c.height === Math.round(c.clientHeight * ratio)) return;
-    state.network.setSize();
-    state.network.redraw();
-  }
-
-  function watchPixelRatio() {
-    if (!window.matchMedia) return;
-    var mine = state;
-    var query = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
-    var onChange = function () {
-      if (query.removeEventListener) query.removeEventListener('change', onChange);
-      else if (query.removeListener) query.removeListener(onChange);
-      if (state !== mine) return;
-      syncCanvasSize();
-      watchPixelRatio(); // nouvelle densité : nouvelle requête
-    };
-    if (query.addEventListener) query.addEventListener('change', onChange);
-    else if (query.addListener) query.addListener(onChange);
-    state.unwatchRatio = function () {
-      if (query.removeEventListener) query.removeEventListener('change', onChange);
-      else if (query.removeListener) query.removeListener(onChange);
-    };
-  }
-
-  /**
-   * vis-network ne dessine que les nœuds qu'il juge à l'écran, mais trace tous
-   * les liens. Quand ce jugement se trompe (image du canvas désaccordée de sa
-   * taille, voir syncCanvasSize), des boîtes manquent, leurs liens partent dans
-   * le vide et une boîte ne réapparaît qu'au survol. Avec quelques centaines de
-   * nœuds au plus, tout dessiner ne coûte rien : on lui demande de le faire.
-   */
-  function drawEveryNode(network) {
-    var renderer = network && network.renderer;
-    if (!renderer || typeof renderer._drawNodes !== 'function') return;
-    var original = renderer._drawNodes;
-    renderer._drawNodes = function (ctx) { return original.call(this, ctx, true); };
   }
 
   function readGroup() {
@@ -1099,7 +1051,6 @@
     }
     showMessage('');
 
-    syncCanvasSize();
     var vis = root.vis;
     var free = state.free;
     if (free) {
@@ -1131,7 +1082,6 @@
           }
         }
       });
-      drawEveryNode(state.network);
       if (free) state.network.once('stabilizationIterationsDone', function () { if (state && state.network) fitAll(); });
       state.network.on('click', function (p) {
         if (!state || state.drawing) return;
@@ -1184,9 +1134,6 @@
   function unmount() {
     if (!state) return;
     document.removeEventListener('keydown', onKey);
-    window.removeEventListener('resize', syncCanvasSize);
-    document.removeEventListener('visibilitychange', syncCanvasSize);
-    if (state.unwatchRatio) state.unwatchRatio();
     clearTimeout(state.noticeTimer);
     if (state.network) state.network.destroy();
     state.container.innerHTML = '';

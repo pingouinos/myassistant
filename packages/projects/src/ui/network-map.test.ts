@@ -162,7 +162,16 @@ describe('labels', () => {
   it('escapes what the html label mode would read as markup', () => {
     const n = net([task('A', '', { title: 'R&D <b>x</b> <urgent>', start: '2026-11-02', end: '2026-11-04', progress: 40, owners: [{ name: 'Ana', email: 'a@x' }] })]);
     const label = N.nodeLabel(n.nodes[0], 'fr');
-    expect(label).toBe('<b>R&D <\u200bb>x<\u200b/b> <urgent></b>\n02/11 → 04/11 · 3 j\nAna · 40 %');
+    expect(label).toBe('<b>R\uff06D <\u200bb>x<\u200b/b> <urgent></b>\n02/11 → 04/11 · 3 j\nAna · 40 %');
+  });
+
+  it('leaves no "&" for vis-network, which turns the whole label into a regexp on one', () => {
+    // Titre réel : coupé à 60 caractères, sa parenthèse reste ouverte -> RegExp invalide.
+    const title = 'VCB: Reassign the right validities (inverted between P&W and the other suppliers)';
+    const n = net([task('A', '', { title, start: '2026-11-02', end: '2026-11-04', owners: [{ name: 'R&D team', email: 'a@x' }] })]);
+    const label = N.nodeLabel(n.nodes[0], 'fr');
+    expect(label).not.toContain('&');
+    expect(label).toContain('P\uff06W');
   });
 
   it('formats link types and lags', () => {
