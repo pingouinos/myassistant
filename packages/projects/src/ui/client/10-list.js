@@ -244,6 +244,7 @@ function openBulkMenu(action, anchor) {
     if (action === 'duplicate') { closeBulkMenu(); bulkDuplicate(value === 'children'); return; }
     bulkApply(() => (action === 'state' ? { state: value } : { priority: value }));
   };
+  menu.classList.toggle('bulk-wide', action === 'owners' || action === 'tags');
   menu.hidden = false;
   const r = anchor.getBoundingClientRect();
   menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
@@ -300,7 +301,7 @@ function renderOwnerRows(query) {
   bulkPeople.clear();
   people.forEach(p => bulkPeople.set(personKey(p), p));
   box.innerHTML = people.length
-    ? people.slice(0, 30).map(p => addRemoveRow(personKey(p), `<span class="member">${escapeHtml(initials(p.name))}</span>${escapeHtml(p.name)}`, ownerCount(p))).join('')
+    ? people.slice(0, 30).map(p => addRemoveRow(personKey(p), `<span class="member">${escapeHtml(initials(p.name))}</span><span class="bulk-name" title="${escapeHtml(p.email ? p.name + ' · ' + p.email : p.name)}">${escapeHtml(p.name)}</span>`, ownerCount(p))).join('')
     : `<div class="bulk-empty">${escapeHtml(t(q.length >= 2 ? 'owner.searching' : 'list.noPerson'))}</div>`;
 }
 

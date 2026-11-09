@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 9 November 2026
 
+- **List view**: the Owners menu of the multiple selection no longer cuts long names or the “Remove” button. (#307)
 - **Week numbers**: a card's date calendar shows the week number left of each Monday, like Google Calendar. (#306)
 
 ## 6 November 2026
