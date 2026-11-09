@@ -11,6 +11,8 @@ interface Net { nodes: Node[]; edges: Edge[]; groups: Group[]; stats: { tasks: n
 interface NetworkMap {
   buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null, opts?: { groupDepth?: number }): Net;
   addLink(board: unknown, source: string, target: string, type: string, lag: number): { error?: string; deps?: string[] };
+  dropMove(board: unknown, groups: Group[], id: string, point: { x: number; y: number }): { error?: string; parent?: string; title?: string } | null;
+  frameAt(groups: Group[], point: { x: number; y: number }): Group | null;
   criticalFor(board: unknown, keep: Record<string, boolean> | null): unknown;
   nodeLabel(node: Node, lang: string): string;
   linkLabel(type: string, lag?: number): string;
@@ -261,5 +263,52 @@ describe('grouping by parent task', () => {
     expect(inside(nodes.C, q)).toBe(false);
     const seen = new Set(n.nodes.map(x => x.x + ':' + x.y));
     expect(seen.size).toBe(n.nodes.length);
+  });
+});
+
+describe('moving a task to another parent by dropping it in a frame', () => {
+  const tasks = () => [
+    task('P', '', { order: 0 }),
+    task('Q', 'P', { order: 0 }),
+    task('A', 'Q', { order: 0, start: '2026-11-02', end: '2026-11-03' }),
+    task('B', 'Q', { order: 1, start: '2026-11-04', end: '2026-11-05', dependencies: ['A'] }),
+    task('C', 'P', { order: 1, start: '2026-11-02', end: '2026-11-02' }),
+    task('R', '', { order: 1 }),
+    task('D', 'R', { order: 0, start: '2026-11-02', end: '2026-11-02' }),
+    task('E', 'R', { order: 1, start: '2026-11-06', end: '2026-11-06', dependencies: ['B', 'D'] }),
+    task('F', '', { order: 2, start: '2026-11-09', end: '2026-11-09', dependencies: ['E'] })
+  ];
+  const board = (maxDepth = 4) => ({ today: '2026-10-26', maxDepth, tasks: tasks(), rollups: {} });
+  const groups = (depth: number) => N.buildNetwork(G.mapBoard(board()), null, null, { groupDepth: depth }).groups;
+  const center = (g: Group) => ({ x: g.x + g.width / 2, y: g.y + g.height / 2 });
+  const corner = (g: Group) => ({ x: g.x + 3, y: g.y + 3 });
+  const frame = (gs: Group[], id: string) => gs.find(g => g.id === id) as Group;
+
+  it('finds the innermost frame under the point', () => {
+    const gs = groups(2);
+    expect(N.frameAt(gs, center(frame(gs, 'Q')))?.id).toBe('Q');
+    expect(N.frameAt(gs, corner(frame(gs, 'P')))?.id).toBe('P');
+    expect(N.frameAt(gs, { x: -10000, y: -10000 })).toBeNull();
+  });
+
+  it('moves the task under the frame it is dropped in', () => {
+    const gs = groups(2);
+    expect(N.dropMove(board(), gs, 'A', center(frame(gs, 'R')))).toEqual({ parent: 'R', title: 'R' });
+    expect(N.dropMove(board(), gs, 'F', center(frame(gs, 'Q')))).toEqual({ parent: 'Q', title: 'Q' });
+    expect(N.dropMove(board(), gs, 'C', center(frame(gs, 'Q')))).toEqual({ parent: 'Q', title: 'Q' });
+  });
+
+  it('does nothing outside the frames or inside a frame that already holds the task', () => {
+    const gs = groups(2);
+    expect(N.dropMove(board(), gs, 'A', { x: -10000, y: -10000 })).toBeNull();
+    expect(N.dropMove(board(), gs, 'A', center(frame(gs, 'Q')))).toBeNull();
+    expect(N.dropMove(board(), gs, 'A', corner(frame(gs, 'P')))).toBeNull(); // grand-parent : déjà dedans
+    const level1 = groups(1);
+    expect(N.dropMove(board(), level1, 'A', center(frame(level1, 'P')))).toBeNull();
+  });
+
+  it('refuses what « Déplacer… » refuses', () => {
+    const gs = groups(2);
+    expect(N.dropMove(board(2), gs, 'F', center(frame(gs, 'Q')))).toEqual({ error: 'depth' });
   });
 });

@@ -687,7 +687,8 @@ function renderGantt() {
 
 /**
  * Un clic sur un nœud ouvre la carte, sur une flèche la fiche de la tâche qui porte le lien.
- * Seule écriture : un lien tracé d'un nœud à l'autre (D-035).
+ * Écritures : un lien tracé d'un nœud à l'autre (D-035), et une tâche glissée dans
+ * le cadre d'une autre tâche parente (« Regrouper »), rangée comme par « Déplacer… ».
  */
 function renderNetwork() {
   const N = window.ProjectsNetwork;
@@ -701,7 +702,8 @@ function renderNetwork() {
       onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps }, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
-      })
+      }),
+      onMove: (id, parentId) => ganttWrite(run('moveTask', currentCode, id, parentId, null, space())).then(() => loadBoard(false))
     });
     networkMounted = true;
   }
