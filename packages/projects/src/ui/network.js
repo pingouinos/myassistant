@@ -67,7 +67,7 @@
       layoutTitle: 'Rangs : colonnes dans l\'ordre des dépendances. Libre : les nœuds se placent d\'eux-mêmes et se déplacent à la souris',
       layoutRanks: 'Rangs',
       group: 'Regrouper',
-      groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom (disposition Rangs). Un clic sur le nom ouvre sa fiche ; glisser une tâche dans un autre cadre la range sous cette tâche parente',
+      groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom (disposition Rangs). Un clic sur le nom ouvre sa fiche ; glisser une tâche, ou le nom d\'un cadre avec toute sa branche, dans un autre cadre la range sous cette tâche parente',
       groupFreeTitle: 'Le regroupement ne s\'applique qu\'en disposition Rangs',
       groupNone: 'Aucun',
       group1: 'Niveau 1',
@@ -105,6 +105,7 @@
       linkDuplicate: 'Ces deux tâches sont déjà liées.',
       linkFailed: 'Le lien n\'a pas été enregistré : {message}',
       tipMove: 'Glisser dans un autre cadre pour la ranger sous cette tâche parente',
+      frameTip: 'Cliquer pour ouvrir la fiche · glisser le titre dans un autre cadre pour y ranger toute la branche',
       moving: 'Déplacement de « {task} » sous « {parent} »…',
       moved: '« {task} » est maintenant sous « {parent} ».',
       moveDescendant: 'Impossible de ranger une tâche sous l\'une de ses sous-tâches.',
@@ -120,7 +121,7 @@
       layoutTitle: 'Ranks: columns in dependency order. Free: nodes settle by themselves and can be dragged',
       layoutRanks: 'Ranks',
       group: 'Group',
-      groupTitle: 'Put the tasks of each parent task in a band with its name (Ranks layout). Click the name to open its card; drag a task into another frame to move it under that parent task',
+      groupTitle: 'Put the tasks of each parent task in a band with its name (Ranks layout). Click the name to open its card; drag a task, or a frame\'s name with its whole branch, into another frame to move it under that parent task',
       groupFreeTitle: 'Grouping only applies to the Ranks layout',
       groupNone: 'None',
       group1: 'Level 1',
@@ -158,6 +159,7 @@
       linkDuplicate: 'These two tasks are already linked.',
       linkFailed: 'The link was not saved: {message}',
       tipMove: 'Drag into another frame to move it under that parent task',
+      frameTip: 'Click to open the card · drag the title into another frame to move the whole branch there',
       moving: 'Moving "{task}" under "{parent}"…',
       moved: '"{task}" is now under "{parent}".',
       moveDescendant: 'A task can\'t go under one of its own subtasks.',
@@ -608,21 +610,28 @@
   }
 
   /**
-   * Tâche `id` lâchée en `point` avec les cadres `groups` affichés : sous quelle
+   * Tâche `id` (un nœud, ou la tâche parente d'un cadre) lâchée en `point` avec
+   * les cadres `groups` affichés : sous quelle
    * tâche parente la ranger ? null s'il n'y a rien à faire (lâchée hors de tout
    * cadre, ou dans un cadre qui la contient déjà, même plus haut dans l'arbre),
-   * { error } si « Déplacer… » le refuserait (ProjectsGanttMap.checkMove),
+   * { error, parent } si « Déplacer… » le refuserait (ProjectsGanttMap.checkMove),
    * sinon { parent, title }.
    */
   function dropMove(board, groups, id, point) {
-    var g = frameAt(groups, point);
-    if (!g || g.id === id) return null;
     var byId = {};
     ((board && board.tasks) || []).forEach(function (x) { byId[x.id] = x; });
     if (!byId[id]) return null;
+    // Un cadre glissé (tâche parente) ne se range ni en lui-même ni dans ses sous-cadres :
+    // on vise le cadre sous le pointeur hors de sa branche.
+    var inBranch = function (gid) {
+      for (var q = gid; q && byId[q]; q = byId[q].parentId) if (q === id) return true;
+      return false;
+    };
+    var g = frameAt((groups || []).filter(function (x) { return !inBranch(x.id); }), point);
+    if (!g) return null;
     for (var p = byId[id].parentId; p && byId[p]; p = byId[p].parentId) if (p === g.id) return null;
     var check = root.ProjectsGanttMap.checkMove(board, id, g.id);
-    if (!check.ok) return { error: check.reason };
+    if (!check.ok) return { error: check.reason, parent: g.id };
     return { parent: g.id, title: g.title };
   }
 
@@ -744,6 +753,7 @@
       drawing: false,
       dragging: null, // tâche glissée vers un autre cadre
       dropTarget: null, // { group, ok } : cadre sous le pointeur pendant ce glisser
+      frameDrag: null, // { group, start, at, moved } : cadre glissé par son titre (repère du graphe)
       pending: {}, // dependencies écrites, en attente du board rechargé
       pointer: { x: 0, y: 0 },
       noticeTimer: null,
@@ -765,6 +775,10 @@
     container.querySelector('.pn-toolbar').addEventListener('click', onToolbar);
     // vis-network ne dit pas où le lien a été lâché : le formulaire s'ouvre sous le pointeur.
     state.canvasEl.addEventListener('pointerup', function (e) { if (state) state.pointer = { x: e.clientX, y: e.clientY }; }, true);
+    // Glisser un cadre par son titre : capté avant vis-network, qui sinon déplacerait la vue.
+    state.canvasEl.addEventListener('pointerdown', onFramePointerDown, true);
+    state.canvasEl.addEventListener('mousedown', function (e) { if (state && state.frameDrag) e.stopPropagation(); }, true);
+    state.canvasEl.addEventListener('pointermove', onFrameHover);
     wireLinkForm(container.querySelector('.pn-linkform'));
     document.addEventListener('keydown', onKey);
     var layout = container.querySelector('[data-pn-layout]');
@@ -832,6 +846,85 @@
       ctx.fillText(text, g.x + 12, g.y + 17);
       ctx.restore();
     });
+    var drag = state.frameDrag;
+    if (drag && drag.moved) { // le cadre glissé suit le pointeur, en pointillé
+      var g = drag.group;
+      var dx = drag.at.x - drag.start.x;
+      var dy = drag.at.y - drag.start.y;
+      ctx.save();
+      ctx.beginPath();
+      roundedRect(ctx, g.x + dx, g.y + dy, g.width, g.height, 10);
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = DROP_OK;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      ctx.font = '600 14px ' + FONT;
+      ctx.fillStyle = DROP_OK;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fitText(ctx, g.title, g.width - 24), g.x + dx + 12, g.y + dy + 17);
+      ctx.restore();
+    }
+  }
+
+  /** Cadre à allumer pendant un glisser : bleu s'il accepte la tâche, rouge sinon. */
+  function dropTargetFor(id, point) {
+    var res = dropMove(state.board, state.groups, id, point);
+    var group = res && state.groups.filter(function (g) { return g.id === res.parent; })[0];
+    return group ? { group: group, ok: !res.error } : null;
+  }
+
+  /** Point du graphe sous un événement souris. */
+  function canvasPoint(e) {
+    var r = state.canvasEl.getBoundingClientRect();
+    return state.network.DOMtoCanvas({ x: e.clientX - r.left, y: e.clientY - r.top });
+  }
+
+  /** Main ouverte sur le titre d'un cadre qu'on peut glisser. */
+  function onFrameHover(e) {
+    if (!state || !state.network || state.frameDrag || !state.groups.length) return;
+    var over = movable() && !!groupAt(canvasPoint(e));
+    state.canvasEl.classList.toggle('pn-frame-grab', over);
+    state.canvasEl.title = over ? t('frameTip') : '';
+  }
+
+  /**
+   * Titre d'un cadre pressé (pour qui peut ranger) : un clic ouvre la fiche, un
+   * glisser emmène la tâche parente et toute sa branche dans le cadre visé.
+   */
+  function onFramePointerDown(e) {
+    if (!state || !state.network || e.button !== 0 || !movable()) return;
+    var point = canvasPoint(e);
+    var group = groupAt(point);
+    if (!group) return;
+    e.stopPropagation(); // vis-network ne voit rien : ni déplacement de la vue, ni clic
+    e.preventDefault();
+    var mine = state;
+    mine.frameDrag = { group: group, start: point, at: point, moved: false, x: e.clientX, y: e.clientY };
+    var move = function (ev) {
+      if (state !== mine || !mine.frameDrag) return;
+      var d = mine.frameDrag;
+      if (!d.moved && Math.abs(ev.clientX - d.x) + Math.abs(ev.clientY - d.y) < 5) return;
+      d.moved = true;
+      d.at = canvasPoint(ev);
+      mine.dropTarget = dropTargetFor(group.id, d.at);
+      mine.network.redraw();
+    };
+    var up = function (ev) {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      if (state !== mine || !mine.frameDrag) return;
+      var d = mine.frameDrag;
+      mine.frameDrag = null;
+      mine.dropTarget = null;
+      mine.network.redraw();
+      if (!d.moved) { mine.onOpen(group.id); return; }
+      onDropped(group.id, canvasPoint(ev));
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
   }
 
   /** Tout le graphe à l'écran, cadres compris (fit de vis-network ne voit que les nœuds). */
@@ -1190,8 +1283,7 @@
       });
       state.network.on('dragging', function (p) {
         if (!state || !state.dragging || !p.pointer) return;
-        var res = dropMove(state.board, state.groups, state.dragging, p.pointer.canvas);
-        state.dropTarget = res ? { group: frameAt(state.groups, p.pointer.canvas), ok: !res.error } : null;
+        state.dropTarget = dropTargetFor(state.dragging, p.pointer.canvas);
       });
       state.network.on('dragEnd', function (p) {
         if (!state || !state.dragging) return;
