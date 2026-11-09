@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 9 novembre 2026
 
+- **Graphe** : glisse le nom d'un cadre dans un autre cadre pour y ranger la tâche parente avec toute sa branche ; un simple clic sur le nom ouvre toujours sa fiche. (#311)
 - **Graphe** : avec « Regrouper », glisse une tâche dans le cadre d'une autre tâche parente pour l'y ranger, comme avec « Déplacer… » dans la fiche. (#310)
 - **Graphe** : une tâche dont le titre contient « & » ne fait plus disparaître une partie des boîtes du graphe. (#309)
 - **Vue Liste** : le menu Responsables de la sélection multiple ne coupe plus les noms longs ni le bouton « Retirer ». (#307)
