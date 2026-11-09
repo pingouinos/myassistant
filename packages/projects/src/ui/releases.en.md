@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 9 November 2026
 
+- **Graph**: with "Group" on, drag a task into another parent task's frame to move it there, as with "Move…" in the card. (#310)
 - **Graph**: a task whose title contains "&" no longer makes part of the graph's boxes disappear. (#309)
 - **List view**: the Owners menu of the multiple selection no longer cuts long names or the “Remove” button. (#307)
 - **Week numbers**: a card's date calendar shows the week number left of each Monday, like Google Calendar. (#306)

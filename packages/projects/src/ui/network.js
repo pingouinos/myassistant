@@ -1,13 +1,15 @@
 // Vue « Graphe » de projects : les dépendances entre tâches, à la manière du
-// Diagramme réseau de MS Project. Seule écriture : « Tracer un lien » (glisser
-// d'un nœud à l'autre) ; un lien se modifie ou se retire dans la fiche ou le
-// Gantt (D-031, D-035). Contrat avec client.js :
+// Diagramme réseau de MS Project. Écritures : « Tracer un lien » (glisser
+// d'un nœud à l'autre) et, avec « Regrouper », glisser une tâche dans le cadre
+// d'une autre tâche parente pour l'y ranger ; un lien se modifie ou se retire
+// dans la fiche ou le Gantt (D-031, D-035). Contrat avec client.js :
 //
 //   window.ProjectsNetwork.mount(container, {
 //     lang,                  // 'fr' | 'en'
 //     canEdit,               // montre « Tracer un lien »
 //     onOpen(id, opts)       // ouvre la fiche ; opts.deps : sur ses dépendances (clic sur une flèche)
 //     onLink(id, deps)       // écrit la colonne dependencies de id (Promise)
+//     onMove(id, parentId)   // range id sous parentId, comme « Déplacer… » (Promise)
 //   });
 //   window.ProjectsNetwork.render(board, keep);  // keep = {id: true} des tâches trouvées par
 //                                                //   les filtres, null sans filtre
@@ -65,7 +67,7 @@
       layoutTitle: 'Rangs : colonnes dans l\'ordre des dépendances. Libre : les nœuds se placent d\'eux-mêmes et se déplacent à la souris',
       layoutRanks: 'Rangs',
       group: 'Regrouper',
-      groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom (disposition Rangs). Un clic sur le nom ouvre sa fiche',
+      groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom (disposition Rangs). Un clic sur le nom ouvre sa fiche ; glisser une tâche dans un autre cadre la range sous cette tâche parente',
       groupFreeTitle: 'Le regroupement ne s\'applique qu\'en disposition Rangs',
       groupNone: 'Aucun',
       group1: 'Niveau 1',
@@ -101,7 +103,13 @@
       drawHint: 'Glissez d\'une tâche vers sa suivante · Échap pour arrêter',
       linkAdd: 'Ajouter le lien',
       linkDuplicate: 'Ces deux tâches sont déjà liées.',
-      linkFailed: 'Le lien n\'a pas été enregistré : {message}'
+      linkFailed: 'Le lien n\'a pas été enregistré : {message}',
+      tipMove: 'Glisser dans un autre cadre pour la ranger sous cette tâche parente',
+      moving: 'Déplacement de « {task} » sous « {parent} »…',
+      moved: '« {task} » est maintenant sous « {parent} ».',
+      moveDescendant: 'Impossible de ranger une tâche sous l\'une de ses sous-tâches.',
+      moveDepth: '{n} niveaux au plus : ce déplacement en ferait un de trop.',
+      moveFailed: 'Le déplacement n\'a pas été enregistré : {message}'
     },
     en: {
       fit: 'Fit',
@@ -112,7 +120,7 @@
       layoutTitle: 'Ranks: columns in dependency order. Free: nodes settle by themselves and can be dragged',
       layoutRanks: 'Ranks',
       group: 'Group',
-      groupTitle: 'Put the tasks of each parent task in a band with its name (Ranks layout). Click the name to open its card',
+      groupTitle: 'Put the tasks of each parent task in a band with its name (Ranks layout). Click the name to open its card; drag a task into another frame to move it under that parent task',
       groupFreeTitle: 'Grouping only applies to the Ranks layout',
       groupNone: 'None',
       group1: 'Level 1',
@@ -148,7 +156,13 @@
       drawHint: 'Drag from a task to its successor · Esc to stop',
       linkAdd: 'Add the link',
       linkDuplicate: 'These two tasks are already linked.',
-      linkFailed: 'The link was not saved: {message}'
+      linkFailed: 'The link was not saved: {message}',
+      tipMove: 'Drag into another frame to move it under that parent task',
+      moving: 'Moving "{task}" under "{parent}"…',
+      moved: '"{task}" is now under "{parent}".',
+      moveDescendant: 'A task can\'t go under one of its own subtasks.',
+      moveDepth: '{n} levels at most: this move would add one too many.',
+      moveFailed: 'The move was not saved: {message}'
     }
   };
 
@@ -511,13 +525,14 @@
   }
 
   /** Infobulle (texte brut). */
-  function nodeTip(node, lang) {
+  function nodeTip(node, lang, movable) {
     var out = [node.row.text];
     if (node.row.kind === 'milestone') out.push(translate(lang, 'milestone'));
     if (node.critical) out.push(translate(lang, 'tipCritical'));
     if (node.noPred) out.push(translate(lang, 'tipNoPred'));
     if (node.noSucc) out.push(translate(lang, 'tipNoSucc'));
     out.push(translate(lang, 'tipOpen'));
+    if (movable) out.push(translate(lang, 'tipMove'));
     return out.join('\n');
   }
 
@@ -583,8 +598,38 @@
     return { deps: deps.concat([G.formatDep({ id: source, type: kind, lag: lag })]) };
   }
 
+  /** Le cadre le plus imbriqué qui contient le point (repère du graphe), ou null. */
+  function frameAt(groups, point) {
+    for (var i = (groups || []).length - 1; i >= 0; i--) { // parents avant enfants : le dernier trouvé est le plus imbriqué
+      var g = groups[i];
+      if (point.x >= g.x && point.x <= g.x + g.width && point.y >= g.y && point.y <= g.y + g.height) return g;
+    }
+    return null;
+  }
+
+  /**
+   * Tâche `id` lâchée en `point` avec les cadres `groups` affichés : sous quelle
+   * tâche parente la ranger ? null s'il n'y a rien à faire (lâchée hors de tout
+   * cadre, ou dans un cadre qui la contient déjà, même plus haut dans l'arbre),
+   * { error } si « Déplacer… » le refuserait (ProjectsGanttMap.checkMove),
+   * sinon { parent, title }.
+   */
+  function dropMove(board, groups, id, point) {
+    var g = frameAt(groups, point);
+    if (!g || g.id === id) return null;
+    var byId = {};
+    ((board && board.tasks) || []).forEach(function (x) { byId[x.id] = x; });
+    if (!byId[id]) return null;
+    for (var p = byId[id].parentId; p && byId[p]; p = byId[p].parentId) if (p === g.id) return null;
+    var check = root.ProjectsGanttMap.checkMove(board, id, g.id);
+    if (!check.ok) return { error: check.reason };
+    return { parent: g.id, title: g.title };
+  }
+
   root.ProjectsNetworkMap = {
     addLink: addLink,
+    dropMove: dropMove,
+    frameAt: frameAt,
     buildNetwork: buildNetwork,
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
@@ -614,6 +659,7 @@
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
   var CONTEXT = '#c1c7d0';
+  var DROP_OK = '#0c66e4';
   var CRITICAL_BG = '#ffeceb';
   var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // celle de la page : un canvas ne connaît pas « inherit »
 
@@ -692,8 +738,12 @@
       lang: opts.lang || 'fr',
       onOpen: opts.onOpen || function () {},
       onLink: opts.onLink || null,
+      onMove: opts.onMove || null,
       canEdit: !!opts.canEdit && !!opts.onLink,
+      canMove: !!opts.canEdit && !!opts.onMove,
       drawing: false,
+      dragging: null, // tâche glissée vers un autre cadre
+      dropTarget: null, // { group, ok } : cadre sous le pointeur pendant ce glisser
       pending: {}, // dependencies écrites, en attente du board rechargé
       pointer: { x: 0, y: 0 },
       noticeTimer: null,
@@ -760,16 +810,17 @@
   function drawGroups(ctx) {
     if (!state || !state.groups.length) return;
     state.groups.forEach(function (g) {
-      var color = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : EDGE;
+      var drop = state.dropTarget && state.dropTarget.group === g ? state.dropTarget : null;
+      var color = drop ? (drop.ok ? DROP_OK : CRITICAL) : /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : EDGE;
       ctx.save();
       ctx.beginPath();
       roundedRect(ctx, g.x, g.y, g.width, g.height, 10);
-      ctx.globalAlpha = g.depth === 1 ? 0.07 : 0.06;
+      ctx.globalAlpha = drop ? 0.14 : g.depth === 1 ? 0.07 : 0.06;
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.globalAlpha = 0.6;
-      ctx.lineWidth = g.depth === 1 ? 1.5 : 1;
-      ctx.setLineDash(g.depth === 1 ? [] : [5, 4]);
+      ctx.globalAlpha = drop ? 1 : 0.6;
+      ctx.lineWidth = drop ? 2.5 : g.depth === 1 ? 1.5 : 1;
+      ctx.setLineDash(drop || g.depth === 1 ? [] : [5, 4]);
       ctx.strokeStyle = color;
       ctx.stroke();
       ctx.globalAlpha = 1;
@@ -857,8 +908,44 @@
     if (b) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     state.container.querySelector('.pn-draw-hint').hidden = !on;
     if (!state.network) return;
+    syncDrag();
     if (on) state.network.addEdgeMode();
     else { state.network.disableEditMode(); state.container.querySelector('.pn-linkform').hidden = true; }
+  }
+
+  /**
+   * Ranger une tâche en la glissant d'un cadre à l'autre : pour qui modifie le
+   * projet, en disposition Rangs avec « Regrouper », hors du mode tracé (où
+   * glisser trace un lien). En Libre, glisser déplace seulement le nœud.
+   */
+  function movable() {
+    return !!state && state.canMove && !state.free && state.group > 0 && !state.drawing;
+  }
+
+  function syncDrag() {
+    if (!state || !state.network) return;
+    var drag = state.free || movable();
+    state.network.setOptions({ interaction: { dragNodes: drag }, nodes: { fixed: !drag } });
+  }
+
+  /** Tâche lâchée : rangée sous le cadre visé, sinon remise à sa place. */
+  function onDropped(id, point) {
+    var res = dropMove(state.board, state.groups, id, point);
+    if (!res || res.error) {
+      if (res) notify(res.error === 'depth' ? t('moveDepth', { n: state.board.maxDepth || 6 }) : t('moveDescendant'));
+      draw(); // le nœud revient à sa place
+      return;
+    }
+    var vars = { task: titleOf(id), parent: res.title };
+    var mine = state;
+    notify(t('moving', vars));
+    Promise.resolve()
+      .then(function () { return mine.onMove(id, res.parent); })
+      .then(function () { if (state === mine) notify(t('moved', vars)); }, function (err) {
+        if (state !== mine) return;
+        notify(t('moveFailed', { message: (err && err.message) || String(err) }));
+        draw();
+      });
   }
 
   function notify(text) {
@@ -997,7 +1084,7 @@
         x: n.x,
         y: n.y,
         label: nodeLabel(n, lang),
-        title: nodeTip(n, lang),
+        title: nodeTip(n, lang, movable()),
         shape: r.kind === 'milestone' ? 'ellipse' : 'box',
         margin: 10,
         widthConstraint: { minimum: 150, maximum: 190 },
@@ -1067,8 +1154,8 @@
           ? { enabled: true, solver: 'forceAtlas2Based', forceAtlas2Based: { gravitationalConstant: -80, springLength: 180, avoidOverlap: 1 }, stabilization: { iterations: 300 } }
           : false,
         layout: { hierarchical: false, randomSeed: 1 },
-        interaction: { dragNodes: free, hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
-        nodes: { fixed: !free },
+        interaction: { dragNodes: free || movable(), hover: true, tooltipDelay: 250, zoomView: true, dragView: true, keyboard: false, selectConnectedEdges: true },
+        nodes: { fixed: !(free || movable()) },
         edges: { selectionWidth: 1 },
         // Pas de barre d'outils vis : le bouton « Tracer un lien » active addEdgeMode.
         manipulation: {
@@ -1094,6 +1181,26 @@
         if (group) state.onOpen(group.id);
       });
       state.network.on('beforeDrawing', drawGroups);
+      // Glisser une tâche d'un cadre à l'autre (Rangs + Regrouper) : le cadre visé
+      // s'allume en bleu, ou en rouge si « Déplacer… » le refuserait.
+      state.network.on('dragStart', function (p) {
+        if (!state) return;
+        state.dragging = movable() && p.nodes && p.nodes.length === 1 ? p.nodes[0] : null;
+        state.dropTarget = null;
+      });
+      state.network.on('dragging', function (p) {
+        if (!state || !state.dragging || !p.pointer) return;
+        var res = dropMove(state.board, state.groups, state.dragging, p.pointer.canvas);
+        state.dropTarget = res ? { group: frameAt(state.groups, p.pointer.canvas), ok: !res.error } : null;
+      });
+      state.network.on('dragEnd', function (p) {
+        if (!state || !state.dragging) return;
+        var id = state.dragging;
+        state.dragging = null;
+        state.dropTarget = null;
+        if (p.pointer) onDropped(id, p.pointer.canvas);
+        else draw();
+      });
       state.network.once('afterDrawing', function () { if (state && state.network) fitAll(); });
       state.fitted = true;
       if (state.drawing) state.network.addEdgeMode();
@@ -1104,6 +1211,7 @@
     state.network.setData({ nodes: data.nodes, edges: data.edges });
     if (state.fitted) state.network.moveTo({ position: view.position, scale: view.scale, animation: false });
     else { fitAll(); state.fitted = true; }
+    syncDrag(); // « Regrouper » ou le mode tracé ont pu changer
     if (state.drawing) state.network.addEdgeMode(); // setData sort du mode tracé
   }
 
