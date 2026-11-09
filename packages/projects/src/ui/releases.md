@@ -2,7 +2,6 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 9 novembre 2026
 
-- **Graphe** : toutes les boîtes s'affichent à nouveau sur un grand écran. Avant, certaines manquaient, leurs liens partaient dans le vide et elles n'apparaissaient qu'au survol. (#308)
 - **Vue Liste** : le menu Responsables de la sélection multiple ne coupe plus les noms longs ni le bouton « Retirer ». (#307)
 - **Numéros de semaine** : le calendrier des dates d'une carte affiche le numéro de semaine à gauche de chaque lundi, comme dans Google Agenda. (#306)
 
