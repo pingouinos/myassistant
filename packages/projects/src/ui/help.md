@@ -62,7 +62,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Titre | Entrée enregistre la carte. |
 | Statut | À faire, En cours, En attente, Bloqué, Terminé : les colonnes du Kanban. |
 | Priorité | P0 critique, P1 haute, P2 normale (par défaut), P3 basse. |
-| Dates | **Début → Échéance**, choisis dans un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Aujourd'hui, Demain, Fin de semaine, Semaine prochaine, Dans 2 semaines, Fin du mois). Le début est facultatif. Les jours non travaillés du projet sont grisés et la durée s'affiche en jours travaillés. Au planning, la plage devient la barre du Gantt ; un jalon n'a qu'une date. **Répéter…** mène à la récurrence. |
+| Dates | **Début → Échéance**, choisis dans un calendrier : clic sur le début puis sur l'échéance, ou un raccourci (Aujourd'hui, Demain, Fin de semaine, Semaine prochaine, Dans 2 semaines, Fin du mois). Le début est facultatif. Le numéro de semaine s'affiche à gauche de chaque lundi. Les jours non travaillés du projet sont grisés et la durée s'affiche en jours travaillés. Au planning, la plage devient la barre du Gantt ; un jalon n'a qu'une date. **Répéter…** mène à la récurrence. |
 | Porteurs | Une ou plusieurs personnes, cherchées dans l'annuaire Google (nom ou email). Un nom inconnu peut être ajouté en texte libre avec Entrée. Une personne que tu ajoutes reçoit un e-mail (voir plus bas). |
 | Observateurs | Personnes de l'annuaire à prévenir par e-mail quand la carte passe à **Done** (voir plus bas). **Me suivre** t'ajoute ou te retire. |
 | Tags | Tags du projet. Un tag saisi qui n'existe pas encore est ajouté au projet. |
