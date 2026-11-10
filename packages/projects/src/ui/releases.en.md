@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 10 November 2026
 
+- **First launch**: if a Drive or Sheets box was unticked on Google's authorization screen, the app says so (instead of blaming sharing) and offers **Allow access** to ask for it again. (#313)
 - **Presence**: avatars at the top right show who else has the project open and where (view or card); a bar offers to **Refresh** when someone else changed the project, and the card tells you when another person has it open too. (#312)
 
 ## 9 November 2026

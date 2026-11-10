@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 10 novembre 2026
 
+- **Première ouverture** : si une case Drive ou Sheets a été décochée sur l'écran d'autorisation de Google, l'appli le dit (au lieu de parler de partage manquant) et propose **Autoriser l'accès** pour la redemander. (#313)
 - **Présence** : les avatars en haut à droite montrent qui d'autre a le projet ouvert et où (vue ou fiche) ; une barre propose de **Rafraîchir** quand quelqu'un d'autre a modifié le projet, et la fiche signale si une autre personne l'a aussi ouverte. (#312)
 
 ## 9 novembre 2026
