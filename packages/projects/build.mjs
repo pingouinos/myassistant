@@ -25,6 +25,7 @@ const footerFunctions = [
   'function api_repairAccess() { return App.api.repairAccess(); }',
   'function api_checkWorkbooks(apply) { return App.api.checkWorkbooks(apply); }',
   'function api_getBoard(code, space) { return App.api.getBoard(code, space); }',
+  'function api_heartbeat(code, state) { return App.api.heartbeat(code, state); }',
   'function api_createTask(code, input, space) { return App.api.createTask(code, input, space); }',
   'function api_updateTask(code, id, input, space) { return App.api.updateTask(code, id, input, space); }',
   'function api_updateTasks(code, changes, space) { return App.api.updateTasks(code, changes, space); }',

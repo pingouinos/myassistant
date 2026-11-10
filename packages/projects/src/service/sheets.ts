@@ -4,6 +4,8 @@
  * relit et réécrit en entier sous verrou plutôt que de gérer des lignes.
  */
 
+import { noteChange } from './revisions';
+
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
 /**
@@ -122,7 +124,10 @@ export function withLock<T>(key: string, fn: () => T): T {
   }
   held.add(key);
   try {
-    return fn();
+    const out = fn();
+    // Les autres écrans ouverts sur ce projet verront « modifié par … » (revisions.ts).
+    if (key !== CENTRAL_LOCK) noteChange(key);
+    return out;
   } finally {
     held.delete(key);
     releaseLease(key, token);

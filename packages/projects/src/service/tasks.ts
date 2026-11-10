@@ -41,6 +41,7 @@ import { CompletedCard, isMailAuthError, mailAuthError, mailAuthorizationUrl, se
 import { watcherMails } from '../model/watchers';
 import { ZohoExportOptions, normalizeExportOptions, zohoCsv, zohoDateChanges, zohoFileName } from '../model/zoho-export';
 import { getVersion } from './versions';
+import { currentRev } from './revisions';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
 
@@ -264,6 +265,8 @@ export interface Board {
   rollups: Record<string, Rollup>;
   maxDepth: number;
   today: string;
+  /** Révision du classeur lue avant les tâches : le signal de présence dit qui a écrit depuis. */
+  rev: number;
 }
 
 export function today(): string {
@@ -273,13 +276,15 @@ export function today(): string {
 export function getBoard(code: unknown, space?: Space): Board {
   const p = openProject(code);
   const project = info(p);
+  // Lue avant les tâches : une écriture pendant la lecture se signale (au pire deux fois), jamais ne se perd.
+  const rev = currentRev(p.entry.workbookId);
   const repo = tasksRepo(p.entry.workbookId, inTemplates(space));
   const tasks = repo.findAllBackfilled().map(toPayload);
   const tree = buildTree(tasks.map(toNode));
   const day = today();
   const rollups: Record<string, Rollup> = {};
   tree.children.forEach((_kids, id) => { rollups[id] = rollup(tree, id, day); });
-  return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day };
+  return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day, rev };
 }
 
 export interface ExportFile {

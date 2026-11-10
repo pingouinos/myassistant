@@ -63,6 +63,7 @@ import {
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
   exportZoho, exportZohoChanges, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
+import { Heartbeat, PresenceState, heartbeat } from './service/presence';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
@@ -242,6 +243,9 @@ export const api = {
   },
   getBoard(code: string, space?: Space): Board {
     return getBoard(code, space);
+  },
+  heartbeat(code: string, state: PresenceState): Heartbeat {
+    return heartbeat(code, state);
   },
   createTask(code: string, input: NewTaskInput, space?: Space): CreatedTask {
     return createTask(code, input, space);

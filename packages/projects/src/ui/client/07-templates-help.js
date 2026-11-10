@@ -824,5 +824,3 @@ function wireEvents() {
     else if (document.getElementById('taskModal').classList.contains('active')) closeTask();
   });
 }
-
-boot();

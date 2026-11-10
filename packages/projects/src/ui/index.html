@@ -51,6 +51,11 @@
     <button class="btn-primary" id="btnNewTask" data-i18n="task.new"></button>
   </div>
   <div class="header-end">
+    <!-- Qui est sur ce projet en ce moment (client/11-presence.js). -->
+    <div class="presence" id="presence" hidden>
+      <button type="button" class="presence-faces" id="presenceFaces" aria-haspopup="true" aria-expanded="false" data-i18n-title="presence.tooltip"></button>
+      <div class="presence-pop" id="presencePop" hidden></div>
+    </div>
     <button type="button" id="inboxButton" class="inbox-button" data-i18n-title="inbox.tooltip" hidden>📥 <span data-i18n="inbox.title"></span> <span class="inbox-count" id="inboxCount"></span></button>
     <a id="adminLink" class="btn-filter admin-link" href="#" target="_top" data-i18n-title="admin.tooltip" hidden><span class="filter-icon">⚙</span><span data-i18n="admin.button"></span></a>
     <div class="user-anchor">
@@ -165,6 +170,7 @@
       </div>
       <button type="button" class="modal-close" id="btnCloseTask">&times;</button>
     </div>
+    <div class="also-open" id="alsoOpen" role="status" hidden></div>
     <div class="task-body modal-body">
       <div class="task-main">
         <input type="hidden" id="editTaskId" value="">
@@ -551,6 +557,8 @@
 <div id="busyIndicator" class="busy-indicator" role="status" aria-live="polite" hidden><span class="spinner spinner-sm"></span><span id="busyLabel"></span></div>
 <div id="bulkBar" class="bulk-bar" role="toolbar" hidden></div>
 <div id="bulkMenu" class="bulk-menu" hidden></div>
+<!-- Quelqu'un d'autre a modifié le projet depuis le chargement. -->
+<div class="stale-bar" id="staleBar" role="status" hidden><span class="stale-faces" id="staleFaces"></span><span id="staleText"></span><button type="button" id="staleRefresh" data-i18n="stale.refresh"></button><button type="button" class="stale-x" id="staleDismiss" data-i18n-title="stale.dismiss">✕</button></div>
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"></script>

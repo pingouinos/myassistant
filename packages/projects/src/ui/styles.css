@@ -2376,3 +2376,39 @@ body.embed .view-tabs { display: none; }
 }
 .prop-value > .btn-follow[hidden] { display: none; }
 .btn-follow.active { border-style: solid; border-color: #93c5fd; background: #dbeafe; color: #1e40af; font-weight: 600; }
+
+/* Présence : qui est sur le projet ouvert (client/11-presence.js). */
+.presence { position: relative; display: flex; align-items: center; }
+.presence[hidden] { display: none; }
+.presence-faces { display: flex; align-items: center; background: transparent; border: none; padding: 2px 6px 2px 2px; border-radius: 20px; cursor: pointer; }
+.presence-faces:hover, .presence-faces[aria-expanded="true"] { background: rgba(255, 255, 255, 0.15); }
+.pres-av { position: relative; width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 600; letter-spacing: -0.02em; }
+.pres-av::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 2px #fff; }
+.pres-av.idle::after { background: #f59e0b; }
+.presence-faces .pres-av, .presence-faces .pres-more { margin-left: -5px; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
+.presence-faces .pres-av:first-child { margin-left: 0; }
+.pres-more { width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, 0.9); color: #172b4d; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.presence-pop { position: absolute; top: 42px; right: 0; width: 300px; max-height: 70vh; overflow-y: auto; background: #fff; color: #172b4d; border-radius: 10px; box-shadow: 0 8px 28px rgba(9, 30, 66, 0.28); padding: 10px 0; z-index: 60; font-size: 13px; }
+.presence-pop[hidden] { display: none; }
+.presence-pop h4 { margin: 0; padding: 2px 14px 8px; font-size: 12px; color: #5e6c84; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.pres-row { display: flex; align-items: center; gap: 10px; padding: 6px 14px; }
+.pres-row .pres-av { width: 28px; height: 28px; }
+.pres-who { flex: 1; min-width: 0; }
+.pres-name { font-weight: 600; }
+.pres-where { color: #5e6c84; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pres-where.link { color: #0c66e4; cursor: pointer; }
+.pres-where.link:hover { text-decoration: underline; }
+.pres-foot { border-top: 1px solid #ebecf0; margin-top: 6px; padding: 8px 14px 2px; color: #8590a2; font-size: 11.5px; }
+.stale-bar { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); background: #172b4d; color: #fff; border-radius: 22px; padding: 8px 10px 8px 12px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3); z-index: 900; }
+.stale-bar[hidden] { display: none; }
+.stale-faces { display: flex; }
+.stale-faces .pres-av { width: 24px; height: 24px; font-size: 10px; margin-left: -4px; }
+.stale-faces .pres-av:first-child { margin-left: 0; }
+.stale-faces .pres-av::after { display: none; }
+.stale-bar button { background: #fff; color: #172b4d; border: 0; border-radius: 16px; padding: 6px 14px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.stale-bar .stale-x { background: transparent; color: #c1c7d0; padding: 6px 8px; }
+.also-open { display: flex; align-items: center; gap: 10px; margin: 10px 20px 0; padding: 9px 12px; background: #fff7e6; border: 1px solid #ffd79a; border-radius: 8px; font-size: 13px; color: #5c3d00; flex-shrink: 0; }
+.also-open[hidden] { display: none; }
+.also-open .pres-av { width: 26px; height: 26px; font-size: 10.5px; }
+.also-open .pres-av::after { box-shadow: 0 0 0 2px #fff7e6; }
+body.embed .presence, body.embed .stale-bar { display: none; }
