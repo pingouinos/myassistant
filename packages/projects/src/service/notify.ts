@@ -282,13 +282,25 @@ interface AuthInfoLike {
 
 /** Lien d'autorisation si l'envoi d'e-mails n'est pas encore accordé, '' sinon (ou si on ne sait pas). */
 export function mailAuthorizationUrl(): string {
+  return authorizationUrl([MAIL_SCOPE]);
+}
+
+/** Lire et modifier les classeurs : sans ces deux accès, aucun projet ne s'ouvre. */
+export const DATA_SCOPES = ['https://www.googleapis.com/auth/spreadsheets', 'https://www.googleapis.com/auth/drive'];
+
+/**
+ * Lien d'autorisation si l'un de ces accès n'est pas accordé, '' sinon (ou si on ne sait pas).
+ * L'écran de Google laisse décocher chaque accès : un compte peut avoir ouvert
+ * l'appli sans avoir accordé les classeurs, et Google ne le redemande plus.
+ */
+export function authorizationUrl(scopes: string[]): string {
   try {
     const app = ScriptApp as unknown as {
       AuthMode: { FULL: unknown };
       AuthorizationStatus: { REQUIRED: unknown };
       getAuthorizationInfo(mode: unknown, scopes?: string[]): AuthInfoLike;
     };
-    const info = app.getAuthorizationInfo(app.AuthMode.FULL, [MAIL_SCOPE]);
+    const info = app.getAuthorizationInfo(app.AuthMode.FULL, scopes);
     if (info.getAuthorizationStatus() !== app.AuthorizationStatus.REQUIRED) return '';
     return info.getAuthorizationUrl() || '';
   } catch {

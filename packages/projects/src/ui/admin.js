@@ -24,6 +24,8 @@ const STRINGS = {
     'admin.openBoard': 'Ouvrir le tableau',
     'admin.members': 'Membres',
     'admin.membersHint': 'Le rôle est aussi appliqué au partage Drive du classeur : éditeur pour admin et éditeur, lecteur sinon.',
+    'auth.missing': 'Ton compte ({email}) n\'a pas autorisé MyAssistant à ouvrir les classeurs Google Sheets et Drive : une case a sans doute été décochée sur l\'écran d\'autorisation de Google. Ce n\'est pas un problème de partage. Clique sur le lien ci-dessous, coche toutes les cases (« Tout sélectionner »), puis recharge la page.',
+    'auth.button': 'Autoriser l\'accès',
     'admin.notManager': 'Seuls les admins de ce projet voient et gèrent ses membres.',
     'admin.noMembers': 'Aucun membre pour l\'instant.',
     'admin.addMember': 'Inscrire',
@@ -154,6 +156,8 @@ const STRINGS = {
     'admin.openBoard': 'Open the board',
     'admin.members': 'Members',
     'admin.membersHint': 'The role is also applied to the workbook\'s Drive sharing: editor for admins and editors, viewer otherwise.',
+    'auth.missing': 'Your account ({email}) has not allowed MyAssistant to open Google Sheets and Drive files: a box was probably unticked on Google\'s authorization screen. This is not a sharing problem. Click the link below, tick every box ("Select all"), then reload the page.',
+    'auth.button': 'Allow access',
     'admin.notManager': 'Only this project\'s admins see and manage its members.',
     'admin.noMembers': 'No members yet.',
     'admin.addMember': 'Add',
@@ -419,6 +423,7 @@ function boot() {
     sessionInfo = s;
     resetNewProjectColor();
     document.getElementById('adminLoading').hidden = true;
+    if (s.authUrl) { showAuthMissing(s); return; }
     if (s.setupError) { showError(s.setupError); return; }
     const managed = s.projects.filter(p => p.role === 'admin');
     if (!isGlobalAdmin() && !managed.length) { showError(t('admin.notManager')); return; }
@@ -438,6 +443,17 @@ function showError(message) {
   const box = document.getElementById('adminError');
   box.textContent = message;
   box.hidden = false;
+}
+
+/** Accès aux classeurs décoché sur l'écran de Google : bouton pour le redemander. */
+function showAuthMissing(s) {
+  showError(t('auth.missing', { email: s.email }) + ' ');
+  const a = document.createElement('a');
+  a.href = s.authUrl;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = t('auth.button');
+  document.getElementById('adminError').appendChild(a);
 }
 
 // --- Projets --------------------------------------------------------------------

@@ -271,6 +271,11 @@ function onSession(s) {
   // Installer fait de soi l'administrateur : seulement pour qui a déployé le script (revérifié côté serveur).
   if (s.setupStep && !s.canInstall) { showEmpty(t('setup.notAllowed')); return; }
   if (s.setupStep === 'workbook') { showSetup(); return; }
+  // Accès aux classeurs décoché sur l'écran de Google : le redemander, puis recharger.
+  if (s.authUrl) {
+    showEmpty(t('auth.missing', { email: s.email }), [{ label: t('auth.button'), href: s.authUrl, newTab: true }].concat(reloadButton()));
+    return;
+  }
   if (s.setupError) {
     showEmpty(s.setupError, s.setupStep === 'users' ? [{ label: t('setup.install'), onClick: btn => handleInstall(btn) }] : []);
     return;
@@ -581,7 +586,7 @@ function showEmpty(message, buttons) {
     const el = document.createElement(b.href ? 'a' : 'button');
     el.className = 'btn-primary';
     el.textContent = b.label;
-    if (b.href) { el.href = b.href; el.target = '_top'; } else { el.type = 'button'; el.addEventListener('click', () => b.onClick(el)); }
+    if (b.href) { el.href = b.href; el.target = b.newTab ? '_blank' : '_top'; if (b.newTab) el.rel = 'noopener'; } else { el.type = 'button'; el.addEventListener('click', () => b.onClick(el)); }
     box.appendChild(el);
   });
   box.hidden = false;
