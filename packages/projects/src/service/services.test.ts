@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, NO_CENTRAL_ACCESS } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, MISSING_CONSENT, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, duplicateTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
@@ -235,9 +235,11 @@ describe('workspace', () => {
     gas.as(PAUL);
     gas.sheetsUnauthorized.add(PAUL);
     for (const k of Object.keys(gas.scriptCache)) delete gas.scriptCache[k];
-    const denied = session().setupError;
-    expect(denied).toContain('bien partagé');
-    expect(denied).toContain('Authorization is required');
+    // Accès aux classeurs décoché sur l'écran de Google : on le redemande, sans parler de partage.
+    const denied = session();
+    expect(denied.setupError).toBe(MISSING_CONSENT);
+    expect(denied.authUrl).toBe('https://script.google.com/macros/s/APP/auth');
+    expect(denied.refused).toBeUndefined();
     gas.sheetsUnauthorized.delete(PAUL);
 
     gas.as(ANN);
@@ -317,6 +319,7 @@ describe('member invitations', () => {
       .toThrow(/autorisé MyAssistant à envoyer des e-mails.*\[mail-auth:https:\/\/script\.google\.com\/macros\/s\/APP\/auth\]/);
     expect(getProject('MIGR').members.map(m => m.email)).not.toContain(PAUL);
     saveMember('MIGR', { email: PAUL, role: 'editor' }); // sans invitation : rien à autoriser
+    expect(session().authUrl).toBeUndefined(); // l'envoi d'e-mails refusé n'empêche pas d'ouvrir l'appli
     gas.mailUnauthorized.delete(ANN);
     expect(gas.mails).toEqual([]);
   });

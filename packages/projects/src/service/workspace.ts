@@ -23,7 +23,7 @@ import { CENTRAL_LOCK, ensureSheet, readRows, withLock, writeRows } from './shee
 import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgradeWorkbook } from './upgrades';
 import { ProjectDescription, readDescription, refreshReadme } from './readme';
 import { DESCRIPTION_KEY, README_LANG_KEY, README_SHEET, cleanDescription, readmeLang } from '../model/readme';
-import { hasOpenedApp, isMailAuthError, mailAuthError, markAppOpened, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
+import { DATA_SCOPES, authorizationUrl, hasOpenedApp, isMailAuthError, mailAuthError, markAppOpened, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -53,6 +53,11 @@ export interface SessionInfo {
    * vide en temps normal. Sert à expliquer une liste vide (partage manquant, autre compte).
    */
   refused?: Array<{ code: string; error: string }>;
+  /**
+   * Lien de l'écran d'autorisation de Google quand ce compte n'a pas accordé
+   * l'accès aux classeurs (case décochée au premier lancement) : rien ne peut s'ouvrir.
+   */
+  authUrl?: string;
 }
 
 export interface ProjectInfo extends ProjectSummary {
@@ -72,6 +77,9 @@ export function me(): string {
 export const NO_CENTRAL_ACCESS = 'Tu n\'as pas accès au classeur central (liste des utilisateurs et des projets). '
   + 'Demande à un administrateur de l\'application de t\'ajouter comme utilisateur ; si c\'est déjà fait, '
   + 'qu\'il clique « Réparer les accès » dans Administration › Utilisateurs.';
+export const MISSING_CONSENT = 'Ton compte n\'a pas autorisé MyAssistant à ouvrir les classeurs Google Sheets et Google Drive '
+  + '(une case a sans doute été décochée sur l\'écran d\'autorisation de Google). Clique sur « Autoriser l\'accès », '
+  + 'coche toutes les cases (« Tout sélectionner »), puis recharge la page.';
 const NO_CENTRAL = 'Application pas encore installée : il lui faut un classeur central (utilisateurs et liste des projets).';
 
 function central(): Spreadsheet {
@@ -279,6 +287,10 @@ export function session(): SessionInfo {
   let users: AppUser[];
   let registry: RegistryEntry[];
   if (!getConfig().dataSpreadsheetId) return { email, globalRole: 'none', setupError: NO_CENTRAL, setupStep: 'workbook', canInstall: canInstall(), projects: [] };
+  // Avant tout classeur : sans l'accès accordé, chacun serait refusé avec un message de Google
+  // qui fait croire à un partage manquant.
+  const authUrl = authorizationUrl(DATA_SCOPES);
+  if (authUrl) return { email, globalRole: 'none', setupError: MISSING_CONSENT, setupStep: '', canInstall: false, projects: [], authUrl };
   try {
     let data = centralData(false);
     // Un compte absent du cache (ajouté il y a moins de deux minutes) est relu avant d'être refusé.

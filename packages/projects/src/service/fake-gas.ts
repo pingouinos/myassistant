@@ -269,7 +269,7 @@ export class FakeGas {
     };
     g.SpreadsheetApp = {
       openById: (id: string) => {
-        if (gas.sheetsUnauthorized.has(gas.user)) throw new Error('Exception: Authorization is required to perform that action.');
+        if (gas.sheetsUnauthorized.has(gas.user)) throw new Error('You do not have permission to call SpreadsheetApp.openById. Required permissions: https://www.googleapis.com/auth/spreadsheets');
         return open(id);
       },
       create: (name: string) => gas.createBook(name) };
@@ -402,10 +402,16 @@ export class FakeGas {
       getScriptId: () => gas.scriptId,
       AuthMode: { FULL: 'FULL' },
       AuthorizationStatus: { REQUIRED: 'REQUIRED', NOT_REQUIRED: 'NOT_REQUIRED' },
-      getAuthorizationInfo: () => ({
-        getAuthorizationStatus: () => (gas.mailUnauthorized.has(gas.user) ? 'REQUIRED' : 'NOT_REQUIRED'),
-        getAuthorizationUrl: () => (gas.mailUnauthorized.has(gas.user) ? 'https://script.google.com/macros/s/APP/auth' : null)
-      }),
+      // Consentement partiel : l'envoi d'e-mails et l'accès aux classeurs se refusent séparément.
+      getAuthorizationInfo: (_mode: unknown, scopes?: string[]) => {
+        const asks = (part: string) => !scopes || scopes.some(s => s.indexOf(part) >= 0);
+        const missing = (asks('send_mail') && gas.mailUnauthorized.has(gas.user))
+          || ((asks('spreadsheets') || asks('auth/drive')) && gas.sheetsUnauthorized.has(gas.user));
+        return {
+          getAuthorizationStatus: () => (missing ? 'REQUIRED' : 'NOT_REQUIRED'),
+          getAuthorizationUrl: () => (missing ? 'https://script.google.com/macros/s/APP/auth' : null)
+        };
+      },
       getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/APP/exec' }),
       getProjectTriggers: () => own().map(view),
       deleteTrigger: (t: { getUniqueId: () => string }) => {
