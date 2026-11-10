@@ -36,6 +36,7 @@ function openTaskForCreate(ctx) {
   document.getElementById('btnSaveTask').textContent = t('action.create');
   document.getElementById('taskModal').classList.add('active');
   document.getElementById('inputTitle').focus();
+  renderAlsoOpen();
 }
 
 /** opts.deps : déplie la rubrique Dépendances (clic sur une flèche du graphe). */
@@ -49,6 +50,8 @@ function openTask(id, opts) {
   document.getElementById('taskModal').classList.add('active');
   loadActivity(task.id);
   if (opts && opts.deps) revealSection('deps');
+  renderAlsoOpen();
+  nudgePresence();
 }
 
 function fillTaskForm(task) {
@@ -700,6 +703,7 @@ function closeTask() {
   closeDatePop();
   document.getElementById('taskModal').classList.remove('active');
   currentTask = null;
+  renderAlsoOpen();
 }
 
 /** Ce que le formulaire envoie (hors parent et « au planning », traités à part). */

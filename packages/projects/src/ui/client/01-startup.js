@@ -3,7 +3,7 @@
 // Sheets répond souvent en plusieurs secondes : une pastille signale chaque appel en cours
 // (« Enregistrement… » dès qu'une écriture attend), et quitter la page pendant une écriture
 // demande confirmation (au mieux : le bac à sable Apps Script peut ne pas relayer l'alerte).
-const SILENT_CALLS = ['searchPeople', 'getCurrentUser'];
+const SILENT_CALLS = ['searchPeople', 'getCurrentUser', 'heartbeat'];
 const pendingCalls = { read: 0, write: 0 };
 let busyTimer = null;
 function trackCall(name, delta) {
@@ -259,6 +259,7 @@ function boot() {
   wireReleases();
   wireTrash();
   wireImport();
+  startPresence();
 }
 
 function onSession(s) {
@@ -479,7 +480,8 @@ function openProject(code, initial) {
     document.getElementById('filterSearch').value = initial.search;
   }
   openedCards.clear();
-  return loadBoard(true);
+  resetPresence();
+  return loadBoard(true).then(res => { nudgePresence(); return res; });
 }
 
 // Chaque écriture recharge le tableau en arrière-plan ; avec la lenteur d'Apps Script, une
@@ -514,6 +516,7 @@ function loadBoard(showSpinner) {
 function setBoard(b) {
   board = b;
   tree = buildTree(board.tasks);
+  presenceBoardLoaded();
   board.tasks.forEach(task => (task.owners || []).concat(task.watchers || []).forEach(p => { if (p.email) ownerEmails.set(p.name, p.email); }));
   document.getElementById('emptyState').hidden = true;
   document.getElementById('boardTools').hidden = false;

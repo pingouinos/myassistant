@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 10 novembre 2026
+
+- **Présence** : les avatars en haut à droite montrent qui d'autre a le projet ouvert et où (vue ou fiche) ; une barre propose de **Rafraîchir** quand quelqu'un d'autre a modifié le projet, et la fiche signale si une autre personne l'a aussi ouverte. (#312)
+
 ## 9 novembre 2026
 
 - **Graphe** : glisse le nom d'un cadre dans un autre cadre pour y ranger la tâche parente avec toute sa branche ; un simple clic sur le nom ouvre toujours sa fiche. (#311)

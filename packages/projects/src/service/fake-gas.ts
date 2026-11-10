@@ -438,6 +438,11 @@ export class FakeGas {
     g.CacheService = {
       getScriptCache: () => ({
         get: (k: string) => scriptCache[k] || null,
+        getAll: (keys: string[]) => {
+          const out: Record<string, string> = {};
+          keys.forEach(k => { if (scriptCache[k]) out[k] = scriptCache[k]; });
+          return out;
+        },
         put: (k: string, v: string) => { scriptCache[k] = v; },
         remove: (k: string) => { delete scriptCache[k]; }
       }),

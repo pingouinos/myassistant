@@ -23,6 +23,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
 | ⇩ Importer | **Depuis Google Tasks** synchronise tes Google Tasks, puis montre ce qui vient d'arriver (absent si tu n'es éditeur d'aucun projet). **Depuis un compte rendu…** crée des cartes à partir d'une liste collée. |
 | + Nouvelle carte | Crée une carte. |
+| Avatars colorés | Les autres personnes sur ce projet en ce moment (pastille verte : actives, orange : onglet en arrière-plan). Un clic montre où chacune se trouve. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
 | Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
@@ -32,6 +33,12 @@ Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord
 ### Chargement et enregistrement
 
 Le classeur Google Sheets répond parfois en quelques secondes. Une pastille en bas de l'écran indique « Chargement… » ou « Enregistrement… » tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arrière-plan ; en cas d'échec, un message s'affiche et l'écran revient en arrière.
+
+### Qui est là, qui a modifié
+
+Les avatars à droite de « + Nouvelle carte » montrent les autres personnes qui ont ce projet ouvert, mis à jour chaque minute. Un clic ouvre la liste : la vue de chacun, ou la fiche qu'il a ouverte (un clic l'ouvre chez toi aussi). Une personne qui ferme son onglet disparaît au bout de deux à trois minutes.
+
+Quand quelqu'un d'autre modifie le projet pendant que tu l'as ouvert, une barre en bas de l'écran le dit : **Rafraîchir** recharge le projet, **✕** la ferme jusqu'à la prochaine modification. Si une autre personne a la même fiche ouverte que toi, un bandeau jaune le signale en haut de la fiche : si vous enregistrez tous les deux, le dernier enregistrement l'emporte.
 
 ## Les cartes
 

@@ -23,6 +23,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 | Magnifier | Opens the advanced search (conditions combined with AND / OR). |
 | ⇩ Import | **From Google Tasks** syncs your Google Tasks, then shows what just arrived (hidden if you are not an editor of any project). **From meeting notes…** creates cards from a pasted list. |
 | + New card | Creates a card. |
+| Coloured avatars | The other people on this project right now (green dot: active, orange: tab in the background). A click shows where each of them is. |
 | 📥 To sort | Google Tasks that have no project yet. |
 | ⚙ Admin | Projects, members, tags, fields, users (depending on your rights). |
 | Your avatar | Language (FR / EN), automatic Google Tasks sync, **Help** (this guide, also with the **?** key) and **What's new**. |
@@ -32,6 +33,12 @@ Below the header, the **Kanban / List / Gantt / Graph / Dashboard / Timeline tab
 ### Loading and saving
 
 The Google Sheets workbook sometimes takes a few seconds to answer. A badge at the bottom of the screen shows "Loading…" or "Saving…" while a call is running. Changes show up immediately and the server follows in the background; if it fails, a message appears and the screen rolls back.
+
+### Who's here, who changed what
+
+The avatars to the right of "+ New card" show the other people who have this project open, updated every minute. A click opens the list: each person's view, or the card they have open (a click opens it for you too). Someone who closes their tab disappears after two to three minutes.
+
+When someone else changes the project while you have it open, a bar at the bottom of the screen says so: **Refresh** reloads the project, **✕** hides it until the next change. If another person has the same card open as you, a yellow notice says so at the top of the card: if you both save, the last save wins.
 
 ## Cards
 

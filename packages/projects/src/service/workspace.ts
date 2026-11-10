@@ -865,3 +865,14 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
   });
   return { schemaVersion: SCHEMA_VERSION, projects };
 }
+
+/** Nom affiché de chaque utilisateur inscrit (cache de deux minutes), pour la présence. */
+export function userNames(): Record<string, string> {
+  const out: Record<string, string> = {};
+  try {
+    centralData(false).users.forEach(u => { if (u.name) out[u.email] = u.name; });
+  } catch {
+    // Sans classeur central lisible : les e-mails servent de noms.
+  }
+  return out;
+}

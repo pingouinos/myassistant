@@ -119,7 +119,11 @@ Chacun synchronise ses propres Google Tasks (D-023) : une liste nommée comme un
 
 Le menu « Importer » de l'en-tête regroupe les deux entrées de l'app : « Depuis Google Tasks » (synchro puis « À trier ») et « Depuis un compte rendu » : un texte collé (bloc « Next steps » d'un compte rendu Gemini ou réponse du skill `gemini-skills/extracteur-actions.md`) est lu sans IA par `model/import-list.ts`, montré en aperçu, puis créé en lot avec sa source dans l'Origine de chaque carte ; décisions et risques y reçoivent le tag de leur type (DECISION, RISK), créé au besoin. Pas d'API Google Chat : elle exige une application Chat déclarée dans un projet Google Cloud.
 
-### 4.4 Pages
+### 4.4 Présence
+
+Chaque onglet ouvert sur un projet envoie un signal par minute (toutes les cinq en arrière-plan) : vue, carte ouverte, révision du tableau affiché (`service/presence.ts`). Tout tient dans le cache du script, sans lecture de classeur une fois l'accès vérifié (dix minutes par compte). Chaque écriture sous `withLock` note son auteur dans la révision du classeur (`service/revisions.ts`) : le signal répond qui d'autre est là et qui d'autre a écrit depuis, d'où les avatars de l'en-tête, la barre « Rafraîchir » et le bandeau « aussi ouverte par » de la fiche. Pas de « vu pour la dernière fois » durable : un lecteur ne peut pas écrire dans les classeurs, et le cache expire.
+
+### 4.5 Pages
 
 `doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau|timeline`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
 
