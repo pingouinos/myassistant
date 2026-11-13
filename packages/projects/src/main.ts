@@ -49,7 +49,7 @@ import { renderMarkdown } from './shared/markdown';
 import { latestRelease } from './shared/releases';
 import {
   ProjectCheck, ProjectInfo, ProjectIdentityInput, ProjectInput, ProjectSettingsInput, SessionInfo,
-  checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
+  checkWorkbooks, createProject, deleteMember, getProjectsFolder, setProjectsFolder, ProjectsFolderInfo, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session,
   MemberSaveInput, AccessRepair, repairAccess
 } from './service/workspace';
 import { AppUser, Member, UserInput } from './model/access';
@@ -215,6 +215,12 @@ export const api = {
   },
   createProject(input: ProjectInput): ProjectInfo {
     return createProject(input);
+  },
+  getProjectsFolder(): ProjectsFolderInfo {
+    return getProjectsFolder();
+  },
+  setProjectsFolder(link: string): ProjectsFolderInfo {
+    return setProjectsFolder(link);
   },
   saveProjectIdentity(code: string, input: ProjectIdentityInput): ProjectInfo {
     return saveProjectIdentity(code, input || {});
