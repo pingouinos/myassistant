@@ -264,6 +264,35 @@ describe('grouping by parent task', () => {
     const seen = new Set(n.nodes.map(x => x.x + ':' + x.y));
     expect(seen.size).toBe(n.nodes.length);
   });
+
+  it('up to level 5: one frame per parent level of a 6-level tree, each inside the previous', () => {
+    const deep = [
+      task('L1', '', { order: 0 }),
+      task('L2', 'L1', { order: 0 }),
+      task('L3', 'L2', { order: 0 }),
+      task('L4', 'L3', { order: 0 }),
+      task('L5', 'L4', { order: 0 }),
+      task('X', 'L5', { order: 0, start: '2026-11-02', end: '2026-11-03' }),
+      task('Y', 'L5', { order: 1, start: '2026-11-04', end: '2026-11-05', dependencies: ['X'] }),
+      task('Z', 'L1', { order: 1, start: '2026-11-06', end: '2026-11-06', dependencies: ['Y'] })
+    ];
+    const mapped = G.mapBoard({ today: '2026-10-26', maxDepth: 6, tasks: deep, rollups: {} });
+    const n = N.buildNetwork(mapped, null, null, { groupDepth: 5 });
+    expect(n.groups.map(g => [g.id, g.depth])).toEqual([['L1', 1], ['L2', 2], ['L3', 3], ['L4', 4], ['L5', 5]]);
+    for (let i = 1; i < n.groups.length; i++) {
+      const [outer, inner] = [n.groups[i - 1], n.groups[i]];
+      expect(inner.x).toBeGreaterThan(outer.x);
+      expect(inner.y).toBeGreaterThan(outer.y);
+      expect(inner.x + inner.width).toBeLessThan(outer.x + outer.width);
+      expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height);
+    }
+    const nodes = byId(n);
+    expect(inside(nodes.X, n.groups[4]) && inside(nodes.Y, n.groups[4])).toBe(true);
+    expect(inside(nodes.Z, n.groups[1])).toBe(false);
+    expect(inside(nodes.Z, n.groups[0])).toBe(true);
+    // Au-delà de 5, on s'arrête à 5.
+    expect(N.buildNetwork(mapped, null, null, { groupDepth: 9 }).groups.length).toBe(5);
+  });
 });
 
 describe('moving a task to another parent by dropping it in a frame', () => {
