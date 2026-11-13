@@ -659,7 +659,7 @@ function attachSubtask(childId) {
   input.value = '';
   input.disabled = true;
   const code = currentCode;
-  run('moveTask', code, childId, parentId, null, space()).then(tasks => {
+  runTracked(undoLabel('undo.move', childId), 'moveTask', code, childId, parentId, null, space()).then(tasks => {
     if (code !== currentCode) return;
     board.tasks = tasks;
     tree = buildTree(board.tasks);
@@ -677,7 +677,7 @@ function attachSubtask(childId) {
     render();
     refreshRollups();
     loadActivity(parentId, true);
-    showToast(t('subtasks.attached', { title: child.title, parent: parent ? parent.title : '' }));
+    showToast(t('subtasks.attached', { title: child.title, parent: parent ? parent.title : '' }), false, undoAction(lastUndoStep));
   }, err => { input.disabled = false; failure(err); });
 }
 

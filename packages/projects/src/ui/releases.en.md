@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 13 November 2026
+
+- **Undo**: Ctrl+Z, the ↶ Undo button in the header or the link in the confirmation message take back your last 20 actions in the project (saved card, column change, drag in the Gantt or the graph, List bulk action, deletion). If someone changed the card in the meantime, nothing is overwritten and the app tells you who. (#315)
+
 ## 10 November 2026
 
 - **First launch**: if a Drive or Sheets box was unticked on Google's authorization screen, the app says so (instead of blaming sharing) and offers **Allow access** to ask for it again. (#313)

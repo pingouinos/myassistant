@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 13 novembre 2026
+
+- **Annuler** : Ctrl+Z, le bouton ↶ Annuler de l'en-tête ou le lien du message de confirmation reviennent sur tes 20 dernières actions du projet (fiche enregistrée, changement de colonne, glisser dans le Gantt ou le graphe, action groupée de la Liste, suppression). Si quelqu'un a modifié la carte entre-temps, rien n'est écrasé et l'appli te dit qui. (#315)
+
 ## 10 novembre 2026
 
 - **Première ouverture** : si une case Drive ou Sheets a été décochée sur l'écran d'autorisation de Google, l'appli le dit (au lieu de parler de partage manquant) et propose **Autoriser l'accès** pour la redemander. (#313)

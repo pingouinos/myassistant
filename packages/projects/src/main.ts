@@ -64,6 +64,8 @@ import {
   exportZoho, exportZohoChanges, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { Heartbeat, PresenceState, heartbeat } from './service/presence';
+import { Tracked, UndoResult, tracked, undo } from './service/undo';
+import { UndoItem } from './model/undo';
 import { FreezeInput, freezeVersion, getVersion, listVersions } from './service/versions';
 import { deleteField, listFields, moveField, saveField } from './service/fields';
 import { FieldDef, FieldInput } from './model/fields';
@@ -276,6 +278,12 @@ export const api = {
   },
   setInPlanning(code: string, id: string, value: boolean, space?: Space): TaskPayload[] {
     return setInPlanning(code, id, value, space);
+  },
+  tracked(name: string, args: unknown[]): Tracked {
+    return tracked(name, args);
+  },
+  undo(code: string, items: UndoItem[], space?: Space): UndoResult {
+    return undo(code, items, space);
   },
   deleteTask(code: string, id: string, keepGoogle?: boolean, space?: Space): TaskDeletion {
     return deleteTask(code, id, !!keepGoogle, space);

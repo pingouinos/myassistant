@@ -52,7 +52,7 @@ const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().r
  */
 export type Space = 'tasks' | 'templates';
 
-function inTemplates(space: unknown): boolean {
+export function inTemplates(space: unknown): boolean {
   return space === 'templates';
 }
 
@@ -111,7 +111,7 @@ function fieldsPatch(input: TaskInput, current: TaskEntity | undefined, fields: 
 }
 
 /** Ouvre le projet et exige le droit d'écrire. */
-function editable(code: unknown): { p: OpenedProject; workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
+export function editable(code: unknown): { p: OpenedProject; workbookId: string; ss: GoogleAppsScript.Spreadsheet.Spreadsheet; cal: WorkCalendar } {
   const p = openProject(code);
   if (!canEdit(p.role)) throw new Error('Lecture seule : tu es lecteur de ce projet.');
   return { p, workbookId: p.entry.workbookId, ss: p.ss, cal: calendarOf(p) };

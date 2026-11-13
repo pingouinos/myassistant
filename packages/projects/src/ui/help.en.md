@@ -34,6 +34,12 @@ Below the header, the **Kanban / List / Gantt / Graph / Dashboard / Timeline tab
 
 The Google Sheets workbook sometimes takes a few seconds to answer. A badge at the bottom of the screen shows "Loading…" or "Saving…" while a call is running. Changes show up immediately and the server follows in the background; if it fails, a message appears and the screen rolls back.
 
+### Undo
+
+**Ctrl+Z** (Cmd+Z on a Mac), the **↶ Undo** button in the header or the **Undo** link in the confirmation message take back your last action in the open project: a saved card, a Kanban column change, a drag in the Gantt or the graph, a List bulk action, a deletion (the card comes back from the trash). Tasks a drag rescheduled come back with it. The button's tooltip says what will be undone.
+
+You can undo your last 20 actions per project, as long as you don't reload the page. In a text field, Ctrl+Z undoes your typing as usual. If someone changed one of the cards since, nothing is undone and a message says who. Creating a card and comments can't be undone, and an e-mail already sent (new owner, watchers) stays sent; the linked Google task is ticked or unticked back, though.
+
 ### Who's here, who changed what
 
 The avatars to the right of "+ New card" show the other people who have this project open, updated every minute. A click opens the list: each person's view, or the card they have open (a click opens it for you too). Someone who closes their tab disappears after two to three minutes.

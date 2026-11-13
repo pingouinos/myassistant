@@ -258,6 +258,7 @@ function boot() {
   wireHelp();
   wireReleases();
   wireTrash();
+  wireUndo();
   wireImport();
   startPresence();
 }
@@ -544,6 +545,7 @@ function renderSpace() {
   document.getElementById('templatesBanner').hidden = !templateSpace;
   document.getElementById('btnNewTask').textContent = t(templateSpace ? 'templates.new' : 'task.new');
   updateImportMenu();
+  updateUndoButton();
 }
 
 /** Passe du projet à ses modèles et retour : mêmes vues, mêmes fiches, autre jeu de tâches. */
