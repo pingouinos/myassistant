@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 13 novembre 2026
 
+- **Effort** : nouvelle section de la fiche (« Ajouter l'effort ») avec l'affectation en % de chaque porteur et son travail en jours ; change l'un, l'autre suit. La vue **Charge** s'en sert : sans saisie, une tâche au planning compte 100 % pour chacun de ses porteurs, une action hors planning ne compte pas. Le champ « Charge » de la fiche disparaît, ses valeurs sont reprises. (#320)
 - **Charge** : nouvel onglet qui montre, semaine par semaine, la charge de chaque personne sur le projet comparée à sa capacité (rouge au-delà de 100 %). Saisis la **Charge** en jours dans la fiche d'une tâche ; un admin du projet règle la capacité de chacun en % (par exemple 50 % pour un mi-temps sur le projet). Les tâches sans charge sont comptées à part. (#319)
 - **Code projet automatique** : dans Nouveau projet, laisse le code vide et le projet est numéroté PRJ-00001, PRJ-00002… ; un code saisi à la main reste possible. (#318)
 - **Dossier des projets** : il se règle maintenant dans Administration › Paramètres ; sur « Nouveau projet », **Changer de dossier pour ce projet** range un projet ailleurs sans changer le dossier par défaut. (#317)
