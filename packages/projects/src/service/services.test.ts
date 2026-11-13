@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FakeGas } from './fake-gas';
-import { checkWorkbooks, createProject, deleteMember, getProject, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, MISSING_CONSENT, NO_CENTRAL_ACCESS } from './workspace';
+import { checkWorkbooks, createProject, deleteMember, getProject, getProjectsFolder, setProjectsFolder, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, MISSING_CONSENT, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
   moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, duplicateTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
@@ -27,6 +27,8 @@ beforeEach(() => {
   gas.properties.DATA_SPREADSHEET_ID = central.id;
   getConfig(true);
 });
+
+const book = (name: string) => [...gas.books.values()].find(b => b.name === name)!;
 
 function setUpProject(): string {
   gas.as(ANN);
@@ -114,6 +116,28 @@ describe('workspace', () => {
     expect(wb.getSheets().map(s => s.getName())).toEqual(['README', 'Tasks', 'Members', 'Tags', 'Activity', 'Versions', 'Settings', 'Fields', '_Meta']);
     expect([...wb.editors]).toEqual([PAUL]);
     expect([...wb.viewers]).toEqual([VERA]);
+  });
+
+  it('creates new project workbooks in the folder chosen by an admin', () => {
+    setUpProject();
+    expect(getProjectsFolder()).toMatchObject({ name: 'shared-drive-folder', custom: false, lost: false });
+    gas.as(PAUL);
+    expect(() => setProjectsFolder('x')).toThrow();
+    gas.as(ANN);
+    expect(() => setProjectsFolder('https://example.com/x')).toThrow(/dossier Google Drive/);
+    expect(() => setProjectsFolder('https://drive.google.com/drive/folders/doesNotExist1')).toThrow(/ne s'ouvre pas/);
+    const projects = gas.createFolder('MyAssistant_Projects', 'shared-drive-folder');
+    expect(setProjectsFolder('https://drive.google.com/drive/folders/' + projects.id + '?usp=sharing')).toMatchObject({ name: 'MyAssistant_Projects', custom: true });
+    createProject({ code: 'next', name: 'Next' });
+    expect(book('MyAssistant_Project_NEXT').parent).toBe(projects.id);
+    // Projet déjà créé : il ne bouge pas.
+    expect(book('MyAssistant_Project_MIGR').parent).toBe('shared-drive-folder');
+    // Dossier supprimé : retour à côté du classeur central, signalé.
+    projects.trashed = true;
+    expect(getProjectsFolder()).toMatchObject({ name: 'shared-drive-folder', custom: false, lost: true });
+    createProject({ code: 'other', name: 'Other' });
+    expect(book('MyAssistant_Project_OTHER').parent).toBe('shared-drive-folder');
+    expect(setProjectsFolder('')).toMatchObject({ custom: false, lost: false });
   });
 
   it('shows each user only the projects they belong to', () => {

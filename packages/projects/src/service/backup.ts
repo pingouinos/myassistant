@@ -19,6 +19,9 @@ import { adminRegistry, forgetProjectWorkbook, me } from './workspace';
 import { withLock } from './sheets';
 import { SCHEMA_VERSION, readSchemaVersion, upgradeWorkbook } from './upgrades';
 import { refreshReadme } from './readme';
+import { folderIdFrom, openFolderLink } from './drive-folders';
+
+export { folderIdFrom };
 
 type Folder = GoogleAppsScript.Drive.Folder;
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -123,14 +126,6 @@ function backupFolder(centralId: string, create: boolean): Folder | null {
   return folder;
 }
 
-/** ID Drive d'un lien de dossier collé (…/folders/<id>…) ou d'un ID nu. */
-export function folderIdFrom(value: unknown): string {
-  const text = String(value || '').trim();
-  const m = text.match(/\/folders\/([\w-]{10,})/) || text.match(/[?&]id=([\w-]{10,})/) || text.match(/^([\w-]{10,})$/);
-  if (!m) throw new Error('Colle le lien d\'un dossier Google Drive (https://drive.google.com/drive/folders/…).');
-  return m[1];
-}
-
 /**
  * Range les prochaines sauvegardes dans un autre dossier (lien collé), ou, lien
  * vide, revient au dossier créé à côté du classeur central. Les sauvegardes
@@ -142,15 +137,7 @@ export function setBackupFolder(link: unknown): BackupStatus {
     props().setProperty(FOLDER_KEY, '');
     return getBackupStatus();
   }
-  const id = folderIdFrom(link);
-  let folder: Folder;
-  try {
-    folder = DriveApp.getFolderById(id);
-    if (folder.isTrashed()) throw new Error('dans la corbeille');
-  } catch {
-    throw new Error('Ce dossier ne s\'ouvre pas avec ton compte : vérifie le lien, ou qu\'il t\'est partagé en modification.');
-  }
-  props().setProperty(FOLDER_KEY, folder.getId());
+  props().setProperty(FOLDER_KEY, openFolderLink(link).getId());
   return getBackupStatus();
 }
 

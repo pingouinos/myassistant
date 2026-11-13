@@ -15,6 +15,8 @@ const footerFunctions = [
   'function api_install(source) { return App.api.install(source); }',
   'function api_getProject(code) { return App.api.getProject(code); }',
   'function api_createProject(input) { return App.api.createProject(input); }',
+  'function api_getProjectsFolder() { return App.api.getProjectsFolder(); }',
+  'function api_setProjectsFolder(link) { return App.api.setProjectsFolder(link); }',
   'function api_saveMember(code, input) { return App.api.saveMember(code, input); }',
   'function api_deleteMember(code, email) { return App.api.deleteMember(code, email); }',
   'function api_listUsers() { return App.api.listUsers(); }',

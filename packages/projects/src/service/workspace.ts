@@ -24,6 +24,7 @@ import { SCHEMA_VERSION, WorkbookCheck, checkWorkbook, readSchemaVersion, upgrad
 import { ProjectDescription, readDescription, refreshReadme } from './readme';
 import { DESCRIPTION_KEY, README_LANG_KEY, README_SHEET, cleanDescription, readmeLang } from '../model/readme';
 import { DATA_SCOPES, authorizationUrl, hasOpenedApp, isMailAuthError, mailAuthError, markAppOpened, requireMailAuthorization, sendInvitation, shareSilently } from './notify';
+import { PROJECTS_FOLDER_KEY, openFolderLink, parentFolder, storedFolder } from './drive-folders';
 
 type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -439,8 +440,9 @@ export function getProject(code: unknown): ProjectInfo {
 export interface ProjectInput { code: unknown; name: unknown; color?: unknown }
 
 /**
- * Crée le classeur d'un projet à côté du classeur central (même dossier,
- * donc même Drive partagé), l'inscrit au registre, et fait de son créateur
+ * Crée le classeur d'un projet dans le dossier des projets choisi par
+ * l'administrateur, à défaut à côté du classeur central (même dossier, donc
+ * même Drive partagé), l'inscrit au registre, et fait de son créateur
  * le premier admin du projet. Réservé aux administrateurs globaux.
  */
 export function createProject(input: ProjectInput): ProjectInfo {
@@ -455,8 +457,8 @@ export function createProject(input: ProjectInput): ProjectInfo {
     if (registry.some(r => r.code === code)) throw new Error(`Le code « ${code} » est déjà pris.`);
 
     const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
-    const parents = DriveApp.getFileById(c.getId()).getParents();
-    if (parents.hasNext()) DriveApp.getFileById(ss.getId()).moveTo(parents.next());
+    const folder = projectsFolder(c.getId());
+    if (folder) DriveApp.getFileById(ss.getId()).moveTo(folder);
     upgradeWorkbook(ss, { code, name });
     const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && s.getName() !== README_SHEET && PROJECT_SHEETS.every(([n]) => n !== s.getName()));
     if (blankFirst) ss.deleteSheet(blankFirst);
@@ -838,6 +840,43 @@ export function adminRegistry(): { centralId: string; centralName: string; regis
   const c = central();
   assertGlobalAdmin(readUsers(c));
   return { centralId: c.getId(), centralName: c.getName(), registry: readRegistry(c) };
+}
+
+/** Dossier des nouveaux classeurs projet : celui choisi s'il s'ouvre encore, sinon celui du classeur central. */
+function projectsFolder(centralId: string): GoogleAppsScript.Drive.Folder | null {
+  return storedFolder(PROJECTS_FOLDER_KEY) || parentFolder(centralId);
+}
+
+export interface ProjectsFolderInfo {
+  /** Dossier où le prochain projet sera créé (vide si inconnu). */
+  url: string;
+  name: string;
+  /** Un dossier a été choisi dans l'administration (sinon : celui du classeur central). */
+  custom: boolean;
+  /** Le dossier choisi ne s'ouvre plus avec ce compte : retour au dossier du classeur central. */
+  lost: boolean;
+}
+
+/** Où les nouveaux projets sont créés ; réservé aux administrateurs de l'application. */
+export function getProjectsFolder(): ProjectsFolderInfo {
+  const { centralId } = adminRegistry();
+  const chosen = storedFolder(PROJECTS_FOLDER_KEY);
+  const lost = !chosen && !!PropertiesService.getScriptProperties().getProperty(PROJECTS_FOLDER_KEY);
+  const folder = chosen || parentFolder(centralId);
+  return { url: folder ? folder.getUrl() : '', name: folder ? folder.getName() : '', custom: !!chosen, lost };
+}
+
+/**
+ * Crée les prochains classeurs projet dans un autre dossier (lien collé), ou,
+ * lien vide, revient au dossier du classeur central. Les classeurs existants
+ * ne bougent pas. Réservé aux administrateurs de l'application.
+ */
+export function setProjectsFolder(link: unknown): ProjectsFolderInfo {
+  adminRegistry();
+  const props = PropertiesService.getScriptProperties();
+  if (!String(link || '').trim()) props.setProperty(PROJECTS_FOLDER_KEY, '');
+  else props.setProperty(PROJECTS_FOLDER_KEY, openFolderLink(link).getId());
+  return getProjectsFolder();
 }
 
 /** Oublie ce que le cache sait d'un classeur projet réécrit en dehors de l'app (restauration). */

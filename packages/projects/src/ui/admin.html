@@ -55,6 +55,13 @@
         <span id="newProjectColor" class="color-picker"></span>
         <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
       </form>
+      <p class="admin-hint"><span data-i18n="admin.projectsFolder"></span> <a id="projectsFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
+      <p id="projectsFolderLost" class="admin-hint admin-bad" data-i18n="admin.projectsFolderLost" hidden></p>
+      <form id="projectsFolderForm" class="admin-form">
+        <input id="projectsFolderInput" type="text" data-i18n-placeholder="admin.projectsFolderPlaceholder">
+        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
+      </form>
+      <p class="admin-hint" data-i18n="admin.projectsFolderHint"></p>
     </section>
 
     <!-- Un projet : membres, tags, champs personnalisés et jours travaillés, en sections repliables. -->
