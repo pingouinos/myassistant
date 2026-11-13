@@ -14,6 +14,7 @@ packages/
 └── projects/    # la webapp : Kanban, Gantt, Activité, Google Tasks (D-030)
 scripts/         # outillage Node local : modèles xlsx, jeu de démo
 templates/       # classeurs .xlsx vides de projects (npm run templates)
+docs/            # guide d'administration (PDF, en anglais) et sa source
 ```
 
 ## Démarrage
@@ -36,5 +37,7 @@ npm run build        # produit packages/projects/dist/projects.gs
 **Règle absolue : le flux est à sens unique.** Ne jamais modifier le code directement dans l'éditeur Apps Script : le prochain collage l'écraserait. Un correctif se fait dans le repo, puis se recompile et se recolle.
 
 Le seul réglage, l'ID du classeur central (`DATA_SPREADSHEET_ID`), est posé par le bouton d'installation de l'app au premier lancement.
+
+Guide d'administration complet (en anglais) : [docs/admin-guide/MyAssistant-Admin-Guide.pdf](docs/admin-guide/MyAssistant-Admin-Guide.pdf).
 
 Suivi des tâches restantes : les [issues ouvertes](https://github.com/pingouinos/myassistant/issues) du dépôt.
