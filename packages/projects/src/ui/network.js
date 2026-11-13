@@ -54,6 +54,8 @@
   // d'un cadre au-dessus de son contenu, marge par niveau d'emboîtement, demi-taille d'un nœud.
   var GROUP_HEAD = 34;
   var GROUP_PAD = 14;
+  // Niveaux de regroupement proposés : l'arbre a 6 niveaux, donc 5 de tâches parentes au plus.
+  var MAX_GROUP_DEPTH = 5;
   var NODE_HALF_WIDTH = 105;
   var NODE_HALF_HEIGHT = 36;
 
@@ -72,7 +74,7 @@
       groupNone: 'Aucun',
       group1: 'Niveau 1',
       group2: 'Niveaux 1 et 2',
-      group3: 'Niveaux 1 à 3',
+      groupN: 'Niveaux 1 à {n}',
       layoutFree: 'Libre',
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affiché en image PNG',
@@ -126,7 +128,7 @@
       groupNone: 'None',
       group1: 'Level 1',
       group2: 'Levels 1 and 2',
-      group3: 'Levels 1 to 3',
+      groupN: 'Levels 1 to {n}',
       layoutFree: 'Free',
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
@@ -395,7 +397,7 @@
     };
 
     var groups = [];
-    var groupDepth = Math.max(0, Math.min(3, Math.round(Number(opts && opts.groupDepth) || 0)));
+    var groupDepth = Math.max(0, Math.min(MAX_GROUP_DEPTH, Math.round(Number(opts && opts.groupDepth) || 0)));
     var allShown = linked.concat(loose).map(function (r) { return r.id; });
     if (!groupDepth) {
       placeRows(allShown, 0, 1); // une ligne vide avant les tâches sans lien, rangées à part
@@ -427,13 +429,19 @@
         keys.sort(function (a, b) { return minOrder(chunks[a]) - minOrder(chunks[b]); });
         var cursor = top;
         var bottom = top;
+        var prevInner = 0;
         keys.forEach(function (key, i) {
-          if (i) cursor = bottom + ROW_HEIGHT + 2 * GROUP_PAD * (groupDepth - d); // sous la bande précédente, cadres compris
-          if (!key) { bottom = layout(chunks[key], groupDepth, cursor); return; }
+          // Sous la bande précédente, son cadre et ses cadres emboîtés compris.
+          if (i) cursor = bottom + ROW_HEIGHT + 2 * GROUP_PAD * (prevInner + 1);
+          if (!key) { bottom = layout(chunks[key], groupDepth, cursor); prevInner = 0; return; }
           var group = { id: key, title: byId[key].text, depth: d, color: byId[key].color || '', members: chunks[key], top: cursor };
-          groups.push(group);
+          var first = groups.push(group);
           bottom = layout(chunks[key], d + 1, cursor + GROUP_HEAD);
           group.bottom = bottom;
+          // Marge selon les cadres réellement emboîtés dedans, pas selon le réglage :
+          // un lot sans sous-lot garde un cadre serré même en « Niveaux 1 à 5 ».
+          group.inner = groups.slice(first).reduce(function (m, x) { return Math.max(m, x.depth - d); }, 0);
+          prevInner = group.inner;
         });
         return bottom;
       };
@@ -443,7 +451,7 @@
       var xs = {};
       nodes.forEach(function (n) { xs[n.id] = n.x; });
       groups.forEach(function (g) {
-        var inner = groupDepth - g.depth;
+        var inner = g.inner + 1; // une marge, plus une par cadre emboîté dedans
         var minX = Math.min.apply(null, g.members.map(function (id) { return xs[id]; }));
         var maxX = Math.max.apply(null, g.members.map(function (id) { return xs[id]; }));
         var pad = NODE_HALF_WIDTH + GROUP_PAD * inner;
@@ -723,7 +731,7 @@
           '</label>' +
           '<label class="pg-color-by" data-pn-group-label title="' + esc(translate(opts.lang, 'groupTitle')) + '">' + esc(translate(opts.lang, 'group')) +
             '<select data-pn-group>' +
-              ['groupNone', 'group1', 'group2', 'group3'].map(function (k, i) { return '<option value="' + i + '">' + esc(translate(opts.lang, k)) + '</option>'; }).join('') +
+              groupOptions(opts.lang) +
             '</select>' +
           '</label>' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="export" title="' + esc(translate(opts.lang, 'exportTitle')) + '">⤓ ' + esc(translate(opts.lang, 'exportPng')) + '</button>' +
@@ -808,7 +816,17 @@
   function readGroup() {
     var v = 0;
     try { v = Number(window.localStorage.getItem(GROUP_KEY)) || 0; } catch (e) { v = 0; }
-    return v >= 0 && v <= 3 ? Math.round(v) : 0;
+    return v >= 0 && v <= MAX_GROUP_DEPTH ? Math.round(v) : 0;
+  }
+
+  /** Options du select « Regrouper » : Aucun, Niveau 1, Niveaux 1 et 2, Niveaux 1 à n… */
+  function groupOptions(lang) {
+    var out = [];
+    for (var i = 0; i <= MAX_GROUP_DEPTH; i++) {
+      var key = i === 0 ? 'groupNone' : i === 1 ? 'group1' : i === 2 ? 'group2' : 'groupN';
+      out.push('<option value="' + i + '">' + esc(translate(lang, key, { n: i })) + '</option>');
+    }
+    return out.join('');
   }
 
   /** En disposition Libre, la physique place les nœuds : pas de bandes. */
@@ -829,7 +847,7 @@
       ctx.save();
       ctx.beginPath();
       roundedRect(ctx, g.x, g.y, g.width, g.height, 10);
-      ctx.globalAlpha = drop ? 0.14 : g.depth === 1 ? 0.07 : 0.06;
+      ctx.globalAlpha = drop ? 0.14 : g.depth === 1 ? 0.07 : g.depth === 2 ? 0.06 : 0.04; // 5 cadres emboîtés restent clairs
       ctx.fillStyle = color;
       ctx.fill();
       ctx.globalAlpha = drop ? 1 : 0.6;
@@ -839,7 +857,7 @@
       ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.setLineDash([]);
-      ctx.font = '600 ' + (g.depth === 1 ? 14 : 13) + 'px ' + FONT;
+      ctx.font = (g.depth > 2 ? '500 ' : '600 ') + (g.depth === 1 ? 14 : g.depth === 2 ? 13 : 12) + 'px ' + FONT;
       ctx.fillStyle = '#172b4d';
       ctx.textBaseline = 'middle';
       var text = fitText(ctx, g.title, g.width - 24);
