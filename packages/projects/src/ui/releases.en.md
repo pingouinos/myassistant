@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 13 November 2026
 
+- **Workload**: a new tab showing, week by week, each person's load on the project against their capacity (red above 100 %). Enter the **Effort** in days on a task's card; a project admin sets each person's capacity in % (for example 50 % for someone half-time on the project). Tasks without effort are counted apart. (#319)
 - **Automatic project code**: in New project, leave the code empty and the project is numbered PRJ-00001, PRJ-00002…; typing your own code still works. (#318)
 - **Projects folder**: now set in Administration › Settings; on "New project", **Change folder for this project** stores one project elsewhere without changing the default folder. (#317)
 - **Projects folder**: in Administration › New project, the admin chooses the Drive folder where new projects are created (by default, the central workbook's folder). (#316)
