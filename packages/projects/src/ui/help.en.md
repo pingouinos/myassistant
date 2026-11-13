@@ -68,7 +68,7 @@ A card is a task of the project. Cards nest up to **six levels** (for example lo
 
 ### A card's details
 
-Clicking a card opens its details: the fields on the left, the **Activity** on the right. The properties (status, dates, planning, tags, owners, priority, type, effort, progress) are laid out in two columns. An empty section (custom fields, subtasks, dependencies, recurrence, links) stays folded: an **Add…** action under the description opens it.
+Clicking a card opens its details: the fields on the left, the **Activity** on the right. The properties (status, dates, planning, tags, owners, priority, type, progress) are laid out in two columns. An empty section (custom fields, subtasks, effort, dependencies, recurrence, links) stays folded: an **Add…** action under the description opens it.
 
 | Field | Use |
 |---|---|
@@ -82,7 +82,7 @@ Clicking a card opens its details: the fields on the left, the **Activity** on t
 | Parent card | **Move…** link next to the card's path, at the top of the card: moves the card (and its subtasks) under another one. Only parents that keep the branch within six levels are offered. |
 | Recurrence | **Repeat the task**, or **Repeat…** in the dates calendar: repeats the task (see [Recurring tasks](#recurring-tasks)). |
 | Type | One or more types to qualify the card. |
-| Effort | Estimated work in person-days (for example 2.5), optional. The [Workload](#workload) view spreads it over the task's working days and between its owners. |
+| Effort | Collapsible section, opened by **Add effort**: one row per owner with their **assignment** in % and their **work** in days. Work = the task's working days × assignment; change one, the other follows. With nothing entered, an owner is at 100 % on a task in the plan, and at 0 % on an action out of the plan. See [Workload](#workload). |
 | Planning | **In the plan** chip: shows the card in the Gantt and the graph (see [Planning](#planning)). A planned card also has the **Milestone** and **🔒** (locked in the Gantt) chips, and the **Progress** row. |
 | Dependencies | Collapsible section of a planned card, opened by **Add dependencies** (on an unplanned card, the action first puts it on the schedule): its **Predecessors** and **Successors**, to add, edit or delete (see [Dependencies](#dependencies)). |
 | Custom fields | The project's own fields, one per row: name on the left, value on the right. The section collapses, "Hide empty" hides fields with no value (remembered by the browser), and the **+** lets a project admin create a field without leaving the card. The **×** shown on hover removes that field from the card (its value is cleared); **Show a field…** brings it back. A card created from a template only shows the template's fields. |
@@ -362,13 +362,13 @@ The **Timeline** view shows the project as a tree of branches, in one picture fo
 The **Workload** view shows, on this project only, how much work each person has per week, compared with what they can give to it. It follows the search and the advanced search. It never moves a date.
 
 - One row per **owner**, plus **No owner** for tasks without one; one column per week (number and Monday), over 12 weeks from the current one. **‹ Earlier** and **Later ›** shift by 4 weeks, **This week** goes back to the start.
-- Each cell adds up the **effort** (in days) of the person's tasks that week. A task's effort is spread evenly over its working days, between its start and end (or the single day of its due date), then evenly between its owners. A 10-day task over two weeks with two owners weighs 2.5 days a week for each.
+- Each cell adds up the person's **work** (in days) that week: each working day of a task, between its start and end (or the single day of its due date), weighs the owner's **assignment**, entered in the card's **Effort** section. With nothing entered, a task **in the plan** counts 100 % for each of its owners. A two-week task where Alice is at 50 % weighs 2.5 days a week for her.
 - The colour compares with the person's **capacity**: blue up to 80 %, yellow from 80 to 100 %, red beyond. Capacity is the week's working days × the percentage in the **Capacity** column (100 % by default). A project admin clicks that percentage to change it, for example 50 % for someone half-time on the project.
-- **+n** counts the cell's tasks **with no effort entered**: they keep the person busy but weigh nothing in the total.
+- **+n** counts **actions out of the plan with no assignment**: they keep the person busy but weigh nothing until they get a % or days. An older card that only had an effort in days sees it split evenly between its owners.
 - Only tasks **without subtasks** count (a parent task's effort is ignored), not done, and not milestones. For a recurring series, its occurrences count.
-- **Overdue** gathers tasks whose end has passed without being done; **Unscheduled**, those with no date at all.
-- Clicking a cell lists its tasks with each one's share; clicking a task opens its card.
-- The view sees neither other projects nor leave. To block leave, create a "Leave" task given to the person, with the matching effort.
+- **Overdue** gathers tasks whose end has passed without being done; **Unscheduled**, those with no date at all (without dates, a % gives no days).
+- Clicking a cell lists its tasks with each one's assignment and work; clicking a task opens its card.
+- The view sees neither other projects nor leave. To block leave, create a "Leave" task in the plan given to the person, over the days off.
 
 ## Recurring tasks
 

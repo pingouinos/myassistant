@@ -68,6 +68,11 @@ export interface TaskEntity extends Entity {
   watchers: OwnerPerson[] | null;
   /** Charge estimée en jours-personne, répartie sur les jours travaillés de la tâche (vue « Charge ») ; vide = non estimée. */
   effort: number | null;
+  /**
+   * Affectations à la MS Project : { clé du porteur (e-mail ou nom, en minuscules): % } (model/capacity.ts › personKey).
+   * Un porteur absent prend le défaut : 100 % au planning, 0 % hors planning. Remplace `effort`, gardée pour les anciennes cartes.
+   */
+  assignments: Record<string, number> | null;
   createdBy: string;
   updatedBy: string;
 }
@@ -106,6 +111,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   activeFields: { column: 'activeFields', type: 'stringArray', autoCreate: true },
   watchers: { column: 'watchers', type: 'json', autoCreate: true },
   effort: { column: 'effort', type: 'number', autoCreate: true },
+  assignments: { column: 'assignments', type: 'json', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
@@ -124,8 +130,10 @@ export interface TaskPayload {
   owners: OwnerPerson[];
   /** Observateurs, prévenus à la clôture de la carte. */
   watchers: OwnerPerson[];
-  /** Charge estimée en jours-personne ; null = non estimée. */
+  /** Ancienne charge estimée en jours-personne (avant les affectations) ; null = non estimée. */
   effort: number | null;
+  /** % d'affectation saisis par porteur ; un porteur absent prend le défaut. */
+  assignments: Record<string, number>;
   tags: string[];
   inPlanning: boolean;
   start: string;
@@ -197,6 +205,22 @@ export function effortOf(v: unknown): number | null {
   return isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null;
 }
 
+export const MAX_ASSIGNMENT = 200;
+
+/** Affectations lues ou saisies : clés en minuscules, % entre 0 et 200 au dixième ; le reste est écarté. */
+export function cleanAssignments(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  Object.keys(v as Record<string, unknown>).forEach(k => {
+    const key = String(k).trim().toLowerCase();
+    const raw = (v as Record<string, unknown>)[k];
+    if (!key || raw === null || raw === undefined || String(raw).trim() === '') return;
+    const n = Number(String(raw).trim().replace(',', '.'));
+    if (isFinite(n) && n >= 0 && n <= MAX_ASSIGNMENT) out[key] = Math.round(n * 10) / 10;
+  });
+  return out;
+}
+
 const num = (v: unknown, fallback = 0): number => (v === null || v === undefined || String(v) === '' || isNaN(Number(v)) ? fallback : Number(v));
 
 export function toPayload(e: TaskEntity): TaskPayload {
@@ -210,6 +234,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     owners: ownersOf(e),
     watchers: cleanOwners(e.watchers || []),
     effort: effortOf(e.effort),
+    assignments: cleanAssignments(e.assignments),
     tags: e.tags || [],
     inPlanning: !!e.inPlanning,
     start: normalizeDueDate(e.start),
@@ -279,6 +304,14 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
     if (effort === null && raw !== null && raw !== undefined && String(raw).trim() !== '') throw new Error('La charge doit être un nombre de jours positif.');
     patch.effort = effort;
   }
+  if (has('assignments')) {
+    const raw = (input.assignments || {}) as Record<string, unknown>;
+    const clean = cleanAssignments(raw);
+    if (Object.keys(raw).some(k => String(raw[k] === null || raw[k] === undefined ? '' : raw[k]).trim() !== '' && clean[String(k).trim().toLowerCase()] === undefined)) {
+      throw new Error(`L'affectation est un pourcentage entre 0 et ${MAX_ASSIGNMENT}.`);
+    }
+    patch.assignments = Object.keys(clean).length ? clean : null;
+  }
   if (has('tags')) patch.tags = (input.tags || []).map(t => String(t).trim()).filter(Boolean);
   if (has('start')) patch.start = isoOrEmpty(input.start);
   if (has('end')) patch.end = isoOrEmpty(input.end);
@@ -304,7 +337,7 @@ export function withPlannedDeadline(patch: Partial<TaskEntity>, planned: boolean
 }
 
 /** Champs dont un changement s'inscrit dans l'Activité de la carte. */
-export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked', 'effort'];
+export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked'];
 
 export interface FieldChange {
   field: string;

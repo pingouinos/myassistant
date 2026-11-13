@@ -18,10 +18,12 @@
 //   un jalon ni la règle d'une série (ses occurrences, elles, comptent) ;
 // - dates d'une tâche : son début et sa fin ; à défaut, son échéance (un seul
 //   jour). Sans aucune date : colonne « Non planifiées » ;
-// - la charge se répartit à parts égales sur les jours travaillés du projet
-//   entre le début et la fin, puis à parts égales entre les responsables. Une
-//   tâche sans responsable va sur la ligne « Sans responsable » ;
-// - une tâche sans charge saisie est comptée à part (« +n ») ;
+// - affectations à la MS Project : chaque jour travaillé de la tâche pèse,
+//   pour chaque porteur, son % d'affectation (colonne `assignments`). Sans %
+//   saisi : 100 % pour une tâche au planning, rien hors planning (« +n ») ;
+//   une ancienne carte avec seulement une charge en jours (`effort`) la voit
+//   répartie à parts égales. Une tâche sans porteur va sur « Sans responsable » ;
+// - sans dates, un % ne donne pas de jours : la tâche est listée sans charge ;
 // - capacité d'une semaine : jours travaillés de la semaine × % de la personne
 //   (100 % par défaut, réglé par l'admin du projet) ;
 // - une tâche dont la fin tombe avant la semaine en cours va dans « En retard » ;
@@ -75,6 +77,20 @@
     if (v === null || v === undefined || v === '') return null;
     var n = Number(v);
     return isFinite(n) && n >= 0 ? n : null;
+  }
+
+  /**
+   * % d'affectation d'un porteur sur une tâche, à la MS Project : celui saisi ;
+   * sinon, pour une ancienne carte, sa charge en jours répartie à parts égales ;
+   * sinon 100 % au planning. Hors planning sans saisie : null (non estimée).
+   */
+  function assignmentOf(task, key, owners, days) {
+    var a = task.assignments || {};
+    if (key && a[key] !== undefined && a[key] !== null && a[key] !== '') return Number(a[key]);
+    var hasAny = Object.keys(a).length > 0;
+    var effort = effortOf(task);
+    if (!hasAny && effort !== null && days > 0) return effort / days / owners * 100;
+    return task.inPlanning ? 100 : null;
   }
 
   /** Début et fin d'une tâche pour la charge ; null sans aucune date. */
@@ -136,11 +152,11 @@
       return people[key];
     }
 
-    function add(cell, task, share, estimated) {
+    function add(cell, task, share, estimated, pct) {
       var hit = null;
       for (var i = 0; i < cell.items.length; i++) if (cell.items[i].id === task.id) { hit = cell.items[i]; break; }
       if (!hit) {
-        hit = { id: task.id, title: task.title, start: task.start || '', end: task.end || task.due || '', share: estimated ? 0 : null };
+        hit = { id: task.id, title: task.title, start: task.start || '', end: task.end || task.due || '', share: estimated ? 0 : null, pct: pct === undefined ? null : pct };
         cell.items.push(hit);
         if (!estimated) cell.unestimated++;
       }
@@ -155,33 +171,37 @@
       if (keep && !keep[t.id]) return;
       var owners = (t.owners || []).filter(function (p) { return personKey(p); });
       var rows = owners.length ? owners.map(row) : [row(null)];
-      var effort = effortOf(t);
-      var estimated = effort !== null;
       var span = spanOf(t);
+      var si = span ? cal.startIdx(span.start) : null;
+      var ei = span ? cal.endIdx(span.end) : null;
+      // Que des jours chômés (une tâche posée un samedi) : le jour travaillé suivant.
+      if (span && ei < si) ei = si;
+      var days = span ? ei - si + 1 : 0;
+      var pcts = rows.map(function (r) { return assignmentOf(t, r.key, rows.length, days); });
       if (!span) {
-        rows.forEach(function (r) { add(r.unplanned, t, estimated ? effort / rows.length : 0, estimated); });
+        // Sans dates, un % ne donne pas de jours : seule une ancienne charge saisie compte.
+        var effort = effortOf(t);
+        rows.forEach(function (r) { add(r.unplanned, t, effort === null ? 0 : effort / rows.length, effort !== null); });
         return;
       }
       if (span.end < thisMonday) {
-        rows.forEach(function (r) { add(r.overdue, t, estimated ? effort / rows.length : 0, estimated); });
+        rows.forEach(function (r, k) { add(r.overdue, t, pcts[k] === null ? 0 : days * pcts[k] / 100, pcts[k] !== null, pcts[k]); });
         return;
       }
       if (span.end < firstMonday || span.start > lastDay) return;
-      var si = cal.startIdx(span.start);
-      var ei = cal.endIdx(span.end);
-      // Que des jours chômés (une tâche posée un samedi) : le jour travaillé suivant.
-      if (ei < si) ei = si;
-      var perDay = estimated ? effort / (ei - si + 1) / rows.length : 0;
       var touched = {};
       for (var i = si; i <= ei; i++) {
         var day = cal.fromIdx(i);
         if (day > lastDay) break;
         var wi = weekIndex[mondayOf(day)];
         if (wi === undefined) continue;
-        touched[wi] = (touched[wi] || 0) + perDay;
+        touched[wi] = (touched[wi] || 0) + 1;
       }
       Object.keys(touched).forEach(function (k) {
-        rows.forEach(function (r) { add(r.cells[Number(k)], t, touched[k], estimated); });
+        rows.forEach(function (r, j) {
+          var pct = pcts[j];
+          add(r.cells[Number(k)], t, pct === null ? 0 : touched[k] * pct / 100, pct !== null, pct);
+        });
       });
     });
 
@@ -209,7 +229,7 @@
     return r > 1.0001 ? 'over' : r > 0.8 ? 'full' : 'ok';
   }
 
-  root.ProjectsWorkloadMap = { compute: compute, level: level, mondayOf: mondayOf, isoWeek: isoWeek, personKey: personKey };
+  root.ProjectsWorkloadMap = { compute: compute, assignmentOf: assignmentOf, level: level, mondayOf: mondayOf, isoWeek: isoWeek, personKey: personKey };
 
   // ======================================================================
   // Affichage.
@@ -227,7 +247,7 @@
       today: 'Cette semaine',
       week: 'S{n}',
       days: '{n} j',
-      unestimated: '{n} tâche(s) sans charge',
+      unestimated: '{n} tâche(s) sans affectation',
       cellTitle: '{effort} j sur {cap} j de capacité',
       empty: 'Aucune tâche à afficher : il faut des tâches non terminées, sans sous-tâche, avec un responsable ou des dates.',
       capacityTitle: 'Part de ses jours travaillés consacrée au projet',
@@ -236,13 +256,13 @@
       detailWeek: '{name} — semaine {n} (du {from} au {to}) : {effort} j sur {cap} j',
       detailOverdue: '{name} — tâches en retard (fin passée, pas terminées)',
       detailUnplanned: '{name} — tâches sans dates',
-      noEffort: 'sans charge',
+      noEffort: 'sans affectation',
       close: 'Fermer',
       legendOk: 'jusqu\'à 80 %',
       legendFull: '80 à 100 %',
       legendOver: 'surcharge',
-      legendPlus: 'tâches sans charge saisie',
-      hint: 'Saisis la charge (en jours) dans la fiche de chaque tâche ; elle se répartit sur ses jours travaillés et entre ses responsables.',
+      legendPlus: 'tâches hors planning sans affectation',
+      hint: 'Chaque jour d\'une tâche pèse le % d\'affectation de chaque porteur (section Effort de la fiche) : 100 % par défaut pour une tâche au planning.',
       saveFailed: 'Capacité non enregistrée : '
     },
     en: {
@@ -256,7 +276,7 @@
       today: 'This week',
       week: 'W{n}',
       days: '{n} d',
-      unestimated: '{n} task(s) without effort',
+      unestimated: '{n} task(s) without assignment',
       cellTitle: '{effort} d out of {cap} d capacity',
       empty: 'Nothing to show: this needs open tasks without subtasks, with an owner or dates.',
       capacityTitle: 'Share of their working days given to the project',
@@ -265,13 +285,13 @@
       detailWeek: '{name} — week {n} ({from} to {to}): {effort} d out of {cap} d',
       detailOverdue: '{name} — overdue tasks (end passed, not done)',
       detailUnplanned: '{name} — tasks without dates',
-      noEffort: 'no effort',
+      noEffort: 'no assignment',
       close: 'Close',
       legendOk: 'up to 80 %',
       legendFull: '80 to 100 %',
       legendOver: 'overload',
-      legendPlus: 'tasks with no effort entered',
-      hint: 'Enter the effort (in days) on each task\'s card; it is spread over its working days and between its owners.',
+      legendPlus: 'unplanned tasks with no assignment',
+      hint: 'Each day of a task weighs each owner\'s assignment % (Effort section of the card): 100 % by default for a task in the plan.',
       saveFailed: 'Capacity not saved: '
     }
   };
@@ -438,6 +458,7 @@
       var dates = it.start && it.end && it.start !== it.end ? shortDate(it.start) + ' → ' + shortDate(it.end) : shortDate(it.end || it.start);
       return '<li><a href="#" class="wl-task" data-wl-task="' + esc(it.id) + '">' + esc(it.title) + '</a>' +
         '<span class="wl-dates">' + esc(dates) + '</span>' +
+        '<span class="wl-pct">' + (it.pct === null || it.pct === undefined ? '' : esc(num(it.pct) + ' %')) + '</span>' +
         '<span class="wl-share' + (it.share === null ? ' wl-none' : '') + '">' + esc(it.share === null ? tr('noEffort') : tr('days', { n: num(it.share) })) + '</span></li>';
     }).join('');
     return '<div class="wl-detail"><div class="wl-detail-head"><strong>' + esc(title) + '</strong>' +

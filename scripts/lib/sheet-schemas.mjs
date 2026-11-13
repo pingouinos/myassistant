@@ -20,7 +20,7 @@ export const PROJECT_SHEETS_SPEC = [
   ['Tasks', [
     'id', 'parentId', 'title', 'description', 'state', 'priority', 'owner', 'ownerPeople', 'tags', 'inPlanning', 'start', 'end', 'due',
     'progress', 'order', 'dependencies', 'milestone', 'locked', 'type', 'frequency', 'recurrence', 'source', 'sourceId', 'sourceUrl', 'tasksAccount', 'links',
-    'customFields', 'template', 'activeFields', 'watchers', 'effort', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'status'
+    'customFields', 'template', 'activeFields', 'watchers', 'effort', 'assignments', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt', 'status'
   ]],
   ['Members', ['Email', 'Role', 'Updated At', 'Updated By']],
   ['Tags', ['ID', 'Name', 'Color', 'Gmail Label ID']],

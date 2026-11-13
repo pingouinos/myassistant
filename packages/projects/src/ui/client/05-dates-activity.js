@@ -131,6 +131,7 @@ function renderDates() {
   btn.disabled = document.getElementById('inputStart').disabled;
   if (btn.disabled) closeDatePop();
   renderDatePop();
+  renderEffort();
 }
 
 function renderDatePop() {

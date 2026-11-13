@@ -802,7 +802,8 @@ function wireEvents() {
   });
   document.getElementById('btnAddComment').addEventListener('click', addComment);
   document.querySelectorAll('#addActions [data-add]').forEach(btn => btn.addEventListener('click', () =>
-    revealSection({ fields: 'fields', subtask: 'subtasks', deps: 'deps', link: 'links', repeat: 'recurrence' }[btn.dataset.add])));
+    revealSection({ fields: 'fields', subtask: 'subtasks', deps: 'deps', link: 'links', repeat: 'recurrence', effort: 'effort' }[btn.dataset.add])));
+  wireEffort();
   document.getElementById('btnMoveTask').addEventListener('click', () => {
     const row = document.getElementById('parentRow');
     row.hidden = !row.hidden;
