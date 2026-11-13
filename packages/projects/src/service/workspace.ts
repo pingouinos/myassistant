@@ -437,11 +437,17 @@ export function getProject(code: unknown): ProjectInfo {
   return info(openProject(code));
 }
 
-export interface ProjectInput { code: unknown; name: unknown; color?: unknown }
+export interface ProjectInput {
+  code: unknown;
+  name: unknown;
+  color?: unknown;
+  /** Lien d'un dossier Drive pour ce projet seulement ; vide : le dossier par défaut des projets. */
+  folder?: unknown;
+}
 
 /**
- * Crée le classeur d'un projet dans le dossier des projets choisi par
- * l'administrateur, à défaut à côté du classeur central (même dossier, donc
+ * Crée le classeur d'un projet dans le dossier donné pour lui, sinon dans le
+ * dossier par défaut des projets (Paramètres), à défaut à côté du classeur central (même dossier, donc
  * même Drive partagé), l'inscrit au registre, et fait de son créateur
  * le premier admin du projet. Réservé aux administrateurs globaux.
  */
@@ -449,6 +455,8 @@ export function createProject(input: ProjectInput): ProjectInfo {
   const code = normalizeCode(input.code);
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au projet.');
+  // Dossier propre à ce projet : vérifié avant de créer quoi que ce soit.
+  const ownFolder = String(input.folder || '').trim() ? openFolderLink(input.folder) : null;
   const result = withLock(CENTRAL_LOCK, () => {
     const c = central();
     const users = readUsers(c);
@@ -457,7 +465,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
     if (registry.some(r => r.code === code)) throw new Error(`Le code « ${code} » est déjà pris.`);
 
     const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
-    const folder = projectsFolder(c.getId());
+    const folder = ownFolder || projectsFolder(c.getId());
     if (folder) DriveApp.getFileById(ss.getId()).moveTo(folder);
     upgradeWorkbook(ss, { code, name });
     const blankFirst = ss.getSheets().find(s => s.getName() !== '_Meta' && s.getName() !== README_SHEET && PROJECT_SHEETS.every(([n]) => n !== s.getName()));

@@ -140,6 +140,20 @@ describe('workspace', () => {
     expect(setProjectsFolder('')).toMatchObject({ custom: false, lost: false });
   });
 
+  it('can create one project in its own folder, without changing the default', () => {
+    setUpProject();
+    const def = gas.createFolder('MyAssistant_Projects', 'shared-drive-folder');
+    const other = gas.createFolder('Ailleurs', 'root');
+    setProjectsFolder('https://drive.google.com/drive/folders/' + def.id);
+    expect(() => createProject({ code: 'bad', name: 'Bad', folder: 'https://drive.google.com/drive/folders/doesNotExist1' })).toThrow(/ne s'ouvre pas/);
+    expect(book('MyAssistant_Project_BAD')).toBeUndefined();
+    createProject({ code: 'own', name: 'Own', folder: 'https://drive.google.com/drive/folders/' + other.id });
+    expect(book('MyAssistant_Project_OWN').parent).toBe(other.id);
+    createProject({ code: 'next', name: 'Next', folder: '' });
+    expect(book('MyAssistant_Project_NEXT').parent).toBe(def.id);
+    expect(getProjectsFolder()).toMatchObject({ name: 'MyAssistant_Projects', custom: true });
+  });
+
   it('shows each user only the projects they belong to', () => {
     setUpProject();
     gas.as(PAUL);

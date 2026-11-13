@@ -105,10 +105,15 @@ const STRINGS = {
     'admin.backupOn': 'Sauvegarde automatique : chaque nuit vers {hour} h, par le compte {owner}.',
     'admin.backupOnMine': 'Sauvegarde automatique : chaque nuit vers {hour} h, par ton compte.',
     'admin.backupOff': 'Sauvegarde automatique : coupée.',
+    'admin.settings': 'Paramètres',
+    'admin.projectsFolderTitle': 'Dossier des nouveaux projets',
+    'admin.newProjectFolder': 'Classeur créé dans :',
+    'admin.newProjectFolderChange': 'Changer de dossier pour ce projet',
+    'admin.newProjectFolderPlaceholder': 'Lien d\'un dossier Drive pour ce projet (vide : dossier par défaut)',
     'admin.projectsFolder': 'Les nouveaux projets sont créés dans :',
     'admin.projectsFolderPlaceholder': 'Lien d\'un dossier Drive (vide : dossier du classeur central)',
     'admin.projectsFolderLost': 'Le dossier choisi ne s\'ouvre plus avec ton compte : les projets sont créés à côté du classeur central.',
-    'admin.projectsFolderHint': 'Par défaut, le dossier du classeur central. Les projets existants ne bougent pas : tu peux les déplacer dans Drive, leurs liens et leurs partages restent valables (dans un Drive partagé, seuls les gestionnaires peuvent déplacer).',
+    'admin.projectsFolderHint': 'Dossier par défaut de chaque nouveau projet ; « Nouveau projet » permet d\'en choisir un autre pour un projet donné. Vide : le dossier du classeur central. Les projets existants ne bougent pas : tu peux les déplacer dans Drive, leurs liens et leurs partages restent valables (dans un Drive partagé, seuls les gestionnaires peuvent déplacer).',
     'admin.backupFolder': 'Dossier des sauvegardes :',
     'admin.backupFolderNone': 'créé à côté du classeur central à la première sauvegarde',
     'admin.backupFolderPlaceholder': 'Lien d\'un autre dossier Drive (vide : à côté du classeur central)',
@@ -241,10 +246,15 @@ const STRINGS = {
     'admin.backupOn': 'Automatic backup: every night around {hour}:00, by the account {owner}.',
     'admin.backupOnMine': 'Automatic backup: every night around {hour}:00, by your account.',
     'admin.backupOff': 'Automatic backup: off.',
+    'admin.settings': 'Settings',
+    'admin.projectsFolderTitle': 'Folder for new projects',
+    'admin.newProjectFolder': 'Workbook created in:',
+    'admin.newProjectFolderChange': 'Change folder for this project',
+    'admin.newProjectFolderPlaceholder': 'Link to a Drive folder for this project (empty: default folder)',
     'admin.projectsFolder': 'New projects are created in:',
     'admin.projectsFolderPlaceholder': 'Link to a Drive folder (empty: the central workbook\'s folder)',
     'admin.projectsFolderLost': 'The chosen folder no longer opens with your account: projects are created next to the central workbook.',
-    'admin.projectsFolderHint': 'By default, the central workbook\'s folder. Existing projects do not move: you can move them in Drive, their links and sharing stay valid (in a shared drive, only managers can move files).',
+    'admin.projectsFolderHint': 'Default folder for every new project; "New project" lets you pick another one for a given project. Empty: the central workbook\'s folder. Existing projects do not move: you can move them in Drive, their links and sharing stay valid (in a shared drive, only managers can move files).',
     'admin.backupFolder': 'Backup folder:',
     'admin.backupFolderNone': 'created next to the central workbook on the first backup',
     'admin.backupFolderPlaceholder': 'Link to another Drive folder (empty: next to the central workbook)',
@@ -470,14 +480,14 @@ function showAuthMissing(s) {
 let currentView = '';
 function showView(name) {
   currentView = name;
-  ['newProject', 'project', 'users', 'workbooks', 'backups', 'empty'].forEach(v => {
+  ['newProject', 'project', 'users', 'workbooks', 'backups', 'settings', 'empty'].forEach(v => {
     document.getElementById('view' + v.charAt(0).toUpperCase() + v.slice(1)).hidden = v !== name;
   });
   document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');
   if (name !== 'project') { selected = null; renderProjectList(); }
   if (name === 'backups') loadBackups();
-  if (name === 'newProject') loadProjectsFolder();
+  if (name === 'newProject' || name === 'settings') loadProjectsFolder();
 }
 
 function loadProjectsFolder() {
@@ -489,6 +499,16 @@ function renderProjectsFolder(f) {
   link.textContent = f.name || '—';
   if (f.url) link.href = f.url; else link.removeAttribute('href');
   document.getElementById('projectsFolderLost').hidden = !f.lost;
+  const own = document.getElementById('newProjectFolderLink');
+  own.textContent = f.name || '—';
+  if (f.url) own.href = f.url; else own.removeAttribute('href');
+}
+
+function toggleNewProjectFolder() {
+  const box = document.getElementById('newProjectFolderBox');
+  box.hidden = !box.hidden;
+  if (box.hidden) document.getElementById('newProjectFolder').value = '';
+  else document.getElementById('newProjectFolder').focus();
 }
 
 function saveProjectsFolder(e) {
@@ -645,9 +665,11 @@ function createProject(e) {
   const btn = e.target.querySelector('button[type=submit]');
   if (btn.disabled) return;
   setBusy(btn, true);
-  run('createProject', { code, name, color }).then(project => {
+  const folder = document.getElementById('newProjectFolder').value.trim();
+  run('createProject', { code, name, color, folder }).then(project => {
     setBusy(btn, false);
     e.target.reset();
+    document.getElementById('newProjectFolderBox').hidden = true;
     resetNewProjectColor();
     showToast(t('admin.projectCreated', { code: project.code }));
     return run('getSession').then(s => { sessionInfo = s; renderProjectList(); openProject(project.code); });
@@ -1104,6 +1126,7 @@ function wire() {
   document.getElementById('backupScheduleForm').addEventListener('submit', saveBackupSchedule);
   document.getElementById('backupFolderForm').addEventListener('submit', saveBackupFolder);
   document.getElementById('projectsFolderForm').addEventListener('submit', saveProjectsFolder);
+  document.getElementById('btnNewProjectFolder').addEventListener('click', toggleNewProjectFolder);
   document.getElementById('btnBackupNow').addEventListener('click', backupNow);
 }
 

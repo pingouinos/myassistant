@@ -36,6 +36,7 @@
       <button type="button" class="side-item" data-view="users"><span class="side-icon">👤</span><span data-i18n="admin.users"></span></button>
       <button type="button" class="side-item" data-view="workbooks"><span class="side-icon">▦</span><span data-i18n="admin.workbooks"></span></button>
       <button type="button" class="side-item" data-view="backups"><span class="side-icon">⛁</span><span data-i18n="admin.backups"></span></button>
+      <button type="button" class="side-item" data-view="settings"><span class="side-icon">⚙</span><span data-i18n="admin.settings"></span></button>
     </div>
   </nav>
 
@@ -55,13 +56,11 @@
         <span id="newProjectColor" class="color-picker"></span>
         <button type="submit" class="btn-primary" data-i18n="admin.createProject"></button>
       </form>
-      <p class="admin-hint"><span data-i18n="admin.projectsFolder"></span> <a id="projectsFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
-      <p id="projectsFolderLost" class="admin-hint admin-bad" data-i18n="admin.projectsFolderLost" hidden></p>
-      <form id="projectsFolderForm" class="admin-form">
-        <input id="projectsFolderInput" type="text" data-i18n-placeholder="admin.projectsFolderPlaceholder">
-        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
-      </form>
-      <p class="admin-hint" data-i18n="admin.projectsFolderHint"></p>
+      <p class="admin-hint"><span data-i18n="admin.newProjectFolder"></span> <a id="newProjectFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a>
+        <button type="button" class="btn-link" id="btnNewProjectFolder" data-i18n="admin.newProjectFolderChange"></button></p>
+      <p id="newProjectFolderBox" class="admin-form" hidden>
+        <input id="newProjectFolder" type="text" form="newProjectForm" data-i18n-placeholder="admin.newProjectFolderPlaceholder">
+      </p>
     </section>
 
     <!-- Un projet : membres, tags, champs personnalisés et jours travaillés, en sections repliables. -->
@@ -187,6 +186,21 @@
         <thead><tr><th data-i18n="admin.project"></th><th data-i18n="admin.version"></th><th data-i18n="admin.state"></th></tr></thead>
         <tbody id="workbooksBody"></tbody>
       </table>
+    </section>
+
+    <!-- Réglages de l'application : dossier par défaut des nouveaux projets. -->
+    <section id="viewSettings" class="admin-panel admin-view" hidden>
+      <div class="admin-panel-head">
+        <h2 data-i18n="admin.settings"></h2>
+      </div>
+      <h3 class="admin-subtitle" data-i18n="admin.projectsFolderTitle"></h3>
+      <p class="admin-hint"><span data-i18n="admin.projectsFolder"></span> <a id="projectsFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
+      <p id="projectsFolderLost" class="admin-hint admin-bad" data-i18n="admin.projectsFolderLost" hidden></p>
+      <form id="projectsFolderForm" class="admin-form">
+        <input id="projectsFolderInput" type="text" data-i18n-placeholder="admin.projectsFolderPlaceholder">
+        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
+      </form>
+      <p class="admin-hint" data-i18n="admin.projectsFolderHint"></p>
     </section>
 
     <!-- Sauvegarde nocturne de tous les classeurs, et restauration d'un projet. -->
