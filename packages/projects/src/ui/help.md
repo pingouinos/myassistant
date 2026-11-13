@@ -234,7 +234,7 @@ Les réglages d'affichage (zoom, couleur, niveaux, grille) sont retenus dans ton
 
 Pour lier deux tâches, **tire un trait depuis le rond au bout d'une barre** jusqu'au début ou à la fin d'une autre. **Double-clique une flèche** pour choisir son type et son décalage, ou la supprimer.
 
-Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **Dépendances** regroupe les **Prédécesseurs** et les **Successeurs** de la tâche, comme les onglets de MS Project.
+Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont trop petites pour viser : sous les dates, la section repliable **Dépendances** regroupe les **Prédécesseurs** et les **Successeurs** de la tâche.
 
 - Chaque lien s'affiche sur une ligne : la tâche, puis son type et son décalage. **✎** ouvre le type et le décalage pour les modifier, **🗑** supprime ce lien seul.
 - **+** au bout de « Prédécesseurs » ou « Successeurs » ajoute un lien : choisis son type, puis tape une partie du nom de la tâche et choisis-la dans la liste (ou Entrée). Le décalage se règle ensuite avec ✎.
@@ -250,7 +250,7 @@ Tu peux aussi tout faire **depuis la fiche**, pratique quand les barres sont tro
 | Début → fin (DF) | finit au plus tôt au début de la précédente. |
 
 - Le **décalage** se compte en jours travaillés : positif pour une attente, négatif pour un chevauchement.
-- Comme dans MS Project, une tâche liée démarre **dès que possible** : quand une précédente bouge, les suivantes sont recalées d'autant, à durée égale. Un message indique combien de tâches ont été reportées.
+- Une tâche liée démarre **dès que possible** : quand une précédente bouge, les suivantes sont recalées d'autant, à durée égale. Un message indique combien de tâches ont été reportées.
 - Un lien qui créerait une boucle est refusé, comme un lien entre une tâche et sa tâche parente ou ses sous-tâches.
 - Une tâche verrouillée ne bouge pas : si elle commence avant la fin d'une tâche dont elle dépend, elle s'affiche en **conflit** ⚠. Décale-la ou déverrouille-la.
 
@@ -318,7 +318,7 @@ Dans le cadre, un clic sur une barre ouvre la fiche en lecture, et le lien **Ouv
 
 ## Le graphe des dépendances
 
-La vue **Graphe** montre les tâches au planning et leurs liens, comme le diagramme de réseau de MS Project. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.
+La vue **Graphe** montre les tâches au planning et leurs liens, sous forme de diagramme de réseau. On peut y tracer un lien ; on le modifie ou on le retire dans la fiche ou le Gantt.
 
 - Chaque nœud montre le titre, les dates, la durée, le porteur et l'avancement. Les jalons ont leur propre forme. Les tâches parentes sont masquées ; un lien posé sur une tâche parente est dessiné à part.
 - Le **chemin critique** est en rouge, avec le nombre de tâches critiques.
@@ -372,7 +372,7 @@ La vue **Charge** montre, sur ce projet seulement, combien chaque personne a de 
 
 ## Tâches récurrentes
 
-Le champ **Récurrence** d'une carte crée une série, comme dans MS Project : chaque occurrence devient une **sous-tâche datée** (« Titre 1 », « Titre 2 »…).
+Le champ **Récurrence** d'une carte crée une série : chaque occurrence devient une **sous-tâche datée** (« Titre 1 », « Titre 2 »…).
 
 - Rythme : **quotidien** (tous les N jours travaillés), **hebdomadaire** (toutes les N semaines, les jours cochés) ou **mensuel** (tous les N mois).
 - **À partir du** : date de la première occurrence ; **Durée de chaque occurrence** en jours.

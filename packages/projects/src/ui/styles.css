@@ -2416,7 +2416,7 @@ body.embed .view-tabs { display: none; }
 .also-open .pres-av::after { box-shadow: 0 0 0 2px #fff7e6; }
 body.embed .presence, body.embed .stale-bar { display: none; }
 
-/* Section Effort de la fiche : affectations à la MS Project. */
+/* Section Effort de la fiche : affectations des porteurs. */
 .effort-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 4px; }
 .effort-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 2px 4px; }
 .effort-table td { padding: 2px 4px; white-space: nowrap; }
