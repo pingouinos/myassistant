@@ -650,6 +650,9 @@ describe('tasks', () => {
     expect(t.effort).toBe(2.5);
     expect(updateTask(code, t.id, { effort: null } as never).task.effort).toBeNull();
     expect(() => updateTask(code, t.id, { effort: -1 } as never)).toThrow(/nombre de jours positif/);
+    expect(updateTask(code, t.id, { assignments: { 'Paul@Corp.com': 50, ann: '' } } as never).task.assignments).toEqual({ 'paul@corp.com': 50 });
+    expect(updateTask(code, t.id, { assignments: {} } as never).task.assignments).toEqual({});
+    expect(() => updateTask(code, t.id, { assignments: { paul: 250 } } as never)).toThrow(/entre 0 et 200/);
     gas.as(ANN);
     expect(saveProjectSettings(code, { capacity: { 'Paul@X.com': 50, Prestataire: '20' } }).capacity).toEqual({ 'paul@x.com': 50, prestataire: 20 });
     expect(saveProjectSettings(code, { capacity: { prestataire: 100 } }).capacity).toEqual({ 'paul@x.com': 50 });

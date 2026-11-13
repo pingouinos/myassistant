@@ -48,6 +48,7 @@ export function occurrenceOf(
     activeFields: (series.activeFields || []).slice(),
     watchers: series.watchers ? series.watchers.slice() : null,
     effort: series.effort === undefined ? null : series.effort,
+    assignments: series.assignments ? { ...series.assignments } : null,
     createdBy: by,
     updatedBy: by,
     status: 'active'

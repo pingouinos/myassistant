@@ -978,6 +978,12 @@ considérer les autres.
   sous-tâche comptent ; les tâches sans charge sont comptées à part.
 - Capacité par personne en % (100 % par défaut), ligne `capacity` de l'onglet `Settings`
   (`model/capacity.ts`), réglée par les admins du projet.
+- Révisé le même jour (#320), à la demande de Sébastien : affectations à la MS Project.
+  Colonne `assignments` (schéma v13, JSON personne → %), saisie dans une section repliable
+  « Effort » de la fiche (% ⇄ jours). Chaque jour travaillé de la tâche pèse le % du porteur ;
+  sans saisie, 100 % pour une tâche au planning, 0 % pour une action hors planning (sinon cinq
+  actions le même jour feraient 500 %). `effort` n'est plus saisie : une ancienne valeur est
+  lue comme des % égaux entre porteurs, et convertie au prochain enregistrement de la carte.
 - Restent hors périmètre : charge multi-projets (elle demanderait la lecture de tous les
   classeurs, voir la vue portefeuille), congés et calendriers individuels, nivellement
   automatique (il entrerait en conflit avec les verrous, les versions figées et les glissements).

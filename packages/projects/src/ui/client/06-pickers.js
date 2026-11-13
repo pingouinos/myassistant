@@ -2,7 +2,8 @@
 
 const pickers = {
   inputOwner: { containerId: 'inputOwnerPicker', multiple: true, allowNew: true, options: ownerOptions, placeholder: 'placeholder.owner',
-    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml },
+    onQuery: searchOwners, suggest: ownerSuggestionNames, renderOption: ownerOptionHtml, chipHtml: ownerChipHtml, status: ownerStatusHtml,
+    onChange: () => renderEffort() },
   inputWatchers: { containerId: 'inputWatchersPicker', multiple: true, allowNew: false, options: ownerOptions, placeholder: 'placeholder.watchers',
     onQuery: searchOwners, suggest: id => ownerSuggestionNames(id).filter(n => ownerEmails.get(n)), renderOption: ownerOptionHtml, chipHtml: ownerChipHtml,
     status: ownerStatusHtml, onChange: renderFollowButton },

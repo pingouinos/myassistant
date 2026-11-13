@@ -100,6 +100,11 @@ export const UPGRADES: Upgrade[] = [
     version: 12,
     summary: 'Tasks : colonne « effort » (charge estimée en jours, vue « Charge »).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['effort'])
+  },
+  {
+    version: 13,
+    summary: 'Tasks : colonne « assignments » (% d\'affectation de chaque porteur, à la MS Project).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['assignments'])
   }
 ];
 

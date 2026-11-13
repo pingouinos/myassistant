@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import './gantt.js';
 import './workload.js';
 
-interface Item { id: string; share: number | null }
+interface Item { id: string; share: number | null; pct?: number | null }
 interface Cell { effort: number; unestimated: number; items: Item[] }
 interface Person { key: string; name: string; capacityPct: number; capacityDays: number; cells: Cell[]; overdue: Cell; unplanned: Cell; total: number }
 interface Result { weeks: Array<{ start: string; week: number; current: boolean }>; perWeek: number; people: Person[] }
 
 const W = (globalThis as unknown as {
-  ProjectsWorkloadMap: { compute(tasks: unknown[], opts: unknown): Result; level(e: number, c: number): string; mondayOf(d: string): string; isoWeek(d: string): number };
+  ProjectsWorkloadMap: { compute(tasks: unknown[], opts: unknown): Result; level(e: number, c: number): string; assignmentOf(t: unknown, key: string, owners: number, days: number): number | null; mondayOf(d: string): string; isoWeek(d: string): number };
 }).ProjectsWorkloadMap;
 const G = (globalThis as unknown as { ProjectsGanttMap: { workCalendar(d: number[]): unknown } }).ProjectsGanttMap;
 
@@ -94,6 +94,27 @@ describe('workload', () => {
     expect(W.level(1.6, 2)).toBe('ok');
     expect(W.level(2, 2)).toBe('full');
     expect(W.level(2.5, 2)).toBe('over');
+  });
+
+  it('weighs each day by each owner\'s assignment, 100 % by default in the plan', () => {
+    // Du lundi 9 au vendredi 20 : 10 jours travaillés.
+    const r = run([
+      task('Plan', { inPlanning: true, start: '2026-11-09', end: '2026-11-20', owners: [ANA, BOB], assignments: { 'bob@x.com': 20 } }),
+      task('Action', { due: '2026-11-10', owners: [ANA] }),
+      task('Set', { due: '2026-11-11', owners: [ANA], assignments: { 'ana@x.com': 50 } })
+    ]);
+    const ana = person(r, 'ana@x.com');
+    expect(ana.cells[0]).toMatchObject({ effort: 5.5, unestimated: 1 });
+    expect(ana.cells[0].items.find(i => i.id === 'Plan')).toMatchObject({ share: 5, pct: 100 });
+    expect(person(r, 'bob@x.com').cells.map(c => c.effort)).toEqual([1, 1, 0, 0]);
+    expect(person(r, 'bob@x.com').cells[0].items[0]).toMatchObject({ pct: 20 });
+  });
+
+  it('turns an older effort in days into equal shares, unless assignments are set', () => {
+    expect(W.assignmentOf({ effort: 5, assignments: {} }, 'ana@x.com', 2, 5)).toBe(50);
+    expect(W.assignmentOf({ effort: 5, assignments: { 'bob@x.com': 10 }, inPlanning: true }, 'ana@x.com', 2, 5)).toBe(100);
+    expect(W.assignmentOf({ effort: null, assignments: {}, inPlanning: false }, 'ana@x.com', 1, 5)).toBeNull();
+    expect(W.assignmentOf({ effort: null, assignments: { 'ana@x.com': 0 }, inPlanning: true }, 'ana@x.com', 1, 5)).toBe(0);
   });
 
   it('lists people by name, tasks without owner last, and follows the filters', () => {

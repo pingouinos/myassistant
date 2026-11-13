@@ -2415,3 +2415,11 @@ body.embed .view-tabs { display: none; }
 .also-open .pres-av { width: 26px; height: 26px; font-size: 10.5px; }
 .also-open .pres-av::after { box-shadow: 0 0 0 2px #fff7e6; }
 body.embed .presence, body.embed .stale-bar { display: none; }
+
+/* Section Effort de la fiche : affectations à la MS Project. */
+.effort-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 4px; }
+.effort-table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 2px 4px; }
+.effort-table td { padding: 2px 4px; white-space: nowrap; }
+.effort-table td.effort-name { width: 100%; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+.effort-table input { width: 72px; padding: 4px 6px; }
+.effort-total { color: var(--text-muted); font-weight: 400; }

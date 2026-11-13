@@ -79,12 +79,12 @@ function fillTaskForm(task) {
   document.getElementById('inputMilestone').checked = !!task.milestone;
   syncDuration();
   document.getElementById('inputProgress').value = task.progress || 0;
-  document.getElementById('inputEffort').value = task.effort === null || task.effort === undefined ? '' : task.effort;
   document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
   renderCustomFields(task);
   setFormDeps(task);
+  fillEffort(task);
   document.getElementById('btnDeleteTask').hidden = !editing || ro;
   renderTaskMenu(task);
   // Une tâche venue de Google Tasks qui n'a rien à faire dans ce projet : on la retire sans la supprimer dans Google.
@@ -326,7 +326,7 @@ function renderPlanningBox() {
 
 // --- Sections de la fiche : une section vide est repliée en action « Ajouter… » ---
 // Une section montrée le reste jusqu'à la fermeture de la fiche, même vidée entre-temps.
-const revealed = { recurrence: false, deps: false, fields: false, links: false, subtasks: false };
+const revealed = { recurrence: false, deps: false, fields: false, links: false, subtasks: false, effort: false };
 
 function resetSections() {
   Object.keys(revealed).forEach(k => { revealed[k] = false; });
@@ -345,11 +345,13 @@ function syncSections() {
   if (formLinks.length) revealed.links = true;
   if (id && kids(id).length) revealed.subtasks = true;
   if (document.getElementById('inputRecurrence').value) revealed.recurrence = true;
+  if (Object.keys(effortValues).length) revealed.effort = true;
   const show = (elId, visible) => { document.getElementById(elId).hidden = !visible; return visible; };
   const fields = show('customFieldsBox', fieldsAllowed && revealed.fields);
   const deps = show('depsBox', on && revealed.deps);
   const links = show('linksBox', revealed.links);
   const subtasks = show('subtasksBox', revealed.subtasks);
+  const effort = show('effortBox', revealed.effort);
   const repeatAllowed = !document.getElementById('recurrenceGroup').hidden;
   const recurrence = show('recurrenceSection', repeatAllowed && revealed.recurrence);
   const actions = [
@@ -358,6 +360,7 @@ function syncSections() {
     // Hors planning aussi : un lien n'a de sens qu'au Gantt, l'action y met donc la tâche.
     show('actDeps', !ro && !!id && !deps),
     show('actLink', !ro && !links),
+    show('actEffort', !ro && !effort),
     show('actRepeat', !ro && repeatAllowed && !recurrence)
   ];
   document.getElementById('addActions').hidden = !actions.some(Boolean);
@@ -723,11 +726,7 @@ function readTaskForm() {
     milestone: document.getElementById('inputMilestone').checked,
     locked: document.getElementById('inputLocked').checked
   };
-  // Charge : vide = non estimée. Envoyée seulement si elle a changé.
-  const effortText = document.getElementById('inputEffort').value.trim();
-  const effort = effortText === '' ? null : Number(effortText);
-  const before = currentTask && currentTask.effort !== undefined ? currentTask.effort : null;
-  if (effort !== before) input.effort = effort;
+  Object.assign(input, readEffort());
   if (!document.getElementById('inputStart').disabled) {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;
@@ -884,3 +883,106 @@ function wireDuration() {
   document.getElementById('inputEnd').addEventListener('change', syncDuration);
 }
 
+
+// --- Effort : affectations à la MS Project (vue Charge, ui/workload.js) ---------------
+
+/** % saisis dans la fiche, par clé de porteur ; un porteur absent prend le défaut. */
+let effortValues = {};
+/** La carte n'avait qu'une ancienne charge en jours : convertie en %, à effacer à l'enregistrement. */
+let effortLegacy = false;
+
+function effortKey(p) {
+  return String((p && (p.email || p.name)) || '').trim().toLowerCase();
+}
+
+function effortDays() {
+  const { start, end } = formRange();
+  if (!start && !end) return 0;
+  return daysBetween(start || end, end || start);
+}
+
+function effortRound(n) {
+  return Math.round(n * 10) / 10;
+}
+
+function fillEffort(task) {
+  effortValues = Object.assign({}, task.assignments || {});
+  effortLegacy = false;
+  const owners = task.owners || [];
+  if (!Object.keys(effortValues).length && task.effort !== null && task.effort !== undefined && owners.length) {
+    const days = daysBetween(task.start || task.due || task.end, task.end || task.due || task.start);
+    if (days > 0) {
+      owners.forEach(p => { effortValues[effortKey(p)] = effortRound(task.effort / days / owners.length * 100); });
+      effortLegacy = true;
+    }
+  }
+  renderEffort();
+}
+
+/** Ce que le formulaire envoie : les % des porteurs actuels, seulement s'ils ont changé. */
+function readEffort() {
+  const keys = selectedOwners().map(effortKey);
+  const next = {};
+  keys.forEach(k => { if (effortValues[k] !== undefined) next[k] = effortValues[k]; });
+  const before = (currentTask && currentTask.assignments) || {};
+  const same = JSON.stringify(Object.keys(next).sort().map(k => [k, next[k]])) === JSON.stringify(Object.keys(before).sort().map(k => [k, before[k]]));
+  const out = {};
+  if (!same || effortLegacy) out.assignments = next;
+  if (effortLegacy) out.effort = null;
+  return out;
+}
+
+function renderEffort() {
+  const body = document.getElementById('effortRows');
+  if (!body || !pickers.inputOwner.selected) return;
+  const owners = selectedOwners();
+  const days = effortDays();
+  const planned = inPlanningForm();
+  const ro = !canEdit();
+  const fallback = planned ? 100 : null;
+  let total = 0;
+  body.innerHTML = owners.map(p => {
+    const key = effortKey(p);
+    const set = effortValues[key];
+    const pct = set !== undefined ? set : fallback;
+    const work = pct === null ? null : effortRound(days * pct / 100);
+    if (work) total += work;
+    return `<tr data-key="${escapeHtml(key)}"><td class="effort-name">${escapeHtml(p.name)}</td>` +
+      `<td><input type="number" class="effort-pct" min="0" max="200" step="5" value="${set !== undefined ? set : ''}" placeholder="${fallback === null ? '0' : fallback}"${ro ? ' disabled' : ''}> %</td>` +
+      `<td><input type="number" class="effort-days" min="0" step="0.5" value="${set !== undefined && days ? effortRound(days * set / 100) : ''}" placeholder="${work === null ? '0' : work}"${ro || !days ? ' disabled' : ''}> ${escapeHtml(t('effort.unit'))}</td></tr>`;
+  }).join('');
+  document.getElementById('effortTotal').textContent = total ? t('effort.total', { n: String(effortRound(total)).replace('.', currentLang === 'fr' ? ',' : '.') }) : '';
+  document.getElementById('effortHint').textContent = !owners.length ? t('effort.noOwner')
+    : !days ? t('effort.hintNoDates')
+    : t(planned ? 'effort.hintPlanned' : 'effort.hintAction', { days });
+}
+
+function wireEffort() {
+  document.getElementById('effortRows').addEventListener('input', e => {
+    const row = e.target.closest('tr[data-key]');
+    if (!row) return;
+    const key = row.dataset.key;
+    const days = effortDays();
+    const raw = e.target.value.trim();
+    const pctInput = row.querySelector('.effort-pct');
+    const daysInput = row.querySelector('.effort-days');
+    if (raw === '') {
+      delete effortValues[key];
+      (e.target === pctInput ? daysInput : pctInput).value = '';
+    } else if (e.target === pctInput) {
+      effortValues[key] = Math.min(200, Math.max(0, effortRound(Number(raw) || 0)));
+      daysInput.value = days ? effortRound(days * effortValues[key] / 100) : '';
+    } else if (days) {
+      effortValues[key] = Math.min(200, Math.max(0, effortRound((Number(raw) || 0) / days * 100)));
+      pctInput.value = effortValues[key];
+    }
+    let total = 0;
+    const fallback = inPlanningForm() ? 100 : null;
+    selectedOwners().forEach(p => {
+      const v = effortValues[effortKey(p)];
+      const pct = v !== undefined ? v : fallback;
+      if (pct !== null) total += days * pct / 100;
+    });
+    document.getElementById('effortTotal').textContent = total ? t('effort.total', { n: String(effortRound(total)).replace('.', currentLang === 'fr' ? ',' : '.') }) : '';
+  });
+}
