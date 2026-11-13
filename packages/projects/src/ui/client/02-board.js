@@ -593,9 +593,11 @@ function changeState(id, state) {
   const before = task.state;
   task.state = state;
   render();
-  showToast(t('task.moved', { title: task.title, state: t('state.' + state) }));
-  run('updateTask', currentCode, id, { state }, space()).then(res => {
+  const moved = t('task.moved', { title: task.title, state: t('state.' + state) });
+  showToast(moved);
+  runTracked(moved, 'updateTask', currentCode, id, { state }, space()).then(res => {
     const out = unwrapUpdate(res);
+    if (!out.notified || !out.notified.length) showToast(moved, false, undoAction(lastUndoStep));
     patchLocal(out.task);
     refreshRollups();
     render();
@@ -644,11 +646,11 @@ function renderGantt() {
       grid: first.grid,
       // Pas de « Partager » dans un cadre : son lien « Ouvrir dans MyAssistant » en tient lieu.
       shareUrl: EMBED ? null : (settings, embed) => viewUrl('gantt', settings, embed),
-      onUpdate: (id, patch) => ganttWrite(run('updateTask', currentCode, id, patch, space())).then(res => {
+      onUpdate: (id, patch) => ganttWrite(runTracked(undoLabel('undo.edit', id), 'updateTask', currentCode, id, patch, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId, order) => ganttWrite(run('moveTask', currentCode, id, parentId, order, space())).then(() => loadBoard(false)),
+      onMove: (id, parentId, order) => ganttWrite(runTracked(undoLabel('undo.move', id), 'moveTask', currentCode, id, parentId, order, space())).then(() => loadBoard(false)),
       onOpen: id => openTask(id),
       onCreate: parentId => openTaskForCreate({ parentId: parentId || '', origin: 'gantt' }),
       onVersions: openVersions,
@@ -699,11 +701,11 @@ function renderNetwork() {
       lang: currentLang,
       canEdit: canEdit(),
       onOpen: (id, opts) => openTask(id, opts),
-      onLink: (id, deps) => ganttWrite(run('updateTask', currentCode, id, { dependencies: deps }, space())).then(res => {
+      onLink: (id, deps) => ganttWrite(runTracked(undoLabel('undo.link', id), 'updateTask', currentCode, id, { dependencies: deps }, space())).then(res => {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId) => ganttWrite(run('moveTask', currentCode, id, parentId, null, space())).then(() => loadBoard(false))
+      onMove: (id, parentId) => ganttWrite(runTracked(undoLabel('undo.move', id), 'moveTask', currentCode, id, parentId, null, space())).then(() => loadBoard(false))
     });
     networkMounted = true;
   }

@@ -334,14 +334,15 @@ async function bulkApply(inputOf) {
   const changes = tasks.map(x => ({ id: x.id, input: inputOf(x) }));
   const code = currentCode;
   try {
-    const res = await run('updateTasks', code, changes, space());
+    const res = await runTracked(t('undo.bulk', { n: tasks.length }), 'updateTasks', code, changes, space());
+    const step = lastUndoStep;
     if (code !== currentCode) return;
     (res.tasks || []).forEach(patchLocal);
     render();
     const lines = [t('list.updated', { n: (res.tasks || []).length })];
     if (res.plannedKept) lines.push(t('list.duePlanned', { n: res.plannedKept }));
     if (res.notified && res.notified.length) lines.push(t('task.notified', { list: res.notified.join(', ') }));
-    showToast(lines.join(' '));
+    showToast(lines.join(' '), false, undoAction(step));
     reportUnsentMails(res);
     refreshRollups();
   } catch (err) {
@@ -366,7 +367,7 @@ async function bulkDelete() {
   try {
     const res = await run('deleteTasks', code, tasks.map(x => x.id), space());
     const roots = (res && res.roots) || [];
-    const undo = space() !== 'templates' && roots.length ? { label: t('task.undo'), run: () => restoreMany(code, roots) } : null;
+    const undo = space() !== 'templates' && roots.length ? undoAction(pushUndoRestore(t('undo.deleteMany', { n: roots.length }), () => restoreMany(code, roots))) : null;
     const lines = [t('list.deleted', { n: roots.length })];
     if (res && res.googleTasksDeleted) lines.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));
     if (res && res.googleTasksLeft && res.googleTasksLeft.length) lines.push(t('task.leftGoogle', { n: res.googleTasksLeft.length }));

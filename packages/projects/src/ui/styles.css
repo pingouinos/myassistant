@@ -1122,6 +1122,7 @@ header .view-toggle {
 @media (max-width: 900px) {
   .search-box { flex-basis: 150px; min-width: 150px; }
   .btn-query-label { display: none; }
+  .btn-undo-label { display: none; }
 }
 
 /* Bouton et panneau « Filtres ». */
@@ -1136,6 +1137,8 @@ header .view-toggle {
 }
 
 .btn-filter.active { background: #fff; color: var(--trello-text); }
+.btn-undo:disabled { opacity: .45; cursor: default; background: rgba(255, 255, 255, 0.2); }
+.btn-undo .filter-icon { font-size: 16px; line-height: 1; }
 
 .filter-count {
   display: none;

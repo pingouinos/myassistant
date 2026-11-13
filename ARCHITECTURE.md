@@ -127,6 +127,10 @@ Chaque onglet ouvert sur un projet envoie un signal par minute (toutes les cinq 
 
 `doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau|timeline`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
 
+### 4.6 Annuler
+
+« Annuler » (Ctrl+Z, bouton de l'en-tête, lien du message de confirmation) ne garde rien dans les classeurs : la pile vit dans la page, par projet et par espace, pour la session (20 étapes). Les écritures annulables (`updateTask`, `updateTasks`, `moveTask`, `setInPlanning`) passent par `api.tracked`, qui relit les tâches avant et après sous le verrou du projet et renvoie ce qui a changé, cascades comprises (`model/undo.ts`). `api.undo` remet ces valeurs en une écriture, sauf si une des tâches a changé de date de modification depuis : alors rien n'est écrit et l'auteur du changement est nommé. Une suppression s'annule par la corbeille. La création d'une carte, les commentaires et les e-mails déjà partis ne s'annulent pas.
+
 ---
 
 ## 5. Règles d'or

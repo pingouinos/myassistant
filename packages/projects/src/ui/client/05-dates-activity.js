@@ -305,17 +305,22 @@ async function saveTask() {
   patchLocal(Object.assign({}, task, input, { parentId, inPlanning }));
   succUpdates.forEach(u => { const x = tree.byId.get(u.id); if (x) patchLocal(Object.assign({}, x, { dependencies: u.dependencies })); });
   render();
+  const label = t('undo.edit', { title: input.title });
+  beginUndo(label);
   try {
     await createMissingTags(input.tags);
-    const res = unwrapUpdate(await run('updateTask', code, id, input, where));
-    if (parentChanged) await run('moveTask', code, id, parentId, null, where);
-    if (planningChanged) await run('setInPlanning', code, id, inPlanning, where);
+    const res = unwrapUpdate(await runTracked(label, 'updateTask', code, id, input, where));
+    if (parentChanged) await runTracked(label, 'moveTask', code, id, parentId, null, where);
+    if (planningChanged) await runTracked(label, 'setInPlanning', code, id, inPlanning, where);
     let moved = res.rescheduled || 0;
-    for (const u of succUpdates) moved += unwrapUpdate(await run('updateTask', code, u.id, { dependencies: u.dependencies }, where)).rescheduled || 0;
+    for (const u of succUpdates) moved += unwrapUpdate(await runTracked(label, 'updateTask', code, u.id, { dependencies: u.dependencies }, where)).rescheduled || 0;
+    const step = endUndo();
     showToast(res.occurrences ? t('recurrence.saved', { n: res.occurrences }) : moved ? t('gantt.rescheduled', { count: moved })
-      : res.notified ? t('task.notified', { list: res.notified.join(', ') }) : t('task.saved'));
+      : res.notified ? t('task.notified', { list: res.notified.join(', ') }) : t('task.saved'), false, undoAction(step));
     reportUnsentMails(res);
   } catch (err) {
+    // Ce qui a été écrit avant l'erreur reste annulable.
+    endUndo();
     failure(err);
   }
   // Cumuls, occurrence suivante, cascade du planning : la vérité du serveur.
@@ -369,6 +374,7 @@ async function deleteCurrentTask(keepGoogle) {
     : n ? t('task.deleteConfirmBranch', { title: currentTask.title, n }) : t('task.deleteConfirm', { title: currentTask.title });
   if (!confirm(msg)) return;
   const id = currentTask.id;
+  const title = currentTask.title;
   closeTask();
   const removed = new Set([id].concat(descendantsOf(id).map(d => d.id)));
   board.tasks = board.tasks.filter(x => !removed.has(x.id));
@@ -377,7 +383,7 @@ async function deleteCurrentTask(keepGoogle) {
   try {
     const res = await run('deleteTask', currentCode, id, !!keepGoogle, space());
     // La corbeille ne garde que les cartes du projet, pas les modèles.
-    const undo = space() !== 'templates' ? { label: t('task.undo'), run: () => restoreFromTrash(id) } : null;
+    const undo = space() !== 'templates' ? undoAction(pushUndoRestore(t('undo.delete', { title }), () => restoreFromTrash(id))) : null;
     if (keepGoogle) { showToast(t('task.removed'), false, undo); refreshRollups(); return; }
     const extra = [];
     if (res && res.googleTasksDeleted) extra.push(t('task.deletedGoogle', { n: res.googleTasksDeleted }));

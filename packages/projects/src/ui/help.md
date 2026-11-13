@@ -34,6 +34,12 @@ Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord
 
 Le classeur Google Sheets répond parfois en quelques secondes. Une pastille en bas de l'écran indique « Chargement… » ou « Enregistrement… » tant qu'un appel est en cours. Les modifications s'affichent tout de suite et le serveur suit en arrière-plan ; en cas d'échec, un message s'affiche et l'écran revient en arrière.
 
+### Annuler
+
+**Ctrl+Z** (Cmd+Z sur Mac), le bouton **↶ Annuler** de l'en-tête ou le lien **Annuler** du message de confirmation reviennent sur ta dernière action dans le projet ouvert : une fiche enregistrée, un changement de colonne dans le Kanban, un glisser dans le Gantt ou le graphe, une action groupée de la vue Liste, une suppression (la carte revient de la corbeille). Les tâches reportées par un glisser reviennent avec elle. L'infobulle du bouton dit ce qui sera annulé.
+
+Tu peux annuler tes 20 dernières actions par projet, tant que tu ne recharges pas la page. Dans un champ de saisie, Ctrl+Z annule la frappe comme d'habitude. Si quelqu'un a modifié une des cartes depuis, rien n'est annulé et un message dit qui. La création d'une carte et les commentaires ne s'annulent pas, et un e-mail déjà envoyé (nouveau responsable, observateurs) reste envoyé ; la tâche Google liée, elle, est bien recochée ou décochée.
+
 ### Qui est là, qui a modifié
 
 Les avatars à droite de « + Nouvelle carte » montrent les autres personnes qui ont ce projet ouvert, mis à jour chaque minute. Un clic ouvre la liste : la vue de chacun, ou la fiche qu'il a ouverte (un clic l'ouvre chez toi aussi). Une personne qui ferme son onglet disparaît au bout de deux à trois minutes.
