@@ -140,6 +140,14 @@ describe('workspace', () => {
     expect(setProjectsFolder('')).toMatchObject({ custom: false, lost: false });
   });
 
+  it('numbers the project code PRJ-00001… when left empty', () => {
+    setUpProject();
+    expect(createProject({ code: '', name: 'Migration ERP' }).code).toBe('PRJ-00001');
+    expect(createProject({ code: '  ', name: 'Site web' }).code).toBe('PRJ-00002');
+    expect(createProject({ name: 'Autre' }).code).toBe('PRJ-00003');
+    expect(book('MyAssistant_Project_PRJ-00001')).toBeDefined();
+  });
+
   it('can create one project in its own folder, without changing the default', () => {
     setUpProject();
     const def = gas.createFolder('MyAssistant_Projects', 'shared-drive-folder');
