@@ -7,6 +7,7 @@ import {
   canManage,
   globalRoleOf,
   normalizeCode,
+  nextProjectCode,
   parseMembers,
   parseRegistry,
   parseUsers,
@@ -41,6 +42,9 @@ describe('parsing', () => {
 
   it('keeps project codes URL-safe', () => {
     expect(normalizeCode(' migr-2026 ')).toBe('MIGR-2026');
+    expect(nextProjectCode([])).toBe('PRJ-00001');
+    expect(nextProjectCode(['MIGR', 'PRJ-00003', 'prj-00007', 'PRJ-X'])).toBe('PRJ-00008');
+    expect(normalizeCode(nextProjectCode([]))).toBe('PRJ-00001');
     expect(() => normalizeCode('a b')).toThrow();
   });
 });

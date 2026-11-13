@@ -76,6 +76,18 @@ export function normalizeCode(value: unknown): string {
   return code;
 }
 
+/**
+ * Code d'un nouveau projet laissé vide : PRJ-00001, PRJ-00002… le numéro suit
+ * le plus grand PRJ-n du registre (un numéro libéré n'est pas réutilisé).
+ */
+export function nextProjectCode(taken: string[]): string {
+  const max = taken.reduce((m, c) => {
+    const n = /^PRJ-(\d+)$/i.exec(String(c).trim());
+    return n ? Math.max(m, Number(n[1])) : m;
+  }, 0);
+  return 'PRJ-' + String(max + 1).padStart(5, '0');
+}
+
 /** Onglet `Users` du classeur central (sans l'en-tête). Doublons refusés : jamais de droits élargis en silence. */
 export function parseUsers(rows: unknown[][]): AppUser[] {
   const seen: Record<string, boolean> = {};

@@ -12,7 +12,7 @@ import {
   AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
   parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
   globalRoleOf, projectRoleOf, canEdit, canManage, bootstrapUsers, upsertUser, upsertMember, removeMember,
-  sharingChanges, normalizeCode, normalizeEmail, driveRoleFor
+  sharingChanges, normalizeCode, nextProjectCode, normalizeEmail, driveRoleFor
 } from '../model/access';
 import {
   USERS_SHEET, USERS_HEADERS, REGISTRY_SHEET, REGISTRY_HEADERS, MEMBERS_SHEET, MEMBERS_HEADERS,
@@ -438,7 +438,8 @@ export function getProject(code: unknown): ProjectInfo {
 }
 
 export interface ProjectInput {
-  code: unknown;
+  /** Vide : numéro automatique PRJ-00001… */
+  code?: unknown;
   name: unknown;
   color?: unknown;
   /** Lien d'un dossier Drive pour ce projet seulement ; vide : le dossier par défaut des projets. */
@@ -452,7 +453,8 @@ export interface ProjectInput {
  * le premier admin du projet. Réservé aux administrateurs globaux.
  */
 export function createProject(input: ProjectInput): ProjectInfo {
-  const code = normalizeCode(input.code);
+  // Code vide : PRJ-00001, PRJ-00002…, numéroté une fois le registre lu.
+  const given = String(input.code || '').trim() ? normalizeCode(input.code) : '';
   const name = String(input.name || '').trim();
   if (!name) throw new Error('Donne un nom au projet.');
   // Dossier propre à ce projet : vérifié avant de créer quoi que ce soit.
@@ -462,6 +464,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
     const users = readUsers(c);
     assertGlobalAdmin(users);
     const registry = readRegistry(c);
+    const code = given || nextProjectCode(registry.map(r => r.code));
     if (registry.some(r => r.code === code)) throw new Error(`Le code « ${code} » est déjà pris.`);
 
     const ss = SpreadsheetApp.create(PROJECT_WORKBOOK_PREFIX + code);
