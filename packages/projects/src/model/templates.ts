@@ -136,6 +136,7 @@ export function copyBranch(branch: TaskEntity[], opts: CopyOptions): NewTaskRow[
     customFields: t.customFields ? { ...t.customFields } : null,
     activeFields: (t.activeFields || []).slice(),
     watchers: t.watchers ? t.watchers.slice() : null,
+    effort: t.effort === undefined ? null : t.effort,
     template: opts.template,
     createdBy: opts.by,
     updatedBy: opts.by,

@@ -8,9 +8,9 @@
 
 ## 1. Contexte
 
-Outillage d'un chef de projet transverse. `projects` est une webapp Google Apps Script qui tient, pour chaque projet, une seule arborescence de tâches : actions du quotidien et planning y sont la même liste (D-030). Kanban, Gantt, graphe des dépendances, tableau de bord et timeline en sont des vues.
+Outillage d'un chef de projet transverse. `projects` est une webapp Google Apps Script qui tient, pour chaque projet, une seule arborescence de tâches : actions du quotidien et planning y sont la même liste (D-030). Kanban, Gantt, graphe des dépendances, tableau de bord, timeline et charge en sont des vues.
 
-Ce que l'outil vise (cadrage du 2026-10-24) : suffire à un projet généraliste, avec pour valeur propre le lien avec Google Tasks. Hors périmètre : allocation de ressources en %, congés par personne, charge de travail.
+Ce que l'outil vise (cadrage du 2026-10-24) : suffire à un projet généraliste, avec pour valeur propre le lien avec Google Tasks. Hors périmètre : charge multi-projets, congés par personne, nivellement. La charge par projet est une vue (D-039).
 
 Tout vit dans Google Workspace : ni base de données, ni serveur, ni projet Google Cloud. Les données sont des Google Sheets, lisibles et modifiables à la main.
 
@@ -125,7 +125,7 @@ Chaque onglet ouvert sur un projet envoie un signal par minute (toutes les cinq 
 
 ### 4.5 Pages
 
-`doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau|timeline`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
+`doGet` sert trois pages : l'app (`?projet=<code>`, `&carte=<id>`, `?vue=gantt|kanban|graphe|tableau|timeline|charge`, `&embed=1` pour intégrer le Gantt en lecture dans Google Sites), l'Administration (`?page=admin`) et le guide (`?page=aide`). Le guide (`ui/help.md`, `help.en.md`) et les notes de version (`ui/releases.md`, `releases.en.md`) existent en français et en anglais, rendus côté serveur.
 
 ### 4.6 Annuler
 

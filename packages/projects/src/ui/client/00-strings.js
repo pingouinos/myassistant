@@ -283,6 +283,7 @@ const STRINGS = {
     'form.due': 'Échéance',
     'form.dates': 'Dates',
     'form.planning': 'Planning', 'form.lockedShort': '🔒', 'form.progressShort': 'Avancement',
+    'form.effort': 'Charge', 'form.effortUnit': 'j', 'form.effortTitle': 'Charge estimée en jours-personne : la vue « Charge » la répartit sur les jours travaillés de la tâche et entre ses responsables',
     'form.move': 'Déplacer…', 'form.moveTitle': 'Changer la carte parente',
     'add.fields': 'Ajouter des champs', 'add.subtask': 'Ajouter une sous-tâche', 'add.deps': 'Ajouter des dépendances', 'add.link': 'Joindre un lien', 'add.repeat': 'Répéter la tâche',
     'dates.weekTitle': 'Semaine {n}', 'dates.prevMonth': 'Mois précédent', 'dates.nextMonth': 'Mois suivant',
@@ -430,7 +431,7 @@ const STRINGS = {
     'activity.noComments': 'Aucun commentaire.', 'activity.noChanges': 'Aucun changement.',
     'field.title': 'le titre', 'field.state': 'le statut', 'field.priority': 'la priorité', 'field.owner': 'les porteurs',
     'field.due': 'l\'échéance', 'field.start': 'le début', 'field.end': 'la fin', 'field.parentId': 'la carte parente',
-    'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »', 'field.locked': '« verrouillée »',
+    'field.inPlanning': '« au planning »', 'field.milestone': '« jalon »', 'field.locked': '« verrouillée »', 'field.effort': 'la charge (j)',
     'state.Not started': 'À faire', 'state.In progress': 'En cours', 'state.Waiting': 'En attente', 'state.Blocked': 'Bloqué', 'state.Done': 'Terminé',
     'priority.P0': 'P0 · critique', 'priority.P1': 'P1 · haute', 'priority.P2': 'P2 · normale', 'priority.P3': 'P3 · basse',
     'action.delete': 'Supprimer',
@@ -457,6 +458,8 @@ const STRINGS = {
     'view.dashboardTitle': 'Compteurs et avancement groupé, pour préparer un rapport',
     'view.timeline': 'Timeline',
     'view.timelineTitle': 'Les lots en branches entre les jalons, pour une vue d\'ensemble en une image',
+    'view.workload': 'Charge',
+    'view.workloadTitle': 'Charge de chaque personne par semaine sur ce projet, comparée à sa capacité',
     'view.list': 'Liste',
     'view.listTitle': 'Toutes les tâches en tableau : tri par colonne, sélection multiple et actions groupées',
     'presence.tooltip': 'Personnes sur ce projet en ce moment',
@@ -823,6 +826,7 @@ const STRINGS = {
     'form.due': 'Due date',
     'form.dates': 'Dates',
     'form.planning': 'Planning', 'form.lockedShort': '🔒', 'form.progressShort': 'Progress',
+    'form.effort': 'Effort', 'form.effortUnit': 'd', 'form.effortTitle': 'Estimated effort in person-days: the Workload view spreads it over the task\'s working days and between its owners',
     'form.move': 'Move…', 'form.moveTitle': 'Change the parent card',
     'add.fields': 'Add fields', 'add.subtask': 'Add a subtask', 'add.deps': 'Add dependencies', 'add.link': 'Attach a link', 'add.repeat': 'Repeat the task',
     'dates.weekTitle': 'Week {n}', 'dates.prevMonth': 'Previous month', 'dates.nextMonth': 'Next month',
@@ -970,7 +974,7 @@ const STRINGS = {
     'activity.noComments': 'No comments yet.', 'activity.noChanges': 'No changes yet.',
     'field.title': 'the title', 'field.state': 'the status', 'field.priority': 'the priority', 'field.owner': 'the owners',
     'field.due': 'the due date', 'field.start': 'the start', 'field.end': 'the end', 'field.parentId': 'the parent card',
-    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"', 'field.locked': '"locked"',
+    'field.inPlanning': '"in the plan"', 'field.milestone': '"milestone"', 'field.locked': '"locked"', 'field.effort': 'the effort (d)',
     'state.Not started': 'To do', 'state.In progress': 'In progress', 'state.Waiting': 'Waiting', 'state.Blocked': 'Blocked', 'state.Done': 'Done',
     'priority.P0': 'P0 · critical', 'priority.P1': 'P1 · high', 'priority.P2': 'P2 · normal', 'priority.P3': 'P3 · low',
     'action.delete': 'Delete',
@@ -997,6 +1001,8 @@ const STRINGS = {
     'view.dashboardTitle': 'Counters and grouped progress, to prepare a report',
     'view.timeline': 'Timeline',
     'view.timelineTitle': 'Lots as branches between milestones, for an overview in one picture',
+    'view.workload': 'Workload',
+    'view.workloadTitle': 'Each person\'s weekly load on this project, against their capacity',
     'view.list': 'List',
     'view.listTitle': 'Every task in a table: sort by column, select several and change them at once',
     'presence.tooltip': 'People on this project right now',
@@ -1124,6 +1130,7 @@ function setLang(lang) {
   if (networkMounted) unmountNetwork(); // le graphe aussi
   if (dashboardMounted) unmountDashboard(); // et le tableau de bord
   if (timelineMounted) unmountTimeline(); // et la timeline
+  if (workloadMounted) unmountWorkload(); // et la charge
   if (board) { renderSpace(); renderFilters(); render(); }
   if (currentTask && document.getElementById('taskModal').classList.contains('active')) renderActivity();
 }

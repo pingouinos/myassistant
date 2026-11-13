@@ -109,6 +109,7 @@ let ganttMounted = false;
 let networkMounted = false;
 let dashboardMounted = false;
 let timelineMounted = false;
+let workloadMounted = false;
 let draggedId = null;
 /** Cartes dépliées une à une en mode replié (clic sur le compteur). */
 const openedCards = new Set();
@@ -359,7 +360,7 @@ function queryParam(rows) {
 function viewUrl(view, gantt, embed) {
   const base = typeof BOOT !== 'undefined' && BOOT.appUrl ? BOOT.appUrl : '';
   if (!base || !currentCode) return '';
-  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view === 'dashboard' ? 'tableau' : view === 'list' ? 'liste' : view]];
+  const p = [['projet', currentCode], ['vue', view === 'network' ? 'graphe' : view === 'dashboard' ? 'tableau' : view === 'list' ? 'liste' : view === 'workload' ? 'charge' : view]];
   const g = gantt || {};
   if (view === 'gantt') {
     if (URL_ZOOMS[g.zoom]) p.push(['zoom', URL_ZOOMS[g.zoom]]);
@@ -479,6 +480,7 @@ function openProject(code, initial) {
   if (networkMounted) unmountNetwork();
   if (dashboardMounted) unmountDashboard();
   if (timelineMounted) unmountTimeline();
+  if (workloadMounted) unmountWorkload();
   clearFilters();
   if (initial) {
     filters.search = initial.search;
@@ -556,7 +558,8 @@ function setTemplateSpace(on) {
   if (networkMounted) unmountNetwork();
   if (dashboardMounted) unmountDashboard();
   if (timelineMounted) unmountTimeline();
-  if (on && (currentView === 'dashboard' || currentView === 'timeline')) switchView('kanban'); // les modèles n'ont ni tableau de bord ni timeline
+  if (workloadMounted) unmountWorkload();
+  if (on && (currentView === 'dashboard' || currentView === 'timeline' || currentView === 'workload')) switchView('kanban'); // les modèles n'ont ni tableau de bord, ni timeline, ni charge
   viewedVersion = null;
   comparedVersion = null;
   vh.open = false;
@@ -581,6 +584,7 @@ function showEmpty(message, buttons) {
   document.getElementById('networkView').hidden = true;
   document.getElementById('dashboardView').hidden = true;
   document.getElementById('timelineView').hidden = true;
+  document.getElementById('workloadView').hidden = true;
   const box = document.getElementById('emptyState');
   box.classList.remove('setup');
   box.innerHTML = `<p>${escapeHtml(message)}</p>`;

@@ -7,6 +7,7 @@
  * model/access.ts et vérifiées ici, côté serveur, à chaque appel.
  */
 
+import { Capacity, formatCapacity, mergeCapacity, parseCapacity } from '../model/capacity';
 import { getConfig, setConfigValue } from '@myassistant/core';
 import {
   AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
@@ -67,6 +68,8 @@ export interface ProjectInfo extends ProjectSummary {
   workingDays: number[];
   /** Classeur partagé en lecture à tout le domaine : n'importe qui l'ouvre en lecteur (D-036). */
   domainRead: boolean;
+  /** Capacité en % des personnes qui ne sont pas à 100 % sur le projet (vue « Charge », model/capacity.ts). */
+  capacity: Capacity;
   /** Liste des membres, seulement pour un admin du projet. */
   members: Member[];
 }
@@ -175,10 +178,11 @@ function forgetCentral(): void {
   cacheRemove(centralKey());
 }
 
-interface WorkbookData { members: Member[]; version: number; workingDays: number[]; domainRead?: boolean }
+interface WorkbookData { members: Member[]; version: number; workingDays: number[]; domainRead?: boolean; capacity?: Capacity }
 
 const WORKING_DAYS_KEY = 'workingDays';
 const DOMAIN_READ_KEY = 'domainRead';
+const CAPACITY_KEY = 'capacity';
 
 function readSettings(ss: Spreadsheet): unknown[][] {
   return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter(r => String(r[0] || '').trim());
@@ -194,13 +198,18 @@ function readDomainRead(ss: Spreadsheet): boolean {
   return !!row && String(row[1]).trim() === '1';
 }
 
+function readCapacity(ss: Spreadsheet): Capacity {
+  const row = readSettings(ss).find(r => String(r[0]).trim() === CAPACITY_KEY);
+  return parseCapacity(row ? row[1] : '');
+}
+
 function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
   const key = workbookKey(ss.getId());
   if (!fresh) {
     const hit = cacheGet<WorkbookData>(key);
     if (hit) return hit;
   }
-  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss), domainRead: readDomainRead(ss) };
+  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss), domainRead: readDomainRead(ss), capacity: readCapacity(ss) };
   cachePut(key, data);
   return data;
 }
@@ -381,6 +390,7 @@ export interface OpenedProject {
   role: ProjectRole;
   workingDays: number[];
   domainRead: boolean;
+  capacity: Capacity;
 }
 
 /** Calendrier du projet, pour compter durées et décalages (model/calendar.ts). */
@@ -417,7 +427,7 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
     forgetWorkbook(entry.workbookId);
   }
   // `workingDays` absent d'un cache écrit avant D-032 : lundi-vendredi.
-  return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays), domainRead: !!wb.domainRead };
+  return { entry, ss, users, members: wb.members, role, workingDays: parseWorkingDays(wb.workingDays), domainRead: !!wb.domainRead, capacity: parseCapacity(wb.capacity || {}) };
 }
 
 export function info(p: OpenedProject): ProjectInfo {
@@ -429,6 +439,7 @@ export function info(p: OpenedProject): ProjectInfo {
     workbookUrl: p.ss.getUrl(),
     workingDays: p.workingDays,
     domainRead: p.domainRead,
+    capacity: p.capacity,
     members: canManage(p.role) ? p.members : []
   };
 }
@@ -485,7 +496,7 @@ export function createProject(input: ProjectInput): ProjectInfo {
     forgetCentral();
     // Les autres admins globaux voient tous les projets : Drive doit le leur permettre.
     users.filter(u => u.active && u.role === 'admin' && u.email !== by).forEach(u => shareSilently(ss.getId(), u.email, 'writer'));
-    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays(''), domainRead: false };
+    return { entry, ss, users, members: readMembers(ss), role: 'admin' as ProjectRole, workingDays: parseWorkingDays(''), domainRead: false, capacity: {} };
   });
   forgetProjects();
   return info(result);
@@ -570,6 +581,8 @@ export interface ProjectSettingsInput {
   description?: string;
   /** Langue de l'onglet README : celle de l'appli de l'admin qui enregistre la description. */
   lang?: string;
+  /** Capacités à changer, { clé de la personne: % } ; vide ou 100 = retour au défaut (model/capacity.ts). */
+  capacity?: Record<string, unknown>;
 }
 
 const DOMAIN_READ_ADMIN = 'Ouvrir un projet à tout le domaine est réservé aux administrateurs de l\'application.';
@@ -616,6 +629,11 @@ export function saveProjectSettings(code: unknown, input: ProjectSettingsInput):
       if (!days.length) throw new Error('Choisis au moins un jour travaillé.');
       const kept = rows.filter(r => String(r[0]).trim() !== WORKING_DAYS_KEY);
       writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat([[WORKING_DAYS_KEY, formatWorkingDays(days)]]));
+    }
+    if (input.capacity && typeof input.capacity === 'object') {
+      const next = formatCapacity(mergeCapacity(readCapacity(p.ss), input.capacity));
+      const kept = readSettings(p.ss).filter(r => String(r[0]).trim() !== CAPACITY_KEY);
+      writeRows(p.ss, SETTINGS_SHEET, SETTINGS_HEADERS, kept.concat(next ? [[CAPACITY_KEY, next]] : []));
     }
     if (input.domainRead !== undefined && !!input.domainRead !== p.domainRead) {
       if (globalRoleOf(me(), p.users) !== 'admin') throw new Error(DOMAIN_READ_ADMIN);

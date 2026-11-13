@@ -399,11 +399,12 @@ function render() {
   else if (currentView === 'network') renderNetwork();
   else if (currentView === 'dashboard') renderDashboard();
   else if (currentView === 'timeline') renderTimeline();
+  else if (currentView === 'workload') renderWorkload();
   else renderKanban();
 }
 
 function switchView(view, force) {
-  if (['list', 'gantt', 'network', 'dashboard', 'timeline'].indexOf(view) < 0) view = 'kanban';
+  if (['list', 'gantt', 'network', 'dashboard', 'timeline', 'workload'].indexOf(view) < 0) view = 'kanban';
   if (view === currentView && !force) return;
   currentView = view;
   if (!EMBED) {
@@ -417,12 +418,14 @@ function switchView(view, force) {
   document.getElementById('btnNetworkView').classList.toggle('active', view === 'network');
   document.getElementById('btnDashboardView').classList.toggle('active', view === 'dashboard');
   document.getElementById('btnTimelineView').classList.toggle('active', view === 'timeline');
+  document.getElementById('btnWorkloadView').classList.toggle('active', view === 'workload');
   document.getElementById('kanbanView').hidden = view !== 'kanban';
   document.getElementById('listView').hidden = view !== 'list';
   document.getElementById('ganttView').hidden = view !== 'gantt';
   document.getElementById('networkView').hidden = view !== 'network';
   document.getElementById('dashboardView').hidden = view !== 'dashboard';
   document.getElementById('timelineView').hidden = view !== 'timeline';
+  document.getElementById('workloadView').hidden = view !== 'workload';
   // Les réglages propres au Kanban n'ont pas de sens dans le Gantt ni le graphe.
   document.getElementById('subtaskMode').hidden = view !== 'kanban';
   document.getElementById('sortSelect').hidden = view !== 'kanban';
@@ -430,6 +433,7 @@ function switchView(view, force) {
   if (view !== 'network' && networkMounted) unmountNetwork();
   if (view !== 'dashboard' && dashboardMounted) unmountDashboard();
   if (view !== 'timeline' && timelineMounted) unmountTimeline();
+  if (view !== 'workload' && workloadMounted) unmountWorkload();
   if (view !== 'list') unmountList();
   render();
 }
@@ -797,4 +801,37 @@ function renderTimeline() {
 function unmountTimeline() {
   if (window.ProjectsTimeline) window.ProjectsTimeline.unmount();
   timelineMounted = false;
+}
+
+// --- Charge -------------------------------------------------------------------------
+
+/** Charge de chaque personne par semaine, sur ce projet ; suit les filtres (ui/workload.js). */
+function renderWorkload() {
+  const W = window.ProjectsWorkload;
+  const box = document.getElementById('workloadView');
+  if (!W || !window.ProjectsGanttMap) { box.textContent = t('gantt.unavailable'); return; }
+  if (!workloadMounted) {
+    const code = currentCode;
+    W.mount(box, {
+      lang: currentLang,
+      canManage: canManageProject(),
+      saveCapacity: (key, pct) => run('saveProjectSettings', code, { capacity: { [key]: pct } }).then(project => {
+        if (board && currentCode === code && board.project) board.project.capacity = (project && project.capacity) || {};
+        if (currentView === 'workload') render();
+      }),
+      onOpen: id => openTask(id)
+    });
+    workloadMounted = true;
+  }
+  let keep = null;
+  if (hasActiveFilters()) {
+    keep = {};
+    board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
+  }
+  W.render(board, keep);
+}
+
+function unmountWorkload() {
+  if (window.ProjectsWorkload) window.ProjectsWorkload.unmount();
+  workloadMounted = false;
 }

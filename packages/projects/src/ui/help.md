@@ -28,7 +28,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 | ⚙ Administration | Projets, membres, tags, champs, utilisateurs (selon tes droits). |
 | Ton avatar | Langue (FR / EN), synchro Google Tasks automatique, **Aide** (ce guide, aussi par la touche **?**) et **Nouveautés**. |
 
-Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord / Timeline** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
+Sous l'en-tête, les **onglets Kanban / Liste / Gantt / Graphe / Tableau de bord / Timeline / Charge** changent de vue ; la vue choisie est retenue dans ton navigateur. À droite des onglets, en Kanban seulement : l'**affichage des sous-tâches** (repliées, dépliées ou en cartes séparées) et le **tri** (par priorité, par échéance ou dans l'ordre manuel).
 
 ### Chargement et enregistrement
 
@@ -68,7 +68,7 @@ Une carte est une tâche du projet. Les cartes s'emboîtent sur **six niveaux au
 
 ### La fiche d'une carte
 
-Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite. Les propriétés (statut, dates, planning, tags, porteurs, priorité, nature, avancement) sont présentées sur deux colonnes. Une section vide (champs personnalisés, sous-tâches, dépendances, récurrence, liens) reste repliée : une action **Ajouter…** sous la description l'ouvre.
+Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à droite. Les propriétés (statut, dates, planning, tags, porteurs, priorité, nature, charge, avancement) sont présentées sur deux colonnes. Une section vide (champs personnalisés, sous-tâches, dépendances, récurrence, liens) reste repliée : une action **Ajouter…** sous la description l'ouvre.
 
 | Champ | Usage |
 |---|---|
@@ -82,6 +82,7 @@ Un clic sur une carte ouvre sa fiche : les champs à gauche, l'**Activité** à 
 | Carte parente | Lien **Déplacer…** à côté du chemin de la carte, en haut de la fiche : déplace la carte (et ses sous-tâches) sous une autre. Seuls les parents qui gardent la branche dans six niveaux sont proposés. |
 | Récurrence | **Répéter la tâche**, ou **Répéter…** dans le calendrier des dates : répète la tâche (voir [Tâches récurrentes](#taches-recurrentes)). |
 | Nature | Une ou plusieurs natures pour qualifier la carte. |
+| Charge | Travail estimé en jours-personne (par exemple 2,5), facultatif. La vue [Charge](#la-charge) le répartit sur les jours travaillés de la tâche et entre ses porteurs. |
 | Planning | Pastille **Au planning** : fait apparaître la carte dans le Gantt et le graphe (voir [Planifier](#planifier)). Une carte au planning a aussi les pastilles **Jalon** et **🔒** (verrouillée dans le Gantt), et la ligne **Avancement**. |
 | Dépendances | Section repliable d'une carte au planning, ouverte par **Ajouter des dépendances** (sur une carte hors planning, l'action la met d'abord au planning) : ses **Prédécesseurs** et **Successeurs**, à ajouter, modifier ou supprimer (voir [Dépendances](#dependances)). |
 | Champs personnalisés | Les champs propres au projet, un par ligne : nom à gauche, valeur à droite. La section se replie, « Masquer les vides » cache les champs sans valeur (retenu par le navigateur), et le **+** permet à un admin du projet de créer un champ sans quitter la fiche. Le **×** au survol d'une ligne retire ce champ de la carte (sa valeur est effacée) ; **Afficher un champ…** le remet. Une carte créée depuis un modèle n'affiche que les champs du modèle. |
@@ -355,6 +356,19 @@ La vue **Timeline** montre le projet comme un arbre de branches, en une image po
 - **Points** montre sur chaque branche les tâches qui portent le tag choisi (par exemple les livrables clés).
 - **Comparer à** (*Semaine dernière* par défaut, une version figée, ou *Rien*) place un losange rouge en pointillé là où chaque jalon était, avec le glissement en jours et la part subie, comme dans le tableau de bord.
 - Un clic sur un lot, un point ou un jalon ouvre sa fiche. **Copier en image** copie la timeline pour la coller dans une slide ; si le navigateur refuse la copie, l'image est téléchargée en PNG. Les réglages sont retenus par ton navigateur, pour chaque projet.
+
+## La charge
+
+La vue **Charge** montre, sur ce projet seulement, combien chaque personne a de travail par semaine, comparé à ce qu'elle peut y consacrer. Elle suit la recherche et la recherche avancée. Elle ne déplace aucune date.
+
+- Une ligne par **porteur**, plus **Sans responsable** pour les tâches qui n'en ont pas ; une colonne par semaine (numéro et lundi), sur 12 semaines à partir de la semaine en cours. **‹ Avant** et **Après ›** décalent de 4 semaines, **Cette semaine** revient au début.
+- Chaque case additionne la **charge** (en jours) des tâches de la personne cette semaine-là. La charge d'une tâche se répartit à parts égales sur ses jours travaillés, entre son début et sa fin (ou le seul jour de son échéance), puis à parts égales entre ses porteurs. Une tâche de 10 j sur deux semaines avec deux porteurs pèse 2,5 j par semaine pour chacun.
+- La couleur compare à la **capacité** de la personne : bleu jusqu'à 80 %, jaune de 80 à 100 %, rouge au-delà. La capacité vaut les jours travaillés de la semaine × le pourcentage de la colonne **Capacité** (100 % par défaut). Un admin du projet clique ce pourcentage pour le changer, par exemple 50 % pour quelqu'un à mi-temps sur le projet.
+- **+n** compte les tâches de la case **sans charge saisie** : elles occupent la personne mais ne pèsent rien dans le total.
+- Comptent les tâches **sans sous-tâche** (la charge d'une tâche parente est ignorée), pas terminées, qui ne sont pas des jalons. Pour une série récurrente, ce sont ses occurrences qui comptent.
+- **En retard** regroupe les tâches dont la fin est passée sans qu'elles soient terminées ; **Non planifiées**, celles qui n'ont aucune date.
+- Un clic sur une case liste ses tâches avec la part de chacune ; un clic sur une tâche ouvre sa fiche.
+- La vue ne voit pas les autres projets ni les congés. Pour bloquer des congés, crée une tâche « Congés » confiée à la personne, avec la charge correspondante.
 
 ## Tâches récurrentes
 

@@ -1,5 +1,5 @@
 /** Nom de vue d'URL (français ou anglais) vers celui du client ; vide si inconnu. */
-export function normalizeView(value: unknown): '' | 'kanban' | 'list' | 'gantt' | 'network' | 'dashboard' | 'timeline' {
+export function normalizeView(value: unknown): '' | 'kanban' | 'list' | 'gantt' | 'network' | 'dashboard' | 'timeline' | 'workload' {
   const v = String(value || '').trim().toLowerCase();
   if (v === 'gantt') return 'gantt';
   if (v === 'kanban') return 'kanban';
@@ -7,6 +7,7 @@ export function normalizeView(value: unknown): '' | 'kanban' | 'list' | 'gantt' 
   if (v === 'graphe' || v === 'network' || v === 'graph') return 'network';
   if (v === 'tableau' || v === 'dashboard' || v === 'tableau-de-bord') return 'dashboard';
   if (v === 'timeline' || v === 'chronologie') return 'timeline';
+  if (v === 'charge' || v === 'workload') return 'workload';
   return '';
 }
 
