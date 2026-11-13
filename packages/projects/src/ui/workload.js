@@ -18,7 +18,7 @@
 //   un jalon ni la règle d'une série (ses occurrences, elles, comptent) ;
 // - dates d'une tâche : son début et sa fin ; à défaut, son échéance (un seul
 //   jour). Sans aucune date : colonne « Non planifiées » ;
-// - affectations à la MS Project : chaque jour travaillé de la tâche pèse,
+// - affectations : chaque jour travaillé de la tâche pèse,
 //   pour chaque porteur, son % d'affectation (colonne `assignments`). Sans %
 //   saisi : 100 % pour une tâche au planning, rien hors planning (« +n ») ;
 //   une ancienne carte avec seulement une charge en jours (`effort`) la voit
@@ -80,7 +80,7 @@
   }
 
   /**
-   * % d'affectation d'un porteur sur une tâche, à la MS Project : celui saisi ;
+   * % d'affectation d'un porteur sur une tâche : celui saisi ;
    * sinon, pour une ancienne carte, sa charge en jours répartie à parts égales ;
    * sinon 100 % au planning. Hors planning sans saisie : null (non estimée).
    */

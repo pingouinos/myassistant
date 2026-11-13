@@ -884,7 +884,7 @@ function wireDuration() {
 }
 
 
-// --- Effort : affectations à la MS Project (vue Charge, ui/workload.js) ---------------
+// --- Effort : affectations des porteurs (vue Charge, ui/workload.js) ---------------
 
 /** % saisis dans la fiche, par clé de porteur ; un porteur absent prend le défaut. */
 let effortValues = {};

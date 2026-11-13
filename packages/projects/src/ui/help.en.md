@@ -234,7 +234,7 @@ Display settings (zoom, colour, levels, grid) are remembered in your browser.
 
 To link two tasks, **draw a line from the dot at the end of a bar** to the start or end of another one. **Double-click an arrow** to choose its type and lag, or to delete it.
 
-You can also do it all **from the card**, which helps when the bars are too small to aim at: under the dates, the collapsible **Dependencies** section groups the task's **Predecessors** and **Successors**, like the MS Project tabs.
+You can also do it all **from the card**, which helps when the bars are too small to aim at: under the dates, the collapsible **Dependencies** section groups the task's **Predecessors** and **Successors**.
 
 - Each link shows on one line: the task, then its type and lag. **✎** opens the type and lag to edit them, **🗑** deletes that link alone.
 - **+** at the end of "Predecessors" or "Successors" adds a link: choose its type, then type part of the task's name and pick it in the list (or Enter). The lag is then set with ✎.
@@ -250,7 +250,7 @@ You can also do it all **from the card**, which helps when the bars are too smal
 | Start → finish (SF) | finishes at the earliest when the previous one starts. |
 
 - The **lag** counts working days: positive for a wait, negative for an overlap.
-- As in MS Project, a linked task starts **as soon as possible**: when a previous task moves, the following ones are rescheduled by the same amount, with the same duration. A message says how many tasks were pushed back.
+- A linked task starts **as soon as possible**: when a previous task moves, the following ones are rescheduled by the same amount, with the same duration. A message says how many tasks were pushed back.
 - A link that would create a loop is refused, as is a link between a task and its parent task or subtasks.
 - A locked task does not move: if it starts before the end of a task it depends on, it shows as a **conflict** ⚠. Move it or unlock it.
 
@@ -318,7 +318,7 @@ In the frame, clicking a bar opens the card read-only, and the **Open in MyAssis
 
 ## The dependency graph
 
-The **Graph** view shows the planned tasks and their links, like the MS Project network diagram. You can draw a link there; you change or remove it in the card or the Gantt.
+The **Graph** view shows the planned tasks and their links, as a network diagram. You can draw a link there; you change or remove it in the card or the Gantt.
 
 - Each node shows the title, the dates, the duration, the owner and the progress. Milestones have their own shape. Parent tasks are hidden; a link set on a parent task is drawn separately.
 - The **critical path** is in red, with the number of critical tasks.
@@ -372,7 +372,7 @@ The **Workload** view shows, on this project only, how much work each person has
 
 ## Recurring tasks
 
-A card's **Recurrence** field creates a series, as in MS Project: each occurrence becomes a **dated subtask** ("Title 1", "Title 2"…).
+A card's **Recurrence** field creates a series: each occurrence becomes a **dated subtask** ("Title 1", "Title 2"…).
 
 - Pattern: **daily** (every N working days), **weekly** (every N weeks, on the ticked days) or **monthly** (every N months).
 - **Starting on**: date of the first occurrence; **Duration of each occurrence** in days.

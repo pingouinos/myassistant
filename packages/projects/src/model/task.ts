@@ -69,7 +69,7 @@ export interface TaskEntity extends Entity {
   /** Charge estimée en jours-personne, répartie sur les jours travaillés de la tâche (vue « Charge ») ; vide = non estimée. */
   effort: number | null;
   /**
-   * Affectations à la MS Project : { clé du porteur (e-mail ou nom, en minuscules): % } (model/capacity.ts › personKey).
+   * Affectations : { clé du porteur (e-mail ou nom, en minuscules): % } (model/capacity.ts › personKey).
    * Un porteur absent prend le défaut : 100 % au planning, 0 % hors planning. Remplace `effort`, gardée pour les anciennes cartes.
    */
   assignments: Record<string, number> | null;
