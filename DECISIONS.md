@@ -964,6 +964,24 @@ s'afficher pour des collègues qui ne sont ni utilisateurs ni membres du projet.
 - Le code est récupérable depuis le commit de #299 si `accounts.zoho.eu` et
   `projectsapi.zoho.eu` sont un jour autorisés pour UrlFetch.
 
+## D-039 — Charge des ressources, par projet seulement
+
+**Date** : 2026-11-13 · **Statut** : acceptée (choix de Sébastien : option B).
+
+Revient en partie sur le cadrage du 2026-10-24, qui excluait la charge de travail : le projet
+grandit et d'autres personnes s'en servent. Le besoin exprimé : la charge sur un projet, sans
+considérer les autres.
+
+- Vue « Charge » (`ui/workload.js`) : personnes × 12 semaines, en jours travaillés du projet.
+- Colonne `effort` de `Tasks` (jours-personne, facultative, schéma v12), répartie à parts égales
+  sur les jours travaillés de la tâche puis entre ses responsables. Seules les tâches sans
+  sous-tâche comptent ; les tâches sans charge sont comptées à part.
+- Capacité par personne en % (100 % par défaut), ligne `capacity` de l'onglet `Settings`
+  (`model/capacity.ts`), réglée par les admins du projet.
+- Restent hors périmètre : charge multi-projets (elle demanderait la lecture de tous les
+  classeurs, voir la vue portefeuille), congés et calendriers individuels, nivellement
+  automatique (il entrerait en conflit avec les verrous, les versions figées et les glissements).
+
 ---
 
 ## Points ouverts

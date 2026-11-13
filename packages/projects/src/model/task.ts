@@ -66,6 +66,8 @@ export interface TaskEntity extends Entity {
   activeFields: string[];
   /** Observateurs : personnes prévenues par e-mail quand la carte passe à Done (JSON, comme ownerPeople). */
   watchers: OwnerPerson[] | null;
+  /** Charge estimée en jours-personne, répartie sur les jours travaillés de la tâche (vue « Charge ») ; vide = non estimée. */
+  effort: number | null;
   createdBy: string;
   updatedBy: string;
 }
@@ -103,6 +105,7 @@ export const TASKS_SCHEMA: Schema<TaskEntity> = {
   template: { column: 'template', type: 'boolean', autoCreate: true },
   activeFields: { column: 'activeFields', type: 'stringArray', autoCreate: true },
   watchers: { column: 'watchers', type: 'json', autoCreate: true },
+  effort: { column: 'effort', type: 'number', autoCreate: true },
   createdBy: s('createdBy'),
   updatedBy: s('updatedBy'),
   createdAt: { column: 'createdAt', type: 'date', autoCreate: true },
@@ -121,6 +124,8 @@ export interface TaskPayload {
   owners: OwnerPerson[];
   /** Observateurs, prévenus à la clôture de la carte. */
   watchers: OwnerPerson[];
+  /** Charge estimée en jours-personne ; null = non estimée. */
+  effort: number | null;
   tags: string[];
   inPlanning: boolean;
   start: string;
@@ -185,6 +190,13 @@ export function isLocked(e: Pick<TaskEntity, 'locked' | 'milestone'>): boolean {
   return String(e.locked || '').trim().toLowerCase() === 'yes';
 }
 
+/** Charge lue ou saisie : nombre de jours ≥ 0 (au dixième) ; vide → null. */
+export function effortOf(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const n = Number(String(v).trim().replace(',', '.'));
+  return isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null;
+}
+
 const num = (v: unknown, fallback = 0): number => (v === null || v === undefined || String(v) === '' || isNaN(Number(v)) ? fallback : Number(v));
 
 export function toPayload(e: TaskEntity): TaskPayload {
@@ -197,6 +209,7 @@ export function toPayload(e: TaskEntity): TaskPayload {
     priority: e.priority || DEFAULT_PRIORITY,
     owners: ownersOf(e),
     watchers: cleanOwners(e.watchers || []),
+    effort: effortOf(e.effort),
     tags: e.tags || [],
     inPlanning: !!e.inPlanning,
     start: normalizeDueDate(e.start),
@@ -260,6 +273,12 @@ export function inputToPatch(input: TaskInput): Partial<TaskEntity> {
   }
   // Un observateur sans adresse ne pourrait pas être prévenu : il n'est pas gardé.
   if (has('watchers')) patch.watchers = cleanOwners(input.watchers || []).filter(p => !!p.email);
+  if (has('effort')) {
+    const raw = input.effort as unknown;
+    const effort = effortOf(raw);
+    if (effort === null && raw !== null && raw !== undefined && String(raw).trim() !== '') throw new Error('La charge doit être un nombre de jours positif.');
+    patch.effort = effort;
+  }
   if (has('tags')) patch.tags = (input.tags || []).map(t => String(t).trim()).filter(Boolean);
   if (has('start')) patch.start = isoOrEmpty(input.start);
   if (has('end')) patch.end = isoOrEmpty(input.end);
@@ -285,7 +304,7 @@ export function withPlannedDeadline(patch: Partial<TaskEntity>, planned: boolean
 }
 
 /** Champs dont un changement s'inscrit dans l'Activité de la carte. */
-export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked'];
+export const TRACKED_FIELDS: Array<keyof TaskEntity> = ['title', 'state', 'priority', 'owner', 'due', 'start', 'end', 'parentId', 'inPlanning', 'milestone', 'locked', 'effort'];
 
 export interface FieldChange {
   field: string;

@@ -95,6 +95,11 @@ export const UPGRADES: Upgrade[] = [
     version: 11,
     summary: 'Tasks : colonne « watchers » (observateurs prévenus à la clôture).',
     apply: ops => ops.ensureColumns(TASKS_SHEET, ['watchers'])
+  },
+  {
+    version: 12,
+    summary: 'Tasks : colonne « effort » (charge estimée en jours, vue « Charge »).',
+    apply: ops => ops.ensureColumns(TASKS_SHEET, ['effort'])
   }
 ];
 

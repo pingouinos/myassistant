@@ -28,6 +28,10 @@ import timelineCss from './ui/timeline.css';
 // @ts-ignore
 import timelineJs from './ui/timeline.js';
 // @ts-ignore
+import workloadCss from './ui/workload.css';
+// @ts-ignore
+import workloadJs from './ui/workload.js';
+// @ts-ignore
 import adminHtml from './ui/admin.html';
 // @ts-ignore
 import adminCss from './ui/admin.css';
@@ -184,10 +188,12 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     .replace('/*__NETWORK_CSS__*/', () => String(networkCss))
     .replace('/*__DASHBOARD_CSS__*/', () => String(dashboardCss))
     .replace('/*__TIMELINE_CSS__*/', () => String(timelineCss))
+    .replace('/*__WORKLOAD_CSS__*/', () => String(workloadCss))
     .replace('/*__GANTT_JS__*/', () => String(ganttJs))
     .replace('/*__NETWORK_JS__*/', () => String(networkJs))
     .replace('/*__DASHBOARD_JS__*/', () => String(dashboardJs))
     .replace('/*__TIMELINE_JS__*/', () => String(timelineJs))
+    .replace('/*__WORKLOAD_JS__*/', () => String(workloadJs))
     .replace('/*__JS__*/', () => String(pageJs))
     // En dernier : la valeur vient de l'URL, aucun autre remplacement ne doit la toucher.
     .replace('/*__BOOT__*/', bootJs);

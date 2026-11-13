@@ -641,6 +641,22 @@ describe('tasks', () => {
     expect(getBoard(code).tasks.find(t => t.id === b.id)).toMatchObject({ start: '2026-11-07', end: '2026-11-10' });
   });
 
+  it('keeps each person\'s capacity and each task\'s effort for the Workload view', () => {
+    const code = setUpProject();
+    expect(getProject(code).capacity).toEqual({});
+    gas.as(PAUL);
+    expect(() => saveProjectSettings(code, { capacity: { 'paul@x.com': 50 } })).toThrow(/administrateurs/);
+    const t = createTask(code, { title: 'Estimée', effort: 2.5 } as never);
+    expect(t.effort).toBe(2.5);
+    expect(updateTask(code, t.id, { effort: null } as never).task.effort).toBeNull();
+    expect(() => updateTask(code, t.id, { effort: -1 } as never)).toThrow(/nombre de jours positif/);
+    gas.as(ANN);
+    expect(saveProjectSettings(code, { capacity: { 'Paul@X.com': 50, Prestataire: '20' } }).capacity).toEqual({ 'paul@x.com': 50, prestataire: 20 });
+    expect(saveProjectSettings(code, { capacity: { prestataire: 100 } }).capacity).toEqual({ 'paul@x.com': 50 });
+    expect(() => saveProjectSettings(code, { capacity: { x: 300 } })).toThrow(/entre 0 et 100/);
+    expect(getProject(code).capacity).toEqual({ 'paul@x.com': 50 });
+  });
+
   it('links tasks whose dates Sheets stores as real dates', () => {
     const code = setUpProject();
     gas.as(PAUL);

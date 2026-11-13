@@ -746,6 +746,7 @@ function wireEvents() {
   document.getElementById('btnNetworkView').addEventListener('click', () => switchView('network'));
   document.getElementById('btnDashboardView').addEventListener('click', () => switchView('dashboard'));
   document.getElementById('btnTimelineView').addEventListener('click', () => switchView('timeline'));
+  document.getElementById('btnWorkloadView').addEventListener('click', () => switchView('workload'));
   wireTemplates();
   document.getElementById('btnTemplatesBack').addEventListener('click', () => setTemplateSpace(false));
   document.getElementById('btnNewTask').addEventListener('click', () => openTaskForCreate({ parentId: drillParent() ? drillParent().id : '' }));

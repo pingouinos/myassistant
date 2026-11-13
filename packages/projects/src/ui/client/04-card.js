@@ -79,6 +79,7 @@ function fillTaskForm(task) {
   document.getElementById('inputMilestone').checked = !!task.milestone;
   syncDuration();
   document.getElementById('inputProgress').value = task.progress || 0;
+  document.getElementById('inputEffort').value = task.effort === null || task.effort === undefined ? '' : task.effort;
   document.getElementById('inputLocked').checked = !!task.locked;
   document.getElementById('inputDescription').value = task.description || '';
   setFormLinks(task.links || []);
@@ -722,6 +723,11 @@ function readTaskForm() {
     milestone: document.getElementById('inputMilestone').checked,
     locked: document.getElementById('inputLocked').checked
   };
+  // Charge : vide = non estimée. Envoyée seulement si elle a changé.
+  const effortText = document.getElementById('inputEffort').value.trim();
+  const effort = effortText === '' ? null : Number(effortText);
+  const before = currentTask && currentTask.effort !== undefined ? currentTask.effort : null;
+  if (effort !== before) input.effort = effort;
   if (!document.getElementById('inputStart').disabled) {
     input.start = document.getElementById('inputStart').value;
     input.end = document.getElementById('inputEnd').value;

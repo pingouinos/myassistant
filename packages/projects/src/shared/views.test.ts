@@ -13,6 +13,8 @@ describe('normalizeView', () => {
     expect(normalizeView('dashboard')).toBe('dashboard');
     expect(normalizeView('Timeline')).toBe('timeline');
     expect(normalizeView('chronologie')).toBe('timeline');
+    expect(normalizeView('Charge')).toBe('workload');
+    expect(normalizeView('workload')).toBe('workload');
   });
 
   it('ignores anything else', () => {
