@@ -120,3 +120,5 @@ body.admin-page { overflow: hidden; }
 .admin-number { width: 64px; }
 .admin-subtitle { font-size: 14px; margin: 18px 0 4px; }
 #backupFolderInput { flex: 1; min-width: 220px; }
+.btn-link { background: none; border: none; padding: 0 0 0 6px; color: #0c66e4; cursor: pointer; font: inherit; text-decoration: underline; }
+.admin-form #newProjectFolder, .admin-form #projectsFolderInput { flex: 1 1 320px; }

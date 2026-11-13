@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 13 novembre 2026
 
+- **Dossier des projets** : il se règle maintenant dans Administration › Paramètres ; sur « Nouveau projet », **Changer de dossier pour ce projet** range un projet ailleurs sans changer le dossier par défaut. (#317)
 - **Dossier des projets** : dans Administration › Nouveau projet, l'administrateur choisit le dossier Drive où les nouveaux projets sont créés (par défaut, celui du classeur central). (#316)
 - **Annuler** : Ctrl+Z, le bouton ↶ Annuler de l'en-tête ou le lien du message de confirmation reviennent sur tes 20 dernières actions du projet (fiche enregistrée, changement de colonne, glisser dans le Gantt ou le graphe, action groupée de la Liste, suppression). Si quelqu'un a modifié la carte entre-temps, rien n'est écrasé et l'appli te dit qui. (#315)
 

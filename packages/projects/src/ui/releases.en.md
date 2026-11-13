@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 13 November 2026
 
+- **Projects folder**: now set in Administration › Settings; on "New project", **Change folder for this project** stores one project elsewhere without changing the default folder. (#317)
 - **Projects folder**: in Administration › New project, the admin chooses the Drive folder where new projects are created (by default, the central workbook's folder). (#316)
 - **Undo**: Ctrl+Z, the ↶ Undo button in the header or the link in the confirmation message take back your last 20 actions in the project (saved card, column change, drag in the Gantt or the graph, List bulk action, deletion). If someone changed the card in the meantime, nothing is overwritten and the app tells you who. (#315)
 
