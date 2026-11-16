@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 16 November 2026
+
+- **Dependencies**: a link to a deleted task no longer shows in the card ("task not found"); it comes back if the task is restored from the trash. (#323)
+
 ## 13 November 2026
 
 - **Graph**: "Group" now goes down to level 5 (*Levels 1 to 5*), each sub-lot inside its lot's frame; a lot with no sub-lot keeps a tight frame. (#322)

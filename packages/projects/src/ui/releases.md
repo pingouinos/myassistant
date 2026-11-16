@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 16 novembre 2026
+
+- **Dépendances** : un lien vers une tâche supprimée n'apparaît plus dans la fiche (« tâche introuvable ») ; il revient si la tâche est restaurée depuis la corbeille. (#323)
+
 ## 13 novembre 2026
 
 - **Graphe** : « Regrouper » va maintenant jusqu'au niveau 5 (*Niveaux 1 à 5*), chaque sous-lot dans le cadre de son lot ; un lot sans sous-lot garde un cadre serré. (#322)
