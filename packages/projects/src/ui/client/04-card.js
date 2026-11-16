@@ -409,14 +409,22 @@ let editingLinks = new Set(); // liens ouverts en modification ('p' ou 's' + id 
 
 function G() { return window.ProjectsGanttMap; }
 
+/**
+ * Liens vers des tâches présentes seulement : une précédente supprimée (dans
+ * la corbeille) disparaît de la fiche, et le serveur garde son lien pour le
+ * cas où on la restaure.
+ */
+function liveDeps(task) {
+  return ((task && task.dependencies) || []).map(d => G().parseDep(d)).filter(d => d && tree.byId.has(d.id));
+}
+
 function depsTokens(task) {
-  return ((task && task.dependencies) || []).map(d => G().parseDep(d)).filter(Boolean).map(d => G().formatDep(d));
+  return liveDeps(task).map(d => G().formatDep(d));
 }
 
 function setFormDeps(task) {
   const seen = new Set();
-  formDeps = ((task && task.dependencies) || []).map(d => G().parseDep(d))
-    .filter(d => d && d.id !== task.id && !seen.has(d.id) && seen.add(d.id));
+  formDeps = liveDeps(task).filter(d => d.id !== task.id && !seen.has(d.id) && seen.add(d.id));
   formSuccs = task && task.id ? successorLinks(task.id).map(({ task: x, dep }) => ({ id: x.id, type: dep.type, lag: dep.lag, removed: false })) : [];
   document.getElementById('inputDepSearch').value = '';
   document.getElementById('inputSuccSearch').value = '';

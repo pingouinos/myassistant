@@ -67,3 +67,16 @@ export function isRelative(tasks: Array<{ id: string; parentId?: string }>, a: s
   };
   return isAncestor(a, b) || isAncestor(b, a);
 }
+
+/**
+ * Liens vers des tâches de la corbeille : la fiche ne les montre pas (la
+ * précédente a disparu des vues), mais ils restent dans la feuille pour
+ * revenir avec elle si on la restaure. À l'enregistrement, la liste envoyée
+ * par la fiche (sans eux) est donc complétée par ceux qu'elle portait déjà.
+ * Un lien vers une tâche qui n'existe plus du tout n'est pas repris.
+ */
+export function keepTrashedLinks(next: string[], before: unknown[] | undefined, trashed: Set<string>, selfId = ''): string[] {
+  const present = new Set(depIds(next));
+  const kept = parseDeps(before, selfId).filter(d => trashed.has(d.id) && !present.has(d.id)).map(formatDep);
+  return kept.length ? next.concat(kept) : next;
+}
