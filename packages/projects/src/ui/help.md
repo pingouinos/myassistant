@@ -126,7 +126,7 @@ Le panneau de droite garde l'historique de la carte, en trois onglets : **Commen
 - **Supprimer** retire la carte et toutes ses sous-tâches du projet. Les tâches Google Tasks liées sont supprimées aussi, sauf celles d'un autre compte : leur propriétaire doit les supprimer lui-même.
 - **Retirer du projet** (cartes venues de Google Tasks) enlève la carte sans toucher à la tâche dans Google Tasks ; elle ne sera plus importée.
 - **Annuler** : juste après une suppression, le message en bas à droite propose « Annuler » pendant quelques secondes.
-- **Corbeille du projet** (menu de ton avatar, pour les éditeurs) : elle liste les cartes supprimées, la plus récente en tête, avec qui les a supprimées et quand. **Restaurer** remet la carte sous sa carte parente (ou au niveau 1 si celle-ci n'existe plus), avec les sous-tâches supprimées en même temps qu'elle ; une sous-tâche supprimée seule avant reste dans la corbeille. Les tâches Google supprimées avec la carte ne reviennent pas : la prochaine synchro de leur propriétaire en recrée une dans « MyAssistant ».
+- **Corbeille du projet** (menu de ton avatar, pour les éditeurs) : elle liste les cartes supprimées, la plus récente en tête, avec qui les a supprimées et quand. **Restaurer** remet la carte sous sa carte parente (ou au niveau 1 si celle-ci n'existe plus), avec les sous-tâches supprimées en même temps qu'elle ; une sous-tâche supprimée seule avant reste dans la corbeille. Les tâches Google supprimées avec la carte ne reviennent pas : la prochaine synchro de leur propriétaire en recrée une dans « MyAssistant ». Les liens de dépendance vers une carte supprimée disparaissent des fiches et du planning ; ils reviennent avec elle si on la restaure.
 
 ## Le Kanban
 

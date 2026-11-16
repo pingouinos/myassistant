@@ -588,6 +588,31 @@ describe('trash', () => {
     expect(() => restoreTask('MIGR', a.id)).toThrow(/corbeille/);
   });
 
+  it('keeps a link to a deleted predecessor hidden, and brings it back with the restore', () => {
+    gas.as(PAUL);
+    const a = createTask('MIGR', { title: 'A' });
+    const c = createTask('MIGR', { title: 'C' });
+    const b = createTask('MIGR', { title: 'B', dependencies: [a.id + ':FS-3', c.id] });
+    tick();
+    deleteTask('MIGR', a.id);
+    // La fiche n'envoie que les liens qu'elle montre : celui vers A, dans la corbeille, reste en feuille.
+    updateTask('MIGR', b.id, { dependencies: [c.id + ':SS'] });
+    expect(tasksOf('MIGR').find(t => t.id === b.id)!.dependencies).toEqual([c.id + ':SS', a.id + ':FS-3']);
+    restoreTask('MIGR', a.id);
+    expect(tasksOf('MIGR').find(t => t.id === b.id)!.dependencies).toEqual([c.id + ':SS', a.id + ':FS-3']);
+    // Retiré à la main, le lien vers une tâche présente part bien.
+    updateTask('MIGR', b.id, { dependencies: [c.id + ':SS'] });
+    expect(tasksOf('MIGR').find(t => t.id === b.id)!.dependencies).toEqual([c.id + ':SS']);
+  });
+
+  it('drops a link to a task that no longer exists at all when the card is saved', () => {
+    gas.as(PAUL);
+    const c = createTask('MIGR', { title: 'C' });
+    const b = createTask('MIGR', { title: 'B', dependencies: [c.id, 'T-gone'] });
+    updateTask('MIGR', b.id, { dependencies: [c.id] });
+    expect(tasksOf('MIGR').find(t => t.id === b.id)!.dependencies).toEqual([c.id]);
+  });
+
   it('is for editors only', () => {
     gas.as(PAUL);
     const a = createTask('MIGR', { title: 'A' });

@@ -17,7 +17,7 @@ import {
   buildTree, canMove, defaultInPlanning, depthOf, descendants, planningChanges, rollup
 } from '../model/tree';
 import { DateChange, absorbMove, cascade, placeByDuration, wouldCycle } from '../model/schedule';
-import { depIds, isRelative, normalizeDeps } from '../model/deps';
+import { depIds, isRelative, keepTrashedLinks, normalizeDeps } from '../model/deps';
 import { WorkCalendar } from '../model/calendar';
 import { normalizeDueDate } from '../shared/dates';
 import { TASKS_SHEET, ACTIVITY_SHEET, TAGS_SHEET, TAGS_HEADERS } from '../model/schema';
@@ -424,7 +424,8 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
     ownersBefore = ownersOf(current);
     const { parentId: _p, inPlanning: _i, ...rest } = input;
     const planned = input.inPlanning !== undefined ? !!input.inPlanning : !!current.inPlanning;
-    const all = repo.findAll();
+    const rows = repo.findAll(true);
+    const all = rows.filter(t => t.status !== 'deleted');
     const hasRecurrence = Object.prototype.hasOwnProperty.call(input, 'recurrence');
     const rule = hasRecurrence && input.recurrence ? seriesRule(input.recurrence, depthFor(all, id), false, cal, current, all) : null;
     const patch = withPlannedDeadline(withDurationDates(inputToPatch(rest), input, current, all, planned, cal), planned);
@@ -437,6 +438,9 @@ export function updateTask(code: unknown, id: string, input: TaskInput, space?: 
     if (start && end && end < start) throw new Error('La fin ne peut pas précéder le début.');
     if (patch.dependencies) {
       patch.dependencies = normalizeDeps(patch.dependencies, id);
+      // La fiche ne montre pas les liens vers la corbeille : ils restent, pour revenir avec la tâche restaurée.
+      const trashed = new Set(rows.filter(t => t.status === 'deleted').map(t => t.id));
+      patch.dependencies = keepTrashedLinks(patch.dependencies, current.dependencies, trashed, id);
       const payloads = all.map(toPayload);
       const loop = patch.dependencies.map(t => t.split(':')[0]).find(d => wouldCycle(payloads, d, id));
       if (loop) throw new Error('Ce lien créerait une boucle entre les tâches.');
