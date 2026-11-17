@@ -412,3 +412,33 @@ describe('focus on one task', () => {
     expect(N.nodeLabel(nodes.C, 'fr')).not.toContain('+');
   });
 });
+
+describe('simSummary (simulation d\'un retard)', () => {
+  const S = (globalThis as unknown as { ProjectsNetworkMap: { simSummary(res: unknown, seed: string, lang: string): string[] } }).ProjectsNetworkMap;
+  const M = (globalThis as unknown as { ProjectsGanttMap: { simulateDelay(board: unknown, id: string, days: number): unknown } }).ProjectsGanttMap;
+  const tasks = [
+    task('A', '', { start: '2026-03-02', end: '2026-03-04' }),
+    task('B', '', { start: '2026-03-05', end: '2026-03-06', dependencies: ['A'] }),
+    task('J', '', { start: '2026-03-06', end: '2026-03-06', dependencies: ['B'], milestone: true, title: 'Livraison' })
+  ];
+  const board = { project: { code: 'P', workingDays: [1, 2, 3, 4, 5] }, tasks, rollups: {} };
+
+  it('compte les tâches qui glissent, la nouvelle fin et les jalons', () => {
+    expect(S.simSummary(M.simulateDelay(board, 'A', 2), 'A', 'fr')).toEqual([
+      '2 autre(s) tâche(s) glissent',
+      'Fin du projet : 06/03 → 10/03 (+2 j)',
+      'Jalons : « Livraison » +2 j (10/03)'
+    ]);
+    expect(S.simSummary(M.simulateDelay(board, 'J', -1), 'J', 'en')).toEqual([
+      'no other task slips',
+      'project end unchanged (06/03)' // B finit aussi le 06/03
+    ]);
+  });
+
+  it('montre le glissement sur le nœud', () => {
+    const N2 = (globalThis as unknown as { ProjectsNetworkMap: { nodeLabel(n: unknown, lang: string): string } }).ProjectsNetworkMap;
+    const row = { text: 'B', kind: 'task', start: '2026-03-09', endExclusive: '2026-03-11', days: 2, owners: [], progress: 0 };
+    expect(N2.nodeLabel({ row, sim: { shift: 2 } }, 'fr')).toContain('<b>⏱ +2 j</b>');
+    expect(N2.nodeLabel({ row, sim: { shift: 0, conflict: true } }, 'fr')).toContain('⚠ conflit');
+  });
+});

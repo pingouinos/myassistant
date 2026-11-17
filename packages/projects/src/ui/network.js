@@ -97,6 +97,30 @@
       tipFocused: 'Tâche centrale : cliquer pour ouvrir la fiche',
       tipMoreBefore: '{n} précédente(s) au-delà de la profondeur choisie',
       tipMoreAfter: '{n} suivante(s) au-delà de la profondeur choisie',
+      simMode: 'Simuler un retard',
+      simModeTitle: 'Choisir une tâche et un retard pour voir tout ce qui glisse, sans rien enregistrer',
+      simHint: 'Cliquez la tâche qui prend du retard',
+      simDelay: 'Retard de',
+      simDaysOn: 'j sur',
+      simDaysTitle: 'En jours travaillés du projet ; un nombre négatif simule une avance',
+      simMoved: '{count} autre(s) tâche(s) glissent',
+      simNone: 'aucune autre tâche ne glisse',
+      simEnd: 'Fin du projet : {before} → {after} ({shift})',
+      simEndSame: 'fin du projet inchangée ({date})',
+      simMilestones: 'Jalons : {list}',
+      simMore: '+{n} autre(s)',
+      simConflicts: '{count} tâche(s) verrouillée(s) en conflit',
+      simBadge: 'simulation, rien n\'est enregistré',
+      simClear: '✕ Arrêter',
+      simClearTitle: 'Arrêter la simulation et revoir le planning réel (Échap)',
+      simShift: '{n} j',
+      simUnusable: 'Choisissez une tâche datée pour simuler un retard.',
+      tipSim: 'Cliquer pour simuler un retard sur cette tâche',
+      tipSimSeed: 'Tâche retardée : cliquer pour ouvrir la fiche',
+      tipSimMoved: 'Glisserait de {shift} (fin {before} → {after})',
+      tipSimConflict: 'Verrouillée : elle ne bougerait pas et passerait en conflit',
+      legendSim: 'Glisse avec le retard',
+      simLocked: '⚠ conflit',
       exportPng: 'Image PNG',
       exportTitle: 'Enregistrer le graphe affiché en image PNG',
       stats: '{tasks} tâche(s) · {links} lien(s)',
@@ -169,6 +193,30 @@
       tipFocused: 'Central task: click to open the card',
       tipMoreBefore: '{n} predecessor(s) beyond the chosen depth',
       tipMoreAfter: '{n} successor(s) beyond the chosen depth',
+      simMode: 'Simulate a delay',
+      simModeTitle: 'Pick a task and a delay to see everything that slips, without saving anything',
+      simHint: 'Click the task that is running late',
+      simDelay: 'Delay of',
+      simDaysOn: 'd on',
+      simDaysTitle: 'In project working days; a negative number simulates an advance',
+      simMoved: '{count} other task(s) slip',
+      simNone: 'no other task slips',
+      simEnd: 'Project end: {before} → {after} ({shift})',
+      simEndSame: 'project end unchanged ({date})',
+      simMilestones: 'Milestones: {list}',
+      simMore: '+{n} more',
+      simConflicts: '{count} locked task(s) in conflict',
+      simBadge: 'simulation, nothing is saved',
+      simClear: '✕ Stop',
+      simClearTitle: 'Stop the simulation and see the real plan again (Esc)',
+      simShift: '{n} d',
+      simUnusable: 'Pick a task with dates to simulate a delay.',
+      tipSim: 'Click to simulate a delay on this task',
+      tipSimSeed: 'Delayed task: click to open the card',
+      tipSimMoved: 'Would slip by {shift} (end {before} → {after})',
+      tipSimConflict: 'Locked: it would not move and would be in conflict',
+      legendSim: 'Slips with the delay',
+      simLocked: '⚠ conflict',
       exportPng: 'PNG image',
       exportTitle: 'Save the graph as shown as a PNG image',
       stats: '{tasks} task(s) · {links} link(s)',
@@ -599,6 +647,33 @@
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   }
 
+  /** Glissement signé en jours : « +3 j », « −2 j ». */
+  function signedDays(n, lang) {
+    var v = Math.round(Number(n) || 0);
+    return translate(lang, 'simShift', { n: (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) });
+  }
+
+  /**
+   * Résumé d'une simulation de retard (ProjectsGanttMap.simulateDelay) : les
+   * morceaux de texte de la barre, dans l'ordre. `seedId` : la tâche retardée.
+   */
+  function simSummary(res, seedId, lang) {
+    if (!res) return [];
+    var others = Object.keys(res.moved).filter(function (id) { return id !== seedId; }).length;
+    var out = [others ? translate(lang, 'simMoved', { count: others }) : translate(lang, 'simNone')];
+    out.push(res.endShift
+      ? translate(lang, 'simEnd', { before: shortDate(res.endBefore), after: shortDate(res.endAfter), shift: signedDays(res.endShift, lang) })
+      : translate(lang, 'simEndSame', { date: shortDate(res.endAfter) }));
+    var ms = res.milestones.filter(function (m) { return m.id !== seedId && m.shift; });
+    if (ms.length) {
+      var list = ms.slice(0, 3).map(function (m) { return '« ' + cut(m.title, 40) + ' » ' + signedDays(m.shift, lang) + ' (' + shortDate(m.after) + ')'; });
+      if (ms.length > 3) list.push(translate(lang, 'simMore', { n: ms.length - 3 }));
+      out.push(translate(lang, 'simMilestones', { list: list.join(', ') }));
+    }
+    if (res.conflicts.length) out.push(translate(lang, 'simConflicts', { count: res.conflicts.length }));
+    return out;
+  }
+
   /** Texte du nœud : titre, dates et durée, responsable et avancement. */
   function nodeLabel(node, lang) {
     var r = node.row;
@@ -619,19 +694,25 @@
     if (node.moreBefore) more.push(translate(lang, 'moreBefore', { n: node.moreBefore }));
     if (node.moreAfter) more.push(translate(lang, 'moreAfter', { n: node.moreAfter }));
     if (more.length) lines.push('<i>' + more.join('   ') + '</i>');
+    if (node.sim && node.sim.shift) lines.push('<b>⏱ ' + signedDays(node.sim.shift, lang) + '</b>');
+    if (node.sim && node.sim.conflict) lines.push('<b>' + translate(lang, 'simLocked') + '</b>');
     return lines.join('\n');
   }
 
   /** Infobulle (texte brut). focusMode : un clic centre sur la tâche au lieu d'ouvrir sa fiche. */
-  function nodeTip(node, lang, movable, focusMode) {
+  function nodeTip(node, lang, movable, focusMode, simMode) {
     var out = [node.row.text];
+    if (node.sim && node.sim.shift && !node.sim.seed) {
+      out.push(translate(lang, 'tipSimMoved', { shift: signedDays(node.sim.shift, lang), before: shortDate(node.sim.before), after: shortDate(node.sim.after) }));
+    }
+    if (node.sim && node.sim.conflict) out.push(translate(lang, 'tipSimConflict'));
     if (node.row.kind === 'milestone') out.push(translate(lang, 'milestone'));
     if (node.critical) out.push(translate(lang, 'tipCritical'));
     if (node.noPred) out.push(translate(lang, 'tipNoPred'));
     if (node.noSucc) out.push(translate(lang, 'tipNoSucc'));
     if (node.moreBefore) out.push(translate(lang, 'tipMoreBefore', { n: node.moreBefore }));
     if (node.moreAfter) out.push(translate(lang, 'tipMoreAfter', { n: node.moreAfter }));
-    out.push(translate(lang, !focusMode ? 'tipOpen' : node.focus ? 'tipFocused' : 'tipFocus'));
+    out.push(translate(lang, simMode ? (node.sim && node.sim.seed ? 'tipSimSeed' : 'tipSim') : !focusMode ? 'tipOpen' : node.focus ? 'tipFocused' : 'tipFocus'));
     if (movable) out.push(translate(lang, 'tipMove'));
     return out.join('\n');
   }
@@ -741,6 +822,7 @@
     criticalFor: criticalFor,
     nodeLabel: nodeLabel,
     nodeTip: nodeTip,
+    simSummary: simSummary,
     edgeTip: edgeTip,
     linkLabel: linkLabel,
     translate: translate,
@@ -773,6 +855,10 @@
   var CONTEXT = '#c1c7d0';
   var DROP_OK = '#0c66e4';
   var CRITICAL_BG = '#ffeceb';
+  var SIM = '#e56910'; // tâche qui glisse avec le retard simulé
+  var SIM_BG = '#fff3eb';
+  var SIM_SEED = '#6e5dc6'; // tâche retardée
+  var SIM_SEED_BG = '#f3f0ff';
   var FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'; // celle de la page : un canvas ne connaît pas « inherit »
 
   var state = null;
@@ -819,6 +905,7 @@
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="fit" title="' + esc(translate(opts.lang, 'fitTitle')) + '">⤢ ' + esc(translate(opts.lang, 'fit')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="open-ends" aria-pressed="false" title="' + esc(translate(opts.lang, 'openEndsTitle')) + '">' + esc(translate(opts.lang, 'openEnds')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="focus" aria-pressed="false" title="' + esc(translate(opts.lang, 'focusModeTitle')) + '">◎ ' + esc(translate(opts.lang, 'focusMode')) + '</button>' +
+          '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="sim" aria-pressed="false" title="' + esc(translate(opts.lang, 'simModeTitle')) + '">⏱ ' + esc(translate(opts.lang, 'simMode')) + '</button>' +
           '<label class="pg-color-by" data-pn-group-label title="' + esc(translate(opts.lang, 'groupTitle')) + '">' + esc(translate(opts.lang, 'group')) +
             '<select data-pn-group>' +
               groupOptions(opts.lang) +
@@ -833,10 +920,12 @@
           '<span class="pn-legend">' +
             '<span><i class="pn-swatch pn-swatch-critical"></i>' + esc(translate(opts.lang, 'legendCritical')) + '</span>' +
             '<span><i class="pn-swatch pn-swatch-parent"></i>' + esc(translate(opts.lang, 'legendParent')) + '</span>' +
+            '<span class="pn-legend-sim" hidden><i class="pn-swatch pn-swatch-sim"></i>' + esc(translate(opts.lang, 'legendSim')) + '</span>' +
             '<span class="pn-legend-context" hidden><i class="pn-swatch pn-swatch-context"></i>' + esc(translate(opts.lang, 'legendContext')) + '</span>' +
           '</span>' +
         '</div>' +
         focusBarHtml(opts.lang) +
+        simBarHtml(opts.lang) +
         '<div class="pn-canvas"></div>' +
         '<div class="pn-message" hidden></div>' +
         '<div class="pn-draw-hint" hidden>' + esc(translate(opts.lang, 'drawHint')) + '</div>' +
@@ -871,6 +960,8 @@
       dir: readSetting(DIR_KEY, ['both', 'up', 'down'], 'both'),
       group: readGroup(),
       groups: [],
+      sim: { on: false, id: null, days: 5 }, // simulation d'un retard : rien n'est écrit
+      simResult: null,
       fitted: false,
       projectCode: ''
     };
@@ -902,6 +993,21 @@
       else if (e.target.closest('[data-pn-focus="open"]') && state.focus) state.onOpen(state.focus);
     });
     syncFocusBar();
+    var simBar = container.querySelector('.pn-simbar');
+    simBar.querySelector('[data-pn-sim-days]').value = String(state.sim.days);
+    simBar.addEventListener('input', function (e) {
+      if (!state || !e.target.matches('[data-pn-sim-days]')) return;
+      var v = Math.round(Number(e.target.value));
+      if (!isFinite(v) || e.target.value === '') return;
+      state.sim.days = Math.max(-365, Math.min(365, v));
+      draw();
+    });
+    simBar.addEventListener('click', function (e) {
+      if (!state) return;
+      if (e.target.closest('[data-pn-sim="clear"]')) setSim(false);
+      else if (e.target.closest('[data-pn-sim="open"]') && state.sim.id) state.onOpen(state.sim.id);
+    });
+    syncSimBar();
     var group = container.querySelector('[data-pn-group]');
     group.value = String(state.group);
     group.addEventListener('change', function () {
@@ -963,6 +1069,54 @@
       '<button type="button" class="pg-btn pg-btn-text" data-pn-focus="back" title="' + tr('focusBackTitle') + '">' + tr('focusBack') + '</button>' +
       '<button type="button" class="pg-btn pg-btn-text" data-pn-focus="clear" title="' + tr('focusClearTitle') + '">' + tr('focusClear') + '</button>' +
     '</div>';
+  }
+
+  function simBarHtml(lang) {
+    var tr = function (key) { return esc(translate(lang, key)); };
+    return '<div class="pn-simbar" hidden>' +
+      '<span class="pn-sim-hint">' + tr('simHint') + '</span>' +
+      '<span class="pn-sim-on" hidden>' + tr('simDelay') +
+        ' <input type="number" class="pn-sim-days" data-pn-sim-days step="1" min="-365" max="365" title="' + tr('simDaysTitle') + '"> ' +
+        tr('simDaysOn') +
+        ' <button type="button" class="pn-focus-title pn-sim-title" data-pn-sim="open" title="' + tr('tipOpen') + '"></button>' +
+      '</span>' +
+      '<span class="pn-sim-result"></span>' +
+      '<span class="pn-sim-badge">' + tr('simBadge') + '</span>' +
+      '<button type="button" class="pg-btn pg-btn-text" data-pn-sim="clear" title="' + tr('simClearTitle') + '">' + tr('simClear') + '</button>' +
+    '</div>';
+  }
+
+  function syncSimBar() {
+    var bar = state.container.querySelector('.pn-simbar');
+    bar.hidden = !state.sim.on;
+    var b = state.container.querySelector('[data-pn-action="sim"]');
+    b.classList.toggle('active', state.sim.on);
+    b.setAttribute('aria-pressed', state.sim.on ? 'true' : 'false');
+    var on = !!state.sim.id;
+    bar.querySelector('.pn-sim-hint').hidden = on;
+    bar.querySelector('.pn-sim-on').hidden = !on;
+    if (on) bar.querySelector('.pn-sim-title').textContent = titleOf(state.sim.id);
+    var parts = on ? simSummary(state.simResult, state.sim.id, state.lang) : [];
+    var result = bar.querySelector('.pn-sim-result');
+    result.textContent = parts.join(' · ');
+    result.hidden = !parts.length;
+    result.classList.toggle('pn-sim-late', !!(state.simResult && state.simResult.endShift > 0));
+  }
+
+  /** Simulation d'un retard : allumée, un clic choisit la tâche retardée ; éteinte, retour au planning réel. */
+  function setSim(on) {
+    if (!state) return;
+    state.sim.on = on;
+    if (!on) { state.sim.id = null; state.simResult = null; }
+    syncSimBar();
+    draw();
+  }
+
+  function setSimTask(id) {
+    if (!state || id === state.sim.id) return;
+    state.sim.id = id;
+    if (state.focusMode && id !== state.focus) { setFocus(id); return; } // Focus : on centre aussi la chaîne sur la tâche retardée
+    draw();
   }
 
   function syncFocusBar() {
@@ -1171,6 +1325,7 @@
       draw();
     }
     if (action === 'focus') setFocusMode(!state.focusMode);
+    if (action === 'sim') setSim(!state.sim.on);
     if (action === 'export') exportPng();
     if (action === 'draw') setDrawing(!state.drawing);
   }
@@ -1180,6 +1335,7 @@
     var form = state.container.querySelector('.pn-linkform');
     if (!form.hidden) { form.hidden = true; return; }
     if (state.drawing) { setDrawing(false); return; }
+    if (state.sim.on && !isTyping(e.target)) { setSim(false); return; }
     if (state.focusMode && state.focus && !isTyping(e.target)) focusBack();
   }
 
@@ -1340,7 +1496,7 @@
     var keepKey = keep ? Object.keys(keep).sort().join(',') : '';
     if (keepKey !== state.keepKey) { state.keepKey = keepKey; state.fitted = false; } // nouveau filtre : on recadre
     var code = board && board.project ? board.project.code : '';
-    if (code !== state.projectCode) { state.projectCode = code; state.fitted = false; state.focus = null; state.trail = []; }
+    if (code !== state.projectCode) { state.projectCode = code; state.fitted = false; state.focus = null; state.trail = []; state.sim.id = null; }
     syncFocusBar();
     if (!(root.vis && root.vis.Network)) {
       showMessage(t('loading'));
@@ -1353,9 +1509,17 @@
 
   function visData() {
     var G = root.ProjectsGanttMap;
-    var mapped = G.mapBoard(state.board);
+    // Simulation : le graphe, ses dates et son chemin critique sont ceux du planning simulé.
+    var sim = null;
+    if (state.sim.on && state.sim.id) {
+      sim = G.simulateDelay(state.board, state.sim.id, state.sim.days);
+      if (!sim) { state.sim.id = null; notify(t('simUnusable')); }
+    }
+    state.simResult = sim;
+    var board = sim ? sim.board : state.board;
+    var mapped = G.mapBoard(board);
     var focusing = state.focusMode && state.focus;
-    var critical = criticalFor(state.board, focusing ? null : state.keep);
+    var critical = criticalFor(board, focusing ? null : state.keep);
     var net = buildNetwork(mapped, critical, state.keep, {
       groupDepth: state.group,
       focus: focusing ? { id: state.focus, depth: state.depth, dir: state.dir } : null
@@ -1368,9 +1532,19 @@
     }
     state.groups = net.groups;
     var focusMode = state.focusMode;
+    var simMode = state.sim.on;
     var lang = state.lang;
+    var conflicts = {};
+    if (sim) sim.conflicts.forEach(function (id) { conflicts[id] = true; });
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
+      if (sim) {
+        var m = sim.moved[n.id];
+        var seed = n.id === state.sim.id;
+        if (m || seed || conflicts[n.id]) {
+          n.sim = { seed: seed, shift: m ? m.shift : 0, before: m ? m.before.end : '', after: m ? m.end : '', conflict: !!conflicts[n.id] };
+        }
+      }
       var openEnd = state.openEnds && (n.noPred || n.noSucc);
       // Bordure neutre : la couleur du lot (celle du Gantt) se confondait avec le rouge du
       // chemin critique, un seul lot orange suffisait à tout teinter. Le rouge est réservé
@@ -1379,24 +1553,28 @@
       var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : EDGE;
       var background = n.focus ? FOCUS_BG : n.context ? '#f7f8f9' : n.critical ? CRITICAL_BG : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff');
       if (n.focus && !n.critical) border = FOCUS;
+      var slipped = n.sim && !n.sim.seed && n.sim.shift > 0;
+      if (n.sim && n.sim.seed) { border = SIM_SEED; background = SIM_SEED_BG; }
+      else if (n.sim && n.sim.conflict) { border = CRITICAL; background = CRITICAL_BG; }
+      else if (n.sim && n.sim.shift) { border = n.sim.shift > 0 ? SIM : '#22a06b'; background = n.sim.shift > 0 ? SIM_BG : '#e9f7ef'; }
       return {
         id: n.id,
         x: n.x,
         y: n.y,
         label: nodeLabel(n, lang),
-        title: nodeTip(n, lang, movable(), focusMode),
+        title: nodeTip(n, lang, movable(), focusMode, simMode),
         shape: r.kind === 'milestone' ? 'ellipse' : 'box',
         margin: 10,
         widthConstraint: { minimum: 150, maximum: 190 },
-        borderWidth: n.focus ? 4 : n.critical || openEnd ? 3 : 1,
-        shapeProperties: { borderRadius: 6, borderDashes: openEnd && !n.critical ? [6, 4] : false },
+        borderWidth: n.sim && (n.sim.seed || n.sim.conflict) ? 4 : n.focus ? 4 : n.critical || openEnd || slipped ? 3 : 1,
+        shapeProperties: { borderRadius: 6, borderDashes: (openEnd && !n.critical && !n.sim) || (n.sim && n.sim.conflict) ? [6, 4] : false },
         color: {
           background: background,
           border: border,
           highlight: { background: '#e9f2ff', border: border },
           hover: { background: '#f7f8f9', border: border }
         },
-        font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : '#172b4d' } },
+        font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : slipped ? '#a54800' : '#172b4d' } },
         context: n.context
       };
     });
@@ -1430,6 +1608,8 @@
     if (stats.noSucc) parts.push(t('noSucc', { count: stats.noSucc }));
     if (stats.loose) parts.push(t('loose', { count: stats.loose }));
     state.container.querySelector('.pn-stats').textContent = parts.join(' · ');
+    state.container.querySelector('.pn-legend-sim').hidden = !state.simResult;
+    syncSimBar();
     state.container.querySelector('.pn-legend-context').hidden = !data.nodes.some(function (n) { return n.context; });
     if (!data.nodes.length) {
       showMessage(t('empty'));
@@ -1463,6 +1643,12 @@
         if (!state || state.drawing) return;
         if (p.nodes && p.nodes.length) {
           var id = p.nodes[0];
+          // Simulation : un clic choisit la tâche retardée ; sur elle, il ouvre sa fiche.
+          if (state.sim.on) {
+            if (id !== state.sim.id) setSimTask(id);
+            else state.onOpen(id);
+            return;
+          }
           // Focus : un clic centre sur la tâche ; sur la tâche déjà centrée, il ouvre sa fiche.
           if (state.focusMode && id !== state.focus) setFocus(id);
           else state.onOpen(id);
