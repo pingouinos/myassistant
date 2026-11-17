@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 17 November 2026
 
+- **Graph**: new **⏱ Simulate a delay** button: click a task, enter a delay in days, and the graph shows everything that slips (in orange, with the number of days), the new project end and the milestones affected. Nothing is saved. (#329)
 - **Graph**: Focus is no longer a separate layout but a **◎ Focus** button in the graph toolbar; the « Layout » menu is gone. (#328)
 - **Graph**: the « Free » layout gives way to **Focus**: click a task to see only it, its predecessors and its successors, to the depth you choose; click another task to follow the chain, « ← Back » or Esc to go back. (#327)
 - **Performance**: the app opens faster (the project's board is requested together with the project list, and each call makes about half as many Google Sheets reads), and saving a card is faster too. (#326)
