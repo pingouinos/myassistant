@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 17 November 2026
 
+- **Graph**: a project with a dependency loop (for example a link to a parent task that holds its own predecessor) no longer freezes the page; the loop is ignored when computing the critical path. (#325)
 - **Timeline**: the Gantt zoom comes to the timeline, with the − and + buttons, Ctrl + wheel and the Day to Year levels; « Whole project » (the default) fits it to the screen. Drag the background to scroll, « Today » jumps back. (#324)
 
 ## 16 November 2026

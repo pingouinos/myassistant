@@ -247,6 +247,27 @@ describe('computeCriticalPath', () => {
     expect(plan([task('A')])).toEqual({ tasks: {}, links: {}, projectEnd: '' });
   });
 
+  it('cuts a dependency loop instead of hanging (a link to a parent holding its own predecessor)', () => {
+    // A → B, et un lien de B vers P, parent de A : en feuilles, A → B → A.
+    const r = plan([
+      task('P'),
+      task('A', 'P', { start: '2026-01-05', end: '2026-01-06' }),
+      task('B', '', { start: '2026-01-07', end: '2026-01-08', dependencies: ['A'] }),
+      task('C', 'P', { start: '2026-01-09', end: '2026-01-09', dependencies: ['B'] }),
+      task('Q', '', { start: '2026-01-12', end: '2026-01-12', dependencies: ['P', 'C'] }),
+      task('A2', '', { start: '2026-01-05', end: '2026-01-05', dependencies: ['B2'] }),
+      task('B2', '', { start: '2026-01-06', end: '2026-01-06', dependencies: ['A2'] })
+    ], { P: { start: '2026-01-05', end: '2026-01-09', progress: 0 } });
+    expect(r.projectEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('never loops on a non-numeric working-day index', () => {
+    const cal = (M as unknown as { workCalendar(d?: number[]): { fromIdx(i: number): string } }).workCalendar([1, 2, 3, 4, 5]);
+    expect(cal.fromIdx(NaN)).toBe('');
+    expect(cal.fromIdx(Infinity)).toBe('');
+    expect(cal.fromIdx(2.5)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
   it('flags the longer branch of a diamond, leaving slack on the shorter one', () => {
     // A (1-4) → B (5-7) → D (8-9) ; A → C (5) → D : C a deux jours de marge.
     const r = plan([

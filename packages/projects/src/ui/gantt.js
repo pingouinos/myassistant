@@ -210,10 +210,13 @@
       startIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n); },
       endIdx: function (iso) { var n = dayNum(iso); return n === null ? null : before(n + 1) - 1; },
       fromIdx: function (i) {
+        // Indice non numérique (calcul cassé en amont) : pas de date, plutôt qu'une boucle sans fin.
+        if (typeof i !== 'number' || !isFinite(i)) return '';
+        i = Math.round(i);
         var weeks = Math.floor(i / perWeek);
         var rem = i - weeks * perWeek;
         var r = 0;
-        while (!(works[r] && prefix[r] === rem)) r++;
+        while (r < 7 && !(works[r] && prefix[r] === rem)) r++;
         return new Date((weeks * 7 + r - 3) * 86400000).toISOString().slice(0, 10);
       },
       isWorking: function (iso) {
@@ -687,13 +690,17 @@
       onStack[id] = true;
       var p = preds[id] || [];
       p.forEach(function (e) { early(e.a); });
-      es[id] = p.length ? p.reduce(function (m, e) { return Math.max(m, bound(e)); }, -Infinity) : cal.startIdx(byId[id].start);
+      // Une précédente encore en cours de calcul (boucle de liens, par exemple via un
+      // lien vers un parent qui contient la tâche) n'a pas de fin : elle ne compte pas.
+      es[id] = p.reduce(function (m, e) { var b = bound(e); return isFinite(b) ? Math.max(m, b) : m; }, -Infinity);
+      if (!isFinite(es[id])) es[id] = cal.startIdx(byId[id].start) || 0;
       ef[id] = es[id] + dur[id];
       delete onStack[id];
       return ef[id];
     };
     leaves.forEach(function (r) { early(r.id); });
-    var endNum = leaves.reduce(function (m, r) { return Math.max(m, ef[r.id]); }, -Infinity);
+    var endNum = leaves.reduce(function (m, r) { return isFinite(ef[r.id]) ? Math.max(m, ef[r.id]) : m; }, -Infinity);
+    if (!isFinite(endNum)) return { tasks: {}, links: {}, projectEnd: '' };
 
     // Dates au plus tard, en remontant depuis la fin du projet.
     var ls = {};
