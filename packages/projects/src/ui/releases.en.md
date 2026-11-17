@@ -2,7 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 17 November 2026
 
-- **Graph**: Focus is no longer a separate layout but a **◎ Focus** button in the graph toolbar; the « Layout » menu is gone. (#PR)
+- **Graph**: Focus is no longer a separate layout but a **◎ Focus** button in the graph toolbar; the « Layout » menu is gone. (#328)
 - **Graph**: the « Free » layout gives way to **Focus**: click a task to see only it, its predecessors and its successors, to the depth you choose; click another task to follow the chain, « ← Back » or Esc to go back. (#327)
 - **Performance**: the app opens faster (the project's board is requested together with the project list, and each call makes about half as many Google Sheets reads), and saving a card is faster too. (#326)
 - **Graph**: a project with a dependency loop (for example a link to a parent task that holds its own predecessor) no longer freezes the page; the loop is ignored when computing the critical path. (#325)
