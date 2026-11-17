@@ -120,3 +120,5 @@
 .pn-sim-result.pn-sim-late { color: #a54800; }
 .pn-sim-badge { font-size: 12px; color: #626f86; border: 1px solid #c1c7d0; border-radius: 10px; padding: 0 6px; }
 .pn-swatch-sim { width: 14px; height: 10px; border: 2px solid #e56910; border-radius: 3px; background: #fff3eb; }
+.pn-swatch-near { width: 14px; height: 10px; border: 2px solid #b38600; border-radius: 3px; background: #fffae6; }
+.pn-time-scale { font: inherit; font-size: 13px; padding: 2px 4px; border: 1px solid #dcdfe4; border-radius: 4px; background: #fff; }

@@ -722,7 +722,9 @@
 
     var critical = {};
     var tasks = {};
+    var slack = {}; // marge totale de chaque feuille, en jours travaillés
     leaves.forEach(function (r) {
+      slack[r.id] = Math.max(0, late(r.id) - es[r.id]);
       if (late(r.id) > es[r.id]) return;
       critical[r.id] = true;
       for (var p = r.id; p && byId[p]; p = byId[p].parent) tasks[p] = true;
@@ -732,7 +734,7 @@
     Object.keys(edgesOf).forEach(function (lid) {
       if (edgesOf[lid].some(function (e) { return critical[e.a] && critical[e.b] && bound(e) === es[e.b]; })) critLinks[lid] = true;
     });
-    return { tasks: tasks, links: critLinks, projectEnd: cal.fromIdx(endNum - 1) };
+    return { tasks: tasks, links: critLinks, slack: slack, projectEnd: cal.fromIdx(endNum - 1) };
   }
 
   /**

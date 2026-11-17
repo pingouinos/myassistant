@@ -61,6 +61,13 @@
   var MAX_GROUP_DEPTH = 5;
   var NODE_HALF_WIDTH = 105;
   var NODE_HALF_HEIGHT = 36;
+  // Mode « Calé sur le temps » : boîtes de largeur fixe, bord gauche au début de la tâche ;
+  // écart minimal entre deux tâches d'une même ligne ; échelles proposées (pixels par jour).
+  var TIME_NODE_WIDTH = 195;
+  var TIME_GAP = 8;
+  var TIME_MILESTONE_HALF = 75; // un jalon : losange sur sa date, titre dessous
+  var TIME_SCALES = { week: 28, month: 10, quarter: 4 };
+  var NEAR_CRITICAL = 5; // marge (jours travaillés) sous laquelle une tâche est « presque critique »
 
   var STRINGS = {
     fr: {
@@ -97,6 +104,17 @@
       tipFocused: 'Tâche centrale : cliquer pour ouvrir la fiche',
       tipMoreBefore: '{n} précédente(s) au-delà de la profondeur choisie',
       tipMoreAfter: '{n} suivante(s) au-delà de la profondeur choisie',
+      timeMode: 'Sur les dates',
+      timeModeTitle: 'Placer chaque tâche selon ses dates, avec une barre pour sa durée : on voit où les chaînes se resserrent',
+      timeScaleTitle: 'Écart entre les dates',
+      timeWeek: 'Semaines',
+      timeMonth: 'Mois',
+      timeQuarter: 'Trimestres',
+      today: 'Aujourd\'hui',
+      slack: 'marge {n} j',
+      tipSlack: 'Marge totale : {n} jour(s) travaillé(s) de retard possible sans décaler la fin du projet',
+      legendNear: 'Marge ≤ {n} j',
+      months: 'janv.,févr.,mars,avr.,mai,juin,juil.,août,sept.,oct.,nov.,déc.',
       simMode: 'Simuler un retard',
       simModeTitle: 'Choisir une tâche et un retard pour voir tout ce qui glisse, sans rien enregistrer',
       simHint: 'Cliquez la tâche qui prend du retard',
@@ -193,6 +211,17 @@
       tipFocused: 'Central task: click to open the card',
       tipMoreBefore: '{n} predecessor(s) beyond the chosen depth',
       tipMoreAfter: '{n} successor(s) beyond the chosen depth',
+      timeMode: 'On dates',
+      timeModeTitle: 'Place each task by its dates, with a bar for its duration: you see where chains get tight',
+      timeScaleTitle: 'Spacing between dates',
+      timeWeek: 'Weeks',
+      timeMonth: 'Months',
+      timeQuarter: 'Quarters',
+      today: 'Today',
+      slack: '{n} d float',
+      tipSlack: 'Total float: {n} working day(s) of delay possible without moving the project end',
+      legendNear: 'Float ≤ {n} d',
+      months: 'Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec',
       simMode: 'Simulate a delay',
       simModeTitle: 'Pick a task and a delay to see everything that slips, without saving anything',
       simHint: 'Click the task that is running late',
@@ -474,6 +503,42 @@
       for (var j = columns.length - 2; j >= 0; j--) sweep(columns[j], shownSuccs);
     }
 
+    // Calé sur le temps : abscisse = date. Origine au lundi précédant la première date montrée.
+    var time = null;
+    if (opts && opts.time) {
+      var ppd = Number(opts.time.pxPerDay) > 0 ? Number(opts.time.pxPerDay) : TIME_SCALES.month;
+      var dayOf = function (iso) { var v = Date.parse(String(iso || '') + 'T00:00:00Z'); return isNaN(v) ? null : Math.round(v / 86400000); };
+      var first = null;
+      var last = null;
+      leaves.forEach(function (r) {
+        if (!shown[r.id] || r.unscheduled) return;
+        var a = dayOf(r.start);
+        var b = r.kind === 'milestone' ? a + 1 : dayOf(r.endExclusive);
+        if (a === null || b === null) return;
+        if (first === null || a < first) first = a;
+        if (last === null || b > last) last = b;
+      });
+      if (first !== null) {
+        first -= ((first + 3) % 7 + 7) % 7; // lundi (le jour 0 est un jeudi)
+        time = { ppd: ppd, first: first, span: {} };
+        leaves.forEach(function (r) {
+          if (!shown[r.id] || r.unscheduled) return;
+          var a = dayOf(r.start);
+          var b = r.kind === 'milestone' ? a : dayOf(r.endExclusive);
+          if (a === null || b === null) return;
+          var x1 = (a - first) * ppd;
+          var x2 = (b - first) * ppd;
+          // Place occupée sur la ligne : la boîte (le jalon centré sur sa date) ou la barre si plus longue.
+          time.span[r.id] = r.kind === 'milestone'
+            ? { x1: x1, x2: x1, left: x1 - TIME_MILESTONE_HALF, right: x1 + TIME_MILESTONE_HALF + TIME_GAP, x: x1 }
+            : { x1: x1, x2: x2, left: x1, right: Math.max(x1 + TIME_NODE_WIDTH + TIME_GAP, x2), x: x1 + TIME_NODE_WIDTH / 2 };
+        });
+        time.axis = { first: new Date(first * 86400000).toISOString().slice(0, 10), days: last - first, pxPerDay: ppd };
+        var td = dayOf(mapped && mapped.today);
+        if (td !== null) time.axis.today = (td - first) * ppd;
+      }
+    }
+
     var nodes = [];
     var hidden = function (list) { return (list || []).filter(function (n) { return !shown[n]; }).length; };
     var nodeOf = function (id, x, y) {
@@ -489,6 +554,8 @@
         noSucc: !succs[id],
         loose: !preds[id] && !succs[id]
       };
+      if (critical && critical.slack && critical.slack[id] !== undefined) node.slack = critical.slack[id];
+      if (time && time.span[id]) { node.x1 = time.span[id].x1; node.x2 = time.span[id].x2; }
       if (focus) {
         node.focus = id === focus.id;
         node.moreBefore = up[id] !== undefined ? hidden(preds[id]) : 0;
@@ -502,7 +569,58 @@
     // au plus près de ses précédentes du même ensemble, sans chevaucher le nœud du
     // dessus ; une chaîne simple reste donc sur une seule ligne. Les tâches sans lien
     // suivent en grille. Renvoie le nombre de lignes occupées.
+    var placeTimeRows = function (ids, top, looseGap) {
+      // Les jalons sur leur(s) propre(s) ligne(s), en haut : ils se lisent comme les dates
+      // clés et ne coupent pas les chaînes. Puis les tâches : le chemin critique d'abord
+      // (il reste à plat), les autres dans l'ordre des dates. Chacune reprend si possible
+      // la ligne d'une précédente (ou d'une suivante déjà placée), sinon la première libre.
+      var crit = function (id) { return !!(critical && critical.tasks && critical.tasks[id]); };
+      var isMs = function (id) { return byId[id].kind === 'milestone'; };
+      var msLanes = [];
+      var msLane = {};
+      ids.filter(function (id) { return time.span[id] && isMs(id); })
+        .sort(function (a, b) { return time.span[a].x - time.span[b].x || order[a] - order[b]; })
+        .forEach(function (id) {
+          var sp = time.span[id];
+          var l = 0;
+          while (msLanes[l] !== undefined && msLanes[l] > sp.left) l++;
+          msLanes[l] = sp.right;
+          msLane[id] = l;
+        });
+      Object.keys(msLane).forEach(function (id) { nodes.push(nodeOf(id, time.span[id].x, top + msLane[id] * ROW_HEIGHT)); });
+      var taskTop = top + msLanes.length * ROW_HEIGHT;
+      var dated = ids.filter(function (id) { return time.span[id] && !isMs(id); });
+      var undated = ids.filter(function (id) { return !time.span[id]; });
+      dated.sort(function (a, b) {
+        return (crit(b) ? 1 : 0) - (crit(a) ? 1 : 0) || time.span[a].left - time.span[b].left || order[a] - order[b];
+      });
+      var busy = []; // par ligne : [ [gauche, droite], … ]
+      var lane = {};
+      var free = function (l, sp) {
+        return !(busy[l] || []).some(function (iv) { return iv[0] < sp.right && sp.left < iv[1]; }); // une barre peut toucher la suivante
+      };
+      dated.forEach(function (id) {
+        var sp = time.span[id];
+        var near = (shownPreds[id] || []).slice().sort(function (a, b) {
+          return (time.span[b] ? time.span[b].right : 0) - (time.span[a] ? time.span[a].right : 0);
+        }).concat(shownSuccs[id] || []);
+        var wish = -1;
+        near.some(function (n) { if (lane[n] !== undefined && free(lane[n], sp)) { wish = lane[n]; return true; } return false; });
+        if (wish < 0) { wish = 0; while (!free(wish, sp)) wish++; }
+        lane[id] = wish;
+        (busy[wish] = busy[wish] || []).push([sp.left, sp.right]);
+      });
+      dated.forEach(function (id) { nodes.push(nodeOf(id, time.span[id].x, taskTop + lane[id] * ROW_HEIGHT)); });
+      var used = busy.length + msLanes.length;
+      var undatedTop = used + (used && undated.length ? looseGap : 0);
+      undated.forEach(function (id, k) {
+        nodes.push(nodeOf(id, (k % width) * COL_WIDTH, top + (undatedTop + Math.floor(k / width)) * ROW_HEIGHT));
+      });
+      return undated.length ? undatedTop + Math.ceil(undated.length / width) : used;
+    };
+
     var placeRows = function (ids, top, looseGap) {
+      if (time) return placeTimeRows(ids, top, looseGap);
       var inSet = {};
       ids.forEach(function (id) { inSet[id] = true; });
       var level = {};
@@ -579,13 +697,18 @@
       layout(allShown, 0, 0);
       // Cadres : du premier au dernier nœud, plus une marge par niveau d'emboîtement
       // (un cadre de niveau 1 entoure ceux de niveau 2).
-      var xs = {};
-      nodes.forEach(function (n) { xs[n.id] = n.x; });
+      var lefts = {};
+      var rights = {};
+      nodes.forEach(function (n) {
+        var sp = time && time.span[n.id];
+        lefts[n.id] = sp ? sp.left : n.x - NODE_HALF_WIDTH;
+        rights[n.id] = sp ? sp.right : n.x + NODE_HALF_WIDTH;
+      });
       groups.forEach(function (g) {
         var inner = g.inner + 1; // une marge, plus une par cadre emboîté dedans
-        var minX = Math.min.apply(null, g.members.map(function (id) { return xs[id]; }));
-        var maxX = Math.max.apply(null, g.members.map(function (id) { return xs[id]; }));
-        var pad = NODE_HALF_WIDTH + GROUP_PAD * inner;
+        var minX = Math.min.apply(null, g.members.map(function (id) { return lefts[id]; }));
+        var maxX = Math.max.apply(null, g.members.map(function (id) { return rights[id]; }));
+        var pad = GROUP_PAD * inner;
         var headTop = g.top - NODE_HALF_HEIGHT; // chaque niveau décale son contenu de GROUP_HEAD
         groups[groups.indexOf(g)] = {
           id: g.id,
@@ -607,6 +730,7 @@
       edges: shownEdges,
       groups: groups,
       focus: focus ? focus.id : null,
+      axis: time ? time.axis : null,
       stats: {
         tasks: mine.length,
         links: shownEdges.length,
@@ -675,20 +799,22 @@
   }
 
   /** Texte du nœud : titre, dates et durée, responsable et avancement. */
-  function nodeLabel(node, lang) {
+  function nodeLabel(node, lang, showSlack) {
     var r = node.row;
     var lines = [];
-    lines.push('<b>' + (r.kind === 'milestone' ? '◆ ' : '') + escLabel(cut(r.text, 60)) + '</b>');
+    lines.push('<b>' + (r.kind === 'milestone' && !showSlack ? '◆ ' : '') + escLabel(cut(r.text, 60)) + '</b>'); // sur les dates, le jalon est déjà un losange
     if (r.unscheduled) lines.push('<i>' + escLabel(translate(lang, 'undated')) + '</i>');
     else if (r.kind === 'milestone') lines.push(shortDate(r.start));
     else {
       var end = r.endExclusive ? new Date(Date.parse(r.endExclusive + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10) : r.start;
-      lines.push(shortDate(r.start) + ' → ' + shortDate(end) + ' · ' + translate(lang, 'days', { n: r.days }));
+      // Sur les dates, la barre montre la durée et l'avancement : la marge prend leur place.
+      lines.push(shortDate(r.start) + ' → ' + shortDate(end) + (showSlack ? '' : ' · ' + translate(lang, 'days', { n: r.days })));
     }
     var who = (r.owners || [])[0] || '';
     var bits = [];
-    if (who) bits.push(escLabel(cut(who, 24)));
-    if (r.kind !== 'milestone') bits.push((Number(r.progress) || 0) + ' %');
+    if (who) bits.push(escLabel(cut(who, showSlack ? 16 : 24)));
+    if (r.kind !== 'milestone' && !showSlack) bits.push((Number(r.progress) || 0) + ' %');
+    if (showSlack && r.kind !== 'milestone' && !node.critical && node.slack !== undefined && !r.done) bits.push(translate(lang, 'slack', { n: node.slack }));
     if (bits.length) lines.push(bits.join(' · '));
     var more = [];
     if (node.moreBefore) more.push(translate(lang, 'moreBefore', { n: node.moreBefore }));
@@ -708,6 +834,7 @@
     if (node.sim && node.sim.conflict) out.push(translate(lang, 'tipSimConflict'));
     if (node.row.kind === 'milestone') out.push(translate(lang, 'milestone'));
     if (node.critical) out.push(translate(lang, 'tipCritical'));
+    else if (node.slack !== undefined) out.push(translate(lang, 'tipSlack', { n: node.slack }));
     if (node.noPred) out.push(translate(lang, 'tipNoPred'));
     if (node.noSucc) out.push(translate(lang, 'tipNoSucc'));
     if (node.moreBefore) out.push(translate(lang, 'tipMoreBefore', { n: node.moreBefore }));
@@ -827,7 +954,10 @@
     linkLabel: linkLabel,
     translate: translate,
     COL_WIDTH: COL_WIDTH,
-    ROW_HEIGHT: ROW_HEIGHT
+    ROW_HEIGHT: ROW_HEIGHT,
+    TIME_SCALES: TIME_SCALES,
+    TIME_NODE_WIDTH: TIME_NODE_WIDTH,
+    NEAR_CRITICAL: NEAR_CRITICAL
   };
 
   if (typeof document === 'undefined') return; // hors navigateur (tests) : la partie pure suffit
@@ -849,6 +979,11 @@
   var FOCUS = '#0c66e4';
   var FOCUS_BG = '#deebff';
   var GROUP_KEY = 'projects.network.group';
+  var TIME_KEY = 'projects.network.time'; // '' (rangs) | 'week' | 'month' | 'quarter'
+  var TIME_ON_KEY = 'projects.network.timeOn';
+  var NEAR = '#b38600'; // presque critique (marge faible)
+  var NEAR_BG = '#fffae6';
+  var TODAY = '#0c66e4';
   var CRITICAL = '#e34948';
   var OPEN_END = '#f5a524';
   var EDGE = '#8590a2';
@@ -905,6 +1040,10 @@
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="fit" title="' + esc(translate(opts.lang, 'fitTitle')) + '">⤢ ' + esc(translate(opts.lang, 'fit')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="open-ends" aria-pressed="false" title="' + esc(translate(opts.lang, 'openEndsTitle')) + '">' + esc(translate(opts.lang, 'openEnds')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="focus" aria-pressed="false" title="' + esc(translate(opts.lang, 'focusModeTitle')) + '">◎ ' + esc(translate(opts.lang, 'focusMode')) + '</button>' +
+          '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="time" aria-pressed="false" title="' + esc(translate(opts.lang, 'timeModeTitle')) + '">📅 ' + esc(translate(opts.lang, 'timeMode')) + '</button>' +
+          '<select class="pn-time-scale" data-pn-time hidden title="' + esc(translate(opts.lang, 'timeScaleTitle')) + '">' +
+            ['week', 'month', 'quarter'].map(function (k) { return '<option value="' + k + '">' + esc(translate(opts.lang, 'time' + k.charAt(0).toUpperCase() + k.slice(1))) + '</option>'; }).join('') +
+          '</select>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="sim" aria-pressed="false" title="' + esc(translate(opts.lang, 'simModeTitle')) + '">⏱ ' + esc(translate(opts.lang, 'simMode')) + '</button>' +
           '<label class="pg-color-by" data-pn-group-label title="' + esc(translate(opts.lang, 'groupTitle')) + '">' + esc(translate(opts.lang, 'group')) +
             '<select data-pn-group>' +
@@ -920,6 +1059,7 @@
           '<span class="pn-legend">' +
             '<span><i class="pn-swatch pn-swatch-critical"></i>' + esc(translate(opts.lang, 'legendCritical')) + '</span>' +
             '<span><i class="pn-swatch pn-swatch-parent"></i>' + esc(translate(opts.lang, 'legendParent')) + '</span>' +
+            '<span class="pn-legend-near" hidden><i class="pn-swatch pn-swatch-near"></i>' + esc(translate(opts.lang, 'legendNear', { n: NEAR_CRITICAL })) + '</span>' +
             '<span class="pn-legend-sim" hidden><i class="pn-swatch pn-swatch-sim"></i>' + esc(translate(opts.lang, 'legendSim')) + '</span>' +
             '<span class="pn-legend-context" hidden><i class="pn-swatch pn-swatch-context"></i>' + esc(translate(opts.lang, 'legendContext')) + '</span>' +
           '</span>' +
@@ -959,6 +1099,9 @@
       depth: Number(readSetting(DEPTH_KEY, FOCUS_DEPTHS.map(String), '2')),
       dir: readSetting(DIR_KEY, ['both', 'up', 'down'], 'both'),
       group: readGroup(),
+      time: readFlag(TIME_ON_KEY), // calé sur les dates
+      timeScale: readSetting(TIME_KEY, ['week', 'month', 'quarter'], 'month'),
+      axis: null,
       groups: [],
       sim: { on: false, id: null, days: 5 }, // simulation d'un retard : rien n'est écrit
       simResult: null,
@@ -1008,6 +1151,16 @@
       else if (e.target.closest('[data-pn-sim="open"]') && state.sim.id) state.onOpen(state.sim.id);
     });
     syncSimBar();
+    var scale = container.querySelector('[data-pn-time]');
+    scale.value = state.timeScale;
+    scale.addEventListener('change', function () {
+      if (!state) return;
+      state.timeScale = scale.value;
+      writeSetting(TIME_KEY, state.timeScale);
+      state.fitted = false;
+      draw();
+    });
+    syncTimeButton();
     var group = container.querySelector('[data-pn-group]');
     group.value = String(state.group);
     group.addEventListener('change', function () {
@@ -1163,6 +1316,79 @@
   }
 
   /** Cadres des tâches parentes, dessinés sous les nœuds (repère du graphe). */
+  /**
+   * Sur les dates : bandes des mois (une sur deux grisée) et leur nom en haut, traits
+   * des lundis quand l'échelle le permet, ligne « Aujourd'hui », puis sous chaque tâche
+   * une barre de sa durée (avancement en plein). Dessinés sous les nœuds.
+   */
+  function drawAxis(ctx) {
+    var axis = state && state.axis;
+    if (!axis || !state.bars.length) return;
+    var ppd = axis.pxPerDay;
+    var ys = state.bars.map(function (n) { return n.y; });
+    (state.groups || []).forEach(function (g) { ys.push(g.y, g.y + g.height); });
+    var top = Math.min.apply(null, ys) - 110;
+    var bottom = Math.max.apply(null, ys) + 70;
+    var first = Date.parse(axis.first + 'T00:00:00Z');
+    var dayX = function (ms) { return Math.round((ms - first) / 86400000) * ppd; };
+    var months = t('months').split(',');
+    var d0 = new Date(first);
+    var cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
+    var end = first + (axis.days + 31) * 86400000;
+    ctx.save();
+    var k = 0;
+    while (cur < end) {
+      var dt = new Date(cur);
+      var next = Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 1);
+      var x0 = Math.max(0, dayX(cur));
+      var x1 = dayX(next);
+      if (k % 2 === 1) { ctx.fillStyle = '#f4f5f7'; ctx.fillRect(x0, top, x1 - x0, bottom - top); }
+      ctx.strokeStyle = '#dcdfe4';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, top); ctx.lineTo(x0, bottom); ctx.stroke();
+      ctx.fillStyle = '#44546f';
+      ctx.font = '600 15px ' + FONT;
+      ctx.textBaseline = 'middle';
+      var label = months[dt.getUTCMonth()] + (ppd < 6 || dt.getUTCMonth() === 0 || k === 0 ? ' ' + dt.getUTCFullYear() : '');
+      if (x1 - x0 > 40) ctx.fillText(label, x0 + 8, top + 18);
+      cur = next;
+      k++;
+    }
+    if (ppd * 7 >= 50) { // lundis
+      ctx.strokeStyle = '#ebecf0';
+      ctx.font = '12px ' + FONT;
+      ctx.fillStyle = '#8590a2';
+      for (var w = 0; w <= axis.days + 7; w += 7) {
+        var wx = w * ppd;
+        ctx.beginPath(); ctx.moveTo(wx, top + 34); ctx.lineTo(wx, bottom); ctx.stroke();
+        ctx.fillText(shortDate(new Date(first + w * 86400000).toISOString().slice(0, 10)), wx + 4, top + 44);
+      }
+    }
+    if (axis.today !== undefined) {
+      ctx.strokeStyle = TODAY;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(axis.today, top + 52); ctx.lineTo(axis.today, bottom); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = TODAY;
+      ctx.font = '600 12px ' + FONT;
+      ctx.fillText(t('today'), axis.today + 5, top + 62);
+    }
+    state.bars.forEach(function (n) {
+      if (n.row.kind === 'milestone') return;
+      var y = n.y + NODE_HALF_HEIGHT + 2;
+      var w = Math.max(3, n.x2 - n.x1);
+      var color = n.critical ? CRITICAL : n.near ? NEAR : '#579dff';
+      ctx.globalAlpha = n.context || n.row.done ? 0.3 : 0.35;
+      ctx.fillStyle = color;
+      ctx.fillRect(n.x1, y, w, 7);
+      ctx.globalAlpha = n.context || n.row.done ? 0.4 : 0.9;
+      ctx.fillRect(n.x1, y, w * Math.min(100, Number(n.row.progress) || 0) / 100, 7);
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
   function drawGroups(ctx) {
     if (!state || !state.groups.length) return;
     state.groups.forEach(function (g) {
@@ -1273,7 +1499,7 @@
   function fitAll() {
     if (!state || !state.network) return;
     state.network.fit({ animation: false });
-    if (!state.groups.length) return;
+    if (!state.groups.length && !state.axis) return;
     var box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     var grow = function (x0, y0, x1, y1) {
       box.x0 = Math.min(box.x0, x0); box.y0 = Math.min(box.y0, y0);
@@ -1282,6 +1508,8 @@
     state.groups.forEach(function (g) { grow(g.x, g.y, g.x + g.width, g.y + g.height); });
     var positions = state.network.getPositions();
     Object.keys(positions).forEach(function (id) { var p = positions[id]; grow(p.x - 110, p.y - 40, p.x + 110, p.y + 40); });
+    // Sur les dates : la ligne des mois au-dessus, les barres qui dépassent à droite.
+    if (state.axis) state.bars.forEach(function (n) { grow(n.x1, n.y - 150, Math.max(n.x2, n.x1), n.y + 50); });
     var w = state.canvasEl.clientWidth || 800;
     var h = state.canvasEl.clientHeight || 500;
     var scale = Math.min(1, w / (box.x1 - box.x0 + 40), h / (box.y1 - box.y0 + 40));
@@ -1326,6 +1554,13 @@
     }
     if (action === 'focus') setFocusMode(!state.focusMode);
     if (action === 'sim') setSim(!state.sim.on);
+    if (action === 'time') {
+      state.time = !state.time;
+      writeFlag(TIME_ON_KEY, state.time);
+      syncTimeButton();
+      state.fitted = false;
+      draw();
+    }
     if (action === 'export') exportPng();
     if (action === 'draw') setDrawing(!state.drawing);
   }
@@ -1337,6 +1572,13 @@
     if (state.drawing) { setDrawing(false); return; }
     if (state.sim.on && !isTyping(e.target)) { setSim(false); return; }
     if (state.focusMode && state.focus && !isTyping(e.target)) focusBack();
+  }
+
+  function syncTimeButton() {
+    var b = state.container.querySelector('[data-pn-action="time"]');
+    b.classList.toggle('active', state.time);
+    b.setAttribute('aria-pressed', state.time ? 'true' : 'false');
+    state.container.querySelector('[data-pn-time]').hidden = !state.time;
   }
 
   function isTyping(el) {
@@ -1522,7 +1764,8 @@
     var critical = criticalFor(board, focusing ? null : state.keep);
     var net = buildNetwork(mapped, critical, state.keep, {
       groupDepth: state.group,
-      focus: focusing ? { id: state.focus, depth: state.depth, dir: state.dir } : null
+      focus: focusing ? { id: state.focus, depth: state.depth, dir: state.dir } : null,
+      time: state.time ? { pxPerDay: TIME_SCALES[state.timeScale] } : null
     });
     if (focusing && !net.focus) { // tâche supprimée, sortie du planning… : retour à tout le graphe
       state.focus = null;
@@ -1531,6 +1774,9 @@
       return visData();
     }
     state.groups = net.groups;
+    state.axis = net.axis;
+    state.bars = net.axis ? net.nodes.filter(function (n) { return n.x1 !== undefined; }) : [];
+    var timed = !!net.axis;
     var focusMode = state.focusMode;
     var simMode = state.sim.on;
     var lang = state.lang;
@@ -1550,8 +1796,10 @@
       // chemin critique, un seul lot orange suffisait à tout teinter. Le rouge est réservé
       // au chemin critique, l'orange aux extrémités ouvertes. Hors filtre : grisé, mais
       // opaque (un nœud transparent laisse voir les liens qui passent dessous).
-      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : EDGE;
-      var background = n.focus ? FOCUS_BG : n.context ? '#f7f8f9' : n.critical ? CRITICAL_BG : r.done ? '#f1f2f4' : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff');
+      // Sur les dates, les tâches à faible marge ressortent : c'est là que les chaînes se resserrent.
+      n.near = timed && !n.critical && !r.done && n.slack !== undefined && n.slack <= NEAR_CRITICAL;
+      var border = n.context ? CONTEXT : n.critical ? CRITICAL : openEnd ? OPEN_END : n.near ? NEAR : EDGE;
+      var background = n.focus ? FOCUS_BG : n.context ? '#f7f8f9' : n.critical ? CRITICAL_BG : r.done ? '#f1f2f4' : n.near ? NEAR_BG : (r.kind === 'milestone' ? '#fff7d6' : '#ffffff');
       if (n.focus && !n.critical) border = FOCUS;
       var slipped = n.sim && !n.sim.seed && n.sim.shift > 0;
       if (n.sim && n.sim.seed) { border = SIM_SEED; background = SIM_SEED_BG; }
@@ -1561,12 +1809,13 @@
         id: n.id,
         x: n.x,
         y: n.y,
-        label: nodeLabel(n, lang),
+        label: nodeLabel(n, lang, timed),
         title: nodeTip(n, lang, movable(), focusMode, simMode),
-        shape: r.kind === 'milestone' ? 'ellipse' : 'box',
+        shape: r.kind === 'milestone' ? (timed ? 'diamond' : 'ellipse') : 'box',
+        size: 11,
         margin: 10,
-        widthConstraint: { minimum: 150, maximum: 190 },
-        borderWidth: n.sim && (n.sim.seed || n.sim.conflict) ? 4 : n.focus ? 4 : n.critical || openEnd || slipped ? 3 : 1,
+        widthConstraint: timed && r.kind !== 'milestone' ? { minimum: TIME_NODE_WIDTH, maximum: TIME_NODE_WIDTH } : { minimum: 150, maximum: 190 },
+        borderWidth: n.sim && (n.sim.seed || n.sim.conflict) ? 4 : n.focus ? 4 : n.critical || openEnd || slipped ? 3 : n.near ? 2 : 1,
         shapeProperties: { borderRadius: 6, borderDashes: (openEnd && !n.critical && !n.sim) || (n.sim && n.sim.conflict) ? [6, 4] : false },
         color: {
           background: background,
@@ -1574,7 +1823,7 @@
           highlight: { background: '#e9f2ff', border: border },
           hover: { background: '#f7f8f9', border: border }
         },
-        font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : slipped ? '#a54800' : '#172b4d' } },
+        font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : slipped ? '#a54800' : n.near ? '#7f5f01' : '#172b4d' } },
         context: n.context
       };
     });
@@ -1609,6 +1858,7 @@
     if (stats.loose) parts.push(t('loose', { count: stats.loose }));
     state.container.querySelector('.pn-stats').textContent = parts.join(' · ');
     state.container.querySelector('.pn-legend-sim').hidden = !state.simResult;
+    state.container.querySelector('.pn-legend-near').hidden = !data.nodes.some(function (n) { return n.near; });
     syncSimBar();
     state.container.querySelector('.pn-legend-context').hidden = !data.nodes.some(function (n) { return n.context; });
     if (!data.nodes.length) {
@@ -1661,7 +1911,7 @@
         var group = p.pointer && groupAt(p.pointer.canvas);
         if (group) state.onOpen(group.id);
       });
-      state.network.on('beforeDrawing', drawGroups);
+      state.network.on('beforeDrawing', function (ctx) { drawAxis(ctx); drawGroups(ctx); });
       // Glisser une tâche d'un cadre à l'autre (Rangs + Regrouper) : le cadre visé
       // s'allume en bleu, ou en rouge si « Déplacer… » le refuserait.
       state.network.on('dragStart', function (p) {
