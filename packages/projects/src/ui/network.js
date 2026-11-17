@@ -24,10 +24,10 @@
 // - colonnes de gauche à droite par rang de dépendance (le plus long chemin
 //   depuis une tâche sans précédente). Disposition calculée ici, pas par
 //   vis-network : elle est stable d'un rendu à l'autre et testée ;
-// - disposition « Focus » : un clic sur une tâche ne montre plus qu'elle, ses
+// - mode « Focus » (bouton bascule, dans la disposition en rangs) : un clic sur une tâche ne montre plus qu'elle, ses
 //   précédentes (à gauche) et ses suivantes (à droite) sur une profondeur
 //   réglable ; un clic sur une autre tâche recentre, un fil d'Ariane revient en
-//   arrière. Elle remplace l'ancienne disposition « Libre » (physique de
+//   arrière. Il remplace l'ancienne disposition « Libre » (physique de
 //   vis-network), illisible sur un projet entier ;
 // - chemin critique en rouge, calculé par le Gantt (ProjectsGanttMap.computeCriticalPath) ;
 // - avec un filtre, les tâches trouvées sont montrées, plus leurs précédentes
@@ -68,16 +68,14 @@
       fitTitle: 'Voir tout le graphe',
       openEnds: 'Extrémités ouvertes',
       openEndsTitle: 'Entourer les tâches sans précédente ou sans suivante',
-      layout: 'Disposition',
-      layoutTitle: 'Rangs : tout le graphe, en colonnes dans l\'ordre des dépendances. Focus : un clic sur une tâche ne montre qu\'elle, ses précédentes et ses suivantes',
-      layoutRanks: 'Rangs',
+      focusMode: 'Focus',
+      focusModeTitle: 'Un clic sur une tâche ne montre plus qu\'elle, ses précédentes et ses suivantes',
       group: 'Regrouper',
       groupTitle: 'Range les tâches de chaque tâche parente dans une bande à son nom. Un clic sur le nom ouvre sa fiche ; glisser une tâche, ou le nom d\'un cadre avec toute sa branche, dans un autre cadre la range sous cette tâche parente',
       groupNone: 'Aucun',
       group1: 'Niveau 1',
       group2: 'Niveaux 1 et 2',
       groupN: 'Niveaux 1 à {n}',
-      layoutFocus: 'Focus',
       focusHint: 'Cliquez une tâche pour ne voir qu\'elle et ses dépendances',
       focusDepth: 'Profondeur',
       focusDepthTitle: 'Nombre de liens suivis depuis la tâche centrale, de chaque côté',
@@ -142,16 +140,14 @@
       fitTitle: 'Show the whole graph',
       openEnds: 'Open ends',
       openEndsTitle: 'Circle tasks with no predecessor or no successor',
-      layout: 'Layout',
-      layoutTitle: 'Ranks: the whole graph, in columns in dependency order. Focus: click a task to see only it, its predecessors and its successors',
-      layoutRanks: 'Ranks',
+      focusMode: 'Focus',
+      focusModeTitle: 'Clicking a task shows only it, its predecessors and its successors',
       group: 'Group',
       groupTitle: 'Put the tasks of each parent task in a band with its name. Click the name to open its card; drag a task, or a frame\'s name with its whole branch, into another frame to move it under that parent task',
       groupNone: 'None',
       group1: 'Level 1',
       group2: 'Levels 1 and 2',
       groupN: 'Levels 1 to {n}',
-      layoutFocus: 'Focus',
       focusHint: 'Click a task to see only it and its dependencies',
       focusDepth: 'Depth',
       focusDepthTitle: 'Number of links followed from the central task, on each side',
@@ -764,7 +760,7 @@
     'https://unpkg.com/vis-network@' + VIS_VERSION + '/standalone/umd/vis-network.min.js'
   ];
   var OPEN_ENDS_KEY = 'projects.network.openEnds';
-  var LAYOUT_KEY = 'projects.network.layout'; // 'ranks' | 'focus' (l'ancienne clé .free n'est plus lue)
+  var FOCUS_KEY = 'projects.network.focusMode';
   var DEPTH_KEY = 'projects.network.focusDepth';
   var DIR_KEY = 'projects.network.focusDir';
   var FOCUS_DEPTHS = [1, 2, 3, 5, 0]; // 0 : toute la chaîne
@@ -822,12 +818,7 @@
         '<div class="pg-toolbar pn-toolbar">' +
           '<button type="button" class="pg-btn pg-btn-text" data-pn-action="fit" title="' + esc(translate(opts.lang, 'fitTitle')) + '">⤢ ' + esc(translate(opts.lang, 'fit')) + '</button>' +
           '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="open-ends" aria-pressed="false" title="' + esc(translate(opts.lang, 'openEndsTitle')) + '">' + esc(translate(opts.lang, 'openEnds')) + '</button>' +
-          '<label class="pg-color-by" title="' + esc(translate(opts.lang, 'layoutTitle')) + '">' + esc(translate(opts.lang, 'layout')) +
-            '<select data-pn-layout>' +
-              '<option value="ranks">' + esc(translate(opts.lang, 'layoutRanks')) + '</option>' +
-              '<option value="focus">' + esc(translate(opts.lang, 'layoutFocus')) + '</option>' +
-            '</select>' +
-          '</label>' +
+          '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pn-action="focus" aria-pressed="false" title="' + esc(translate(opts.lang, 'focusModeTitle')) + '">◎ ' + esc(translate(opts.lang, 'focusMode')) + '</button>' +
           '<label class="pg-color-by" data-pn-group-label title="' + esc(translate(opts.lang, 'groupTitle')) + '">' + esc(translate(opts.lang, 'group')) +
             '<select data-pn-group>' +
               groupOptions(opts.lang) +
@@ -873,7 +864,7 @@
       keep: null,
       keepKey: '',
       openEnds: readFlag(OPEN_ENDS_KEY),
-      layout: readSetting(LAYOUT_KEY, ['ranks', 'focus'], 'ranks'),
+      focusMode: readFlag(FOCUS_KEY), // un clic centre le graphe sur la tâche
       focus: null, // id de la tâche centrée (disposition Focus)
       trail: [], // tâches centrées avant, pour « Retour »
       depth: Number(readSetting(DEPTH_KEY, FOCUS_DEPTHS.map(String), '2')),
@@ -893,17 +884,6 @@
     state.canvasEl.addEventListener('pointermove', onFrameHover);
     wireLinkForm(container.querySelector('.pn-linkform'));
     document.addEventListener('keydown', onKey);
-    var layout = container.querySelector('[data-pn-layout]');
-    layout.value = state.layout;
-    layout.addEventListener('change', function () {
-      if (!state) return;
-      state.layout = layout.value === 'focus' ? 'focus' : 'ranks';
-      writeSetting(LAYOUT_KEY, state.layout);
-      if (state.layout !== 'focus') { state.focus = null; state.trail = []; }
-      state.fitted = false;
-      syncFocusBar();
-      draw();
-    });
     var bar = container.querySelector('.pn-focusbar');
     bar.querySelector('[data-pn-depth]').value = String(state.depth);
     bar.querySelector('[data-pn-dir]').value = state.dir;
@@ -987,7 +967,10 @@
 
   function syncFocusBar() {
     var bar = state.container.querySelector('.pn-focusbar');
-    bar.hidden = state.layout !== 'focus';
+    bar.hidden = !state.focusMode;
+    var b = state.container.querySelector('[data-pn-action="focus"]');
+    b.classList.toggle('active', state.focusMode);
+    b.setAttribute('aria-pressed', state.focusMode ? 'true' : 'false');
     var on = !!state.focus;
     bar.querySelector('.pn-focus-hint').hidden = on;
     bar.querySelector('.pn-focus-on').hidden = !on;
@@ -1005,6 +988,16 @@
       if (!id) state.trail = [];
     }
     state.focus = id || null;
+    state.fitted = false;
+    syncFocusBar();
+    draw();
+  }
+
+  /** Mode Focus des Rangs : allumé, un clic centre ; éteint, on revoit tout le graphe. */
+  function setFocusMode(on) {
+    state.focusMode = on;
+    writeFlag(FOCUS_KEY, on);
+    if (!on) { state.focus = null; state.trail = []; }
     state.fitted = false;
     syncFocusBar();
     draw();
@@ -1177,6 +1170,7 @@
       syncOpenEndsButton();
       draw();
     }
+    if (action === 'focus') setFocusMode(!state.focusMode);
     if (action === 'export') exportPng();
     if (action === 'draw') setDrawing(!state.drawing);
   }
@@ -1186,7 +1180,7 @@
     var form = state.container.querySelector('.pn-linkform');
     if (!form.hidden) { form.hidden = true; return; }
     if (state.drawing) { setDrawing(false); return; }
-    if (state.layout === 'focus' && state.focus && !isTyping(e.target)) focusBack();
+    if (state.focusMode && state.focus && !isTyping(e.target)) focusBack();
   }
 
   function isTyping(el) {
@@ -1360,7 +1354,7 @@
   function visData() {
     var G = root.ProjectsGanttMap;
     var mapped = G.mapBoard(state.board);
-    var focusing = state.layout === 'focus' && state.focus;
+    var focusing = state.focusMode && state.focus;
     var critical = criticalFor(state.board, focusing ? null : state.keep);
     var net = buildNetwork(mapped, critical, state.keep, {
       groupDepth: state.group,
@@ -1373,7 +1367,7 @@
       return visData();
     }
     state.groups = net.groups;
-    var focusMode = state.layout === 'focus';
+    var focusMode = state.focusMode;
     var lang = state.lang;
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
@@ -1470,7 +1464,7 @@
         if (p.nodes && p.nodes.length) {
           var id = p.nodes[0];
           // Focus : un clic centre sur la tâche ; sur la tâche déjà centrée, il ouvre sa fiche.
-          if (state.layout === 'focus' && id !== state.focus) setFocus(id);
+          if (state.focusMode && id !== state.focus) setFocus(id);
           else state.onOpen(id);
           return;
         }
