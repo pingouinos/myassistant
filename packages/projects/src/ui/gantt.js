@@ -2464,7 +2464,16 @@
     a.remove();
   }
 
+  /** Charge html2canvas (et jsPDF pour un PDF) au premier export, puis exporte. */
   function exportChart(fromIso, toIso, format) {
+    var load = window.loadExportLib;
+    if (!load) { exportLoaded(fromIso, toIso, format); return; }
+    var libs = format === 'pdf' ? ['html2canvas', 'jspdf'] : ['html2canvas'];
+    Promise.all(libs.map(function (name) { return load(name).catch(function () {}); }))
+      .then(function () { exportLoaded(fromIso, toIso, format); });
+  }
+
+  function exportLoaded(fromIso, toIso, format) {
     if (typeof window.html2canvas !== 'function') { notify(t('exportNoLib', { lib: 'html2canvas' })); return; }
     if (format === 'pdf' && !jsPdfConstructor()) { notify(t('exportNoLib', { lib: 'jsPDF' })); return; }
     notify(t('exportRunning'));

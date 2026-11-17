@@ -15,11 +15,13 @@ type Spreadsheet = GoogleAppsScript.Spreadsheet.Spreadsheet;
  */
 export function readRows(ss: Spreadsheet, name: string, headers: string[]): unknown[][] {
   const sheet = ss.getSheetByName(name);
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  const actual = readHeaders(ss, name) || [];
+  if (!sheet) return [];
+  // Une seule lecture, en-têtes compris : chaque appel à Sheets est un aller-retour.
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const actual = values[0].map(h => String(h || '').trim());
   const idx = headers.map(h => actual.indexOf(h));
-  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, actual.length).getValues();
-  return values.map(r => idx.map(i => (i >= 0 ? r[i] : '')));
+  return values.slice(1).map(r => idx.map(i => (i >= 0 ? r[i] : '')));
 }
 
 /**

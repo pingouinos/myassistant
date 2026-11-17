@@ -91,6 +91,31 @@ export function deserializeValue(raw: unknown, type: FieldType): unknown {
   }
 }
 
+// Ouvrir un classeur coûte un aller-retour : le même classeur, ouvert plusieurs
+// fois dans un appel (le projet, puis chaque onglet lu), ne l'est qu'une fois.
+// Une exécution Apps Script ne sert qu'un compte ; la clé le contient quand même,
+// et l'objet SpreadsheetApp change d'une exécution (ou d'un test) à l'autre.
+const opened = new WeakMap<object, Map<string, GoogleAppsScript.Spreadsheet.Spreadsheet>>();
+
+/** `SpreadsheetApp.openById`, une fois par classeur et par appel au serveur. */
+export function openSpreadsheet(id: string): GoogleAppsScript.Spreadsheet.Spreadsheet {
+  const app = SpreadsheetApp as unknown as object;
+  let byId = opened.get(app);
+  if (!byId) opened.set(app, (byId = new Map()));
+  let who = '';
+  try {
+    who = Session.getEffectiveUser().getEmail();
+  } catch {
+    // Sans compte connu, la clé reste l'ID seul.
+  }
+  const key = who + '|' + id;
+  const hit = byId.get(key);
+  if (hit) return hit;
+  const ss = SpreadsheetApp.openById(id);
+  byId.set(key, ss);
+  return ss;
+}
+
 export class SheetRepository<T extends Entity> {
   private columnMapCache: ColumnMap | null = null;
   /** Une instance vit le temps d'un appel : l'onglet n'est ouvert qu'une fois (chaque openById coûte un aller-retour). */
@@ -107,18 +132,19 @@ export class SheetRepository<T extends Entity> {
     if (this.sheetCache) return this.sheetCache;
     // Un ID vide ferait échouer openById avec un message opaque, sans dire quel onglet était attendu.
     if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" — check this module's Settings.`);
-    const ss = SpreadsheetApp.openById(this.spreadsheetId);
+    const ss = openSpreadsheet(this.spreadsheetId);
     const sheet = ss.getSheetByName(this.sheetName);
     if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
     this.sheetCache = sheet;
     return sheet;
   }
 
-  private getColumnMap(sheet: GoogleAppsScript.Spreadsheet.Sheet): ColumnMap {
+  /** `headerRow` : la ligne 1 déjà lue (par `readSheet`), sinon elle est lue ici. */
+  private getColumnMap(sheet: GoogleAppsScript.Spreadsheet.Sheet, headerRow?: unknown[]): ColumnMap {
     if (this.columnMapCache) return this.columnMapCache;
-    const lastCol = sheet.getLastColumn();
-    if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
-    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+    const lastCol = headerRow ? headerRow.length : sheet.getLastColumn();
+    if (lastCol === 0 || (headerRow && headerRow.every(h => String(h ?? '').trim() === ''))) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
+    const headers = (headerRow || sheet.getRange(1, 1, 1, lastCol).getValues()[0]).map(h => String(h || '').trim());
 
     const lowerHeaders = headers.map(h => h.toLowerCase());
     const claimed = new Set<number>();
@@ -168,15 +194,27 @@ export class SheetRepository<T extends Entity> {
     return row;
   }
 
-  /** Un seul getValues(). Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
-  findAll(includeDeleted = false): T[] {
+  /**
+   * Tout l'onglet en une lecture (en-têtes compris) : chaque appel à Sheets
+   * est un aller-retour. Si des colonnes manquantes viennent d'être créées,
+   * l'onglet est relu pour que chaque ligne ait sa largeur.
+   */
+  private readSheet(): { sheet: GoogleAppsScript.Spreadsheet.Sheet; map: ColumnMap; rows: unknown[][]; width: number } {
     const sheet = this.getSheet();
-    const map = this.getColumnMap(sheet);
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) return [];
+    let all = sheet.getDataRange().getValues();
+    const known = !!this.columnMapCache;
+    const map = this.getColumnMap(sheet, all[0] || []);
+    if (!known && Object.keys(map).some(f => map[f].index >= (all[0] || []).length)) all = sheet.getDataRange().getValues();
+    const width = all.length ? all[0].length : 0;
+    return { sheet, map, rows: all.slice(1), width };
+  }
+
+  /** Une seule lecture. Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
+  findAll(includeDeleted = false): T[] {
+    const { map, rows: values } = this.readSheet();
+    if (!values.length) return [];
 
     const idIndex = map['id']?.index ?? 0;
-    const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
     const entities = values.filter(row => row[idIndex] !== '' && row[idIndex] !== null).map(row => this.rowToEntity(row, map));
 
     if (includeDeleted) return entities;
@@ -204,14 +242,10 @@ export class SheetRepository<T extends Entity> {
 
   private readBackfilled(): { values: unknown[][]; map: ColumnMap | null; filled: number } {
     if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
-    const sheet = this.getSheet();
-    const map = this.getColumnMap(sheet);
-    const lastRow = sheet.getLastRow();
-    if (lastRow < 2) return { values: [], map, filled: 0 };
+    const { sheet, map, rows: values, width: columnCount } = this.readSheet();
+    if (!values.length) return { values: [], map, filled: 0 };
 
-    const columnCount = sheet.getLastColumn();
     const idIndex = map['id'].index;
-    const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
     const now = new Date().toISOString();
     let filled = 0;
 

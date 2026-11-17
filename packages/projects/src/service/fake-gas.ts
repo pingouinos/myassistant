@@ -17,6 +17,7 @@ function asSheetsStores(v: Cell): Cell {
 class FakeRange {
   constructor(private sheet: FakeSheet, private row: number, private col: number, private rows: number, private cols: number) {}
   getValues(): Cell[][] {
+    this.sheet.book.gas.sheetCalls++;
     const out: Cell[][] = [];
     for (let r = 0; r < this.rows; r++) {
       const line: Cell[] = [];
@@ -61,8 +62,11 @@ class FakeSheet {
   trim(): void {
     while (this.data.length && this.data[this.data.length - 1].every(v => v === '' || v === undefined)) this.data.pop();
   }
-  getLastRow(): number { this.trim(); return this.data.length; }
-  getLastColumn(): number { return this.data.reduce((m, r) => Math.max(m, r.length), 0); }
+  getLastRow(): number { this.book.gas.sheetCalls++; this.trim(); return this.data.length; }
+  getLastColumn(): number { this.book.gas.sheetCalls++; return this.width(); }
+  private width(): number { return this.data.reduce((m, r) => Math.max(m, r.length), 0); }
+  /** Comme Apps Script : une plage de A1 à la dernière cellule remplie (A1 seule si l'onglet est vide). */
+  getDataRange(): FakeRange { this.book.gas.sheetCalls++; this.trim(); return new FakeRange(this, 1, 1, Math.max(1, this.data.length), Math.max(1, this.width())); }
   getRange(row: number, col: number, rows = 1, cols = 1): FakeRange { return new FakeRange(this, row, col, rows, cols); }
   setFrozenRows(): void { /* sans effet */ }
   hidden = false;
@@ -92,7 +96,7 @@ export class FakeBook {
   getId(): string { return this.id; }
   getName(): string { return this.name; }
   getUrl(): string { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
-  getSheetByName(name: string): FakeSheet | null { return this.sheets.find(s => s.getName() === name) || null; }
+  getSheetByName(name: string): FakeSheet | null { this.gas.sheetCalls++; return this.sheets.find(s => s.getName() === name) || null; }
   getSheets(): FakeSheet[] { return this.sheets.slice(); }
   insertSheet(name: string, index?: number): FakeSheet {
     this.assertCanWrite();
@@ -185,6 +189,8 @@ export class FakeGas {
   scriptId = '';
   /** Cache du script, partagé par tous les comptes (vider = attendre qu'il expire). */
   scriptCache: Record<string, string> = {};
+  /** Appels à Google Sheets qui font un aller-retour (ouvrir, chercher un onglet, mesurer, lire) : la mesure des performances. */
+  sheetCalls = 0;
 
   addTaskList(owner: string, title: string): FakeTaskList {
     const list: FakeTaskList = { id: 'L' + ++this.seq, title, items: [] };
@@ -207,7 +213,13 @@ export class FakeGas {
     return undefined;
   }
 
-  as(email: string): this { this.user = email; return this; }
+  /** Change de compte : comme un nouvel appel au serveur, les classeurs déjà ouverts sont oubliés (core openSpreadsheet). */
+  as(email: string): this {
+    this.user = email;
+    const g = globalThis as Record<string, unknown>;
+    if (g.SpreadsheetApp) g.SpreadsheetApp = { ...(g.SpreadsheetApp as object) };
+    return this;
+  }
 
   /** Crée le fichier du projet Apps Script : son propriétaire est celui qui l'a déployé. */
   deployedBy(owner: string): FakeBook {
@@ -270,6 +282,7 @@ export class FakeGas {
     g.SpreadsheetApp = {
       openById: (id: string) => {
         if (gas.sheetsUnauthorized.has(gas.user)) throw new Error('You do not have permission to call SpreadsheetApp.openById. Required permissions: https://www.googleapis.com/auth/spreadsheets');
+        gas.sheetCalls++;
         return open(id);
       },
       create: (name: string) => gas.createBook(name) };
