@@ -23,3 +23,6 @@
 .tl-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.75rem; color: #6b7280; margin: 8px 6px 0; }
 .tl-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .tl-hint { font-size: 0.75rem; color: #6b7280; margin: 6px 6px 0; }
+.tl-toolbar .pg-btn-text { font-size: 0.82rem; }
+.tl-scroll { cursor: grab; }
+.tl-scroll.tl-panning { cursor: grabbing; user-select: none; }

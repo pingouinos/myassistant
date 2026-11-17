@@ -1075,8 +1075,52 @@
     return { colors: colors, legend: mode === 'priority' ? [] : legend };
   }
 
+  // Zoom : partagé avec la timeline (timeline.js), pour les mêmes crans et les mêmes gestes.
+  var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
+  // Largeur d'un jour à chaque cran : une colonne d'échelle de 70 px (largeur minimale de DHTMLX).
+  var ZOOM_PX_PER_DAY = { day: 70, week: 10, month: 70 / 30.44, quarter: 70 / 91.31, year: 70 / 365.25 };
+
+  function zoomEscape(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c];
+    });
+  }
+
+  /** Boutons − / libellé / + ; les clics portent data-pg-action="zoom-out" | "zoom-in". */
+  function zoomControls(lang, label) {
+    var out = zoomEscape(translate(lang, 'zoomOut'));
+    var inn = zoomEscape(translate(lang, 'zoomIn'));
+    return '<div class="pg-zoom">' +
+      '<button type="button" class="pg-btn" data-pg-action="zoom-out" title="' + out + '" aria-label="' + out + '">−</button>' +
+      '<span class="pg-zoom-label">' + zoomEscape(label || '') + '</span>' +
+      '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + inn + '" aria-label="' + inn + '">+</button>' +
+      '</div>';
+  }
+
+  /**
+   * Gestionnaire de molette : Ctrl/Cmd + molette = un cran de zoom (+1 = arrière),
+   * au plus un cran toutes les 220 ms (un pavé tactile envoie des rafales).
+   */
+  function zoomWheel(onStep) {
+    var last = 0;
+    return function (e) {
+      if (!e.ctrlKey && !e.metaKey) return false;
+      e.preventDefault();
+      e.stopPropagation();
+      var now = Date.now();
+      if (now - last < 220) return true;
+      last = now;
+      onStep(e.deltaY > 0 ? 1 : -1, e);
+      return true;
+    };
+  }
+
   var Map_ = {
     mapBoard: mapBoard,
+    ZOOM_LEVELS: ZOOM_LEVELS,
+    ZOOM_PX_PER_DAY: ZOOM_PX_PER_DAY,
+    zoomControls: zoomControls,
+    zoomWheel: zoomWheel,
     colorRows: colorRows,
     COLOR_MODES: COLOR_MODES,
     checkMove: checkMove,
@@ -1106,7 +1150,6 @@
   // Partie navigateur : DHTMLX.
   // ======================================================================
 
-  var ZOOM_LEVELS = ['day', 'week', 'month', 'quarter', 'year'];
   var ZOOM_KEY = 'projects.gantt.zoom';
   var CRITICAL_KEY = 'projects.gantt.critical';
   var GRID_KEY = 'projects.gantt.grid';
@@ -1661,7 +1704,7 @@
     listen(state.colorSelect, 'change', function () { setColorMode(state.colorSelect.value); });
 
     // Ctrl/Cmd + molette = zoom, glisser le fond = défilement (comme planner).
-    var lastWheel = 0;
+    var wheelZoom = zoomWheel(function (delta) { changeZoom(delta); });
     listen(state.exportForm, 'submit', function (e) {
       e.preventDefault();
       var f = state.exportForm.elements;
@@ -1696,13 +1739,7 @@
     // bulle, le zoom n'arrivait qu'en fin de course.
     listen(state.chart, 'wheel', function (e) {
       if (!e.target.closest('.gantt_task')) return;
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      e.stopPropagation();
-      var now = Date.now();
-      if (now - lastWheel < 220) return;
-      lastWheel = now;
-      changeZoom(e.deltaY > 0 ? 1 : -1);
+      wheelZoom(e);
     }, { passive: false, capture: true });
 
     listen(state.chart, 'mousedown', function (e) {
@@ -1841,11 +1878,7 @@
     return '' +
       '<div class="pg-toolbar">' +
         '<button type="button" class="pg-btn pg-btn-grid" data-pg-action="grid" aria-pressed="true" title="' + esc(t('gridTitle')) + '" aria-label="' + esc(t('gridTitle')) + '">◧</button>' +
-        '<div class="pg-zoom">' +
-          '<button type="button" class="pg-btn" data-pg-action="zoom-out" title="' + esc(t('zoomOut')) + '" aria-label="' + esc(t('zoomOut')) + '">−</button>' +
-          '<span class="pg-zoom-label"></span>' +
-          '<button type="button" class="pg-btn" data-pg-action="zoom-in" title="' + esc(t('zoomIn')) + '" aria-label="' + esc(t('zoomIn')) + '">+</button>' +
-        '</div>' +
+        zoomControls(state.lang) +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('today')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text" data-pg-action="versions" title="' + esc(t('versionsTitle')) + '">🕓 ' + esc(t('versions')) + '</button>' +
         '<button type="button" class="pg-btn pg-btn-text pg-btn-toggle" data-pg-action="critical" aria-pressed="false" title="' + esc(t('criticalTitle')) + '">' + esc(t('critical')) + '</button>' +
