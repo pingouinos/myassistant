@@ -1122,7 +1122,173 @@
     };
   }
 
+  /**
+   * Simulation d'un retard (vue Graphe) : `days` jours travaillés de plus sur la
+   * tâche `seedId` (une feuille au planning, datée ; négatif = une avance), et ce
+   * que le recalage automatique ferait des suivantes. Même règle que
+   * model/schedule.ts (cascade) : rien n'est enregistré, le board n'est pas
+   * modifié. Les liens en boucle ne bloquent pas : un tour par tâche au plus.
+   *
+   * Renvoie null si la tâche ne peut pas servir de départ, sinon :
+   * - board : le board avec les dates simulées (tâches et cumuls des parents) ;
+   * - moved : { id: { start, end, before: { start, end }, shift } } des tâches
+   *   au planning qui bougent, la tâche de départ comprise ; shift = glissement
+   *   de la fin en jours travaillés ;
+   * - endBefore / endAfter / endShift : fin du projet (dernière fin au planning) ;
+   * - milestones : jalons qui bougent { id, title, before, after, shift }, du plus
+   *   tardif au plus tôt ;
+   * - conflicts : ids des tâches verrouillées que le retard mettrait en conflit.
+   */
+  function simulateDelay(board, seedId, days) {
+    var tasks = (board && board.tasks) || [];
+    var cal = workCalendar(board && board.project && board.project.workingDays);
+    var n = Math.round(Number(days) || 0);
+    var node = {};
+    tasks.forEach(function (t) {
+      if (!t || !t.id || t.inPlanning !== true) return;
+      var start = isIsoDate(t.start) ? t.start : '';
+      var end = isIsoDate(t.end) ? t.end : '';
+      if (start && !end) end = start;
+      if (end && !start) start = end;
+      if (t.milestone && end) start = end;
+      node[t.id] = { start: start, end: end, task: t, deps: depsOfTask(t) };
+    });
+    var kids = {};
+    var dependents = {};
+    Object.keys(node).forEach(function (id) {
+      var t = node[id].task;
+      if (t.parentId && node[t.parentId] && t.parentId !== id) (kids[t.parentId] = kids[t.parentId] || []).push(id);
+      node[id].deps.forEach(function (d) {
+        if (node[d.id]) (dependents[d.id] = dependents[d.id] || []).push(id);
+      });
+    });
+    var seed = node[seedId];
+    if (!seed || kids[seedId] || !seed.start) return null;
+    var before = {};
+    Object.keys(node).forEach(function (id) { before[id] = { start: node[id].start, end: node[id].end }; });
+
+    var span = function (id, seen) {
+      seen = seen || {};
+      if (seen[id] || !node[id]) return { start: '', end: '' };
+      seen[id] = true;
+      if (!kids[id]) return { start: node[id].start, end: node[id].end };
+      return kids[id].reduce(function (acc, c) {
+        var s = span(c, seen);
+        return {
+          start: s.start && (!acc.start || s.start < acc.start) ? s.start : acc.start,
+          end: s.end > acc.end ? s.end : acc.end
+        };
+      }, { start: '', end: '' });
+    };
+    var lengthOf = function (x) {
+      var s = cal.startIdx(x.start);
+      var e = cal.endIdx(x.end);
+      return s === null || e === null ? 0 : Math.max(0, e - s);
+    };
+    var earliestOf = function (id) {
+      var x = node[id];
+      var len = x.task.milestone ? 0 : lengthOf(x);
+      return { day: earliestDay(x.deps.filter(function (d) { return node[d.id]; }), len, function (pid) { return span(pid); }, !!x.task.milestone, cal), len: len };
+    };
+
+    var parentBefore = {};
+    Object.keys(kids).forEach(function (pid) { parentBefore[pid] = span(pid); });
+
+    // La tâche de départ glisse de n jours travaillés, à durée égale.
+    var seedLen = seed.task.milestone ? 0 : lengthOf(seed);
+    var s0 = cal.startIdx(seed.start) + n;
+    seed.start = cal.fromIdx(s0);
+    seed.end = cal.fromIdx(s0 + seedLen);
+
+    // Tâches concernées : les suivantes de proche en proche, y compris celles qui
+    // suivent un parent dont les dates peuvent changer, et les enfants d'une suivante.
+    var affected = {};
+    var order = [];
+    var queue = [];
+    var reach = function (id) {
+      var seen = {};
+      for (var p = id; p && node[p] && !seen[p]; p = node[p].task.parentId) {
+        seen[p] = true;
+        (dependents[p] || []).forEach(function (d) { queue.push(d); });
+      }
+    };
+    reach(seedId);
+    while (queue.length) {
+      var id = queue.shift();
+      if (affected[id]) continue;
+      affected[id] = true;
+      order.push(id);
+      reach(id);
+      (kids[id] || []).forEach(function (k) { queue.push(k); });
+    }
+    for (var pass = 0; pass <= order.length; pass++) {
+      var changed = false;
+      order.forEach(function (aid) {
+        var x = node[aid];
+        if (aid === seedId || !x.start || x.task.locked || kids[aid]) return;
+        var e = earliestOf(aid);
+        if (e.day === null || e.day === cal.startIdx(x.start)) return;
+        x.start = cal.fromIdx(e.day);
+        x.end = cal.fromIdx(e.day + e.len);
+        changed = true;
+      });
+      if (!changed) break;
+    }
+
+    var moved = {};
+    var shiftOf = function (a, b) {
+      var x = cal.endIdx(a);
+      var y = cal.endIdx(b);
+      return x === null || y === null ? 0 : y - x;
+    };
+    Object.keys(node).forEach(function (mid) {
+      var x = node[mid];
+      if (kids[mid] || (x.start === before[mid].start && x.end === before[mid].end)) return;
+      moved[mid] = { start: x.start, end: x.end, before: before[mid], shift: shiftOf(before[mid].end, x.end) };
+    });
+    var conflicts = order.filter(function (cid) {
+      var x = node[cid];
+      if (!x.task.locked || !x.start || kids[cid]) return false;
+      var e = earliestOf(cid);
+      return e.day !== null && e.day > cal.startIdx(x.start);
+    });
+
+    var endBefore = '';
+    var endAfter = '';
+    Object.keys(node).forEach(function (lid) {
+      if (kids[lid]) return;
+      if (before[lid].end > endBefore) endBefore = before[lid].end;
+      if (node[lid].end > endAfter) endAfter = node[lid].end;
+    });
+    var milestones = Object.keys(moved).filter(function (mid) { return node[mid].task.milestone; }).map(function (mid) {
+      return { id: mid, title: String(node[mid].task.title || ''), before: moved[mid].before.end, after: moved[mid].end, shift: moved[mid].shift };
+    }).sort(function (a, b) { return a.after < b.after ? 1 : a.after > b.after ? -1 : 0; });
+
+    var rollups = Object.assign({}, (board && board.rollups) || {});
+    Object.keys(kids).forEach(function (pid) {
+      var sp = span(pid);
+      if (sp.start === parentBefore[pid].start && sp.end === parentBefore[pid].end) return;
+      rollups[pid] = Object.assign({}, rollups[pid] || {}, { start: sp.start, end: sp.end });
+    });
+    var simulated = Object.assign({}, board, {
+      rollups: rollups,
+      tasks: tasks.map(function (t) {
+        return t && moved[t.id] ? Object.assign({}, t, { start: moved[t.id].start, end: moved[t.id].end }) : t;
+      })
+    });
+    return {
+      board: simulated,
+      moved: moved,
+      endBefore: endBefore,
+      endAfter: endAfter,
+      endShift: shiftOf(endBefore, endAfter),
+      milestones: milestones,
+      conflicts: conflicts
+    };
+  }
+
   var Map_ = {
+    simulateDelay: simulateDelay,
     mapBoard: mapBoard,
     ZOOM_LEVELS: ZOOM_LEVELS,
     ZOOM_PX_PER_DAY: ZOOM_PX_PER_DAY,
