@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 17 novembre 2026
 
+- **Performances** : l'appli s'ouvre plus vite (le tableau du projet est demandé en même temps que la liste des projets, et chaque appel fait environ deux fois moins de lectures dans Google Sheets), et l'enregistrement d'une carte aussi. (#326)
 - **Graphe** : un projet contenant une boucle de dépendances (par exemple un lien vers une tâche parente qui contient sa propre précédente) ne fige plus la page ; la boucle est ignorée dans le calcul du chemin critique. (#325)
 - **Timeline** : le zoom du Gantt arrive sur la timeline, avec les boutons − et +, Ctrl + molette et les crans Jour à Année ; « Tout le projet » (par défaut) la fait tenir dans l'écran. Glisse le fond pour la faire défiler, « Aujourd'hui » y revient. (#324)
 

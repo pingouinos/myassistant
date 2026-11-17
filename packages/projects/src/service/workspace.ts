@@ -8,7 +8,7 @@
  */
 
 import { Capacity, formatCapacity, mergeCapacity, parseCapacity } from '../model/capacity';
-import { getConfig, setConfigValue } from '@myassistant/core';
+import { getConfig, openSpreadsheet, setConfigValue } from '@myassistant/core';
 import {
   AppUser, Member, RegistryEntry, GlobalRole, ProjectRole, SharingChange, DriveRole, UserInput, MemberInput,
   parseUsers, parseMembers, parseRegistry, userRow, memberRow, registryRow,
@@ -90,7 +90,7 @@ function central(): Spreadsheet {
   const id = getConfig().dataSpreadsheetId;
   if (!id) throw new Error(NO_CENTRAL);
   try {
-    return SpreadsheetApp.openById(id);
+    return openSpreadsheet(id);
   } catch (e) {
     throw new Error(centralAccessError(id, e));
   }
@@ -127,12 +127,13 @@ const readMembers = (ss: Spreadsheet): Member[] => parseMembers(readRows(ss, MEM
 // --- Cache des lectures de gouvernance -------------------------------------------
 // Chaque appel relisait le classeur central (utilisateurs, registre) puis les
 // membres et la version du classeur projet : une dizaine d'allers-retours avant
-// le moindre travail. Ces onglets changent rarement : ils sont gardés deux
+// le moindre travail. Ces onglets changent rarement : ils sont gardés dix
 // minutes dans le cache du script, oubliés à chaque écriture depuis l'app, et
 // relus pour de bon avant de refuser quoi que ce soit (projet inconnu, aucun
 // rôle). Le partage Drive reste vérifié à chaque appel par l'ouverture du classeur.
 
-const CACHE_SECONDS = 120;
+// Seule une retouche à la main dans le classeur (un rôle baissé) attend la fin de ce délai.
+const CACHE_SECONDS = 600;
 const centralKey = (): string => 'projects:central:v1:' + getConfig().dataSpreadsheetId;
 const workbookKey = (id: string): string => 'projects:wb:v1:' + id;
 
@@ -188,18 +189,20 @@ function readSettings(ss: Spreadsheet): unknown[][] {
   return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter(r => String(r[0] || '').trim());
 }
 
-function readWorkingDays(ss: Spreadsheet): number[] {
-  const row = readSettings(ss).find(r => String(r[0]).trim() === WORKING_DAYS_KEY);
+const setting = (rows: unknown[][], key: string): unknown[] | undefined => rows.find(r => String(r[0]).trim() === key);
+
+function readWorkingDays(ss: Spreadsheet, rows = readSettings(ss)): number[] {
+  const row = setting(rows, WORKING_DAYS_KEY);
   return parseWorkingDays(row ? row[1] : '');
 }
 
-function readDomainRead(ss: Spreadsheet): boolean {
-  const row = readSettings(ss).find(r => String(r[0]).trim() === DOMAIN_READ_KEY);
+function readDomainRead(ss: Spreadsheet, rows = readSettings(ss)): boolean {
+  const row = setting(rows, DOMAIN_READ_KEY);
   return !!row && String(row[1]).trim() === '1';
 }
 
-function readCapacity(ss: Spreadsheet): Capacity {
-  const row = readSettings(ss).find(r => String(r[0]).trim() === CAPACITY_KEY);
+function readCapacity(ss: Spreadsheet, rows = readSettings(ss)): Capacity {
+  const row = setting(rows, CAPACITY_KEY);
   return parseCapacity(row ? row[1] : '');
 }
 
@@ -209,7 +212,9 @@ function workbookData(ss: Spreadsheet, fresh: boolean): WorkbookData {
     const hit = cacheGet<WorkbookData>(key);
     if (hit) return hit;
   }
-  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss), domainRead: readDomainRead(ss), capacity: readCapacity(ss) };
+  // Les réglages sont lus une fois pour les trois valeurs qu'on y prend.
+  const settings = readSettings(ss);
+  const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss, settings), domainRead: readDomainRead(ss, settings), capacity: readCapacity(ss, settings) };
   cachePut(key, data);
   return data;
 }
@@ -259,7 +264,7 @@ function centralForInstall(source: unknown): { ss: Spreadsheet; created: boolean
   if (String(source || '').trim()) {
     const id = spreadsheetIdFrom(source);
     try {
-      return { ss: SpreadsheetApp.openById(id), created: false };
+      return { ss: openSpreadsheet(id), created: false };
     } catch {
       throw new Error('Ce classeur ne s\'ouvre pas avec ton compte : vérifie le lien, ou qu\'il t\'est partagé en écriture.');
     }
@@ -291,7 +296,7 @@ export function install(source?: unknown): SessionInfo {
   return session();
 }
 
-/** Qui est connecté et quels projets il peut ouvrir (mis en cache quelques minutes par utilisateur). */
+/** Qui est connecté et quels projets il peut ouvrir (mis en cache une demi-heure par utilisateur). */
 export function session(): SessionInfo {
   const email = me();
   let users: AppUser[];
@@ -303,7 +308,7 @@ export function session(): SessionInfo {
   if (authUrl) return { email, globalRole: 'none', setupError: MISSING_CONSENT, setupStep: '', canInstall: false, projects: [], authUrl };
   try {
     let data = centralData(false);
-    // Un compte absent du cache (ajouté il y a moins de deux minutes) est relu avant d'être refusé.
+    // Un compte absent du cache (ajouté il y a moins de dix minutes) est relu avant d'être refusé.
     if (globalRoleOf(email, data.users) === 'none') data = centralData(true);
     users = data.users;
     registry = data.registry;
@@ -367,7 +372,7 @@ function myProjects(users: AppUser[], registry: RegistryEntry[]): { projects: Pr
     if (entry.status !== 'active') continue;
     let wb: WorkbookData;
     try {
-      wb = workbookData(SpreadsheetApp.openById(entry.workbookId), false);
+      wb = workbookData(openSpreadsheet(entry.workbookId), false);
     } catch (e) {
       refused.push({ code: entry.code, error: String((e as Error)?.message || e || '') });
       continue;
@@ -377,7 +382,9 @@ function myProjects(users: AppUser[], registry: RegistryEntry[]): { projects: Pr
   }
   out.sort((a, b) => a.name.localeCompare(b.name));
   // Une liste vide n'est pas gardée : un partage qui arrive juste après doit se voir au rechargement.
-  if (out.length) cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
+  // Une demi-heure : chaque changement fait depuis l'app (projet, membre) la périme aussitôt,
+  // et la recalculer ouvre tous les classeurs du registre, l'ouverture la plus lente de l'appli.
+  if (out.length) cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 1800);
   else if (refused.length) Logger.log(`Aucun projet pour ${email} ; refusés : ${refused.map(r => r.code + ' (' + r.error + ')').join(' ; ')}`);
   return { projects: out, refused };
 }
@@ -408,7 +415,7 @@ export function openProject(codeValue: unknown, fresh = false): OpenedProject {
   if (!entry) throw new Error(`Projet « ${code} » inconnu.`);
   let ss: Spreadsheet;
   try {
-    ss = SpreadsheetApp.openById(entry.workbookId);
+    ss = openSpreadsheet(entry.workbookId);
   } catch {
     throw new Error(`Tu n'as pas accès au projet « ${entry.name} ».`);
   }
@@ -610,7 +617,7 @@ function syncCentralDomainSharing(registry: RegistryEntry[], exceptCode: string,
   const needed = on || registry.some(r => {
     if (r.code === exceptCode || r.status !== 'active') return false;
     try {
-      return !!workbookData(SpreadsheetApp.openById(r.workbookId), true).domainRead;
+      return !!workbookData(openSpreadsheet(r.workbookId), true).domainRead;
     } catch {
       return false;
     }
@@ -827,7 +834,7 @@ export function repairAccess(): AccessRepair {
       if (entry.status !== 'active') continue;
       let members: Member[];
       try {
-        members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+        members = readMembers(openSpreadsheet(entry.workbookId));
       } catch (e) {
         out.errors.push(`${entry.code} : ${(e as Error).message}`);
         continue;
@@ -852,7 +859,7 @@ export function repairAccess(): AccessRepair {
 function syncAdminAccess(c: Spreadsheet, email: string, isAdmin: boolean): void {
   for (const entry of readRegistry(c)) {
     try {
-      const member = readMembers(SpreadsheetApp.openById(entry.workbookId)).find(m => m.email === email);
+      const member = readMembers(openSpreadsheet(entry.workbookId)).find(m => m.email === email);
       const to: DriveRole | null = isAdmin ? 'editor' : member ? driveRoleFor(member.role) : null;
       applySharing(entry.workbookId, [{ email, to }]);
     } catch (e) {
@@ -931,7 +938,7 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
     const base = { code: entry.code, name: entry.name };
     let ss: Spreadsheet;
     try {
-      ss = SpreadsheetApp.openById(entry.workbookId);
+      ss = openSpreadsheet(entry.workbookId);
     } catch {
       return { ...base, error: 'Classeur inaccessible avec ton compte.' };
     }
@@ -946,7 +953,7 @@ export function checkWorkbooks(apply: boolean): { schemaVersion: number; project
   return { schemaVersion: SCHEMA_VERSION, projects };
 }
 
-/** Nom affiché de chaque utilisateur inscrit (cache de deux minutes), pour la présence. */
+/** Nom affiché de chaque utilisateur inscrit (cache de dix minutes), pour la présence. */
 export function userNames(): Record<string, string> {
   const out: Record<string, string> = {};
   try {

@@ -253,6 +253,7 @@ function boot() {
   wireEvents();
   document.getElementById('subtaskMode').value = prefs.subtaskMode;
   document.getElementById('sortSelect').value = prefs.sort;
+  prefetchBoard();
   runAtBoot('getSession', BOOT_RETRIES).then(onSession, err => showEmpty(err.message || String(err), reloadButton()));
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
@@ -262,6 +263,28 @@ function boot() {
   wireUndo();
   wireImport();
   startPresence();
+}
+
+// Le tableau du projet attendu (lien `?projet=`, sinon le dernier ouvert) est demandé
+// en même temps que la session, au lieu d'attendre sa réponse : un aller-retour de
+// moins à l'ouverture. Le serveur revérifie les droits ; si la session ouvre un autre
+// projet, la réponse est ignorée.
+let prefetched = null;
+
+function prefetchBoard() {
+  const code = String((typeof BOOT !== 'undefined' && BOOT.project) || prefs.project || '').toUpperCase();
+  if (!code) return;
+  const promise = run('getBoard', code, '');
+  promise.catch(() => undefined); // l'échec est traité (ou ignoré) par loadBoard
+  prefetched = { code, promise };
+}
+
+/** Le tableau demandé au démarrage s'il est celui qu'on ouvre ; une seule fois, et redemandé s'il a échoué. */
+function takePrefetched(code) {
+  const pre = prefetched;
+  prefetched = null;
+  if (!pre || pre.code !== code || templateSpace) return null;
+  return pre.promise.catch(() => run('getBoard', code, space()));
 }
 
 function onSession(s) {
@@ -509,7 +532,7 @@ function loadBoard(showSpinner) {
   if (showSpinner) setLoading(true);
   const code = currentCode;
   const request = ++boardRequest;
-  return run('getBoard', code, space()).then(b => {
+  return (takePrefetched(code) || run('getBoard', code, space())).then(b => {
     if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);

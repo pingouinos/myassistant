@@ -261,6 +261,24 @@ describe('computeCriticalPath', () => {
     expect(r.projectEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('always ends on random trees full of loops, parent links and missing dates', () => {
+    let seed = 7;
+    const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+    for (let round = 0; round < 200; round++) {
+      const n = 3 + rnd(25);
+      const list: ReturnType<typeof task>[] = [];
+      for (let i = 0; i < n; i++) {
+        const parent = i && rnd(3) === 0 ? 'T' + rnd(i) : '';
+        const day = 1 + rnd(25);
+        const dated = rnd(5) > 0;
+        const deps = [0, 1, 2].slice(0, rnd(3)).map(() => 'T' + rnd(n)).filter(d => d !== 'T' + i);
+        list.push(task('T' + i, parent, dated ? { start: '2026-01-' + String(day).padStart(2, '0'), end: '2026-01-' + String(Math.min(28, day + rnd(4))).padStart(2, '0'), dependencies: deps } : { dependencies: deps }));
+      }
+      const r = plan(list);
+      expect(r.projectEnd === '' || /^\d{4}-\d{2}-\d{2}$/.test(r.projectEnd)).toBe(true);
+    }
+  });
+
   it('never loops on a non-numeric working-day index', () => {
     const cal = (M as unknown as { workCalendar(d?: number[]): { fromIdx(i: number): string } }).workCalendar([1, 2, 3, 4, 5]);
     expect(cal.fromIdx(NaN)).toBe('');

@@ -583,19 +583,45 @@
     document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\/script>');
   }
 </script>
-<!-- Export PNG / PDF du Gantt, 100 % dans le navigateur (voir exportChart dans gantt.js) :
-     aucune donnée du planning n'est envoyée à un service tiers. -->
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"></script>
+<!-- Export PNG / PDF du Gantt et « Copier en image », 100 % dans le navigateur (voir exportChart
+     dans gantt.js) : aucune donnée du planning n'est envoyée à un service tiers. Ces deux
+     bibliothèques ne servent qu'à l'export : chargées après l'ouverture, pas avant. -->
 <script>
-  if (typeof window.html2canvas === 'undefined') {
-    document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\/script>');
-  }
-</script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"></script>
-<script>
-  if (typeof window.jspdf === 'undefined') {
-    document.write('<script src="https://unpkg.com/jspdf@2/dist/jspdf.umd.min.js"><\/script>');
-  }
+  window.loadExportLib = (function () {
+    var libs = {
+      html2canvas: { ready: function () { return typeof window.html2canvas === 'function'; }, path: 'html2canvas@1/dist/html2canvas.min.js' },
+      jspdf: { ready: function () { return !!(window.jspdf && window.jspdf.jsPDF); }, path: 'jspdf@2/dist/jspdf.umd.min.js' }
+    };
+    var pending = {};
+    function add(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    return function (name) {
+      var lib = libs[name];
+      if (!lib) return Promise.reject(new Error(name));
+      if (lib.ready()) return Promise.resolve();
+      if (!pending[name]) {
+        pending[name] = add('https://cdn.jsdelivr.net/npm/' + lib.path)
+          .catch(function () { return add('https://unpkg.com/' + lib.path); })
+          .then(function () { if (!lib.ready()) throw new Error(name); })
+          .catch(function (e) { delete pending[name]; throw e; });
+      }
+      return pending[name];
+    };
+  })();
+  // Préchargées quand la page a fini de s'ouvrir : prêtes au premier export, sans le retarder.
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      window.loadExportLib('html2canvas').catch(function () {});
+      window.loadExportLib('jspdf').catch(function () {});
+    }, 8000);
+  });
 </script>
 <script>/*__BOOT__*/</script>
 <script>/*__GANTT_JS__*/</script>

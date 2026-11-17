@@ -685,7 +685,15 @@
 
   /** Capture html2canvas → presse-papiers, sinon téléchargement PNG (cadre Apps Script sans droit de copie). */
   function copyImage(el, btn) {
-    if (!el || !root.html2canvas) { flash(btn, t('copyFailed')); return; }
+    if (!el) { flash(btn, t('copyFailed')); return; }
+    var load = root.loadExportLib ? root.loadExportLib('html2canvas') : Promise.resolve();
+    load.then(function () {
+      if (!root.html2canvas) { flash(btn, t('copyFailed')); return; }
+      capture(el, btn);
+    }, function () { flash(btn, t('copyFailed')); });
+  }
+
+  function capture(el, btn) {
     root.html2canvas(el, {
       backgroundColor: '#ffffff', scale: 2, logging: false,
       ignoreElements: function (n) { return n.classList && (n.classList.contains('pd-copy') || n.classList.contains('pd-chip-off')); }

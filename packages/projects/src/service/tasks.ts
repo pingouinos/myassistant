@@ -78,6 +78,12 @@ class TaskRepository extends SheetRepository<TaskEntity> {
     return super.findAllBackfilled(includeDeleted).filter(t => !!t.template === this.templates);
   }
 
+  /** `findAllBackfilled` et `findTemplates` en une seule lecture de l'onglet (ouverture du tableau). */
+  findAllAndTemplates(): { tasks: TaskEntity[]; templates: TaskEntity[] } {
+    const all = super.findAllBackfilled(false);
+    return { tasks: all.filter(t => !!t.template === this.templates), templates: all.filter(t => !!t.template).map(withIsoDates) };
+  }
+
   /** Lignes des modèles seulement, quel que soit l'espace ouvert. */
   findTemplates(): TaskEntity[] {
     return super.findAll(false).filter(t => !!t.template).map(withIsoDates);
@@ -279,12 +285,13 @@ export function getBoard(code: unknown, space?: Space): Board {
   // Lue avant les tâches : une écriture pendant la lecture se signale (au pire deux fois), jamais ne se perd.
   const rev = currentRev(p.entry.workbookId);
   const repo = tasksRepo(p.entry.workbookId, inTemplates(space));
-  const tasks = repo.findAllBackfilled().map(toPayload);
+  const read = repo.findAllAndTemplates();
+  const tasks = read.tasks.map(toPayload);
   const tree = buildTree(tasks.map(toNode));
   const day = today();
   const rollups: Record<string, Rollup> = {};
   tree.children.forEach((_kids, id) => { rollups[id] = rollup(tree, id, day); });
-  return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day, rev };
+  return { project, tasks, tags: readTags(p.ss), templates: templateInfos(read.templates), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day, rev };
 }
 
 export interface ExportFile {
