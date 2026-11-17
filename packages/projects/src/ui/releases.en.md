@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 17 November 2026
+
+- **Timeline**: the Gantt zoom comes to the timeline, with the − and + buttons, Ctrl + wheel and the Day to Year levels; « Whole project » (the default) fits it to the screen. Drag the background to scroll, « Today » jumps back. (#324)
+
 ## 16 November 2026
 
 - **Dependencies**: a link to a deleted task no longer shows in the card ("task not found"); it comes back if the task is restored from the trash. (#323)
