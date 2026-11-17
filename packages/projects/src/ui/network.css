@@ -69,5 +69,32 @@
 }
 .pn-draw-hint[hidden] { display: none; }
 
-/* Réglage « Regrouper » grisé en disposition Libre */
-.pn-root .pn-disabled { opacity: 0.55; }
+/* Disposition Focus : barre sous la barre d'outils */
+.pn-focusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #dcdfe4;
+  background: #f4f8ff;
+  font-size: 13px;
+  color: #44546f;
+}
+.pn-focusbar[hidden], .pn-focusbar [hidden] { display: none !important; }
+.pn-focus-hint { font-style: italic; }
+.pn-focus-on { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-width: 0; }
+.pn-focus-title {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: #0c66e4;
+  cursor: pointer;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pn-focus-title:hover { text-decoration: underline; }
+.pn-focus-nofilter { font-weight: 400; font-size: 12px; color: #626f86; border: 1px solid #c1c7d0; border-radius: 10px; padding: 0 6px; }

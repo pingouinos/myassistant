@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import './gantt.js';
 import './network.js';
 
-interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; row: { kind: string } }
+interface Node { id: string; rank: number; x: number; y: number; critical: boolean; context: boolean; noPred: boolean; noSucc: boolean; loose: boolean; focus?: boolean; moreBefore?: number; moreAfter?: number; row: { kind: string } }
 interface Edge { id: string; from: string; to: string; label: string; critical: boolean; viaParent: boolean; linkFrom: string; linkTo: string; linkTarget: string; fromParent: boolean; toParent: boolean }
 interface Group { id: string; title: string; depth: number; tasks: number; x: number; y: number; width: number; height: number }
-interface Net { nodes: Node[]; edges: Edge[]; groups: Group[]; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
+interface Net { nodes: Node[]; edges: Edge[]; groups: Group[]; focus: string | null; stats: { tasks: number; links: number; noPred: number; noSucc: number; loose: number; critical: number } }
 interface NetworkMap {
-  buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null, opts?: { groupDepth?: number }): Net;
+  buildNetwork(mapped: unknown, critical: unknown, keep: Record<string, boolean> | null, opts?: { groupDepth?: number; focus?: { id: string; depth: number; dir: string } | null }): Net;
   addLink(board: unknown, source: string, target: string, type: string, lag: number): { error?: string; deps?: string[] };
   dropMove(board: unknown, groups: Group[], id: string, point: { x: number; y: number }): { error?: string; parent?: string; title?: string } | null;
   frameAt(groups: Group[], point: { x: number; y: number }): Group | null;
@@ -349,5 +349,66 @@ describe('moving a task to another parent by dropping it in a frame', () => {
     expect(N.dropMove(board(), gs, 'P', center(frame(gs, 'Q')))).toBeNull();
     expect(N.dropMove(board(), gs, 'P', center(frame(gs, 'R')))).toEqual({ parent: 'R', title: 'R' });
     expect(N.dropMove(board(3), gs, 'P', center(frame(gs, 'R')))).toEqual({ error: 'depth', parent: 'R' });
+  });
+});
+
+describe('focus on one task', () => {
+  // Chaîne A → B → C → D → E, plus X → C (une autre entrée de C) et C → Y ; Z sans lien.
+  const tasks = () => [
+    task('A', '', { order: 0, start: '2026-11-02', end: '2026-11-02' }),
+    task('B', '', { order: 1, start: '2026-11-03', end: '2026-11-03', dependencies: ['A'] }),
+    task('X', '', { order: 2, start: '2026-11-03', end: '2026-11-03' }),
+    task('C', '', { order: 3, start: '2026-11-04', end: '2026-11-04', dependencies: ['B', 'X'] }),
+    task('D', '', { order: 4, start: '2026-11-05', end: '2026-11-05', dependencies: ['C'] }),
+    task('Y', '', { order: 5, start: '2026-11-05', end: '2026-11-05', dependencies: ['C'] }),
+    task('E', '', { order: 6, start: '2026-11-06', end: '2026-11-06', dependencies: ['D'] }),
+    task('Z', '', { order: 7, start: '2026-11-02', end: '2026-11-02' })
+  ];
+  const focusNet = (id: string, depth: number, dir: string, keep: Record<string, boolean> | null = null) => {
+    const mapped = G.mapBoard({ today: '2026-10-26', maxDepth: 4, tasks: tasks(), rollups: {} });
+    return N.buildNetwork(mapped, G.computeCriticalPath(mapped), keep, { focus: { id, depth, dir } });
+  };
+
+  it('shows the task, its predecessors and successors up to the depth', () => {
+    const n = focusNet('C', 1, 'both');
+    expect(n.focus).toBe('C');
+    expect(n.nodes.map(x => x.id).sort()).toEqual(['B', 'C', 'D', 'X', 'Y']);
+    const nodes = byId(n);
+    expect(nodes.C.focus).toBe(true);
+    expect(nodes.B.focus).toBe(false);
+    expect(nodes.B.moreBefore).toBe(1); // A, au-delà de la profondeur
+    expect(nodes.D.moreAfter).toBe(1); // E
+    expect(nodes.X.moreBefore).toBe(0);
+    expect(nodes.B.rank).toBeLessThan(nodes.C.rank);
+    expect(nodes.D.rank).toBeGreaterThan(nodes.C.rank);
+  });
+
+  it('depth 0 follows the whole chain, and never walks back up from a successor', () => {
+    const n = focusNet('D', 0, 'both');
+    // D : précédentes A, B, C, X ; suivante E. Y (autre suivante de C) n'est pas une dépendance de D.
+    expect(n.nodes.map(x => x.id).sort()).toEqual(['A', 'B', 'C', 'D', 'E', 'X']);
+    expect(n.nodes.every(x => !x.moreBefore && !x.moreAfter)).toBe(true);
+  });
+
+  it('one direction only', () => {
+    expect(focusNet('C', 0, 'up').nodes.map(x => x.id).sort()).toEqual(['A', 'B', 'C', 'X']);
+    const down = focusNet('C', 0, 'down');
+    expect(down.nodes.map(x => x.id).sort()).toEqual(['C', 'D', 'E', 'Y']);
+    expect(byId(down).C.moreBefore).toBe(2); // la tâche centrale dit ce qui est masqué des deux côtés
+    expect(byId(down).D.moreBefore).toBe(0); // une suivante ne compte pas ses autres précédentes
+  });
+
+  it('ignores the filter, and an unknown or parent task', () => {
+    expect(focusNet('C', 1, 'both', { Z: true }).nodes.map(x => x.id).sort()).toEqual(['B', 'C', 'D', 'X', 'Y']);
+    const none = focusNet('nope', 1, 'both');
+    expect(none.focus).toBe(null);
+    expect(none.nodes.length).toBe(8);
+  });
+
+  it('labels say how many tasks the depth hides', () => {
+    const nodes = byId(focusNet('C', 1, 'both'));
+    expect(N.nodeLabel(nodes.B, 'fr')).toContain('◀ +1 avant');
+    expect(N.nodeLabel(nodes.D, 'en')).toContain('+1 after ▶');
+    expect(N.nodeLabel(nodes.C, 'fr')).not.toContain('+');
   });
 });
