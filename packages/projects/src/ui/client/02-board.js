@@ -779,6 +779,7 @@ function renderTimeline() {
       levelKey: 'projects.timeline.level.' + code,
       dotKey: 'projects.timeline.dots.' + code,
       compareKey: 'projects.timeline.compare.' + code,
+      zoomKey: 'projects.timeline.zoom',
       listVersions: () => run('listVersions', code),
       loadCompare: ref => {
         const start = ref === 'week'

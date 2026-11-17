@@ -355,6 +355,7 @@ La vue **Timeline** montre le projet comme un arbre de branches, en une image po
 - Un lot sans jalon de départ ou d'arrivée finit par un **rond vide** : c'est souvent un lien qui manque dans le Gantt.
 - **Points** montre sur chaque branche les tâches qui portent le tag choisi (par exemple les livrables clés).
 - **Comparer à** (*Semaine dernière* par défaut, une version figée, ou *Rien*) place un losange rouge en pointillé là où chaque jalon était, avec le glissement en jours et la part subie, comme dans le tableau de bord.
+- **Zoom** : les boutons **−** et **+** (ou Ctrl + molette, Cmd sur Mac) passent par les mêmes crans que le Gantt, *Jour*, *Semaine*, *Mois*, *Trimestre*, *Année*, plus **Tout le projet** (par défaut) qui fait tenir la timeline dans la largeur de l'écran. Quand elle déborde, glisse le fond pour la faire défiler ; **Aujourd'hui** y revient. Le zoom est retenu par ton navigateur.
 - Un clic sur un lot, un point ou un jalon ouvre sa fiche. **Copier en image** copie la timeline pour la coller dans une slide ; si le navigateur refuse la copie, l'image est téléchargée en PNG. Les réglages sont retenus par ton navigateur, pour chaque projet.
 
 ## La charge

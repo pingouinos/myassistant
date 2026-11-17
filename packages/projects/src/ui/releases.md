@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 17 novembre 2026
+
+- **Timeline** : le zoom du Gantt arrive sur la timeline, avec les boutons − et +, Ctrl + molette et les crans Jour à Année ; « Tout le projet » (par défaut) la fait tenir dans l'écran. Glisse le fond pour la faire défiler, « Aujourd'hui » y revient. (#324)
+
 ## 16 novembre 2026
 
 - **Dépendances** : un lien vers une tâche supprimée n'apparaît plus dans la fiche (« tâche introuvable ») ; il revient si la tâche est restaurée depuis la corbeille. (#323)

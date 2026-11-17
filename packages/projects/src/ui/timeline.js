@@ -277,6 +277,10 @@
       weekAgo: 'Semaine dernière',
       cmpLoading: 'Chargement de la comparaison…',
       cmpError: 'Comparaison indisponible',
+      zoomFit: 'Tout le projet',
+      todayBtn: 'Aujourd\'hui',
+      todayTitle: 'Aller à aujourd\'hui',
+      week: 'S{n}',
       copy: 'Copier en image',
       copyTitle: 'Copier la timeline en image, pour une présentation',
       copied: 'Copiée',
@@ -311,6 +315,10 @@
       weekAgo: 'Last week',
       cmpLoading: 'Loading the comparison…',
       cmpError: 'Comparison unavailable',
+      zoomFit: 'Whole project',
+      todayBtn: 'Today',
+      todayTitle: 'Jump to today',
+      week: 'W{n}',
       copy: 'Copy as image',
       copyTitle: 'Copy the timeline as an image, for a presentation',
       copied: 'Copied',
@@ -384,6 +392,8 @@
       level: Number(stored(opts.levelKey)) || 1,
       dotTag: stored(opts.dotKey) || '',
       compare: compare === null ? 'week' : compare,
+      zoom: zoomKeys().indexOf(stored(opts.zoomKey)) >= 0 ? stored(opts.zoomKey) : 'fit',
+      view: null,
       versions: [],
       cmp: null,
       board: null,
@@ -404,6 +414,15 @@
     rootEl.addEventListener('click', function (e) {
       var copyBtn = e.target && e.target.closest ? e.target.closest('.tl-copy') : null;
       if (copyBtn) { copyImage(copyBtn); return; }
+      var act = e.target && e.target.closest ? e.target.closest('[data-pg-action]') : null;
+      if (act) {
+        var a = act.getAttribute('data-pg-action');
+        if (a === 'zoom-in') changeZoom(-1);
+        else if (a === 'zoom-out') changeZoom(1);
+        else if (a === 'today') showToday();
+        return;
+      }
+      if (state.dragged) { state.dragged = false; return; }
       var hit = e.target && e.target.closest ? e.target.closest('[data-tl-task]') : null;
       if (hit && opts.onOpen) opts.onOpen(hit.getAttribute('data-tl-task'));
     });
@@ -415,9 +434,83 @@
         draw();
       }, function () { /* sans versions : il reste la semaine dernière */ });
     }
+    // Comme le Gantt : Ctrl/Cmd + molette = zoom (centré sur la souris), glisser le fond = défilement.
+    var G = root.ProjectsGanttMap;
+    var wheel = G && G.zoomWheel ? G.zoomWheel(function (delta, e) { changeZoom(delta, e.clientX); }) : null;
+    rootEl.addEventListener('wheel', function (e) {
+      if (wheel && e.target.closest && e.target.closest('.tl-scroll')) wheel(e);
+    }, { passive: false });
+    rootEl.addEventListener('mousedown', function (e) {
+      var box = e.button === 0 && e.target.closest ? e.target.closest('.tl-scroll') : null;
+      if (!box || e.target.closest('.tl-hit')) return;
+      state.pan = { x: e.clientX, sx: box.scrollLeft, box: box };
+      box.classList.add('tl-panning');
+      e.preventDefault();
+    });
+    state.onMove = function (e) {
+      if (!state || !state.pan) return;
+      var dx = state.pan.x - e.clientX;
+      if (Math.abs(dx) > 3) state.dragged = true;
+      state.pan.box.scrollLeft = state.pan.sx + dx;
+    };
+    state.onUp = function () {
+      if (!state || !state.pan) return;
+      state.pan.box.classList.remove('tl-panning');
+      state.pan = null;
+      setTimeout(function () { if (state) state.dragged = false; }, 0);
+    };
+    document.addEventListener('mousemove', state.onMove);
+    document.addEventListener('mouseup', state.onUp);
     var redraw = null;
     state.onResize = function () { clearTimeout(redraw); redraw = setTimeout(draw, 150); };
     root.addEventListener('resize', state.onResize);
+  }
+
+  /** Crans de zoom : ceux du Gantt, plus « Tout le projet » (la largeur de l'écran). */
+  function zoomKeys() {
+    var G = root.ProjectsGanttMap;
+    return (G && G.ZOOM_LEVELS ? G.ZOOM_LEVELS : []).concat(['fit']);
+  }
+
+  /** Crans classés du plus grand au plus petit nombre de pixels par jour : « + » remonte, « − » descend. */
+  function zoomLadder(fitPx) {
+    var G = root.ProjectsGanttMap;
+    var list = (G && G.ZOOM_LEVELS ? G.ZOOM_LEVELS : []).map(function (k) { return { key: k, px: G.ZOOM_PX_PER_DAY[k] }; });
+    list.push({ key: 'fit', px: fitPx });
+    return list.sort(function (a, b) { return b.px - a.px; });
+  }
+
+  function zoomLabel(key) {
+    var G = root.ProjectsGanttMap;
+    return key === 'fit' || !G ? t('zoomFit') : G.translate(state.lang, 'zoom_' + key);
+  }
+
+  /** delta +1 = zoom arrière ; clientX : point qui reste sous la souris (sinon le milieu). */
+  function changeZoom(delta, clientX) {
+    if (!state || !state.view) return;
+    var ladder = zoomLadder(state.view.fitPx);
+    var i = ladder.map(function (z) { return z.key; }).indexOf(state.zoom);
+    var next = ladder[Math.max(0, Math.min(ladder.length - 1, i + delta))];
+    if (!next || next.key === state.zoom) return;
+    state.zoom = next.key;
+    store(state.opts.zoomKey, next.key);
+    var box = state.root.querySelector('.tl-scroll');
+    var offset = box ? (clientX === undefined ? box.clientWidth / 2 : clientX - box.getBoundingClientRect().left) : 0;
+    state.anchor = { day: dayAt(box, offset), offset: offset };
+    draw();
+  }
+
+  /** Jour (fractionnaire) affiché à `offset` pixels du bord gauche de la zone qui défile. */
+  function dayAt(box, offset) {
+    var v = state.view;
+    if (!box || !v) return null;
+    return v.x0 + (box.scrollLeft + offset - LEFT) / v.px;
+  }
+
+  function showToday() {
+    var box = state && state.root.querySelector('.tl-scroll');
+    if (!box || !state.view) return;
+    box.scrollLeft = Math.max(0, LEFT + (dayNum(state.view.today) - state.view.x0) * state.view.px - box.clientWidth / 3);
   }
 
   function render(board, keep) {
@@ -468,6 +561,7 @@
   }
 
   function toolbar(board, cmp) {
+    var G = root.ProjectsGanttMap;
     var levels = '';
     for (var n = 1; n <= Math.min(3, board.maxDepth || 6); n++) {
       levels += '<option value="' + n + '"' + (n === state.level ? ' selected' : '') + '>' + esc(t('levelN', { n: n })) + '</option>';
@@ -488,7 +582,10 @@
       (cmp && cmp.loading ? '<span class="tl-note">' + esc(t('cmpLoading')) + '</span>' : '') +
       (cmp && cmp.error ? '<span class="tl-note tl-bad">' + esc(t('cmpError')) + '</span>' : '') +
       (state.keep ? '<span class="tl-note">' + esc(t('filtered')) + '</span>' : '') +
-      '<span class="tl-spacer"></span><button type="button" class="tl-copy" title="' + esc(t('copyTitle')) + '">' + esc(t('copy')) + '</button></div>';
+      '<span class="tl-spacer"></span>' +
+      (G && G.zoomControls ? G.zoomControls(state.lang, zoomLabel(state.zoom)) : '') +
+      '<button type="button" class="pg-btn pg-btn-text" data-pg-action="today" title="' + esc(t('todayTitle')) + '">' + esc(t('todayBtn')) + '</button>' +
+      '<button type="button" class="tl-copy" title="' + esc(t('copyTitle')) + '">' + esc(t('copy')) + '</button></div>';
   }
 
   function legend() {
@@ -519,17 +616,29 @@
     var probe = layout(mapped, { level: state.level, tasks: tasks, keep: state.keep, slips: slips, dotTag: state.dotTag });
     var days = Math.max(1, dayNum(probe.end) - dayNum(probe.start));
     var avail = Math.max(600, (state.container.clientWidth || 1200) - 40 - LEFT * 2);
-    var px = Math.max(3, avail / days);
+    var fitPx = Math.max(3, avail / days);
+    var G2 = root.ProjectsGanttMap;
+    var px = state.zoom !== 'fit' && G2.ZOOM_PX_PER_DAY && G2.ZOOM_PX_PER_DAY[state.zoom] ? G2.ZOOM_PX_PER_DAY[state.zoom] : fitPx;
+    // Garder le même jour au même endroit : celui sous la souris après un zoom, sinon le bord gauche.
+    var oldBox = state.root.querySelector('.tl-scroll');
+    var anchor = state.anchor || (oldBox && state.view ? { day: dayAt(oldBox, 0), offset: 0 } : null);
+    state.anchor = null;
     var data = layout(mapped, { level: state.level, tasks: tasks, keep: state.keep, slips: slips, dotTag: state.dotTag, pxPerDay: px });
     if (!data.lanes.length && !data.milestones.length) {
       state.root.innerHTML = html + '<div class="tl-card"><p class="tl-empty">' + esc(t('empty')) + '</p></div>';
+      state.view = { x0: dayNum(data.start), px: px, fitPx: fitPx, today: data.today };
       return;
     }
     state.root.innerHTML = html + '<div class="tl-card"><div class="tl-scroll"></div>' +
       (data.milestones.length ? '' : '<p class="tl-empty">' + esc(t('noMilestone')) + '</p>') + legend() + '</div>';
     var svg = drawSvg(data, px);
-    state.root.querySelector('.tl-scroll').appendChild(svg);
+    var box = state.root.querySelector('.tl-scroll');
+    box.appendChild(svg);
     state.svg = svg;
+    var first = !state.view;
+    state.view = { x0: dayNum(data.start), px: px, fitPx: fitPx, today: data.today };
+    if (anchor && anchor.day !== null) box.scrollLeft = Math.max(0, LEFT + (anchor.day - state.view.x0) * px - anchor.offset);
+    else if (first) showToday();
   }
 
   function drawSvg(data, px) {
@@ -565,18 +674,42 @@
     var marker = el('marker', { id: 'tlArrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, null, defs);
     el('path', { d: 'M0,0L10,5L0,10z', fill: RED }, null, marker);
 
-    // Mois.
+    // Échelle : des mois, ou l'unité du zoom (jours, semaines…) sous une ligne de mois.
+    var unit = axisUnit(px);
+    var fine = unit === 'day' || unit === 'week';
+    var monthY = fine ? 12 : 16;
     var d = new Date(x0 * 86400000);
-    var month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    var month = new Date(Date.UTC(d.getUTCFullYear(), unit === 'year' ? 0 : d.getUTCMonth(), 1));
     var lastYear = null;
-    while (dayNum(month.toISOString().slice(0, 10)) <= dayNum(data.end)) {
+    var coarse = unit === 'quarter' ? 3 : unit === 'year' ? 12 : 1;
+    if (unit === 'quarter') month.setUTCMonth(month.getUTCMonth() - month.getUTCMonth() % 3);
+    var step = Math.max(1, Math.ceil(64 / Math.max(1, px * 30.44 * coarse)));
+    for (var mi = 0; dayNum(month.toISOString().slice(0, 10)) <= dayNum(data.end); mi++) {
       var iso = month.toISOString().slice(0, 10);
       var mx = Math.max(LEFT, x(iso));
-      el('line', { x1: mx, y1: 22, x2: mx, y2: height - 6, stroke: '#eef0f3' });
+      el('line', { x1: mx, y1: fine ? 4 : 22, x2: mx, y2: height - 6, stroke: fine ? '#dfe1e6' : '#eef0f3' });
       var year = month.getUTCFullYear();
-      if (px * 30 > 34) label({ x: mx + 5, y: 16, 'font-size': 11, fill: MUTED }, t('months')[month.getUTCMonth()] + (year !== lastYear ? ' ' + year : ''));
+      var text = unit === 'year' ? String(year)
+        : unit === 'quarter' ? root.ProjectsGanttMap.translate(state.lang, 'quarterFormat', { q: Math.floor(month.getUTCMonth() / 3) + 1, yyyy: year })
+        : t('months')[month.getUTCMonth()] + (year !== lastYear ? ' ' + year : '');
+      var nextX = x(new Date(Date.UTC(year, month.getUTCMonth() + coarse, 1)).toISOString().slice(0, 10));
+      var room = nextX - mx > text.length * 6.5 + 10; // mois entamé au bord gauche : pas de libellé tassé
+      if (mi % step === 0 && room && (fine || px * 30.44 * coarse * step > 34)) label({ x: mx + 5, y: monthY, 'font-size': 11, fill: MUTED, 'font-weight': fine ? 600 : 400 }, text);
       lastYear = year;
-      month = new Date(Date.UTC(year, month.getUTCMonth() + 1, 1));
+      month = new Date(Date.UTC(year, month.getUTCMonth() + coarse, 1));
+    }
+    if (fine) {
+      // Jours ou semaines (lundis), numérotés sur une seconde ligne.
+      var span = unit === 'day' ? 1 : 7;
+      var first = x0 + (unit === 'week' ? (8 - new Date(x0 * 86400000).getUTCDay()) % 7 : 0);
+      for (var dn = first; dn <= dayNum(data.end); dn += span) {
+        var dx = x(new Date(dn * 86400000).toISOString().slice(0, 10));
+        el('line', { x1: dx, y1: 16, x2: dx, y2: height - 6, stroke: '#f4f5f7' });
+        var dd = new Date(dn * 86400000);
+        label({ x: dx + (unit === 'day' ? px / 2 : 4), y: 27, 'font-size': 10, fill: MUTED, 'text-anchor': unit === 'day' ? 'middle' : 'start' },
+          unit === 'week' ? t('week', { n: isoWeek(dn) })
+            : dd.getUTCDay() === 1 || dd.getUTCDate() === 1 ? shortDate(dd.toISOString().slice(0, 10)) : String(dd.getUTCDate()));
+      }
     }
 
     // Tronc.
@@ -672,8 +805,24 @@
     // Aujourd'hui.
     var tx0 = x(data.today) + px / 2;
     el('line', { x1: tx0, y1: 24, x2: tx0, y2: height - 6, stroke: RED, 'stroke-width': 1.5, opacity: 0.8 });
-    label({ x: tx0 + 4, y: 34, 'font-size': 11, 'font-weight': 700, fill: RED }, t('today'));
+    label({ x: tx0 + 4, y: fine ? 39 : 34, 'font-size': 11, 'font-weight': 700, fill: RED }, t('today'));
     return svg;
+  }
+
+  /** Unité de l'échelle : la plus fine dont une graduation garde au moins 30 px. */
+  function axisUnit(px) {
+    if (px >= 30) return 'day';
+    if (px * 7 >= 50) return 'week';
+    if (px * 30.44 >= 34) return 'month';
+    return px * 91.31 >= 50 ? 'quarter' : 'year';
+  }
+
+  /** Numéro de semaine ISO du jour `dn` (jours depuis 1970). */
+  function isoWeek(dn) {
+    var date = new Date(dn * 86400000);
+    var thursday = dn + 3 - (date.getUTCDay() + 6) % 7;
+    var jan1 = Date.UTC(new Date(thursday * 86400000).getUTCFullYear(), 0, 1) / 86400000;
+    return Math.floor((thursday - jan1) / 7) + 1;
   }
 
   function flash(btn, text) {
@@ -689,14 +838,16 @@
     if (!svg) { flash(btn, t('copyFailed')); return; }
     var w = Number(svg.getAttribute('width'));
     var h = Number(svg.getAttribute('height'));
+    // Zoom fin sur un long projet : rester sous la taille maximale d'un canvas.
+    var scale = Math.max(0.25, Math.min(2, 16000 / w, 16000 / h));
     var src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
     var img = new Image();
     img.onload = function () {
       var canvas = document.createElement('canvas');
-      canvas.width = w * 2;
-      canvas.height = h * 2;
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
       var ctx = canvas.getContext('2d');
-      ctx.scale(2, 2);
+      ctx.scale(scale, scale);
       ctx.drawImage(img, 0, 0);
       canvas.toBlob(function (blob) {
         if (!blob) { flash(btn, t('copyFailed')); return; }
@@ -724,6 +875,8 @@
 
   function unmount() {
     if (state && state.onResize) root.removeEventListener('resize', state.onResize);
+    if (state && state.onMove) document.removeEventListener('mousemove', state.onMove);
+    if (state && state.onUp) document.removeEventListener('mouseup', state.onUp);
     if (state && state.container) state.container.innerHTML = '';
     state = null;
   }

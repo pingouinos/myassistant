@@ -355,6 +355,7 @@ The **Timeline** view shows the project as a tree of branches, in one picture fo
 - A lot with no start or end milestone ends with an **empty circle**: it is often a link missing in the Gantt.
 - **Dots** shows on each branch the tasks that carry the chosen tag (key deliverables, for example).
 - **Compare to** (*Last week* by default, a frozen version, or *Nothing*) puts a dashed red diamond where each milestone was, with the slip in days and the inherited part, as in the dashboard.
+- **Zoom**: the **−** and **+** buttons (or Ctrl + wheel, Cmd on Mac) step through the same levels as the Gantt, *Day*, *Week*, *Month*, *Quarter*, *Year*, plus **Whole project** (the default), which fits the timeline to the screen width. When it overflows, drag the background to scroll; **Today** jumps back to today. The zoom is remembered by your browser.
 - Clicking a lot, a dot or a milestone opens its card. **Copy as image** copies the timeline to paste it into a slide; if the browser refuses the copy, the image is downloaded as PNG. Settings are remembered by your browser, for each project.
 
 ## Workload
