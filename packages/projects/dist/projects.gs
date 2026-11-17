@@ -1,8 +1,8 @@
 /**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Build   : 233dcfe — 2026-11-17T13:44:57.061Z
+ * Build   : e8c482b — 2026-11-17T13:58:52.921Z
  */
-var BUILD_INFO = { sha: '233dcfe', date: '2026-11-17T13:44:57.061Z' };
+var BUILD_INFO = { sha: 'e8c482b', date: '2026-11-17T13:58:52.921Z' };
 "use strict";
 var App = (() => {
   var __defProp = Object.defineProperty;
@@ -616,19 +616,45 @@ var App = (() => {
     document.write('<script src="https://unpkg.com/dhtmlx-gantt@10/codebase/dhtmlxgantt.min.js"><\\/script>');
   }
 <\/script>
-<!-- Export PNG / PDF du Gantt, 100 % dans le navigateur (voir exportChart dans gantt.js) :
-     aucune donn\xE9e du planning n'est envoy\xE9e \xE0 un service tiers. -->
-<script src="https://cdn.jsdelivr.net/npm/html2canvas@1/dist/html2canvas.min.js"><\/script>
+<!-- Export PNG / PDF du Gantt et \xAB Copier en image \xBB, 100 % dans le navigateur (voir exportChart
+     dans gantt.js) : aucune donn\xE9e du planning n'est envoy\xE9e \xE0 un service tiers. Ces deux
+     biblioth\xE8ques ne servent qu'\xE0 l'export : charg\xE9es apr\xE8s l'ouverture, pas avant. -->
 <script>
-  if (typeof window.html2canvas === 'undefined') {
-    document.write('<script src="https://unpkg.com/html2canvas@1/dist/html2canvas.min.js"><\\/script>');
-  }
-<\/script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2/dist/jspdf.umd.min.js"><\/script>
-<script>
-  if (typeof window.jspdf === 'undefined') {
-    document.write('<script src="https://unpkg.com/jspdf@2/dist/jspdf.umd.min.js"><\\/script>');
-  }
+  window.loadExportLib = (function () {
+    var libs = {
+      html2canvas: { ready: function () { return typeof window.html2canvas === 'function'; }, path: 'html2canvas@1/dist/html2canvas.min.js' },
+      jspdf: { ready: function () { return !!(window.jspdf && window.jspdf.jsPDF); }, path: 'jspdf@2/dist/jspdf.umd.min.js' }
+    };
+    var pending = {};
+    function add(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+    return function (name) {
+      var lib = libs[name];
+      if (!lib) return Promise.reject(new Error(name));
+      if (lib.ready()) return Promise.resolve();
+      if (!pending[name]) {
+        pending[name] = add('https://cdn.jsdelivr.net/npm/' + lib.path)
+          .catch(function () { return add('https://unpkg.com/' + lib.path); })
+          .then(function () { if (!lib.ready()) throw new Error(name); })
+          .catch(function (e) { delete pending[name]; throw e; });
+      }
+      return pending[name];
+    };
+  })();
+  // Pr\xE9charg\xE9es quand la page a fini de s'ouvrir : pr\xEAtes au premier export, sans le retarder.
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      window.loadExportLib('html2canvas').catch(function () {});
+      window.loadExportLib('jspdf').catch(function () {});
+    }, 8000);
+  });
 <\/script>
 <script>/*__BOOT__*/<\/script>
 <script>/*__GANTT_JS__*/<\/script>
@@ -4470,6 +4496,7 @@ function boot() {
   wireEvents();
   document.getElementById('subtaskMode').value = prefs.subtaskMode;
   document.getElementById('sortSelect').value = prefs.sort;
+  prefetchBoard();
   runAtBoot('getSession', BOOT_RETRIES).then(onSession, err => showEmpty(err.message || String(err), reloadButton()));
   run('getCurrentUser').then(showUserBadge, () => undefined);
   wireUserMenu();
@@ -4479,6 +4506,28 @@ function boot() {
   wireUndo();
   wireImport();
   startPresence();
+}
+
+// Le tableau du projet attendu (lien \`?projet=\`, sinon le dernier ouvert) est demand\xE9
+// en m\xEAme temps que la session, au lieu d'attendre sa r\xE9ponse : un aller-retour de
+// moins \xE0 l'ouverture. Le serveur rev\xE9rifie les droits ; si la session ouvre un autre
+// projet, la r\xE9ponse est ignor\xE9e.
+let prefetched = null;
+
+function prefetchBoard() {
+  const code = String((typeof BOOT !== 'undefined' && BOOT.project) || prefs.project || '').toUpperCase();
+  if (!code) return;
+  const promise = run('getBoard', code, '');
+  promise.catch(() => undefined); // l'\xE9chec est trait\xE9 (ou ignor\xE9) par loadBoard
+  prefetched = { code, promise };
+}
+
+/** Le tableau demand\xE9 au d\xE9marrage s'il est celui qu'on ouvre ; une seule fois, et redemand\xE9 s'il a \xE9chou\xE9. */
+function takePrefetched(code) {
+  const pre = prefetched;
+  prefetched = null;
+  if (!pre || pre.code !== code || templateSpace) return null;
+  return pre.promise.catch(() => run('getBoard', code, space()));
 }
 
 function onSession(s) {
@@ -4726,7 +4775,7 @@ function loadBoard(showSpinner) {
   if (showSpinner) setLoading(true);
   const code = currentCode;
   const request = ++boardRequest;
-  return run('getBoard', code, space()).then(b => {
+  return (takePrefetched(code) || run('getBoard', code, space())).then(b => {
     if (code !== currentCode || request !== boardRequest || ganttWrites) return;
     setBoard(b);
     setLoading(false);
@@ -12997,7 +13046,16 @@ boot();
     a.remove();
   }
 
+  /** Charge html2canvas (et jsPDF pour un PDF) au premier export, puis exporte. */
   function exportChart(fromIso, toIso, format) {
+    var load = window.loadExportLib;
+    if (!load) { exportLoaded(fromIso, toIso, format); return; }
+    var libs = format === 'pdf' ? ['html2canvas', 'jspdf'] : ['html2canvas'];
+    Promise.all(libs.map(function (name) { return load(name).catch(function () {}); }))
+      .then(function () { exportLoaded(fromIso, toIso, format); });
+  }
+
+  function exportLoaded(fromIso, toIso, format) {
     if (typeof window.html2canvas !== 'function') { notify(t('exportNoLib', { lib: 'html2canvas' })); return; }
     if (format === 'pdf' && !jsPdfConstructor()) { notify(t('exportNoLib', { lib: 'jsPDF' })); return; }
     notify(t('exportRunning'));
@@ -15093,7 +15151,15 @@ boot();
 
   /** Capture html2canvas \u2192 presse-papiers, sinon t\xE9l\xE9chargement PNG (cadre Apps Script sans droit de copie). */
   function copyImage(el, btn) {
-    if (!el || !root.html2canvas) { flash(btn, t('copyFailed')); return; }
+    if (!el) { flash(btn, t('copyFailed')); return; }
+    var load = root.loadExportLib ? root.loadExportLib('html2canvas') : Promise.resolve();
+    load.then(function () {
+      if (!root.html2canvas) { flash(btn, t('copyFailed')); return; }
+      capture(el, btn);
+    }, function () { flash(btn, t('copyFailed')); });
+  }
+
+  function capture(el, btn) {
     root.html2canvas(el, {
       backgroundColor: '#ffffff', scale: 2, logging: false,
       ignoreElements: function (n) { return n.classList && (n.classList.contains('pd-copy') || n.classList.contains('pd-chip-off')); }
@@ -18008,12 +18074,13 @@ boot();
 </html>
 `;
 
-  var releases_default = "Ce qui a chang\xE9 dans l'application, du plus r\xE9cent au plus ancien, avec entre parenth\xE8ses le num\xE9ro de chaque modification. Les lignes surlign\xE9es sont arriv\xE9es depuis ta derni\xE8re visite.\n\n## 17 novembre 2026\n\n- **Graphe** : un projet contenant une boucle de d\xE9pendances (par exemple un lien vers une t\xE2che parente qui contient sa propre pr\xE9c\xE9dente) ne fige plus la page ; la boucle est ignor\xE9e dans le calcul du chemin critique. (#325)\n- **Timeline** : le zoom du Gantt arrive sur la timeline, avec les boutons \u2212 et +, Ctrl + molette et les crans Jour \xE0 Ann\xE9e ; \xAB Tout le projet \xBB (par d\xE9faut) la fait tenir dans l'\xE9cran. Glisse le fond pour la faire d\xE9filer, \xAB Aujourd'hui \xBB y revient. (#324)\n\n## 16 novembre 2026\n\n- **D\xE9pendances** : un lien vers une t\xE2che supprim\xE9e n'appara\xEEt plus dans la fiche (\xAB t\xE2che introuvable \xBB) ; il revient si la t\xE2che est restaur\xE9e depuis la corbeille. (#323)\n\n## 13 novembre 2026\n\n- **Graphe** : \xAB Regrouper \xBB va maintenant jusqu'au niveau 5 (*Niveaux 1 \xE0 5*), chaque sous-lot dans le cadre de son lot ; un lot sans sous-lot garde un cadre serr\xE9. (#322)\n- **Effort** : nouvelle section de la fiche (\xAB Ajouter l'effort \xBB) avec l'affectation en % de chaque porteur et son travail en jours ; change l'un, l'autre suit. La vue **Charge** s'en sert : sans saisie, une t\xE2che au planning compte 100 % pour chacun de ses porteurs, une action hors planning ne compte pas. Le champ \xAB Charge \xBB de la fiche dispara\xEEt, ses valeurs sont reprises. (#320)\n- **Charge** : nouvel onglet qui montre, semaine par semaine, la charge de chaque personne sur le projet compar\xE9e \xE0 sa capacit\xE9 (rouge au-del\xE0 de 100 %). Saisis la **Charge** en jours dans la fiche d'une t\xE2che ; un admin du projet r\xE8gle la capacit\xE9 de chacun en % (par exemple 50 % pour un mi-temps sur le projet). Les t\xE2ches sans charge sont compt\xE9es \xE0 part. (#319)\n- **Code projet automatique** : dans Nouveau projet, laisse le code vide et le projet est num\xE9rot\xE9 PRJ-00001, PRJ-00002\u2026 ; un code saisi \xE0 la main reste possible. (#318)\n- **Dossier des projets** : il se r\xE8gle maintenant dans Administration \u203A Param\xE8tres ; sur \xAB Nouveau projet \xBB, **Changer de dossier pour ce projet** range un projet ailleurs sans changer le dossier par d\xE9faut. (#317)\n- **Dossier des projets** : dans Administration \u203A Nouveau projet, l'administrateur choisit le dossier Drive o\xF9 les nouveaux projets sont cr\xE9\xE9s (par d\xE9faut, celui du classeur central). (#316)\n- **Annuler** : Ctrl+Z, le bouton \u21B6 Annuler de l'en-t\xEAte ou le lien du message de confirmation reviennent sur tes 20 derni\xE8res actions du projet (fiche enregistr\xE9e, changement de colonne, glisser dans le Gantt ou le graphe, action group\xE9e de la Liste, suppression). Si quelqu'un a modifi\xE9 la carte entre-temps, rien n'est \xE9cras\xE9 et l'appli te dit qui. (#315)\n\n## 10 novembre 2026\n\n- **Premi\xE8re ouverture** : si une case Drive ou Sheets a \xE9t\xE9 d\xE9coch\xE9e sur l'\xE9cran d'autorisation de Google, l'appli le dit (au lieu de parler de partage manquant) et propose **Autoriser l'acc\xE8s** pour la redemander. (#313)\n- **Pr\xE9sence** : les avatars en haut \xE0 droite montrent qui d'autre a le projet ouvert et o\xF9 (vue ou fiche) ; une barre propose de **Rafra\xEEchir** quand quelqu'un d'autre a modifi\xE9 le projet, et la fiche signale si une autre personne l'a aussi ouverte. (#312)\n\n## 9 novembre 2026\n\n- **Graphe** : glisse le nom d'un cadre dans un autre cadre pour y ranger la t\xE2che parente avec toute sa branche ; un simple clic sur le nom ouvre toujours sa fiche. (#311)\n- **Graphe** : avec \xAB Regrouper \xBB, glisse une t\xE2che dans le cadre d'une autre t\xE2che parente pour l'y ranger, comme avec \xAB D\xE9placer\u2026 \xBB dans la fiche. (#310)\n- **Graphe** : une t\xE2che dont le titre contient \xAB & \xBB ne fait plus dispara\xEEtre une partie des bo\xEEtes du graphe. (#309)\n- **Vue Liste** : le menu Responsables de la s\xE9lection multiple ne coupe plus les noms longs ni le bouton \xAB Retirer \xBB. (#307)\n- **Num\xE9ros de semaine** : le calendrier des dates d'une carte affiche le num\xE9ro de semaine \xE0 gauche de chaque lundi, comme dans Google Agenda. (#306)\n\n## 6 novembre 2026\n\n- **Timeline** : un nouvel onglet montre le projet comme un arbre de branches. Les jalons sont sur une ligne centrale, et chaque lot est une branche qui part du jalon dont il d\xE9pend et rejoint celui qu'il alimente, d'apr\xE8s les liens du Gantt. On y voit l'avancement de chaque lot, les jalons qui ont gliss\xE9 depuis la semaine derni\xE8re ou une version fig\xE9e, et les t\xE2ches d'un tag choisi. \xAB Copier en image \xBB la colle dans une slide. (#303)\n\n## 5 novembre 2026\n\n- **Dupliquer une carte** : dans le menu \xAB \u22EF \xBB d'une carte, **Dupliquer** cr\xE9e une copie juste apr\xE8s elle (avec ou sans ses sous-t\xE2ches) et l'ouvre pour la renommer. Elle garde dates, porteurs, tags, champs et d\xE9pendances vers les autres t\xE2ches, mais repart \xAB \xC0 faire \xBB, sans commentaires ni lien Google Tasks ; une t\xE2che r\xE9currente recr\xE9e ses occurrences. Dans la vue Liste, **Dupliquer** copie toutes les cartes coch\xE9es. (#302)\n\n## 4 novembre 2026\n\n- **Export pour Zoho Projects plus cibl\xE9** : la fen\xEAtre d'export permet de n'envoyer que les jalons et les t\xE2ches portant un tag (avec leurs parents), et de limiter le nombre de niveaux (4 par d\xE9faut). \xAB Dates \xE0 reporter dans Zoho \xBB liste les t\xE2ches dont les dates ont boug\xE9 depuis une version fig\xE9e du planning, avec ancienne et nouvelle date, pour mettre Zoho \xE0 jour \xE0 la main. (#301)\n- **Exporter pour Zoho Projects** : dans le menu du projet (clic sur son nom), un fichier CSV reprend toutes les t\xE2ches avec leur arborescence, leurs d\xE9pendances (types de lien et d\xE9calage), dates, responsables, statut, tags et champs personnalis\xE9s, pr\xEAt pour l'import de Zoho Projects. Les jalons deviennent des t\xE2ches avec le tag \xAB Milestone \xBB, et une colonne \xAB MyAssistant ID \xBB permet de retrouver les t\xE2ches plus tard. (#298)\n- **Message d'acc\xE8s plus pr\xE9cis** : quand le classeur central ne s'ouvre pas, l'application dit si c'est un partage manquant ou une autorisation refus\xE9e par Google, avec le compte connect\xE9 et le message de Google, pour trouver la cause du premier coup. De m\xEAme, \xAB aucun projet \xBB indique le compte connect\xE9 et les classeurs projet que Google refuse d'ouvrir, et n'est plus gard\xE9 en cache cinq minutes. (#297)\n- **Observateurs** : le texte d'aide du champ s'abr\xE8ge au lieu de passer sous le bouton \xAB Me suivre \xBB. (#296)\n\n## 3 novembre 2026\n\n- **Observateurs** : ajoute \xE0 une carte les personnes \xE0 pr\xE9venir (ou **Me suivre**). Quand la carte passe \xE0 Done, depuis la fiche, le Kanban, la Liste ou Google Tasks, elles re\xE7oivent un e-mail avec son dernier commentaire, un seul par personne si plusieurs cartes sont termin\xE9es d'un coup. Rien n'est envoy\xE9 pour les autres changements. (#295)\n- **Vue Liste** : un nouvel onglet montre toutes les t\xE2ches dans un tableau, en arborescence ou tri\xE9es par colonne. Coche plusieurs t\xE2ches (Maj pour une plage) : une barre en bas change d'un coup leur statut, leur priorit\xE9, leur \xE9ch\xE9ance, ajoute ou retire un responsable ou un tag, ou les supprime (avec \xAB Annuler \xBB). Corrige aussi les dates de la fiche, affich\xE9es en 14/10/2026 au lieu de \xAB 14 oct. \xBB. (#294)\n- **Importer : d\xE9cisions et risques suivis** : une d\xE9cision import\xE9e re\xE7oit le tag \xAB DECISION \xBB et une nouvelle ligne `Risque : [Porteur] Titre : description` cr\xE9e un risque avec le tag \xAB RISK \xBB (tags cr\xE9\xE9s s'ils manquent, mod\xE8le \xAB Risque \xBB utilis\xE9 s'il existe) : les deux apparaissent dans le bloc des tags suivis du tableau de bord. (#293)\n- **Importer** : le bouton Google Tasks de l'en-t\xEAte devient **Importer \u25BE**. **Depuis Google Tasks** fait la m\xEAme synchro qu'avant. **Depuis un compte rendu\u2026** cr\xE9e d'un coup les cartes d'une r\xE9union : colle les \xAB Next steps \xBB d'un compte rendu Gemini (`[Porteur] Titre : description`, `D\xE9cision : \u2026`), v\xE9rifie l'aper\xE7u (porteurs reconnus, d\xE9cisions avec ton mod\xE8le D\xE9cision, doublons d\xE9coch\xE9s), indique la source, puis cr\xE9e. Chaque carte garde la source et le lien du compte rendu dans son Origine. (#292)\n- **Corbeille** : juste apr\xE8s une suppression, \xAB Annuler \xBB remet la carte. La **Corbeille du projet**, dans le menu de ton avatar, liste les cartes supprim\xE9es avec qui et quand, et **Restaurer** les remet \xE0 leur place avec leurs sous-t\xE2ches. (#291)\n- **Recherche plus visible** : la barre de recherche est plus large, plac\xE9e au centre de l'en-t\xEAte, et indique qu'elle cherche dans le projet ouvert. Le bouton de recherche avanc\xE9e, juste \xE0 sa droite, s'appelle maintenant \xAB Filtres \xBB et n'est plus coll\xE9 aux autres boutons. (#290)\n- **Kanban plus large** : sur un grand \xE9cran, les colonnes s'\xE9largissent pour occuper toute la largeur. (#289)\n- **Changer de projet** : un clic sur le nom du projet ouvre la liste de tes projets, avec une recherche par nom ou code, tes projets r\xE9cents en t\xEAte, ton r\xF4le sur chacun et un lien \xAB G\xE9rer les projets \xBB. (#288)\n- **Tableau de bord : suivi par tag et copie en image** : un bloc liste les t\xE2ches ouvertes qui portent les tags que tu suis (risques, demandes de support\u2026), avec leur dernier commentaire. Chaque bloc, ou tout le tableau de bord, se copie en image pour tes slides ; si le navigateur refuse la copie, l'image est t\xE9l\xE9charg\xE9e. (#287)\n- **Tableau de bord : Comparer \xE0 et jalons** : choisis \xAB Il y a 7 jours \xBB ou une version fig\xE9e du Gantt. Chaque compteur montre son \xE9cart, chaque barre son \xE9volution en points, et \xAB Termin\xE9es \xBB ce qui a \xE9t\xE9 fini depuis. Un nouveau bloc **Jalons** donne, pour chaque jalon, sa date pr\xE9vue, sa date actuelle et sa d\xE9rive, dont la part subie. (#286)\n- **Onglets de vues** : Kanban, Gantt, Graphe et Tableau de bord passent dans une barre d'onglets sous l'en-t\xEAte, qui tient de nouveau sur une ligne. L'affichage des sous-t\xE2ches et le tri du Kanban sont \xE0 droite de ces onglets. (#285)\n- **Tableau de bord** : une nouvelle vue, \xE0 c\xF4t\xE9 du Kanban, du Gantt et du graphe, r\xE9sume l'avancement du projet pour pr\xE9parer un rapport. Elle affiche les t\xE2ches ouvertes, termin\xE9es, en retard et bloqu\xE9es, puis une barre d'avancement par groupe. **Regrouper par** choisit les groupes (tag, t\xE2che parente, responsable, priorit\xE9 ou champ personnalis\xE9). La vue suit la recherche. (#284)\n- **Rattacher une t\xE2che existante comme sous-t\xE2che** : dans la fiche d'une carte, le champ des sous-t\xE2ches propose aussi les t\xE2ches existantes du projet ; en choisir une la range sous cette carte, avec ses sous-t\xE2ches. Entr\xE9e cr\xE9e toujours une nouvelle sous-t\xE2che. (#283)\n\n## 2 novembre 2026\n\n- **D\xE9pendances sur toute carte** : l'action **Ajouter des d\xE9pendances** appara\xEEt aussi sur une carte hors planning (par exemple une sous-t\xE2che cr\xE9\xE9e depuis le Kanban) ; elle met la carte au planning, puisque les d\xE9pendances ne valent qu'au Gantt. (#282)\n- **Description du projet pour Gemini** : dans l'Administration, un administrateur du projet \xE9crit sa **Description** (objectif, p\xE9rim\xE8tre, jalons, acteurs, acronymes). Elle s'affiche en t\xEAte d'un nouvel onglet **README**, le premier du classeur, qui explique aussi chaque onglet et chaque colonne, les champs personnalis\xE9s et les tags du projet. Donne le classeur \xE0 Gemini avec @ : il lit cet onglet pour comprendre le projet. (#278)\n- **Mail d'invitation plus clair** : la premi\xE8re fois, il guide le nouveau membre en trois \xE9tapes num\xE9rot\xE9es (ouvrir et mettre en favori, accepter l'\xE9cran Google, recharger si la page reste blanche), puis ses premiers pas selon son r\xF4le ; il peut r\xE9pondre au mail en cas de souci. Quelqu'un qui utilise d\xE9j\xE0 l'appli re\xE7oit une version courte. (#277)\n- **Acc\xE8s au classeur central r\xE9par\xE9** : ajouter quelqu'un \xE0 un projet lui partage aussi le classeur central s'il ne l'avait pas, et un bouton **R\xE9parer les acc\xE8s** (Administration \u203A Utilisateurs) remet tous les partages qui manquent, pour ceux qui voyaient \xAB Tu n'as pas acc\xE8s au classeur central \xBB. (#276)\n\n## 1 novembre 2026\n\n- **Administration plus rapide** : la liste des utilisateurs se charge en m\xEAme temps que la page au lieu d'attendre, et vient du cache de deux minutes au lieu de relire le classeur central. (#275)\n\n## 30 octobre 2026\n\n- **Sauvegarde automatique** : dans l'Administration, page **Sauvegardes**, un administrateur de l'application active une copie chaque nuit du classeur central et de tous les classeurs projet, garde les N derni\xE8res, peut en faire une tout de suite et choisir le dossier. **Restaurer** remet un projet tel qu'il \xE9tait dans une sauvegarde, sans changer ses liens ni ses membres ; l'\xE9tat d'avant est gard\xE9 en copie. (#274)\n- **Glissements** : quand le Gantt est compar\xE9 \xE0 une version fig\xE9e, l'onglet **Glissements** de la section Comparer liste les t\xE2ches qui finissent plus tard, la plus en retard par elle-m\xEAme en t\xEAte. Il s\xE9pare le retard propre du retard subi (pouss\xE9e par une pr\xE9c\xE9dente, nomm\xE9e), et ajoute depuis l'Activit\xE9 les reports d'\xE9ch\xE9ance, les jours \xAB Bloqu\xE9 \xBB ou \xAB En attente \xBB et le dernier commentaire. (#273)\n- **Partager le Gantt** : le bouton **\u{1F517} Partager** de la barre d'outils du Gantt copie un lien qui rouvre le projet sur ce Gantt, avec ta recherche, ta recherche avanc\xE9e, le zoom, les niveaux, la couleur, le chemin critique et la grille. Une case donne la version \xE0 int\xE9grer dans un Google Site. Le destinataire doit d\xE9j\xE0 avoir acc\xE8s au projet. (#272)\n- **Fiche plus claire** : les propri\xE9t\xE9s de la carte tiennent sur deux colonnes, chacune avec une ic\xF4ne. \xAB Au planning \xBB, \xAB Jalon \xBB et \xAB \u{1F512} \xBB sont des pastilles. Les sections vides (champs, sous-t\xE2ches, d\xE9pendances, r\xE9currence, liens) restent repli\xE9es : une action **Ajouter\u2026** sous la description les ouvre. La carte parente se change avec **D\xE9placer\u2026**, en haut de la fiche. (#270)\n- **Graphe regroup\xE9 par t\xE2che parente** : le r\xE9glage **Regrouper** de la vue Graphe (disposition Rangs) range les t\xE2ches de chaque lot dans un cadre \xE0 son nom, teint\xE9 de sa couleur ; \xAB Niveaux 1 et 2 \xBB embo\xEEte les sous-lots dans leur lot. Les colonnes suivent toujours l'ordre des d\xE9pendances, et un clic sur le nom d'un cadre ouvre la fiche de la t\xE2che parente. (#269)\n- **Dates en un clic** : la fiche n'a plus qu'une ligne **Dates, D\xE9but \u2192 \xC9ch\xE9ance**, qui ouvre un calendrier : clic sur le d\xE9but puis sur l'\xE9ch\xE9ance, ou un raccourci (Demain, Semaine prochaine, Fin du mois\u2026). Les jours non travaill\xE9s sont gris\xE9s et la dur\xE9e s'affiche en jours travaill\xE9s. Le panneau de droite s\xE9pare aussi les **Commentaires** de l'**Activit\xE9** automatique, avec un onglet **Tout**. (#268)\n- **Recherche avanc\xE9e** : le s\xE9lecteur ET/OU n'est plus rogn\xE9. (#267)\n- **Aide dans le menu de l'avatar** : le bouton \xAB ? \xBB quitte la barre d'outils ; le guide s'ouvre depuis l'entr\xE9e **Aide** du menu de ton avatar, ou avec la touche **?** du clavier. Le menu affiche ton nom et une petite ic\xF4ne devant chaque entr\xE9e. (#266)\n- **Renommer un projet** : un administrateur de l'application change le nom et la couleur d'un projet dans l'Administration, section \xAB Nom et couleur \xBB. Le code du projet, lui, ne change pas. (#265)\n- **Nouveaut\xE9s en anglais** : cette page s'affiche dans la langue choisie dans le menu de ton avatar, en fran\xE7ais ou en anglais. (#264)\n- **Nouvelle carte plus simple** : on part d'un mod\xE8le seulement par le menu **\u22EF** ; le bandeau \xAB Mod\xE8le \xBB n'appara\xEEt qu'une fois un mod\xE8le choisi, avec \xAB Sans mod\xE8le \xBB pour l'enlever. (#262)\n- **Menu \u22EF sur une nouvelle carte** : il propose \xAB Partir d'un mod\xE8le\u2026 \xBB et \xAB Mod\xE8les du projet\u2026 \xBB. (#261)\n\n## 29 octobre 2026\n\n- **Mod\xE8les dans le menu \u22EF de la carte** : le bouton \xAB Mod\xE8les \xBB quitte la barre d'outils. Le menu **\u22EF** d'une carte permet de l'enregistrer comme nouveau mod\xE8le ou de remplacer un mod\xE8le existant, d'appliquer les sous-t\xE2ches d'un mod\xE8le sous elle, et d'ouvrir la liste des mod\xE8les, avec une recherche ; \xAB Modifier \xBB y ouvre le mod\xE8le. \xAB Choisir un mod\xE8le\u2026 \xBB remplace la liste d\xE9roulante des nouvelles cartes. (#260)\n- **Modifier les mod\xE8les de t\xE2ches** : le bouton \xAB Mod\xE8les \xBB de la barre d'outils ouvre le Kanban et le Gantt sur les mod\xE8les du projet. On y ajoute des sous-t\xE2ches sur plusieurs niveaux, on r\xE8gle les dates et les liens, comme dans le projet ; \xAB + Nouveau mod\xE8le \xBB cr\xE9e un mod\xE8le vide \xE0 compl\xE9ter. (#259)\n- **Aide en anglais** : le guide d'utilisation (bouton \xAB ? \xBB) s'affiche dans la langue choisie dans le menu de ton avatar, en fran\xE7ais ou en anglais. (#258)\n- **Panneau Versions et historique** : le bouton \xAB Versions \xBB ouvre un panneau \xE0 c\xF4t\xE9 du Gantt, avec le graphe des versions. Un clic ouvre une version, \xAB Comparer \xBB (ou le clic droit) compare une Base en bleu \xE0 une Cible en rouge, avec la liste des diff\xE9rences, et \xAB Voir les changements \xBB r\xE9sume chaque version. (#256)\n- **Consulter et comparer les versions du planning** : \xAB Afficher \xBB ouvre une version fig\xE9e dans le Gantt, en lecture seule, et le bas de la fen\xEAtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre t\xE2ches sont d\xE9sormais fig\xE9s eux aussi. (#255)\n\n## 28 octobre 2026\n\n- **Premi\xE8re ouverture plus simple** : l'e-mail d'invitation pr\xE9vient que Google demandera des autorisations et explique pourquoi ; juste apr\xE8s les avoir accept\xE9es, l'appli r\xE9essaie seule au lieu d'obliger \xE0 recharger la page. (#254)\n- **Aide : partager le Gantt par un lien** : tous les param\xE8tres du lien (projet, vue, niveaux, zoom, carte, int\xE9gration), l'int\xE9gration dans un Google Site avec un bouton plein \xE9cran, et qui peut voir le planning. (#253)\n- **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autoris\xE9 l'appli \xE0 envoyer des e-mails (invitation, carte confi\xE9e), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)\n- **Nouveaut\xE9s** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arriv\xE9 depuis ta derni\xE8re visite. (#251)\n- **E-mails mis en forme** : l'invitation et le message \xAB carte confi\xE9e \xBB ont une pr\xE9sentation soign\xE9e (couleur du projet, \xE9ch\xE9ance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)\n- **Carte confi\xE9e \xE0 quelqu'un** : quand tu d\xE9signes un nouveau responsable depuis l'annuaire, il re\xE7oit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)\n- **Num\xE9ro de build** affich\xE9 en bas du menu de ton avatar et \xE0 c\xF4t\xE9 du titre de l'administration, pour v\xE9rifier que la bonne version est d\xE9ploy\xE9e. (#248)\n- **Partage sans e-mail de Google** : ajouter un membre ne d\xE9clenche plus le message de partage de Google ; l'administrateur peut \xE0 la place envoyer une invitation avec le lien direct vers l'application. (#247)\n- **Projet ouvert en lecture \xE0 tout le domaine** : un administrateur peut rendre un projet consultable par tous, par exemple pour un Gantt int\xE9gr\xE9 dans un Google Site. (#246)\n- **Gantt int\xE9gr\xE9** : `&niveaux=` et `&zoom=` dans le lien fixent les niveaux d\xE9pli\xE9s et le zoom \xE0 l'ouverture. (#245)\n- **Int\xE9gration dans Google Sites** : `?vue=gantt&embed=1` affiche le Gantt seul, en lecture, avec un lien vers l'application compl\xE8te. (#244)\n- **Synchro Google Tasks plus l\xE9g\xE8re** : automatique toutes les 30 minutes, en semaine de 7 h \xE0 20 h ; deux projets ne s'attendent plus l'un l'autre pendant un enregistrement. (#243)\n- **Correctif** : le tableau restait bloqu\xE9 sur \xAB Chargement\u2026 \xBB apr\xE8s la version pr\xE9c\xE9dente. (#241)\n\n## 27 octobre 2026\n\n- **Champs affich\xE9s par carte** : un \xD7 retire un champ personnalis\xE9 d'une carte, \xAB Afficher un champ\u2026 \xBB le remet ; un mod\xE8le garde sa liste et la transmet aux cartes cr\xE9\xE9es depuis lui. (#240)\n- **Mod\xE8le dans le formulaire de nouvelle carte** : la liste \xAB Mod\xE8le \xBB pr\xE9remplit la carte, et \xAB Enregistrer seulement comme mod\xE8le \xBB cr\xE9e un mod\xE8le sans carte. (#239)\n- **Six niveaux** de sous-t\xE2ches au lieu de quatre. (#238)\n- **Graphe** : \xAB Tracer un lien \xBB relie deux t\xE2ches \xE0 la souris ; un clic sur une fl\xE8che ouvre la carte qui porte le lien. (#237)\n- **Champs personnalis\xE9s dans la carte** : section repliable, compteur de champs remplis, \xAB Masquer les vides \xBB. (#236)\n- **D\xE9pendances dans la carte** : une section avec les pr\xE9d\xE9cesseurs et les successeurs, chacun modifiable (\u270E) ou supprimable (\u{1F5D1}). (#233, #235)\n- **Liens h\xE9rit\xE9s d'une t\xE2che parente** affich\xE9s dans la carte, avec un lien vers la carte parente pour les retirer. (#234)\n- **Graphe** : au survol, un lien indique la t\xE2che parente dont il vient. (#232)\n- **Google Tasks** masqu\xE9 pour qui ne modifie aucun projet (bouton, synchro automatique et \xAB \xC0 trier \xBB). (#231)\n- **Aide** : guide d'utilisation derri\xE8re le bouton \xAB ? \xBB. (#230)\n\n## 26 octobre 2026\n\n- **Vue Graphe** des d\xE9pendances, \xE0 c\xF4t\xE9 du Kanban et du Gantt : chemin critique en rouge, disposition en rangs ou libre, filtres appliqu\xE9s comme dans le Gantt. (#226, #227, #229)\n- **Mod\xE8les de t\xE2ches** : enregistrer une carte et ses sous-t\xE2ches comme mod\xE8le, puis en cr\xE9er des copies avec les dates d\xE9cal\xE9es. (#225)\n- **Champs personnalis\xE9s** par projet (texte, nombre, date, liste, case \xE0 cocher), d\xE9finis dans l'administration et utilisables dans la recherche avanc\xE9e. (#223)\n- **Gantt** : bouton pour masquer les colonnes de gauche. (#222)\n- **Correctif** : Ctrl + molette zoome le Gantt tout de suite. (#221)\n- **\xAB \xC0 trier \xBB** d\xE9file et affiche les titres en entier. (#220)\n- **\xAB \xC0 trier \xBB** : \xAB Rattacher\u2026 \xBB lie une t\xE2che Google \xE0 une t\xE2che existante du projet ; \xAB Ignorer \xBB sur une t\xE2che import\xE9e la renvoie dans \xAB \xC0 trier \xBB. (#219)\n";
+  var releases_default = "Ce qui a chang\xE9 dans l'application, du plus r\xE9cent au plus ancien, avec entre parenth\xE8ses le num\xE9ro de chaque modification. Les lignes surlign\xE9es sont arriv\xE9es depuis ta derni\xE8re visite.\n\n## 17 novembre 2026\n\n- **Performances** : l'appli s'ouvre plus vite (le tableau du projet est demand\xE9 en m\xEAme temps que la liste des projets, et chaque appel fait environ deux fois moins de lectures dans Google Sheets), et l'enregistrement d'une carte aussi. (#326)\n- **Graphe** : un projet contenant une boucle de d\xE9pendances (par exemple un lien vers une t\xE2che parente qui contient sa propre pr\xE9c\xE9dente) ne fige plus la page ; la boucle est ignor\xE9e dans le calcul du chemin critique. (#325)\n- **Timeline** : le zoom du Gantt arrive sur la timeline, avec les boutons \u2212 et +, Ctrl + molette et les crans Jour \xE0 Ann\xE9e ; \xAB Tout le projet \xBB (par d\xE9faut) la fait tenir dans l'\xE9cran. Glisse le fond pour la faire d\xE9filer, \xAB Aujourd'hui \xBB y revient. (#324)\n\n## 16 novembre 2026\n\n- **D\xE9pendances** : un lien vers une t\xE2che supprim\xE9e n'appara\xEEt plus dans la fiche (\xAB t\xE2che introuvable \xBB) ; il revient si la t\xE2che est restaur\xE9e depuis la corbeille. (#323)\n\n## 13 novembre 2026\n\n- **Graphe** : \xAB Regrouper \xBB va maintenant jusqu'au niveau 5 (*Niveaux 1 \xE0 5*), chaque sous-lot dans le cadre de son lot ; un lot sans sous-lot garde un cadre serr\xE9. (#322)\n- **Effort** : nouvelle section de la fiche (\xAB Ajouter l'effort \xBB) avec l'affectation en % de chaque porteur et son travail en jours ; change l'un, l'autre suit. La vue **Charge** s'en sert : sans saisie, une t\xE2che au planning compte 100 % pour chacun de ses porteurs, une action hors planning ne compte pas. Le champ \xAB Charge \xBB de la fiche dispara\xEEt, ses valeurs sont reprises. (#320)\n- **Charge** : nouvel onglet qui montre, semaine par semaine, la charge de chaque personne sur le projet compar\xE9e \xE0 sa capacit\xE9 (rouge au-del\xE0 de 100 %). Saisis la **Charge** en jours dans la fiche d'une t\xE2che ; un admin du projet r\xE8gle la capacit\xE9 de chacun en % (par exemple 50 % pour un mi-temps sur le projet). Les t\xE2ches sans charge sont compt\xE9es \xE0 part. (#319)\n- **Code projet automatique** : dans Nouveau projet, laisse le code vide et le projet est num\xE9rot\xE9 PRJ-00001, PRJ-00002\u2026 ; un code saisi \xE0 la main reste possible. (#318)\n- **Dossier des projets** : il se r\xE8gle maintenant dans Administration \u203A Param\xE8tres ; sur \xAB Nouveau projet \xBB, **Changer de dossier pour ce projet** range un projet ailleurs sans changer le dossier par d\xE9faut. (#317)\n- **Dossier des projets** : dans Administration \u203A Nouveau projet, l'administrateur choisit le dossier Drive o\xF9 les nouveaux projets sont cr\xE9\xE9s (par d\xE9faut, celui du classeur central). (#316)\n- **Annuler** : Ctrl+Z, le bouton \u21B6 Annuler de l'en-t\xEAte ou le lien du message de confirmation reviennent sur tes 20 derni\xE8res actions du projet (fiche enregistr\xE9e, changement de colonne, glisser dans le Gantt ou le graphe, action group\xE9e de la Liste, suppression). Si quelqu'un a modifi\xE9 la carte entre-temps, rien n'est \xE9cras\xE9 et l'appli te dit qui. (#315)\n\n## 10 novembre 2026\n\n- **Premi\xE8re ouverture** : si une case Drive ou Sheets a \xE9t\xE9 d\xE9coch\xE9e sur l'\xE9cran d'autorisation de Google, l'appli le dit (au lieu de parler de partage manquant) et propose **Autoriser l'acc\xE8s** pour la redemander. (#313)\n- **Pr\xE9sence** : les avatars en haut \xE0 droite montrent qui d'autre a le projet ouvert et o\xF9 (vue ou fiche) ; une barre propose de **Rafra\xEEchir** quand quelqu'un d'autre a modifi\xE9 le projet, et la fiche signale si une autre personne l'a aussi ouverte. (#312)\n\n## 9 novembre 2026\n\n- **Graphe** : glisse le nom d'un cadre dans un autre cadre pour y ranger la t\xE2che parente avec toute sa branche ; un simple clic sur le nom ouvre toujours sa fiche. (#311)\n- **Graphe** : avec \xAB Regrouper \xBB, glisse une t\xE2che dans le cadre d'une autre t\xE2che parente pour l'y ranger, comme avec \xAB D\xE9placer\u2026 \xBB dans la fiche. (#310)\n- **Graphe** : une t\xE2che dont le titre contient \xAB & \xBB ne fait plus dispara\xEEtre une partie des bo\xEEtes du graphe. (#309)\n- **Vue Liste** : le menu Responsables de la s\xE9lection multiple ne coupe plus les noms longs ni le bouton \xAB Retirer \xBB. (#307)\n- **Num\xE9ros de semaine** : le calendrier des dates d'une carte affiche le num\xE9ro de semaine \xE0 gauche de chaque lundi, comme dans Google Agenda. (#306)\n\n## 6 novembre 2026\n\n- **Timeline** : un nouvel onglet montre le projet comme un arbre de branches. Les jalons sont sur une ligne centrale, et chaque lot est une branche qui part du jalon dont il d\xE9pend et rejoint celui qu'il alimente, d'apr\xE8s les liens du Gantt. On y voit l'avancement de chaque lot, les jalons qui ont gliss\xE9 depuis la semaine derni\xE8re ou une version fig\xE9e, et les t\xE2ches d'un tag choisi. \xAB Copier en image \xBB la colle dans une slide. (#303)\n\n## 5 novembre 2026\n\n- **Dupliquer une carte** : dans le menu \xAB \u22EF \xBB d'une carte, **Dupliquer** cr\xE9e une copie juste apr\xE8s elle (avec ou sans ses sous-t\xE2ches) et l'ouvre pour la renommer. Elle garde dates, porteurs, tags, champs et d\xE9pendances vers les autres t\xE2ches, mais repart \xAB \xC0 faire \xBB, sans commentaires ni lien Google Tasks ; une t\xE2che r\xE9currente recr\xE9e ses occurrences. Dans la vue Liste, **Dupliquer** copie toutes les cartes coch\xE9es. (#302)\n\n## 4 novembre 2026\n\n- **Export pour Zoho Projects plus cibl\xE9** : la fen\xEAtre d'export permet de n'envoyer que les jalons et les t\xE2ches portant un tag (avec leurs parents), et de limiter le nombre de niveaux (4 par d\xE9faut). \xAB Dates \xE0 reporter dans Zoho \xBB liste les t\xE2ches dont les dates ont boug\xE9 depuis une version fig\xE9e du planning, avec ancienne et nouvelle date, pour mettre Zoho \xE0 jour \xE0 la main. (#301)\n- **Exporter pour Zoho Projects** : dans le menu du projet (clic sur son nom), un fichier CSV reprend toutes les t\xE2ches avec leur arborescence, leurs d\xE9pendances (types de lien et d\xE9calage), dates, responsables, statut, tags et champs personnalis\xE9s, pr\xEAt pour l'import de Zoho Projects. Les jalons deviennent des t\xE2ches avec le tag \xAB Milestone \xBB, et une colonne \xAB MyAssistant ID \xBB permet de retrouver les t\xE2ches plus tard. (#298)\n- **Message d'acc\xE8s plus pr\xE9cis** : quand le classeur central ne s'ouvre pas, l'application dit si c'est un partage manquant ou une autorisation refus\xE9e par Google, avec le compte connect\xE9 et le message de Google, pour trouver la cause du premier coup. De m\xEAme, \xAB aucun projet \xBB indique le compte connect\xE9 et les classeurs projet que Google refuse d'ouvrir, et n'est plus gard\xE9 en cache cinq minutes. (#297)\n- **Observateurs** : le texte d'aide du champ s'abr\xE8ge au lieu de passer sous le bouton \xAB Me suivre \xBB. (#296)\n\n## 3 novembre 2026\n\n- **Observateurs** : ajoute \xE0 une carte les personnes \xE0 pr\xE9venir (ou **Me suivre**). Quand la carte passe \xE0 Done, depuis la fiche, le Kanban, la Liste ou Google Tasks, elles re\xE7oivent un e-mail avec son dernier commentaire, un seul par personne si plusieurs cartes sont termin\xE9es d'un coup. Rien n'est envoy\xE9 pour les autres changements. (#295)\n- **Vue Liste** : un nouvel onglet montre toutes les t\xE2ches dans un tableau, en arborescence ou tri\xE9es par colonne. Coche plusieurs t\xE2ches (Maj pour une plage) : une barre en bas change d'un coup leur statut, leur priorit\xE9, leur \xE9ch\xE9ance, ajoute ou retire un responsable ou un tag, ou les supprime (avec \xAB Annuler \xBB). Corrige aussi les dates de la fiche, affich\xE9es en 14/10/2026 au lieu de \xAB 14 oct. \xBB. (#294)\n- **Importer : d\xE9cisions et risques suivis** : une d\xE9cision import\xE9e re\xE7oit le tag \xAB DECISION \xBB et une nouvelle ligne `Risque : [Porteur] Titre : description` cr\xE9e un risque avec le tag \xAB RISK \xBB (tags cr\xE9\xE9s s'ils manquent, mod\xE8le \xAB Risque \xBB utilis\xE9 s'il existe) : les deux apparaissent dans le bloc des tags suivis du tableau de bord. (#293)\n- **Importer** : le bouton Google Tasks de l'en-t\xEAte devient **Importer \u25BE**. **Depuis Google Tasks** fait la m\xEAme synchro qu'avant. **Depuis un compte rendu\u2026** cr\xE9e d'un coup les cartes d'une r\xE9union : colle les \xAB Next steps \xBB d'un compte rendu Gemini (`[Porteur] Titre : description`, `D\xE9cision : \u2026`), v\xE9rifie l'aper\xE7u (porteurs reconnus, d\xE9cisions avec ton mod\xE8le D\xE9cision, doublons d\xE9coch\xE9s), indique la source, puis cr\xE9e. Chaque carte garde la source et le lien du compte rendu dans son Origine. (#292)\n- **Corbeille** : juste apr\xE8s une suppression, \xAB Annuler \xBB remet la carte. La **Corbeille du projet**, dans le menu de ton avatar, liste les cartes supprim\xE9es avec qui et quand, et **Restaurer** les remet \xE0 leur place avec leurs sous-t\xE2ches. (#291)\n- **Recherche plus visible** : la barre de recherche est plus large, plac\xE9e au centre de l'en-t\xEAte, et indique qu'elle cherche dans le projet ouvert. Le bouton de recherche avanc\xE9e, juste \xE0 sa droite, s'appelle maintenant \xAB Filtres \xBB et n'est plus coll\xE9 aux autres boutons. (#290)\n- **Kanban plus large** : sur un grand \xE9cran, les colonnes s'\xE9largissent pour occuper toute la largeur. (#289)\n- **Changer de projet** : un clic sur le nom du projet ouvre la liste de tes projets, avec une recherche par nom ou code, tes projets r\xE9cents en t\xEAte, ton r\xF4le sur chacun et un lien \xAB G\xE9rer les projets \xBB. (#288)\n- **Tableau de bord : suivi par tag et copie en image** : un bloc liste les t\xE2ches ouvertes qui portent les tags que tu suis (risques, demandes de support\u2026), avec leur dernier commentaire. Chaque bloc, ou tout le tableau de bord, se copie en image pour tes slides ; si le navigateur refuse la copie, l'image est t\xE9l\xE9charg\xE9e. (#287)\n- **Tableau de bord : Comparer \xE0 et jalons** : choisis \xAB Il y a 7 jours \xBB ou une version fig\xE9e du Gantt. Chaque compteur montre son \xE9cart, chaque barre son \xE9volution en points, et \xAB Termin\xE9es \xBB ce qui a \xE9t\xE9 fini depuis. Un nouveau bloc **Jalons** donne, pour chaque jalon, sa date pr\xE9vue, sa date actuelle et sa d\xE9rive, dont la part subie. (#286)\n- **Onglets de vues** : Kanban, Gantt, Graphe et Tableau de bord passent dans une barre d'onglets sous l'en-t\xEAte, qui tient de nouveau sur une ligne. L'affichage des sous-t\xE2ches et le tri du Kanban sont \xE0 droite de ces onglets. (#285)\n- **Tableau de bord** : une nouvelle vue, \xE0 c\xF4t\xE9 du Kanban, du Gantt et du graphe, r\xE9sume l'avancement du projet pour pr\xE9parer un rapport. Elle affiche les t\xE2ches ouvertes, termin\xE9es, en retard et bloqu\xE9es, puis une barre d'avancement par groupe. **Regrouper par** choisit les groupes (tag, t\xE2che parente, responsable, priorit\xE9 ou champ personnalis\xE9). La vue suit la recherche. (#284)\n- **Rattacher une t\xE2che existante comme sous-t\xE2che** : dans la fiche d'une carte, le champ des sous-t\xE2ches propose aussi les t\xE2ches existantes du projet ; en choisir une la range sous cette carte, avec ses sous-t\xE2ches. Entr\xE9e cr\xE9e toujours une nouvelle sous-t\xE2che. (#283)\n\n## 2 novembre 2026\n\n- **D\xE9pendances sur toute carte** : l'action **Ajouter des d\xE9pendances** appara\xEEt aussi sur une carte hors planning (par exemple une sous-t\xE2che cr\xE9\xE9e depuis le Kanban) ; elle met la carte au planning, puisque les d\xE9pendances ne valent qu'au Gantt. (#282)\n- **Description du projet pour Gemini** : dans l'Administration, un administrateur du projet \xE9crit sa **Description** (objectif, p\xE9rim\xE8tre, jalons, acteurs, acronymes). Elle s'affiche en t\xEAte d'un nouvel onglet **README**, le premier du classeur, qui explique aussi chaque onglet et chaque colonne, les champs personnalis\xE9s et les tags du projet. Donne le classeur \xE0 Gemini avec @ : il lit cet onglet pour comprendre le projet. (#278)\n- **Mail d'invitation plus clair** : la premi\xE8re fois, il guide le nouveau membre en trois \xE9tapes num\xE9rot\xE9es (ouvrir et mettre en favori, accepter l'\xE9cran Google, recharger si la page reste blanche), puis ses premiers pas selon son r\xF4le ; il peut r\xE9pondre au mail en cas de souci. Quelqu'un qui utilise d\xE9j\xE0 l'appli re\xE7oit une version courte. (#277)\n- **Acc\xE8s au classeur central r\xE9par\xE9** : ajouter quelqu'un \xE0 un projet lui partage aussi le classeur central s'il ne l'avait pas, et un bouton **R\xE9parer les acc\xE8s** (Administration \u203A Utilisateurs) remet tous les partages qui manquent, pour ceux qui voyaient \xAB Tu n'as pas acc\xE8s au classeur central \xBB. (#276)\n\n## 1 novembre 2026\n\n- **Administration plus rapide** : la liste des utilisateurs se charge en m\xEAme temps que la page au lieu d'attendre, et vient du cache de deux minutes au lieu de relire le classeur central. (#275)\n\n## 30 octobre 2026\n\n- **Sauvegarde automatique** : dans l'Administration, page **Sauvegardes**, un administrateur de l'application active une copie chaque nuit du classeur central et de tous les classeurs projet, garde les N derni\xE8res, peut en faire une tout de suite et choisir le dossier. **Restaurer** remet un projet tel qu'il \xE9tait dans une sauvegarde, sans changer ses liens ni ses membres ; l'\xE9tat d'avant est gard\xE9 en copie. (#274)\n- **Glissements** : quand le Gantt est compar\xE9 \xE0 une version fig\xE9e, l'onglet **Glissements** de la section Comparer liste les t\xE2ches qui finissent plus tard, la plus en retard par elle-m\xEAme en t\xEAte. Il s\xE9pare le retard propre du retard subi (pouss\xE9e par une pr\xE9c\xE9dente, nomm\xE9e), et ajoute depuis l'Activit\xE9 les reports d'\xE9ch\xE9ance, les jours \xAB Bloqu\xE9 \xBB ou \xAB En attente \xBB et le dernier commentaire. (#273)\n- **Partager le Gantt** : le bouton **\u{1F517} Partager** de la barre d'outils du Gantt copie un lien qui rouvre le projet sur ce Gantt, avec ta recherche, ta recherche avanc\xE9e, le zoom, les niveaux, la couleur, le chemin critique et la grille. Une case donne la version \xE0 int\xE9grer dans un Google Site. Le destinataire doit d\xE9j\xE0 avoir acc\xE8s au projet. (#272)\n- **Fiche plus claire** : les propri\xE9t\xE9s de la carte tiennent sur deux colonnes, chacune avec une ic\xF4ne. \xAB Au planning \xBB, \xAB Jalon \xBB et \xAB \u{1F512} \xBB sont des pastilles. Les sections vides (champs, sous-t\xE2ches, d\xE9pendances, r\xE9currence, liens) restent repli\xE9es : une action **Ajouter\u2026** sous la description les ouvre. La carte parente se change avec **D\xE9placer\u2026**, en haut de la fiche. (#270)\n- **Graphe regroup\xE9 par t\xE2che parente** : le r\xE9glage **Regrouper** de la vue Graphe (disposition Rangs) range les t\xE2ches de chaque lot dans un cadre \xE0 son nom, teint\xE9 de sa couleur ; \xAB Niveaux 1 et 2 \xBB embo\xEEte les sous-lots dans leur lot. Les colonnes suivent toujours l'ordre des d\xE9pendances, et un clic sur le nom d'un cadre ouvre la fiche de la t\xE2che parente. (#269)\n- **Dates en un clic** : la fiche n'a plus qu'une ligne **Dates, D\xE9but \u2192 \xC9ch\xE9ance**, qui ouvre un calendrier : clic sur le d\xE9but puis sur l'\xE9ch\xE9ance, ou un raccourci (Demain, Semaine prochaine, Fin du mois\u2026). Les jours non travaill\xE9s sont gris\xE9s et la dur\xE9e s'affiche en jours travaill\xE9s. Le panneau de droite s\xE9pare aussi les **Commentaires** de l'**Activit\xE9** automatique, avec un onglet **Tout**. (#268)\n- **Recherche avanc\xE9e** : le s\xE9lecteur ET/OU n'est plus rogn\xE9. (#267)\n- **Aide dans le menu de l'avatar** : le bouton \xAB ? \xBB quitte la barre d'outils ; le guide s'ouvre depuis l'entr\xE9e **Aide** du menu de ton avatar, ou avec la touche **?** du clavier. Le menu affiche ton nom et une petite ic\xF4ne devant chaque entr\xE9e. (#266)\n- **Renommer un projet** : un administrateur de l'application change le nom et la couleur d'un projet dans l'Administration, section \xAB Nom et couleur \xBB. Le code du projet, lui, ne change pas. (#265)\n- **Nouveaut\xE9s en anglais** : cette page s'affiche dans la langue choisie dans le menu de ton avatar, en fran\xE7ais ou en anglais. (#264)\n- **Nouvelle carte plus simple** : on part d'un mod\xE8le seulement par le menu **\u22EF** ; le bandeau \xAB Mod\xE8le \xBB n'appara\xEEt qu'une fois un mod\xE8le choisi, avec \xAB Sans mod\xE8le \xBB pour l'enlever. (#262)\n- **Menu \u22EF sur une nouvelle carte** : il propose \xAB Partir d'un mod\xE8le\u2026 \xBB et \xAB Mod\xE8les du projet\u2026 \xBB. (#261)\n\n## 29 octobre 2026\n\n- **Mod\xE8les dans le menu \u22EF de la carte** : le bouton \xAB Mod\xE8les \xBB quitte la barre d'outils. Le menu **\u22EF** d'une carte permet de l'enregistrer comme nouveau mod\xE8le ou de remplacer un mod\xE8le existant, d'appliquer les sous-t\xE2ches d'un mod\xE8le sous elle, et d'ouvrir la liste des mod\xE8les, avec une recherche ; \xAB Modifier \xBB y ouvre le mod\xE8le. \xAB Choisir un mod\xE8le\u2026 \xBB remplace la liste d\xE9roulante des nouvelles cartes. (#260)\n- **Modifier les mod\xE8les de t\xE2ches** : le bouton \xAB Mod\xE8les \xBB de la barre d'outils ouvre le Kanban et le Gantt sur les mod\xE8les du projet. On y ajoute des sous-t\xE2ches sur plusieurs niveaux, on r\xE8gle les dates et les liens, comme dans le projet ; \xAB + Nouveau mod\xE8le \xBB cr\xE9e un mod\xE8le vide \xE0 compl\xE9ter. (#259)\n- **Aide en anglais** : le guide d'utilisation (bouton \xAB ? \xBB) s'affiche dans la langue choisie dans le menu de ton avatar, en fran\xE7ais ou en anglais. (#258)\n- **Panneau Versions et historique** : le bouton \xAB Versions \xBB ouvre un panneau \xE0 c\xF4t\xE9 du Gantt, avec le graphe des versions. Un clic ouvre une version, \xAB Comparer \xBB (ou le clic droit) compare une Base en bleu \xE0 une Cible en rouge, avec la liste des diff\xE9rences, et \xAB Voir les changements \xBB r\xE9sume chaque version. (#256)\n- **Consulter et comparer les versions du planning** : \xAB Afficher \xBB ouvre une version fig\xE9e dans le Gantt, en lecture seule, et le bas de la fen\xEAtre Versions compare deux versions quelconques (ou une version et le planning actuel). Les liens entre t\xE2ches sont d\xE9sormais fig\xE9s eux aussi. (#255)\n\n## 28 octobre 2026\n\n- **Premi\xE8re ouverture plus simple** : l'e-mail d'invitation pr\xE9vient que Google demandera des autorisations et explique pourquoi ; juste apr\xE8s les avoir accept\xE9es, l'appli r\xE9essaie seule au lieu d'obliger \xE0 recharger la page. (#254)\n- **Aide : partager le Gantt par un lien** : tous les param\xE8tres du lien (projet, vue, niveaux, zoom, carte, int\xE9gration), l'int\xE9gration dans un Google Site avec un bouton plein \xE9cran, et qui peut voir le planning. (#253)\n- **Autoriser l'envoi d'e-mails** : si ton compte n'a pas encore autoris\xE9 l'appli \xE0 envoyer des e-mails (invitation, carte confi\xE9e), un bandeau te propose de le faire en un clic au lieu d'une erreur de Google. (#252)\n- **Nouveaut\xE9s** : cette page, ouverte depuis le menu de ton avatar. Un point bleu signale ce qui est arriv\xE9 depuis ta derni\xE8re visite. (#251)\n- **E-mails mis en forme** : l'invitation et le message \xAB carte confi\xE9e \xBB ont une pr\xE9sentation soign\xE9e (couleur du projet, \xE9ch\xE9ance, bouton vers l'application) ; l'invitation nomme qui t'invite. (#250)\n- **Carte confi\xE9e \xE0 quelqu'un** : quand tu d\xE9signes un nouveau responsable depuis l'annuaire, il re\xE7oit un e-mail (qui lui confie quelle carte, dans quel projet, pour quand) avec un lien qui ouvre directement la carte. (#249)\n- **Num\xE9ro de build** affich\xE9 en bas du menu de ton avatar et \xE0 c\xF4t\xE9 du titre de l'administration, pour v\xE9rifier que la bonne version est d\xE9ploy\xE9e. (#248)\n- **Partage sans e-mail de Google** : ajouter un membre ne d\xE9clenche plus le message de partage de Google ; l'administrateur peut \xE0 la place envoyer une invitation avec le lien direct vers l'application. (#247)\n- **Projet ouvert en lecture \xE0 tout le domaine** : un administrateur peut rendre un projet consultable par tous, par exemple pour un Gantt int\xE9gr\xE9 dans un Google Site. (#246)\n- **Gantt int\xE9gr\xE9** : `&niveaux=` et `&zoom=` dans le lien fixent les niveaux d\xE9pli\xE9s et le zoom \xE0 l'ouverture. (#245)\n- **Int\xE9gration dans Google Sites** : `?vue=gantt&embed=1` affiche le Gantt seul, en lecture, avec un lien vers l'application compl\xE8te. (#244)\n- **Synchro Google Tasks plus l\xE9g\xE8re** : automatique toutes les 30 minutes, en semaine de 7 h \xE0 20 h ; deux projets ne s'attendent plus l'un l'autre pendant un enregistrement. (#243)\n- **Correctif** : le tableau restait bloqu\xE9 sur \xAB Chargement\u2026 \xBB apr\xE8s la version pr\xE9c\xE9dente. (#241)\n\n## 27 octobre 2026\n\n- **Champs affich\xE9s par carte** : un \xD7 retire un champ personnalis\xE9 d'une carte, \xAB Afficher un champ\u2026 \xBB le remet ; un mod\xE8le garde sa liste et la transmet aux cartes cr\xE9\xE9es depuis lui. (#240)\n- **Mod\xE8le dans le formulaire de nouvelle carte** : la liste \xAB Mod\xE8le \xBB pr\xE9remplit la carte, et \xAB Enregistrer seulement comme mod\xE8le \xBB cr\xE9e un mod\xE8le sans carte. (#239)\n- **Six niveaux** de sous-t\xE2ches au lieu de quatre. (#238)\n- **Graphe** : \xAB Tracer un lien \xBB relie deux t\xE2ches \xE0 la souris ; un clic sur une fl\xE8che ouvre la carte qui porte le lien. (#237)\n- **Champs personnalis\xE9s dans la carte** : section repliable, compteur de champs remplis, \xAB Masquer les vides \xBB. (#236)\n- **D\xE9pendances dans la carte** : une section avec les pr\xE9d\xE9cesseurs et les successeurs, chacun modifiable (\u270E) ou supprimable (\u{1F5D1}). (#233, #235)\n- **Liens h\xE9rit\xE9s d'une t\xE2che parente** affich\xE9s dans la carte, avec un lien vers la carte parente pour les retirer. (#234)\n- **Graphe** : au survol, un lien indique la t\xE2che parente dont il vient. (#232)\n- **Google Tasks** masqu\xE9 pour qui ne modifie aucun projet (bouton, synchro automatique et \xAB \xC0 trier \xBB). (#231)\n- **Aide** : guide d'utilisation derri\xE8re le bouton \xAB ? \xBB. (#230)\n\n## 26 octobre 2026\n\n- **Vue Graphe** des d\xE9pendances, \xE0 c\xF4t\xE9 du Kanban et du Gantt : chemin critique en rouge, disposition en rangs ou libre, filtres appliqu\xE9s comme dans le Gantt. (#226, #227, #229)\n- **Mod\xE8les de t\xE2ches** : enregistrer une carte et ses sous-t\xE2ches comme mod\xE8le, puis en cr\xE9er des copies avec les dates d\xE9cal\xE9es. (#225)\n- **Champs personnalis\xE9s** par projet (texte, nombre, date, liste, case \xE0 cocher), d\xE9finis dans l'administration et utilisables dans la recherche avanc\xE9e. (#223)\n- **Gantt** : bouton pour masquer les colonnes de gauche. (#222)\n- **Correctif** : Ctrl + molette zoome le Gantt tout de suite. (#221)\n- **\xAB \xC0 trier \xBB** d\xE9file et affiche les titres en entier. (#220)\n- **\xAB \xC0 trier \xBB** : \xAB Rattacher\u2026 \xBB lie une t\xE2che Google \xE0 une t\xE2che existante du projet ; \xAB Ignorer \xBB sur une t\xE2che import\xE9e la renvoie dans \xAB \xC0 trier \xBB. (#219)\n";
 
   var releases_en_default = `What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
 ## 17 November 2026
 
+- **Performance**: the app opens faster (the project's board is requested together with the project list, and each call makes about half as many Google Sheets reads), and saving a card is faster too. (#326)
 - **Graph**: a project with a dependency loop (for example a link to a parent task that holds its own predecessor) no longer freezes the page; the loop is ignored when computing the critical path. (#325)
 - **Timeline**: the Gantt zoom comes to the timeline, with the \u2212 and + buttons, Ctrl + wheel and the Day to Year levels; \xAB Whole project \xBB (the default) fits it to the screen. Drag the background to scroll, \xAB Today \xBB jumps back. (#324)
 
@@ -18400,6 +18467,23 @@ boot();
         return raw === null || raw === void 0 ? "" : String(raw);
     }
   }
+  var opened = /* @__PURE__ */ new WeakMap();
+  function openSpreadsheet(id) {
+    const app = SpreadsheetApp;
+    let byId = opened.get(app);
+    if (!byId) opened.set(app, byId = /* @__PURE__ */ new Map());
+    let who = "";
+    try {
+      who = Session.getEffectiveUser().getEmail();
+    } catch {
+    }
+    const key = who + "|" + id;
+    const hit = byId.get(key);
+    if (hit) return hit;
+    const ss = SpreadsheetApp.openById(id);
+    byId.set(key, ss);
+    return ss;
+  }
   var SheetRepository = class {
     constructor(spreadsheetId, sheetName, schema, idGenerator) {
       this.spreadsheetId = spreadsheetId;
@@ -18413,17 +18497,18 @@ boot();
     getSheet() {
       if (this.sheetCache) return this.sheetCache;
       if (!this.spreadsheetId) throw new SchemaError(`No workbook configured for sheet "${this.sheetName}" \u2014 check this module's Settings.`);
-      const ss = SpreadsheetApp.openById(this.spreadsheetId);
+      const ss = openSpreadsheet(this.spreadsheetId);
       const sheet = ss.getSheetByName(this.sheetName);
       if (!sheet) throw new SchemaError(`Sheet "${this.sheetName}" not found in workbook "${ss.getName()}" (${this.spreadsheetId}).`);
       this.sheetCache = sheet;
       return sheet;
     }
-    getColumnMap(sheet) {
+    /** `headerRow` : la ligne 1 déjà lue (par `readSheet`), sinon elle est lue ici. */
+    getColumnMap(sheet, headerRow) {
       if (this.columnMapCache) return this.columnMapCache;
-      const lastCol = sheet.getLastColumn();
-      if (lastCol === 0) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
-      const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map((h) => String(h || "").trim());
+      const lastCol = headerRow ? headerRow.length : sheet.getLastColumn();
+      if (lastCol === 0 || headerRow && headerRow.every((h) => String(h != null ? h : "").trim() === "")) throw new SchemaError(`Sheet "${this.sheetName}" has no header row.`);
+      const headers = (headerRow || sheet.getRange(1, 1, 1, lastCol).getValues()[0]).map((h) => String(h || "").trim());
       const lowerHeaders = headers.map((h) => h.toLowerCase());
       const claimed = /* @__PURE__ */ new Set();
       const created = [];
@@ -18467,15 +18552,26 @@ boot();
       }
       return row;
     }
-    /** Un seul getValues(). Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
+    /**
+     * Tout l'onglet en une lecture (en-têtes compris) : chaque appel à Sheets
+     * est un aller-retour. Si des colonnes manquantes viennent d'être créées,
+     * l'onglet est relu pour que chaque ligne ait sa largeur.
+     */
+    readSheet() {
+      const sheet = this.getSheet();
+      let all = sheet.getDataRange().getValues();
+      const known = !!this.columnMapCache;
+      const map = this.getColumnMap(sheet, all[0] || []);
+      if (!known && Object.keys(map).some((f) => map[f].index >= (all[0] || []).length)) all = sheet.getDataRange().getValues();
+      const width = all.length ? all[0].length : 0;
+      return { sheet, map, rows: all.slice(1), width };
+    }
+    /** Une seule lecture. Exclut par défaut les entités à `status: 'deleted'` (voir softDelete). */
     findAll(includeDeleted = false) {
       var _a, _b;
-      const sheet = this.getSheet();
-      const map = this.getColumnMap(sheet);
-      const lastRow = sheet.getLastRow();
-      if (lastRow < 2) return [];
+      const { map, rows: values } = this.readSheet();
+      if (!values.length) return [];
       const idIndex = (_b = (_a = map["id"]) == null ? void 0 : _a.index) != null ? _b : 0;
-      const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues();
       const entities = values.filter((row) => row[idIndex] !== "" && row[idIndex] !== null).map((row) => this.rowToEntity(row, map));
       if (includeDeleted) return entities;
       return entities.filter((e) => e.status !== "deleted");
@@ -18499,13 +18595,9 @@ boot();
     }
     readBackfilled() {
       if (!this.idGenerator) throw new SchemaError(`No id generator configured for sheet "${this.sheetName}".`);
-      const sheet = this.getSheet();
-      const map = this.getColumnMap(sheet);
-      const lastRow = sheet.getLastRow();
-      if (lastRow < 2) return { values: [], map, filled: 0 };
-      const columnCount = sheet.getLastColumn();
+      const { sheet, map, rows: values, width: columnCount } = this.readSheet();
+      if (!values.length) return { values: [], map, filled: 0 };
       const idIndex = map["id"].index;
-      const values = sheet.getRange(2, 1, lastRow - 1, columnCount).getValues();
       const now = (/* @__PURE__ */ new Date()).toISOString();
       let filled = 0;
       values.forEach((row) => {
@@ -19825,11 +19917,12 @@ boot();
 
   function readRows(ss, name, headers) {
     const sheet = ss.getSheetByName(name);
-    if (!sheet || sheet.getLastRow() < 2) return [];
-    const actual = readHeaders(ss, name) || [];
+    if (!sheet) return [];
+    const values = sheet.getDataRange().getValues();
+    if (values.length < 2) return [];
+    const actual = values[0].map((h) => String(h || "").trim());
     const idx = headers.map((h) => actual.indexOf(h));
-    const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, actual.length).getValues();
-    return values.map((r) => idx.map((i) => i >= 0 ? r[i] : ""));
+    return values.slice(1).map((r) => idx.map((i) => i >= 0 ? r[i] : ""));
   }
   function ensureSheet(ss, name, headers) {
     const existing = ss.getSheetByName(name);
@@ -20524,7 +20617,7 @@ boot();
     const id = getConfig().dataSpreadsheetId;
     if (!id) throw new Error(NO_CENTRAL);
     try {
-      return SpreadsheetApp.openById(id);
+      return openSpreadsheet(id);
     } catch (e) {
       throw new Error(centralAccessError(id, e));
     }
@@ -20547,7 +20640,7 @@ boot();
   var readUsers = (ss) => parseUsers(readRows(ss, USERS_SHEET, USERS_HEADERS));
   var readRegistry = (ss) => parseRegistry(readRows(ss, REGISTRY_SHEET, REGISTRY_HEADERS));
   var readMembers = (ss) => parseMembers(readRows(ss, MEMBERS_SHEET, MEMBERS_HEADERS));
-  var CACHE_SECONDS = 120;
+  var CACHE_SECONDS = 600;
   var centralKey = () => "projects:central:v1:" + getConfig().dataSpreadsheetId;
   var workbookKey = (id) => "projects:wb:v1:" + id;
   function cacheGet(key) {
@@ -20589,16 +20682,17 @@ boot();
   function readSettings(ss) {
     return readRows(ss, SETTINGS_SHEET, SETTINGS_HEADERS).filter((r) => String(r[0] || "").trim());
   }
-  function readWorkingDays(ss) {
-    const row = readSettings(ss).find((r) => String(r[0]).trim() === WORKING_DAYS_KEY2);
+  var setting2 = (rows, key) => rows.find((r) => String(r[0]).trim() === key);
+  function readWorkingDays(ss, rows = readSettings(ss)) {
+    const row = setting2(rows, WORKING_DAYS_KEY2);
     return parseWorkingDays(row ? row[1] : "");
   }
-  function readDomainRead(ss) {
-    const row = readSettings(ss).find((r) => String(r[0]).trim() === DOMAIN_READ_KEY);
+  function readDomainRead(ss, rows = readSettings(ss)) {
+    const row = setting2(rows, DOMAIN_READ_KEY);
     return !!row && String(row[1]).trim() === "1";
   }
-  function readCapacity(ss) {
-    const row = readSettings(ss).find((r) => String(r[0]).trim() === CAPACITY_KEY);
+  function readCapacity(ss, rows = readSettings(ss)) {
+    const row = setting2(rows, CAPACITY_KEY);
     return parseCapacity(row ? row[1] : "");
   }
   function workbookData(ss, fresh) {
@@ -20607,7 +20701,8 @@ boot();
       const hit = cacheGet(key);
       if (hit) return hit;
     }
-    const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss), domainRead: readDomainRead(ss), capacity: readCapacity(ss) };
+    const settings = readSettings(ss);
+    const data = { members: readMembers(ss), version: readSchemaVersion(ss), workingDays: readWorkingDays(ss, settings), domainRead: readDomainRead(ss, settings), capacity: readCapacity(ss, settings) };
     cachePut(key, data);
     return data;
   }
@@ -20638,7 +20733,7 @@ boot();
     if (String(source || "").trim()) {
       const id = spreadsheetIdFrom(source);
       try {
-        return { ss: SpreadsheetApp.openById(id), created: false };
+        return { ss: openSpreadsheet(id), created: false };
       } catch {
         throw new Error("Ce classeur ne s'ouvre pas avec ton compte : v\xE9rifie le lien, ou qu'il t'est partag\xE9 en \xE9criture.");
       }
@@ -20719,7 +20814,7 @@ boot();
       if (entry.status !== "active") continue;
       let wb;
       try {
-        wb = workbookData(SpreadsheetApp.openById(entry.workbookId), false);
+        wb = workbookData(openSpreadsheet(entry.workbookId), false);
       } catch (e) {
         refused.push({ code: entry.code, error: String((e == null ? void 0 : e.message) || e || "") });
         continue;
@@ -20728,7 +20823,7 @@ boot();
       if (role !== "none") out.push({ code: entry.code, name: entry.name, color: entry.color, role });
     }
     out.sort((a, b) => a.name.localeCompare(b.name));
-    if (out.length) cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 300);
+    if (out.length) cache.put(CACHE_KEY, JSON.stringify({ gen, projects: out }), 1800);
     else if (refused.length) Logger.log(`Aucun projet pour ${email} ; refus\xE9s : ${refused.map((r) => r.code + " (" + r.error + ")").join(" ; ")}`);
     return { projects: out, refused };
   }
@@ -20744,7 +20839,7 @@ boot();
     if (!entry) throw new Error(`Projet \xAB ${code} \xBB inconnu.`);
     let ss;
     try {
-      ss = SpreadsheetApp.openById(entry.workbookId);
+      ss = openSpreadsheet(entry.workbookId);
     } catch {
       throw new Error(`Tu n'as pas acc\xE8s au projet \xAB ${entry.name} \xBB.`);
     }
@@ -20889,7 +20984,7 @@ boot();
     const needed = on || registry.some((r) => {
       if (r.code === exceptCode || r.status !== "active") return false;
       try {
-        return !!workbookData(SpreadsheetApp.openById(r.workbookId), true).domainRead;
+        return !!workbookData(openSpreadsheet(r.workbookId), true).domainRead;
       } catch {
         return false;
       }
@@ -21072,7 +21167,7 @@ boot();
         if (entry.status !== "active") continue;
         let members;
         try {
-          members = readMembers(SpreadsheetApp.openById(entry.workbookId));
+          members = readMembers(openSpreadsheet(entry.workbookId));
         } catch (e) {
           out.errors.push(`${entry.code} : ${e.message}`);
           continue;
@@ -21091,7 +21186,7 @@ boot();
   function syncAdminAccess(c, email, isAdmin) {
     for (const entry of readRegistry(c)) {
       try {
-        const member = readMembers(SpreadsheetApp.openById(entry.workbookId)).find((m) => m.email === email);
+        const member = readMembers(openSpreadsheet(entry.workbookId)).find((m) => m.email === email);
         const to = isAdmin ? "editor" : member ? driveRoleFor(member.role) : null;
         applySharing(entry.workbookId, [{ email, to }]);
       } catch (e) {
@@ -21132,7 +21227,7 @@ boot();
       const base = { code: entry.code, name: entry.name };
       let ss;
       try {
-        ss = SpreadsheetApp.openById(entry.workbookId);
+        ss = openSpreadsheet(entry.workbookId);
       } catch {
         return { ...base, error: "Classeur inaccessible avec ton compte." };
       }
@@ -22366,6 +22461,11 @@ boot();
     findAllBackfilled(includeDeleted = false) {
       return super.findAllBackfilled(includeDeleted).filter((t) => !!t.template === this.templates);
     }
+    /** `findAllBackfilled` et `findTemplates` en une seule lecture de l'onglet (ouverture du tableau). */
+    findAllAndTemplates() {
+      const all = super.findAllBackfilled(false);
+      return { tasks: all.filter((t) => !!t.template === this.templates), templates: all.filter((t) => !!t.template).map(withIsoDates) };
+    }
     /** Lignes des modèles seulement, quel que soit l'espace ouvert. */
     findTemplates() {
       return super.findAll(false).filter((t) => !!t.template).map(withIsoDates);
@@ -22515,14 +22615,15 @@ boot();
     const project = info(p);
     const rev = currentRev(p.entry.workbookId);
     const repo = tasksRepo(p.entry.workbookId, inTemplates(space));
-    const tasks = repo.findAllBackfilled().map(toPayload);
+    const read2 = repo.findAllAndTemplates();
+    const tasks = read2.tasks.map(toPayload);
     const tree = buildTree(tasks.map(toNode));
     const day = today();
     const rollups = {};
     tree.children.forEach((_kids, id) => {
       rollups[id] = rollup(tree, id, day);
     });
-    return { project, tasks, tags: readTags(p.ss), templates: templateInfos(repo.findTemplates()), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day, rev };
+    return { project, tasks, tags: readTags(p.ss), templates: templateInfos(read2.templates), fields: readFields(p.ss), rollups, maxDepth: MAX_DEPTH, today: day, rev };
   }
   function exportZoho(code, options) {
     const p = openProject(code);
@@ -23628,23 +23729,23 @@ boot();
     const account = tasksAccount();
     const s3 = editorSession();
     const errors = [];
-    const opened = [];
+    const opened2 = [];
     s3.projects.filter((p) => canEdit(p.role)).forEach((p) => {
       try {
         const project = openProject(p.code);
-        if (canEdit(project.role)) opened.push(project);
+        if (canEdit(project.role)) opened2.push(project);
       } catch (e) {
         errors.push(`${p.name} : ${e.message}`);
       }
     });
     const lists = readTaskLists();
-    const matches = matchLists(lists, opened.map((p) => ({ code: p.entry.code, name: p.entry.name })));
+    const matches = matchLists(lists, opened2.map((p) => ({ code: p.entry.code, name: p.entry.name })));
     const rowsByCode = {};
     const full = {};
     Object.keys(matches.byList).forEach((id) => {
       full[id] = true;
     });
-    opened.forEach((p) => {
+    opened2.forEach((p) => {
       const rows = tasksRepo(p.entry.workbookId).findAll(true);
       rowsByCode[p.entry.code] = rows;
       rows.forEach((r) => {
@@ -23660,7 +23761,7 @@ boot();
         errors.push(`Liste \xAB ${l.title} \xBB : ${e.message}`);
       }
     });
-    return { account, opened, lists, matches, google, rowsByCode, errors };
+    return { account, opened: opened2, lists, matches, google, rowsByCode, errors };
   }
   function knownSourceIds(rowsByCode, except = "", which = "all") {
     const out = /* @__PURE__ */ new Set();
@@ -23713,14 +23814,14 @@ boot();
   }
   var writesRows = (plan) => plan.toCreate.length + plan.appUpdates.length + plan.urlUpdates.length + plan.accountUpdates.length > 0;
   function syncGoogleTasks() {
-    const { account, opened, lists, matches, google, rowsByCode, errors } = loadContext();
+    const { account, opened: opened2, lists, matches, google, rowsByCode, errors } = loadContext();
     let out = outList(lists, false);
     const outListId = () => out ? out.id : "";
     let pushBudget = MAX_PUSH_PER_RUN;
     const taken = (except) => knownSourceIds(rowsByCode, except);
     const results = [];
     const imported = [];
-    opened.forEach((p) => {
+    opened2.forEach((p) => {
       const code = p.entry.code;
       const result = {
         code,
@@ -23847,7 +23948,7 @@ boot();
         errors.push(`${p.entry.name} : ${e.message}`);
       }
     }
-    const inbox = buildInbox(opened, google, matches, rowsByCode, []);
+    const inbox = buildInbox(opened2, google, matches, rowsByCode, []);
     const sum = (k) => results.reduce((n, r) => n + r[k], 0);
     return {
       account,
@@ -23868,10 +23969,10 @@ boot();
     };
   }
   function listInbox() {
-    const { opened, google, matches, rowsByCode, errors } = loadContext(true);
-    return buildInbox(opened, google, matches, rowsByCode, errors);
+    const { opened: opened2, google, matches, rowsByCode, errors } = loadContext(true);
+    return buildInbox(opened2, google, matches, rowsByCode, errors);
   }
-  function buildInbox(opened, google, matches, rowsByCode, errors) {
+  function buildInbox(opened2, google, matches, rowsByCode, errors) {
     const account = tasksAccount();
     const outListId = userProps().getProperty(OUT_LIST_KEY) || "";
     const active = knownSourceIds(rowsByCode, "", "active");
@@ -23885,7 +23986,7 @@ boot();
       due: gtaskDueDate(t.due),
       sourceUrl: t.sourceUrl
     }));
-    const projects = opened.map((p) => ({
+    const projects = opened2.map((p) => ({
       code: p.entry.code,
       name: p.entry.name,
       color: p.entry.color,
