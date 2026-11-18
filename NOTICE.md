@@ -1,29 +1,29 @@
-# Propriété et licence
+# Ownership and License
 
-Copyright © 2026 Airbus [ENTITÉ À PRÉCISER, par exemple « Airbus Operations SAS »]. Tous droits réservés.
+Copyright © 2026 Airbus SAS. All rights reserved.
 
-## Cession
+Source code transferred on 2026-11-18 by Sébastien Couet (the Author) to Airbus SAS (the Assignee), under [REFERENCE OF THE SIGNED TRANSFER AGREEMENT]. The Assignee is now responsible for its maintenance and evolution.
 
-Ce logiciel, MyAssistant, a été cédé le [DATE] par Sébastien Couet (l'auteur) à [ENTITÉ AIRBUS] (le cessionnaire), dans les conditions de [RÉFÉRENCE DE L'ACCORD DE CESSION SIGNÉ]. Le cessionnaire en assure désormais la maintenance et l'évolution, et en fixe les conditions d'usage interne.
+License: proprietary, Airbus internal use, with the reuse right retained by the Author below.
 
-## Droit de réutilisation conservé par l'auteur
+## Reuse right retained by the Author
 
-Conformément à l'accord cité ci-dessus, le cessionnaire concède à l'auteur une licence non exclusive, gratuite, perpétuelle, mondiale et irrévocable d'utiliser, de copier, de modifier et de distribuer la version du code source cédée à la date ci-dessus, ainsi que ses œuvres dérivées, y compris dans un cadre professionnel pour un autre employeur ou client.
+Under the agreement referenced above, the Assignee grants the Author a non-exclusive, royalty-free, perpetual, worldwide and irrevocable license to use, copy, modify and distribute the source code as transferred on the date above, and derivative works of it, including in a professional capacity for another employer or client.
 
-Cette licence ne couvre pas :
-- les modifications apportées au code par le cessionnaire après la date de cession ;
-- les données, configurations et documents propres au cessionnaire ;
-- les marques et noms du cessionnaire.
+This license does not cover:
+- changes made to the code by the Assignee after the transfer date;
+- the Assignee's data, configurations and documents;
+- the Assignee's trademarks and names.
 
-En cas de divergence, l'accord de cession signé prévaut sur le présent fichier.
+If this file and the signed transfer agreement differ, the agreement prevails.
 
-## Composants tiers
+## Third-party components
 
-Aucune bibliothèque tierce n'est bundlée dans `projects.gs`. Deux bibliothèques sont chargées par le navigateur depuis un CDN public (jsDelivr, puis unpkg en secours) :
+No third-party library is bundled in `projects.gs`. Two libraries are loaded by the browser from a public CDN (jsDelivr, with unpkg as fallback):
 
-| Bibliothèque | Usage | Licence | À vérifier |
+| Library | Usage | License | To check |
 |---|---|---|---|
-| `dhtmlx-gantt` v10, édition Standard | vue Gantt (`ui/index.html`) | **GPL v2** (une licence commerciale existe chez l'éditeur) | Compatibilité de la GPL avec un usage interne, et chargement depuis un CDN public autorisé ou non |
-| `vis-network` | vue Graphe (`ui/network.js`) | Apache-2.0 ou MIT, au choix | Chargement depuis un CDN public autorisé ou non |
+| `dhtmlx-gantt` v10, Standard edition | Gantt view (`ui/index.html`) | **GPL v2** (a commercial license is available from the vendor) | GPL compatibility with internal use, and whether loading from a public CDN is allowed |
+| `vis-network` | Graph view (`ui/network.js`) | Apache-2.0 or MIT, at your choice | Whether loading from a public CDN is allowed |
 
-Les dépendances de développement (esbuild, TypeScript, Vitest, ExcelJS, clasp…) servent à construire et tester, et ne sont pas livrées dans l'application.
+Development dependencies (esbuild, TypeScript, Vitest, ExcelJS, clasp…) are used to build and test, and are not shipped in the application.
