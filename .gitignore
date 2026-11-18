@@ -7,8 +7,8 @@ node_modules/
 packages/*/dist-types/
 *.tsbuildinfo
 
-# Bundles générés par esbuild — publiés en artefact par la CI GitLab
-# (.gitlab-ci.yml), jamais commités.
+# Bundles générés par esbuild — archivés par Jenkins (Jenkinsfile),
+# jamais commités.
 packages/*/dist/
 
 # IDs de scripts Apps Script d'un déploiement de test (clasp, DECISIONS.md

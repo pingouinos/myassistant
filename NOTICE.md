@@ -26,4 +26,4 @@ No third-party library is bundled in `projects.gs`. Two libraries are loaded by 
 | `dhtmlx-gantt` v10, Standard edition | Gantt view (`ui/index.html`) | **GPL v2** (a commercial license is available from the vendor) | GPL compatibility with internal use, and whether loading from a public CDN is allowed |
 | `vis-network` | Graph view (`ui/network.js`) | Apache-2.0 or MIT, at your choice | Whether loading from a public CDN is allowed |
 
-Development dependencies (esbuild, TypeScript, Vitest, ExcelJS, clasp…) are used to build and test, and are not shipped in the application.
+Development dependencies (esbuild, TypeScript, Vitest, ExcelJS…) are used to build and test, and are not shipped in the application.

@@ -41,17 +41,21 @@ Derrière un proxy d'entreprise, configurer npm vers le miroir interne (`.npmrc`
 | `packages/projects/build.mjs` | esbuild : un seul fichier `.gs`, pages inlinées |
 | `scripts/` | génération des modèles `.xlsx` (`npm run templates`) et d'un jeu de démo (`npm run demo-data`) |
 
-## 4. CI GitLab
+## 4. Intégration continue (Jenkins)
 
-`.gitlab-ci.yml` lance typecheck, tests et build sur chaque merge request, chaque push sur la branche par défaut et chaque tag. Le job `build` publie `projects.gs` et `appsscript.json` en artefacts (90 jours). Le bundle n'est pas commité.
+Le projet GitLab n'a pas de runner : la CI passe par Jenkins, avec le `Jenkinsfile` à la racine. Il installe, lance typecheck, tests et build, puis archive `projects.gs` et `appsscript.json` en artefacts.
 
-À adapter selon vos runners : l'image (`node:20` vient de Docker Hub) et l'accès à `registry.npmjs.org`.
+À demander aux administrateurs Jenkins :
+- un job **Multibranch Pipeline** sur ce dépôt GitLab, qui lit le `Jenkinsfile` à la racine, avec un identifiant de lecture du dépôt ;
+- un agent Linux avec **Docker** (image `node:20`) ou avec **Node.js 20** installé ; le `Jenkinsfile` indique quoi changer dans ce second cas ;
+- l'accès à `registry.npmjs.org` ou au miroir npm interne ;
+- le **webhook GitLab** et le plugin GitLab, pour que chaque push lance un build et que son statut s'affiche sur les merge requests.
 
-Conseil : protéger la branche par défaut, imposer les merge requests et exiger une pipeline verte avant fusion.
+Conseil : une fois Jenkins branché, exiger un build vert avant fusion (Settings › Merge requests › « Pipelines must succeed »).
 
 ## 5. Déployer
 
-1. Télécharger `projects.gs` depuis le job `build` de la dernière pipeline de la branche par défaut (ou `npm run build` en local).
+1. Télécharger `projects.gs` depuis les artefacts du dernier build Jenkins de `main` (ou `npm run build` en local).
 2. Dans l'éditeur Apps Script, coller tout le fichier à la place du contenu de l'unique fichier `.gs`, enregistrer.
 3. Si `packages/projects/appsscript.json` a changé, le recopier dans le manifeste, puis lancer `version` depuis l'éditeur pour faire valider les nouveaux scopes.
 4. **Déployer › Gérer les déploiements** › modifier le déploiement existant › Nouvelle version. Modifier le déploiement existant garde la même URL `/exec`.

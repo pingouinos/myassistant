@@ -288,14 +288,14 @@
 
 <h2>13. Updating the application</h2>
 <ol>
-  <li>On the repository's default branch, the GitLab CI <code>build</code> job checks, builds and publishes <code>projects.gs</code> as a job artifact; or locally: <code>npm install</code>, <code>npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build</code>.</li>
-  <li>Open <code>projects.gs</code> (downloaded from the latest <code>build</code> job, or <code>packages/projects/dist/projects.gs</code> locally), copy everything, paste over the whole script file in the editor, save.</li>
+  <li>On the repository's default branch, Jenkins (<code>Jenkinsfile</code>) checks, builds and archives <code>projects.gs</code> as a build artifact; or locally: <code>npm install</code>, <code>npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build</code>.</li>
+  <li>Open <code>projects.gs</code> (downloaded from the artifacts of the latest Jenkins build, or <code>packages/projects/dist/projects.gs</code> locally), copy everything, paste over the whole script file in the editor, save.</li>
   <li>If <code>appsscript.json</code> changed in the repository, paste it too, then run <code>version</code> from the editor (§12.4).</li>
   <li><b>Deploy › Manage deployments</b> › edit the existing web app deployment › Version: <b>New version</b> › Deploy. Editing the existing deployment keeps the same <code>/exec</code> URL; creating a new deployment would give a new URL.</li>
   <li>Check the build: the commit and date show at the bottom of the avatar menu and next to the Administration title. Compare with the latest commit on the default branch.</li>
   <li>If the update mentions a schema change: Administration › Workbook model › Check workbooks › Update all. Consider <b>Back up now</b> before.</li>
 </ol>
-<div class="box warn"><b>Stale bundle.</b>The most common deployment mistake is pasting an old file (an old download of the CI artifact, or a stale local build). If the build number does not match, download the artifact of the latest pipeline again and paste it. Users may also need Ctrl+F5 after a new version.</div>
+<div class="box warn"><b>Stale bundle.</b>The most common deployment mistake is pasting an old file (an old download of the CI artifact, or a stale local build). If the build number does not match, download the artifact of the latest build again and paste it. Users may also need Ctrl+F5 after a new version.</div>
 
 <h2>14. Troubleshooting</h2>
 <table>
