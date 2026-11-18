@@ -2,7 +2,7 @@
 
 Copyright © 2026 Airbus SAS. All rights reserved.
 
-Source code transferred on 2026-11-18 by Sébastien Couet (the Author) to Airbus SAS (the Assignee), under [REFERENCE OF THE SIGNED TRANSFER AGREEMENT]. The Assignee is now responsible for its maintenance and evolution.
+Source code transferred on 2026-11-18 by Sébastien Couet, Airbus employee ID SCOU0E9M (the Author) to Airbus SAS (the Assignee), under [REFERENCE OF THE SIGNED TRANSFER AGREEMENT]. The Assignee is now responsible for its maintenance and evolution.
 
 License: proprietary, Airbus internal use, with the reuse right retained by the Author below.
 
