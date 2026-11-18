@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 18 November 2026
+
+- **Settings**: the backup folder is now set in Administration › Settings, next to the folder for new projects. (#330)
+
 ## 17 November 2026
 
 - **Graph**: new **⏱ Simulate a delay** button: click a task, enter a delay in days, and the graph shows everything that slips (in orange, with the number of days), the new project end and the milestones affected. Nothing is saved. (#329)

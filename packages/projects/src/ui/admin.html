@@ -188,7 +188,7 @@
       </table>
     </section>
 
-    <!-- Réglages de l'application : dossier par défaut des nouveaux projets. -->
+    <!-- Réglages de l'application : dossier par défaut des nouveaux projets, dossier des sauvegardes. -->
     <section id="viewSettings" class="admin-panel admin-view" hidden>
       <div class="admin-panel-head">
         <h2 data-i18n="admin.settings"></h2>
@@ -201,6 +201,13 @@
         <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
       </form>
       <p class="admin-hint" data-i18n="admin.projectsFolderHint"></p>
+      <h3 class="admin-subtitle" data-i18n="admin.backupFolderTitle"></h3>
+      <p class="admin-hint"><span data-i18n="admin.backupFolder"></span> <a id="backupFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
+      <form id="backupFolderForm" class="admin-form">
+        <input id="backupFolderInput" type="text" data-i18n-placeholder="admin.backupFolderPlaceholder">
+        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
+      </form>
+      <p class="admin-hint" data-i18n="admin.backupFolderHint"></p>
     </section>
 
     <!-- Sauvegarde nocturne de tous les classeurs, et restauration d'un projet. -->
@@ -216,12 +223,7 @@
         <button type="submit" class="btn-primary" data-i18n="admin.save"></button>
         <button type="button" class="btn-secondary" id="btnBackupNow" data-i18n="admin.backupNow"></button>
       </form>
-      <p class="admin-hint"><span data-i18n="admin.backupFolder"></span> <a id="backupFolderLink" class="admin-link-out" target="_blank" rel="noopener"></a></p>
-      <form id="backupFolderForm" class="admin-form">
-        <input id="backupFolderInput" type="text" data-i18n-placeholder="admin.backupFolderPlaceholder">
-        <button type="submit" class="btn-secondary" data-i18n="admin.backupFolderSave"></button>
-      </form>
-      <p class="admin-hint" data-i18n="admin.backupFolderHint"></p>
+      <p class="admin-hint" data-i18n="admin.backupFolderMoved"></p>
       <p id="backupLast" class="admin-hint"></p>
       <h3 class="admin-subtitle" data-i18n="admin.backupList"></h3>
       <p class="admin-hint" data-i18n="admin.restoreHint"></p>

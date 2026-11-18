@@ -114,6 +114,8 @@ const STRINGS = {
     'admin.projectsFolderPlaceholder': 'Lien d\'un dossier Drive (vide : dossier du classeur central)',
     'admin.projectsFolderLost': 'Le dossier choisi ne s\'ouvre plus avec ton compte : les projets sont créés à côté du classeur central.',
     'admin.projectsFolderHint': 'Dossier par défaut de chaque nouveau projet ; « Nouveau projet » permet d\'en choisir un autre pour un projet donné. Vide : le dossier du classeur central. Les projets existants ne bougent pas : tu peux les déplacer dans Drive, leurs liens et leurs partages restent valables (dans un Drive partagé, seuls les gestionnaires peuvent déplacer).',
+    'admin.backupFolderTitle': 'Dossier des sauvegardes',
+    'admin.backupFolderMoved': 'Le dossier des sauvegardes se règle dans Paramètres.',
     'admin.backupFolder': 'Dossier des sauvegardes :',
     'admin.backupFolderNone': 'créé à côté du classeur central à la première sauvegarde',
     'admin.backupFolderPlaceholder': 'Lien d\'un autre dossier Drive (vide : à côté du classeur central)',
@@ -255,6 +257,8 @@ const STRINGS = {
     'admin.projectsFolderPlaceholder': 'Link to a Drive folder (empty: the central workbook\'s folder)',
     'admin.projectsFolderLost': 'The chosen folder no longer opens with your account: projects are created next to the central workbook.',
     'admin.projectsFolderHint': 'Default folder for every new project; "New project" lets you pick another one for a given project. Empty: the central workbook\'s folder. Existing projects do not move: you can move them in Drive, their links and sharing stay valid (in a shared drive, only managers can move files).',
+    'admin.backupFolderTitle': 'Backup folder',
+    'admin.backupFolderMoved': 'The backup folder is set in Settings.',
     'admin.backupFolder': 'Backup folder:',
     'admin.backupFolderNone': 'created next to the central workbook on the first backup',
     'admin.backupFolderPlaceholder': 'Link to another Drive folder (empty: next to the central workbook)',
@@ -486,7 +490,7 @@ function showView(name) {
   document.querySelectorAll('.side-item[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   document.getElementById('navNewProject').classList.toggle('active', name === 'newProject');
   if (name !== 'project') { selected = null; renderProjectList(); }
-  if (name === 'backups') loadBackups();
+  if (name === 'backups' || name === 'settings') loadBackups();
   if (name === 'newProject' || name === 'settings') loadProjectsFolder();
 }
 

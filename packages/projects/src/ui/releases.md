@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 18 novembre 2026
+
+- **Paramètres** : le dossier des sauvegardes se règle maintenant dans Administration › Paramètres, à côté du dossier des nouveaux projets. (#330)
+
 ## 17 novembre 2026
 
 - **Graphe** : nouveau bouton **⏱ Simuler un retard** : clique une tâche, indique un retard en jours, et le graphe montre tout ce qui glisse (en orange, avec le nombre de jours), la nouvelle fin du projet et les jalons touchés. Rien n'est enregistré. (#329)
