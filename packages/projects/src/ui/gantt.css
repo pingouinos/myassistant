@@ -1,0 +1,285 @@
+/* Vue Gantt de projects (DECISIONS.md D-030) : voir gantt.js. Aspect porté de
+   planner (thème « Trello », module retiré par D-037). Toutes les
+   classes propres à la vue commencent par pg-. */
+
+.gantt-view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pg-host {
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 1px #091e4240, 0 0 1px #091e424f;
+  overflow: hidden;
+}
+
+.pg-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.pg-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #dcdfe4;
+  background: #fff;
+}
+
+.pg-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.pg-zoom-label { min-width: 70px; text-align: center; font-size: 12px; font-weight: 600; color: #626f86; }
+
+.pg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #dcdfe4;
+  border-radius: 6px;
+  background: #fff;
+  color: #44546f;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pg-btn:hover { background: #f1f2f4; }
+.pg-btn-text { font-size: 13px; font-weight: 600; padding: 0 10px; }
+.pg-btn-toggle.active { background: #fff7d6; border-color: #f5a524; color: #7f5f01; }
+/* Colonnes de gauche masquées : le bouton le signale, pour qu'on sache où les retrouver. */
+.pg-btn-grid.off { background: #e9f2ff; border-color: #0c66e4; color: #0c66e4; }
+.pg-btn-primary { background: #0c66e4; border-color: #0c66e4; color: #fff; }
+.pg-btn-primary:hover { background: #0055cc; }
+
+/* Vue par niveaux : contrôle segmenté sous le bouton. */
+.pg-pop-wrap { position: relative; }
+.pg-pop {
+  position: absolute; top: 34px; left: 0; z-index: 20; width: 260px;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-pop[hidden] { display: none; }
+.pg-pop-label { font-weight: 600; color: #44546f; }
+.pg-pop-hint { margin: 0; color: #626f86; font-size: 12px; }
+.pg-level-choice { display: inline-flex; border: 1px solid #dcdfe4; border-radius: 6px; overflow: hidden; align-self: flex-start; }
+.pg-level { min-width: 34px; height: 28px; padding: 0 10px; border: 0; border-right: 1px solid #dcdfe4; background: #fff; color: #44546f; font: inherit; font-weight: 600; cursor: pointer; }
+.pg-level:last-child { border-right: 0; }
+.pg-level:hover { background: #f1f2f4; }
+.pg-level.active { background: #0c66e4; color: #fff; }
+.pg-levels-wrap .pg-btn.active { background: #e9f2ff; border-color: #85b8ff; color: #0c66e4; }
+.pg-levels-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px; border-radius: 8px; background: #0c66e4; color: #fff; font-size: 11px; }
+.pg-levels-badge[hidden] { display: none; }
+
+/* Export PNG / PDF : petit panneau sous le bouton. */
+.pg-export-wrap { position: relative; }
+.pg-export {
+  position: absolute; top: 34px; left: 0; z-index: 20; width: 300px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-export[hidden] { display: none; }
+.pg-export label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #44546f; flex: 1; }
+.pg-export input, .pg-export select { font: inherit; padding: 4px 6px; border: 1px solid #dcdfe4; border-radius: 6px; }
+.pg-export-row { display: flex; gap: 8px; }
+.pg-export-hint { margin: 0; color: #626f86; font-size: 12px; }
+.pg-export-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* Partager : le lien de la vue, toujours sélectionnable à la main. */
+.pg-share-wrap { position: relative; }
+.pg-share-wrap[hidden] { display: none; }
+.pg-share { width: 360px; max-width: calc(100vw - 32px); left: auto; right: 0; }
+.pg-share input[name="url"] { font-size: 12px; color: #44546f; }
+.pg-export .pg-share-check { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; color: #172b4d; }
+/* Jours chômés du projet, au zoom « jour ». */
+.pg-host .gantt_task_cell.pg-nonwork { background: #f1f2f4; }
+
+/* Type et décalage d'un lien (double clic sur la flèche). */
+.pg-linkform {
+  position: fixed; z-index: 30; width: 280px;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(9, 30, 66, 0.25);
+  font-size: 13px; color: #172b4d;
+}
+.pg-linkform[hidden] { display: none; }
+.pg-link-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-linkform label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: #44546f; }
+.pg-linkform input, .pg-linkform select { font: inherit; padding: 4px 6px; border: 1px solid #dcdfe4; border-radius: 6px; }
+.pg-linkform .pg-spacer { flex: 1; }
+.pg-link-delete { color: #c9372c; }
+/* Pendant la capture : le Gantt sort de la page à sa taille réelle. */
+.pg-host.pg-exporting { position: fixed; left: 0; top: 0; z-index: 9999; overflow: visible; border-radius: 0; box-shadow: none; }
+.pg-exporting .pg-chart { flex: none; }
+.pg-exporting .pg-add { visibility: hidden; }
+
+/* Comparaison à une version figée (comme planner). */
+.pg-color-by { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #44546f; }
+.pg-color-by select { height: 28px; padding: 0 6px; border: 1px solid #dcdfe4; border-radius: 6px; background: #fff; color: #172b4d; font: inherit; font-weight: 500; }
+.pg-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 12px; border-bottom: 1px solid #ebecf0; font-size: 12px; color: #44546f; }
+.pg-legend[hidden] { display: none; }
+.pg-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.pg-legend-swatch { width: 12px; height: 12px; border-radius: 3px; }
+.pg-drift-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #e9f2ff; color: #0c66e4; font-size: 13px; border-bottom: 1px solid #cce0ff; }
+.pg-drift-bar[hidden] { display: none; }
+.pg-drift-bar.late { background: #fff3e0; color: #a54800; border-bottom-color: #fedec8; }
+.pg-drift-summary { flex: 1; }
+.pg-view-bar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: #f3f0ff; color: #5e4db2; font-size: 13px; font-weight: 600; border-bottom: 1px solid #dfd8fd; }
+.pg-view-bar[hidden] { display: none; }
+.pg-view-summary { flex: 1; }
+.pg-drift { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; line-height: 16px; }
+.pg-drift.late { background: #fdecec; color: #c9372c; }
+.pg-drift.early { background: #e6f4ea; color: #1f845a; }
+.pg-drift.added { background: #f1f2f4; color: #626f86; }
+.pg-baseline { position: absolute; height: 5px; border-radius: 3px; background: #0c66e4; opacity: 0.6; pointer-events: none; z-index: 1; }
+
+.pg-notice {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fff4e5;
+  color: #a54800;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pg-notice[hidden] { display: none; }
+
+.pg-body { flex: 1; min-height: 0; display: flex; position: relative; }
+.pg-chart { flex: 1; min-width: 0; min-height: 240px; position: relative; }
+.pg-side { width: 380px; flex: none; border-left: 1px solid #dcdfe4; overflow-y: auto; background: #fff; }
+.pg-side[hidden], .pg-exporting .pg-side { display: none; }
+@media (max-width: 760px) { .pg-side { position: absolute; right: 0; top: 0; bottom: 0; width: min(380px, 100%); z-index: 5; box-shadow: -4px 0 12px #091e4226; } }
+.pg-host .gantt_task_line.pg-diff { box-shadow: 0 0 0 2px #e34948; }
+
+.pg-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -30%);
+  text-align: center;
+  padding: 18px 24px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 4px rgba(9, 30, 66, 0.2);
+  z-index: 5;
+}
+.pg-empty[hidden], .pg-empty-create[hidden] { display: none; }
+.pg-empty-title { font-weight: 700; margin-bottom: 4px; }
+.pg-empty-hint { color: #626f86; font-size: 13px; margin-bottom: 10px; }
+
+/* --- Thème DHTMLX (comme planner) --- */
+.pg-host .gantt_container,
+.pg-host .gantt_grid,
+.pg-host .gantt_task {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", Ubuntu, "Droid Sans", "Helvetica Neue", sans-serif;
+  color: #172b4d;
+}
+.pg-host .gantt_container { border: 0; }
+.pg-host .gantt_grid_scale, .pg-host .gantt_task_scale { background: #f7f8f9; color: #626f86; font-weight: 600; }
+.pg-host .gantt_grid_head_cell { color: #626f86; font-weight: 600; }
+.pg-host .gantt_row.gantt_selected, .pg-host .gantt_row.odd.gantt_selected,
+.pg-host .gantt_task_row.gantt_selected { background: #e9f2ff; }
+.pg-host .gantt_task_line { border-radius: 4px; cursor: pointer; }
+.pg-host .gantt_task_line.gantt_project { border-color: rgba(0, 0, 0, 0.35); }
+
+/* Libellé dans la barre : blanc + liseré sombre ; à droite de la barre : texte normal en gras. */
+.pg-host .gantt_task_content { color: #fff; font-weight: 600; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35); }
+.pg-host .gantt_task_line .gantt_side_content { color: #172b4d; font-weight: 600; }
+/* Libellé à droite d'une barre trop courte : décalé au-delà du rond de fin, sinon il le recouvre
+   et on attrape le texte au lieu du rond en tirant une dépendance. */
+.pg-host .gantt_task_line .gantt_side_content.gantt_right { padding-left: 24px; }
+
+/* Fond du planning : glisser pour se déplacer (voir wireDom). */
+.pg-host .gantt_task { cursor: grab; }
+.pg-chart.pg-panning .gantt_task { cursor: grabbing; }
+
+/* Trait du jour (le CSS du plugin marker est encore livré avec DHTMLX). */
+.pg-host .gantt_marker.pg-today { background-color: #d03b3b; width: 2px; pointer-events: none; }
+.pg-host .gantt_marker.pg-today .gantt_marker_content {
+  background-color: #d03b3b;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+/* --- Grille --- */
+.pg-name { cursor: pointer; }
+.pg-name:hover { text-decoration: underline; color: #0c66e4; }
+.pg-row-parent .pg-name { font-weight: 700; }
+.pg-row-nodate .pg-name { color: #626f86; font-style: italic; }
+.pg-nodate { color: #8590a2; }
+
+.pg-count {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #e9edf2;
+  color: #44546f;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.pg-count-late { background: #fdecec; color: #c9372c; }
+
+/* « + » rond, comme la colonne quickAdd de planner. */
+.pg-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #626f86;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.pg-add:hover { background: #0c66e4; color: #fff; }
+.pg-add.pg-add-off { opacity: 0.3; cursor: not-allowed; }
+.pg-add.pg-add-off:hover { background: none; color: #626f86; }
+
+/* --- Barres --- */
+/* Un parent est calculé : ni poignées de redimensionnement ni d'avancement. */
+.pg-host .gantt_task_line.pg-parent .gantt_task_drag,
+.pg-host .gantt_task_line.pg-parent .gantt_task_progress_drag { display: none !important; }
+.pg-host .gantt_task_line.pg-parent { cursor: default; opacity: 0.92; }
+/* Verrouillée : plus de poignées de dates ; l'avancement reste réglable. */
+.pg-host .gantt_task_line.pg-locked .gantt_task_drag { display: none !important; }
+.pg-host .gantt_task_line.pg-locked { cursor: default; }
+.pg-lock { font-size: 11px; margin-right: 4px; }
+.pg-lock-conflict { color: #c9372c; font-weight: 700; }
+/* Chemin critique (comme planner) : halo orangé sur la barre et sur les liens
+   tendus. Déclaré avant le conflit, dont le rouge l'emporte. */
+.pg-host .gantt_task_line.pg-critical { box-shadow: 0 0 0 3px #f5a524, 0 0 8px 1px rgba(245, 165, 36, 0.8); }
+.pg-host .gantt_task_link.pg-critical-link .gantt_line_wrapper div { background-color: #f5a524; box-shadow: 0 0 4px 1px rgba(245, 165, 36, 0.8); }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_right { border-left-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_left { border-right-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_top { border-bottom-color: #f5a524; }
+.pg-host .gantt_task_link.pg-critical-link .gantt_link_arrow_bottom { border-top-color: #f5a524; }
+/* Verrouillée en conflit avec une précédente (le report ne la bouge pas). */
+.pg-host .gantt_task_line.pg-conflict { box-shadow: 0 0 0 2px #c9372c; }
+
+/* Une sous-tâche hors planning en retard marque la barre du lot. */
+.pg-host .gantt_task_line.pg-late {
+  outline: 2px solid #c9372c;
+  outline-offset: 1px;
+  background-image: repeating-linear-gradient(135deg, rgba(201, 55, 44, 0.35) 0 6px, transparent 6px 12px);
+}
+.pg-row-late .pg-name { color: #ae2e24; }
+
+.pg-host .gantt_task_line.pg-done { opacity: 0.6; }

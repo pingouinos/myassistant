@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MyAssistant Projects – Administration Guide</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm 20mm 18mm; }
+  :root { --ink:#1d2433; --muted:#5b6475; --accent:#2f5bd3; --line:#d9deea; --soft:#f3f5fa; --warn:#fff5e0; --warnline:#e8b64c; --tip:#eaf6ee; --tipline:#4aa36b; }
+  * { box-sizing:border-box; }
+  body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color:var(--ink); font-size:10pt; line-height:1.5; margin:0; background:#fff; }
+  h1 { font-size:22pt; margin:0 0 6pt; color:var(--accent); }
+  h2 { font-size:15pt; color:var(--accent); border-bottom:2px solid var(--accent); padding-bottom:3pt; margin:22pt 0 8pt; break-after:avoid; }
+  h3 { font-size:11.5pt; margin:14pt 0 4pt; break-after:avoid; }
+  p { margin:0 0 6pt; }
+  ul, ol { margin:0 0 7pt; padding-left:18pt; }
+  li { margin-bottom:2pt; }
+  code { font-family:"DejaVu Sans Mono", monospace; font-size:8.6pt; background:var(--soft); padding:0 3px; border-radius:3px; }
+  pre { font-family:"DejaVu Sans Mono", monospace; font-size:8.4pt; background:var(--soft); border:1px solid var(--line); padding:7pt 9pt; border-radius:4px; white-space:pre-wrap; break-inside:avoid; }
+  table { border-collapse:collapse; width:100%; margin:4pt 0 9pt; font-size:9pt; break-inside:auto; }
+  th, td { border:1px solid var(--line); padding:4pt 6pt; vertical-align:top; text-align:left; }
+  th { background:var(--soft); }
+  tr { break-inside:avoid; }
+  .box { border-left:4px solid; padding:6pt 9pt; margin:6pt 0 9pt; border-radius:3px; break-inside:avoid; }
+  .warn { background:var(--warn); border-color:var(--warnline); }
+  .tip { background:var(--tip); border-color:var(--tipline); }
+  .box b:first-child { display:block; margin-bottom:2pt; }
+  .cover { height:235mm; display:flex; flex-direction:column; justify-content:center; break-after:page; }
+  .cover .sub { font-size:13pt; color:var(--muted); margin-bottom:28pt; }
+  .cover .meta { font-size:9.5pt; color:var(--muted); border-top:1px solid var(--line); padding-top:8pt; }
+  .toc ol { padding-left:16pt; }
+  .toc li { margin-bottom:3pt; }
+  .newpage { break-before:page; }
+  .diagram { display:flex; gap:10pt; align-items:stretch; margin:8pt 0 10pt; break-inside:avoid; }
+  .node { flex:1; border:1.5px solid var(--accent); border-radius:6px; padding:6pt 8pt; font-size:8.8pt; background:#f7f9ff; }
+  .node h4 { margin:0 0 3pt; font-size:9.5pt; color:var(--accent); }
+  .node ul { padding-left:12pt; margin:0; }
+  .arrow { align-self:center; font-size:14pt; color:var(--accent); }
+  .kbd { border:1px solid #aab; border-radius:3px; padding:0 4px; font-size:8.5pt; background:#fafafa; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>MyAssistant Projects</h1>
+  <div class="sub">Administration Guide</div>
+  <p style="max-width:140mm">How to deploy, configure and run the application: the central workbook, one workbook per project, rights based on Drive sharing, members, schema updates, backups, Google Tasks sync and troubleshooting.</p>
+  <div class="meta" style="margin-top:30pt">
+    Audience: the person who deploys the Apps Script web app and the application administrators.<br>
+    Written from the application source code as of 11 November 2026 (project workbook schema version 11).<br>
+    End-user features (cards, Kanban, Gantt, dashboard…) are covered by the in-app guide (avatar menu › Help, or the <span class="kbd">?</span> key).
+  </div>
+</section>
+
+<section class="toc">
+  <h2 style="margin-top:0">Contents</h2>
+  <ol>
+    <li>How the application is built</li>
+    <li>Deploying the web app</li>
+    <li>First installation: the central workbook</li>
+    <li>Roles and rights</li>
+    <li>Users</li>
+    <li>Projects: creation, settings, Description and README tab</li>
+    <li>Members and invitations</li>
+    <li>Repair access</li>
+    <li>Workbook model: Check workbooks and schema upgrades</li>
+    <li>Backups and restore</li>
+    <li>Google Tasks sync and triggers</li>
+    <li>Google consent and scopes</li>
+    <li>Updating the application</li>
+    <li>Troubleshooting</li>
+    <li>Reference: sheets, properties, caches, limits</li>
+  </ol>
+</section>
+
+<h2>1. How the application is built</h2>
+<p>MyAssistant Projects is a single <b>Google Apps Script web app</b>. There is no database, no server and no Google Cloud project: all data lives in Google Sheets workbooks that can be read (and, carefully, edited) by hand.</p>
+<div class="diagram">
+  <div class="node"><h4>Apps Script web app</h4><ul><li>One standalone script, one <code>.gs</code> file</li><li>Runs <b>as the user accessing it</b></li><li>Open to the whole domain</li><li>Script property <code>DATA_SPREADSHEET_ID</code></li></ul></div>
+  <div class="arrow">→</div>
+  <div class="node"><h4>Central workbook</h4><ul><li><code>Users</code>: who may use the app, global role</li><li><code>ProjectRegistry</code>: code, name, colour, status, project workbook ID</li></ul></div>
+  <div class="arrow">→</div>
+  <div class="node"><h4>One workbook per project</h4><ul><li><code>Tasks</code>, <code>Members</code>, <code>Tags</code>, <code>Activity</code>, <code>Versions</code>, <code>Settings</code>, <code>Fields</code></li><li><code>README</code> (first tab), <code>_Meta</code> (hidden)</li></ul></div>
+</div>
+<p>Three consequences drive everything an administrator does:</p>
+<ul>
+  <li><b>Rights are Drive shares.</b> Because every call runs with the signed-in person's Google account, a workbook that Drive does not let them open simply does not exist for them. The app adds its own rules on top (active user, project role), and re-checks them on every server call.</li>
+  <li><b>Each person authorises the app for their own account.</b> Consent problems are per user, not global.</li>
+  <li><b>Time-based jobs belong to a person.</b> The nightly backup and each user's Google Tasks auto-sync are triggers owned by the account that turned them on, and run with that account's rights.</li>
+</ul>
+
+<h2>2. Deploying the web app</h2>
+<h3>2.1 What gets deployed</h3>
+<p>The repository builds one file, <code>packages/projects/dist/projects.gs</code>, which contains all server code and all pages (HTML, CSS, JavaScript, help and release notes) inlined. The Gantt library is loaded from a public CDN at run time. The manifest <code>appsscript.json</code> is separate and copied by hand when it changes.</p>
+
+<h3>2.2 Production deployment (manual paste)</h3>
+<ol>
+  <li>Create a <b>standalone</b> Apps Script project (script.google.com › New project), not bound to a spreadsheet. Put it where the deployer and fellow maintainers can edit it.</li>
+  <li>In <b>Project Settings</b>, tick <i>Show "appsscript.json" manifest file in editor</i>, and check that the time zone is the one you work in (the repository sets <code>Europe/Paris</code>; it drives the backup hour and Google Tasks sync hours).</li>
+  <li>Replace the content of <code>appsscript.json</code> with <code>packages/projects/appsscript.json</code> from the repository.</li>
+  <li>Open (or create) the single script file, select all, and paste the <b>entire</b> content of <code>dist/projects.gs</code>. Save.</li>
+  <li>Check the <b>Services</b> panel on the left: <i>Tasks</i> (v1), <i>People</i> (v1) and <i>Drive</i> (v3) must be listed. They come from the manifest; if one is missing, add it with <b>Services › +</b> using the same identifier (<code>Tasks</code>, <code>People</code>, <code>Drive</code>).</li>
+  <li>Select the function <code>version</code> in the toolbar and click <b>Run</b> once. This forces Google to show the consent screen for all scopes to you, the deployer (see §12), and prints the build commit and date.</li>
+  <li><b>Deploy › New deployment</b>, type <i>Web app</i>:
+    <ul>
+      <li><b>Execute as:</b> <i>User accessing the web app</i></li>
+      <li><b>Who has access:</b> <i>Anyone within &lt;your domain&gt;</i></li>
+    </ul>
+    Copy the <code>…/exec</code> URL: this is the application address you give to users.</li>
+</ol>
+<div class="box warn"><b>Never edit code in the Apps Script editor.</b>The flow is one-way: the next paste of <code>dist/projects.gs</code> silently overwrites any edit made there. Every fix goes through the repository.</div>
+
+<h3>2.3 Advanced services and scopes</h3>
+<table>
+  <tr><th>Item</th><th>Used for</th></tr>
+  <tr><td>Advanced service <b>Tasks v1</b></td><td>Google Tasks sync (lists, tasks, done/not done).</td></tr>
+  <tr><td>Advanced service <b>People v1</b></td><td>Directory search for owners, watchers, members.</td></tr>
+  <tr><td>Advanced service <b>Drive v3</b></td><td>Silent sharing (no Google e-mail), shared-drive support.</td></tr>
+  <tr><td><code>…/auth/spreadsheets</code>, <code>…/auth/drive</code></td><td>Opening, creating, copying and sharing workbooks. <b>Without these two, no project opens.</b></td></tr>
+  <tr><td><code>…/auth/tasks</code></td><td>Google Tasks sync.</td></tr>
+  <tr><td><code>…/auth/directory.readonly</code></td><td>Looking people up in the domain directory.</td></tr>
+  <tr><td><code>…/auth/script.scriptapp</code></td><td>Creating time-based triggers (backup, auto-sync).</td></tr>
+  <tr><td><code>…/auth/script.send_mail</code></td><td>Invitations, "card assigned to you" and "card done" e-mails, sent from the user's account.</td></tr>
+  <tr><td><code>userinfo.email</code>, <code>userinfo.profile</code></td><td>Knowing who is signed in, avatar.</td></tr>
+</table>
+<p>Gmail is <b>not</b> an advanced service of this app and is not required.</p>
+
+<h3>2.4 Test deployment (optional)</h3>
+<p>A separate test deployment on a different (personal) Google account can be fed with <code>clasp push</code> (<code>npm run build</code> then <code>npm run push</code>, with a git-ignored <code>.clasp.json</code> holding that project's script ID). Keep the two accounts and deployments strictly apart: never log <code>clasp</code> in with the production account.</p>
+
+<h2>3. First installation: the central workbook</h2>
+<p>On the very first visit to the <code>/exec</code> URL, the app has no central workbook and shows an installation screen. Only someone who <b>can edit the Apps Script project</b> (owner, editor, or organizer of its shared drive) may install; anyone else sees "not installed yet". This prevents the first person who finds the URL from becoming administrator.</p>
+<p>The installer can either:</p>
+<ul>
+  <li><b>create a new workbook</b>: it is created in their My Drive as <code>MyAssistant_Projects_Central</code>, with only the <code>Users</code> and <code>ProjectRegistry</code> tabs; or</li>
+  <li><b>paste the link of an existing Google Sheet</b> they can edit, for example an empty sheet already placed in the team's shared drive. Missing tabs are added.</li>
+</ul>
+<p>The installer becomes the first <b>application administrator</b>, and the workbook ID is stored in the script property <code>DATA_SPREADSHEET_ID</code>. Nothing is shared with anyone else at this point.</p>
+<div class="box tip"><b>Choose the folder carefully.</b>Every project workbook is created <b>in the same folder as the central workbook</b>, and the default backup folder is created next to it too. Put the central workbook in the shared folder or shared drive where you want all project data to live before creating any project. If it was created in My Drive, move it in Drive first (the ID does not change).</div>
+<p>To point the app to another central workbook later, edit <code>DATA_SPREADSHEET_ID</code> in <b>Project Settings › Script Properties</b> of the Apps Script project. Users must then be re-registered or the <code>Users</code> and <code>ProjectRegistry</code> tabs copied over.</p>
+
+<h2>4. Roles and rights</h2>
+<table style="break-inside:avoid">
+  <tr><th>Role</th><th>Where it is stored</th><th>Drive share</th><th>Can…</th></tr>
+  <tr><td><b>Application administrator</b></td><td><code>Users</code>, Role = <code>admin</code></td><td>Editor of the central workbook and of every project workbook</td><td>Everything: create and rename projects, manage users, update workbooks, backups, repair access. Is admin of every project they can open.</td></tr>
+  <tr><td><b>Member</b> (application user)</td><td><code>Users</code>, Role = <code>member</code></td><td>Reader of the central workbook</td><td>Use the projects they are a member of, with the role below.</td></tr>
+  <tr><td><b>Project admin</b></td><td>Project <code>Members</code>, Role = <code>admin</code></td><td>Editor of the project workbook</td><td>Members, tags, custom fields, working days, Description, and edit cards.</td></tr>
+  <tr><td><b>Editor</b></td><td>Project <code>Members</code>, Role = <code>editor</code></td><td>Editor of the project workbook</td><td>Create and edit cards, file Google Tasks into the project.</td></tr>
+  <tr><td><b>Reader</b></td><td>Project <code>Members</code>, Role = <code>viewer</code></td><td>Viewer of the project workbook</td><td>See everything, change nothing.</td></tr>
+</table>
+<p>Rules the app enforces on top of Drive:</p>
+<ul>
+  <li>A user must be <b>active</b> in <code>Users</code>. Deactivating someone blocks them even if Drive shares remain.</li>
+  <li>A project always keeps at least one admin, and the application always keeps at least one active administrator.</li>
+  <li>Every server call re-checks the role: the interface hides what a reader cannot do, and the server refuses it anyway.</li>
+  <li><b>Read access for the whole domain</b> (per project, set by an application administrator): anyone in the domain opens the project as a reader without being registered, for example for a Gantt embedded in Google Sites. Both the project workbook and the central workbook switch to "Anyone in the domain with the link – Viewer". Deactivated users stay excluded. Unticking sets sharing back to "Restricted".</li>
+</ul>
+<div class="box warn"><b>Shared drives.</b>If the workbooks sit in a shared drive, only people allowed to manage sharing there can add shares. Make sure application administrators (and project admins who add members) have that right, or sharing will fail. Also note that every <i>manager/contributor</i> of the shared drive can open the raw workbooks regardless of the app's roles.</div>
+
+<h2>5. Users</h2>
+<p><b>Administration › Users</b> (application administrators). Each row: e-mail, name, role (Administrator / Member), active.</p>
+<ul>
+  <li><b>Adding a user</b> shares the central workbook with them, silently (no Google e-mail): read-only for a member, editable for an administrator.</li>
+  <li><b>Promoting someone to administrator</b> also makes them editor of every project workbook; demoting them brings each share back to what their project memberships give.</li>
+  <li><b>Deactivating</b> a user keeps their history and authorship but blocks the app for them.</li>
+  <li>A member only sees the projects in which they are registered. Registering a user alone gives them no project.</li>
+</ul>
+<p>Adding a row by hand in the <code>Users</code> tab works for the app's logic but creates no Drive share: run <b>Repair access</b> afterwards (§8).</p>
+
+<h2>6. Projects</h2>
+<h3>6.1 Creating a project (application administrators only)</h3>
+<p>In the Administration, <b>Create project</b> asks for a short <b>code</b> (for example <code>MIGR</code>) and a <b>name</b>. The app then:</p>
+<ol>
+  <li>creates the workbook <code>MyAssistant_Project_&lt;CODE&gt;</code> in the central workbook's folder;</li>
+  <li>builds all tabs at the current schema version, including the <code>README</code> tab;</li>
+  <li>registers the creator as project admin in <code>Members</code>;</li>
+  <li>adds the project to <code>ProjectRegistry</code> (status <code>active</code>);</li>
+  <li>shares it as editor with every other active application administrator.</li>
+</ol>
+<p>The code is permanent: it is used in links (<code>?projet=CODE</code>), as the <code>[CODE]</code> prefix of tasks pushed to Google Tasks, and in the workbook name. <b>Name and colour</b> can be changed at any time by an application administrator; the workbook keeps its name.</p>
+<h3>6.2 Archiving</h3>
+<p>There is no archive button. To hide a finished project from everyone's project list, set its <code>Status</code> to <code>archived</code> in <code>ProjectRegistry</code>. Archived projects are also skipped by Repair access. Backups still copy them.</p>
+<h3>6.3 Project settings (project admins)</h3>
+<ul>
+  <li><b>Tags</b> (with colour), <b>Custom fields</b> (text, number, date, list, checkbox; type fixed after creation; removing a field hides it but keeps values), <b>Working days</b> (used for durations and lags; applied at the next planning change).</li>
+  <li><b>Open the workbook</b> / <b>Open the board</b> shortcuts.</li>
+</ul>
+<h3>6.4 Description and the README tab</h3>
+<p>Each project has a <b>Description</b> (goal, scope, key milestones, stakeholders, acronyms), editable by project admins. The app writes it at the top of the <code>README</code> tab, the first tab of the workbook, followed by a dictionary of every tab and column, the project's custom fields and its tags. The tab is written in the app language of whoever last saved the description.</p>
+<ul>
+  <li>Purpose: an AI assistant given the workbook (for instance Gemini with <code>@workbook</code>) reads this tab first and understands the data.</li>
+  <li>The app <b>rewrites the tab after each relevant change</b> (description, name, tags, fields, working days, upgrades, restore): never edit it by hand.</li>
+  <li>The description itself is stored in the <code>Settings</code> tab (keys <code>description</code> and the README language).</li>
+</ul>
+
+<h2>7. Members and invitations</h2>
+<p>In a project's <b>Members</b> section, a project admin (or application administrator) picks an active application user and a role. The app writes the <code>Members</code> tab <b>and</b> the Drive share together: editor for admin/editor, viewer for reader. Removing a member removes the share.</p>
+<ul>
+  <li><b>Central workbook share:</b> adding a member also shares the central workbook with them if it is missing (a member who cannot read the central workbook cannot open the app). This is best effort: if the person adding the member is not allowed to share the central workbook, nothing blocks, and Repair access will catch up.</li>
+  <li><b>Send an invitation</b> (new members only): Google's own sharing e-mail is never sent. When ticked, the new member receives an e-mail from the admin's account with the project, the role and the direct link (in French and English). The first invitation explains the three first-opening steps, including Google's consent screen; later invitations are short once the person has opened the app. Replies go to the admin.</li>
+  <li>If the admin's account has not yet allowed the app to send e-mails, the member is <b>not</b> registered: a banner offers <b>Allow sending e-mails</b>. Accept Google's screen, then click <b>Add</b> again.</li>
+  <li>The person must already be an application user (§5). Order of operations for a newcomer: <b>Users › add</b>, then <b>Project › Members › add</b> with <i>Send an invitation</i>.</li>
+</ul>
+
+<h2>8. Repair access</h2>
+<p><b>Administration › Users › Repair access</b> (application administrators) realigns Drive with the sheets:</p>
+<ul>
+  <li>every active user gets their central workbook share (reader, or editor for administrators);</li>
+  <li>for every <i>active</i> project, every active member gets the project share matching their role, and every application administrator gets editor;</li>
+  <li>it <b>never removes</b> a share and <b>never sends</b> an e-mail;</li>
+  <li>it reports the shares added and those Google refused (for example a shared drive policy).</li>
+</ul>
+<p>Use it whenever someone gets "You don't have access to the central workbook", after rows were added by hand in <code>Users</code> or <code>Members</code>, or after a share was removed in Drive.</p>
+
+<h2>9. Workbook model: Check workbooks and schema upgrades</h2>
+<p>Every project workbook stores its model version in the hidden <code>_Meta</code> tab. The application carries an ordered list of upgrade steps (currently up to <b>version 11</b>). A step only <b>adds</b> tabs or columns, or renames a column through an alias; nothing is ever deleted.</p>
+<table>
+  <tr><th>Version</th><th>Change</th></tr>
+  <tr><td>1</td><td>Initial model: Tasks, Members, Tags, Activity</td></tr>
+  <tr><td>2</td><td>Tasks: <code>locked</code> (Gantt lock)</td></tr>
+  <tr><td>3</td><td>Versions tab (frozen plan versions)</td></tr>
+  <tr><td>4</td><td>Settings tab (working days)</td></tr>
+  <tr><td>5</td><td>Tasks: <code>recurrence</code></td></tr>
+  <tr><td>6</td><td>Fields tab and Tasks <code>customFields</code></td></tr>
+  <tr><td>7</td><td>Tasks: <code>template</code></td></tr>
+  <tr><td>8</td><td>Tasks: <code>activeFields</code></td></tr>
+  <tr><td>9</td><td>Versions: <code>dependencies</code>, <code>order</code></td></tr>
+  <tr><td>10</td><td>README tab</td></tr>
+  <tr><td>11</td><td>Tasks: <code>watchers</code></td></tr>
+</table>
+<p>Upgrades are applied:</p>
+<ul>
+  <li><b>automatically</b> when an editor or admin opens a project that is behind (a reader cannot write, so their opening does not upgrade);</li>
+  <li><b>for all projects at once</b> from <b>Administration › Workbook model</b>: <b>Check workbooks</b> lists each project with its version and what is missing; <b>Update all</b> applies the pending steps and shows what was done. A workbook your account cannot open is reported as such.</li>
+</ul>
+<div class="box tip"><b>After each application update</b> that mentions a new column or tab, run Check workbooks › Update all, so that projects only read by viewers are upgraded too.</div>
+<p>Hand-editing tips: you may add rows or fix values in the sheets, but never rename, reorder-delete or remove the header row, and avoid editing while people are using the app (the app writes whole ranges under a lock and the last write wins).</p>
+
+<h2>10. Backups and restore</h2>
+<p><b>Administration › Backups</b> (application administrators).</p>
+<h3>10.1 Nightly backup</h3>
+<ul>
+  <li>Tick <b>Back up every night</b>: a daily trigger runs around <b>2 a.m.</b> (script time zone) <b>as the administrator who ticked it</b>. Since an application administrator is editor of every workbook, they can copy them all. Only one backup trigger exists for the app; if another administrator turns it on, the previous owner's trigger removes itself.</li>
+  <li>Each run creates a <b>dated sub-folder</b> holding a copy of the central workbook, a copy of every project workbook, and a <code>backup.json</code> manifest (date, author, schema version, complete or not, errors).</li>
+  <li><b>Retention:</b> keep the last N complete sets (14 by default, up to 90). Older sets go to the Drive trash (recoverable for 30 days). An incomplete backup never pushes out complete ones.</li>
+  <li><b>Back up now</b> makes a set immediately, for example before a large change or an application update.</li>
+  <li>If a run fails or is incomplete, Google e-mails the trigger owner. A run has about 4.5 minutes of budget (Apps Script stops at 6): with many large projects, the remaining workbooks are listed as errors.</li>
+</ul>
+<h3>10.2 Backup folder</h3>
+<p>By default, <code>MyAssistant_Sauvegardes</code> is created next to the central workbook. It is safer to paste the link of a folder <b>outside</b> the shared drive that holds the workbooks: a backup kept in the same place disappears with it. The folder can be moved later; the app finds it by ID. It contains every project's data, so share it with administrators only.</p>
+<h3>10.3 Restoring a project</h3>
+<ol>
+  <li>Pick a backup set, then the project, and confirm.</li>
+  <li>The app first copies the project's <b>current</b> state into the backup folder ("… (avant restauration &lt;date&gt;)"), so a restore can itself be undone.</li>
+  <li>Tasks, Tags, Activity, Versions, Settings, Fields and <code>_Meta</code> are replaced by the backup content, <b>in the same workbook</b>: same ID, same links, same Drive shares, and the <code>Members</code> tab is left untouched.</li>
+  <li>If the backup is older than the current model, the upgrade steps are applied right after; the README tab is rewritten.</li>
+</ol>
+<p>Everything done in that project since the backup is replaced. Google Tasks linked to cards created after the backup may come back in users' "To sort". The <b>central workbook</b> is restored by hand from its copy in the dated folder (copy the tabs back, or point <code>DATA_SPREADSHEET_ID</code> to the copy).</p>
+
+<h2>11. Google Tasks sync and triggers</h2>
+<p>Each user syncs <b>their own</b> Google Tasks with the projects where they are editor or admin. Nothing is synced centrally.</p>
+<ul>
+  <li><b>Manual:</b> header › Import › From Google Tasks, at any time.</li>
+  <li><b>Automatic:</b> avatar menu › <i>Automatic Google Tasks sync</i> creates a trigger owned by that user, every <b>30 minutes</b>; it does work only <b>Monday to Friday, 7:00–20:00</b> (script time zone), and runs even with the browser closed. Turning it on twice never creates two triggers.</li>
+  <li>A user who is reader everywhere does not get the import, "To sort" or the auto-sync. If they lose their last editor right, their trigger removes itself at its next run.</li>
+  <li>Sync errors are e-mailed by Google to the trigger owner, and logged in the script's <b>Executions</b>.</li>
+</ul>
+<p>What moves: a Google list named after a project (code or name) feeds that project; other lists wait in "To sort"; each user's open leaf cards are pushed to one list <code>MyAssistant</code> as <code>[CODE] title</code>, with the app as master of title and due date; done / not done goes both ways.</p>
+<div class="box tip"><b>Administrators cannot see or manage other people's triggers</b> from the app: Apps Script only lists the signed-in person's own triggers. The script owner can see all triggers in the Apps Script editor › Triggers (with a filter on owner). A user who leaves the company has their triggers stop with their account.</div>
+<table>
+  <tr><th>Trigger handler</th><th>Owner</th><th>Schedule</th></tr>
+  <tr><td><code>onBackupTimer</code></td><td>The administrator who enabled backups</td><td>Daily, ~2 a.m.</td></tr>
+  <tr><td><code>onGoogleTasksTimer</code></td><td>Each user who enabled auto-sync</td><td>Every 30 min, active Mon–Fri 7–20 h</td></tr>
+</table>
+
+<h2>12. Google consent and scopes</h2>
+<h3>12.1 First opening</h3>
+<p>Because the app runs as each user, every person sees Google's consent screen the first time, even readers. They must keep <b>every box ticked</b> ("Select all"). The app only uses this access for the project workbooks, their own Google Tasks and its own e-mails.</p>
+<h3>12.2 Partial consent (unticked Sheets/Drive)</h3>
+<p>Google's screen lets people untick individual permissions, and does not ask again afterwards. A user who unticked Google Sheets or Google Drive sees no project: every workbook is refused with "You do not have permission to call SpreadsheetApp.openById".</p>
+<ul>
+  <li>The app detects this before opening anything and shows a message with an <b>Allow access</b> button that opens Google's authorisation page for the missing permissions. Tick all boxes, then reload.</li>
+  <li>If that does not work: the user opens <b>myaccount.google.com/connections</b> (Third-party apps and services), removes <b>MyAssistant</b>, reopens the app and accepts with <b>Select all</b>.</li>
+</ul>
+<h3>12.3 Sending e-mails</h3>
+<p>The first time someone triggers an e-mail (invitation, new owner, watcher), Google may ask for the <i>send e-mail</i> permission. A yellow banner shows <b>Allow sending e-mails</b>; after accepting, redo the action (for an invitation: click Add again). Nobody needs to be an editor of the script for this.</p>
+<h3>12.4 New scopes after an update</h3>
+<p>When an update adds a scope to <code>appsscript.json</code>, it appears on the consent screen only after a function has been run from the editor. After pasting the new manifest, the deployer runs <code>version</code> once in the editor and accepts; users are then asked again on their next visit.</p>
+
+<h2>13. Updating the application</h2>
+<ol>
+  <li>On the repository's default branch, the GitLab CI <code>build</code> job checks, builds and publishes <code>projects.gs</code> as a job artifact; or locally: <code>npm install</code>, <code>npm run typecheck &amp;&amp; npm test &amp;&amp; npm run build</code>.</li>
+  <li>Open <code>projects.gs</code> (downloaded from the latest <code>build</code> job, or <code>packages/projects/dist/projects.gs</code> locally), copy everything, paste over the whole script file in the editor, save.</li>
+  <li>If <code>appsscript.json</code> changed in the repository, paste it too, then run <code>version</code> from the editor (§12.4).</li>
+  <li><b>Deploy › Manage deployments</b> › edit the existing web app deployment › Version: <b>New version</b> › Deploy. Editing the existing deployment keeps the same <code>/exec</code> URL; creating a new deployment would give a new URL.</li>
+  <li>Check the build: the commit and date show at the bottom of the avatar menu and next to the Administration title. Compare with the latest commit on the default branch.</li>
+  <li>If the update mentions a schema change: Administration › Workbook model › Check workbooks › Update all. Consider <b>Back up now</b> before.</li>
+</ol>
+<div class="box warn"><b>Stale bundle.</b>The most common deployment mistake is pasting an old file (an old download of the CI artifact, or a stale local build). If the build number does not match, download the artifact of the latest pipeline again and paste it. Users may also need Ctrl+F5 after a new version.</div>
+
+<h2>14. Troubleshooting</h2>
+<table>
+  <tr><th style="width:32%">Symptom</th><th style="width:33%">Likely cause</th><th>Fix</th></tr>
+  <tr><td>"Application not installed yet" for everybody</td><td><code>DATA_SPREADSHEET_ID</code> missing (new script project, property deleted)</td><td>The deployer opens the app and installs, pasting the existing central workbook link.</td></tr>
+  <tr><td>"Only the administrator who deployed the application can install it"</td><td>The person cannot edit the Apps Script project</td><td>Let the deployer install, or share the script project with edit rights.</td></tr>
+  <tr><td>"You don't have access to the central workbook", with the signed-in account shown</td><td>No Drive share on the central workbook, or wrong Google account in the browser</td><td>Administration › Users › <b>Repair access</b>. If the account shown is not the invited one, use a private window with the right account.</td></tr>
+  <tr><td>"The central workbook is shared with you, but Google refuses to open it"</td><td>Consent missing, or a Google-side refusal</td><td>Reload and accept all permissions; see §12.2.</td></tr>
+  <tr><td>Message with an <b>Allow access</b> button, no project</td><td>Partial consent (Sheets/Drive unticked)</td><td>Click Allow access, tick all, reload; else remove the app at myaccount.google.com/connections and reopen.</td></tr>
+  <tr><td>"Your account is not (or no longer) an active user"</td><td>Not in <code>Users</code>, or inactive</td><td>Add or reactivate in Administration › Users.</td></tr>
+  <tr><td>User sees "no project" although a member</td><td>Not a member of any active project, project share missing, or projects refused by Google (the app lists the refused workbooks and the reason)</td><td>Check Members, run Repair access, check the error listed; check consent (§12.2).</td></tr>
+  <tr><td>Newly added member does not see the project</td><td>Caches (normally invalidated on every admin change)</td><td>Reload the page; at worst wait 2–5 minutes.</td></tr>
+  <tr><td>Member added, but "the invitation e-mail did not go out"</td><td>Sending e-mails not yet authorised for the admin, or quota</td><td>The member is registered; resend the link manually or allow e-mails then remove/re-add.</td></tr>
+  <tr><td>Adding a member fails on sharing</td><td>Shared drive policy, or admin lacks the right to share</td><td>Give the admin manager rights on the folder/shared drive, or ask a drive manager.</td></tr>
+  <tr><td>Check workbooks: "Workbook not accessible with your account"</td><td>The administrator is not editor of that workbook</td><td>Repair access (administrators get editor everywhere), or share it in Drive.</td></tr>
+  <tr><td>Backup incomplete / failure e-mail at night</td><td>Workbook not accessible to the trigger owner, or time budget exceeded</td><td>Read the errors in Administration › Backups; Repair access; Back up now to verify.</td></tr>
+  <tr><td>Google Tasks auto-sync stopped</td><td>User lost editor rights everywhere (trigger removed itself), account issue, or Tasks consent missing</td><td>Turn auto-sync on again from the avatar menu; check the error e-mail.</td></tr>
+  <tr><td>Screen looks like an old version</td><td>Old bundle pasted, or browser cache</td><td>Compare the build number with <code>main</code> (§13), Ctrl+F5.</td></tr>
+  <tr><td>Gantt or graph blank</td><td>CDN library blocked (ad blocker, proxy)</td><td>Allow the CDN, or try another network/browser.</td></tr>
+  <tr><td>A save fails with a lock / busy message, or saves are slow</td><td>Concurrent writes on the same workbook (5-second lock)</td><td>Retry; avoid bulk hand edits during working hours.</td></tr>
+</table>
+<p><b>Where to look:</b> the Apps Script editor › <b>Executions</b> shows each server call and trigger run with its logs and errors (only for executions you can see: your own, plus all if you own the script). Apps Script errors from triggers are also e-mailed to the trigger owner.</p>
+
+<h2>15. Reference</h2>
+<h3>15.1 Central workbook</h3>
+<table>
+  <tr><th>Tab</th><th>Columns</th></tr>
+  <tr><td><code>Users</code></td><td>Email, Name, Role (<code>admin</code> | <code>member</code>), Active, Updated At, Updated By</td></tr>
+  <tr><td><code>ProjectRegistry</code></td><td>Code, Name, Color, Status (<code>active</code> | <code>archived</code>), Workbook ID, Gmail Label ID (unused, optional), Created At, Created By</td></tr>
+</table>
+<h3>15.2 Project workbook</h3>
+<table>
+  <tr><th>Tab</th><th>Content</th></tr>
+  <tr><td><code>README</code></td><td>Generated: description + dictionary of tabs, columns, fields, tags. Do not edit.</td></tr>
+  <tr><td><code>Tasks</code></td><td>One row per card (up to six levels). Deleted cards keep a row with status <code>deleted</code> (project trash).</td></tr>
+  <tr><td><code>Members</code></td><td>Email, Role (<code>admin</code> | <code>editor</code> | <code>viewer</code>), Updated At, Updated By. Mirrors the Drive shares.</td></tr>
+  <tr><td><code>Tags</code></td><td>ID, Name, Color, Gmail Label ID</td></tr>
+  <tr><td><code>Activity</code></td><td>Comments and automatic change log, append-only.</td></tr>
+  <tr><td><code>Versions</code></td><td>Frozen plan versions.</td></tr>
+  <tr><td><code>Settings</code></td><td>Key / Value: working days, description, README language, domain read access.</td></tr>
+  <tr><td><code>Fields</code></td><td>Custom fields: ID, Name, Type, Options, On Card.</td></tr>
+  <tr><td><code>_Meta</code> (hidden)</td><td>Schema version.</td></tr>
+</table>
+<p>Blank <code>.xlsx</code> templates of both workbooks are generated in the repository by <code>npm run templates</code> (<code>templates/</code>).</p>
+<h3>15.3 Script properties</h3>
+<table>
+  <tr><th>Property</th><th>Set by</th><th>Meaning</th></tr>
+  <tr><td><code>DATA_SPREADSHEET_ID</code></td><td>Installation</td><td>ID of the central workbook. The only property needed to run.</td></tr>
+  <tr><td><code>BACKUP_FOLDER_ID</code></td><td>Backups</td><td>Backup root folder.</td></tr>
+  <tr><td><code>BACKUP_KEEP</code></td><td>Backups</td><td>Number of complete sets kept.</td></tr>
+  <tr><td><code>BACKUP_OWNER</code></td><td>Backups</td><td>Account whose trigger runs the nightly backup.</td></tr>
+  <tr><td><code>BACKUP_LAST</code></td><td>Backups</td><td>Result of the last run.</td></tr>
+</table>
+<p>No file, folder or workbook ID is ever hard-coded: project workbooks are found through <code>ProjectRegistry</code>.</p>
+<h3>15.4 Caches and limits</h3>
+<ul>
+  <li><b>Users, registry, members, schema version:</b> cached 2 minutes, forgotten on every change made through the app, and re-read before refusing anyone. Changes made by hand in the sheets can take up to 2 minutes to show.</li>
+  <li><b>"My projects" list:</b> cached 5 minutes per user, invalidated whenever an administrator changes projects or members.</li>
+  <li><b>Presence</b> (who is on a project): script cache only, no workbook writes; access re-checked every 10 minutes per account.</li>
+  <li><b>Locks:</b> one per workbook; a write waits up to 5 seconds for it.</li>
+  <li><b>Apps Script quotas</b> apply per user (execution time 6 minutes per call, e-mails per day, trigger run time per day), which is why per-user triggers scale with the number of people.</li>
+</ul>
+<h3>15.5 Useful URLs</h3>
+<table>
+  <tr><th>URL</th><th>Opens</th></tr>
+  <tr><td><code>…/exec</code></td><td>The app</td></tr>
+  <tr><td><code>…/exec?projet=CODE</code></td><td>A project; add <code>&amp;vue=gantt|kanban|graphe|tableau|timeline</code>, <code>&amp;carte=ID</code></td></tr>
+  <tr><td><code>…/exec?page=admin</code></td><td>Administration</td></tr>
+  <tr><td><code>…/exec?page=aide</code></td><td>User guide</td></tr>
+  <tr><td><code>…/exec?projet=CODE&amp;vue=gantt&amp;embed=1</code></td><td>Read-only Gantt for embedding (Google Sites)</td></tr>
+</table>
+
+</body>
+</html>

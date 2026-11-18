@@ -1,0 +1,25 @@
+node_modules/
+
+# Artefacts de `tsc --build` (mode "composite"/project references,
+# nécessaire pour que `npm run typecheck` fonctionne à la racine) — juste
+# des .d.ts/.tsbuildinfo pour le graphe de types, jamais lus par esbuild
+# (qui bundle directement depuis les .ts) ni par personne d'autre.
+packages/*/dist-types/
+*.tsbuildinfo
+
+# Bundles générés par esbuild — publiés en artefact par la CI GitLab
+# (.gitlab-ci.yml), jamais commités.
+packages/*/dist/
+
+# IDs de scripts Apps Script d'un déploiement de test (clasp, DECISIONS.md
+# D-011) — propres à qui les crée, jamais commités. Voir HANDOVER.md.
+packages/*/.clasp.json
+.clasprc.json
+
+.DS_Store
+*.log
+
+
+# Jeu de démo généré par `npm run demo-data` (dates relatives au jour de
+# génération : à régénérer, pas à commiter).
+demo-data/

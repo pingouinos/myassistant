@@ -1,0 +1,28 @@
+/* Vue « Timeline » de projects : voir timeline.js. Classes en tl-. */
+
+.timeline-view:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.tl-root { padding: 12px 20px 24px; }
+.tl-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; font-size: 0.85rem; }
+.tl-toolbar select { border: 1px solid #d1d5db; border-radius: 6px; padding: 5px 8px; background: #fff; font-size: 0.85rem; }
+.tl-spacer { flex: 1; }
+.tl-note { color: #6b7280; font-style: italic; }
+.tl-bad { color: #dc2626; }
+.tl-copy { border: 1px solid #d1d5db; background: #fff; border-radius: 6px; padding: 5px 10px; font-size: 0.82rem; cursor: pointer; }
+.tl-copy:hover { background: #f3f4f6; }
+.tl-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 10px 12px; }
+.tl-scroll { overflow-x: auto; }
+.tl-scroll svg { display: block; }
+.tl-hit { cursor: pointer; }
+.tl-hit:hover text { text-decoration: underline; }
+.tl-empty { color: #6b7280; font-size: 0.85rem; margin: 8px 6px; }
+.tl-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.75rem; color: #6b7280; margin: 8px 6px 0; }
+.tl-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.tl-hint { font-size: 0.75rem; color: #6b7280; margin: 6px 6px 0; }
+.tl-toolbar .pg-btn-text { font-size: 0.82rem; }
+.tl-scroll { cursor: grab; }
+.tl-scroll.tl-panning { cursor: grabbing; user-select: none; }
