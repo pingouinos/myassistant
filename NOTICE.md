@@ -1,12 +1,21 @@
 # Propriété et licence
 
-<!-- À COMPLÉTER avant le premier push : ligne de copyright et licence validées avec Airbus. -->
+Copyright © 2026 Airbus [ENTITÉ À PRÉCISER, par exemple « Airbus Operations SAS »]. Tous droits réservés.
 
-Copyright © 2026 [TITULAIRE À CONFIRMER — par exemple « Airbus … »]. Tous droits réservés.
+## Cession
 
-Code source cédé le [DATE] par Sébastien Couet à [ENTITÉ À CONFIRMER], qui en assure désormais la maintenance et l'évolution.
+Ce logiciel, MyAssistant, a été cédé le [DATE] par Sébastien Couet (l'auteur) à [ENTITÉ AIRBUS] (le cessionnaire), dans les conditions de [RÉFÉRENCE DE L'ACCORD DE CESSION SIGNÉ]. Le cessionnaire en assure désormais la maintenance et l'évolution, et en fixe les conditions d'usage interne.
 
-Licence : [À CONFIRMER — usage interne, propriétaire].
+## Droit de réutilisation conservé par l'auteur
+
+Conformément à l'accord cité ci-dessus, le cessionnaire concède à l'auteur une licence non exclusive, gratuite, perpétuelle, mondiale et irrévocable d'utiliser, de copier, de modifier et de distribuer la version du code source cédée à la date ci-dessus, ainsi que ses œuvres dérivées, y compris dans un cadre professionnel pour un autre employeur ou client.
+
+Cette licence ne couvre pas :
+- les modifications apportées au code par le cessionnaire après la date de cession ;
+- les données, configurations et documents propres au cessionnaire ;
+- les marques et noms du cessionnaire.
+
+En cas de divergence, l'accord de cession signé prévaut sur le présent fichier.
 
 ## Composants tiers
 
