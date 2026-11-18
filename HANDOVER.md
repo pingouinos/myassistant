@@ -60,7 +60,7 @@ Conseil : protéger la branche par défaut, imposer les merge requests et exiger
 
 **Ne jamais modifier le code dans l'éditeur Apps Script** : le collage suivant l'écrase sans prévenir.
 
-Déploiement de test (facultatif) : un second projet Apps Script alimenté par `clasp`. Créer `packages/projects/.clasp.json` (ignoré par git) avec `{"scriptId": "<ID du projet de test>", "rootDir": "./dist"}`, `npx clasp login`, puis `npm run build && npm run push`. Ne jamais commiter de `.clasp.json` ni d'ID de script.
+Déploiement de test (facultatif) : un second projet Apps Script alimenté par `clasp`. Créer `packages/projects/.clasp.json` (ignoré par git) avec `{"scriptId": "<ID du projet de test>", "rootDir": "./dist"}`, `npx @google/clasp@3 login`, puis `npm run build && npm run push` (clasp n'est pas installé dans le dépôt : `npx` le télécharge à la demande). Ne jamais commiter de `.clasp.json` ni d'ID de script.
 
 ## 6. Conventions à garder
 
@@ -80,3 +80,7 @@ Déploiement de test (facultatif) : un second projet Apps Script alimenté par `
 - **Bibliothèques chargées depuis un CDN public** (dhtmlx-gantt sous GPL v2, vis-network) : voir `NOTICE.md`. Si les CDN publics sont bloqués, le Gantt et le Graphe ne s'affichent plus.
 - **Export Zoho** : seul l'export CSV existe ; la synchro par API a été retirée (D-038).
 - **Skills Gemini** : `gemini-skills/` contient les instructions des skills utilisés autour de l'app (extraction d'actions depuis un compte rendu). L'app n'appelle aucune IA.
+
+## 8. Sécurité des dépendances
+
+L'application déployée n'embarque aucune dépendance npm : toutes les dépendances du dépôt servent à construire et tester. Au 18 novembre 2026, `npm audit` ne signale plus que `picomatch` (ReDoS, GHSA-fc5q-39xc-vjpf), tiré par Vitest et Vite, pour lequel aucune version corrigée n'existe encore. Relancer `npm audit fix` dès qu'elle paraît. `uuid` est forcé en 11.1.1 (`overrides` dans `package.json`) pour corriger la version tirée par ExcelJS.
