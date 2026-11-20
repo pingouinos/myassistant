@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 20 November 2026
+
+- **Gantt**: the search can now **locate** instead of narrowing the view: in the advanced search, choose "In the Gantt: Locate". Every task stays, the matches are highlighted and the Gantt centres on the first one; Enter goes to the next. (#331)
+
 ## 18 November 2026
 
 - **Settings**: the backup folder is now set in Administration › Settings, next to the folder for new projects. (#330)
