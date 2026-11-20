@@ -832,7 +832,6 @@ function syncSearchModeButton() {
   const fixed = LOCATE_VIEWS.indexOf(currentView) < 0;
   btn.disabled = fixed;
   btn.title = t(fixed ? 'locate.fixedHint' : searchMode === 'locate' ? 'locate.locateHint' : 'locate.reduceHint');
-  document.getElementById('searchModeHint').textContent = t(fixed ? 'locate.fixedShort' : searchMode === 'locate' ? 'locate.locateShort' : 'locate.reduceShort');
 }
 
 // --- Graphe des dépendances ------------------------------------------------------

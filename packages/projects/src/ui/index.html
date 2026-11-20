@@ -122,17 +122,17 @@
 <div class="query-panel" id="queryPanel" hidden>
   <div class="filter-panel-head">
     <span data-i18n="filter.button"></span>
-    <span>
+    <span class="filter-panel-actions">
       <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
       <button type="button" class="link-btn" id="btnCloseQuery" data-i18n="query.close"></button>
     </span>
   </div>
-  <!-- Bascule « Narrow / Locate » : ce que fait la recherche (barre et conditions) dans la vue. -->
-  <div class="q-mode">
+  <!-- Bascule « Narrow / Locate », sur la grille des conditions (Narrow sous le champ, Locate sous l'opérateur) ; explication en infobulle. -->
+  <div class="q-row q-mode-row">
+    <span class="q-mode-label" data-i18n="locate.mode"></span>
     <button type="button" class="btn-search-mode" id="btnSearchMode" aria-pressed="false">
       <span data-search-mode="reduce">Narrow</span><span data-search-mode="locate">Locate</span>
     </button>
-    <span class="q-mode-hint" id="searchModeHint"></span>
   </div>
   <div id="queryRows"></div>
   <div class="q-foot">
