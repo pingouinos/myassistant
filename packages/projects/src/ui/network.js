@@ -11,8 +11,12 @@
 //     onLink(id, deps)       // écrit la colonne dependencies de id (Promise)
 //     onMove(id, parentId)   // range id sous parentId, comme « Déplacer… » (Promise)
 //   });
-//   window.ProjectsNetwork.render(board, keep);  // keep = {id: true} des tâches trouvées par
-//                                                //   les filtres, null sans filtre
+//   window.ProjectsNetwork.render(board, keep, matches);  // keep = {id: true} des tâches trouvées par
+//                                                //   les filtres, null sans filtre ; matches (Locate) : ids
+//                                                //   trouvés, surlignés (une tâche parente : ses nœuds)
+//   window.ProjectsNetwork.locate(step);         // trouvée suivante (1), précédente (-1), courante (0) : centre
+//                                                //   et sélectionne ; { index, total } (opts.onLocated après un
+//                                                //   chargement de vis-network)
 //   window.ProjectsNetwork.unmount();
 //
 // Règles :
@@ -934,6 +938,7 @@
     state = {
       lang: opts.lang || 'fr',
       onOpen: opts.onOpen || function () {},
+      onLocated: opts.onLocated || null,
       onLink: opts.onLink || null,
       onMove: opts.onMove || null,
       canEdit: !!opts.canEdit && !!opts.onLink,
@@ -1488,11 +1493,16 @@
     state.messageEl.hidden = !text;
   }
 
-  function render(board, keep) {
+  function render(board, keep, matches) {
     if (!state) return;
     state.board = board;
     state.pending = {}; // le board rechargé contient les liens écrits
     state.keep = keep || null;
+    state.matchSet = null;
+    if (matches) {
+      state.matchSet = {};
+      matches.forEach(function (id) { state.matchSet[id] = true; });
+    }
     var keepKey = keep ? Object.keys(keep).sort().join(',') : '';
     if (keepKey !== state.keepKey) { state.keepKey = keepKey; state.fitted = false; } // nouveau filtre : on recadre
     var code = board && board.project ? board.project.code : '';
@@ -1536,6 +1546,15 @@
     var lang = state.lang;
     var conflicts = {};
     if (sim) sim.conflicts.forEach(function (id) { conflicts[id] = true; });
+    var parentOf = {};
+    (board.tasks || []).forEach(function (x) { parentOf[x.id] = x.parentId; });
+    var matched = function (id) {
+      if (!state.matchSet) return false;
+      for (var p = id, guard = 0; p && guard < 50; p = parentOf[p], guard++) if (state.matchSet[p]) return true;
+      return false;
+    };
+    state.matchNodes = net.nodes.filter(function (n) { return matched(n.id); })
+      .sort(function (a, b) { return a.x - b.x || a.y - b.y; }).map(function (n) { return String(n.id); });
     var nodes = net.nodes.map(function (n) {
       var r = n.row;
       if (sim) {
@@ -1557,6 +1576,8 @@
       if (n.sim && n.sim.seed) { border = SIM_SEED; background = SIM_SEED_BG; }
       else if (n.sim && n.sim.conflict) { border = CRITICAL; background = CRITICAL_BG; }
       else if (n.sim && n.sim.shift) { border = n.sim.shift > 0 ? SIM : '#22a06b'; background = n.sim.shift > 0 ? SIM_BG : '#e9f7ef'; }
+      var hit = matched(n.id);
+      if (hit) { background = String(n.id) === state.matchId ? '#ffe27a' : '#fff4c2'; border = String(n.id) === state.matchId ? '#e08a00' : '#f5b400'; }
       return {
         id: n.id,
         x: n.x,
@@ -1566,12 +1587,12 @@
         shape: r.kind === 'milestone' ? 'ellipse' : 'box',
         margin: 10,
         widthConstraint: { minimum: 150, maximum: 190 },
-        borderWidth: n.sim && (n.sim.seed || n.sim.conflict) ? 4 : n.focus ? 4 : n.critical || openEnd || slipped ? 3 : 1,
+        borderWidth: n.sim && (n.sim.seed || n.sim.conflict) ? 4 : n.focus || hit ? 4 : n.critical || openEnd || slipped ? 3 : 1,
         shapeProperties: { borderRadius: 6, borderDashes: (openEnd && !n.critical && !n.sim) || (n.sim && n.sim.conflict) ? [6, 4] : false },
         color: {
           background: background,
           border: border,
-          highlight: { background: '#e9f2ff', border: border },
+          highlight: { background: hit ? '#ffe27a' : '#e9f2ff', border: border },
           hover: { background: '#f7f8f9', border: border }
         },
         font: { multi: 'html', size: 13, face: FONT, color: n.context || r.done ? '#8590a2' : '#172b4d', bold: { color: n.context ? '#8590a2' : n.critical ? '#ae2e24' : slipped ? '#a54800' : '#172b4d' } },
@@ -1681,7 +1702,7 @@
         if (p.pointer) onDropped(id, p.pointer.canvas);
         else draw();
       });
-      state.network.once('afterDrawing', function () { if (state && state.network) fitAll(); });
+      state.network.once('afterDrawing', function () { if (state && state.network) { fitAll(); afterDraw(); } });
       state.fitted = true;
       if (state.drawing) state.network.addEdgeMode();
       return;
@@ -1693,6 +1714,40 @@
     else { fitAll(); state.fitted = true; }
     syncDrag(); // « Regrouper » ou le mode tracé ont pu changer
     if (state.drawing) state.network.addEdgeMode(); // setData sort du mode tracé
+    afterDraw();
+  }
+
+  /** Locate demandé avant que vis-network soit chargé : fait au premier dessin. */
+  function afterDraw() {
+    if (!state || !state.locatePending) return;
+    state.locatePending = false;
+    var pos = locate(0);
+    if (state.onLocated) state.onLocated(pos);
+  }
+
+  function matchPosition() {
+    var list = (state && state.matchNodes) || [];
+    var i = state && state.matchId ? list.indexOf(state.matchId) : -1;
+    return { index: i + 1, total: list.length };
+  }
+
+  function locate(step) {
+    if (!state) return { index: 0, total: 0 };
+    if (!state.network) { state.locatePending = true; return matchPosition(); }
+    var list = state.matchNodes || [];
+    if (!list.length) { state.matchId = null; return { index: 0, total: 0 }; }
+    var i = state.matchId ? list.indexOf(state.matchId) : -1;
+    if (i < 0) i = step < 0 ? list.length - 1 : 0;
+    else i = (i + (step || 0) + list.length) % list.length;
+    var changed = state.matchId !== list[i];
+    state.matchId = list[i];
+    if (changed) draw(); // couleur de la courante
+    var net = state.network;
+    if (net) {
+      net.selectNodes([state.matchId]);
+      net.focus(state.matchId, { scale: Math.max(net.getScale(), 0.9), animation: { duration: 300, easingFunction: 'easeInOutQuad' } });
+    }
+    return { index: i + 1, total: list.length };
   }
 
   /** Le graphe tel qu'affiché, sur fond blanc (le canvas de vis-network est transparent). */
@@ -1728,5 +1783,6 @@
     state = null;
   }
 
-  root.ProjectsNetwork = { mount: mount, render: render, unmount: unmount };
+  root.ProjectsNetwork = { mount: mount, render: render, unmount: unmount, locate: locate,
+    matchPosition: function () { return matchPosition(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

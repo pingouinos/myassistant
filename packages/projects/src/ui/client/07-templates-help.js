@@ -728,8 +728,8 @@ function wireEvents() {
   });
   document.getElementById('btnLocatePrev').addEventListener('click', () => locateStep(-1));
   document.getElementById('btnLocateNext').addEventListener('click', () => locateStep(1));
-  document.querySelectorAll('.q-mode-btn').forEach(b => b.addEventListener('click', () => setSearchMode(b.dataset.searchMode)));
-  syncSearchModeButtons();
+  document.getElementById('btnSearchMode').addEventListener('click', () => setSearchMode(searchMode === 'locate' ? 'reduce' : 'locate'));
+  syncSearchModeButton();
   document.getElementById('btnFilters').addEventListener('click', e => { e.stopPropagation(); toggleQueryPanel(); });
   document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));
   document.getElementById('btnAddCondition').addEventListener('click', () => { filters.rows.push(newQueryRow()); renderQueryRows(); });

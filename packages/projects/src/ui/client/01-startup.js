@@ -125,8 +125,8 @@ let urlGantt = typeof BOOT !== 'undefined' ? bootGantt() : {};
 // `&recherche=` et `&filtres=` (lien « Partager ») : appliqués à l'ouverture du projet de l'URL.
 let urlFilters = typeof BOOT !== 'undefined' && (BOOT.search || (BOOT.query && BOOT.query.length))
   ? { search: String(BOOT.search || ''), rows: (BOOT.query || []).slice() } : null;
-// Ce que fait la recherche dans le Gantt : « reduce » (n'y laisser que les trouvées) ou
-// « locate » (tout garder, surligner, centrer). `&reperer=1` l'impose à l'ouverture sans le retenir.
+// Ce que fait la recherche dans les vues : « reduce » (Narrow, n'y laisser que les trouvées)
+// ou « locate » (Locate : tout garder, surligner, centrer). `&reperer=1` l'impose à l'ouverture sans le retenir.
 let searchMode = typeof BOOT !== 'undefined' && BOOT.locate ? 'locate' : prefs.searchMode;
 const filters = emptyFilters();
 
@@ -398,7 +398,7 @@ function viewUrl(view, gantt, embed) {
   if (filters.search.trim()) p.push(['recherche', filters.search.trim()]);
   const rows = activeRows();
   if (rows.length) p.push(['filtres', queryParam(rows)]);
-  if (view === 'gantt' && searchMode === 'locate' && hasActiveFilters()) p.push(['reperer', '1']);
+  if (searchMode === 'locate' && hasActiveFilters() && ['dashboard', 'workload'].indexOf(view) < 0) p.push(['reperer', '1']);
   if (embed) p.push(['embed', '1']);
   return base + (base.indexOf('?') >= 0 ? '&' : '?') + p.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 }

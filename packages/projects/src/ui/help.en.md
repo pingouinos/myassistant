@@ -186,7 +186,7 @@ The selection stays after an action, so you can chain another one. Readers see t
 - The **advanced search** (**Filters** button, right of the search) combines "field, operator, value" conditions: title, description, parent task, tag, priority, owner, status, dates, in the plan, milestone and custom fields. The number of tasks found shows under the conditions.
 - Conditions are joined with **AND** or **OR**. AND binds before OR: `A AND B OR C` reads `(A AND B) OR C`.
 - A matching subtask keeps its parent card visible. In the Gantt, the ancestors of the matching tasks stay shown to place the branch.
-- **In the Gantt: Narrow the view or Locate.** At the top of the advanced search, choose what the search (search bar included) does in the Gantt. **Narrow the view** keeps only the matching tasks and their parents. **Locate** keeps every task, highlights the matches in yellow and centres the Gantt on the first one, expanding its parents if needed. The search bar then shows "2 / 7": **Enter** or ▼ goes to the next one, **Shift+Enter** or ▲ to the previous one. Only tasks in the plan count. Your choice is remembered by this browser; the other views always narrow.
+- **Narrow / Locate.** The toggle button right of Filters chooses what the search (search bar and advanced search) does. **Narrow** keeps only the matching tasks in the view. **Locate** keeps every task, highlights the matches in yellow and centres the view on the first one, expanding what hides it (a card's subtasks, List or Gantt branches). The search bar then shows "2 / 7": **Enter** or ▼ goes to the next one, **Shift+Enter** or ▲ to the previous one. Locate works in the Kanban, the List, the Gantt, the Graph (a matching parent task highlights its tasks) and the Timeline (the lot holding a match is highlighted). The Dashboard and the Workload add tasks up: they always narrow. Your choice is remembered by this browser.
 - **Clear all** resets the filters. The number on the Filters button recalls how many conditions are active.
 
 Filters also apply to the Gantt and the graph, critical path included.
@@ -293,7 +293,7 @@ To write a link by hand:
 | `grille` | `1` or `0` | Shows or hides the Gantt's left-hand columns. |
 | `recherche` | text | Search in the cards' title and description. |
 | `filtres` | advanced search | Rows of the advanced search. Easier to get with 🔗 Share than to write. |
-| `reperer` | `1` | In the Gantt, the search highlights and centres instead of narrowing the view (**Locate** mode). |
+| `reperer` | `1` | The search highlights and centres instead of narrowing the view (**Locate** mode). |
 | `carte` | a card's identifier | Opens that card directly. This is the link in the "card assigned" e-mail. |
 
 `niveaux`, `zoom`, `couleur`, `critique` and `grille` only apply on opening: anyone can then change them, and their own settings are left untouched. `recherche` and `filtres` apply to the link's project, in all its views. The order of the parameters does not matter. Examples:

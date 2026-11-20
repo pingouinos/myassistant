@@ -158,6 +158,7 @@ function matchesBranch(task) {
  * peut venir d'ailleurs). Celles déjà sous une autre de la liste sont écartées.
  */
 function scopeTops() {
+  if (locating()) return [];
   const rows = activeRows();
   if (rows.some((r, i) => i > 0 && r.join === 'or')) return [];
   const under = rows.filter(r => r.field === 'parent' && r.op === 'under');
@@ -378,10 +379,11 @@ function compareCards(a, b) {
  * - en cartes : chaque tâche, avec son fil d'Ariane.
  */
 function boardCards() {
-  if (prefs.subtaskMode === 'separate') return board.tasks.filter(matchesSelf);
+  const narrow = narrowing();
+  if (prefs.subtaskMode === 'separate') return narrow ? board.tasks.filter(matchesSelf) : board.tasks.slice();
   const tops = scopeTops();
   const top = drillParent() ? kids(drillParent().id) : tops.length ? tops : tree.roots;
-  return top.filter(matchesBranch);
+  return narrow ? top.filter(matchesBranch) : top.slice();
 }
 
 function drillParent() {
@@ -394,6 +396,13 @@ function drillParent() {
 
 function render() {
   if (!board) return;
+  const fresh = locateKey() !== locateState.key;
+  if (fresh && locating()) revealMatches();
+  renderView();
+  syncLocate(fresh);
+}
+
+function renderView() {
   if (currentView === 'gantt') renderGantt();
   else if (currentView === 'list') renderList();
   else if (currentView === 'network') renderNetwork();
@@ -435,8 +444,7 @@ function switchView(view, force) {
   if (view !== 'timeline' && timelineMounted) unmountTimeline();
   if (view !== 'workload' && workloadMounted) unmountWorkload();
   if (view !== 'list') unmountList();
-  if (view !== 'gantt') syncLocateNav(null);
-  lastLocateKey = '';
+  syncSearchModeButton();
   render();
 }
 
@@ -676,20 +684,13 @@ function renderGantt() {
   // situent la branche et gardent la couleur de son lot. « Repérer » : tout reste,
   // les trouvées sont surlignées.
   let tasks = board.tasks;
-  const locating = searchMode === 'locate' && hasActiveFilters();
-  const found = hasActiveFilters() ? board.tasks.filter(matchesSelf) : [];
-  if (hasActiveFilters() && !locating) {
+  if (narrowing()) {
     const keep = new Set();
-    found.forEach(x => [x].concat(ancestorsOf(x)).forEach(a => keep.add(a.id)));
+    board.tasks.filter(matchesSelf).forEach(x => [x].concat(ancestorsOf(x)).forEach(a => keep.add(a.id)));
     tasks = board.tasks.filter(x => keep.has(x.id));
   }
   const visible = Object.assign({}, board, { tasks });
-  G.render(visible, locating ? found.map(x => x.id) : null);
-  // Nouvelle recherche : on va sur la première trouvée ; sinon (une modification) la vue ne bouge pas.
-  const key = locating ? currentCode + '\n' + filters.search.trim().toLowerCase() + '\n' + JSON.stringify(activeRows()) : '';
-  if (key && key !== lastLocateKey) syncLocateNav(G.locate(0));
-  else syncLocateNav(locating ? G.matchPosition() : null);
-  lastLocateKey = key;
+  G.render(visible, locating() ? matchIds() : null);
   // Base = planning actuel : elle suit ses modifications, comme la liste des différences.
   if (comparedVersion && comparedVersion.code === currentCode && comparedVersion.id === CURRENT_ID) {
     comparedVersion.detail = currentDetail();
@@ -699,12 +700,106 @@ function renderGantt() {
   if (vh.open && !vh.loading && comparedId() && !vh.freezeOpen) renderVersionsPanel();
 }
 
-let lastLocateKey = '';
+// --- « Narrow / Locate » ------------------------------------------------------------
+// Narrow : la recherche ne laisse dans la vue que les tâches trouvées. Locate : tout
+// reste, les trouvées sont surlignées et on passe de l'une à l'autre (« 2 / 7 », Entrée).
+// Le tableau de bord et la charge additionnent des tâches : ils réduisent toujours.
 
-/** Position « 2 / 7 » et flèches dans la recherche, en mode « Repérer » du Gantt seulement. */
+const LOCATE_VIEWS = ['kanban', 'list', 'gantt', 'network', 'timeline'];
+const locateState = { key: '', id: '' };
+
+function locating() {
+  return searchMode === 'locate' && hasActiveFilters() && LOCATE_VIEWS.indexOf(currentView) >= 0;
+}
+
+function narrowing() {
+  return hasActiveFilters() && !locating();
+}
+
+function matchIds() {
+  return board.tasks.filter(matchesSelf).map(x => x.id);
+}
+
+/** Change à chaque nouvelle recherche (ou vue, ou projet) : on repart de la première trouvée. */
+function locateKey() {
+  return locating() ? [currentCode, currentView, filters.search.trim().toLowerCase(), JSON.stringify(activeRows())].join('\n') : '';
+}
+
+/** Nouvelle recherche : déplie ce qui cache des trouvées (cartes du Kanban, branches de la Liste). */
+function revealMatches() {
+  const found = board.tasks.filter(matchesSelf);
+  if (currentView === 'list') found.forEach(x => ancestorsOf(x).forEach(a => list.collapsed.delete(a.id)));
+  if (currentView === 'kanban' && prefs.subtaskMode === 'collapsed') {
+    found.forEach(x => {
+      const chain = ancestorsOf(x);
+      if (chain.length) openedCards.add(chain[chain.length - 1].id);
+    });
+  }
+}
+
+/** Éléments à repérer dans le Kanban, la Liste ou la Timeline, dans l'ordre de la page. */
+function domTargets() {
+  const out = [];
+  const seen = new Set();
+  const push = (id, el) => { if (el && !seen.has(el)) { seen.add(el); out.push({ id, el }); } };
+  if (currentView === 'timeline') {
+    document.querySelectorAll('#timelineView .tl-match').forEach(el => push(el.getAttribute('data-tl-task'), el));
+    return out;
+  }
+  const root = document.getElementById(currentView === 'list' ? 'listView' : 'kanbanView');
+  const at = id => currentView === 'list'
+    ? root.querySelector(`tr[data-id="${CSS.escape(id)}"]`)
+    : root.querySelector(`.card[data-id="${CSS.escape(id)}"]`) || (root.querySelector(`.sub-title[data-id="${CSS.escape(id)}"]`) || { closest: () => null }).closest('li');
+  const ids = new Set(matchIds());
+  // Une trouvée cachée (sous-tâche d'une carte repliée…) : on repère ce qui la contient.
+  const shown = id => {
+    for (let x = tree.byId.get(id); x; x = parentOf(x)) { const el = at(x.id); if (el) return el; }
+    return null;
+  };
+  const els = [];
+  ids.forEach(id => { const el = shown(id); if (el) els.push({ id, el }); });
+  els.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  els.forEach(x => push(x.id, x.el));
+  return out;
+}
+
+function locateDom(step, move) {
+  const targets = domTargets();
+  document.querySelectorAll('.locate-match, .locate-current').forEach(el => el.classList.remove('locate-match', 'locate-current'));
+  targets.forEach(x => x.el.classList.add('locate-match'));
+  if (!targets.length) { locateState.id = ''; return { index: 0, total: 0 }; }
+  let i = targets.findIndex(x => x.id === locateState.id);
+  if (move) i = i < 0 ? (step < 0 ? targets.length - 1 : 0) : (i + step + targets.length) % targets.length;
+  if (i < 0) return { index: 0, total: targets.length };
+  const cur = targets[i];
+  locateState.id = cur.id;
+  cur.el.classList.add('locate-current');
+  if (move) cur.el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+  return { index: i + 1, total: targets.length };
+}
+
+/** Module de vue qui sait repérer lui-même (Gantt, Graphe) ; null pour les vues en HTML. */
+function locateModule() {
+  if (currentView === 'gantt' && ganttMounted) return window.ProjectsGantt;
+  if (currentView === 'network' && networkMounted) return window.ProjectsNetwork;
+  return null;
+}
+
+/** Après chaque rendu : nouvelle recherche, on va sur la première ; sinon la vue ne bouge pas. */
+function syncLocate(fresh) {
+  const key = locateKey();
+  locateState.key = key;
+  if (!key) { locateState.id = ''; syncLocateNav(null); return; }
+  if (fresh) locateState.id = '';
+  const M = locateModule();
+  if (M && M.locate) syncLocateNav(fresh ? M.locate(0) : M.matchPosition());
+  else syncLocateNav(locateDom(0, fresh));
+}
+
+/** Position « 2 / 7 » et flèches dans la recherche, en mode Locate seulement. */
 function syncLocateNav(pos) {
   const nav = document.getElementById('locateNav');
-  const on = !!pos && currentView === 'gantt';
+  const on = !!pos;
   nav.hidden = !on;
   document.querySelector('.search-box').classList.toggle('locating', on);
   if (!on) return;
@@ -714,25 +809,28 @@ function syncLocateNav(pos) {
 }
 
 function locateStep(step) {
-  if (currentView !== 'gantt' || !ganttMounted || !window.ProjectsGantt || searchMode !== 'locate' || !hasActiveFilters()) return false;
-  syncLocateNav(window.ProjectsGantt.locate(step));
+  if (!board || !locating()) return false;
+  const M = locateModule();
+  syncLocateNav(M && M.locate ? M.locate(step) : locateDom(step, true));
   return true;
 }
 
 function setSearchMode(mode) {
   searchMode = mode === 'locate' ? 'locate' : 'reduce';
   if (!EMBED) { prefs.searchMode = searchMode; savePrefs(); }
-  syncSearchModeButtons();
-  lastLocateKey = '';
+  syncSearchModeButton();
+  locateState.key = '';
   render();
 }
 
-function syncSearchModeButtons() {
-  document.querySelectorAll('.q-mode-btn').forEach(b => {
-    const active = b.dataset.searchMode === searchMode;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-pressed', active ? 'true' : 'false');
-  });
+/** Bouton à bascule « Narrow / Locate » : la moitié active est mise en avant. */
+function syncSearchModeButton() {
+  const btn = document.getElementById('btnSearchMode');
+  btn.setAttribute('aria-pressed', searchMode === 'locate' ? 'true' : 'false');
+  btn.querySelectorAll('[data-search-mode]').forEach(el => el.classList.toggle('on', el.dataset.searchMode === searchMode));
+  const fixed = LOCATE_VIEWS.indexOf(currentView) < 0;
+  btn.disabled = fixed;
+  btn.title = t(fixed ? 'locate.fixedHint' : searchMode === 'locate' ? 'locate.locateHint' : 'locate.reduceHint');
 }
 
 // --- Graphe des dépendances ------------------------------------------------------
@@ -755,16 +853,17 @@ function renderNetwork() {
         if (res && res.rescheduled) showToast(t('gantt.rescheduled', { count: res.rescheduled }));
         return loadBoard(false);
       }),
-      onMove: (id, parentId) => ganttWrite(runTracked(undoLabel('undo.move', id), 'moveTask', currentCode, id, parentId, null, space())).then(() => loadBoard(false))
+      onMove: (id, parentId) => ganttWrite(runTracked(undoLabel('undo.move', id), 'moveTask', currentCode, id, parentId, null, space())).then(() => loadBoard(false)),
+      onLocated: pos => { if (locating() && currentView === 'network') syncLocateNav(pos); }
     });
     networkMounted = true;
   }
   let keep = null;
-  if (hasActiveFilters()) {
+  if (narrowing()) {
     keep = {};
     board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
   }
-  N.render(board, keep);
+  N.render(board, keep, locating() ? matchIds() : null);
 }
 
 function unmountNetwork() {
@@ -838,11 +937,11 @@ function renderTimeline() {
     timelineMounted = true;
   }
   let keep = null;
-  if (hasActiveFilters()) {
+  if (narrowing()) {
     keep = {};
     board.tasks.filter(matchesSelf).forEach(x => { keep[x.id] = true; });
   }
-  T.render(board, keep);
+  T.render(board, keep, locating() ? matchIds() : null);
 }
 
 function unmountTimeline() {
