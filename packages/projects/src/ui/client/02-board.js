@@ -353,6 +353,7 @@ function toggleQueryPanel(open) {
   document.getElementById('btnFilters').classList.toggle('active', !panel.hidden);
   closeValuePicker();
   if (panel.hidden) return;
+  syncSearchModeButton();
   renderQueryRows();
   // Fenêtre flottante sous l'icône, sans déborder de l'écran.
   const r = document.getElementById('btnFilters').getBoundingClientRect();
@@ -831,6 +832,7 @@ function syncSearchModeButton() {
   const fixed = LOCATE_VIEWS.indexOf(currentView) < 0;
   btn.disabled = fixed;
   btn.title = t(fixed ? 'locate.fixedHint' : searchMode === 'locate' ? 'locate.locateHint' : 'locate.reduceHint');
+  document.getElementById('searchModeHint').textContent = t(fixed ? 'locate.fixedShort' : searchMode === 'locate' ? 'locate.locateShort' : 'locate.reduceShort');
 }
 
 // --- Graphe des dépendances ------------------------------------------------------
