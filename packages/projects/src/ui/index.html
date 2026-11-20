@@ -45,6 +45,10 @@
         <circle cx="10" cy="10" r="7"/><path d="M15.2 15.2L21 21"/><path d="M7 8.5h6M7 11.5h4"/>
       </svg><span class="btn-query-label" data-i18n="filter.short"></span><span class="filter-count" id="filterCount"></span>
     </button>
+    <!-- Bascule « Narrow / Locate » : ce que fait la recherche dans la vue (réduire ou repérer). -->
+    <button type="button" class="btn-search-mode" id="btnSearchMode" aria-pressed="false">
+      <span data-search-mode="reduce">Narrow</span><span class="search-mode-sep">/</span><span data-search-mode="locate">Locate</span>
+    </button>
 
     <!-- « Importer » : Google Tasks (synchro puis À trier) ou un compte rendu collé (model/import-list.ts). -->
     <div class="import-wrap" id="importWrap" hidden>
@@ -126,11 +130,6 @@
       <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
       <button type="button" class="link-btn" id="btnCloseQuery" data-i18n="query.close"></button>
     </span>
-  </div>
-  <div class="q-mode" role="group" data-i18n-title="locate.modeHint">
-    <span class="q-mode-label" data-i18n="locate.modeLabel"></span>
-    <button type="button" class="q-mode-btn" data-search-mode="reduce" data-i18n="locate.reduce" data-i18n-title="locate.reduceHint"></button>
-    <button type="button" class="q-mode-btn" data-search-mode="locate" data-i18n="locate.locate" data-i18n-title="locate.locateHint"></button>
   </div>
   <div id="queryRows"></div>
   <div class="q-foot">

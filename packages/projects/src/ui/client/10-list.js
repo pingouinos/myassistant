@@ -23,14 +23,14 @@ function listDue(x) {
 function listRows() {
   if (list.sort) {
     const key = LIST_SORTS[list.sort];
-    return board.tasks.filter(matchesSelf).map(task => ({ task, depth: 0, kids: 0 }))
+    return board.tasks.filter(x => !narrowing() || matchesSelf(x)).map(task => ({ task, depth: 0, kids: 0 }))
       .sort((a, b) => {
         const ka = key(a.task), kb = key(b.task);
         return (ka < kb ? -1 : ka > kb ? 1 : 0) * list.dir || byOrder(a.task, b.task);
       });
   }
   const rows = [];
-  const filtered = hasActiveFilters();
+  const filtered = narrowing();
   const walk = (tasks, depth) => tasks.slice().sort(byOrder).forEach(task => {
     if (filtered && !matchesBranch(task)) return;
     const children = kids(task.id);

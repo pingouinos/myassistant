@@ -12,8 +12,9 @@
 //     loadCompare(ref),  // même contrat que le tableau de bord (dashboard.js)
 //     onOpen(id)         // ouvre la fiche d'une tâche
 //   });
-//   window.ProjectsTimeline.render(board, keep);  // keep = {id: true} des tâches trouvées
-//                                                 //   par les filtres, null sans filtre
+//   window.ProjectsTimeline.render(board, keep, matches);  // keep = {id: true} des tâches trouvées
+//                                                 //   par les filtres, null sans filtre ; matches (Locate) :
+//                                                 //   ids trouvés, leurs lots, jalons et points ont la classe tl-match
 //   window.ProjectsTimeline.unmount();
 //
 // Règles (partie pure ProjectsTimelineMap, testée dans timeline-map.test.ts) :
@@ -204,6 +205,8 @@
     lanes.forEach(function (l) {
       l.joinIn = connectors.some(function (c) { return c.to === l.id; });
       l.joinOut = connectors.some(function (c) { return c.from === l.id; });
+      // Locate : le lot est repéré quand l'un de ses membres est trouvé.
+      if (opts.matches) l.match = l.members.some(function (id) { return opts.matches[id]; });
       delete l.members;
     });
 
@@ -513,11 +516,16 @@
     box.scrollLeft = Math.max(0, LEFT + (dayNum(state.view.today) - state.view.x0) * state.view.px - box.clientWidth / 3);
   }
 
-  function render(board, keep) {
+  function render(board, keep, matches) {
     if (!state) return;
     if (state.board && board !== state.board && state.cmp) state.cmp.stale = true;
     state.board = board;
     state.keep = keep || null;
+    state.matches = null;
+    if (matches) {
+      state.matches = {};
+      matches.forEach(function (id) { state.matches[id] = true; });
+    }
     draw();
   }
 
@@ -623,7 +631,7 @@
     var oldBox = state.root.querySelector('.tl-scroll');
     var anchor = state.anchor || (oldBox && state.view ? { day: dayAt(oldBox, 0), offset: 0 } : null);
     state.anchor = null;
-    var data = layout(mapped, { level: state.level, tasks: tasks, keep: state.keep, slips: slips, dotTag: state.dotTag, pxPerDay: px });
+    var data = layout(mapped, { level: state.level, tasks: tasks, keep: state.keep, slips: slips, dotTag: state.dotTag, pxPerDay: px, matches: state.matches });
     if (!data.lanes.length && !data.milestones.length) {
       state.root.innerHTML = html + '<div class="tl-card"><p class="tl-empty">' + esc(t('empty')) + '</p></div>';
       state.view = { x0: dayNum(data.start), px: px, fitPx: fitPx, today: data.today };
@@ -639,6 +647,11 @@
     state.view = { x0: dayNum(data.start), px: px, fitPx: fitPx, today: data.today };
     if (anchor && anchor.day !== null) box.scrollLeft = Math.max(0, LEFT + (anchor.day - state.view.x0) * px - anchor.offset);
     else if (first) showToday();
+  }
+
+  /** Locate : un jalon ou un point trouvé. */
+  function matchedAny(ids) {
+    return !!state.matches && (ids || []).some(function (id) { return state.matches[id]; });
   }
 
   function drawSvg(data, px) {
@@ -721,7 +734,7 @@
     var laneAt = {};
     data.lanes.forEach(function (l) {
       var y = laneY(l);
-      var g = el('g', { 'data-tl-task': l.id, class: 'tl-hit' });
+      var g = el('g', { 'data-tl-task': l.id, class: 'tl-hit' + (l.match ? ' tl-match' : '') });
       el('title', {}, l.title + ' — ' + shortDate(l.start) + ' → ' + shortDate(l.end), g);
       var xs = x(l.start);
       var xe = x(l.end) + px;
@@ -759,7 +772,7 @@
       el('rect', { x: xs, y: y - 22, width: Math.max(20, xe - xs), height: 30, fill: 'transparent' }, null, g);
       label({ x: xs + 4, y: y - 10, 'font-size': 12, 'font-weight': 600, fill: l.color }, l.label, g);
       l.dots.forEach(function (dot) {
-        var dg = el('g', { 'data-tl-task': dot.id, class: 'tl-hit' });
+        var dg = el('g', { 'data-tl-task': dot.id, class: 'tl-hit' + (matchedAny([dot.id]) ? ' tl-match' : '') });
         el('title', {}, dot.title + ' — ' + shortDate(dot.date), dg);
         var cx = Math.max(xs, Math.min(xe, x(dot.date) + px / 2));
         el('circle', { cx: cx, cy: y, r: 6, fill: dot.done ? l.color : '#fff', stroke: l.color, 'stroke-width': 3 }, null, dg);
@@ -782,7 +795,7 @@
     // Jalons, glissements, libellés.
     data.milestones.forEach(function (m, i) {
       var cx = x(m.date);
-      var g = el('g', { 'data-tl-task': m.id, class: 'tl-hit' });
+      var g = el('g', { 'data-tl-task': m.id, class: 'tl-hit' + (matchedAny([m.id]) ? ' tl-match' : '') });
       el('title', {}, m.title + ' — ' + shortDate(m.date), g);
       if (m.baseDate) {
         var wx = x(m.baseDate);

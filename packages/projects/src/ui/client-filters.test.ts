@@ -215,10 +215,11 @@ describe('share link', () => {
     expect(q.get('reperer')).toBeNull();
   });
 
-  it('carries « Repérer » for the Gantt only', () => {
+  it('carries Locate for every view that can locate', () => {
     const locate = builder('locate');
     expect(params(locate('gantt', {}, false)).get('reperer')).toBe('1');
-    expect(params(locate('kanban', {}, false)).get('reperer')).toBeNull();
+    expect(params(locate('kanban', {}, false)).get('reperer')).toBe('1');
+    expect(params(locate('dashboard', {}, false)).get('reperer')).toBeNull();
   });
 
   it('round-trips the advanced search through the server parser', () => {
