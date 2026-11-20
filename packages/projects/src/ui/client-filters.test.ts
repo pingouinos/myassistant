@@ -161,6 +161,14 @@ describe('prefs', () => {
     expect(load(() => JSON.stringify({ activityFeed: 'all' }), 'k').activityFeed).toBe('all');
     expect(load(() => 'not json', 'k').activityFeed).toBe('comments');
   });
+
+  it('remembers the Gantt search mode, « reduce » by default', () => {
+    const m = source.match(/function loadPrefs\(\) \{[\s\S]*?\n\}/);
+    const load = new Function('readStored', 'PREFS_KEY', m![0] + '; return loadPrefs();');
+    expect(load(() => JSON.stringify({ searchMode: 'locate' }), 'k').searchMode).toBe('locate');
+    expect(load(() => JSON.stringify({ searchMode: 'x' }), 'k').searchMode).toBe('reduce');
+    expect(load(() => 'not json', 'k').searchMode).toBe('reduce');
+  });
 });
 
 describe('share link', () => {
@@ -180,8 +188,9 @@ describe('share link', () => {
     { join: 'or', field: 'due', op: 'between', value: '2026-11-01', value2: '2026-11-30' },
     { join: 'and', field: 'cf:F-cost', op: 'gt', value: '1000', value2: '' }
   ];
-  const build = new Function('BOOT', 'currentCode', 'filters', 'activeRows', code + '; return viewUrl;')(
-    { appUrl: 'https://script.google.com/a/macros/x/s/ID/exec' }, 'PRJ', { search: ' lot A ', rows }, () => rows);
+  const builder = (mode: string) => new Function('BOOT', 'currentCode', 'filters', 'activeRows', 'searchMode', 'hasActiveFilters', code + '; return viewUrl;')(
+    { appUrl: 'https://script.google.com/a/macros/x/s/ID/exec' }, 'PRJ', { search: ' lot A ', rows }, () => rows, mode, () => true);
+  const build = builder('reduce');
   // Paramètres d'un lien, décodés (pas de URL ici : les tests tournent sans les types du DOM).
   const params = (url: string) => {
     const out = new Map<string, string>();
@@ -203,6 +212,13 @@ describe('share link', () => {
     expect(q.get('grille')).toBe('0');
     expect(q.get('recherche')).toBe('lot A');
     expect(q.get('embed')).toBeNull();
+    expect(q.get('reperer')).toBeNull();
+  });
+
+  it('carries « Repérer » for the Gantt only', () => {
+    const locate = builder('locate');
+    expect(params(locate('gantt', {}, false)).get('reperer')).toBe('1');
+    expect(params(locate('kanban', {}, false)).get('reperer')).toBeNull();
   });
 
   it('round-trips the advanced search through the server parser', () => {

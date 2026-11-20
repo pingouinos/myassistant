@@ -283,3 +283,9 @@
 .pg-row-late .pg-name { color: #ae2e24; }
 
 .pg-host .gantt_task_line.pg-done { opacity: 0.6; }
+
+/* « Repérer » : tâches trouvées surlignées dans tout le planning. */
+.pg-host .gantt_row.pg-match, .pg-host .gantt_row.pg-match.odd { background: #fff4c2; }
+.pg-host .gantt_row.pg-match-current, .pg-host .gantt_row.pg-match-current.odd { background: #ffe27a; }
+.pg-host .gantt_task_line.pg-match { box-shadow: 0 0 0 2px #f5b400; }
+.pg-host .gantt_task_line.pg-match-current { box-shadow: 0 0 0 3px #e08a00; }

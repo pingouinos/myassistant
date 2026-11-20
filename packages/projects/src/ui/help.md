@@ -186,6 +186,7 @@ La sélection reste après une action, pour en enchaîner une autre. Les lecteur
 - La **recherche avancée** (bouton **Filtres**, à droite de la recherche) combine des conditions « champ, opérateur, valeur » : titre, description, tâche parente, tag, priorité, porteur, statut, dates, au planning, jalon et champs personnalisés. Le nombre de tâches trouvées s'affiche sous les conditions.
 - Les conditions se relient par **ET** ou **OU**. Le ET passe avant le OU : `A ET B OU C` se lit `(A ET B) OU C`.
 - Une sous-tâche trouvée garde sa carte parente visible. Dans le Gantt, les ancêtres des tâches trouvées restent affichés pour situer la branche.
+- **Dans le Gantt : Réduire la vue ou Repérer.** En haut de la recherche avancée, choisis ce que fait la recherche (barre de recherche comprise) dans le Gantt. **Réduire la vue** ne garde que les tâches trouvées et leurs parents. **Repérer** garde toutes les tâches, surligne les trouvées en jaune et centre le Gantt sur la première, en dépliant ses parents si besoin. La barre de recherche affiche alors « 2 / 7 » : **Entrée** ou ▼ passe à la suivante, **Maj+Entrée** ou ▲ à la précédente. Seules les tâches au planning comptent. Ton choix est retenu par ce navigateur ; les autres vues réduisent toujours.
 - **Tout effacer** remet les filtres à zéro. Le chiffre sur le bouton Filtres rappelle le nombre de conditions actives.
 
 Les filtres s'appliquent aussi au Gantt et au graphe, chemin critique compris.
@@ -292,6 +293,7 @@ Pour écrire un lien à la main :
 | `grille` | `1` ou `0` | Affiche ou masque les colonnes de gauche du Gantt. |
 | `recherche` | texte | Recherche dans le titre et la description des cartes. |
 | `filtres` | recherche avancée | Lignes de la recherche avancée. Plus simple à obtenir avec 🔗 Partager qu'à écrire. |
+| `reperer` | `1` | Dans le Gantt, la recherche surligne et centre au lieu de réduire la vue (mode **Repérer**). |
 | `carte` | identifiant d'une carte | Ouvre directement la fiche de cette carte. C'est le lien de l'e-mail « carte confiée ». |
 
 `niveaux`, `zoom`, `couleur`, `critique` et `grille` valent à l'ouverture seulement : chacun peut ensuite les changer, et ses propres réglages ne sont pas modifiés. `recherche` et `filtres` s'appliquent au projet du lien, sur toutes ses vues. L'ordre des paramètres n'a pas d'importance. Exemples :

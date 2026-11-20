@@ -18,6 +18,9 @@
 //                                         //   (opts.onStopView prévenu) ; avec setBaseline, compare deux versions quelconques
 //   window.ProjectsGantt.side();          // panneau latéral (à droite du Gantt) que client.js remplit : versions et historique
 //   window.ProjectsGantt.showTask(id);    // fait défiler jusqu'à la tâche et la sélectionne
+//   window.ProjectsGantt.render(board, ids); // mode « Repérer » : toutes les tâches, `ids` (trouvées) surlignées
+//   window.ProjectsGantt.locate(step);    // trouvée suivante (1), précédente (-1), courante (0) : déplie, centre, sélectionne ;
+//                                         //   renvoie { index, total } (index 1..total, 0 si rien)
 //   window.ProjectsGantt.unmount();
 //
 // Règles (D-030) : seules les tâches « Au planning » sont montrées, en arbre.
@@ -1635,6 +1638,7 @@
       if (row.done) c.push('pg-done');
       var d = state.drift && state.drift.byTask[task.id];
       if (d && (d.status !== 'same' || d.reparented)) c.push('pg-diff');
+      c.push(matchClass(task.id));
       return c.join(' ');
     };
     gantt.templates.link_class = function (link) {
@@ -1647,6 +1651,7 @@
       if (row.kind === 'parent') c.push('pg-row-parent');
       if (row.lateOutside > 0) c.push('pg-row-late');
       if (row.unscheduled) c.push('pg-row-nodate');
+      c.push(matchClass(task.id));
       return c.join(' ');
     };
     gantt.templates.tooltip_text = function () { return ''; };
@@ -2210,11 +2215,73 @@
     wireDom();
   }
 
-  function render(board) {
+  function render(board, matches) {
     if (!state || !board) return;
     state.board = board;
     state.pendingDeps = {};
+    state.matchSet = null;
+    if (matches) {
+      state.matchSet = {};
+      matches.forEach(function (id) { state.matchSet[id] = true; });
+    }
     draw(board);
+  }
+
+  // ----------------------------------------------------------------------
+  // « Repérer » : les tâches trouvées restent dans tout le planning, surlignées ;
+  // on passe de l'une à l'autre dans l'ordre des lignes.
+  // ----------------------------------------------------------------------
+  function matchClass(id) {
+    if (!state.matchSet || !state.matchSet[id]) return '';
+    return String(id) === state.matchId ? 'pg-match pg-match-current' : 'pg-match';
+  }
+
+  /** Trouvées présentes dans le Gantt (au planning), dans l'ordre de l'arbre. */
+  function matchList() {
+    if (!state.matchSet || !state.mapped) return [];
+    return state.mapped.rows.filter(function (r) { return state.matchSet[r.id]; }).map(function (r) { return String(r.id); });
+  }
+
+  function locate(step) {
+    if (!state) return { index: 0, total: 0 };
+    var list = matchList();
+    if (!list.length) { state.matchId = null; return { index: 0, total: 0 }; }
+    var i = state.matchId ? list.indexOf(state.matchId) : -1;
+    if (i < 0) i = step < 0 ? list.length - 1 : 0;
+    else i = (i + (step || 0) + list.length) % list.length;
+    focusTask(list[i]);
+    return { index: i + 1, total: list.length };
+  }
+
+  /** Position de la trouvée courante sans bouger la vue (après un redessin). */
+  function matchPosition() {
+    var list = matchList();
+    var i = state && state.matchId ? list.indexOf(state.matchId) : -1;
+    return { index: i + 1, total: list.length };
+  }
+
+  /** Déplie ses parents (la vue « Niveaux » devient personnalisée), centre sa barre et la sélectionne. */
+  function focusTask(id) {
+    state.matchId = id;
+    for (var p = gantt.getParent(id); p && p !== gantt.config.root_id && gantt.isTaskExists(p); p = gantt.getParent(p)) {
+      if (!gantt.getTask(p).$open) gantt.open(p);
+    }
+    gantt.selectTask(id);
+    gantt.render();
+    gantt.showTask(id);
+    try {
+      var task = gantt.getTask(id);
+      var area = gantt.$task;
+      if (!area) return;
+      var top = gantt.getTaskTop(id) - Math.max(0, area.offsetHeight - (gantt.config.scale_height || 0)) / 2;
+      var x = gantt.getScrollState().x;
+      if (!task.unscheduled) {
+        var left = gantt.posFromDate(task.start_date);
+        var width = Math.max(0, gantt.posFromDate(task.end_date) - left);
+        x = width < area.offsetWidth ? left - (area.offsetWidth - width) / 2 : left - 40;
+      }
+      gantt.scrollTo(Math.max(0, x), Math.max(0, top));
+    } catch (e) { /* showTask a déjà rendu la tâche visible */ }
   }
 
   // ----------------------------------------------------------------------
@@ -2669,6 +2736,7 @@
   }
 
   root.ProjectsGantt = { mount: mount, render: render, unmount: unmount, setBaseline: setBaseline, setView: setView, settings: settings,
+    locate: locate, matchPosition: function () { return state ? matchPosition() : { index: 0, total: 0 }; },
     side: function () { return state ? state.side : null; },
     showTask: function (id) {
       if (!state || !gantt.isTaskExists(id)) return false;

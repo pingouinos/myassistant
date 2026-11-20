@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 20 novembre 2026
+
+- **Gantt** : la recherche peut maintenant **repérer** au lieu de réduire la vue : dans la recherche avancée, choisis « Dans le Gantt : Repérer ». Toutes les tâches restent, les trouvées sont surlignées et le Gantt se centre sur la première ; Entrée passe à la suivante. (#331)
+
 ## 18 novembre 2026
 
 - **Paramètres** : le dossier des sauvegardes se règle maintenant dans Administration › Paramètres, à côté du dossier des nouveaux projets. (#330)

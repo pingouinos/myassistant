@@ -157,7 +157,9 @@ export function doGet(e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.
     grid: normalizeFlag(params.grille || params.grid),
     // Lien « Partager » : recherche et recherche avancée du projet ouvert par `?projet=`.
     search: String(params.recherche || params.search || '').slice(0, 200),
-    query: parseQueryRows(params.filtres || params.filters)
+    query: parseQueryRows(params.filtres || params.filters),
+    // `&reperer=1` : dans le Gantt, la recherche surligne et centre au lieu de réduire la vue.
+    locate: normalizeFlag(params.reperer || params.locate) === true
   };
   const bootJs = () => 'var BOOT = ' + JSON.stringify(boot).replace(/</g, '\\u003c') + ';';
   // `?page=admin` : administration (projets, membres, tags, utilisateurs) ; chaque appel revérifie les droits.

@@ -435,6 +435,8 @@ function switchView(view, force) {
   if (view !== 'timeline' && timelineMounted) unmountTimeline();
   if (view !== 'workload' && workloadMounted) unmountWorkload();
   if (view !== 'list') unmountList();
+  if (view !== 'gantt') syncLocateNav(null);
+  lastLocateKey = '';
   render();
 }
 
@@ -670,16 +672,24 @@ function renderGantt() {
     else comparedVersion = null;
     if (vh.open) { vh.open = false; openVersions(); }
   }
-  // Les ancêtres des tâches trouvées restent affichés : ils situent la branche
-  // et gardent la couleur de son lot.
+  // « Réduire la vue » : les ancêtres des tâches trouvées restent affichés, ils
+  // situent la branche et gardent la couleur de son lot. « Repérer » : tout reste,
+  // les trouvées sont surlignées.
   let tasks = board.tasks;
-  if (hasActiveFilters()) {
+  const locating = searchMode === 'locate' && hasActiveFilters();
+  const found = hasActiveFilters() ? board.tasks.filter(matchesSelf) : [];
+  if (hasActiveFilters() && !locating) {
     const keep = new Set();
-    board.tasks.filter(matchesSelf).forEach(x => [x].concat(ancestorsOf(x)).forEach(a => keep.add(a.id)));
+    found.forEach(x => [x].concat(ancestorsOf(x)).forEach(a => keep.add(a.id)));
     tasks = board.tasks.filter(x => keep.has(x.id));
   }
   const visible = Object.assign({}, board, { tasks });
-  G.render(visible);
+  G.render(visible, locating ? found.map(x => x.id) : null);
+  // Nouvelle recherche : on va sur la première trouvée ; sinon (une modification) la vue ne bouge pas.
+  const key = locating ? currentCode + '\n' + filters.search.trim().toLowerCase() + '\n' + JSON.stringify(activeRows()) : '';
+  if (key && key !== lastLocateKey) syncLocateNav(G.locate(0));
+  else syncLocateNav(locating ? G.matchPosition() : null);
+  lastLocateKey = key;
   // Base = planning actuel : elle suit ses modifications, comme la liste des différences.
   if (comparedVersion && comparedVersion.code === currentCode && comparedVersion.id === CURRENT_ID) {
     comparedVersion.detail = currentDetail();
@@ -687,6 +697,42 @@ function renderGantt() {
   }
   // Liste des différences recalculée ; pas pendant une saisie (le panneau est redessiné en entier).
   if (vh.open && !vh.loading && comparedId() && !vh.freezeOpen) renderVersionsPanel();
+}
+
+let lastLocateKey = '';
+
+/** Position « 2 / 7 » et flèches dans la recherche, en mode « Repérer » du Gantt seulement. */
+function syncLocateNav(pos) {
+  const nav = document.getElementById('locateNav');
+  const on = !!pos && currentView === 'gantt';
+  nav.hidden = !on;
+  document.querySelector('.search-box').classList.toggle('locating', on);
+  if (!on) return;
+  document.getElementById('locateCount').textContent = pos.total ? t('locate.count', { i: pos.index || '–', n: pos.total }) : t('locate.none');
+  document.getElementById('btnLocatePrev').disabled = !pos.total;
+  document.getElementById('btnLocateNext').disabled = !pos.total;
+}
+
+function locateStep(step) {
+  if (currentView !== 'gantt' || !ganttMounted || !window.ProjectsGantt || searchMode !== 'locate' || !hasActiveFilters()) return false;
+  syncLocateNav(window.ProjectsGantt.locate(step));
+  return true;
+}
+
+function setSearchMode(mode) {
+  searchMode = mode === 'locate' ? 'locate' : 'reduce';
+  if (!EMBED) { prefs.searchMode = searchMode; savePrefs(); }
+  syncSearchModeButtons();
+  lastLocateKey = '';
+  render();
+}
+
+function syncSearchModeButtons() {
+  document.querySelectorAll('.q-mode-btn').forEach(b => {
+    const active = b.dataset.searchMode === searchMode;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
 }
 
 // --- Graphe des dépendances ------------------------------------------------------
