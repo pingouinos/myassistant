@@ -723,6 +723,13 @@ function wireEvents() {
   document.querySelectorAll('.lang-btn').forEach(b => b.addEventListener('click', () => setLang(b.getAttribute('data-lang'))));
   wireProjectMenu();
   document.getElementById('filterSearch').addEventListener('input', e => { filters.search = e.target.value; updateFilterCount(); render(); });
+  document.getElementById('filterSearch').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && locateStep(e.shiftKey ? -1 : 1)) e.preventDefault();
+  });
+  document.getElementById('btnLocatePrev').addEventListener('click', () => locateStep(-1));
+  document.getElementById('btnLocateNext').addEventListener('click', () => locateStep(1));
+  document.querySelectorAll('.q-mode-btn').forEach(b => b.addEventListener('click', () => setSearchMode(b.dataset.searchMode)));
+  syncSearchModeButtons();
   document.getElementById('btnFilters').addEventListener('click', e => { e.stopPropagation(); toggleQueryPanel(); });
   document.getElementById('btnCloseQuery').addEventListener('click', () => toggleQueryPanel(false));
   document.getElementById('btnAddCondition').addEventListener('click', () => { filters.rows.push(newQueryRow()); renderQueryRows(); });

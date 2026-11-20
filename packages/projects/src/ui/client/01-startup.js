@@ -125,6 +125,9 @@ let urlGantt = typeof BOOT !== 'undefined' ? bootGantt() : {};
 // `&recherche=` et `&filtres=` (lien « Partager ») : appliqués à l'ouverture du projet de l'URL.
 let urlFilters = typeof BOOT !== 'undefined' && (BOOT.search || (BOOT.query && BOOT.query.length))
   ? { search: String(BOOT.search || ''), rows: (BOOT.query || []).slice() } : null;
+// Ce que fait la recherche dans le Gantt : « reduce » (n'y laisser que les trouvées) ou
+// « locate » (tout garder, surligner, centrer). `&reperer=1` l'impose à l'ouverture sans le retenir.
+let searchMode = typeof BOOT !== 'undefined' && BOOT.locate ? 'locate' : prefs.searchMode;
 const filters = emptyFilters();
 
 /** Filtres vides ; seule source de leur forme (un champ texte remis à [] cassait le chargement). */
@@ -145,9 +148,9 @@ function clearFilters() {
 function loadPrefs() {
   try {
     const p = JSON.parse(readStored(PREFS_KEY) || '{}');
-    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', recent: Array.isArray(p.recent) ? p.recent.map(String) : [], cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments' };
+    return { subtaskMode: p.subtaskMode || 'collapsed', sort: p.sort || 'priority', view: p.view || 'kanban', project: p.project || '', recent: Array.isArray(p.recent) ? p.recent.map(String) : [], cfHideEmpty: !!p.cfHideEmpty, cfClosed: !!p.cfClosed, activityFeed: p.activityFeed || 'comments', searchMode: p.searchMode === 'locate' ? 'locate' : 'reduce' };
   } catch (e) {
-    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', recent: [], cfHideEmpty: false, cfClosed: false, activityFeed: 'comments' };
+    return { subtaskMode: 'collapsed', sort: 'priority', view: 'kanban', project: '', recent: [], cfHideEmpty: false, cfClosed: false, activityFeed: 'comments', searchMode: 'reduce' };
   }
 }
 
@@ -395,6 +398,7 @@ function viewUrl(view, gantt, embed) {
   if (filters.search.trim()) p.push(['recherche', filters.search.trim()]);
   const rows = activeRows();
   if (rows.length) p.push(['filtres', queryParam(rows)]);
+  if (view === 'gantt' && searchMode === 'locate' && hasActiveFilters()) p.push(['reperer', '1']);
   if (embed) p.push(['embed', '1']);
   return base + (base.indexOf('?') >= 0 ? '&' : '?') + p.map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
 }

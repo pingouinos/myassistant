@@ -33,6 +33,12 @@
     <div class="search-box">
       <span class="search-icon">⌕</span>
       <input type="text" id="filterSearch" class="search-input" data-i18n-placeholder="filter.searchPlaceholder">
+      <!-- « Repérer » dans le Gantt : position parmi les trouvées et passage de l'une à l'autre (Entrée / Maj+Entrée). -->
+      <span class="locate-nav" id="locateNav" hidden>
+        <span class="locate-count" id="locateCount"></span>
+        <button type="button" class="locate-btn" id="btnLocatePrev" data-i18n-title="locate.prev">▲</button>
+        <button type="button" class="locate-btn" id="btnLocateNext" data-i18n-title="locate.next">▼</button>
+      </span>
     </div>
     <button type="button" class="btn-filter btn-query" id="btnFilters" data-i18n-title="filter.button">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -120,6 +126,11 @@
       <button type="button" class="link-btn" id="btnClearFilters" data-i18n="filter.clear"></button>
       <button type="button" class="link-btn" id="btnCloseQuery" data-i18n="query.close"></button>
     </span>
+  </div>
+  <div class="q-mode" role="group" data-i18n-title="locate.modeHint">
+    <span class="q-mode-label" data-i18n="locate.modeLabel"></span>
+    <button type="button" class="q-mode-btn" data-search-mode="reduce" data-i18n="locate.reduce" data-i18n-title="locate.reduceHint"></button>
+    <button type="button" class="q-mode-btn" data-search-mode="locate" data-i18n="locate.locate" data-i18n-title="locate.locateHint"></button>
   </div>
   <div id="queryRows"></div>
   <div class="q-foot">
