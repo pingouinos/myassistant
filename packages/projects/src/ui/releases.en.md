@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 20 November 2026
 
+- **Search**: the **Narrow / Locate** button moves into the **Filters** window, to free up the header. (#333)
 - **Search**: new **Narrow / Locate** toggle button right of Filters, in every view. In Locate, every task stays, the matches are highlighted and the view centres on them; Enter goes to the next. The Dashboard and the Workload always narrow. The "In the Gantt" choice in the advanced search is gone. (#332)
 - **Gantt**: the search can now **locate** instead of narrowing the view: in the advanced search, choose "In the Gantt: Locate". Every task stays, the matches are highlighted and the Gantt centres on the first one; Enter goes to the next. (#331)
 
