@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 20 novembre 2026
 
+- **Recherche** : dans la fenêtre **Filtres**, la bascule **Narrow / Locate** s'aligne sur les conditions, séparée d'elles par un trait ; son explication apparaît au survol. (#334)
 - **Recherche** : le bouton **Narrow / Locate** passe dans la fenêtre **Filtres**, pour libérer l'en-tête. (#333)
 - **Recherche** : nouveau bouton à bascule **Narrow / Locate** à droite de Filtres, dans toutes les vues. En Locate, toutes les tâches restent, les trouvées sont surlignées et la vue se centre dessus ; Entrée passe à la suivante. Le Tableau de bord et la Charge réduisent toujours. Le choix « Dans le Gantt » de la recherche avancée disparaît. (#332)
 - **Gantt** : la recherche peut maintenant **repérer** au lieu de réduire la vue : dans la recherche avancée, choisis « Dans le Gantt : Repérer ». Toutes les tâches restent, les trouvées sont surlignées et le Gantt se centre sur la première ; Entrée passe à la suivante. (#331)
