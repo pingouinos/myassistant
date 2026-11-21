@@ -54,7 +54,7 @@ templates/       # classeurs .xlsx vides de projects
 - Les fonctions globales qu'Apps Script appelle (`doGet`, chaque `api_<nom>` de `google.script.run`, les déclencheurs, `version()`) sont écrites dans le `footer` de `build.mjs`. Toute méthode de `api` dans `main.ts` doit y avoir sa ligne, avec tous ses arguments (vérifié par `api-footer.test.ts`).
 - Les commentaires de chemin source qu'esbuild ajoute sont retirés (`scripts/lib/strip-source-paths.mjs`) : le bundle déployé n'expose pas l'arborescence du dépôt.
 - `version()` renvoie le SHA et la date du build.
-- Jenkins (`Jenkinsfile`, job multibranche sur le dépôt GitLab) vérifie chaque branche et chaque merge request (typecheck, tests, build) et archive `projects.gs` en artefact. Le bundle n'est plus commité dans le dépôt.
+- La chaîne d'intégration (hors de ce dépôt) lance `npm ci`, `npm run typecheck`, `npm test` et `npm run build`, et garde `projects.gs` en artefact. Le bundle n'est pas commité.
 
 Déploiement réel : copier tout `dist/projects.gs`, le coller dans l'unique fichier `.gs` du projet Apps Script, enregistrer, puis créer une nouvelle version de déploiement. `appsscript.json` n'est pas dans le bundle : le recopier à la main quand il change. **Le flux est à sens unique** : on ne modifie jamais le code dans l'éditeur Apps Script, le collage suivant l'écraserait.
 

@@ -17,7 +17,6 @@ Ce document est le point d'entrée pour qui reprend MyAssistant. Il dit dans que
 3. `docs/admin-guide/MyAssistant-Admin-Guide.pdf` (anglais) : installation, administration, droits, sauvegardes, dépannage.
 4. `DECISIONS.md` : le registre des décisions (D-001 à D-039), avec les options écartées et pourquoi. Les décisions sur les anciens modules (`rag`, `backlog`, `planner`) sont historiques.
 5. `BACKLOG.md` : les évolutions demandées et pas encore faites.
-6. `CLAUDE.md` : consignes de travail lues par Claude Code ; elles résument aussi les règles ci-dessous.
 
 ## 3. Construire et tester
 
@@ -41,21 +40,24 @@ Derrière un proxy d'entreprise, configurer npm vers le miroir interne (`.npmrc`
 | `packages/projects/build.mjs` | esbuild : un seul fichier `.gs`, pages inlinées |
 | `scripts/` | génération des modèles `.xlsx` (`npm run templates`) et d'un jeu de démo (`npm run demo-data`) |
 
-## 4. Intégration continue (Jenkins)
+## 4. Intégration continue
 
-Le projet GitLab n'a pas de runner : la CI passe par Jenkins, avec le `Jenkinsfile` à la racine. Il installe, lance typecheck, tests et build, puis archive `projects.gs` et `appsscript.json` en artefacts.
+Ce dépôt ne contient pas de fichier de chaîne d'intégration : elle est à définir par l'équipe DevOps, sur ses propres outils. Tout ce qu'elle doit faire tient en quatre commandes, sur un agent avec Node.js 20 ou plus et git :
 
-À demander aux administrateurs Jenkins :
-- un job **Multibranch Pipeline** sur ce dépôt GitLab, qui lit le `Jenkinsfile` à la racine, avec un identifiant de lecture du dépôt ;
-- un agent Linux avec **Docker** (image `node:20`) ou avec **Node.js 20** installé ; le `Jenkinsfile` indique quoi changer dans ce second cas ;
-- l'accès à `registry.npmjs.org` ou au miroir npm interne ;
-- le **webhook GitLab** et le plugin GitLab, pour que chaque push lance un build et que son statut s'affiche sur les merge requests.
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build
+```
 
-Conseil : une fois Jenkins branché, exiger un build vert avant fusion (Settings › Merge requests › « Pipelines must succeed »).
+Puis garder en artefact `packages/projects/dist/projects.gs` et `packages/projects/appsscript.json`. Pour passer par le dépôt npm interne, ajouter un `.npmrc` (`registry=<url du dépôt>`) : `npm ci` utilise alors ce registre sans modifier `package-lock.json`.
+
+Conseil : exiger un build vert avant fusion.
 
 ## 5. Déployer
 
-1. Télécharger `projects.gs` depuis les artefacts du dernier build Jenkins de `main` (ou `npm run build` en local).
+1. Récupérer `projects.gs` dans les artefacts de la chaîne d'intégration (ou `npm run build` en local).
 2. Dans l'éditeur Apps Script, coller tout le fichier à la place du contenu de l'unique fichier `.gs`, enregistrer.
 3. Si `packages/projects/appsscript.json` a changé, le recopier dans le manifeste, puis lancer `version` depuis l'éditeur pour faire valider les nouveaux scopes.
 4. **Déployer › Gérer les déploiements** › modifier le déploiement existant › Nouvelle version. Modifier le déploiement existant garde la même URL `/exec`.

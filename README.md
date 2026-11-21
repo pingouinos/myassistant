@@ -30,8 +30,8 @@ npm run build        # produit packages/projects/dist/projects.gs
 
 ## Déploiement
 
-1. `npm run build` génère `packages/projects/dist/projects.gs`, un seul fichier (tout le TypeScript, `core` et les pages HTML/CSS/JS bundlés dedans). Jenkins (`Jenkinsfile`) le construit à chaque push et l'archive en artefact du build.
-2. Ouvrir ce fichier (local ou téléchargé depuis les artefacts du dernier build Jenkins de `main`), tout sélectionner, tout copier.
+1. `npm run build` génère `packages/projects/dist/projects.gs`, un seul fichier (tout le TypeScript, `core` et les pages HTML/CSS/JS bundlés dedans).
+2. Ouvrir ce fichier (ou l'artefact produit par votre chaîne d'intégration), tout sélectionner, tout copier.
 3. Dans l'éditeur Apps Script (`script.google.com`), coller dans l'unique fichier `.gs` du projet en remplaçant son contenu, puis enregistrer.
 4. Si `packages/projects/appsscript.json` a changé, le recopier à la main dans le manifeste (**Paramètres du projet > afficher le fichier manifeste**).
 5. **Déployer > Gérer les déploiements > nouvelle version**, sinon les visiteurs gardent l'ancien code.
