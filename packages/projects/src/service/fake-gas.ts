@@ -486,10 +486,19 @@ export class FakeGas {
     let uuid = 0;
     const U = (g.Utilities = (g.Utilities || {}) as Record<string, unknown>);
     U.getUuid = () => (++uuid).toString(16).padStart(8, '0') + '-0000-4000-8000-000000000000';
-    // En UTC : `u` jour de la semaine (1 = lundi), `H` heure, sinon la date.
-    U.formatDate = (d: Date, _tz: string, format: string) =>
-      format === 'u' ? String(d.getUTCDay() || 7) : format === 'H' ? String(d.getUTCHours())
-        : format === 'yyyy-MM-dd HH:mm' ? d.toISOString().slice(0, 16).replace('T', ' ') : d.toISOString().slice(0, 10);
+    // Dans le fuseau de la machine, comme les dates du faux Sheets (asSheetsStores) :
+    // le fuseau du script et celui des classeurs sont le même, comme en vrai.
+    // `u` jour de la semaine (1 = lundi), `H` heure, sinon la date (et l'heure).
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    U.formatDate = (d: Date, _tz: string, format: string) => {
+      if (format === 'u') return String(d.getDay() || 7);
+      if (format === 'H') return String(d.getHours());
+      const day = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+      const hm = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+      if (format === 'yyyy-MM-dd HH:mm') return `${day} ${hm}`;
+      if (format === "yyyy-MM-dd'T'HH:mm:ss") return `${day}T${hm}:${p2(d.getSeconds())}`;
+      return day;
+    };
     U.sleep = (ms: number) => { gas.slept += ms; };
   }
 }
