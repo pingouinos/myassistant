@@ -13,12 +13,12 @@ const PAUL = 'paul@corp.com'; // éditeur de MIGR, lecteur de DATA
 const VERA = 'vera@corp.com'; // lectrice de MIGR
 
 let gas: FakeGas;
-let clock = Date.parse('2026-10-12T08:00:00.000Z');
+let clock = Date.parse('2026-10-12T08:00:00'); // heure locale : le faux Apps Script a le fuseau de la machine
 const tick = () => vi.setSystemTime((clock += 60000));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
-  clock = Date.parse('2026-10-12T08:00:00.000Z');
+  clock = Date.parse('2026-10-12T08:00:00');
   vi.setSystemTime(clock);
   gas = new FakeGas();
   gas.install();
@@ -214,7 +214,7 @@ describe('Google Tasks sync', () => {
     const out = (gas.taskLists.get(PAUL) || []).find(l => l.title === OUT_LIST_TITLE)!;
     expect(out.items.map(i => i.title).sort()).toEqual(['[MIGR] Point 1', '[MIGR] Point 2']);
     // Une semaine plus tard, la suivante entre dans l'horizon.
-    clock = Date.parse('2026-10-19T08:00:00.000Z');
+    clock = Date.parse('2026-10-19T08:00:00');
     vi.setSystemTime(clock);
     syncGoogleTasks();
     expect(out.items.map(i => i.title).sort()).toEqual(['[MIGR] Point 1', '[MIGR] Point 2', '[MIGR] Point 3']);
@@ -435,12 +435,12 @@ describe('Google Tasks sync', () => {
     gas.as(PAUL);
     setTasksAutoSync(true);
     gas.addGTask(paulLists().migr, { title: 'Samedi' });
-    vi.setSystemTime(Date.parse('2026-10-17T10:00:00.000Z')); // samedi
+    vi.setSystemTime(Date.parse('2026-10-17T10:00:00')); // samedi
     syncGoogleTasksTrigger();
-    vi.setSystemTime(Date.parse('2026-10-12T21:00:00.000Z')); // lundi soir
+    vi.setSystemTime(Date.parse('2026-10-12T21:00:00')); // lundi soir
     syncGoogleTasksTrigger();
     expect(tasksOf('MIGR')).toEqual([]);
-    vi.setSystemTime(Date.parse('2026-10-13T07:00:00.000Z'));
+    vi.setSystemTime(Date.parse('2026-10-13T07:00:00'));
     syncGoogleTasksTrigger();
     expect(tasksOf('MIGR').map(t => t.title)).toEqual(['Samedi']);
     expect([inSyncHours(5, 19), inSyncHours(5, 20), inSyncHours(1, 6), inSyncHours(7, 10)]).toEqual([true, false, false, false]);

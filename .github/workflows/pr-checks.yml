@@ -28,4 +28,9 @@ jobs:
 
       - run: npm run test
 
+      # Les dates ne doivent pas dépendre du fuseau de la machine : mêmes
+      # tests aux deux extrêmes (UTC+14 et UTC-11).
+      - run: TZ=Pacific/Kiritimati npm run test
+      - run: TZ=Pacific/Pago_Pago npm run test
+
       - run: npm run build
