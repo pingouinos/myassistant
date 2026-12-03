@@ -65,7 +65,7 @@ import { CurrentUser, DirectorySearch, currentUser, searchDirectory } from './sh
 import {
   Board, CreatedTask, ExportFile, FromTemplateInput, ImportInput, ImportPreview, ImportResult, NewTaskInput, Space, Tag, TagInput, TaskDeletion, TaskRestore, TaskUpdate, TemplateInfo, BulkChange, BulkUpdate, updateTasks, deleteTasks, DuplicateInput, DuplicateResult, duplicateTasks,
   addComment, applyTemplate, createFromTemplate, createTask, createTemplate, deleteComment, deleteTag, deleteTask, deleteTemplate, editComment, listTrash, restoreTask, getBoard, listActivity, listDashboardChanges, listLastComments, listSlipFacts, listTags,
-  exportZoho, exportZohoChanges, importTasks, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
+  exportZoho, exportZohoChanges, importTasks, importPlan, previewPlanImport, PlanImportInput, PlanImportResult, PlanPreview, listTemplates, moveTask, previewImport, replaceTemplate, saveAsTemplate, saveTag, setInPlanning, updateTask
 } from './service/tasks';
 import { Heartbeat, PresenceState, heartbeat } from './service/presence';
 import { Tracked, UndoResult, tracked, undo } from './service/undo';
@@ -271,6 +271,12 @@ export const api = {
   },
   importTasks(code: string, input: ImportInput): ImportResult {
     return importTasks(code, input);
+  },
+  previewPlanImport(code: string, text: string, parentId?: string): PlanPreview {
+    return previewPlanImport(code, text, parentId);
+  },
+  importPlan(code: string, input: PlanImportInput): PlanImportResult {
+    return importPlan(code, input);
   },
   exportZoho(code: string, options: Partial<ZohoExportOptions>): ExportFile {
     return exportZoho(code, options);

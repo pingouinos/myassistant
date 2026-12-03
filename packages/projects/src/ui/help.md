@@ -21,7 +21,7 @@ MyAssistant Projects réunit le suivi des actions et le planning d'un projet dan
 |---|---|
 | Recherche | Filtre les cartes sur leur titre et leur description, au fil de la frappe. |
 | Loupe | Ouvre la recherche avancée (conditions combinées par ET / OU). |
-| ⇩ Importer | **Depuis Google Tasks** synchronise tes Google Tasks, puis montre ce qui vient d'arriver (absent si tu n'es éditeur d'aucun projet). **Depuis un compte rendu…** crée des cartes à partir d'une liste collée. |
+| ⇩ Importer | **Depuis Google Tasks** synchronise tes Google Tasks, puis montre ce qui vient d'arriver (absent si tu n'es éditeur d'aucun projet). **Depuis un compte rendu…** crée des cartes à partir d'une liste collée. **Depuis un fichier de planning…** reprend un projet Celoxis (fichier .xml). |
 | + Nouvelle carte | Crée une carte. |
 | Avatars colorés | Les autres personnes sur ce projet en ce moment (pastille verte : actives, orange : onglet en arrière-plan). Un clic montre où chacune se trouve. |
 | 📥 À trier | Tâches Google Tasks qui n'ont pas encore de projet. |
@@ -417,6 +417,17 @@ Ce que fait l'aperçu :
 - Les porteurs reçoivent l'e-mail habituel, et la carte part dans leur liste Google « MyAssistant » s'ils utilisent l'appli.
 
 Pour mieux repérer les décisions et les risques, un skill Gemini « Extracteur d'actions » peut produire ce format à partir de n'importe quel compte rendu, mail ou fil de discussion.
+
+## Importer un fichier de planning
+
+**Importer › Depuis un fichier de planning…** reprend d'un coup un projet venu d'un autre outil, par exemple **Celoxis** : dans Celoxis, menu du projet › More › Export, au format XML. Tout planning exporté dans ce même format XML standard convient aussi.
+
+- Choisis le fichier .xml : l'aperçu montre le nombre de tâches, de jalons et de liens, les dates du planning, les personnes affectées et les premières lignes de l'arborescence. Rien n'est écrit avant **Importer**.
+- **Repris** : l'arborescence (les tâches récapitulatives deviennent des cartes parentes), les dates des tâches, les jalons, les liens avec leur type (fin → début, début → début, fin → fin, début → fin) et leur décalage en jours, l'avancement (100 % = terminée), les notes (dans la description) et les personnes affectées, rapprochées des utilisateurs, des porteurs du projet puis de l'annuaire. Une affectation à moins de 100 % est reprise dans la charge.
+- **Pas repris** : les calendriers (les jours travaillés sont ceux du projet), les champs personnalisés, les tâches inactives et les décalages exprimés en %. Au-delà de 6 niveaux, les tâches sont rattachées au dernier niveau permis. L'aperçu le signale.
+- Toute tâche datée arrive au planning. **Créer sous** choisit la carte parente ; le plus simple est un projet vide, créé par un admin.
+- **Figer une version après l'import** (coché par défaut) garde le planning tel qu'il est arrivé : la vue Gantt montrera ensuite ce qui a glissé depuis.
+- Personne n'est prévenu par e-mail. Réimporter le même fichier crée des doublons.
 
 ## Exporter vers Zoho Projects
 

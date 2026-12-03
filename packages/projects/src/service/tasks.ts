@@ -40,7 +40,8 @@ import { searchDirectory } from '../shared/people';
 import { CompletedCard, isMailAuthError, mailAuthError, mailAuthorizationUrl, sendAssignment, sendCompletion } from './notify';
 import { watcherMails } from '../model/watchers';
 import { ZohoExportOptions, normalizeExportOptions, zohoCsv, zohoDateChanges, zohoFileName } from '../model/zoho-export';
-import { getVersion } from './versions';
+import { freezeVersion, getVersion } from './versions';
+import { PlanWarnings, planPeople, planRows, readPlanFile } from '../model/plan-import';
 import { currentRev } from './revisions';
 
 const shortId = (prefix: string): string => prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10);
@@ -1238,6 +1239,33 @@ function kindTemplates(repo: TaskRepository): Partial<Record<TaggedKind, TaskEnt
 }
 
 /**
+ * Rapproche un nom des personnes connues : utilisateurs, porteurs déjà vus
+ * dans le projet, puis l'annuaire (seulement s'il n'y a qu'une réponse sûre).
+ * Sans réponse : le nom seul. Au-delà de `maxSearches` noms inconnus,
+ * l'annuaire n'est plus interrogé (un gros planning ne doit pas épuiser le temps d'exécution).
+ */
+function peopleResolver(p: OpenedProject, tasks: TaskEntity[], maxSearches = 60): (name: string) => OwnerPerson {
+  const known = new Map<string, OwnerPerson>();
+  tasks.forEach(t => ownersOf(t).forEach(o => { if (o.email) known.set(ownerNameKey(o.name), o); }));
+  p.users.forEach(u => { if (u.email && u.name) known.set(ownerNameKey(u.name), { name: u.name, email: u.email }); });
+  const resolved = new Map<string, OwnerPerson>();
+  let searches = 0;
+  return (name: string): OwnerPerson => {
+    const key = ownerNameKey(name);
+    if (resolved.has(key)) return resolved.get(key) as OwnerPerson;
+    let person: OwnerPerson | null = known.get(key) || null;
+    if (!person && searches < maxSearches) {
+      searches++;
+      const found = searchDirectory(name);
+      person = found.error ? null : pickDirectoryMatch(name, found.people);
+    }
+    const out = person || { name, email: '' };
+    resolved.set(key, out);
+    return out;
+  };
+}
+
+/**
  * Aperçu de l'import : le texte lu ligne à ligne, chaque porteur rapproché
  * des utilisateurs, des porteurs déjà vus dans le projet, puis de l'annuaire
  * (seulement s'il n'y a qu'une réponse sûre), sans rien écrire.
@@ -1247,22 +1275,7 @@ export function previewImport(code: unknown, text: string): ImportPreview {
   const lines = parseImportText(String(text || ''));
   const repo = tasksRepo(workbookId);
   const tasks = repo.findAll();
-  const known = new Map<string, OwnerPerson>();
-  tasks.forEach(t => ownersOf(t).forEach(o => { if (o.email) known.set(ownerNameKey(o.name), o); }));
-  p.users.forEach(u => { if (u.email && u.name) known.set(ownerNameKey(u.name), { name: u.name, email: u.email }); });
-  const resolved = new Map<string, OwnerPerson>();
-  const resolve = (name: string): OwnerPerson => {
-    const key = ownerNameKey(name);
-    if (resolved.has(key)) return resolved.get(key) as OwnerPerson;
-    let person: OwnerPerson | null = known.get(key) || null;
-    if (!person) {
-      const found = searchDirectory(name);
-      person = found.error ? null : pickDirectoryMatch(name, found.people);
-    }
-    const out = person || { name, email: '' };
-    resolved.set(key, out);
-    return out;
-  };
+  const resolve = peopleResolver(p, tasks);
   const tagNames = readTags(ss).map(t => t.name);
   const tagKey = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const titles = tasks.filter(t => !isDone(t.state)).map(t => t.title);
@@ -1365,4 +1378,123 @@ export function importTasks(code: unknown, input: ImportInput): ImportResult {
   });
   reportMails(res, mails);
   return res;
+}
+
+// --- Importer › Depuis un fichier de planning (model/plan-import.ts) ---------------
+
+export interface PlanPreviewPerson {
+  name: string;
+  email: string;
+  /** La personne a accès au projet. */
+  member: boolean;
+}
+
+export interface PlanPreview {
+  /** Nom du projet dans le fichier. */
+  name: string;
+  tasks: number;
+  parents: number;
+  milestones: number;
+  links: number;
+  done: number;
+  /** Premier et dernier jour du planning lu. */
+  start: string;
+  end: string;
+  skipped: number;
+  customFields: boolean;
+  warnings: PlanWarnings;
+  people: PlanPreviewPerson[];
+  /** Premières lignes, pour vérifier l'arborescence. */
+  sample: Array<{ depth: number; title: string; start: string; end: string; milestone: boolean; parent: boolean }>;
+}
+
+export interface PlanImportInput {
+  text: string;
+  /** Nom du fichier, repris dans l'Origine des cartes et le nom de la version figée. */
+  fileName?: string;
+  parentId?: string;
+  /** Figer une version du planning juste après l'import. */
+  freeze?: boolean;
+}
+
+export interface PlanImportResult {
+  created: number;
+  /** Nom de la version figée, '' si aucune. */
+  version: string;
+}
+
+/** Lit le fichier et prépare les lignes sous le parent choisi, sans rien écrire. */
+function preparePlan(p: OpenedProject, tasks: TaskEntity[], text: string, parentId: string, source: string, newId: () => string) {
+  const plan = readPlanFile(String(text || ''));
+  const tree = buildTree(tasks.map(t => toNode(toPayload(t))));
+  const parent = parentId ? tree.byId.get(parentId) : undefined;
+  if (parentId && !parent) throw new Error('Tâche parente introuvable.');
+  const parentDepth = parent ? depthOf(tree, parent.id) : 0;
+  if (parentDepth >= MAX_DEPTH) throw new Error(`${MAX_DEPTH} niveaux au plus : « ${parent ? parent.title : ''} » ne peut plus avoir de sous-tâches.`);
+  const resolve = peopleResolver(p, tasks);
+  const people = new Map<string, OwnerPerson>();
+  planPeople(plan).forEach(person => people.set(ownerNameKey(person.name), person.email ? person : resolve(person.name)));
+  const order = (parentId ? tree.children.get(parentId) || [] : tree.roots).length;
+  const out = planRows(plan, { parentId, parentDepth, order, people, source, by: me(), newId });
+  return { plan, people, parent, ...out };
+}
+
+export function previewPlanImport(code: unknown, text: string, parentId?: string): PlanPreview {
+  const { p, workbookId } = editable(code);
+  const tasks = tasksRepo(workbookId).findAll();
+  let n = 0;
+  const { plan, people, rows, warnings } = preparePlan(p, tasks, text, String(parentId || ''), '', () => 'N-' + (++n));
+  const parentIds = new Set(rows.map(r => r.parentId));
+  const depth = new Map<string, number>();
+  rows.forEach(r => depth.set(r.id, (depth.get(r.parentId) || 0) + 1));
+  const days = rows.flatMap(r => [r.start, r.end]).filter(Boolean).sort();
+  return {
+    name: plan.name,
+    tasks: rows.length,
+    parents: rows.filter(r => parentIds.has(r.id)).length,
+    milestones: rows.filter(r => r.milestone).length,
+    links: rows.reduce((s, r) => s + r.dependencies.length, 0),
+    done: rows.filter(r => isDone(r.state)).length,
+    start: days[0] || '',
+    end: days[days.length - 1] || '',
+    skipped: plan.skipped,
+    customFields: plan.customFields,
+    warnings,
+    people: Array.from(people.values()).map(o => ({
+      name: o.name, email: o.email, member: !!o.email && projectRoleOf(o.email, p.users, p.members, p.domainRead) !== 'none'
+    })),
+    sample: rows.slice(0, 60).map(r => ({ depth: depth.get(r.id) || 1, title: r.title, start: r.start, end: r.end, milestone: r.milestone, parent: parentIds.has(r.id) }))
+  };
+}
+
+/**
+ * Crée d'un coup les tâches du fichier. Personne n'est prévenu par e-mail :
+ * un planning entier enverrait des dizaines de messages. La version figée
+ * garde le planning tel qu'il est arrivé, pour mesurer les glissements ensuite.
+ */
+export function importPlan(code: unknown, input: PlanImportInput): PlanImportResult {
+  const { p, workbookId } = editable(code);
+  const fileName = String((input && input.fileName) || '').trim().slice(0, 120);
+  const source = (fileName ? 'Import ' + fileName : 'Import') + ' — ' + today();
+  const created = withLock(workbookId, () => {
+    const repo = tasksRepo(workbookId);
+    const { tasks } = loadTree(repo);
+    const parentId = String((input && input.parentId) || '').trim();
+    const { rows: prepared, parent } = preparePlan(p, tasks, input && input.text, parentId, source, () => shortId('T'));
+    const rows = repo.insertManyWithId(prepared);
+    const by = me();
+    const log = rows.map(t => ({ taskId: t.id, change: { field: 'created', before: '', after: t.title } }));
+    rows.filter(t => t.parentId === parentId).forEach(t => log.push({ taskId: t.id, change: { field: 'imported', before: '', after: source } }));
+    if (parent && rows.some(t => t.inPlanning && t.parentId === parentId)) {
+      const after = buildTree(tasks.concat(rows).map(t => toNode(toPayload(t))));
+      log.push(...applyPlanning(repo, tasks, planningChanges(after, parent.id, true), by));
+    }
+    logChanges(workbookId, log);
+    return rows;
+  });
+  let version = '';
+  if (input && input.freeze && created.some(t => t.inPlanning)) {
+    version = freezeVersion(code, { name: (fileName || 'Import') + ' — ' + today(), note: source }).name;
+  }
+  return { created: created.length, version };
 }
