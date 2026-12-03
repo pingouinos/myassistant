@@ -2,6 +2,7 @@ What changed in the app, newest first, with each change's number in parentheses.
 
 ## 3 December 2026
 
+- **Avatar menu**: the version shown is now a readable number, **Version 338 · date**, the one of the latest change; the exact build code still shows on hover. (#338)
 - **Import**: new **From a plan file…** entry to bring in a Celoxis project (.xml file exported from Celoxis): tree, dates, milestones, links, progress, notes and assigned people, with a preview before creating and a frozen version right after. (#336)
 
 ## 20 November 2026
