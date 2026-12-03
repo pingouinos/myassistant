@@ -82,7 +82,7 @@ import {
 } from './service/gtasks-sync';
 import { BackupRun, BackupStatus, RestoreResult, backupTrigger, getBackupStatus, restoreProject, runBackup, setBackupFolder, setBackupSchedule } from './service/backup';
 
-declare const BUILD_INFO: { sha: string; date: string };
+declare const BUILD_INFO: { release: number; sha: string; date: string };
 
 let helpCache: { doc: string; toc: string } | null = null;
 

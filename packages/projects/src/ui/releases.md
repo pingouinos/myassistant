@@ -2,6 +2,7 @@ Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre 
 
 ## 3 décembre 2026
 
+- **Menu de l'avatar** : la version affichée devient un numéro lisible, **Version 338 · date**, celui de la dernière nouveauté ; le code exact du build reste visible au survol. (#338)
 - **Importer** : nouvelle entrée **Depuis un fichier de planning…** pour reprendre un projet Celoxis (fichier .xml exporté depuis Celoxis) : arborescence, dates, jalons, liens, avancement, notes et personnes affectées, avec un aperçu avant de créer et une version figée juste après. (#336)
 
 ## 20 novembre 2026

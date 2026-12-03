@@ -426,9 +426,13 @@ const isGlobalAdmin = () => !!(sessionInfo && sessionInfo.globalRole === 'admin'
 function showBuildVersion() {
   const sha = typeof BOOT !== 'undefined' && BOOT.build ? String(BOOT.build) : '';
   const date = typeof BOOT !== 'undefined' && BOOT.buildDate ? String(BOOT.buildDate) : '';
+  const release = typeof BOOT !== 'undefined' && BOOT.releasesLatest ? Number(BOOT.releasesLatest) : 0;
+  const day = date ? ' · ' + date.slice(0, 10) : '';
+  // Numéro lisible : celui de la dernière note de version ; le commit exact reste au survol.
+  const label = release ? 'Version ' + release : (sha ? 'Build ' + sha : '');
   document.querySelectorAll('.build-version').forEach(el => {
-    el.textContent = sha ? 'Build ' + sha + (date ? ' · ' + date.slice(0, 10) : '') : '';
-    el.title = date ? date.replace('T', ' ').slice(0, 16) + ' UTC' : '';
+    el.textContent = label ? label + day : '';
+    el.title = sha ? 'Build ' + sha + (date ? ' · ' + date.replace('T', ' ').slice(0, 16) + ' UTC' : '') : '';
   });
 }
 

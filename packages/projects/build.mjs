@@ -6,6 +6,8 @@ import { stripSourcePaths } from '../../scripts/lib/strip-source-paths.mjs';
 
 const gitSha = execSync('git rev-parse --short HEAD').toString().trim();
 const buildDate = new Date().toISOString();
+// Numéro lisible affiché dans l'appli (« Version 337 ») : le plus grand numéro des notes de version.
+const release = Math.max(0, ...(readFileSync('src/ui/releases.md', 'utf8').match(/#\d+/g) || []).map(s => Number(s.slice(1))));
 
 const footerFunctions = [
   'function doGet(e) { return App.doGet(e); }',
@@ -118,9 +120,9 @@ await build({
   banner: {
     js: `/**
  * ⚠️ CODE GÉNÉRÉ — NE PAS MODIFIER DANS L'ÉDITEUR APPS SCRIPT
- * Build   : ${gitSha} — ${buildDate}
+ * Version : ${release} — build ${gitSha} — ${buildDate}
  */
-var BUILD_INFO = { sha: '${gitSha}', date: '${buildDate}' };`
+var BUILD_INFO = { release: ${release}, sha: '${gitSha}', date: '${buildDate}' };`
   },
   footer: { js: footerFunctions.join('\n') }
 });
