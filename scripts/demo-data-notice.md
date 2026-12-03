@@ -6,7 +6,7 @@ Trois projets fictifs qui font voir chaque fonctionnalité de l'app `projects` :
 - **DEMO** · Migration ERP : 35 tâches sur 4 lots ;
 - **DEMO2** · Migration messagerie : 6 tâches, surtout là pour le sélecteur de projets et les rôles.
 
-Les dates sont calculées à partir du jour de génération. Pour un jeu à jour, relancer `npm run demo-data`.
+Les dates sont calculées à partir du jour de génération : les fichiers du dossier `demo-data/` du dépôt vieillissent (le projet AERO paraît en retard partout au bout de quelques semaines). Pour un jeu à jour, relancer `npm run demo-data`, qui réécrit ce dossier.
 
 ## Fichiers
 

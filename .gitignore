@@ -24,6 +24,3 @@ packages/*/.clasp.json
 # commité, propre à la machine.
 .claude/scheduled_tasks.lock
 
-# Jeu de démo généré par `npm run demo-data` (dates relatives au jour de
-# génération : à régénérer, pas à commiter).
-demo-data/
