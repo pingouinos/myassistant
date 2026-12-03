@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Jeu de données de démonstration pour `projects` (DECISIONS.md D-030) :
- * deux projets fictifs qui font voir chaque fonctionnalité de l'app (arbre à
+ * trois projets fictifs qui font voir chaque fonctionnalité de l'app (arbre à
  * quatre niveaux, Kanban, Gantt avec dépendances, jalons, verrous et conflit,
  * versions figées et dérive, Activité, tags, liens, séries récurrentes, porteurs,
  * tâche liée à Google Tasks, utilisateurs et rôles).
@@ -21,6 +21,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ExcelJS from 'exceljs';
 import { PROJECTS_CENTRAL_SHEETS_SPEC, PROJECT_SHEETS_SPEC } from './lib/sheet-schemas.mjs';
+import { aeroSpec, planXml, scheduleIdx, workdays } from './lib/demo-aero.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.resolve(process.argv[2] || path.join(ROOT, 'demo-data'));
@@ -34,7 +35,10 @@ const P = {
   bob: { name: 'Bob Durand', email: `bob.durand@${DOMAIN}` },
   chloe: { name: 'Chloé Petit', email: `chloe.petit@${DOMAIN}` },
   david: { name: 'David Leroy', email: `david.leroy@${DOMAIN}` },
-  emma: { name: 'Emma Bernard', email: `emma.bernard@${DOMAIN}` }
+  emma: { name: 'Emma Bernard', email: `emma.bernard@${DOMAIN}` },
+  hugo: { name: 'Hugo Moreau', email: `hugo.moreau@${DOMAIN}` },
+  ines: { name: 'Inès Garnier', email: `ines.garnier@${DOMAIN}` },
+  karim: { name: 'Karim Benali', email: `karim.benali@${DOMAIN}` }
 };
 
 const pad = n => String(n).padStart(2, '0');
@@ -156,7 +160,13 @@ const DEMO_FIELDS = [
   ['Contrat signé', 'checkbox', [], true],
   ['Recette prévue', 'date', [], false]
 ];
-const fieldId = name => 'F-demo' + pad(DEMO_FIELDS.findIndex(([n]) => n === name) + 1);
+/** Id d'un champ : préfixe du projet + rang dans sa liste. */
+const fieldIdIn = (fields, prefix) => name => {
+  const i = fields.findIndex(([n]) => n === name);
+  if (i < 0) throw new Error(`Champ inconnu : ${name}`);
+  return prefix + pad(i + 1);
+};
+const fieldId = fieldIdIn(DEMO_FIELDS, 'F-demo');
 
 const DEMO_TAGS = [
   ['COPIL', '#8e24aa'], ['SI', '#4285f4'], ['Finance', '#e67c73'], ['Achats', '#f6bf26'], ['Data', '#33b679'], ['Risque', '#d50000']
@@ -165,7 +175,7 @@ const DEMO_TAGS = [
 // ---------------------------------------------------------------------------
 
 /** Ligne `Tasks` (objet colonne → valeur) à partir d'une entrée ci-dessus. */
-function taskRow(t, index, siblingsOrder, tagIds) {
+function taskRow(t, index, siblingsOrder, tagIds, fieldOf = fieldId) {
   const planned = !!t.plan;
   // Occurrence ou série : datée par sa règle, même hors planning.
   const start = t.sIso !== undefined ? t.sIso : planned ? d(t.s) : '';
@@ -201,7 +211,10 @@ function taskRow(t, index, siblingsOrder, tagIds) {
     tasksAccount: t.tasksAccount || '',
     links: (t.links || []).join('\n'),
     effort: t.effort === undefined ? '' : t.effort,
-    customFields: t.cf ? JSON.stringify(Object.fromEntries(Object.entries(t.cf).map(([name, v]) => [fieldId(name), v]))) : '',
+    customFields: t.cf ? JSON.stringify(Object.fromEntries(Object.entries(t.cf).map(([name, v]) => [fieldOf(name), v]))) : '',
+    activeFields: (t.activeFields || []).map(fieldOf).join(', '),
+    watchers: t.watchers && t.watchers.length ? JSON.stringify(t.watchers) : '',
+    assignments: t.assign ? JSON.stringify(t.assign) : '',
     createdBy: ME.email,
     updatedBy: by,
     createdAt: at(createdOffset, 9, index % 60),
@@ -248,12 +261,12 @@ function expandSeries(tasks) {
   });
 }
 
-function buildTaskRows(tasks, tagIds) {
+function buildTaskRows(tasks, tagIds, fieldOf, expanded = false) {
   const counters = {};
-  return expandSeries(tasks).map((t, i) => {
+  return (expanded ? tasks : expandSeries(tasks)).map((t, i) => {
     const key = t.parent || '';
     counters[key] = (counters[key] || 0);
-    return taskRow(t, i, counters[key]++, tagIds);
+    return taskRow(t, i, counters[key]++, tagIds, fieldOf);
   });
 }
 
@@ -355,6 +368,112 @@ function demo2Activity(rows) {
 }
 
 // ---------------------------------------------------------------------------
+// Projet AERO (scripts/lib/demo-aero.mjs) : dates calculées en jours travaillés.
+// ---------------------------------------------------------------------------
+
+/** Décalage en jours calendaires d'un numéro de jour travaillé, pour at(). */
+const calOffset = idx => Math.round((Date.parse(workdays.fromIdx(idx)) - Date.parse(d(0))) / 86400000);
+
+/** Avancement d'une feuille au jour `day` : fini avant, au prorata pendant. */
+const progressAt = (sp, day, milestone) => {
+  if (sp.e < day) return 100;
+  if (milestone || sp.s > day) return 0;
+  return Math.round((100 * (day - sp.s)) / (sp.e - sp.s + 1));
+};
+
+function buildAero() {
+  const spec = aeroSpec(ME, P);
+  const todayIdx = workdays.startIdx(d(0));
+  const tasks = expandSeries(spec.tasks.map(t => ({ created: -125, ...t, plan: t.plan ?? (!t.action && !t.rec) })))
+    .map(t => (t.recurrence && t.recurrence.series ? { ...t, fixedIdx: workdays.startIdx(t.sIso), dur: 1 } : t));
+  const lockedIds = tasks.filter(t => t.locked === 'yes').map(t => t.id);
+  const free = scheduleIdx(tasks, todayIdx, 'dur');
+  const fixed = Object.fromEntries(lockedIds.map(id => [id, free[id].s + (tasks.find(t => t.id === id).lockShift || 0)]));
+  const cur = scheduleIdx(tasks, todayIdx, 'dur', fixed);
+  const plannedKids = new Set(tasks.filter(t => t.plan && t.parent).map(t => t.parent));
+  const isLeaf = t => t.plan && !plannedKids.has(t.id);
+
+  // Dates, état et avancement des feuilles au planning ; les parents suivent leurs descendants.
+  const dated = tasks.map(t => {
+    if (!isLeaf(t) || t.recurrence) return t;
+    const sp = cur[t.id];
+    const pct = progressAt(sp, todayIdx, t.milestone);
+    const state = t.state || (pct === 100 ? 'Done' : pct > 0 ? 'In progress' : 'Not started');
+    return { ...t, sIso: workdays.fromIdx(t.milestone ? sp.e : sp.s), eIso: workdays.fromIdx(sp.e), state,
+      progress: state === 'Done' ? 100 : t.progress ?? (state === 'Not started' ? 0 : pct) };
+  });
+  const kidsOf = id => dated.filter(t => t.parent === id);
+  const stateOf = t => {
+    if (t.state) return t.state;
+    const ks = kidsOf(t.id).map(stateOf);
+    if (!ks.length) return 'Not started';
+    return ks.every(s => s === 'Done') ? 'Done' : ks.every(s => s === 'Not started') ? 'Not started' : 'In progress';
+  };
+  const all = dated.map(t => ({ ...t, state: stateOf(t) }));
+
+  const settings = [
+    { Key: 'workingDays', Value: '1,2,3,4,5' },
+    { Key: 'capacity', Value: JSON.stringify(spec.capacity) },
+    { Key: 'description', Value: spec.description }
+  ];
+  const sheets = projectSheets(all, spec.members, spec.tags, rows => aeroVersions(rows, tasks, spec, todayIdx), rows => aeroActivity(rows, tasks, spec, todayIdx, cur),
+    spec.fields, { prefix: 'aero', expanded: true, settings });
+  const rows = sheets.find(([n]) => n === 'Tasks')[2];
+  return { sheets, xml: planXml('Démonstrateur propulsion électrique', rows) };
+}
+
+function aeroVersions(rows, tasks, spec, todayIdx) {
+  const live = rows.filter(r => r.status !== 'deleted' && r.inPlanning && !r.template);
+  const kids = {};
+  live.forEach(r => { (kids[r.parentId] = kids[r.parentId] || []).push(r); });
+  return spec.versions.flatMap(v => {
+    const sched = scheduleIdx(tasks, todayIdx, v.durKey);
+    const day = todayIdx + v.at;
+    const prog = r => {
+      const ks = kids[r.id];
+      if (!ks) return progressAt(sched[r.id], day, r.milestone);
+      let w = 0, wp = 0;
+      ks.forEach(k => { const sp = sched[k.id]; const weight = sp.e - sp.s + 1; w += weight; wp += weight * prog(k); });
+      return w ? Math.round(wp / w) : 0;
+    };
+    return live.map(r => {
+      const sp = sched[r.id];
+      const milestone = !kids[r.id] && r.milestone;
+      return {
+        versionId: v.id, versionName: v.name, parentId: v.parentId || '', frozenAt: at(calOffset(day), 18), frozenBy: ME.email, note: v.note,
+        taskId: r.id, taskTitle: r.title, taskParent: r.parentId, start: workdays.fromIdx(milestone ? sp.e : sp.s), end: workdays.fromIdx(sp.e),
+        progress: String(prog(r)), milestone: milestone ? 'yes' : '', dependencies: r.dependencies, order: r.order
+      };
+    });
+  });
+}
+
+function aeroActivity(rows, tasks, spec, todayIdx, cur) {
+  const live = rows.filter(r => r.status !== 'deleted');
+  const byId = Object.fromEntries(live.map(r => [r.id, r]));
+  const who = id => { const o = JSON.parse(byId[id].ownerPeople || '[]').find(p => p.email); return o || ME; };
+  const out = live.map(r => {
+    const a = activity(r.id, 0, 0, ME, 'change', { field: 'created', after: r.title });
+    a.at = a.createdAt = a.updatedAt = r.createdAt;
+    return a;
+  });
+  // Reports de fin entre deux versions, puis depuis la dernière : ce que lit l'onglet « Glissements ».
+  const steps = spec.versions.map(v => ({ sched: scheduleIdx(tasks, todayIdx, v.durKey), at: v.at }));
+  steps.push({ sched: cur, at: 0 });
+  // Entre deux versions : au milieu de l'intervalle ; depuis la dernière : avant-hier. Les parents n'ont pas de dates à eux.
+  for (let k = 1; k < steps.length; k++) {
+    const before = steps[k - 1].sched, after = steps[k].sched;
+    const when = k === steps.length - 1 ? -2 : Math.round((steps[k - 1].at + steps[k].at) / 2);
+    live.filter(r => r.inPlanning && !r.template && r.start && before[r.id] && after[r.id] && before[r.id].e !== after[r.id].e)
+      .forEach(r => out.push(change(r.id, calOffset(todayIdx + when), 10, who(r.id), 'end', workdays.fromIdx(before[r.id].e), workdays.fromIdx(after[r.id].e))));
+  }
+  spec.states.forEach(([id, wd, person, b, a]) => out.push(change(id, calOffset(todayIdx + wd), 11, person, 'state', b, a)));
+  out.push(change('F1d', calOffset(todayIdx - 20), 15, P.karim, 'locked', 'non', 'oui'));
+  spec.comments.forEach(([id, wd, person, text], i) => out.push(comment(id, calOffset(todayIdx + wd), 14 + (i % 4), person, text)));
+  return out;
+}
+
+// ---------------------------------------------------------------------------
 
 function writeWorkbook(file, sheets) {
   const wb = new ExcelJS.Workbook();
@@ -375,9 +494,11 @@ function writeWorkbook(file, sheets) {
 
 const spec = (all, name) => all.find(([n]) => n === name)[1];
 
-function projectSheets(tasks, members, tags, versions, activityOf, fields = []) {
-  const tagIds = Object.fromEntries(tags.map(([name], i) => [name, `G-demo${pad(i + 1)}`]));
-  const rows = buildTaskRows(tasks, tagIds);
+function projectSheets(tasks, members, tags, versions, activityOf, fields = [], opts = {}) {
+  const prefix = opts.prefix || 'demo';
+  const tagIds = Object.fromEntries(tags.map(([name], i) => [name, `G-${prefix}${pad(i + 1)}`]));
+  const fieldOf = fieldIdIn(fields, `F-${prefix}`);
+  const rows = buildTaskRows(tasks, tagIds, fields.length ? fieldOf : fieldId, !!opts.expanded);
   const memberRows = members.map(([who, role]) => ({ Email: who.email, Role: role, 'Updated At': at(-30), 'Updated By': ME.email }));
   const tagRows = tags.map(([name, color]) => ({ ID: tagIds[name], Name: name, Color: color, 'Gmail Label ID': '' }));
   return [
@@ -387,16 +508,19 @@ function projectSheets(tasks, members, tags, versions, activityOf, fields = []) 
     ['Activity', spec(PROJECT_SHEETS_SPEC, 'Activity'), activityOf(rows)],
     ['Versions', spec(PROJECT_SHEETS_SPEC, 'Versions'), versions(rows)],
     ['Fields', spec(PROJECT_SHEETS_SPEC, 'Fields'), fields.map(([name, type, options, onCard]) => (
-      { ID: fieldId(name), Name: name, Type: type, Options: options.join(', '), 'On Card': onCard }
-    ))]
+      { ID: fieldOf(name), Name: name, Type: type, Options: options.join(', '), 'On Card': onCard }
+    ))],
+    ...(opts.settings ? [['Settings', spec(PROJECT_SHEETS_SPEC, 'Settings'), opts.settings]] : [])
   ];
 }
 
 /** Classeurs de démo : nom de fichier → onglets [nom, en-têtes, lignes]. Exportée pour le test. */
 export function buildDemo() {
   activitySeq = 0;
+  const aero = buildAero();
   const users = [
-    [P.alice, 'member', true], [P.bob, 'member', true], [P.chloe, 'member', true], [P.david, 'member', true], [P.emma, 'member', false]
+    [P.alice, 'member', true], [P.bob, 'member', true], [P.chloe, 'member', true], [P.david, 'member', true], [P.emma, 'member', false],
+    [P.hugo, 'member', true], [P.ines, 'member', true], [P.karim, 'member', true]
   ].map(([who, role, active]) => ({ Email: who.email, Name: who.name, Role: role, Active: active, 'Updated At': at(-45), 'Updated By': ME.email }));
   return {
     'Demo_Central_Users.xlsx': [['Users', spec(PROJECTS_CENTRAL_SHEETS_SPEC, 'Users'), users]],
@@ -418,14 +542,19 @@ export function buildDemo() {
       [['Pilote', '#0b8043'], ['Communication', '#f4511e']],
       () => [],
       demo2Activity
-    )
+    ),
+    'Demo_Project_AERO.xlsx': aero.sheets,
+    'Demo_Project_AERO.xml': aero.xml
   };
 }
 
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   const books = buildDemo();
-  for (const [file, sheets] of Object.entries(books)) await writeWorkbook(path.join(OUT_DIR, file), sheets);
+  for (const [file, sheets] of Object.entries(books)) {
+    if (typeof sheets === 'string') fs.writeFileSync(path.join(OUT_DIR, file), sheets);
+    else await writeWorkbook(path.join(OUT_DIR, file), sheets);
+  }
   fs.copyFileSync(path.join(ROOT, 'scripts', 'demo-data-notice.md'), path.join(OUT_DIR, 'README.md'));
   console.log(`Écrit dans ${path.relative(process.cwd(), OUT_DIR) || '.'} : ${Object.keys(books).join(', ')}, README.md`);
 }

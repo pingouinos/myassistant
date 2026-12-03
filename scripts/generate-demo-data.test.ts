@@ -12,6 +12,10 @@ import { isSeriesRule, planSeries } from '../packages/projects/src/model/recurre
 import { occurrenceLite } from '../packages/projects/src/model/occurrence';
 import { DEFAULT_WORKING_DAYS, workCalendar } from '../packages/projects/src/model/calendar';
 import { normalizeFieldValue, parseFields } from '../packages/projects/src/model/fields';
+import { depIds, parseDeps } from '../packages/projects/src/model/deps';
+import { cascade } from '../packages/projects/src/model/schedule';
+import { parseCapacity } from '../packages/projects/src/model/capacity';
+import { planRows, readPlanFile } from '../packages/projects/src/model/plan-import';
 
 type Sheet = [string, string[], Array<Record<string, unknown>>];
 const books: Record<string, Sheet[]> = buildDemo();
@@ -30,7 +34,9 @@ function readTasks(book: string): TaskEntity[] {
 
 const today = new Date().toISOString().slice(0, 10);
 
-describe.each(['Demo_Project_DEMO.xlsx', 'Demo_Project_DEMO2.xlsx'])('%s', book => {
+const AERO = 'Demo_Project_AERO.xlsx';
+
+describe.each(['Demo_Project_DEMO.xlsx', 'Demo_Project_DEMO2.xlsx', AERO])('%s', book => {
   const all = readTasks(book);
   const live = all.filter(t => t.status !== 'deleted');
   const payloads = live.map(toPayload);
@@ -53,12 +59,12 @@ describe.each(['Demo_Project_DEMO.xlsx', 'Demo_Project_DEMO2.xlsx'])('%s', book 
       expect(normalizeChoice('type', t.type)).toBe(t.type);
       expect(normalizeChoice('frequency', t.frequency)).toBe(t.frequency);
       t.tags.forEach(g => expect(tagIds.has(g), `${t.id} ${g}`).toBe(true));
-      t.dependencies.forEach(dep => expect(ids.has(dep), `${t.id} → ${dep}`).toBe(true));
+      depIds(t.dependencies).forEach(dep => expect(ids.has(dep), `${t.id} → ${dep}`).toBe(true));
       if (t.inPlanning && t.end) expect(t.due).toBe(t.end);
     });
   });
 
-  it('respects every dependency except on the locked task meant to show the ⚠ conflict', () => {
+  it.skipIf(book === AERO)('respects every dependency except on the locked task meant to show the ⚠ conflict', () => {
     const end = (id: string) => rollup(tree, id, today).end;
     const conflicts = payloads.filter(t => t.inPlanning && t.start && t.dependencies.some(dep => end(dep) && end(dep) >= t.start));
     conflicts.forEach(t => expect(isLocked(live.find(e => e.id === t.id)!), t.id).toBe(true));
@@ -113,4 +119,71 @@ describe('DEMO project', () => {
 it('central Users rows parse, with one inactive user', () => {
   const users = parseUsers(cells(sheet('Demo_Central_Users.xlsx', 'Users')));
   expect(users.filter(u => !u.active).length).toBe(1);
+});
+
+describe('AERO project', () => {
+  const all = readTasks(AERO);
+  const live = all.filter(t => t.status !== 'deleted' && !t.template);
+  const payloads = live.map(toPayload);
+  const tree = buildTree(payloads.map(toNode));
+  const cal = workCalendar(DEFAULT_WORKING_DAYS);
+  const planned = payloads.filter(t => t.inPlanning);
+
+  it('is already scheduled the way the app would: nothing moves on open', () => {
+    expect(cascade(planned, planned.map(t => t.id), true, cal)).toEqual([]);
+  });
+
+  it('shows a lock conflict on the contractual delivery only', () => {
+    const end = (id: string) => rollup(tree, id, today).end;
+    const locked = live.filter(t => isLocked(t));
+    expect(locked.map(t => t.id)).toEqual(['F1d']);
+    const f1d = payloads.find(t => t.id === 'F1d')!;
+    expect(parseDeps(f1d.dependencies).some(dp => end(dp.id) > f1d.start)).toBe(true);
+  });
+
+  it('covers the features it is meant to show', () => {
+    expect(Math.max(...live.map(t => depthOf(tree, t.id)))).toBe(MAX_DEPTH);
+    expect(new Set(live.map(t => t.state))).toEqual(new Set(TASK_STATES));
+    expect(new Set(live.map(t => t.priority))).toEqual(new Set(['P0', 'P1', 'P2', 'P3']));
+    const deps = payloads.flatMap(t => parseDeps(t.dependencies));
+    expect(new Set(deps.map(dp => dp.type))).toEqual(new Set(['FS', 'SS', 'FF', 'SF']));
+    expect(deps.some(dp => dp.lag > 0) && deps.some(dp => dp.lag < 0)).toBe(true);
+    expect(live.filter(t => t.milestone).length).toBeGreaterThanOrEqual(8);
+    expect(payloads.some(t => t.watchers.length)).toBe(true);
+    expect(payloads.some(t => Object.keys(t.assignments).length)).toBe(true);
+    expect(live.some(t => t.activeFields.length)).toBe(true);
+    expect(live.some(t => parseGtaskSourceId(t.sourceId))).toBe(true);
+    expect(live.some(t => t.due && t.due < today && t.state !== 'Done')).toBe(true);
+    expect(all.some(t => t.template)).toBe(true);
+    live.filter(t => isSeriesRule(t.recurrence)).forEach(series => {
+      const plan = planSeries(series.id, series.title, series.recurrence as never, live.filter(t => t.parentId === series.id).map(occurrenceLite), cal);
+      expect([plan.create, plan.remove], series.id).toEqual([[], []]);
+    });
+  });
+
+  it('has three chained frozen versions, with slips logged in the Activity', () => {
+    const { versions, tasksByVersion } = parseVersions(cells(sheet(AERO, 'Versions')));
+    expect(versions.map(v => [v.id, v.parentId])).toEqual([['V1', ''], ['V2', 'V1'], ['V3', 'V2']]);
+    expect(tasksByVersion.V3.length).toBe(planned.length);
+    const v1End = Math.max(...tasksByVersion.V1.map(t => Date.parse(t.end)));
+    expect(Math.max(...planned.filter(t => t.end).map(t => Date.parse(t.end)))).toBeGreaterThan(v1End);
+    expect(cells(sheet(AERO, 'Activity')).filter(r => r[4] === 'change' && r[5] === 'end').length).toBeGreaterThan(5);
+  });
+
+  it('gives capacities the Charge view reads', () => {
+    const row = cells(sheet(AERO, 'Settings')).find(r => r[0] === 'capacity')!;
+    expect(Object.keys(parseCapacity(row[1])).length).toBe(2);
+  });
+
+  it('ships an MS Project XML of the same plan that the importer reads in full', () => {
+    const xml = (buildDemo() as Record<string, unknown>)['Demo_Project_AERO.xml'] as string;
+    const plan = readPlanFile(xml);
+    expect(plan.tasks.length).toBe(planned.length);
+    let n = 0;
+    const { rows, warnings } = planRows(plan, { parentId: '', parentDepth: 0, order: 0, people: new Map(), source: 'test', by: 'x', newId: () => `N${++n}` });
+    expect(warnings).toEqual({ flattened: 0, percentLags: 0, missingLinks: 0 });
+    expect(rows.flatMap(r => r.dependencies).length).toBe(planned.flatMap(t => t.dependencies).length);
+    expect(rows.filter(r => r.milestone).length).toBe(planned.filter(t => t.milestone && !planned.some(k => k.parentId === t.id)).length);
+    expect(rows.some(r => r.assignments)).toBe(true);
+  });
 });

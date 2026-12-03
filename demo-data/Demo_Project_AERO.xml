@@ -1,0 +1,760 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Project xmlns="http://schemas.microsoft.com/project">
+  <Title>Démonstrateur propulsion électrique</Title>
+  <MinutesPerDay>480</MinutesPerDay>
+  <Tasks>
+    <Task>
+      <UID>1</UID><ID>1</ID>
+      <Name>Lancement du programme</Name>
+      <OutlineNumber>1</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-08-06T08:00:00</Start><Finish>2026-08-06T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <Notes>Kick-off avec le client et les fournisseurs pressentis.</Notes>
+    </Task>
+    <Task>
+      <UID>2</UID><ID>2</ID>
+      <Name>Lot 1 · Spécification système</Name>
+      <OutlineNumber>2</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-08-07T08:00:00</Start><Finish>2026-09-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>3</UID><ID>3</ID>
+      <Name>Analyse du besoin opérationnel</Name>
+      <OutlineNumber>2.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-08-07T08:00:00</Start><Finish>2026-08-20T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>4</UID><ID>4</ID>
+      <Name>Spécification technique de besoin</Name>
+      <OutlineNumber>2.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-08-12T08:00:00</Start><Finish>2026-09-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>5</UID><ID>5</ID>
+      <Name>Exigences de performance</Name>
+      <OutlineNumber>2.2.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-08-21T08:00:00</Start><Finish>2026-09-01T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>3</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>6</UID><ID>6</ID>
+      <Name>Analyse fonctionnelle des dangers</Name>
+      <OutlineNumber>2.2.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-08-12T08:00:00</Start><Finish>2026-08-25T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <Notes>Démarre 3 jours après l'analyse du besoin (lien début → début + 3 j).</Notes>
+      <PredecessorLink><PredecessorUID>3</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>14400</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>7</UID><ID>7</ID>
+      <Name>Exigences d'environnement</Name>
+      <OutlineNumber>2.2.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-09-02T08:00:00</Start><Finish>2026-09-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>5</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>8</UID><ID>8</ID>
+      <Name>Revue des exigences (SRR)</Name>
+      <OutlineNumber>2.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-09-09T08:00:00</Start><Finish>2026-09-09T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>4</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>9</UID><ID>9</ID>
+      <Name>Lot 2 · Conception préliminaire</Name>
+      <OutlineNumber>3</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-09-10T08:00:00</Start><Finish>2026-10-12T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>10</UID><ID>10</ID>
+      <Name>Architecture de la chaîne de propulsion</Name>
+      <OutlineNumber>3.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-09-10T08:00:00</Start><Finish>2026-09-30T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>8</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>11</UID><ID>11</ID>
+      <Name>Bilan de masse et de puissance</Name>
+      <OutlineNumber>3.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-09-17T08:00:00</Start><Finish>2026-09-30T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>10</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>24000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>12</UID><ID>12</ID>
+      <Name>Analyse de sécurité préliminaire</Name>
+      <OutlineNumber>3.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-09-17T08:00:00</Start><Finish>2026-10-02T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <Notes>Finit au plus tôt 2 jours après l'architecture (lien fin → fin + 2 j).</Notes>
+      <PredecessorLink><PredecessorUID>10</PredecessorUID><Type>0</Type><CrossProject>0</CrossProject><LinkLag>9600</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>13</UID><ID>13</ID>
+      <Name>Consultation fournisseurs</Name>
+      <OutlineNumber>3.4</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-09-10T08:00:00</Start><Finish>2026-10-12T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>14</UID><ID>14</ID>
+      <Name>Cahier des charges moteur</Name>
+      <OutlineNumber>3.4.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-09-10T08:00:00</Start><Finish>2026-09-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>8</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>15</UID><ID>15</ID>
+      <Name>Cahier des charges batterie</Name>
+      <OutlineNumber>3.4.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-09-10T08:00:00</Start><Finish>2026-09-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>14</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>16</UID><ID>16</ID>
+      <Name>Dépouillement des offres</Name>
+      <OutlineNumber>3.4.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-01T08:00:00</Start><Finish>2026-10-12T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <Notes>Commence 10 jours après l'envoi du dernier cahier des charges : délai de réponse des fournisseurs.</Notes>
+      <PredecessorLink><PredecessorUID>14</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>15</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>48000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>17</UID><ID>17</ID>
+      <Name>Choix des fournisseurs</Name>
+      <OutlineNumber>3.4.4</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-12T08:00:00</Start><Finish>2026-10-12T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>16</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>18</UID><ID>18</ID>
+      <Name>Revue de conception préliminaire (PDR)</Name>
+      <OutlineNumber>3.5</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-12T08:00:00</Start><Finish>2026-10-12T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>11</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>12</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>13</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>19</UID><ID>19</ID>
+      <Name>Lot 3 · Conception détaillée</Name>
+      <OutlineNumber>4</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-12-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>20</UID><ID>20</ID>
+      <Name>Moteur et onduleur</Name>
+      <OutlineNumber>4.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-11-02T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>21</UID><ID>21</ID>
+      <Name>Interface mécanique moteur</Name>
+      <OutlineNumber>4.1.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-10-26T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>22</UID><ID>22</ID>
+      <Name>Définition de l'onduleur</Name>
+      <OutlineNumber>4.1.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-11-02T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>23</UID><ID>23</ID>
+      <Name>Pack batterie</Name>
+      <OutlineNumber>4.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-11-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>24</UID><ID>24</ID>
+      <Name>Architecture du pack</Name>
+      <OutlineNumber>4.2.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-10-28T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>25</UID><ID>25</ID>
+      <Name>Système de gestion batterie (BMS)</Name>
+      <OutlineNumber>4.2.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-20T08:00:00</Start><Finish>2026-11-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>24</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>24000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>26</UID><ID>26</ID>
+      <Name>Logiciel de contrôle moteur</Name>
+      <OutlineNumber>4.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-12-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>27</UID><ID>27</ID>
+      <Name>Spécification logiciel</Name>
+      <OutlineNumber>4.3.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-10-28T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>28</UID><ID>28</ID>
+      <Name>Conception logiciel</Name>
+      <OutlineNumber>4.3.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-29T08:00:00</Start><Finish>2026-11-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>27</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>29</UID><ID>29</ID>
+      <Name>Codage et tests unitaires</Name>
+      <OutlineNumber>4.3.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-12T08:00:00</Start><Finish>2026-12-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>60</PercentComplete>
+      <Notes>Commence 10 jours après le début de la conception, par incréments (lien début → début + 10 j).</Notes>
+      <PredecessorLink><PredecessorUID>28</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>48000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>30</UID><ID>30</ID>
+      <Name>Intégration mécanique</Name>
+      <OutlineNumber>4.4</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-27T08:00:00</Start><Finish>2026-11-12T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>31</UID><ID>31</ID>
+      <Name>Plans du support moteur</Name>
+      <OutlineNumber>4.4.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-27T08:00:00</Start><Finish>2026-11-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>21</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>32</UID><ID>32</ID>
+      <Name>Calculs de tenue mécanique</Name>
+      <OutlineNumber>4.4.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-03T08:00:00</Start><Finish>2026-11-12T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <Notes>Finit 3 jours après les plans (fin → fin + 3 j) : les calculs suivent les plans.</Notes>
+      <PredecessorLink><PredecessorUID>31</PredecessorUID><Type>0</Type><CrossProject>0</CrossProject><LinkLag>14400</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>33</UID><ID>33</ID>
+      <Name>Revue de conception détaillée (CDR)</Name>
+      <OutlineNumber>4.5</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-11-23T08:00:00</Start><Finish>2026-11-23T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>20</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>23</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>30</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>28</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>34</UID><ID>34</ID>
+      <Name>Lot 4 · Fabrication et approvisionnement</Name>
+      <OutlineNumber>5</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-12-18T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>35</UID><ID>35</ID>
+      <Name>Moteur électrique</Name>
+      <OutlineNumber>5.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-11-24T08:00:00</Start><Finish>2026-12-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>36</UID><ID>36</ID>
+      <Name>Stator</Name>
+      <OutlineNumber>5.1.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-24T08:00:00</Start><Finish>2026-12-07T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>37</UID><ID>37</ID>
+      <Name>Bobinage</Name>
+      <OutlineNumber>5.1.1.1</OutlineNumber><OutlineLevel>4</OutlineLevel>
+      <Start>2026-11-24T08:00:00</Start><Finish>2026-12-07T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>38</UID><ID>38</ID>
+      <Name>Bobinage des phases</Name>
+      <OutlineNumber>5.1.1.1.1</OutlineNumber><OutlineLevel>5</OutlineLevel>
+      <Start>2026-11-24T08:00:00</Start><Finish>2026-12-03T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>88</PercentComplete>
+      <Notes>Une bobine refaite après contrôle visuel : 2 jours de plus annoncés par MotoTech.</Notes>
+      <PredecessorLink><PredecessorUID>33</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>39</UID><ID>39</ID>
+      <Name>Contrôle diélectrique</Name>
+      <OutlineNumber>5.1.1.1.2</OutlineNumber><OutlineLevel>5</OutlineLevel>
+      <Start>2026-12-04T08:00:00</Start><Finish>2026-12-07T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>38</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>40</UID><ID>40</ID>
+      <Name>Rotor et aimants</Name>
+      <OutlineNumber>5.1.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-24T08:00:00</Start><Finish>2026-12-09T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>58</PercentComplete>
+      <PredecessorLink><PredecessorUID>33</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>41</UID><ID>41</ID>
+      <Name>Assemblage et essais de réception moteur</Name>
+      <OutlineNumber>5.1.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-12-10T08:00:00</Start><Finish>2026-12-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>36</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>40</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>42</UID><ID>42</ID>
+      <Name>Livraison moteur (date contractuelle)</Name>
+      <OutlineNumber>5.1.4</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-12-11T08:00:00</Start><Finish>2026-12-11T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <Notes>Verrouillée sur la date du contrat : l'assemblage finit après, d'où le ⚠ de conflit dans le Gantt.</Notes>
+      <PredecessorLink><PredecessorUID>41</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>43</UID><ID>43</ID>
+      <Name>Pack batterie</Name>
+      <OutlineNumber>5.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-20T08:00:00</Start><Finish>2026-12-18T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>44</UID><ID>44</ID>
+      <Name>Approvisionnement des cellules</Name>
+      <OutlineNumber>5.2.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-20T08:00:00</Start><Finish>2026-11-30T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>85</PercentComplete>
+      <Notes>Commandées 5 jours après le choix des fournisseurs, avant même la CDR : délai d'approvisionnement long.</Notes>
+      <PredecessorLink><PredecessorUID>17</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>24000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>45</UID><ID>45</ID>
+      <Name>Assemblage des modules</Name>
+      <OutlineNumber>5.2.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-12-01T08:00:00</Start><Finish>2026-12-14T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <Notes>Attend les dernières cellules : ne peut pas commencer à la date prévue.</Notes>
+      <PredecessorLink><PredecessorUID>44</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>23</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>46</UID><ID>46</ID>
+      <Name>Essais de réception batterie</Name>
+      <OutlineNumber>5.2.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-12-15T08:00:00</Start><Finish>2026-12-18T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>45</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>47</UID><ID>47</ID>
+      <Name>Banc d'essai</Name>
+      <OutlineNumber>5.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-11-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>48</UID><ID>48</ID>
+      <Name>Conception du banc</Name>
+      <OutlineNumber>5.3.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-11-02T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>49</UID><ID>49</ID>
+      <Name>Fabrication du banc</Name>
+      <OutlineNumber>5.3.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-03T08:00:00</Start><Finish>2026-11-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>48</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>50</UID><ID>50</ID>
+      <Name>Instrumentation du banc</Name>
+      <OutlineNumber>5.3.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-12T08:00:00</Start><Finish>2026-11-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>60</PercentComplete>
+      <Notes>Bloqué : les capteurs de couple ne sont pas livrés.</Notes>
+      <PredecessorLink><PredecessorUID>49</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>33600</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>51</UID><ID>51</ID>
+      <Name>Support moteur usiné</Name>
+      <OutlineNumber>5.4</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-11-13T08:00:00</Start><Finish>2026-11-30T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>30</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>52</UID><ID>52</ID>
+      <Name>Lot 5 · Intégration et essais</Name>
+      <OutlineNumber>6</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-11-23T08:00:00</Start><Finish>2027-02-05T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>53</UID><ID>53</ID>
+      <Name>Revue d'aptitude aux essais (TRR)</Name>
+      <OutlineNumber>6.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-12-18T08:00:00</Start><Finish>2026-12-18T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>42</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>46</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>47</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>51</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>29</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>54</UID><ID>54</ID>
+      <Name>Location du banc provisoire</Name>
+      <OutlineNumber>6.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-11-23T08:00:00</Start><Finish>2026-12-18T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>40</PercentComplete>
+      <Notes>Lien début → fin : la location s'arrête quand l'intégration sur le vrai banc commence.</Notes>
+      <PredecessorLink><PredecessorUID>55</PredecessorUID><Type>2</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>55</UID><ID>55</ID>
+      <Name>Intégration sur banc</Name>
+      <OutlineNumber>6.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-12-21T08:00:00</Start><Finish>2026-12-30T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>53</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>56</UID><ID>56</ID>
+      <Name>Essais fonctionnels</Name>
+      <OutlineNumber>6.4</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-12-31T08:00:00</Start><Finish>2027-01-13T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>55</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>57</UID><ID>57</ID>
+      <Name>Essais d'endurance 50 h</Name>
+      <OutlineNumber>6.5</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2027-01-14T08:00:00</Start><Finish>2027-02-03T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>56</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>58</UID><ID>58</ID>
+      <Name>Essais d'environnement</Name>
+      <OutlineNumber>6.6</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2027-01-07T08:00:00</Start><Finish>2027-01-22T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>56</PredecessorUID><Type>3</Type><CrossProject>0</CrossProject><LinkLag>24000</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>59</UID><ID>59</ID>
+      <Name>Rapport d'essais</Name>
+      <OutlineNumber>6.7</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2027-01-29T08:00:00</Start><Finish>2027-02-05T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>57</PredecessorUID><Type>0</Type><CrossProject>0</CrossProject><LinkLag>9600</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>58</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>60</UID><ID>60</ID>
+      <Name>Lot 6 · Qualification</Name>
+      <OutlineNumber>7</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2027-02-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>61</UID><ID>61</ID>
+      <Name>Plan de certification</Name>
+      <OutlineNumber>7.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-10-13T08:00:00</Start><Finish>2026-10-26T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+      <PredecessorLink><PredecessorUID>18</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>62</UID><ID>62</ID>
+      <Name>Revue de qualification</Name>
+      <OutlineNumber>7.2</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2027-02-05T08:00:00</Start><Finish>2027-02-05T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>59</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>61</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>63</UID><ID>63</ID>
+      <Name>Dossier de justification</Name>
+      <OutlineNumber>7.3</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2027-02-03T08:00:00</Start><Finish>2027-02-23T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <Notes>Commence 3 jours avant la fin du rapport d'essais (avance de 3 j, décalage négatif).</Notes>
+      <PredecessorLink><PredecessorUID>59</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>-14400</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>64</UID><ID>64</ID>
+      <Name>Fin du démonstrateur</Name>
+      <OutlineNumber>8</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2027-02-23T08:00:00</Start><Finish>2027-02-23T08:00:00</Finish>
+      <Milestone>1</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+      <PredecessorLink><PredecessorUID>63</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+      <PredecessorLink><PredecessorUID>62</PredecessorUID><Type>1</Type><CrossProject>0</CrossProject><LinkLag>0</LinkLag><LagFormat>7</LagFormat></PredecessorLink>
+    </Task>
+    <Task>
+      <UID>65</UID><ID>65</ID>
+      <Name>Pilotage du programme</Name>
+      <OutlineNumber>9</OutlineNumber><OutlineLevel>1</OutlineLevel>
+      <Start>2026-08-17T08:00:00</Start><Finish>2027-02-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>66</UID><ID>66</ID>
+      <Name>COPIL programme</Name>
+      <OutlineNumber>9.1</OutlineNumber><OutlineLevel>2</OutlineLevel>
+      <Start>2026-08-17T08:00:00</Start><Finish>2027-02-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>1</Summary>
+      <PercentComplete>0</PercentComplete>
+      <Notes>Série mensuelle au planning : ses occurrences sont des sous-tâches, repliées dans le Gantt.</Notes>
+    </Task>
+    <Task>
+      <UID>67</UID><ID>67</ID>
+      <Name>COPIL programme 1</Name>
+      <OutlineNumber>9.1.1</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-08-17T08:00:00</Start><Finish>2026-08-17T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+    </Task>
+    <Task>
+      <UID>68</UID><ID>68</ID>
+      <Name>COPIL programme 2</Name>
+      <OutlineNumber>9.1.2</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-09-15T08:00:00</Start><Finish>2026-09-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+    </Task>
+    <Task>
+      <UID>69</UID><ID>69</ID>
+      <Name>COPIL programme 3</Name>
+      <OutlineNumber>9.1.3</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-10-15T08:00:00</Start><Finish>2026-10-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+    </Task>
+    <Task>
+      <UID>70</UID><ID>70</ID>
+      <Name>COPIL programme 4</Name>
+      <OutlineNumber>9.1.4</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-11-16T08:00:00</Start><Finish>2026-11-16T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>100</PercentComplete>
+    </Task>
+    <Task>
+      <UID>71</UID><ID>71</ID>
+      <Name>COPIL programme 5</Name>
+      <OutlineNumber>9.1.5</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2026-12-15T08:00:00</Start><Finish>2026-12-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>72</UID><ID>72</ID>
+      <Name>COPIL programme 6</Name>
+      <OutlineNumber>9.1.6</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2027-01-15T08:00:00</Start><Finish>2027-01-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+    <Task>
+      <UID>73</UID><ID>73</ID>
+      <Name>COPIL programme 7</Name>
+      <OutlineNumber>9.1.7</OutlineNumber><OutlineLevel>3</OutlineLevel>
+      <Start>2027-02-15T08:00:00</Start><Finish>2027-02-15T17:00:00</Finish>
+      <Milestone>0</Milestone><Summary>0</Summary>
+      <PercentComplete>0</PercentComplete>
+    </Task>
+  </Tasks>
+  <Resources>
+    <Resource><UID>1</UID><ID>1</ID><Name>Vous</Name><EmailAddress>vous@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>2</UID><ID>2</ID><Name>Alice Martin</Name><EmailAddress>alice.martin@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>3</UID><ID>3</ID><Name>Chloé Petit</Name><EmailAddress>chloe.petit@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>4</UID><ID>4</ID><Name>Inès Garnier</Name><EmailAddress>ines.garnier@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>5</UID><ID>5</ID><Name>Bob Durand</Name><EmailAddress>bob.durand@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>6</UID><ID>6</ID><Name>Hugo Moreau</Name><EmailAddress>hugo.moreau@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>7</UID><ID>7</ID><Name>Karim Benali</Name><EmailAddress>karim.benali@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+    <Resource><UID>8</UID><ID>8</ID><Name>MotoTech (fournisseur moteur)</Name><Type>1</Type></Resource>
+    <Resource><UID>9</UID><ID>9</ID><Name>David Leroy</Name><EmailAddress>david.leroy@votre-domaine.fr</EmailAddress><Type>1</Type></Resource>
+  </Resources>
+  <Assignments>
+    <Assignment><UID>1</UID><TaskUID>1</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>2</UID><TaskUID>3</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>3</UID><TaskUID>3</TaskUID><ResourceUID>1</ResourceUID><Units>0.30</Units></Assignment>
+    <Assignment><UID>4</UID><TaskUID>5</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>5</UID><TaskUID>6</TaskUID><ResourceUID>3</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>6</UID><TaskUID>6</TaskUID><ResourceUID>2</ResourceUID><Units>0.40</Units></Assignment>
+    <Assignment><UID>7</UID><TaskUID>7</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>8</UID><TaskUID>8</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>9</UID><TaskUID>10</TaskUID><ResourceUID>2</ResourceUID><Units>0.80</Units></Assignment>
+    <Assignment><UID>10</UID><TaskUID>10</TaskUID><ResourceUID>5</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>11</UID><TaskUID>11</TaskUID><ResourceUID>6</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>12</UID><TaskUID>11</TaskUID><ResourceUID>5</ResourceUID><Units>0.30</Units></Assignment>
+    <Assignment><UID>13</UID><TaskUID>12</TaskUID><ResourceUID>3</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>14</UID><TaskUID>14</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>15</UID><TaskUID>14</TaskUID><ResourceUID>7</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>16</UID><TaskUID>15</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>17</UID><TaskUID>15</TaskUID><ResourceUID>7</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>18</UID><TaskUID>16</TaskUID><ResourceUID>7</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>19</UID><TaskUID>16</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>20</UID><TaskUID>17</TaskUID><ResourceUID>7</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>21</UID><TaskUID>18</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>22</UID><TaskUID>21</TaskUID><ResourceUID>6</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>23</UID><TaskUID>21</TaskUID><ResourceUID>8</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>24</UID><TaskUID>22</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>25</UID><TaskUID>24</TaskUID><ResourceUID>5</ResourceUID><Units>0.60</Units></Assignment>
+    <Assignment><UID>26</UID><TaskUID>25</TaskUID><ResourceUID>9</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>27</UID><TaskUID>25</TaskUID><ResourceUID>5</ResourceUID><Units>0.40</Units></Assignment>
+    <Assignment><UID>28</UID><TaskUID>27</TaskUID><ResourceUID>9</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>29</UID><TaskUID>28</TaskUID><ResourceUID>9</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>30</UID><TaskUID>28</TaskUID><ResourceUID>2</ResourceUID><Units>0.30</Units></Assignment>
+    <Assignment><UID>31</UID><TaskUID>29</TaskUID><ResourceUID>9</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>32</UID><TaskUID>29</TaskUID><ResourceUID>2</ResourceUID><Units>0.30</Units></Assignment>
+    <Assignment><UID>33</UID><TaskUID>31</TaskUID><ResourceUID>6</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>34</UID><TaskUID>32</TaskUID><ResourceUID>6</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>35</UID><TaskUID>33</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>36</UID><TaskUID>38</TaskUID><ResourceUID>8</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>37</UID><TaskUID>39</TaskUID><ResourceUID>8</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>38</UID><TaskUID>39</TaskUID><ResourceUID>3</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>39</UID><TaskUID>40</TaskUID><ResourceUID>8</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>40</UID><TaskUID>41</TaskUID><ResourceUID>8</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>41</UID><TaskUID>41</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>42</UID><TaskUID>42</TaskUID><ResourceUID>7</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>43</UID><TaskUID>44</TaskUID><ResourceUID>7</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>44</UID><TaskUID>45</TaskUID><ResourceUID>5</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>45</UID><TaskUID>46</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>46</UID><TaskUID>46</TaskUID><ResourceUID>5</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>47</UID><TaskUID>48</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>48</UID><TaskUID>48</TaskUID><ResourceUID>6</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>49</UID><TaskUID>49</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>50</UID><TaskUID>50</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>51</UID><TaskUID>51</TaskUID><ResourceUID>6</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>52</UID><TaskUID>53</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>53</UID><TaskUID>54</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>54</UID><TaskUID>55</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>55</UID><TaskUID>55</TaskUID><ResourceUID>5</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>56</UID><TaskUID>55</TaskUID><ResourceUID>9</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>57</UID><TaskUID>56</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>58</UID><TaskUID>57</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>59</UID><TaskUID>57</TaskUID><ResourceUID>5</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>60</UID><TaskUID>58</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>61</UID><TaskUID>58</TaskUID><ResourceUID>3</ResourceUID><Units>0.30</Units></Assignment>
+    <Assignment><UID>62</UID><TaskUID>59</TaskUID><ResourceUID>4</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>63</UID><TaskUID>61</TaskUID><ResourceUID>3</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>64</UID><TaskUID>62</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>65</UID><TaskUID>63</TaskUID><ResourceUID>3</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>66</UID><TaskUID>63</TaskUID><ResourceUID>2</ResourceUID><Units>0.50</Units></Assignment>
+    <Assignment><UID>67</UID><TaskUID>64</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>68</UID><TaskUID>67</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>69</UID><TaskUID>67</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>70</UID><TaskUID>68</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>71</UID><TaskUID>68</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>72</UID><TaskUID>69</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>73</UID><TaskUID>69</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>74</UID><TaskUID>70</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>75</UID><TaskUID>70</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>76</UID><TaskUID>71</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>77</UID><TaskUID>71</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>78</UID><TaskUID>72</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>79</UID><TaskUID>72</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>80</UID><TaskUID>73</TaskUID><ResourceUID>1</ResourceUID><Units>1.00</Units></Assignment>
+    <Assignment><UID>81</UID><TaskUID>73</TaskUID><ResourceUID>2</ResourceUID><Units>1.00</Units></Assignment>
+  </Assignments>
+</Project>
