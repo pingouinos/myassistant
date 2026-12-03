@@ -21,7 +21,7 @@ MyAssistant Projects brings a project's action tracking and its planning togethe
 |---|---|
 | Search | Filters cards on their title and description as you type. |
 | Magnifier | Opens the advanced search (conditions combined with AND / OR). |
-| ⇩ Import | **From Google Tasks** syncs your Google Tasks, then shows what just arrived (hidden if you are not an editor of any project). **From meeting notes…** creates cards from a pasted list. |
+| ⇩ Import | **From Google Tasks** syncs your Google Tasks, then shows what just arrived (hidden if you are not an editor of any project). **From meeting notes…** creates cards from a pasted list. **From a plan file…** brings in a Celoxis project (.xml file). |
 | + New card | Creates a card. |
 | Coloured avatars | The other people on this project right now (green dot: active, orange: tab in the background). A click shows where each of them is. |
 | 📥 To sort | Google Tasks that have no project yet. |
@@ -417,6 +417,17 @@ What the preview does:
 - Owners get the usual e-mail, and the card goes to their "MyAssistant" Google list if they use the app.
 
 To spot decisions and risks better, a Gemini "Action extractor" skill can produce this format from any meeting notes, e-mail or chat thread.
+
+## Importing a plan file
+
+**Import › From a plan file…** brings in a whole project from another tool in one go, for example **Celoxis**: in Celoxis, project menu › More › Export, XML format. Any plan exported in this same standard XML format works too.
+
+- Choose the .xml file: the preview shows the number of tasks, milestones and links, the plan's dates, the assigned people and the first rows of the tree. Nothing is written before **Import**.
+- **Imported**: the tree (summary tasks become parent cards), task dates, milestones, links with their type (finish → start, start → start, finish → finish, start → finish) and their lag in days, progress (100 % = done), notes (into the description) and assigned people, matched with users, the project's owners, then the directory. An assignment below 100 % goes into the workload.
+- **Not imported**: calendars (working days are the project's), custom fields, inactive tasks and lags given in %. Beyond 6 levels, tasks are attached to the last allowed level. The preview says so.
+- Every dated task arrives in the planning. **Create under** picks the parent card; the simplest is an empty project, created by an admin.
+- **Freeze a version after the import** (checked by default) keeps the plan as it arrived: the Gantt will then show what has slipped since.
+- Nobody gets an e-mail. Importing the same file again creates duplicates.
 
 ## Exporting to Zoho Projects
 

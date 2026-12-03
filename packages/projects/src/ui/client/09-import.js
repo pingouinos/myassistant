@@ -10,6 +10,7 @@ function updateImportMenu() {
   const notes = !!board && canEdit() && !templateSpace;
   document.getElementById('btnImportTasks').hidden = !tasksImport;
   document.getElementById('btnImportNotes').hidden = !notes;
+  document.getElementById('btnImportPlan').hidden = !notes;
   document.getElementById('importWrap').hidden = !(tasksImport || notes);
 }
 
@@ -30,6 +31,7 @@ function wireImport() {
   document.addEventListener('click', () => toggleImportMenu(false));
   document.getElementById('btnImportTasks').addEventListener('click', () => { toggleImportMenu(false); syncTasks(); });
   document.getElementById('btnImportNotes').addEventListener('click', () => { toggleImportMenu(false); openImport(); });
+  wirePlanImport();
   document.getElementById('btnCloseImport').addEventListener('click', closeImport);
   document.getElementById('btnCancelImport').addEventListener('click', closeImport);
   document.getElementById('importModal').addEventListener('mousedown', e => { if (e.target.id === 'importModal') closeImport(); });
@@ -37,6 +39,7 @@ function wireImport() {
     if (e.key !== 'Escape') return;
     toggleImportMenu(false);
     if (document.getElementById('importModal').classList.contains('active')) closeImport();
+    if (document.getElementById('planModal').classList.contains('active')) closePlanImport();
   });
   document.getElementById('importText').addEventListener('input', schedulePreview);
   document.getElementById('btnRunImport').addEventListener('click', runImport);
@@ -89,8 +92,8 @@ function titleDate(iso) {
 }
 
 /** Racine, ou toute carte qui peut encore avoir des sous-tâches ; par défaut la carte où l'on est descendu. */
-function fillImportParents() {
-  const select = document.getElementById('importParent');
+function fillImportParents(selectId) {
+  const select = document.getElementById(selectId || 'importParent');
   const options = [];
   const walk = (list, depth) => list.slice().sort(byOrder).forEach(x => {
     if (depth < board.maxDepth) options.push(`<option value="${escapeHtml(x.id)}">${' '.repeat(2 * (depth - 1))}${depth > 1 ? '└ ' : ''}${escapeHtml(x.title)}</option>`);
@@ -238,4 +241,152 @@ function runImport() {
     }
     if (code === currentCode) loadBoard(false);
   }, err => { setBusy(btn, false); renderImportFooter(); failure(err); });
+}
+
+// --- Importer › Depuis un fichier de planning (model/plan-import.ts) ---------------
+
+/** Fichier lu côté navigateur ; le serveur lit le XML (aperçu, puis import). */
+var planState = { text: '', fileName: '', preview: null, loading: false, error: '', seq: 0 };
+
+function wirePlanImport() {
+  document.getElementById('btnImportPlan').addEventListener('click', () => { toggleImportMenu(false); openPlanImport(); });
+  document.getElementById('btnClosePlan').addEventListener('click', closePlanImport);
+  document.getElementById('btnCancelPlan').addEventListener('click', closePlanImport);
+  document.getElementById('planModal').addEventListener('mousedown', e => { if (e.target.id === 'planModal') closePlanImport(); });
+  document.getElementById('planFile').addEventListener('change', readPlanFile);
+  document.getElementById('planParent').addEventListener('change', previewPlan);
+  document.getElementById('btnRunPlan').addEventListener('click', runPlanImport);
+}
+
+function openPlanImport() {
+  if (!board || !canEdit()) return;
+  planState = { text: '', fileName: '', preview: null, loading: false, error: '', seq: planState.seq + 1 };
+  document.getElementById('planFile').value = '';
+  document.getElementById('planFreeze').checked = true;
+  fillImportParents('planParent');
+  renderPlanPreview();
+  document.getElementById('planModal').classList.add('active');
+}
+
+function closePlanImport() {
+  planState.seq++;
+  planState.text = '';
+  document.getElementById('planModal').classList.remove('active');
+}
+
+/** UTF-8 par défaut ; UTF-16 si le fichier commence par sa marque ; l'encodage déclaré sinon. */
+function decodePlanBytes(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  const head = new TextDecoder('latin1').decode(bytes.slice(0, 200));
+  const m = /encoding=["']([\w-]+)["']/i.exec(head);
+  const enc = m && !/^utf-?8$/i.test(m[1]) ? m[1] : 'utf-8';
+  try { return new TextDecoder(enc).decode(bytes); } catch (e) { return new TextDecoder('utf-8').decode(bytes); }
+}
+
+function readPlanFile() {
+  const file = document.getElementById('planFile').files[0];
+  const seq = ++planState.seq;
+  planState.preview = null;
+  planState.error = '';
+  planState.text = '';
+  if (!file) { renderPlanPreview(); return; }
+  if (file.size > 20 * 1024 * 1024) { planState.error = t('plan.tooBig'); renderPlanPreview(); return; }
+  planState.fileName = file.name.replace(/\.xml$/i, '');
+  planState.loading = true;
+  renderPlanPreview();
+  file.arrayBuffer().then(buffer => {
+    if (seq !== planState.seq) return;
+    planState.text = decodePlanBytes(buffer);
+    previewPlan();
+  }, err => {
+    if (seq !== planState.seq) return;
+    planState.loading = false;
+    planState.error = err.message || String(err);
+    renderPlanPreview();
+  });
+}
+
+function previewPlan() {
+  if (!planState.text) return;
+  const seq = ++planState.seq;
+  planState.loading = true;
+  renderPlanPreview();
+  run('previewPlanImport', currentCode, planState.text, document.getElementById('planParent').value).then(res => {
+    if (seq !== planState.seq) return;
+    planState.loading = false;
+    planState.error = '';
+    planState.preview = res;
+    renderPlanPreview();
+  }, err => {
+    if (seq !== planState.seq) return;
+    planState.loading = false;
+    planState.preview = null;
+    planState.error = err.message || String(err);
+    renderPlanPreview();
+  });
+}
+
+function renderPlanPreview() {
+  const box = document.getElementById('planPreview');
+  const summary = document.getElementById('planSummary');
+  const p = planState.preview;
+  summary.innerHTML = '';
+  if (planState.error) {
+    box.innerHTML = `<div class="inbox-empty error">${escapeHtml(planState.error)}</div>`;
+  } else if (planState.loading) {
+    box.innerHTML = `<div class="inbox-empty">${escapeHtml(t('import.reading'))}</div>`;
+  } else if (!p) {
+    box.innerHTML = `<div class="inbox-empty">${escapeHtml(t('plan.empty'))}</div>`;
+  } else {
+    const pills = [`<span class="import-pill action">${escapeHtml(t('plan.tasks', { n: p.tasks }))}${p.parents ? ' · ' + escapeHtml(t('plan.parents', { n: p.parents })) : ''}</span>`];
+    if (p.milestones) pills.push(`<span class="import-pill decision">${escapeHtml(t('plan.milestones', { n: p.milestones }))}</span>`);
+    if (p.links) pills.push(`<span class="import-pill">${escapeHtml(t('plan.links', { n: p.links }))}</span>`);
+    if (p.done) pills.push(`<span class="import-pill">${escapeHtml(t('plan.done', { n: p.done }))}</span>`);
+    if (p.start) pills.push(`<span class="import-pill">${escapeHtml(t('plan.range', { start: formatDate(p.start), end: formatDate(p.end) }))}</span>`);
+    summary.innerHTML = pills.join('');
+    const warns = [t('plan.warnCalendar')];
+    if (p.warnings.flattened) warns.push(t('plan.warnFlattened', { n: p.warnings.flattened, max: board.maxDepth }));
+    if (p.warnings.percentLags) warns.push(t('plan.warnPercentLags', { n: p.warnings.percentLags }));
+    if (p.warnings.missingLinks) warns.push(t('plan.warnMissingLinks', { n: p.warnings.missingLinks }));
+    if (p.skipped) warns.push(t('plan.warnSkipped', { n: p.skipped }));
+    if (p.customFields) warns.push(t('plan.warnCustomFields'));
+    const people = p.people.length
+      ? p.people.map(o => {
+        const warn = ownerWarning(o);
+        return `<span class="import-owner${warn ? ' warn' : ''}" title="${escapeHtml(warn || o.email)}" style="padding-right:9px">${warn ? '? ' : ''}${escapeHtml(o.name)}</span>`;
+      }).join('')
+      : `<span class="import-muted">${escapeHtml(t('plan.noPeople'))}</span>`;
+    const rows = p.sample.map(r => `<tr${r.parent ? ' class="plan-parent-row"' : ''}>
+      <td class="plan-title-cell" style="padding-left:${6 + 16 * (r.depth - 1)}px" title="${escapeHtml(r.title)}">${r.milestone ? '◆ ' : ''}${escapeHtml(r.title)}</td>
+      <td>${r.start ? escapeHtml(formatDate(r.start)) : '–'}</td>
+      <td>${r.end && !r.milestone ? escapeHtml(formatDate(r.end)) : '–'}</td></tr>`).join('');
+    const more = p.tasks > p.sample.length ? `<p class="hint">${escapeHtml(t('plan.more', { n: p.tasks - p.sample.length }))}</p>` : '';
+    box.innerHTML = (p.name ? `<div class="plan-head">${escapeHtml(t('plan.fromProject', { name: p.name }))}</div>` : '') +
+      `<ul class="plan-warnings">${warns.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>` +
+      `<div class="plan-head">${escapeHtml(t('plan.people'))}</div><div class="plan-people">${people}</div>` +
+      `<table><thead><tr><th>${escapeHtml(t('plan.colTask'))}</th><th>${escapeHtml(t('plan.colStart'))}</th><th>${escapeHtml(t('plan.colEnd'))}</th></tr></thead><tbody>${rows}</tbody></table>` + more;
+  }
+  const btn = document.getElementById('btnRunPlan');
+  btn.textContent = t('plan.run', { n: p ? p.tasks : 0 });
+  btn.disabled = !p || planState.loading;
+}
+
+function runPlanImport() {
+  const btn = document.getElementById('btnRunPlan');
+  if (!planState.preview || !planState.text) return;
+  const code = currentCode;
+  setBusy(btn, true);
+  run('importPlan', code, {
+    text: planState.text,
+    fileName: planState.fileName,
+    parentId: document.getElementById('planParent').value,
+    freeze: document.getElementById('planFreeze').checked
+  }).then(res => {
+    setBusy(btn, false);
+    closePlanImport();
+    showToast(res.version ? t('plan.resultVersion', { n: res.created, name: res.version }) : t('plan.result', { n: res.created }));
+    if (code === currentCode) loadBoard(false);
+  }, err => { setBusy(btn, false); renderPlanPreview(); failure(err); });
 }

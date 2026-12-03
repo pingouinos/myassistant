@@ -52,6 +52,7 @@
       <div class="import-menu" id="importMenu" role="menu" hidden>
         <button type="button" class="import-item" id="btnImportTasks" role="menuitem"><span class="import-icon">✅</span><span class="import-text"><span class="import-name" data-i18n="import.fromTasks"></span><span class="import-desc" data-i18n="import.fromTasksHint"></span></span></button>
         <button type="button" class="import-item" id="btnImportNotes" role="menuitem"><span class="import-icon">📋</span><span class="import-text"><span class="import-name" data-i18n="import.fromNotes"></span><span class="import-desc" data-i18n="import.fromNotesHint"></span></span></button>
+        <button type="button" class="import-item" id="btnImportPlan" role="menuitem"><span class="import-icon">🗂</span><span class="import-text"><span class="import-name" data-i18n="plan.fromFile"></span><span class="import-desc" data-i18n="plan.fromFileHint"></span></span></button>
       </div>
     </div>
 
@@ -515,6 +516,39 @@
       <span class="import-buttons">
         <button type="button" class="btn-secondary" id="btnCancelImport" data-i18n="action.cancel"></button>
         <button type="button" class="btn-primary" id="btnRunImport" disabled></button>
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Importer › Depuis un fichier de planning : choisir le fichier XML, vérifier, créer (model/plan-import.ts). -->
+<div class="modal-overlay" id="planModal">
+  <div class="modal modal-import" role="dialog" aria-labelledby="planTitle">
+    <div class="modal-header">
+      <h2 id="planTitle" data-i18n="plan.modalTitle"></h2>
+      <button type="button" class="modal-close" id="btnClosePlan">&times;</button>
+    </div>
+    <div class="import-body">
+      <div class="import-left">
+        <label class="import-step" for="planFile"><span class="import-num">1</span><span data-i18n="plan.fileLabel"></span></label>
+        <input type="file" id="planFile" accept=".xml,text/xml,application/xml">
+        <p class="hint" data-i18n="plan.fileHint"></p>
+        <label class="import-field-label" for="planParent" data-i18n="import.parent"></label>
+        <select id="planParent"></select>
+        <label class="plan-freeze"><input type="checkbox" id="planFreeze" checked> <span data-i18n="plan.freeze"></span></label>
+        <p class="hint" data-i18n="plan.freezeHint"></p>
+      </div>
+      <div class="import-right">
+        <div class="import-step"><span class="import-num">2</span><span data-i18n="import.checkLabel"></span></div>
+        <div id="planSummary" class="import-summary"></div>
+        <div id="planPreview" class="import-preview"></div>
+      </div>
+    </div>
+    <div class="modal-footer import-footer">
+      <span class="hint" data-i18n="plan.footerHint"></span>
+      <span class="import-buttons">
+        <button type="button" class="btn-secondary" id="btnCancelPlan" data-i18n="action.cancel"></button>
+        <button type="button" class="btn-primary" id="btnRunPlan" disabled></button>
       </span>
     </div>
   </div>

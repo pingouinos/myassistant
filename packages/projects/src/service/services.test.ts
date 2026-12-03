@@ -3,7 +3,7 @@ import { FakeGas } from './fake-gas';
 import { checkWorkbooks, createProject, deleteMember, getProject, getProjectsFolder, setProjectsFolder, getProjectDescription, install, listUsers, saveMember, saveProjectIdentity, saveProjectSettings, saveUser, session, repairAccess, MISSING_CONSENT, NO_CENTRAL_ACCESS } from './workspace';
 import {
   addComment, applyTemplate, createFromTemplate, createTask, deleteComment, deleteTask, deleteTemplate, editComment, getBoard, listActivity, listTemplates,
-  moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, duplicateTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks
+  moveTask, createTemplate, replaceTemplate, updateTasks, deleteTasks, duplicateTasks, listTrash, saveAsTemplate, saveTag, setInPlanning, updateTask, previewImport, importTasks, previewPlanImport, importPlan
 } from './tasks';
 import { getConfig } from '@myassistant/core';
 import { SCHEMA_VERSION } from '../model/upgrades';
@@ -1161,5 +1161,50 @@ describe('import from meeting notes', () => {
     gas.as(PAUL);
     expect(() => importTasks(code, { items: [] })).toThrow(/Rien à importer/);
     expect(() => importTasks(code, { sourceUrl: 'javascript:x', items: [{ kind: 'action', title: 'A' }] })).toThrow(/https/);
+  });
+});
+
+describe('import from a plan file', () => {
+  const XML = `<?xml version="1.0" encoding="UTF-8"?><Project xmlns="http://schemas.microsoft.com/project"><Title>Banc</Title><Tasks>
+    <Task><UID>0</UID><OutlineLevel>0</OutlineLevel><Name>Banc</Name></Task>
+    <Task><UID>1</UID><OutlineLevel>1</OutlineLevel><Name>Conception</Name></Task>
+    <Task><UID>2</UID><OutlineLevel>2</OutlineLevel><Name>Plans</Name><Start>2026-01-05T08:00:00</Start><Finish>2026-01-09T17:00:00</Finish></Task>
+    <Task><UID>3</UID><OutlineLevel>2</OutlineLevel><Name>Revue</Name><Milestone>1</Milestone><Start>2026-01-09T17:00:00</Start>
+      <PredecessorLink><PredecessorUID>2</PredecessorUID><Type>1</Type></PredecessorLink></Task>
+  </Tasks><Resources><Resource><UID>1</UID><Name>Paul Leroy</Name></Resource></Resources>
+  <Assignments><Assignment><TaskUID>2</TaskUID><ResourceUID>1</ResourceUID><Units>1</Units></Assignment></Assignments></Project>`;
+
+  it('previews, then creates the tree with links, owners and a frozen version, without e-mails', () => {
+    const code = setUpProject();
+    gas.as(ANN);
+    saveUser({ email: PAUL, name: 'Paul Leroy', role: 'member' });
+    everyDay(code);
+    const lot = createTask(code, { title: 'Lot 1', origin: 'kanban' });
+    const preview = previewPlanImport(code, XML, lot.id);
+    expect(preview).toMatchObject({ name: 'Banc', tasks: 3, parents: 1, milestones: 1, links: 1, start: '2026-01-05', end: '2026-01-09' });
+    expect(preview.people).toEqual([{ name: 'Paul Leroy', email: PAUL, member: true }]);
+    expect(getBoard(code).tasks).toHaveLength(1);
+
+    gas.mails = [];
+    const res = importPlan(code, { text: XML, fileName: 'banc', parentId: lot.id, freeze: true });
+    expect(res.created).toBe(3);
+    expect(res.version).toMatch(/^banc — /);
+    expect(gas.mails).toEqual([]);
+    const tasks = getBoard(code).tasks;
+    const by = (title: string) => tasks.find(t => t.title === title)!;
+    expect(by('Conception')).toMatchObject({ parentId: lot.id, inPlanning: true });
+    expect(by('Plans')).toMatchObject({ parentId: by('Conception').id, start: '2026-01-05', end: '2026-01-09', inPlanning: true });
+    expect(by('Plans').owners).toEqual([{ name: 'Paul Leroy', email: PAUL }]);
+    expect(by('Revue')).toMatchObject({ milestone: true, dependencies: [by('Plans').id] });
+    expect(by('Lot 1').inPlanning).toBe(true);
+    expect(listVersions(code).map(v => v.name)).toEqual([res.version]);
+  });
+
+  it('refuses readers and files that are not plans', () => {
+    const code = setUpProject();
+    gas.as(VERA);
+    expect(() => previewPlanImport(code, XML)).toThrow(/Lecture seule/);
+    gas.as(PAUL);
+    expect(() => previewPlanImport(code, '<html></html>')).toThrow(/planning XML/);
   });
 });

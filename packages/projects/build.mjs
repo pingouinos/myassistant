@@ -41,6 +41,8 @@ const footerFunctions = [
   'function api_restoreTask(code, id) { return App.api.restoreTask(code, id); }',
   'function api_previewImport(code, text) { return App.api.previewImport(code, text); }',
   'function api_importTasks(code, input) { return App.api.importTasks(code, input); }',
+  'function api_previewPlanImport(code, text, parentId) { return App.api.previewPlanImport(code, text, parentId); }',
+  'function api_importPlan(code, input) { return App.api.importPlan(code, input); }',
   'function api_exportZoho(code, options) { return App.api.exportZoho(code, options); }',
   'function api_exportZohoChanges(code, versionId, options) { return App.api.exportZohoChanges(code, versionId, options); }',
   'function api_listActivity(code, taskId) { return App.api.listActivity(code, taskId); }',

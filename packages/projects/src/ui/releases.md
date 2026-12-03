@@ -1,5 +1,9 @@
 Ce qui a changé dans l'application, du plus récent au plus ancien, avec entre parenthèses le numéro de chaque modification. Les lignes surlignées sont arrivées depuis ta dernière visite.
 
+## 3 décembre 2026
+
+- **Importer** : nouvelle entrée **Depuis un fichier de planning…** pour reprendre un projet Celoxis (fichier .xml exporté depuis Celoxis) : arborescence, dates, jalons, liens, avancement, notes et personnes affectées, avec un aperçu avant de créer et une version figée juste après. (#336)
+
 ## 20 novembre 2026
 
 - **Recherche** : dans la fenêtre **Filtres**, la bascule **Narrow / Locate** s'aligne sur les conditions, séparée d'elles par un trait ; son explication apparaît au survol. (#334)
