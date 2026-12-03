@@ -1,5 +1,9 @@
 What changed in the app, newest first, with each change's number in parentheses. Highlighted lines arrived since your last visit.
 
+## 3 December 2026
+
+- **Import**: new **From a plan file…** entry to bring in a Celoxis project (.xml file exported from Celoxis): tree, dates, milestones, links, progress, notes and assigned people, with a preview before creating and a frozen version right after. (#336)
+
 ## 20 November 2026
 
 - **Search**: in the **Filters** window, the **Narrow / Locate** toggle lines up with the conditions, set apart by a divider; its explanation shows on hover. (#334)
