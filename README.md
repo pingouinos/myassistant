@@ -1,6 +1,6 @@
 # MyAssistant — gestion de projets transverses (Google Apps Script)
 
-Outillage d'un chef de projet transverse : `projects`, une webapp Google Apps Script où chaque projet a sa propre arborescence de tâches (Kanban, Gantt, graphe des dépendances, Activité, synchronisation Google Tasks), avec un classeur Google Sheets par projet (DECISIONS.md D-030). Elle s'appuie sur une petite bibliothèque commune, `core`.
+Outillage d'un chef de projet transverse : `MyAssistant` est une webapp Google Apps Script où chaque projet a sa propre arborescence de tâches (Kanban, Gantt, graphe des dépendances, Activité, synchronisation Google Tasks), avec un classeur Google Sheets par projet. Elle s'appuie sur une petite bibliothèque commune, `core`.
 
 **`ARCHITECTURE.md` est la spécification de référence**, et `DECISIONS.md` garde l'historique des choix. Ce README ne fait qu'orienter.
 
